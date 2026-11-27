@@ -250,7 +250,10 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>A four-pointed sparkle with curved sides.</summary>
-        internal void Sparkle(float x, float y, float reachX, float reachY, Ink ink)
+        internal void Sparkle(float x, float y, float reachX, float reachY, Ink ink) => Sparkle(x, y, reachX, reachY, new Solid(ink));
+
+        /// <summary>A four-pointed sparkle with curved sides, shaded point by point.</summary>
+        internal void Sparkle<T>(float x, float y, float reachX, float reachY, in T shade) where T : struct, IShade
         {
             const int STEPS = 5;
             Path path = NewPath();
@@ -268,7 +271,7 @@ namespace OpenSekai.App.UI
                 }
             }
 
-            Fill(path, new Point(x, y), ink);
+            Fill(path, new Point(x, y), shade);
         }
 
         // ---------------------------------------------------------------- soft light

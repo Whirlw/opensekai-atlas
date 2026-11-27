@@ -54,6 +54,25 @@ namespace OpenSekai.App.UI
             0.38f, -0.18f, 0.007f, -0.41f, -0.1f, 0.006f
         };
 
+        /// <summary>
+        /// 第七束光's confetti: x, y and the tilt of each piece, one in each of the beams' colors in turn, the
+        /// white skipped. They are spread so that none sits in a beam of its own color.
+        /// </summary>
+        private static readonly float[] _confetti =
+        {
+            0.29f, 0.25f, -0.6f, -0.13f, 0.36f, 1.1f, 0.4f, 0.03f, 0.8f, -0.3f, 0.2f, 0.5f, 0.15f, 0.38f, -0.3f, -0.39f, 0f, -0.9f
+        };
+
+        /// <summary>The colors the stars burn in on 无瑕星图's chart, as real stars do: blue-white, gold, cream, orange, cyan, rose.</summary>
+        private static readonly Ink[] _starHues =
+        {
+            Ink.Of(150, 200, 255), Ink.Of(255, 198, 96), Ink.Of(250, 240, 218), Ink.Of(255, 150, 90), Ink.Of(110, 214, 255),
+            Ink.Of(255, 140, 172)
+        };
+
+        /// <summary>The 寰宇 crest's row of diamonds out of a flank, as on the badge: how far out each is, and its size.</summary>
+        private static readonly float[] _cosmosFlank = { 0.085f, 0.042f, 0.165f, 0.03f, 0.23f, 0.022f, 0.28f, 0.014f };
+
         internal static bool Has(string id) => Find(id) != null;
 
         internal static void Draw(VectorMesh mesh, string id, Ink color)
@@ -215,39 +234,61 @@ namespace OpenSekai.App.UI
             m.Line(-0.165f, 0.04f, 0.165f, 0.04f, 0.014f, _soot.With(0.55f));
         }
 
-        /// <summary>无瑕星图: a chart of the sky with every star where it should be.</summary>
+        /// <summary>
+        /// 无瑕星图: a chart of the night sky in a brass ring, every star where it should be. Each star burns in
+        /// its own color and they are joined in silver; the Milky Way runs behind them, the ring is marked off in
+        /// degrees outside with the four quarters set with diamonds, and a brass compass star is at the middle.
+        /// </summary>
         private static void FlawlessAtlas(VectorMesh m, Tones t)
         {
-            m.Glow(0f, 0f, 0.46f, 0.46f, Ink.Prism(0.25f, 0.45f));
-            for (int i = 0; i < 2; i++)
+            Ink brass = Ink.Lerp(_gold, _white, 0.15f);
+            Ink chart = Ink.Lerp(_silver, _cyan, 0.3f);
+            Backdrop(m, Ink.Of(8, 22, 50), Ink.Of(22, 52, 100));
+            m.Beam(new Point(-0.5f, -0.36f), new Point(0.5f, 0.36f), 0.32f, 0.32f, _rose.With(0.22f), _cyan.With(0.26f));
+            Specks(m, 24, 0.06f, 0.46f, _white.With(0.7f));
+            m.Glow(0f, 0f, 0.36f, 0.36f, t.Color.With(0.18f));
+            Path ring = m.NewPath();
+            ring.Arc(0f, 0f, 0.36f, 0.36f, 0f, TAU, 48, false);
+            m.Stroke(ring, true, 0.022f, new VectorMesh.Rise(_goldDeep, brass, -0.36f, 0.36f));
+            ring = m.NewPath();
+            ring.Arc(0f, 0f, 0.2f, 0.2f, 0f, TAU, 48, false);
+            m.Stroke(ring, true, 0.01f, chart.With(0.4f));
+            // Degrees outside the ring, every tenth longer, and hours inside it.
+            for (int i = 0; i < 36; i++)
             {
-                Path ring = m.NewPath();
-                float radius = i == 0 ? 0.36f : 0.2f;
-                ring.Arc(0f, 0f, radius, radius, 0f, TAU, 48, false);
-                m.Stroke(ring, true, i == 0 ? 0.022f : 0.012f, new VectorMesh.Spectrum(0.7f, 0.75f, 0.3f, i == 0 ? 0.95f : 0.45f));
+                Point from = Point.Polar(i * TAU / 36f, 0.38f);
+                Point to = Point.Polar(i * TAU / 36f, i % 3 == 0 ? 0.41f : 0.395f);
+                m.Line(from.X, from.Y, to.X, to.Y, 0.008f, brass.With(0.55f));
             }
 
             for (int i = 0; i < 12; i++)
             {
                 Point from = Point.Polar(i * PI / 6f, 0.315f);
                 Point to = Point.Polar(i * PI / 6f, 0.345f);
-                m.Line(from.X, from.Y, to.X, to.Y, 0.012f, t.Light.With(0.7f));
+                m.Line(from.X, from.Y, to.X, to.Y, 0.012f, brass.With(0.8f));
             }
 
-            m.Line(-0.34f, 0f, 0.34f, 0f, 0.008f, t.Light.With(0.3f));
-            m.Line(0f, -0.34f, 0f, 0.34f, 0.008f, t.Light.With(0.3f));
+            for (int i = 0; i < 4; i++)
+            {
+                Point quarter = Point.Polar(i * PI * 0.5f, 0.44f);
+                m.Diamond(quarter.X, quarter.Y, 0.026f, brass, default);
+            }
+
+            m.Line(-0.34f, 0f, 0.34f, 0f, 0.008f, chart.With(0.25f));
+            m.Line(0f, -0.34f, 0f, 0.34f, 0.008f, chart.With(0.25f));
             Point[] stars = { new Point(-0.24f, 0.12f), new Point(-0.1f, 0.22f), new Point(0.12f, 0.17f), new Point(0.23f, -0.02f), new Point(0.1f, -0.2f), new Point(-0.15f, -0.18f) };
             Path figure = m.NewPath();
             foreach (Point star in stars) figure.Add(star);
-            m.Stroke(figure, true, 0.014f, new VectorMesh.Spectrum(1f, 0.7f, 0.4f, 0.8f));
+            m.Stroke(figure, true, 0.012f, chart.With(0.75f));
             for (int i = 0; i < stars.Length; i++)
             {
-                Ink ink = Ink.Lerp(Ink.Prism(0.1f + i * 0.08f), _white, 0.35f);
-                m.Diamond(stars[i].X, stars[i].Y, i % 2 == 0 ? 0.042f : 0.034f, ink, _white);
+                Ink hue = _starHues[i % _starHues.Length];
+                m.Glow(stars[i].X, stars[i].Y, 0.08f, 0.08f, hue.With(0.45f));
+                m.Diamond(stars[i].X, stars[i].Y, i % 2 == 0 ? 0.042f : 0.034f, Ink.Lerp(hue, _white, 0.2f), _white);
             }
 
             m.Place(0f, 0f, PI * 0.25f);
-            m.Sparkle(0f, 0f, 0.1f, 0.1f, Ink.Prism(0.4f, 0.8f));
+            m.Sparkle(0f, 0f, 0.1f, 0.1f, brass);
             m.Place(0f, 0f);
             m.Sparkle(0f, 0f, 0.19f, 0.19f, _white);
         }
@@ -412,34 +453,129 @@ namespace OpenSekai.App.UI
             MedalEmblemArt.Head(m, new Point(0.07f, 0.32f), 0f, 0.055f, _five[_five.Length - 1]);
         }
 
-        /// <summary>Ranker: the top crest, crowned.</summary>
+        /// <summary>
+        /// Ranker: the 寰宇 crest, the top Ranking Score badge (<see cref="RankingCrestArt"/>), with every line
+        /// running round the ALL PERFECT prism as on the badge: the plaque in two frames studded at the corners,
+        /// the orbit passing behind and in front with a satellite on it, a row of diamonds out of each flank,
+        /// and at its heart a star in two rings with short rays and four small diamonds. The badge's sun rays
+        /// are left out, as an avatar is the badge made simpler. It sits in a night sky lit pink and cyan, and
+        /// glints where the badge twinkles.
+        /// </summary>
         private static void Ranker(VectorMesh m, Tones t)
         {
-            m.Glow(0f, 0f, 0.46f, 0.46f, Ink.Prism(0.25f, 0.5f));
-            Path back = m.NewPath();
-            back.Arc(0f, -0.04f, 0.4f, 0.12f, 0.3f, PI - 0.3f, 24, true, -0.3f);
-            m.Stroke(back, false, 0.016f, Ink.Prism(0.4f, 0.5f));
+            // The badge's proportions for 寰宇, at two thirds of a badge so its rays and flanks stay in the disc.
+            const float K = 0.66f;
+            const float S = 0.82f * K;
+            const float ORBIT_X = 0.64f * K;
+            const float ORBIT_Y = 0.15f * K;
+            const float TILT = -0.24f;
+            float radius = (0.5f * 0.82f - 0.005f) * K;
+            float frame = radius + 0.05f * S;
+            float root = radius * 0.8660254f;
+            Backdrop(m, Ink.Of(12, 14, 34), Ink.Of(30, 26, 64));
+            m.Glow(-0.22f, 0.2f, 0.36f, 0.3f, Ink.Prism(0f, 0.24f));
+            m.Glow(0.22f, -0.18f, 0.36f, 0.3f, Ink.Prism(0.5f, 0.24f));
+            Specks(m, 18, 0.32f, 0.47f, _white.With(0.6f));
+            m.Glow(0f, 0f, 0.46f, 0.46f, t.Color.With(0.32f));
+            Path orbit = m.NewPath();
+            orbit.Arc(0f, 0f, ORBIT_X, ORBIT_Y, 0f, PI, 32, true, TILT);
+            m.Stroke(orbit, false, 0.013f * K, new Round(0f, 0.85f));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                // A fine line out of the flank, full for a little over half its way and then fading.
+                float reach = 0.31f * K;
+                float bend = root + reach * 0.55f;
+                m.Line(side * root, 0f, side * bend, 0f, 0.009f * K, Ink.Prism(0f, 0.8f), Ink.Prism(0.244f, 0.8f));
+                m.Line(side * bend, 0f, side * (root + reach), 0f, 0.009f * K, Ink.Prism(0.244f, 0.8f), Ink.Prism(0.444f, 0f));
+                for (int i = 0; i < _cosmosFlank.Length; i += 2)
+                {
+                    CrestDiamond(m, side * (root + _cosmosFlank[i] * K), 0f, _cosmosFlank[i + 1] * K, (1.2f + i / 2 * 1.1f) / TAU);
+                }
+            }
+
+            for (int i = 0; i < 2; i++)
+            {
+                Path line = m.NewPath();
+                float r = frame + i * 0.032f * S;
+                line.Arc(0f, 0f, r, r, PI * 0.5f, PI * 2.5f, 6, false);
+                line.Subdivide(0.03f, true);
+                m.Stroke(line, true, (i == 0 ? 0.014f : 0.008f) * S, new Round(i * 0.35f / TAU, i == 0 ? 0.75f : 0.5f));
+            }
+
+            for (int i = 0; i < 6; i++)
+            {
+                float corner = PI * 0.5f + i * PI / 3f;
+                Point stud = Point.Polar(corner, frame);
+                CrestDiamond(m, stud.X, stud.Y, 0.036f * S, corner / TAU);
+            }
+
+            // The plaque: the badge's surface with a fifth of violet, lit in the middle.
+            Ink violet = Ink.Prism(0.25f);
             Path hex = m.NewPath();
-            hex.Arc(0f, -0.04f, 0.25f, 0.25f, PI * 0.5f, PI * 2.5f, 6, false);
-            m.Fill(hex, new Point(0f, -0.04f), new VectorMesh.Rise(t.Deep, Ink.Lerp(t.Deep, t.Color, 0.5f), -0.3f, 0.2f));
-            hex = m.NewPath();
-            hex.Arc(0f, -0.04f, 0.25f, 0.25f, PI * 0.5f, PI * 2.5f, 6, false);
-            hex.Subdivide(0.06f, true);
-            m.Stroke(hex, true, 0.036f, new VectorMesh.Spectrum(1f, 0.75f, 0.15f, 1f));
-            hex = m.NewPath();
-            hex.Arc(0f, -0.04f, 0.2f, 0.2f, PI * 0.5f, PI * 2.5f, 6, false);
-            m.Stroke(hex, true, 0.01f, Ink.Prism(0.3f, 0.6f));
-            m.Place(0f, -0.04f, PI * 0.25f);
-            m.Sparkle(0f, 0f, 0.09f, 0.09f, Ink.Prism(0.35f, 0.8f));
+            hex.Arc(0f, 0f, radius, radius, PI * 0.5f, PI * 2.5f, 6, false);
+            m.Fill(hex, default, Ink.Lerp(Ink.Of(21, 26, 34), violet, 0.22f));
+            m.Glow(0f, 0f, radius, radius, violet.With(0.2f));
+            CrestLine(m, radius * 0.8f - 0.0115f * S, 0.02f * S, new Round(0f, 0.36f));
+            CrestLine(m, radius * 0.86f, Math.Max(0.008f * S, m.Pixel), new Round(0.5f / TAU, 0.28f));
+            // The heart.
+            m.Glow(0f, 0f, 0.3f * S, 0.3f * S, violet.With(0.54f));
+            for (int i = 0; i < 16; i++)
+            {
+                float angle = PI * 0.5f + i * TAU / 16f;
+                bool isLong = i % 2 == 0;
+                Point from = Point.Polar(angle, 0.2f * S);
+                Point to = Point.Polar(angle, (isLong ? 0.25f : 0.215f) * S);
+                m.Line(from.X, from.Y, to.X, to.Y, 0.009f * S, Ink.Prism(angle / TAU, isLong ? 0.75f : 0.45f));
+            }
+
+            Path ring = m.NewPath();
+            ring.Arc(0f, 0f, 0.15f * S, 0.15f * S, 0f, TAU, 40, false);
+            m.Stroke(ring, true, 0.012f * S, new Round(0f, 0.8f));
+            ring = m.NewPath();
+            ring.Arc(0f, 0f, 0.185f * S, 0.185f * S, 0f, TAU, 40, false);
+            m.Stroke(ring, true, Math.Max(0.007f * S, m.Pixel), new Round(0.5f, 0.55f));
+            m.Place(0f, 0f, PI * 0.25f);
+            m.Sparkle(0f, 0f, 0.12f * S, 0.12f * S, new Round(1f / TAU, 0.6f));
             m.Place(0f, 0f);
-            m.Sparkle(0f, -0.04f, 0.17f, 0.17f, _white);
-            // Three points over the plaque, as a crown.
-            for (int i = -1; i <= 1; i++)
-                m.Kite(i * 0.15f, 0.29f - Math.Abs(i) * 0.065f, 0.045f, i == 0 ? 0.1f : 0.075f, 0.055f, Ink.Lerp(Ink.Prism(0.25f + i * 0.2f), _white, 0.45f));
-            Path front = m.NewPath();
-            front.Arc(0f, -0.04f, 0.4f, 0.12f, PI - 0.3f, TAU + 0.3f, 32, true, -0.3f);
-            m.Stroke(front, false, 0.022f, new VectorMesh.Spectrum(0.7f, 0.75f, 0.3f, 1f));
-            m.Dot(0.36f, -0.17f, 0.034f, _white);
+            m.Sparkle(0f, 0f, 0.22f * S, 0.22f * S, new Round(0f, 1f));
+            for (int i = 0; i < 4; i++)
+            {
+                float corner = PI * 0.25f + i * PI * 0.5f;
+                Point gem = Point.Polar(corner, 0.15f * S);
+                CrestDiamond(m, gem.X, gem.Y, 0.028f * S, corner / TAU);
+            }
+
+            CrestDiamond(m, 0f, 0f, 0.07f * S, 0.45f);
+            CrestLine(m, radius - 0.0225f * S, 0.045f * S, new Round(0f, 1f));
+            orbit = m.NewPath();
+            orbit.Arc(0f, 0f, ORBIT_X, ORBIT_Y, PI, TAU, 32, true, TILT);
+            m.Stroke(orbit, false, 0.013f * K, new Round(0f, 0.85f));
+            // The satellite, on the near half of the orbit.
+            float u = (float)Math.Cos(5.5f) * ORBIT_X;
+            float v = (float)Math.Sin(5.5f) * ORBIT_Y;
+            var satellite = new Point(u * (float)Math.Cos(TILT) - v * (float)Math.Sin(TILT), u * (float)Math.Sin(TILT) + v * (float)Math.Cos(TILT));
+            m.Glow(satellite.X, satellite.Y, 0.05f, 0.05f, _white.With(0.6f));
+            m.Dot(satellite.X, satellite.Y, 0.013f, _white);
+            // Glints where the badge twinkles: the heart, a stud and the first diamond out of a flank.
+            m.Sparkle(0.13f * S, 0.12f * S, 0.03f, 0.03f, _white.With(0.9f));
+            m.Sparkle(-frame * 0.866f, frame * 0.5f, 0.032f, 0.032f, _white.With(0.9f));
+            m.Sparkle(root + _cosmosFlank[0] * K, 0f, 0.034f, 0.034f, _white.With(0.9f));
+        }
+
+        /// <summary>A diamond on the 寰宇 crest, <paramref name="hue"/> of the way round the prism, its heart lighter.</summary>
+        private static void CrestDiamond(VectorMesh m, float x, float y, float size, float hue)
+        {
+            Ink ink = Ink.Prism(hue);
+            m.Diamond(x, y, size, ink, Ink.Lerp(ink, _white, 0.65f));
+        }
+
+        /// <summary>A line round the 寰宇 crest's plaque, a pointy-topped hexagon <paramref name="radius"/> to its corners.</summary>
+        private static void CrestLine(VectorMesh m, float radius, float width, Round shade)
+        {
+            Path line = m.NewPath();
+            line.Arc(0f, 0f, radius, radius, PI * 0.5f, PI * 2.5f, 6, false);
+            line.Subdivide(0.03f, true);
+            m.Stroke(line, true, width, shade);
         }
 
         /// <summary>后光: golden light all round a 段位 plate, its ring set with cyan and rose stones.</summary>
@@ -589,7 +725,12 @@ namespace OpenSekai.App.UI
             return _five[edge - 1];
         }
 
-        /// <summary>第七束光: seven beams in seven colors over a ticket torn a hundred times; the seventh, white, is lit.</summary>
+        /// <summary>
+        /// 第七束光: seven beams in seven colors over a ticket torn a hundred times; the seventh, white, is lit.
+        /// Each beam has a bright thread down its middle and dust lit up in it, confetti in their colors drifts
+        /// through them, the light spills over the ticket's top edge with a glint, the ticket has a thin line
+        /// printed inside its edge, and below it are seven footlights in the beams' colors.
+        /// </summary>
         private static void SeventhLight(VectorMesh m, Tones t)
         {
             Backdrop(m, Ink.Of(54, 14, 40), Ink.Of(14, 12, 34));
@@ -601,11 +742,39 @@ namespace OpenSekai.App.UI
                 float angle = PI * 0.5f + (3 - i) * 0.33f;
                 Point to = Point.Polar(angle, 0.9f) + stage;
                 m.Beam(stage, to, 0.03f, 0.23f, _seven[i].With(0.8f), _seven[i].With(0f));
+                Ink thread = Ink.Lerp(_seven[i], _white, 0.5f);
+                m.Line(stage.X, stage.Y, to.X, to.Y, 0.006f, thread.With(0.6f), thread.With(0f));
+                // The dust floats off the thread, about halfway out to the beam's edge on one side or the other.
+                for (int k = 0; k < 2; k++)
+                {
+                    Point speck = Point.Polar(angle + (k == 0 ? 0.08f : -0.06f), 0.3f + 0.06f * (i % 3) + k * 0.19f) + stage;
+                    if (speck.Length < 0.43f) m.Dot(speck.X, speck.Y, k == 0 ? 0.01f : 0.007f, thread.With(0.85f));
+                }
             }
 
             m.Beam(stage, new Point(0f, 0.5f), 0.07f, 0.34f, _white, _white.With(0.5f));
             m.Beam(stage, new Point(0f, 0.5f), 0.03f, 0.14f, _white, _white.With(0.7f));
             m.Glow(0f, -0.2f, 0.4f, 0.2f, _gold.With(0.55f));
+            // The confetti, one piece in each of the beams' colors.
+            for (int i = 0; i < _confetti.Length; i += 3)
+            {
+                var middle = new Point(_confetti[i], _confetti[i + 1]);
+                Point along = Point.Polar(_confetti[i + 2], 0.02f);
+                Point across = Point.Polar(_confetti[i + 2] + PI * 0.5f, 0.009f);
+                int piece = i / 3;
+                Ink paper = _seven[piece < 3 ? piece : piece + 1];
+                m.Quad(middle - along - across, middle + along - across, middle + along + across, middle - along + across, paper);
+            }
+
+            for (int i = 0; i < _seven.Length; i++)
+            {
+                float x = (i - 3) * 0.07f;
+                m.Glow(x, -0.41f, 0.06f, 0.045f, _seven[i].With(0.7f));
+                m.Dot(x, -0.41f, 0.012f, Ink.Lerp(_seven[i], _white, 0.6f));
+            }
+
+            // The light spilling over the ticket's top edge.
+            m.Glow(0f, -0.075f, 0.24f, 0.07f, _white.With(0.5f));
             m.Place(0f, -0.2f, 0f);
             Path ticket = m.NewPath();
             const float W = 0.27f;
@@ -619,8 +788,31 @@ namespace OpenSekai.App.UI
             ticket.Add(-W, -H);
             m.Fill(ticket, default, new VectorMesh.Rise(Ink.Of(112, 20, 50), Ink.Lerp(t.Color, _white, 0.1f), -H, H));
             m.Stroke(ticket, true, 0.028f, _gold);
-            for (int i = 0; i < 4; i++) m.Dot(0.185f, -0.075f + i * 0.05f, 0.011f, _gold);
+            TicketInnerLine(m, W, H, BITE, 0.026f);
+            for (int i = 0; i < 4; i++) m.Dot(0.172f, -0.075f + i * 0.05f, 0.011f, _gold);
             SpecialPlateArt.Hundred(m, 0f, 0f, 0.068f, 0.026f, _white);
+            m.Sparkle(0f, H, 0.07f, 0.03f, _white);
+        }
+
+        /// <summary>
+        /// The thin line printed <paramref name="inset"/> inside the edge of 第七束光's ticket, its bites taken out
+        /// of both ends round the same middles as the edge's, only wider.
+        /// </summary>
+        private static void TicketInnerLine(VectorMesh m, float halfWidth, float halfHeight, float bite, float inset)
+        {
+            float radius = bite + inset;
+            // Where the wider bite meets the line's ends.
+            float meet = (float)Math.Acos(inset / radius);
+            float x = halfWidth - inset;
+            float y = halfHeight - inset;
+            Path line = m.NewPath();
+            line.Arc(-halfWidth, 0f, radius, radius, -meet, meet, 8);
+            line.Add(-x, y);
+            line.Add(x, y);
+            line.Arc(halfWidth, 0f, radius, radius, PI - meet, PI + meet, 8);
+            line.Add(x, -y);
+            line.Add(-x, -y);
+            m.Stroke(line, true, 0.008f, _gold.With(0.6f));
         }
 
         /// <summary>终止双线: the last chord before the final barline, on a gold staff in a dark hall.</summary>
@@ -676,6 +868,40 @@ namespace OpenSekai.App.UI
             }
 
             public Ink At(Point point, float along) => Five(along).With(VectorMesh.Mix(_alpha0, _alpha1, along));
+        }
+
+        /// <summary>
+        /// <paramref name="count"/> specks of starlight between <paramref name="inner"/> and <paramref name="outer"/>
+        /// from the middle, a few larger, spread all round with none in line.
+        /// </summary>
+        private static void Specks(VectorMesh m, int count, float inner, float outer, Ink ink)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                // Round by the golden angle and out by the golden ratio, so no two fall in a row.
+                float share = i * 0.618034f;
+                share -= (float)Math.Floor(share);
+                Point at = Point.Polar(i * 2.39996f, inner + (outer - inner) * share);
+                m.Dot(at.X, at.Y, i % 3 == 0 ? 0.008f : 0.005f, ink.Fade(i % 2 == 0 ? 1f : 0.6f));
+            }
+        }
+
+        /// <summary>
+        /// The ALL PERFECT prism round the middle, as on the 寰宇 crest: pink, violet, cyan and back again as the
+        /// angle turns, starting <c>phase</c> turns on.
+        /// </summary>
+        private readonly struct Round : VectorMesh.IShade
+        {
+            private readonly float _phase;
+            private readonly float _alpha;
+
+            internal Round(float phase, float alpha)
+            {
+                _phase = phase;
+                _alpha = alpha;
+            }
+
+            public Ink At(Point point, float along) => Ink.Prism((float)Math.Atan2(point.Y, point.X) / TAU + _phase, _alpha);
         }
 
         /// <summary>One ink along a stroke, full at its middle and gone at both its ends.</summary>
