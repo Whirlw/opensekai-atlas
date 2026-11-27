@@ -46,6 +46,14 @@ namespace OpenSekai.App.UI
             Ink.Of(104, 190, 255), Ink.Of(198, 136, 255)
         };
 
+        /// <summary>折光之眼's specks of light in the sky above and below the eye: x, y and size of each; the larger are sparkles.</summary>
+        private static readonly float[] _dust =
+        {
+            -0.27f, 0.34f, 0.012f, 0.2f, 0.4f, 0.009f, -0.12f, 0.41f, 0.007f, 0.33f, 0.27f, 0.009f, -0.38f, 0.17f, 0.007f,
+            0.4f, 0.17f, 0.007f, 0.26f, -0.35f, 0.012f, -0.19f, -0.4f, 0.009f, 0.12f, -0.41f, 0.007f, -0.34f, -0.26f, 0.009f,
+            0.38f, -0.18f, 0.007f, -0.41f, -0.1f, 0.006f
+        };
+
         internal static bool Has(string id) => Find(id) != null;
 
         internal static void Draw(VectorMesh mesh, string id, Ink color)
@@ -464,37 +472,121 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- the special ones
 
-        /// <summary>折光之眼: an eye with a prism for a pupil and the five colors in its iris.</summary>
+        /// <summary>
+        /// 折光之眼: an eye drawn only in light. Daylight is at its middle, a white ring round a star, and
+        /// round it the light is refracted out into one eye-shaped band of the five colors of 白昼折光,
+        /// red outside blending through to violet inside, soft at both edges. Round it is all light too: a warm
+        /// and a cool glow in the sky, specks in the five colors, a faint arc of light above the band and one below,
+        /// a cross of light from the middle glinting at the band's two points, and a halo of dots round the ring.
+        /// </summary>
         private static void PrismEye(VectorMesh m, Tones t)
         {
-            m.Glow(0f, 0f, 0.48f, 0.36f, t.Color.With(0.5f));
-            for (int i = 0; i < _five.Length; i++)
+            // The band runs between seven nested eye shapes: clear, the five colors, clear again.
+            const int EDGES = 7;
+            Backdrop(m, Ink.Of(16, 14, 46), Ink.Of(46, 38, 102));
+            m.Glow(-0.26f, 0.3f, 0.34f, 0.24f, _five[1].With(0.16f));
+            m.Glow(0.26f, -0.3f, 0.34f, 0.24f, _five[3].With(0.2f));
+            for (int i = 0; i < _dust.Length; i += 3)
             {
-                float angle = PI * 0.5f + (2 - i) * 0.3f;
-                Point from = Point.Polar(angle, 0.31f);
-                Point to = Point.Polar(angle, 0.31f + (i == 2 ? 0.11f : 0.09f));
-                m.Line(from.X, from.Y - 0.02f, to.X, to.Y - 0.02f, 0.026f, _five[i], _five[i].With(0.6f));
+                Ink speck = Ink.Lerp(_five[i / 3 % _five.Length], _white, 0.5f).With(0.85f);
+                float size = _dust[i + 2];
+                if (size > 0.01f) m.Sparkle(_dust[i], _dust[i + 1], size * 2.6f, size * 2.6f, speck);
+                else m.Dot(_dust[i], _dust[i + 1], size, speck);
             }
 
-            Path lids = m.NewPath();
-            Almond(lids, 0.4f, 0.24f);
-            m.Fill(lids, default, new VectorMesh.Rise(Ink.Lerp(t.Deep, t.Color, 0.2f), t.Deep, -0.24f, 0.24f));
-            for (int i = 0; i < _five.Length; i++)
+            m.Glow(0f, 0f, 0.5f, 0.36f, t.Color.With(0.4f));
+            // An arc above the band and one below, the diamonds at their tops.
+            for (int side = -1; side <= 1; side += 2) ArcOfLight(m, 0.44f, side * 0.3947f, _white.With(0.3f));
+
+            var outer = new Path();
+            var inner = new Path();
+            for (int k = 0; k + 1 < EDGES; k++)
             {
-                float from = PI * 0.5f - i * TAU / 5f + 0.06f;
-                m.ArcLine(0f, 0f, 0.155f, from - 0.06f, from - TAU / 5f, 0.062f, _five[i]);
+                outer.Clear();
+                inner.Clear();
+                Almond(outer, 0.46f - k * 0.037f, 0.29f - k * 0.0275f);
+                Almond(inner, 0.46f - (k + 1) * 0.037f, 0.29f - (k + 1) * 0.0275f);
+                m.Strip(outer, inner, BandInk(k), BandInk(k + 1));
             }
 
-            m.Dot(0f, 0f, 0.118f, Ink.Of(16, 16, 38));
-            m.Triangle(new Point(0f, 0.085f), new Point(0.078f, -0.05f), new Point(-0.078f, -0.05f), _white);
-            m.Triangle(new Point(0f, 0.085f), new Point(0.078f, -0.05f), new Point(0f, -0.05f), Ink.Of(196, 206, 255));
-            lids = m.NewPath();
-            Almond(lids, 0.4f, 0.24f);
-            m.Stroke(lids, true, 0.036f, t.Light);
-            m.Line(-0.52f, -0.05f, -0.4f, 0f, 0.03f, _white.With(0.3f), _white);
-            m.Diamond(0f, -0.35f, 0.04f, _white, default);
-            m.Diamond(-0.11f, -0.32f, 0.024f, t.Light, default);
-            m.Diamond(0.11f, -0.32f, 0.024f, t.Light, default);
+            // The cross of light: across, out past the band's points, and a short way up and down into the band.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                m.Beam(new Point(side * 0.08f, 0f), new Point(side * 0.5f, 0f), 0.034f, 0.012f, _white.With(0.85f), _white.With(0f));
+                m.Beam(new Point(0f, side * 0.08f), new Point(0f, side * 0.21f), 0.024f, 0.008f, _white.With(0.6f), _white.With(0f));
+                m.Sparkle(side * 0.42f, 0f, 0.045f, 0.028f, _white.With(0.9f));
+            }
+
+            m.Glow(0f, 0f, 0.2f, 0.16f, _white.With(0.45f));
+            for (int i = 0; i < 12; i++)
+            {
+                Point dot = Point.Polar(i * TAU / 12f, 0.105f);
+                m.Dot(dot.X, dot.Y, 0.008f, _white.With(0.55f));
+            }
+
+            m.Ring(0f, 0f, 0.072f, 0.02f, _white);
+            m.Sparkle(0f, 0f, 0.05f, 0.05f, _white);
+            m.Diamond(0f, 0.37f, 0.03f, _white, default);
+            m.Diamond(0f, -0.37f, 0.03f, _white, default);
+        }
+
+        /// <summary>
+        /// One of 折光之眼's arcs of light: the top (or with <paramref name="rise"/> below 0, the bottom) of an eye
+        /// shape <paramref name="half"/> wide each way, full in the middle and gone at its ends.
+        /// </summary>
+        private static void ArcOfLight(VectorMesh m, float half, float rise, Ink ink)
+        {
+            Path arc = m.NewPath();
+            arc.Add(-half, 0f);
+            arc.Curve(new Point(-half * 0.5f, rise * 1.25f), new Point(half * 0.5f, rise * 1.25f), new Point(half, 0f), 24);
+            m.Stroke(arc, false, Math.Max(0.007f, m.Pixel), new Arch(ink));
+        }
+
+        /// <summary>True for an avatar that draws a rim of its own (<see cref="DrawRim"/>) in place of the plain one in its color.</summary>
+        internal static bool HasRim(string id) => id == "prism_eye";
+
+        /// <summary>
+        /// <paramref name="id"/>'s own rim, outside the disc's mask: on its edge where the plain rim is, and a
+        /// little past it. Nothing for an avatar without one.
+        /// </summary>
+        internal static void DrawRim(VectorMesh mesh, string id)
+        {
+            mesh.Place(0f, 0f);
+            if (id == "prism_eye") PrismEyeRim(mesh);
+        }
+
+        /// <summary>
+        /// 折光之眼's rim, as the edge of the 白昼折光 medal: a line going through the five colors from red at
+        /// the top down to violet at the bottom, and a thin one the same just inside it. Over both, as over
+        /// the medal's, white at the left fades out a little past the middle.
+        /// </summary>
+        private static void PrismEyeRim(VectorMesh m)
+        {
+            // As wide as the plain rim, which never goes under two pixels.
+            float width = Math.Max(0.025f, m.Pixel * 2.2f);
+            float radius = 0.5f - width * 0.5f;
+            RimLine(m, radius, width);
+            RimLine(m, radius - width * 0.5f - 0.022f, Math.Max(0.008f, m.Pixel));
+        }
+
+        /// <summary>One of 折光之眼's rim lines: the five colors top to bottom, and the white over them.</summary>
+        private static void RimLine(VectorMesh m, float radius, float width)
+        {
+            Path ring = m.NewPath();
+            ring.Arc(0f, 0f, radius, radius, 0f, TAU, 96, false);
+            m.Stroke(ring, true, width, new Downward(radius, -radius));
+            m.Stroke(ring, true, width, new VectorMesh.Across(_white.With(0.9f), _white.With(0f), -radius, radius * 0.2f));
+        }
+
+        /// <summary>
+        /// 折光之眼's band at its <paramref name="edge"/>th edge from outside: red clear, the five colors,
+        /// violet clear. The colors are opaque, so where two pieces of the band overlap along an edge it does not show.
+        /// </summary>
+        private static Ink BandInk(int edge)
+        {
+            if (edge <= 0) return _five[0].With(0f);
+            if (edge > _five.Length) return _five[_five.Length - 1].With(0f);
+            return _five[edge - 1];
         }
 
         /// <summary>第七束光: seven beams in seven colors over a ticket torn a hundred times; the seventh, white, is lit.</summary>
@@ -505,9 +597,10 @@ namespace OpenSekai.App.UI
             for (int i = 0; i < _seven.Length; i++)
             {
                 if (i == 3) continue;
+                // Out past the rim, which cuts them off, so none of them stops short of it.
                 float angle = PI * 0.5f + (3 - i) * 0.33f;
-                Point to = Point.Polar(angle, 0.62f) + stage;
-                m.Beam(stage, to, 0.03f, 0.16f, _seven[i].With(0.8f), _seven[i].With(0.14f));
+                Point to = Point.Polar(angle, 0.9f) + stage;
+                m.Beam(stage, to, 0.03f, 0.23f, _seven[i].With(0.8f), _seven[i].With(0f));
             }
 
             m.Beam(stage, new Point(0f, 0.5f), 0.07f, 0.34f, _white, _white.With(0.5f));
@@ -582,12 +675,44 @@ namespace OpenSekai.App.UI
                 _alpha1 = alpha1;
             }
 
-            public Ink At(Point point, float along)
+            public Ink At(Point point, float along) => Five(along).With(VectorMesh.Mix(_alpha0, _alpha1, along));
+        }
+
+        /// <summary>One ink along a stroke, full at its middle and gone at both its ends.</summary>
+        private readonly struct Arch : VectorMesh.IShade
+        {
+            private readonly Ink _ink;
+
+            internal Arch(Ink ink)
             {
-                float at = VectorMesh.Clamp01(along) * (_five.Length - 1);
-                int stop = Math.Min((int)at, _five.Length - 2);
-                return Ink.Lerp(_five[stop], _five[stop + 1], at - stop).With(VectorMesh.Mix(_alpha0, _alpha1, along));
+                _ink = ink;
             }
+
+            // Never under nothing, as the sine of a whole turn in floats can be.
+            public Ink At(Point point, float along) => _ink.Fade(Math.Max(0f, (float)Math.Sin(along * PI)));
+        }
+
+        /// <summary>The five colors of 白昼折光 from top to bottom: red at <c>top</c>, violet at <c>bottom</c>.</summary>
+        private readonly struct Downward : VectorMesh.IShade
+        {
+            private readonly float _top;
+            private readonly float _bottom;
+
+            internal Downward(float top, float bottom)
+            {
+                _top = top;
+                _bottom = bottom;
+            }
+
+            public Ink At(Point point, float along) => Five((_top - point.Y) / (_top - _bottom));
+        }
+
+        /// <summary>The five colors of 白昼折光 <paramref name="share"/> of the way from red to violet, each blending into the next.</summary>
+        private static Ink Five(float share)
+        {
+            float at = VectorMesh.Clamp01(share) * (_five.Length - 1);
+            int stop = Math.Min((int)at, _five.Length - 2);
+            return Ink.Lerp(_five[stop], _five[stop + 1], at - stop);
         }
 
         /// <summary>An eye's outline, pointed at both ends.</summary>

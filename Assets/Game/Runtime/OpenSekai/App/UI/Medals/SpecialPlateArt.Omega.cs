@@ -691,15 +691,17 @@ namespace OpenSekai.App.UI
             }
         }
 
-        /// <summary>The number 100, <paramref name="half"/> half as high.</summary>
+        /// <summary>
+        /// The number 100, <paramref name="half"/> half as high. The 1 stands exactly as tall as the
+        /// outside of the 0s' strokes; its flag is a stroke of its own, so no pointed join sticks up past them.
+        /// </summary>
         internal static void Hundred(VectorMesh m, float x, float y, float half, float width, Ink ink)
         {
             float round = half * 0.62f;
-            Path one = m.NewPath();
-            one.Add(x - round * 3.1f, y + half * 0.55f);
-            one.Add(x - round * 2.5f, y + half);
-            one.Add(x - round * 2.5f, y - half);
-            m.Stroke(one, false, width, ink);
+            float stem = x - round * 2.5f;
+            float reach = half + width * 0.5f;
+            m.Line(stem, y + reach, stem, y - reach, width, ink);
+            m.Line(stem, y + half + width * 0.18f, x - round * 3.1f, y + half * 0.55f, width, ink);
             for (int i = 0; i < 2; i++)
             {
                 Path zero = m.NewPath();

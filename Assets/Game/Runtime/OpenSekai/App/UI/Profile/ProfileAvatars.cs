@@ -131,6 +131,10 @@ namespace OpenSekai.App.UI
         private readonly Image _wash;
         private readonly Image _rim;
         private readonly RectTransform _emblem;
+
+        /// <summary>The rim an avatar draws for itself in place of <see cref="_rim"/>; made the first time one needs it.</summary>
+        private VectorGraphic _ownRim;
+
         private string _id;
 
         internal ProfileAvatarView(Transform parent, string name, float size, bool glow = true)
@@ -178,6 +182,7 @@ namespace OpenSekai.App.UI
             _wash.color = HomeTheme.Colors.WithAlpha(color, 92);
             _rim.color = HomeTheme.Colors.WithAlpha(color, 210);
             _glow.color = HomeTheme.Colors.WithAlpha(color, 56);
+            ShowRim(avatar);
             for (int i = _emblem.childCount - 1; i >= 0; i--)
             {
                 GameObject child = _emblem.GetChild(i).gameObject;
@@ -339,6 +344,27 @@ namespace OpenSekai.App.UI
                     break;
                 }
             }
+        }
+
+        /// <summary>The plain rim in the avatar's color, or the one the avatar draws itself, over the disc's edge and past it.</summary>
+        private void ShowRim(ProfileAvatars.Avatar avatar)
+        {
+            bool own = avatar.Kind == ProfileAvatars.Emblem.Art && AvatarArt.HasRim(avatar.Id);
+            _rim.enabled = !own;
+            if (!own)
+            {
+                if (_ownRim != null) _ownRim.Hide();
+                return;
+            }
+
+            if (_ownRim == null)
+            {
+                _ownRim = VectorGraphic.Create("OwnRim", Root);
+                LibraryUi.Stretch(_ownRim.rectTransform);
+            }
+
+            string id = avatar.Id;
+            _ownRim.Show((mesh, time) => AvatarArt.DrawRim(mesh, id), _size);
         }
 
         private Image Block(string name, Color32 color, float radius, Vector2 size)

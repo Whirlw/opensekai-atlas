@@ -262,9 +262,12 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(ProfileAvatars.All.Select(avatar => avatar.Id), Is.Unique);
             var view = new ProfileAvatarView(_canvas.transform, "Avatar", 112f);
             view.SetAvatar("prism_eye");
-            Assert.That(Graphics(view.Root).Single().enabled, Is.True);
+            Assert.That(Graphics(view.Root).Where(graphic => graphic.enabled).Select(graphic => graphic.name), Is.EquivalentTo(new[] { "Art", "OwnRim" }),
+                "its emblem, and the 白昼折光 medal's rim in place of the plain one");
+            Assert.That(Image(view.Root, "Rim").enabled, Is.False);
             view.SetAvatar("halo");
-            Assert.That(Graphics(view.Root), Is.Empty);
+            Assert.That(Graphics(view.Root).Where(graphic => graphic.enabled), Is.Empty);
+            Assert.That(Image(view.Root, "Rim").enabled, Is.True, "the plain rim is back");
         }
 
         [Test]
