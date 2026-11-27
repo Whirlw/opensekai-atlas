@@ -53,11 +53,12 @@ namespace OpenSekai.App.Library
         /// <summary>The medal in each of the <see cref="Medal.SLOTS"/> slots, null where none is worn.</summary>
         public IReadOnlyList<Medal> WornMedals { get; }
 
+        /// <param name="spending">What has been bought: an avatar sold in the 商店 and not bought is worn as the default.</param>
         internal PlayerProfileSnapshot(ProfileAppearance appearance, Best30Snapshot best30, DanArchive archive,
-            Func<IReadOnlyList<AchievementProgress>> achievements, long coins)
+            Func<IReadOnlyList<AchievementProgress>> achievements, CoinSpending spending, long coins)
         {
             Coins = coins;
-            Appearance = PlayerProfileStore.OwnsAvatar(appearance.AvatarId, achievements) ? appearance
+            Appearance = PlayerProfileStore.OwnsAvatar(appearance.AvatarId, achievements, spending) ? appearance
                 : new ProfileAppearance(appearance.Nickname, PlayerProfileStore.DEFAULT_AVATAR);
             Best30 = best30;
             EarnedDanIds = new List<string>(archive.Earned()).AsReadOnly();
@@ -97,7 +98,7 @@ namespace OpenSekai.App.Library
             History = new RankingHistory(HistoryPath, Summaries) { DanSource = ReadDanArchive, ClaimsSource = ReadClaims };
         }
 
-        public PlayerProfileSnapshot Read() => new(ReadAppearance(), History.Read(), ReadDanArchive(), RewardAchievements, ReadCoins());
+        public PlayerProfileSnapshot Read() => new(ReadAppearance(), History.Read(), ReadDanArchive(), RewardAchievements, Spending, ReadCoins());
         public HistoryPage ReadHistory(int offset, int limit) => History.ReadPage(offset, limit);
 
         public void SetAppearance(string nickname, string avatarId)

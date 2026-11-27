@@ -12,7 +12,8 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// 编辑资料: the nickname in a text field and the built-in avatars in a grid, with the choice
     /// previewed large on the left. Nothing is saved until 保存; an empty nickname cannot be saved.
-    /// Avatars that achievements give stay dark with a lock until they are unlocked.
+    /// Avatars that achievements give stay dark with a lock until they are unlocked; the ones the
+    /// 商店 sells stay dim with a coin until they are bought.
     /// An avatar id from a newer version or a backup stays as it is unless another one is picked.
     /// </summary>
     internal sealed class ProfileEditPanel : IDisposable
@@ -124,6 +125,7 @@ namespace OpenSekai.App.UI
         internal bool IsOpen => _modal.IsOpen;
 
         /// <param name="goals">Decide which of the avatars achievements give are unlocked.</param>
+        /// <param name="ownsAvatar">Whether the player has an avatar; without it, nothing sold in the 商店 is bought.</param>
         internal void Open(ProfileAppearance current, IReadOnlyList<AchievementProgress> goals, Func<string, bool> ownsAvatar = null)
         {
             _nickname.SetTextWithoutNotify(current?.Nickname ?? string.Empty);
@@ -179,6 +181,13 @@ namespace OpenSekai.App.UI
                 return;
             }
 
+            if (tile.Price > 0)
+            {
+                UiSound.Play(UiCue.Blocked);
+                _lockNote.text = ShopCopy.AvatarOnSale(tile.Price);
+                return;
+            }
+
             _lockNote.text = string.Empty;
             Choose(tile.Id, true);
         }
@@ -212,6 +221,7 @@ namespace OpenSekai.App.UI
         {
             private readonly CanvasGroup _group;
             private readonly Image _lock;
+            private readonly Image _coin;
 
             internal Tile(string id, Image ring, RectTransform avatar)
             {
@@ -223,6 +233,9 @@ namespace OpenSekai.App.UI
                 Vector2 center = new Vector2(0.5f, 0.5f);
                 LibraryWidgets.Place(_lock.rectTransform, center, center, new Vector2(TILE * 0.34f, -TILE * 0.34f), new Vector2(32f, 32f));
                 LibraryWidgets.Icon(_lock.transform, LibraryIcon.Lock, LibraryTheme.Colors.TextSecondary, 19f);
+                _coin = LibraryWidgets.Panel("OnSale", avatar.parent, 16f, LibraryTheme.Colors.SurfaceSelected);
+                LibraryWidgets.Place(_coin.rectTransform, center, center, new Vector2(TILE * 0.34f, -TILE * 0.34f), new Vector2(32f, 32f));
+                LibraryWidgets.CoinIcon(_coin.transform, 20f);
             }
 
             internal string Id { get; }
@@ -232,6 +245,9 @@ namespace OpenSekai.App.UI
             /// <summary>The achievement that gives it, while that is not unlocked; null for an avatar to choose freely.</summary>
             internal AchievementProgress Giver { get; private set; }
 
+            /// <summary>What it costs in the 商店 while it is not bought; 0 for an avatar to choose freely.</summary>
+            internal int Price { get; private set; }
+
             internal void Bind(IReadOnlyList<AchievementProgress> goals, Func<string, bool> ownsAvatar)
             {
                 Giver = null;
@@ -240,8 +256,11 @@ namespace OpenSekai.App.UI
                     if (goal.Goal.AvatarId == Id && goal.State != AchievementState.Unlocked && ownsAvatar?.Invoke(Id) != true) Giver = goal;
                 }
 
-                _group.alpha = Giver != null ? 0.3f : 1f;
+                Price = ShopAvatars.Sells(Id) && ownsAvatar?.Invoke(Id) != true ? ShopAvatars.PriceOf(Id) : 0;
+                // Something on sale stays a little clearer than a reward still to earn: it can be had today.
+                _group.alpha = Giver != null ? 0.3f : Price > 0 ? 0.45f : 1f;
                 _lock.gameObject.SetActive(Giver != null);
+                _coin.gameObject.SetActive(Price > 0);
             }
         }
     }

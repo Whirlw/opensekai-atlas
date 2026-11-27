@@ -202,7 +202,7 @@ namespace OpenSekai.EditorTools.Screenshots
         {
             var samples = new DanSamples();
             var store = new PlayerProfileStore(root);
-            store.SetAppearance("Atlas", "halo");
+            store.SetAppearance("Atlas", "wave");
             var damage = new DanDamage(0, 1, 3, 6, 10);
             samples.Failed = new DanDefinition(100, damage, Links(0, 5), "极限五连", "star", "#F58080", 4, "ω");
             samples.Passed = new DanDefinition(100, damage, Links(5, 3), "三曲耐久", "chevron", "#526DC8", 2, "VIII");

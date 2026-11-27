@@ -289,7 +289,7 @@ namespace OpenSekai.EditorTools.Screenshots
         internal static PlayerProfileStore BuildMaster(string root)
         {
             var store = new PlayerProfileStore(root);
-            store.SetAppearance("Atlas", "halo");
+            store.SetAppearance("Atlas", "wave");
             DateTime start = DateTime.UtcNow.AddDays(-30);
             int n = 0;
             void Play(string title, int level, string difficulty, bool perfect)

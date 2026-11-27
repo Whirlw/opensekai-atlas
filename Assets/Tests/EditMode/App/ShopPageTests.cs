@@ -79,14 +79,106 @@ namespace OpenSekai.Tests.EditMode
             Assert.Throws<ArgumentException>(() => new ShopCatalog(new[] { Avatar("same", 10), Avatar("same", 20) }));
             Assert.Throws<ArgumentException>(() => new ShopItem("all", ShopCategory.All, "全部", null, 10, Color.white));
             Assert.Throws<ArgumentOutOfRangeException>(() => new ShopItem("free", ShopCategory.Theme, "免费", null, 0, Color.white));
-            Assert.That(ShopCatalog.Listed.Items, Is.Empty, "nothing is on sale yet");
+        }
+
+        [Test]
+        public void TheShopSellsSixAvatarsAtEachOfThreePrices()
+        {
+            IReadOnlyList<ShopItem> listed = ShopCatalog.Listed.Items;
+            Assert.That(listed.Select(item => item.Price), Is.EqualTo(Enumerable.Repeat(1000, 6).Concat(Enumerable.Repeat(3000, 6))
+                .Concat(Enumerable.Repeat(10000, 6))));
+            Assert.That(listed.All(item => item.Category == ShopCategory.Avatar), Is.True);
+            Assert.That(listed.Take(6).Select(item => item.AvatarId), Is.EqualTo(new[] { "note", "flick", "hexagon", "diamond", "halo", "orbit" }));
+            foreach (ShopItem item in listed)
+            {
+                Assert.That(item.Id, Is.EqualTo("avatar-" + item.AvatarId));
+                Assert.That(ProfileAvatars.IsKnown(item.AvatarId), Is.True, item.AvatarId);
+                Assert.That(AchievementGoals.ForAvatar(item.AvatarId), Is.Null, item.AvatarId + " is not an achievement's too");
+                Assert.That(item.Title, Is.Not.EqualTo(item.AvatarId), item.AvatarId + " has a name");
+                Assert.That(item.Description, Is.Not.Empty, item.AvatarId);
+            }
+
+            // The ones drawn for the shop; the dearest six move.
+            foreach (ShopItem item in listed.Skip(6))
+            {
+                Assert.That(ProfileAvatars.Find(item.AvatarId).Kind, Is.EqualTo(ProfileAvatars.Emblem.Art), item.AvatarId);
+                Assert.That(AvatarArt.Has(item.AvatarId), Is.True, item.AvatarId);
+                Assert.That(AvatarArt.Moves(item.AvatarId), Is.EqualTo(item.Price == 10000), item.AvatarId);
+                var mesh = new VectorMesh();
+                mesh.Begin(100f, 1f);
+                AvatarArt.Draw(mesh, item.AvatarId, VectorMesh.Ink.Of(200, 160, 255));
+                Assert.That(mesh.Indices.Count, Is.GreaterThan(300), item.AvatarId + " is drawn");
+                mesh.Begin(100f, 1f);
+                AvatarArt.DrawMotion(mesh, item.AvatarId, VectorMesh.Ink.Of(200, 160, 255), 1.3f);
+                Assert.That(mesh.Vertices.Count > 0, Is.EqualTo(item.Price == 10000), item.AvatarId);
+            }
+
+            int free = ProfileAvatars.All.Count(avatar => !ShopAvatars.Sells(avatar.Id) && AchievementGoals.ForAvatar(avatar.Id) == null);
+            Assert.That(free, Is.EqualTo(6), "the six plainest stay free");
+        }
+
+        [Test]
+        public void AnAvatarOnSaleIsWornOnlyOnceBought()
+        {
+            PlayerProfileStore store = WithCoins(1000);
+            Assert.That(store.OwnsAvatar("wave"), Is.True, "the icons stay free");
+            Assert.That(store.OwnsAvatar("note"), Is.False);
+            Assert.That(store.OwnsAvatar("phoenix_feather"), Is.False);
+            Assert.Throws<InvalidOperationException>(() => store.SetAppearance("Player", "note"));
+
+            // One chosen before it went on sale is worn as the default until it is bought.
+            store.SetAppearance("Player", "wave");
+            string profile = Directory.GetFiles(_root, "profile.json", SearchOption.AllDirectories).Single();
+            File.WriteAllText(profile, "{\"nickname\":\"Player\",\"avatarId\":\"note\"}");
+            Assert.That(new PlayerProfileStore(Path.Combine(_root, "profile")).Read().Appearance.AvatarId, Is.EqualTo("default"));
+
+            ShopScreen screen = Open(store);
+            ShopItem note = screen.Catalog.Find("avatar-note");
+            Assert.That(note.AvatarId, Is.EqualTo("note"));
+            Assert.That(screen.Buy(note), Is.True);
+            Assert.That(store.OwnsAvatar("note"), Is.True);
+            Assert.That(store.Read().Appearance.AvatarId, Is.EqualTo("note"), "bought, it is worn again");
+            Assert.DoesNotThrow(() => store.SetAppearance("Player", "note"));
+            Assert.Throws<InvalidOperationException>(() => store.SetAppearance("Player", "flick"));
+            Assert.That(new PlayerProfileStore(Path.Combine(_root, "profile")).OwnsAvatar("note"), Is.True);
+        }
+
+        [Test]
+        public void ThePickerKeepsAvatarsOnSaleUntilTheyAreBought()
+        {
+            RectTransform layer = LibraryUi.CreateRect("Layer", _canvas.transform);
+            string saved = null;
+            var picker = new ProfileEditPanel(layer, (name, avatar) =>
+            {
+                saved = avatar;
+                return true;
+            });
+            try
+            {
+                picker.Open(new ProfileAppearance("Player", "wave"), Array.Empty<AchievementProgress>(), id => id == "orbit" || !ShopAvatars.Sells(id));
+                Assert.That(Find(layer.gameObject, "OnSale", "Tilenote").activeSelf, Is.True);
+                Assert.That(Find(layer.gameObject, "OnSale", "Tileorbit").activeSelf, Is.False, "bought");
+                Assert.That(Find(layer.gameObject, "OnSale", "Tileheart").activeSelf, Is.False, "free");
+                Assert.That(Find(layer.gameObject, "OnSale", "Tilestar_crown").activeSelf, Is.True);
+
+                Find(layer.gameObject, "Hit", "Tilestar_crown").GetComponent<Button>().onClick.Invoke();
+                Assert.That(Text(layer.gameObject, "LockNote"), Is.EqualTo("在商店用 10,000 金币兑换后可用"));
+                Find(layer.gameObject, "Hit", "Tileorbit").GetComponent<Button>().onClick.Invoke();
+                Assert.That(Text(layer.gameObject, "LockNote"), Is.Empty);
+                Find(layer.gameObject, "Save").GetComponent<Button>().onClick.Invoke();
+                Assert.That(saved, Is.EqualTo("orbit"));
+            }
+            finally
+            {
+                picker.Dispose();
+            }
         }
 
         [Test]
         public void WithNothingOnSaleEveryKindSaysWhatIsComing()
         {
             PlayerProfileStore store = WithCoins();
-            ShopScreen screen = Open(store);
+            ShopScreen screen = Open(store, new ShopCatalog(Array.Empty<ShopItem>()));
             Assert.That(Text(screen.gameObject, "Balance"), Is.EqualTo(ShopCopy.Coins(store.ReadCoins())));
             Assert.That(Tiles(screen), Is.Zero);
             Assert.That(Shelves(screen), Is.EqualTo(new[] { "ShelfAvatar", "ShelfTheme", "ShelfBackground" }));
@@ -248,16 +340,21 @@ namespace OpenSekai.Tests.EditMode
             return screen;
         }
 
-        /// <summary>A profile with one Ranked FULL COMBO on record, and the coins it gave.</summary>
-        private PlayerProfileStore WithCoins()
+        /// <summary>A profile with Ranked FULL COMBOs on record (one, unless <paramref name="coins"/> takes more), and the coins they gave.</summary>
+        private PlayerProfileStore WithCoins(long coins = 0)
         {
             var store = new PlayerProfileStore(Directory.CreateDirectory(Path.Combine(_root, "profile")).FullName);
-            store.History.Submit(new CustomMusicScorePlayHistoryRecord
+            for (int i = 1; i == 1 || store.ReadCoins() < coins; i++)
             {
-                SchemaVersion = 3, Ranked = true, RecordId = "fc-1", ScoreKey = "chart-1", PlayedAtUtc = _epoch.ToString("O"),
-                EndReason = PlayResultKind.Completed, Life = 100, PlayLevel = 28, MaximumScore = 1000000, FormulaVersion = RankingRules.FORMULA_VERSION,
-                TotalScore = 1000000, TotalComboCount = 10, MaxCombo = 10, PerfectCount = 10, IsFullCombo = true
-            }, null, out _);
+                Assert.That(i, Is.LessThan(500), "plays enough for " + coins + " coins");
+                store.History.Submit(new CustomMusicScorePlayHistoryRecord
+                {
+                    SchemaVersion = 3, Ranked = true, RecordId = "fc-" + i, ScoreKey = "chart-" + i, PlayedAtUtc = _epoch.AddMinutes(i).ToString("O"),
+                    EndReason = PlayResultKind.Completed, Life = 100, PlayLevel = 28, MaximumScore = 1000000, FormulaVersion = RankingRules.FORMULA_VERSION,
+                    TotalScore = 1000000, TotalComboCount = 10, MaxCombo = 10, PerfectCount = 10, IsFullCombo = true
+                }, null, out _);
+            }
+
             Assert.That(store.ReadCoins(), Is.GreaterThan(30), "the sample play pays for the cheapest item");
             return store;
         }
@@ -286,6 +383,9 @@ namespace OpenSekai.Tests.EditMode
 
         private static GameObject Find(GameObject root, string name) =>
             root.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == name).gameObject;
+
+        /// <summary>The object <paramref name="name"/> under the object <paramref name="parent"/>.</summary>
+        private static GameObject Find(GameObject root, string name, string parent) => Find(Find(root, parent), name);
 
         private static string Text(GameObject root, string name) =>
             root.GetComponentsInChildren<TextMeshProUGUI>(true).Single(label => label.name == name).text;

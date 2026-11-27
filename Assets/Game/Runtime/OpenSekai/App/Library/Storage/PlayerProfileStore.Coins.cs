@@ -10,10 +10,17 @@ namespace OpenSekai.App.Library
     [JsonObject(MemberSerialization.OptIn)]
     public sealed class CoinPurchase
     {
-        [JsonProperty("id", Required = Required.Always)] public string Id { get; }
-        [JsonProperty("item", Required = Required.Always)] public string Item { get; }
-        [JsonProperty("amount", Required = Required.Always)] public int Amount { get; }
-        [JsonProperty("time", Required = Required.Always)] public DateTimeOffset Time { get; }
+        [JsonProperty("id", Required = Required.Always)]
+        public string Id { get; }
+
+        [JsonProperty("item", Required = Required.Always)]
+        public string Item { get; }
+
+        [JsonProperty("amount", Required = Required.Always)]
+        public int Amount { get; }
+
+        [JsonProperty("time", Required = Required.Always)]
+        public DateTimeOffset Time { get; }
 
         [JsonConstructor]
         internal CoinPurchase(string id, string item, int amount, DateTimeOffset time)
@@ -33,8 +40,19 @@ namespace OpenSekai.App.Library
         [JsonProperty("transactions", Required = Required.Always)]
         private Dictionary<string, CoinPurchase> _transactions = new(StringComparer.Ordinal);
 
+        /// <summary>
+        /// The items bought, worked out from the purchases when first asked for and dropped whenever they
+        /// change. Only a cache: the purchases are the record of what the player owns.
+        /// </summary>
+        private HashSet<string> _bought;
+
         internal int Count => _transactions.Count;
         internal long Total => _transactions.Values.Sum(row => (long)row.Amount);
+
+        /// <summary>True once any purchase is of <paramref name="item"/>.</summary>
+        internal bool Bought(string item) =>
+            item != null && (_bought ??= new HashSet<string>(_transactions.Values.Select(row => row.Item), StringComparer.Ordinal)).Contains(item);
+
         internal IReadOnlyList<CoinPurchase> LatestFirst() => _transactions.Values.OrderByDescending(row => row.Time)
             .ThenBy(row => row.Id, StringComparer.Ordinal).ToArray();
 
@@ -59,6 +77,7 @@ namespace OpenSekai.App.Library
             int before = Count;
             foreach (var row in incoming._transactions.Values)
                 if (!Contains(row.Id, row.Item, row.Amount)) _transactions.Add(row.Id, row);
+            _bought = null;
             return Count - before;
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using OpenSekai.App.Library;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -56,9 +57,9 @@ namespace OpenSekai.App.UI
     }
 
     /// <summary>
-    /// The goods on sale, in shelf order. <see cref="Listed"/> is what the game sells; it is empty
-    /// until the first avatars, themes and backgrounds go on sale, and the page then shows what is
-    /// coming. Tools and tests swap in their own through <see cref="ShopScreen.Catalog"/>.
+    /// The goods on sale, in shelf order. <see cref="Listed"/> is what the game sells: so far the
+    /// avatars of <see cref="ShopAvatars"/>; themes and backgrounds show what is coming. Tools and
+    /// tests swap in their own through <see cref="ShopScreen.Catalog"/>.
     /// </summary>
     internal sealed class ShopCatalog
     {
@@ -80,7 +81,7 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>What the game has on sale.</summary>
-        internal static ShopCatalog Listed { get; } = new ShopCatalog(Array.Empty<ShopItem>());
+        internal static ShopCatalog Listed { get; } = new ShopCatalog(ListAvatars());
 
         internal IReadOnlyList<ShopItem> Items => _items;
 
@@ -110,6 +111,16 @@ namespace OpenSekai.App.UI
             }
 
             return items;
+        }
+
+        private static IEnumerable<ShopItem> ListAvatars()
+        {
+            foreach (ShopAvatars.Listing listing in ShopAvatars.All)
+            {
+                (string title, string description) = ShopCopy.Avatar(listing.AvatarId);
+                yield return new ShopItem(listing.ItemId, ShopCategory.Avatar, title, description, listing.Price,
+                    ProfileAvatars.Find(listing.AvatarId).Color, listing.AvatarId);
+            }
         }
     }
 }

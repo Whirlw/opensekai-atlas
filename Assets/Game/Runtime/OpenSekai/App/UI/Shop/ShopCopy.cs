@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using OpenSekai.App.Library;
 using UnityEngine;
 
@@ -80,6 +81,37 @@ namespace OpenSekai.App.UI
         /// <summary>The empty tab's line: everything is still to come, or this kind is.</summary>
         internal static string Empty(ShopCategory category) =>
             category == ShopCategory.All ? "商品正在准备中，先攒一些金币吧" : Name(category) + "即将上架";
+
+        /// <summary>The name and a line about each avatar the 商店 sells, by avatar id.</summary>
+        private static readonly Dictionary<string, (string Title, string Description)> _avatars =
+            new Dictionary<string, (string Title, string Description)>(StringComparer.Ordinal)
+            {
+                ["note"] = ("音符", "落在判定线上的一枚音符"),
+                ["flick"] = ("滑动", "向上划出的音符，带着两道箭头"),
+                ["hexagon"] = ("六边形", "大小相套的两层六边形"),
+                ["diamond"] = ("菱形", "菱形框里嵌着一颗方钻"),
+                ["halo"] = ("光环", "三圈由内向外渐淡的光环"),
+                ["orbit"] = ("轨道", "绕着星球运行的一颗小卫星"),
+                ["headphones"] = ("耳机", "软垫头梁和两只耳罩，声波从两侧漫出"),
+                ["microphone"] = ("麦克风", "聚光灯下的舞台话筒，网罩上一道高光"),
+                ["metronome"] = ("节拍器", "摆杆甩到一侧的节拍器，刻度一格一格"),
+                ["cassette"] = ("磁带", "贴着标签的盒式磁带，磁带大半绕在一边"),
+                ["penlights"] = ("应援棒", "两支交叉的应援棒，光晕连成一片"),
+                ["snare_drum"] = ("小军鼓", "鼓面紧绷的小军鼓，两根鼓棒交叉落下"),
+                ["star_crown"] = ("星冠", "顶上一颗星的王冠，宝石轮流闪光"),
+                ["crystal_note"] = ("水晶音符", "水晶切成的双音符，光沿棱边流过，从另一头散成彩虹"),
+                ["galaxy_record"] = ("银河唱片", "旋臂当作音轨的唱片，在唱臂下缓缓转动"),
+                ["corona"] = ("日冕", "日食时的日冕，日珥跳动，边缘的钻石环一闪一闪"),
+                ["star_whale"] = ("星鲸", "背上缀着星座的鲸，喷出的是星星"),
+                ["phoenix_feather"] = ("凤羽", "从深红渐变到金色的凤凰羽毛，余烬向上飘散")
+            };
+
+        /// <summary>What the 商店 calls the avatar <paramref name="avatarId"/>, and a line about it; its id when it sells no such avatar.</summary>
+        internal static (string Title, string Description) Avatar(string avatarId) =>
+            avatarId != null && _avatars.TryGetValue(avatarId, out var copy) ? copy : (avatarId, string.Empty);
+
+        /// <summary>Under the avatar picker, for an avatar still on sale.</summary>
+        internal static string AvatarOnSale(int price) => "在商店用 " + ProfileCopy.Number(price) + " " + UNIT + "兑换后可用";
 
         /// <summary>One purchase per item: the same id on a retry, and the store says it is already there.</summary>
         internal static string TransactionId(ShopItem item) => "shop:" + item.Id;

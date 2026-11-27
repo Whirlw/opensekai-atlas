@@ -142,7 +142,7 @@ namespace OpenSekai.App.Library
                 var after = claims.Apply(history);
                 var pending = new HashSet<string>(after.Where(goal => goal.State == AchievementState.Claimable).Select(goal => goal.Id));
                 preview.ReachedAchievementIds = AchievementIndex.NewlyReached(before, after).Where(pending.Contains).ToList().AsReadOnly();
-                preview.Result = new PlayerProfileSnapshot(appearance, history.Read(), dan, () => claims.Rewards(history),
+                preview.Result = new PlayerProfileSnapshot(appearance, history.Read(), dan, () => claims.Rewards(history), spending,
                     CoinBalance(history, claims, spending));
                 cancel.ThrowIfCancellationRequested();
                 preview.Id = id;

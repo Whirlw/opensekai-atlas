@@ -81,9 +81,10 @@
 #                 frame and one with a tap, an earlier level, rows with one to eight levels, the card for one
 #                 goal reached, for three at once and mid-entrance, back to page 2, and a new profile.
 #   -ShopPage     The 商店 part on a sample profile in a temp folder (never the player's own): the home card
-#                 at three times and its hand-over, the page with nothing on sale (every kind's shelf, then
-#                 one kind's), a sample catalog with each kind, the exchange card for something affordable,
-#                 something owned and something too dear, one purchase landing, back to page 2, a new profile.
+#                 at three times and its hand-over, the page as it ships (the avatars on sale, then one kind
+#                 still to come), a sample catalog with each kind, the exchange card for something affordable,
+#                 something owned and something too dear, one purchase landing, back to page 2, a new profile,
+#                 the wallet coin turning, and every avatar on sale at two moments.
 #   -MedalsPage   The achievements' medals and avatars on a sample profile in a temp folder: every series'
 #                 emblem, the special medals at every size with their motions held at four times, the
 #                 avatars, and the home card, profile, medal and avatar pickers and 成就 rows showing them.

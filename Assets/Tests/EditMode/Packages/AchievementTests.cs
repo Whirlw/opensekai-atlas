@@ -182,7 +182,7 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [TestCase("sparkle")]
-        [TestCase("note")]
+        [TestCase("wave")]
         public void ClaimedAvatarSurvivesDeletingTheLastRunAndReloading(string selected)
         {
             Save(Play(1, "ap", 500, ap: true));

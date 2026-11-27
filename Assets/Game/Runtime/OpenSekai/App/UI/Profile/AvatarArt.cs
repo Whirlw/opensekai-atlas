@@ -6,23 +6,44 @@ using Point = OpenSekai.App.UI.VectorMesh.Point;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// The emblems of the avatars that the achievements give, each drawn from what its name says. Like
-    /// the built-in ones they are flat, in the avatar's color and its lighter tone, with white kept
-    /// for the one part that is lit.
+    /// The emblems of the avatars that the achievements give, each drawn from what its name says. How
+    /// many colors one has goes with how hard it is to get. Those of a 高阶 medal or lower are flat, in
+    /// the avatar's color and its lighter tone, with white kept for the one part that is lit. With a 星阶
+    /// medal the things in them take the colors they really have (paper, metal, a yellow moon) next to
+    /// the avatar's; with a 虹阶 or special medal they are in full color, most on a sky of their own
+    /// (<see cref="Backdrop"/>). The ones only the 商店 sells are in <c>AvatarArt.Shop.cs</c>.
     ///
     /// Pure math with no Unity types. Units: the avatar's disc is 1 across, the origin its center, y up.
     /// </summary>
-    internal static class AvatarArt
+    internal static partial class AvatarArt
     {
         private const float PI = (float)Math.PI;
         private const float TAU = VectorMesh.TAU;
 
         private static readonly Ink _white = Ink.White(1f);
+        private static readonly Ink _gold = Ink.Of(255, 198, 96);
+        private static readonly Ink _goldDeep = Ink.Of(164, 102, 40);
+        private static readonly Ink _night = Ink.Of(14, 12, 28);
+
+        // What the things in the richer avatars are made of, in their own colors rather than the avatar's.
+        private static readonly Ink _graphite = Ink.Of(58, 64, 82);
+        private static readonly Ink _soot = Ink.Of(24, 26, 38);
+        private static readonly Ink _silver = Ink.Of(206, 214, 230);
+        private static readonly Ink _cream = Ink.Of(250, 240, 218);
+        private static readonly Ink _rose = Ink.Of(255, 140, 172);
+        private static readonly Ink _cyan = Ink.Of(110, 214, 255);
 
         /// <summary>The five difficulties of 白昼折光, red to violet.</summary>
         private static readonly Ink[] _five =
         {
             Ink.Of(255, 116, 124), Ink.Of(255, 208, 92), Ink.Of(120, 226, 146), Ink.Of(104, 190, 255), Ink.Of(198, 136, 255)
+        };
+
+        /// <summary>第七束光's beams from left to right: red to violet, the seventh (white) in the middle.</summary>
+        private static readonly Ink[] _seven =
+        {
+            Ink.Of(255, 96, 118), Ink.Of(255, 158, 84), Ink.Of(255, 220, 96), Ink.White(1f), Ink.Of(120, 226, 146),
+            Ink.Of(104, 190, 255), Ink.Of(198, 136, 255)
         };
 
         internal static bool Has(string id) => Find(id) != null;
@@ -55,41 +76,50 @@ namespace OpenSekai.App.UI
                 case "prism_eye": return PrismEye;
                 case "seventh_light": return SeventhLight;
                 case "final_barline": return FinalBarline;
-                default: return null;
+                default: return FindSold(id);
             }
         }
 
         // ---------------------------------------------------------------- practice and technique
 
-        /// <summary>返场灯: a spotlight hung from above, its cone on a note.</summary>
+        /// <summary>返场灯: a black stage lamp hung from above, its warm cone on a note on a violet floor.</summary>
         private static void EncoreLight(VectorMesh m, Tones t)
         {
+            Ink warm = Ink.Of(255, 234, 178);
+            Ink floor = Ink.Of(168, 132, 255);
             var lamp = new Point(0f, 0.21f);
-            var floor = new Point(0f, -0.27f);
             m.Glow(0f, -0.24f, 0.4f, 0.16f, t.Color.With(0.5f));
-            m.Beam(lamp, floor, 0.16f, 0.78f, _white.With(0.75f), t.Light.With(0.12f));
-            m.Ellipse(0f, -0.27f, 0.27f, 0.065f, 0f, t.Light.With(0.34f));
+            m.Beam(lamp, new Point(0f, -0.27f), 0.16f, 0.78f, warm.With(0.75f), t.Light.With(0.12f));
+            m.Ellipse(0f, -0.27f, 0.27f, 0.065f, 0f, floor.With(0.45f));
             m.Box(0f, -0.25f, 0.16f, 0.042f, 0.042f, _white);
             // The yoke and the lamp.
-            m.Line(0f, 0.46f, 0f, 0.36f, 0.032f, t.Light);
+            m.Line(0f, 0.46f, 0f, 0.36f, 0.032f, _silver);
             Path yoke = m.NewPath();
             yoke.Add(-0.15f, 0.22f);
             yoke.Add(-0.15f, 0.35f);
             yoke.Add(0.15f, 0.35f);
             yoke.Add(0.15f, 0.22f);
-            m.Stroke(yoke, false, 0.03f, t.Light.Fade(0.8f));
-            m.Quad(new Point(-0.085f, 0.33f), new Point(0.085f, 0.33f), new Point(0.125f, 0.15f), new Point(-0.125f, 0.15f), t.Light);
-            m.Ellipse(0f, 0.15f, 0.125f, 0.035f, 0f, _white);
-            m.Diamond(-0.24f, 0.02f, 0.028f, t.Light, default);
-            m.Diamond(0.26f, -0.06f, 0.022f, t.Light.Fade(0.8f), default);
+            m.Stroke(yoke, false, 0.03f, Ink.Lerp(_graphite, _silver, 0.45f));
+            Path body = m.NewPath();
+            body.Add(-0.085f, 0.33f);
+            body.Add(0.085f, 0.33f);
+            body.Add(0.125f, 0.15f);
+            body.Add(-0.125f, 0.15f);
+            m.Fill(body, new Point(0f, 0.24f), new VectorMesh.Across(Ink.Lerp(_graphite, _silver, 0.35f), _soot, -0.12f, 0.12f));
+            m.Line(-0.074f, 0.31f, -0.104f, 0.18f, 0.012f, _white.With(0.4f));
+            m.Ellipse(0f, 0.15f, 0.125f, 0.035f, 0f, warm);
+            m.Diamond(-0.24f, 0.02f, 0.028f, _gold, default);
+            m.Diamond(0.26f, -0.06f, 0.022f, floor, default);
         }
 
-        /// <summary>巡演手册: a booklet folded open, a route across its pages to a pin.</summary>
+        /// <summary>巡演手册: a paper booklet folded open, a red route across its pages to a pin.</summary>
         private static void TourBook(VectorMesh m, Tones t)
         {
+            Ink paper = Ink.Of(236, 228, 206);
+            Ink route = Ink.Of(244, 96, 92);
             m.Glow(0f, 0f, 0.46f, 0.4f, t.Color.With(0.4f));
-            m.Quad(new Point(-0.33f, 0.21f), new Point(0f, 0.15f), new Point(0f, -0.27f), new Point(-0.33f, -0.2f), t.Deep);
-            m.Quad(new Point(0f, 0.15f), new Point(0.33f, 0.21f), new Point(0.33f, -0.2f), new Point(0f, -0.27f), Ink.Lerp(t.Deep, t.Color, 0.45f));
+            m.Quad(new Point(-0.33f, 0.21f), new Point(0f, 0.15f), new Point(0f, -0.27f), new Point(-0.33f, -0.2f), Ink.Lerp(paper, t.Deep, 0.22f));
+            m.Quad(new Point(0f, 0.15f), new Point(0.33f, 0.21f), new Point(0.33f, -0.2f), new Point(0f, -0.27f), paper);
             Path cover = m.NewPath();
             cover.Add(-0.33f, 0.21f);
             cover.Add(0f, 0.15f);
@@ -97,38 +127,40 @@ namespace OpenSekai.App.UI
             cover.Add(0.33f, -0.2f);
             cover.Add(0f, -0.27f);
             cover.Add(-0.33f, -0.2f);
-            m.Stroke(cover, true, 0.034f, t.Light);
-            m.Line(0f, 0.15f, 0f, -0.27f, 0.024f, t.Light.Fade(0.6f));
+            m.Stroke(cover, true, 0.034f, t.Color);
+            m.Line(0f, 0.15f, 0f, -0.27f, 0.024f, Ink.Lerp(paper, t.Deep, 0.45f));
             Point[] stops = { new Point(-0.24f, -0.1f), new Point(-0.15f, 0.05f), new Point(-0.05f, -0.06f), new Point(0.09f, -0.12f), new Point(0.19f, 0f) };
             for (int i = 0; i + 1 < stops.Length; i++)
             {
                 for (int dot = 0; dot < 3; dot++)
                 {
                     Point at = Point.Lerp(stops[i], stops[i + 1], dot / 3f);
-                    m.Dot(at.X, at.Y, dot == 0 ? 0.022f : 0.012f, t.Light.Fade(dot == 0 ? 1f : 0.8f));
+                    m.Dot(at.X, at.Y, dot == 0 ? 0.022f : 0.012f, route.Fade(dot == 0 ? 1f : 0.8f));
                 }
             }
 
             // The pin stands over the page.
-            m.Kite(0.19f, 0.13f, 0.085f, 0.085f, 0.15f, _white);
-            m.Dot(0.19f, 0.135f, 0.034f, t.Color);
-            m.Line(-0.25f, 0.13f, -0.1f, 0.103f, 0.02f, t.Light.Fade(0.5f));
-            m.Line(-0.25f, 0.08f, -0.17f, 0.065f, 0.02f, t.Light.Fade(0.5f));
+            m.Kite(0.19f, 0.13f, 0.085f, 0.085f, 0.15f, route);
+            m.Dot(0.19f, 0.135f, 0.034f, _white);
+            m.Line(-0.25f, 0.13f, -0.1f, 0.103f, 0.02f, t.Color.Fade(0.6f));
+            m.Line(-0.25f, 0.08f, -0.17f, 0.065f, 0.02f, t.Color.Fade(0.6f));
         }
 
-        /// <summary>练习室的月亮: the moon in the practice room's window, over a row of keys.</summary>
+        /// <summary>练习室的月亮: a yellow moon in the practice room's window, over a row of keys.</summary>
         private static void PracticeMoon(VectorMesh m, Tones t)
         {
+            Ink moon = Ink.Of(255, 232, 160);
             m.Glow(0.02f, 0.1f, 0.4f, 0.36f, t.Color.With(0.5f));
             Path window = m.NewPath();
             window.Add(-0.25f, -0.15f);
             window.Arc(0f, 0.11f, 0.25f, 0.25f, PI, 0f, 22);
             window.Add(0.25f, -0.15f);
-            m.Fill(window, new Point(0f, 0.05f), new VectorMesh.Rise(t.Deep.With(0.9f), Ink.Lerp(t.Deep, t.Color, 0.5f), -0.15f, 0.36f));
-            MedalEmblemArt.Crescent(m, 0.01f, 0.12f, 0.15f, _white);
-            m.Diamond(0.13f, 0.2f, 0.026f, t.Light, default);
-            m.Diamond(-0.17f, 0.04f, 0.018f, t.Light.Fade(0.8f), default);
-            m.Diamond(0.17f, -0.03f, 0.018f, t.Light.Fade(0.8f), default);
+            m.Fill(window, new Point(0f, 0.05f), new VectorMesh.Rise(Ink.Of(26, 24, 70), Ink.Of(74, 70, 158), -0.15f, 0.36f));
+            m.Glow(0.01f, 0.12f, 0.2f, 0.2f, moon.With(0.35f));
+            MedalEmblemArt.Crescent(m, 0.01f, 0.12f, 0.15f, moon);
+            m.Diamond(0.13f, 0.2f, 0.026f, _gold, default);
+            m.Diamond(-0.17f, 0.04f, 0.018f, _gold.Fade(0.8f), default);
+            m.Diamond(0.17f, -0.03f, 0.018f, _white.Fade(0.8f), default);
             m.Line(0f, 0.36f, 0f, -0.15f, 0.016f, t.Light.With(0.4f));
             m.Line(-0.25f, 0.06f, 0.25f, 0.06f, 0.016f, t.Light.With(0.4f));
             window = m.NewPath();
@@ -137,24 +169,27 @@ namespace OpenSekai.App.UI
             window.Add(0.25f, -0.15f);
             m.Stroke(window, true, 0.032f, t.Light);
             // The keys under the sill, moonlit.
-            for (int i = 0; i < 7; i++) m.Box(-0.21f + i * 0.07f, -0.26f, 0.03f, 0.07f, 0.01f, t.Light.Fade(i == 3 ? 1f : 0.55f));
-            foreach (int i in new[] { 0, 1, 3, 4, 5 }) m.Box(-0.175f + i * 0.07f, -0.23f, 0.018f, 0.044f, 0.006f, t.Deep);
+            for (int i = 0; i < 7; i++) m.Box(-0.21f + i * 0.07f, -0.26f, 0.03f, 0.07f, 0.01f, i == 3 ? moon : _cream.Fade(0.88f));
+            foreach (int i in new[] { 0, 1, 3, 4, 5 }) m.Box(-0.175f + i * 0.07f, -0.23f, 0.018f, 0.044f, 0.006f, _soot);
         }
 
-        /// <summary>长线风筝: a kite at the end of one very long line.</summary>
+        /// <summary>长线风筝: a kite in four colors at the end of one very long line.</summary>
         private static void LongKite(VectorMesh m, Tones t)
         {
+            Ink yellow = Ink.Of(255, 212, 92);
+            Ink blue = Ink.Of(96, 168, 255);
             m.Glow(0.12f, 0.14f, 0.36f, 0.36f, t.Color.With(0.45f));
             // Its own path: the bows are drawn along it.
             var line = new Path();
             line.Add(0.04f, 0.02f);
             line.Curve(new Point(-0.06f, -0.16f), new Point(0.2f, -0.2f), new Point(0.04f, -0.28f), 14);
             line.Curve(new Point(-0.1f, -0.35f), new Point(-0.12f, -0.16f), new Point(-0.4f, -0.3f), 16);
-            m.Stroke(line, false, 0.02f, new VectorMesh.Ramp(t.Light, t.Light.With(0.35f)));
-            foreach (float along in new[] { 0.16f, 0.36f, 0.56f, 0.78f })
+            m.Stroke(line, false, 0.02f, new VectorMesh.Ramp(_white.With(0.9f), _white.With(0.3f)));
+            float[] bows = { 0.16f, 0.36f, 0.56f, 0.78f };
+            for (int i = 0; i < bows.Length; i++)
             {
-                Point bow = line.At(along, false);
-                m.Kite(bow.X, bow.Y, 0.045f, 0.022f, 0.022f, t.Light.Fade(1f - along * 0.4f));
+                Point bow = line.At(bows[i], false);
+                m.Kite(bow.X, bow.Y, 0.045f, 0.022f, 0.022f, (i % 2 == 0 ? yellow : blue).Fade(1f - bows[i] * 0.4f));
             }
 
             m.Place(0.14f, 0.15f, -0.6f);
@@ -163,11 +198,13 @@ namespace OpenSekai.App.UI
             var bottom = new Point(0f, -0.24f);
             var left = new Point(-0.165f, 0.04f);
             var heart = new Point(0f, 0.04f);
-            m.Kite(0f, 0.04f, 0.165f, 0.18f, 0.28f, t.Light);
-            m.Triangle(top, heart, left, _white);
+            m.Kite(0f, 0.04f, 0.165f, 0.18f, 0.28f, t.Color);
+            m.Triangle(top, heart, left, yellow);
+            m.Triangle(top, right, heart, _white);
+            m.Triangle(heart, left, bottom, blue);
             m.Triangle(heart, right, bottom, t.Color);
-            m.Line(0f, 0.22f, 0f, -0.24f, 0.014f, t.Deep.With(0.5f));
-            m.Line(-0.165f, 0.04f, 0.165f, 0.04f, 0.014f, t.Deep.With(0.5f));
+            m.Line(0f, 0.22f, 0f, -0.24f, 0.014f, _soot.With(0.55f));
+            m.Line(-0.165f, 0.04f, 0.165f, 0.04f, 0.014f, _soot.With(0.55f));
         }
 
         /// <summary>无瑕星图: a chart of the sky with every star where it should be.</summary>
@@ -207,16 +244,17 @@ namespace OpenSekai.App.UI
             m.Sparkle(0f, 0f, 0.19f, 0.19f, _white);
         }
 
-        /// <summary>流矢: an arrow in flight.</summary>
+        /// <summary>流矢: an arrow in flight, a golden shaft fletched pink and white, a steel head.</summary>
         private static void FlyingArrow(VectorMesh m, Tones t)
         {
+            Ink lilac = Ink.Of(190, 160, 255);
             m.Glow(0.12f, 0.12f, 0.36f, 0.36f, t.Color.With(0.45f));
             m.Place(0.035f, 0.035f, PI * 0.25f);
             // Along x: the tail streaks, the shaft, the feathers, the head.
-            m.Line(-0.42f, 0.1f, -0.12f, 0.1f, 0.022f, t.Light.With(0f), t.Light.With(0.65f));
+            m.Line(-0.42f, 0.1f, -0.12f, 0.1f, 0.022f, lilac.With(0f), lilac.With(0.7f));
             m.Line(-0.36f, -0.11f, -0.04f, -0.11f, 0.022f, t.Light.With(0f), t.Light.With(0.65f));
-            m.Line(-0.3f, 0.18f, -0.14f, 0.18f, 0.016f, t.Light.With(0f), t.Light.With(0.45f));
-            m.Line(-0.42f, 0f, 0.22f, 0f, 0.042f, t.Light.With(0.25f), _white);
+            m.Line(-0.3f, 0.18f, -0.14f, 0.18f, 0.016f, _cyan.With(0f), _cyan.With(0.5f));
+            m.Line(-0.42f, 0f, 0.22f, 0f, 0.042f, _gold.With(0.25f), Ink.Lerp(_gold, _white, 0.55f));
             for (int i = 0; i < 3; i++)
             {
                 float x = -0.18f - i * 0.085f;
@@ -224,7 +262,7 @@ namespace OpenSekai.App.UI
                 feather.Add(x - 0.13f, 0.085f);
                 feather.Add(x, 0f);
                 feather.Add(x - 0.13f, -0.085f);
-                m.Stroke(feather, false, 0.036f, t.Light.Fade(1f - i * 0.24f));
+                m.Stroke(feather, false, 0.036f, (i == 1 ? _white : t.Color).Fade(1f - i * 0.24f));
             }
 
             Path head = m.NewPath();
@@ -232,7 +270,7 @@ namespace OpenSekai.App.UI
             head.Add(0.14f, 0.15f);
             head.Add(0.2f, 0f);
             head.Add(0.14f, -0.15f);
-            m.Fill(head, new Point(0.24f, 0f), _white);
+            m.Fill(head, new Point(0.24f, 0f), new VectorMesh.Rise(Ink.Lerp(_silver, _graphite, 0.35f), _white, -0.15f, 0.15f));
         }
 
         /// <summary>丝线月: a moon strung from silk, one thread still hanging.</summary>
@@ -270,16 +308,16 @@ namespace OpenSekai.App.UI
             loose.Add(lower);
             loose.Curve(new Point(0.3f, -0.26f), new Point(0.16f, -0.3f), new Point(-0.02f, -0.22f), 12);
             loose.Curve(new Point(-0.2f, -0.14f), new Point(-0.3f, -0.26f), new Point(-0.2f, -0.35f), 12);
-            m.Stroke(loose, false, 0.02f, new VectorMesh.Ramp(_white, t.Light));
+            m.Stroke(loose, false, 0.02f, new VectorMesh.Ramp(_white, _rose));
             m.Diamond(lower.X, lower.Y, 0.04f, _white, default);
             for (int i = 0; i < 2; i++)
             {
                 Point knot = loose.At(0.34f + i * 0.3f, false);
-                m.Diamond(knot.X, knot.Y, 0.03f, t.Light, default);
+                m.Diamond(knot.X, knot.Y, 0.03f, _gold, default);
             }
 
-            m.Box(-0.17f, -0.365f, 0.13f, 0.032f, 0.032f, _white);
-            m.Diamond(0.16f, 0.13f, 0.03f, t.Light, default);
+            m.Box(-0.17f, -0.365f, 0.13f, 0.032f, 0.032f, _rose);
+            m.Diamond(0.16f, 0.13f, 0.03f, _gold, default);
             m.Diamond(0.27f, 0.06f, 0.02f, t.Light.Fade(0.7f), default);
         }
 
@@ -307,29 +345,32 @@ namespace OpenSekai.App.UI
             m.Line(-0.1f, -0.25f, 0.1f, -0.25f, 0.016f, t.Light.Fade(0.35f));
         }
 
-        /// <summary>接力棒: the baton, handed on along an unbroken line.</summary>
+        /// <summary>接力棒: a golden baton banded in blue, handed on along an unbroken line, on a night track.</summary>
         private static void Baton(VectorMesh m, Tones t)
         {
-            m.Glow(0f, 0f, 0.46f, 0.4f, t.Color.With(0.45f));
+            Ink band = Ink.Of(70, 108, 226);
+            Backdrop(m, Ink.Of(22, 24, 60), Ink.Of(62, 40, 98));
+            m.Glow(0f, 0f, 0.46f, 0.4f, t.Color.With(0.5f));
             Path arc = m.NewPath();
             arc.Add(-0.42f, -0.1f);
             arc.Curve(new Point(-0.2f, -0.34f), new Point(0.16f, -0.34f), new Point(0.4f, -0.12f), 20);
-            m.Stroke(arc, false, 0.02f, new VectorMesh.Ramp(t.Light.With(0f), t.Light.With(0.9f)));
-            MedalEmblemArt.Head(m, new Point(0.385f, -0.135f), 0.72f, 0.06f, t.Light);
+            m.Stroke(arc, false, 0.02f, new VectorMesh.Ramp(_rose.With(0f), _cyan));
+            MedalEmblemArt.Head(m, new Point(0.385f, -0.135f), 0.72f, 0.06f, _cyan);
             m.Place(0f, 0.03f, 0.5f);
             for (int i = 0; i < 3; i++)
-                m.Line(-0.46f + i * 0.03f, 0.17f - i * 0.17f, -0.36f, 0.17f - i * 0.17f, 0.02f, t.Light.With(0f), t.Light.With(0.6f));
-            m.Box(0f, 0f, 0.31f, 0.078f, 0.04f, t.Light);
-            m.Box(0f, 0.038f, 0.28f, 0.022f, 0.02f, _white);
-            for (int i = 0; i < 3; i++) m.Box(-0.15f + i * 0.15f, 0f, 0.026f, 0.078f, 0f, t.Color);
+                m.Line(-0.46f + i * 0.03f, 0.17f - i * 0.17f, -0.36f, 0.17f - i * 0.17f, 0.02f, _cyan.With(0f), _cyan.With(0.65f));
+            m.Box(0f, 0f, 0.31f, 0.078f, 0.04f, new VectorMesh.Rise(Ink.Lerp(t.Color, _goldDeep, 0.45f), Ink.Lerp(_gold, _white, 0.25f), -0.078f, 0.06f));
+            m.Box(0f, 0.038f, 0.28f, 0.022f, 0.02f, _white.With(0.85f));
+            for (int i = 0; i < 3; i++) m.Box(-0.15f + i * 0.15f, 0f, 0.026f, 0.078f, 0f, new VectorMesh.Rise(Ink.Lerp(band, _soot, 0.4f), band, -0.078f, 0.06f));
             m.Place(0f, 0f);
             m.Diamond(0.3f, 0.28f, 0.04f, _white, default);
-            m.Diamond(0.38f, 0.2f, 0.022f, t.Light, default);
+            m.Diamond(0.38f, 0.2f, 0.022f, _rose, default);
         }
 
-        /// <summary>半音键盘: a keyboard going up a step at a time, the next key lit.</summary>
+        /// <summary>半音键盘: a keyboard going up a step at a time through the colors, the next key lit.</summary>
         private static void ChromaticKeys(VectorMesh m, Tones t)
         {
+            Backdrop(m, Ink.Of(18, 18, 46), Ink.Of(54, 44, 106));
             m.Glow(0.06f, 0f, 0.44f, 0.4f, t.Color.With(0.45f));
             const int KEYS = 5;
             for (int i = 0; i < KEYS; i++)
@@ -337,8 +378,10 @@ namespace OpenSekai.App.UI
                 float x = -0.28f + i * 0.14f;
                 float top = -0.06f + i * 0.085f;
                 bool lit = i == KEYS - 1;
-                m.Box(x, (top - 0.3f) * 0.5f, 0.06f, (top + 0.3f) * 0.5f, 0.02f, lit ? _white : t.Light.Fade(0.6f + 0.06f * i));
-                if (lit) m.Glow(x, top - 0.06f, 0.16f, 0.2f, _white.With(0.6f));
+                Ink key = Ink.Lerp(_five[i], _white, lit ? 0.8f : 0.3f);
+                Ink foot = lit ? Ink.Lerp(_five[i], _white, 0.45f) : Ink.Lerp(_five[i], _soot, 0.3f);
+                m.Box(x, (top - 0.3f) * 0.5f, 0.06f, (top + 0.3f) * 0.5f, 0.02f, new VectorMesh.Rise(foot, key, -0.3f, top));
+                if (lit) m.Glow(x, top - 0.06f, 0.16f, 0.2f, Ink.Lerp(_five[i], _white, 0.5f).With(0.6f));
             }
 
             for (int i = 0; i < KEYS - 1; i++)
@@ -346,8 +389,8 @@ namespace OpenSekai.App.UI
                 if (i == 2) continue;
                 float x = -0.21f + i * 0.14f;
                 float top = i * 0.085f;
-                m.Box(x, top - 0.13f, 0.037f, 0.13f, 0.012f, t.Deep);
-                m.BoxLine(x, top - 0.13f, 0.037f, 0.13f, 0.012f, 0.012f, t.Light.With(0.5f));
+                m.Box(x, top - 0.13f, 0.037f, 0.13f, 0.012f, _soot);
+                m.BoxLine(x, top - 0.13f, 0.037f, 0.13f, 0.012f, 0.012f, Ink.Lerp(_five[i + 1], _white, 0.3f).With(0.6f));
             }
 
             Path climb = m.NewPath();
@@ -357,8 +400,8 @@ namespace OpenSekai.App.UI
             climb.Add(-0.06f, 0.22f);
             climb.Add(-0.06f, 0.32f);
             climb.Add(0.07f, 0.32f);
-            m.Stroke(climb, false, 0.022f, new VectorMesh.Ramp(t.Light.With(0.2f), t.Light));
-            MedalEmblemArt.Head(m, new Point(0.07f, 0.32f), 0f, 0.055f, t.Light);
+            m.Stroke(climb, false, 0.022f, new Rainbow(0.35f, 1f));
+            MedalEmblemArt.Head(m, new Point(0.07f, 0.32f), 0f, 0.055f, _five[_five.Length - 1]);
         }
 
         /// <summary>Ranker: the top crest, crowned.</summary>
@@ -391,7 +434,7 @@ namespace OpenSekai.App.UI
             m.Dot(0.36f, -0.17f, 0.034f, _white);
         }
 
-        /// <summary>后光: light all round a 段位 plate.</summary>
+        /// <summary>后光: golden light all round a 段位 plate, its ring set with cyan and rose stones.</summary>
         private static void Aureole(VectorMesh m, Tones t)
         {
             m.Glow(0f, 0f, 0.48f, 0.48f, t.Color.With(0.55f));
@@ -409,10 +452,10 @@ namespace OpenSekai.App.UI
             for (int i = 0; i < 4; i++)
             {
                 Point gem = Point.Polar(PI * 0.25f + i * PI * 0.5f, 0.25f);
-                m.Diamond(gem.X, gem.Y, 0.04f, t.Light, _white);
+                m.Diamond(gem.X, gem.Y, 0.04f, i % 2 == 0 ? _cyan : _rose, _white);
             }
 
-            m.Box(0f, 0f, 0.3f, 0.095f, 0.03f, t.Deep);
+            m.Box(0f, 0f, 0.3f, 0.095f, 0.03f, new VectorMesh.Rise(Ink.Of(22, 26, 60), Ink.Of(48, 50, 104), -0.095f, 0.095f));
             m.BoxLine(0f, 0f, 0.3f, 0.095f, 0.03f, 0.028f, t.Light);
             m.Diamond(-0.2f, 0f, 0.052f, _white, default);
             m.Line(-0.1f, 0.025f, 0.22f, 0.025f, 0.026f, t.Light);
@@ -454,21 +497,22 @@ namespace OpenSekai.App.UI
             m.Diamond(0.11f, -0.32f, 0.024f, t.Light, default);
         }
 
-        /// <summary>第七束光: seven beams over a ticket torn a hundred times; the seventh is lit.</summary>
+        /// <summary>第七束光: seven beams in seven colors over a ticket torn a hundred times; the seventh, white, is lit.</summary>
         private static void SeventhLight(VectorMesh m, Tones t)
         {
+            Backdrop(m, Ink.Of(54, 14, 40), Ink.Of(14, 12, 34));
             var stage = new Point(0f, -0.22f);
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < _seven.Length; i++)
             {
                 if (i == 3) continue;
-                float angle = PI * 0.5f - (i - 3) * 0.33f;
+                float angle = PI * 0.5f + (3 - i) * 0.33f;
                 Point to = Point.Polar(angle, 0.62f) + stage;
-                m.Beam(stage, to, 0.03f, 0.16f, t.Light.With(0.75f), t.Color.With(0.16f));
+                m.Beam(stage, to, 0.03f, 0.16f, _seven[i].With(0.8f), _seven[i].With(0.14f));
             }
 
             m.Beam(stage, new Point(0f, 0.5f), 0.07f, 0.34f, _white, _white.With(0.5f));
             m.Beam(stage, new Point(0f, 0.5f), 0.03f, 0.14f, _white, _white.With(0.7f));
-            m.Glow(0f, -0.2f, 0.4f, 0.2f, t.Light.With(0.55f));
+            m.Glow(0f, -0.2f, 0.4f, 0.2f, _gold.With(0.55f));
             m.Place(0f, -0.2f, 0f);
             Path ticket = m.NewPath();
             const float W = 0.27f;
@@ -480,33 +524,71 @@ namespace OpenSekai.App.UI
             ticket.Arc(W, 0f, BITE, BITE, PI * 0.5f, PI * 1.5f, 8);
             ticket.Add(W, -H);
             ticket.Add(-W, -H);
-            m.Fill(ticket, default, t.Deep);
-            m.Stroke(ticket, true, 0.028f, t.Light);
-            for (int i = 0; i < 4; i++) m.Dot(0.185f, -0.075f + i * 0.05f, 0.011f, t.Light);
+            m.Fill(ticket, default, new VectorMesh.Rise(Ink.Of(112, 20, 50), Ink.Lerp(t.Color, _white, 0.1f), -H, H));
+            m.Stroke(ticket, true, 0.028f, _gold);
+            for (int i = 0; i < 4; i++) m.Dot(0.185f, -0.075f + i * 0.05f, 0.011f, _gold);
             SpecialPlateArt.Hundred(m, 0f, 0f, 0.068f, 0.026f, _white);
         }
 
-        /// <summary>终止双线: the last chord before the final barline.</summary>
+        /// <summary>终止双线: the last chord before the final barline, on a gold staff in a dark hall.</summary>
         private static void FinalBarline(VectorMesh m, Tones t)
         {
-            m.Glow(0.1f, 0f, 0.42f, 0.42f, t.Color.With(0.35f));
+            Ink[] glows = { _rose, _gold, _cyan };
+            Backdrop(m, Ink.Of(50, 18, 38), Ink.Of(18, 22, 54));
+            m.Glow(0.1f, 0f, 0.42f, 0.42f, t.Color.With(0.3f));
             for (int i = 0; i < 5; i++)
             {
                 float y = (2 - i) * 0.105f;
-                m.Line(-0.42f, y, 0.25f, y, 0.014f, t.Light.With(0.1f), t.Light.With(0.75f));
+                m.Line(-0.42f, y, 0.25f, y, 0.014f, _gold.With(0.1f), _gold.With(0.8f));
             }
 
-            m.Line(0.13f, 0.225f, 0.13f, -0.225f, 0.026f, t.Light);
+            m.Line(0.13f, 0.225f, 0.13f, -0.225f, 0.026f, _gold);
             m.Line(0.225f, 0.225f, 0.225f, -0.225f, 0.075f, _white);
-            // The chord.
+            // The chord, each note in a color and a light of its own.
             float[] notes = { 0.105f, -0.0525f, -0.21f };
-            foreach (float y in notes) m.Ellipse(-0.1f, y, 0.074f, 0.054f, 0.38f, _white);
+            for (int i = 0; i < notes.Length; i++) m.Glow(-0.1f, notes[i], 0.2f, 0.14f, glows[i].With(0.5f));
             m.Line(-0.034f, -0.2f, -0.034f, 0.32f, 0.026f, _white);
-            m.Diamond(-0.28f, 0.05f, 0.028f, t.Light.Fade(0.7f), default);
-            m.Diamond(-0.28f, -0.16f, 0.02f, t.Light.Fade(0.5f), default);
+            for (int i = 0; i < notes.Length; i++)
+            {
+                m.Ellipse(-0.1f, notes[i], 0.074f, 0.054f, 0.38f, Ink.Lerp(glows[i], _white, 0.15f));
+                m.Ellipse(-0.118f, notes[i] + 0.016f, 0.026f, 0.014f, 0.38f, _white.With(0.75f));
+            }
+            m.Diamond(-0.28f, 0.05f, 0.028f, _rose.Fade(0.8f), default);
+            m.Diamond(-0.28f, -0.16f, 0.02f, _cyan.Fade(0.6f), default);
         }
 
         // ---------------------------------------------------------------- parts
+
+        /// <summary>
+        /// A sky of the avatar's own over the whole disc, from <paramref name="bottom"/> up to
+        /// <paramref name="top"/>, in place of the disc's wash of the avatar's color. Only the rim keeps that color.
+        /// </summary>
+        private static void Backdrop(VectorMesh m, Ink bottom, Ink top)
+        {
+            Path disc = m.NewPath();
+            disc.Arc(0f, 0f, 0.5f, 0.5f, 0f, TAU, 64, false);
+            m.Fill(disc, default, new VectorMesh.Rise(bottom, top, -0.5f, 0.5f));
+        }
+
+        /// <summary>The five colors of 白昼折光 along a stroke, red to violet, fading in from <c>alpha0</c>.</summary>
+        private readonly struct Rainbow : VectorMesh.IShade
+        {
+            private readonly float _alpha0;
+            private readonly float _alpha1;
+
+            internal Rainbow(float alpha0, float alpha1)
+            {
+                _alpha0 = alpha0;
+                _alpha1 = alpha1;
+            }
+
+            public Ink At(Point point, float along)
+            {
+                float at = VectorMesh.Clamp01(along) * (_five.Length - 1);
+                int stop = Math.Min((int)at, _five.Length - 2);
+                return Ink.Lerp(_five[stop], _five[stop + 1], at - stop).With(VectorMesh.Mix(_alpha0, _alpha1, along));
+            }
+        }
 
         /// <summary>An eye's outline, pointed at both ends.</summary>
         private static void Almond(Path path, float half, float tall)

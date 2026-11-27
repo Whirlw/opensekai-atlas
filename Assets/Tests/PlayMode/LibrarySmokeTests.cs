@@ -287,8 +287,7 @@ namespace OpenSekai.Tests.PlayMode
                 yield return WaitFor(() => balance.text == "100", BOOT_TIMEOUT_SECONDS, "the balance settling");
                 Assert.That(labels.Single(label => label.name == "Item").text, Is.EqualTo("节拍头像"));
                 Assert.That(labels.Single(label => label.name == "Amount").text, Is.EqualTo("−40 金币"));
-                Assert.That(shop.GetComponentsInChildren<RectTransform>().Count(rect => rect.name.StartsWith("Shelf") && rect.name != "Shelves"
-                    && rect.name != "ShelfTitle"), Is.EqualTo(3), "nothing is on sale yet");
+                Assert.That(shop.View.FindTile("avatar-phoenix_feather"), Is.Not.Null, "the avatars are on sale");
                 shop.Back();
                 yield return WaitFor(() => !home.IsShopShown && home.IsHomeShown && home.HomePage == 1, BOOT_TIMEOUT_SECONDS, "back from the shop");
                 // The 商店 card is still shrinking back into its page; settle it.

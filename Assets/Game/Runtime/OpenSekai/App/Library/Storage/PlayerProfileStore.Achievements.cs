@@ -42,11 +42,15 @@ namespace OpenSekai.App.Library
             return (true, goal.GivesMedal ? Medal.AchievementKey(id) : null, avatar);
         }
 
-        /// <summary>False for an avatar that an achievement gives and the player has not unlocked.</summary>
-        public bool OwnsAvatar(string avatarId) => OwnsAvatar(avatarId, RewardAchievements);
+        /// <summary>
+        /// False for an avatar that an achievement gives and the player has not unlocked, and for one the
+        /// 商店 sells (<see cref="ShopAvatars"/>) and the player has not bought.
+        /// </summary>
+        public bool OwnsAvatar(string avatarId) => OwnsAvatar(avatarId, RewardAchievements, Spending);
 
-        internal static bool OwnsAvatar(string avatarId, Func<IReadOnlyList<AchievementProgress>> rewards)
+        internal static bool OwnsAvatar(string avatarId, Func<IReadOnlyList<AchievementProgress>> rewards, CoinSpending spending)
         {
+            if (ShopAvatars.Sells(avatarId)) return spending.Bought(ShopAvatars.ItemId(avatarId));
             var goal = AchievementGoals.ForAvatar(avatarId);
             return goal == null || rewards().Any(item => item.Goal.AvatarId == avatarId && item.State == AchievementState.Unlocked);
         }

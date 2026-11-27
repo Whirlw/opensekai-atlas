@@ -212,7 +212,7 @@ namespace OpenSekai.EditorTools.Screenshots
                 return;
             }
 
-            profile.SetAppearance("Atlas", "halo");
+            profile.SetAppearance("Atlas", "wave");
             var random = new System.Random(7);
             DateTime now = DateTime.UtcNow;
             var runs = new List<CustomMusicScorePlayHistoryRecord>();

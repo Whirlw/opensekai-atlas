@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using OpenSekai.App.Library;
 using OpenSekai.App.UI;
+using TMPro;
 using UnityEngine;
 
 namespace OpenSekai.EditorTools.Screenshots
@@ -20,6 +21,9 @@ namespace OpenSekai.EditorTools.Screenshots
 
         /// <summary>The wallet coin held part way round: coming off the face, half way, almost side on, the back coming in.</summary>
         private static readonly float[] _shopCoinTurns = { 0.06f, 0.14f, 0.23f, 0.33f };
+
+        /// <summary>The avatars on sale held at two times, so that the moving ones show two moments.</summary>
+        private static readonly float[] _shopAvatarTimes = { 0.6f, 1.9f };
 
         /// <summary>
         /// The 商店 part on the 成就 sample profile in a temporary folder (never the player's own):
@@ -79,7 +83,7 @@ namespace OpenSekai.EditorTools.Screenshots
                     throw new InvalidOperationException("The 商店 part did not open.");
                 }
 
-                yield return Capture(shot, stem + "-coming", "nothing on sale yet: every kind's shelf", null);
+                yield return Capture(shot, stem + "-listed", "what the game sells: the avatars, then the kinds still to come", null);
                 screen.SetFilter(ShopCategory.Theme);
                 yield return new WaitForSecondsRealtime(0.7f);
                 yield return Capture(shot, stem + "-coming-theme", "nothing on sale yet: the 主题 shelf", null);
@@ -141,9 +145,20 @@ namespace OpenSekai.EditorTools.Screenshots
                     yield return null;
                     yield return Capture(shot, stem + "-coin" + Mathf.RoundToInt(turn * 100f), "the wallet coin " + turn + " of a turn round", null);
                 }
+
+                foreach (float time in _shopAvatarTimes)
+                {
+                    MedalClock.Held = time;
+                    GameObject gallery = BuildShopAvatarGallery();
+                    yield return null;
+                    yield return null;
+                    yield return Capture(shot, stem + "-avatars" + Mathf.RoundToInt(time * 10f), "the avatars on sale, at " + time + " s", null, time);
+                    UnityEngine.Object.Destroy(gallery);
+                }
             }
             finally
             {
+                MedalClock.Held = null;
                 if (screen != null) screen.Catalog = null;
                 home.ProfileStore = null;
                 home.ShowLibraryImmediately();
@@ -156,6 +171,33 @@ namespace OpenSekai.EditorTools.Screenshots
                     Log("could not delete " + root + ": " + exception.Message);
                 }
             }
+        }
+    }
+
+    internal sealed partial class ScreenshotDriver
+    {
+        /// <summary>Every avatar on sale at the sizes it is shown at, with its name and price.</summary>
+        private static GameObject BuildShopAvatarGallery()
+        {
+            RectTransform root = GalleryRoot("Shop avatar gallery", out GameObject host);
+            IReadOnlyList<ShopItem> items = ShopCatalog.Listed.Items;
+            for (int i = 0; i < items.Count; i++)
+            {
+                float x = 170f + i % 6 * 316f;
+                float y = 160f + i / 6 * 350f;
+                foreach ((float size, float dx, float dy) in new[] { (220f, 0f, 0f), (56f, -70f, 150f), (40f, 0f, 150f), (104f, 92f, 150f) })
+                {
+                    var view = new ProfileAvatarView(root, "Avatar", size, glow: size > 200f);
+                    LibraryWidgets.Place(view.Root, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(x + dx, -(y + dy)), new Vector2(size, size));
+                    view.SetAvatar(items[i].AvatarId);
+                }
+
+                TextMeshProUGUI name = LibraryWidgets.Label("Name", root, items[i].Title + "  " + ShopCopy.Price(items[i].Price), 20f,
+                    LibraryTheme.Colors.TextSecondary, FontStyles.Normal, TextAlignmentOptions.Center);
+                LibraryWidgets.Place(name.rectTransform, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(x, -(y - 136f)), new Vector2(260f, 30f));
+            }
+
+            return host;
         }
     }
 
