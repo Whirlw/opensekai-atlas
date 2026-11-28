@@ -321,12 +321,12 @@ namespace OpenSekai.Tests.PlayMode
             home.ShowHomeImmediately();
             yield return null;
             Assert.That(home.HomePage, Is.Zero);
-            Assert.That(home.IsPracticeShown, Is.False);
+            Assert.That(home.IsClipsShown, Is.False);
 
             var canvas = home.transform.Find("HomeCanvas").GetComponent<Canvas>();
             var events = EventSystem.current;
             Assert.That(events, Is.Not.Null);
-            Transform setup = null;
+            ClipsScreen clips = null;
             try
             {
                 // Start inside the library card even when the test player uses a 4:3 viewport.
@@ -357,25 +357,27 @@ namespace OpenSekai.Tests.PlayMode
                 }
                 ExecuteEvents.Execute(drag.pointerDrag, drag, ExecuteEvents.endDragHandler);
                 Assert.That(drag.eligibleForClick, Is.False, "a swipe cancels the library card press");
-                Assert.That(home.HomePage, Is.EqualTo(-1), "a rightward drag selects the practice page");
+                Assert.That(home.HomePage, Is.EqualTo(-1), "a rightward drag selects the 更多 page");
 
                 var card = home.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == "ClipsCard");
                 var button = card.GetComponentInChildren<Button>(true);
                 yield return WaitFor(() => button.IsInteractable(),
-                    BOOT_TIMEOUT_SECONDS, "settling on the practice page after a right swipe");
+                    BOOT_TIMEOUT_SECONDS, "settling on the 更多 page after a right swipe");
                 Vector2 center = Center(card);
                 Assert.That(center.x, Is.GreaterThan(Screen.width * 0.5f), "剪辑 occupies the right column");
                 Assert.That(center.y, Is.GreaterThan(Screen.height * 0.5f), "剪辑 occupies the upper card");
                 Click(button);
-                yield return WaitFor(() => home.IsPracticeShown, BOOT_TIMEOUT_SECONDS, "opening practice settings");
-                yield return null;
+                yield return WaitFor(() => home.IsClipsShown, BOOT_TIMEOUT_SECONDS, "the 剪辑 card growing into its page");
+                clips = home.GetComponentInChildren<ClipsScreen>();
+                yield return WaitFor(() => clips.GetComponentInChildren<GraphicRaycaster>().enabled, BOOT_TIMEOUT_SECONDS, "the 剪辑 page taking input");
+                yield return new WaitForSecondsRealtime(0.5f);
 
-                setup = home.transform.Find("ClipsScreen/PracticeSetup");
-                Assert.That(canvas.gameObject.activeInHierarchy, Is.False);
-                Assert.That(setup.Find("Title").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("剪辑"));
-                var picker = setup.Find("DanLibraryPicker");
+                var page = clips.transform.Find("ClipsCanvas");
+                Assert.That(canvas.gameObject.activeInHierarchy, Is.False, "the home page is hidden under the part");
+                Assert.That(page.Find("ClipsPage/TopBar/Title").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("剪辑"));
+                var picker = page.Find("Modals/DanLibraryPicker");
                 Assert.That(picker.gameObject.activeInHierarchy, Is.False);
-                var song = setup.Find("Columns/Editor/Body/Song").GetComponent<Button>();
+                var song = page.Find("ClipsPage/Body/Right/Editor/Surface/Body/Song").GetComponent<Button>();
                 Click(song);
                 yield return WaitFor(() => picker.gameObject.activeInHierarchy, BOOT_TIMEOUT_SECONDS, "opening the chart picker");
                 Assert.That(picker.Find("Frame/Card/Title").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("选择练习谱面"));
@@ -383,7 +385,8 @@ namespace OpenSekai.Tests.PlayMode
             }
             finally
             {
-                if (setup != null) setup.Find("Close").GetComponent<Button>().onClick.Invoke();
+                if (clips != null) clips.SetPresented(false, false);
+                home.ShowHomeImmediately();
                 home.SeekHomePage(0);
             }
 

@@ -54,7 +54,9 @@ namespace OpenSekai.App.UI
         private HomeSplash _splash;
         private BrandEmblem _emblem;
         private HomeAboutPanel _about;
-        private PracticeSetupPanel _practice;
+        private ClipsScreen _clips;
+        private PracticeClipStore _clipStore;
+        private PracticeTemplateStore _templateStore;
         private LibrarySettingsPanel _settings;
         private JacketThumbnails _thumbnails;
         private CancellationTokenSource _jacketLoad;
@@ -72,7 +74,8 @@ namespace OpenSekai.App.UI
         public static float IntroLength => HomeSplash.Length;
 
         public bool IsHomeShown => _homeShown;
-        internal bool IsPracticeShown => _homeShown && _practice?.IsOpen == true;
+        /// <summary>True while the 剪辑 part is on screen.</summary>
+        public bool IsClipsShown => _clips != null && _clips.IsPresented;
 
         /// <summary>True while the server part is on screen.</summary>
         public bool IsServerShown => _server != null && _server.IsPresented;
@@ -92,7 +95,7 @@ namespace OpenSekai.App.UI
         /// <summary>True while the 商店 part is on screen.</summary>
         public bool IsShopShown => _shop != null && _shop.IsPresented;
 
-        /// <summary>Capture coordinates retain 0 for the library and 1 for the profile. Practice is -1.</summary>
+        /// <summary>Capture coordinates retain 0 for the library and 1 for the profile. 更多 is -1.</summary>
         public int HomePage => _view.Page - HomeView.PageOf(HomeDestination.Library);
 
         /// <summary>
@@ -110,6 +113,19 @@ namespace OpenSekai.App.UI
                 if (_achievements != null) _achievements.Store = value;
                 if (_shop != null) _shop.Store = value;
             }
+        }
+
+        /// <summary>
+        /// Where the 剪辑 part keeps its clips and templates; the player's own files unless a tool
+        /// swapped in others (screenshots use samples so they never show or change the player's own).
+        /// </summary>
+        internal void UsePracticeStores(PracticeClipStore clips, PracticeTemplateStore templates)
+        {
+            _clipStore = clips;
+            _templateStore = templates;
+            if (_clips == null) return;
+            _clips.ClipStore = clips;
+            _clips.TemplateStore = templates;
         }
 
         /// <summary>Where back from the resource pack part leads: the page it was opened from.</summary>
@@ -141,7 +157,10 @@ namespace OpenSekai.App.UI
             else
             {
                 screen.HideHome();
-                if (!screen.RestoreDanAfterCourse() && !screen.RestoreServerAfterLive()) screen.ShowReadyLibrary(false);
+                if (!screen.RestoreDanAfterCourse() && !screen.RestoreClipsAfterPractice() && !screen.RestoreServerAfterLive())
+                {
+                    screen.ShowReadyLibrary(false);
+                }
             }
 
             return screen;
@@ -162,6 +181,7 @@ namespace OpenSekai.App.UI
             HideDan();
             HideAchievements();
             HideShop();
+            HideClips();
             HideHome();
             _view.TurnTo(HomeView.PageOf(HomeDestination.Library), false);
             ShowReadyLibrary(false);
@@ -182,6 +202,7 @@ namespace OpenSekai.App.UI
             HideDan();
             HideAchievements();
             HideShop();
+            HideClips();
             ShowHome(refreshSummary);
             _about.Hide();
             _splash.Evaluate(HomeSplash.Length);
@@ -235,6 +256,7 @@ namespace OpenSekai.App.UI
             HideDan();
             HideAchievements();
             HideShop();
+            HideClips();
             HideHome();
             EnsureServer().SetPresented(true, false);
         }
@@ -266,6 +288,7 @@ namespace OpenSekai.App.UI
             HideDan();
             HideAchievements();
             HideShop();
+            HideClips();
             HideHome();
             _packsOrigin = PackOrigin.Home;
             EnsurePacks().SetPresented(true, false);
@@ -298,6 +321,7 @@ namespace OpenSekai.App.UI
             HideDan();
             HideAchievements();
             HideShop();
+            HideClips();
             HideHome();
             _view.TurnTo(HomeView.PageOf(HomeDestination.Profile), false);
             EnsureProfile().SetPresented(true, false);
@@ -316,6 +340,7 @@ namespace OpenSekai.App.UI
             HideProfile();
             HideAchievements();
             HideShop();
+            HideClips();
             HideHome();
             _view.TurnTo(HomeView.PageOf(HomeDestination.Dan), false);
             EnsureDan().SetPresented(true, false);
@@ -334,6 +359,7 @@ namespace OpenSekai.App.UI
             HideProfile();
             HideDan();
             HideShop();
+            HideClips();
             HideHome();
             _view.TurnTo(HomeView.PageOf(HomeDestination.Profile), false);
             EnsureAchievements().SetPresented(true, false);
@@ -386,7 +412,7 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
-        /// Holds the hand-over to the 段位 part at <paramref name="amount"/> (0 the practice page at
+        /// Holds the hand-over to the 段位 part at <paramref name="amount"/> (0 the 更多 page at
         /// rest, 1 the 段位 card covering the screen), for screenshots of the transition.
         /// </summary>
         public void SeekDanHandoff(float amount)
@@ -397,6 +423,20 @@ namespace OpenSekai.App.UI
             TickIdle(IntroLength);
             _view.TurnTo(HomeView.PageOf(HomeDestination.Dan), false);
             _view.ApplyExpansion(HomeDestination.Dan, Mathf.Clamp01(amount));
+        }
+
+        /// <summary>
+        /// Holds the hand-over to the 剪辑 part at <paramref name="amount"/> (0 the 更多 page at
+        /// rest, 1 the 剪辑 card covering the screen), for screenshots of the transition.
+        /// </summary>
+        public void SeekClipsHandoff(float amount)
+        {
+            ShowHomeImmediately();
+            _idle.TryCancel();
+            _idle = default;
+            TickIdle(IntroLength);
+            _view.TurnTo(HomeView.PageOf(HomeDestination.Clips), false);
+            _view.ApplyExpansion(HomeDestination.Clips, Mathf.Clamp01(amount));
         }
 
         /// <summary>
@@ -436,7 +476,7 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
-        /// Selects a capture position: 0 for the library, 1 for the profile, -1 for practice.
+        /// Selects a capture position: 0 for the library, 1 for the profile, -1 for 更多.
         /// Fractional positions hold a swipe between pages.
         /// </summary>
         public void SeekHomePage(float progress)
@@ -464,6 +504,9 @@ namespace OpenSekai.App.UI
 
         /// <summary>What tapping the 商店 card does.</summary>
         public void EnterShop() => OpenShop();
+
+        /// <summary>What tapping the 剪辑 card does.</summary>
+        public void EnterClips() => OpenClips();
 
         /// <summary>What tapping the 资源包 card does.</summary>
         public void EnterPacks() => OpenPacks();
@@ -502,7 +545,7 @@ namespace OpenSekai.App.UI
             var root = (RectTransform)_canvasRoot.transform;
             _backdrop = new HomeBackdrop(root);
             _view = new HomeView(root, OpenLibrary, OpenAbout, OpenSettings, ShowComingSoon, OpenServer, OpenPacks, OpenProfile, OpenDan,
-                OpenAchievements, OpenPracticeLibrary, OpenPractice, OpenShop);
+                OpenAchievements, OpenClips, OpenShop);
             if (ServerChartDownloads.Current != null)
             {
                 ServerChartDownloads.Current.StatusChanged += ShowServerStatus;
@@ -558,38 +601,78 @@ namespace OpenSekai.App.UI
             return _library;
         }
 
-        private HomeDestination _libraryOrigin = HomeDestination.Library;
-
-        private void OpenPracticeLibrary()
+        /// <summary>The 剪辑 card grows over the 更多 page, then the part rises out of it.</summary>
+        private void OpenClips()
         {
-            if (_navigating || !_homeShown) return;
-            if (LibraryModes.Locked(LibraryMode.Practice))
+            if (_navigating || !_homeShown)
             {
-                _view.ShowToast("请先在曲库的「模式」中关闭死亡模式");
                 return;
             }
-            if (!LibraryModes.Enabled(LibraryMode.Practice)) LibraryModes.Toggle(LibraryMode.Practice);
-            EnterLibraryFrom(HomeDestination.Practice);
+
+            _navigating = true;
+            UiSound.Play(UiCue.Forward);
+            ClipsScreen clips = EnsureClips();
+            _view.PlayExpand(HomeDestination.Clips, () =>
+            {
+                HideHome();
+                clips.SetPresented(true, true);
+                _navigating = false;
+            });
         }
 
-        private void OpenPractice()
+        /// <summary>The 剪辑 card returns to its slot on the 更多 page.</summary>
+        private void ReturnFromClips()
         {
-            if (_navigating || !_homeShown) return;
-            _practice ??= new PracticeSetupPanel(transform, _camera, _context.Playback, _context.Packages.LoadItems, RestorePracticeHome);
-            _canvasRoot.SetActive(false);
-            _camera.enabled = false;
-            _practice.Open();
+            if (_navigating || _clips == null || !_clips.IsPresented)
+            {
+                return;
+            }
+
+            _navigating = true;
+            _clips.PlayExit(() =>
+            {
+                _clips.SetPresented(false, false);
+                ShowHome();
+                _splash.Evaluate(HomeSplash.Length);
+                _view.PlayCollapse(HomeDestination.Clips, () => _navigating = false);
+            });
         }
 
-        private void RestorePracticeHome()
+        private ClipsScreen EnsureClips()
         {
-            _canvasRoot.SetActive(_homeShown);
-            _camera.enabled = _homeShown;
+            if (_clips != null)
+            {
+                return _clips;
+            }
+
+            _clips = ClipsScreen.Create(_context.Playback, _context.Packages.LoadItems);
+            _clips.transform.SetParent(transform, false);
+            _clips.ClipStore = _clipStore;
+            _clips.TemplateStore = _templateStore;
+            _clips.BackRequested += ReturnFromClips;
+            return _clips;
         }
 
-        private void OpenLibrary() => EnterLibraryFrom(HomeDestination.Library);
+        private void HideClips()
+        {
+            if (_clips != null && _clips.IsPresented)
+            {
+                _clips.SetPresented(false, false);
+            }
+        }
 
-        private void EnterLibraryFrom(HomeDestination origin)
+        /// <summary>After a practice the 剪辑 page started, opens the page again where the player left it.</summary>
+        private bool RestoreClipsAfterPractice()
+        {
+            ClipDraft draft = ClipsReturnHandoff.Take();
+            if (draft == null) return false;
+            _library?.SetPresented(false, false);
+            _view.TurnTo(HomeView.PageOf(HomeDestination.Clips), false);
+            EnsureClips().Restore(draft);
+            return true;
+        }
+
+        private void OpenLibrary()
         {
             if (_navigating || !_homeShown)
             {
@@ -604,8 +687,7 @@ namespace OpenSekai.App.UI
                 _splash.Evaluate(HomeSplash.Length);
             }
             UiSound.Play(UiCue.Forward);
-            _libraryOrigin = origin;
-            _view.PlayExpand(origin, () => _libraryCovered = true);
+            _view.PlayExpand(() => _libraryCovered = true);
         }
 
         private void GoHome()
@@ -621,7 +703,7 @@ namespace OpenSekai.App.UI
                 _library.SetPresented(false, false);
                 ShowHome();
                 _splash.Evaluate(HomeSplash.Length);
-                _view.PlayCollapse(_libraryOrigin, () => _navigating = false);
+                _view.PlayCollapse(() => _navigating = false);
             });
         }
 
@@ -1275,7 +1357,6 @@ namespace OpenSekai.App.UI
         {
             _showHomeWhenReady = false;
             _homeShown = false;
-            if (_practice?.IsOpen == true) _practice.Close();
             _libraryCovered = false;
             _splash.Stop();
             _idle.TryCancel();
@@ -1369,6 +1450,17 @@ namespace OpenSekai.App.UI
                 return;
             }
 
+            if (_clips != null && _clips.IsPresented)
+            {
+                if (!_clips.TryHandleBack())
+                {
+                    UiSound.Play(UiCue.Back);
+                    ReturnFromClips();
+                }
+
+                return;
+            }
+
             if (_achievements != null && _achievements.IsPresented)
             {
                 if (!_achievements.TryHandleBack())
@@ -1422,8 +1514,6 @@ namespace OpenSekai.App.UI
                 _settings.Back();
                 return;
             }
-
-            if (_practice?.TryHandleBack() == true) return;
 
             if (_about.IsOpen)
             {
@@ -1685,7 +1775,6 @@ namespace OpenSekai.App.UI
 
         private void OnDestroy()
         {
-            _practice?.Dispose();
             if (ServerChartDownloads.Current != null)
             {
                 ServerChartDownloads.Current.StatusChanged -= ShowServerStatus;
@@ -1725,6 +1814,11 @@ namespace OpenSekai.App.UI
             if (_shop != null)
             {
                 _shop.BackRequested -= ReturnFromShop;
+            }
+
+            if (_clips != null)
+            {
+                _clips.BackRequested -= ReturnFromClips;
             }
 
             if (_server != null)

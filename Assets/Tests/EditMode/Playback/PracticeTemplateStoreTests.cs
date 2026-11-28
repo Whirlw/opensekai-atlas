@@ -26,6 +26,23 @@ namespace OpenSekai.Tests.EditMode.Playback
         }
 
         [Test]
+        public void DeletingAClipKeepsTheOthersAndAnUnknownIdChangesNothing()
+        {
+            var path = Path.Combine(_directory, "clips.json");
+            var store = new PracticeClipStore(path);
+            var template = new PracticeTemplate("热身", new[] { PracticeStep.Play(1f) });
+            store.Save(new PracticeClip { Id = "a", Song = "练习曲", ChartKey = "chart", From = 0, To = 3, Template = template });
+            store.Save(new PracticeClip { Id = "b", Song = "练习曲", ChartKey = "chart", From = 4, Template = template });
+            store.Delete("a");
+            Assert.That(store.Load().Select(c => c.Id), Is.EqualTo(new[] { "b" }));
+            string saved = File.ReadAllText(path);
+            store.Delete("missing");
+            Assert.That(File.ReadAllText(path), Is.EqualTo(saved));
+            new PracticeClipStore(Path.Combine(_directory, "none.json")).Delete("a");
+            Assert.That(File.Exists(Path.Combine(_directory, "none.json")), Is.False);
+        }
+
+        [Test]
         public void ClipsKeepIndependentRangesAndTemplateSnapshotsOnTheSameChart()
         {
             var store = new PracticeClipStore(Path.Combine(_directory, "clips.json"));

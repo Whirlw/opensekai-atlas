@@ -61,6 +61,25 @@ namespace OpenSekai.App.UI
         internal RectTransform Content { get; }
         internal Button Button { get; }
 
+        private MotionHandle _shake;
+
+        /// <summary>Shakes the card from side to side: what a tap on a part that is not available does.</summary>
+        internal void Shake()
+        {
+            _shake.TryCancel();
+            RectTransform body = Body;
+            _shake = LMotion.Shake.Create(0f, 14f, 0.42f)
+                .WithFrequency(9)
+                .WithDampingRatio(0.75f)
+                .WithRandomSeed(1117)
+                .WithScheduler(HomeMotion.Scheduler)
+                .WithOnComplete(() => body.anchoredPosition = Vector2.zero)
+                .WithOnCancel(() => body.anchoredPosition = Vector2.zero)
+                .Bind(x => body.anchoredPosition = new Vector2(x, 0f));
+        }
+
+        internal void StopShake() => _shake.TryCancel();
+
         /// <summary>
         /// 0 leaves the card in its own colors; 1 is the page ground it grows into when it opens
         /// a page over the whole screen (shadow, hairline and top light gone).
@@ -460,7 +479,6 @@ namespace OpenSekai.App.UI
         private readonly Image _chip;
         private readonly TextMeshProUGUI _chipLabel;
         private readonly IHomeCardArt _art;
-        private MotionHandle _shake;
 
         internal HomeFeatureCard(
             Transform parent, string name, string eyebrow, string title, string description, Color32 tint,
@@ -469,7 +487,7 @@ namespace OpenSekai.App.UI
             _frame = new HomeCardFrame(parent, name, HomeTheme.Layout.CARD_RADIUS, null, 0.975f);
             _frame.Button.onClick.AddListener(() =>
             {
-                if (!available) Shake();
+                if (!available) _frame.Shake();
                 _art?.Poke();
                 onClick?.Invoke();
             });
@@ -563,23 +581,9 @@ namespace OpenSekai.App.UI
             _art?.Tick(time);
         }
 
-        internal void Shake()
-        {
-            _shake.TryCancel();
-            RectTransform body = _frame.Body;
-            _shake = LMotion.Shake.Create(0f, 14f, 0.42f)
-                .WithFrequency(9)
-                .WithDampingRatio(0.75f)
-                .WithRandomSeed(1117)
-                .WithScheduler(HomeMotion.Scheduler)
-                .WithOnComplete(() => body.anchoredPosition = Vector2.zero)
-                .WithOnCancel(() => body.anchoredPosition = Vector2.zero)
-                .Bind(x => body.anchoredPosition = new Vector2(x, 0f));
-        }
-
         internal void Dispose()
         {
-            _shake.TryCancel();
+            _frame.StopShake();
             _art?.Dispose();
         }
     }

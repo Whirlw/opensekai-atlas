@@ -22,6 +22,44 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(PracticeForm.ReadRange(from, to), Is.EqualTo((start, end)));
         }
 
+        [TestCase("1:02.5", 62.5d)]
+        [TestCase(" 0:05 ", 5d)]
+        [TestCase("2：00", 120d)]
+        [TestCase("10:00.125", 600.125d)]
+        public void TimesReadAsMinutesAndSeconds(string text, double seconds) =>
+            Assert.That(PracticeForm.Seconds(text), Is.EqualTo(seconds));
+
+        [TestCase("1:60")]
+        [TestCase("1:")]
+        [TestCase(":30")]
+        [TestCase("1:2:3")]
+        [TestCase("-1:00")]
+        [TestCase("1:-5")]
+        [TestCase("a:05")]
+        public void MalformedMinutesAreRefused(string text) =>
+            Assert.Throws<FormatException>(() => PracticeForm.Seconds(text));
+
+        [TestCase(62.437d, "1:02.437")]
+        [TestCase(5d, "0:05")]
+        [TestCase(119.9996d, "2:00")]
+        [TestCase(-0.5d, "-0.5")]
+        public void TimesAreShownAsMinutesAndReadBack(double seconds, string text)
+        {
+            Assert.That(PracticeForm.Time(seconds), Is.EqualTo(text));
+            Assert.That(PracticeForm.Seconds(text), Is.EqualTo(seconds).Within(0.0005d));
+        }
+
+        [Test]
+        public void ClipLinesDescribeTheRangeItsLengthAndTheSteps()
+        {
+            Assert.That(PracticeForm.Range(62.4d, 75.8d), Is.EqualTo("1:02.4 – 1:15.8"));
+            Assert.That(PracticeForm.Range(0d, null), Is.EqualTo("0:00 – 谱尾"));
+            Assert.That(PracticeForm.Length(62.4d, 75.8d), Is.EqualTo("13.4 秒"));
+            Assert.That(PracticeForm.Length(0d, null), Is.Null);
+            var template = PracticeForm.ReadSequence("热身", "0.5x, 2s, 1x");
+            Assert.That(PracticeForm.Describe(template), Is.EqualTo("0.5x → 休息 2s → 1x"));
+        }
+
         [TestCase("4.2", "4.2")]
         [TestCase("5", "-3")]
         [TestCase("Infinity", "")]
@@ -59,12 +97,13 @@ namespace OpenSekai.Tests.EditMode
             Assert.Throws<FormatException>(() => PracticeForm.ReadSequence("模板", sequence));
 
         [Test]
-        public void PracticeAndClipsAreOnTheLeftAndProfileIsOnTheRight()
+        public void MultiplayerAndClipsAreOnTheLeftAndProfileIsOnTheRight()
         {
             int library = HomeView.PageOf(HomeDestination.Library);
             Assert.That(HomeView.PageOf(HomeDestination.Profile), Is.EqualTo(library + 1));
-            Assert.That(HomeView.PageOf(HomeDestination.Practice), Is.EqualTo(library - 1));
-            Assert.That((int)HomeDestination.Practice % 3, Is.Zero);
+            Assert.That(HomeView.PageOf(HomeDestination.Multiplayer), Is.EqualTo(library - 1));
+            Assert.That(HomeView.PageOf(HomeDestination.Clips), Is.EqualTo(library - 1));
+            Assert.That((int)HomeDestination.Multiplayer % 3, Is.Zero);
         }
 
         [Test]

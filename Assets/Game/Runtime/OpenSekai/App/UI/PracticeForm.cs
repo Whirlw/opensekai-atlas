@@ -8,12 +8,53 @@ namespace OpenSekai.App.UI
 {
     internal static class PracticeForm
     {
+        /// <summary>Chart seconds written as "62.5", or as minutes and seconds, "1:02.5".</summary>
         internal static double Seconds(string value)
         {
-            if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
-                && !double.IsInfinity(seconds) && !double.IsNaN(seconds)) return seconds;
-            throw new FormatException("请输入有效的秒数。");
+            string text = (value ?? string.Empty).Trim().Replace('：', ':');
+            int colon = text.IndexOf(':');
+            if (colon < 0)
+            {
+                if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
+                    && !double.IsInfinity(seconds) && !double.IsNaN(seconds)) return seconds;
+            }
+            else if (colon > 0 && colon < text.Length - 1 && colon == text.LastIndexOf(':')
+                && int.TryParse(text.Substring(0, colon), NumberStyles.None, CultureInfo.InvariantCulture, out int minutes)
+                && double.TryParse(text.Substring(colon + 1), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double rest)
+                && rest < 60d)
+            {
+                return minutes * 60d + rest;
+            }
+
+            throw new FormatException("请输入有效的时间，例如 62.5 或 1:02.5。");
         }
+
+        /// <summary>
+        /// "1:02.437" for 62.437 seconds: minutes, then seconds with only the decimals they need (up
+        /// to three, so <see cref="Seconds"/> reads back what was saved). A time before the chart's
+        /// zero stays in plain seconds.
+        /// </summary>
+        internal static string Time(double seconds)
+        {
+            if (seconds < 0d) return seconds.ToString("0.###", CultureInfo.InvariantCulture);
+            double rounded = Math.Round(seconds, 3);
+            int minutes = (int)(rounded / 60d);
+            double rest = rounded - minutes * 60d;
+            return minutes.ToString(CultureInfo.InvariantCulture) + ":" + rest.ToString("00.###", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>A clip's range for a line of text: "1:02.4 – 1:15.8", or "– 谱尾" when it plays to the end.</summary>
+        internal static string Range(double from, double? to) => Time(from) + " – " + (to.HasValue ? Time(to.Value) : "谱尾");
+
+        /// <summary>How long a range lasts, "13.4 秒"; null when it plays to the end.</summary>
+        internal static string Length(double from, double? to) =>
+            to.HasValue ? (to.Value - from).ToString("0.#", CultureInfo.InvariantCulture) + " 秒" : null;
+
+        /// <summary>A template's steps for a line of text: "0.5x → 休息 2s → 1x".</summary>
+        internal static string Describe(PracticeTemplate template) =>
+            string.Join(" → ", template.Steps.Select(step => step.Kind == PracticeStepKind.Play
+                ? step.Speed.ToString("0.###", CultureInfo.InvariantCulture) + "x"
+                : "休息 " + step.RestSeconds.ToString("0.###", CultureInfo.InvariantCulture) + "s"));
 
         internal static (double start, double? end) ReadRange(string from, string to)
         {

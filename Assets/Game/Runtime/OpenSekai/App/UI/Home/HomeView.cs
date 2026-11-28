@@ -12,7 +12,7 @@ namespace OpenSekai.App.UI
     /// </summary>
     internal enum HomeDestination
     {
-        Practice,
+        Multiplayer,
         Clips,
         Dan,
         Library,
@@ -24,8 +24,8 @@ namespace OpenSekai.App.UI
     }
 
     /// <summary>
-    /// The home menu opens on the library. Swiping right reveals the practice card,
-    /// while swiping left reveals the profile, shop and achievement cards.
+    /// The home menu opens on the library. Swiping right reveals the 更多 page (多人模式, 剪辑 and
+    /// 段位), while swiping left reveals the profile, shop and achievement cards.
     /// </summary>
     internal sealed class HomeView : IDisposable, IHomeSwipeTarget
     {
@@ -33,7 +33,7 @@ namespace OpenSekai.App.UI
         private const int CARDS_PER_PAGE = 3;
         private const int NO_POINTER = int.MinValue;
         private const float RUBBER = 0.3f;
-        private static readonly string[] _pageNames = { "练习", "游玩", "个人" };
+        private static readonly string[] _pageNames = { "更多", "游玩", "个人" };
 
         private readonly RectTransform _root;
         private readonly CanvasGroup _group;
@@ -50,7 +50,7 @@ namespace OpenSekai.App.UI
         private readonly HomeFeatureCard _dan;
         private readonly HomeFeatureCard _shop;
         private readonly HomeFeatureCard _achievements;
-        private readonly HomeFeatureCard _practice;
+        private readonly HomeMultiplayerCard _multiplayer;
         private readonly HomeFeatureCard _clips;
         private HomeMedalArt _medal;
         private readonly HomePageTabs _tabs;
@@ -81,9 +81,10 @@ namespace OpenSekai.App.UI
         /// <param name="openProfile">The 个人信息 card was tapped.</param>
         /// <param name="openDan">The 段位 card was tapped.</param>
         /// <param name="openAchievements">The 成就 card was tapped.</param>
+        /// <param name="openClips">The 剪辑 card was tapped.</param>
         internal HomeView(RectTransform parent, Action openLibrary, Action openAbout, Action openSettings, Action<string> comingSoon,
             Action openServer = null, Action openPacks = null, Action openProfile = null, Action openDan = null,
-            Action openAchievements = null, Action openPractice = null, Action openClips = null, Action openShop = null)
+            Action openAchievements = null, Action openClips = null, Action openShop = null)
         {
             _root = LibraryUi.CreateRect("Home", parent);
             LibraryUi.Stretch(_root);
@@ -161,13 +162,12 @@ namespace OpenSekai.App.UI
                 available: openAchievements != null, status: openAchievements != null ? "查看进度" : null);
             _profile = new HomeProfileCard(Slot(2, 0).Rect, () => openProfile?.Invoke());
 
-            _practice = new HomeFeatureCard(Slot(0, 0).Rect, "PracticeCard", "PRACTICE", "练习模式",
-                "选择谱面 · 调整倍速 · 全曲练习", HomeTheme.Colors.Periwinkle, root => new HomeStackArt(root),
-                () => openPractice?.Invoke(), available: openPractice != null, status: "选择谱面");
+            // Not built yet: the card only says so.
+            _multiplayer = new HomeMultiplayerCard(Slot(0, 0).Rect, () => comingSoon?.Invoke("多人模式"));
             _clips = new HomeFeatureCard(Slot(0, 1).Rect, "ClipsCard", "CLIPS", "剪辑",
-                "保存歌曲片段 · 应用练习模板", HomeTheme.Colors.Violet, root => new HomeStackArt(root),
+                "保存歌曲片段 · 应用练习模板", HomeTheme.Colors.Violet, root => new HomeClipArt(root),
                 () => openClips?.Invoke(), available: openClips != null, status: "管理片段");
-            Bind(0, 0, _practice);
+            Bind(0, 0, _multiplayer);
             Bind(0, 1, _clips);
             Bind(0, 2, _dan);
             Bind(1, 0, _library);
@@ -576,7 +576,7 @@ namespace OpenSekai.App.UI
             _dan.Dispose();
             _shop.Dispose();
             _achievements.Dispose();
-            _practice.Dispose();
+            _multiplayer.Dispose();
             _clips.Dispose();
         }
 

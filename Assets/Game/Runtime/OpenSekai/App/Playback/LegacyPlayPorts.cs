@@ -58,7 +58,7 @@ namespace OpenSekai.App.Playback
             get
             {
                 var home = UI.HomeScreen.Current;
-                if (home != null && (home.IsServerShown || home.IsPracticeShown)) return true;
+                if (home != null && (home.IsServerShown || home.IsClipsShown)) return true;
                 ILibraryPage page = LibraryPageRegistry.Current;
                 if (page != null)
                 {

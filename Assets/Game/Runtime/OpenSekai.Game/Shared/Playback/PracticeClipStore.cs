@@ -46,5 +46,16 @@ namespace OpenSekai.Shared.Playback
                 AtomicFile.WriteAllText(_path, JsonConvert.SerializeObject(clips, Formatting.Indented));
             }
         }
+
+        /// <summary>Removes the clip with <paramref name="id"/>; the file is left alone when there is none.</summary>
+        public void Delete(string id)
+        {
+            lock (_fileLock)
+            {
+                var clips = ReadClips();
+                if (clips.RemoveAll(c => c.Id == id) == 0) return;
+                AtomicFile.WriteAllText(_path, JsonConvert.SerializeObject(clips, Formatting.Indented));
+            }
+        }
     }
 }
