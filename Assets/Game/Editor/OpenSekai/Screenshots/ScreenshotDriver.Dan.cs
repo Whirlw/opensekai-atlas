@@ -46,7 +46,7 @@ namespace OpenSekai.EditorTools.Screenshots
                 home.ShowHomeImmediately();
                 home.SeekHomePage(-1f);
                 yield return new WaitForSecondsRealtime(0.3f);
-                yield return Capture(shot, stem + "-page2", "practice page with the 段位 card", null);
+                yield return Capture(shot, stem + "-page2", "更多 page with the 段位 card", null);
                 home.SeekDanHandoff(0.5f);
                 yield return null;
                 yield return null;

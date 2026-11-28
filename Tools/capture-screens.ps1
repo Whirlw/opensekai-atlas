@@ -85,6 +85,9 @@
 #                 still to come), a sample catalog with each kind, the exchange card for something affordable,
 #                 something owned and something too dear, one purchase landing, back to page 2, a new profile,
 #                 the wallet coin turning, and every avatar on sale at two moments.
+#   -MorePage     The 更多 page and the 剪辑 part on sample clips in a temp folder (never the player's own): the
+#                 cards at three moments, the 多人模式 hint, the 剪辑 hand-over, nothing saved, the sample clips,
+#                 a new clip, a sequence that does not read, a missing chart, the delete card and the picker.
 #   -MedalsPage   The achievements' medals and avatars on a sample profile in a temp folder: every series'
 #                 emblem, the special medals at every size with their motions held at four times, the
 #                 avatars, and the home card, profile, medal and avatar pickers and 成就 rows showing them.
@@ -126,6 +129,7 @@ param(
     [switch]$DanPage,
     [switch]$AchievementsPage,
     [switch]$ShopPage,
+    [switch]$MorePage,
     [switch]$MedalsPage,
     [switch]$RankingTiers,
     [switch]$Sample,
@@ -192,7 +196,7 @@ if ($Request) {
     }
     if ($StyleGuide) {
         $Sample = $true; $HomePage = $true; $Server = $true; $Packs = $true; $ProfilePage = $true; $DanPage = $true
-        $AchievementsPage = $true; $ShopPage = $true; $MedalsPage = $true; $RankingTiers = $true; $SettingsTrace = $true; $introDefault = $true
+        $AchievementsPage = $true; $ShopPage = $true; $MorePage = $true; $MedalsPage = $true; $RankingTiers = $true; $SettingsTrace = $true; $introDefault = $true
         if (-not $Result) { $Result = 'default,fc,ap,outside,auto,failed,retired,savefailed,loaderror' }
         if (-not $infoTimes) { $infoTimes = @(0.3, 1.5) }
         if (-not $Package) { $Package = 'Aurora Line' }
@@ -213,6 +217,7 @@ if ($Request) {
     if ($DanPage) { [void]$shots.Add(@{ kind = 'dan' }) }
     if ($AchievementsPage) { [void]$shots.Add(@{ kind = 'achievements' }) }
     if ($ShopPage) { [void]$shots.Add(@{ kind = 'shop' }) }
+    if ($MorePage) { [void]$shots.Add(@{ kind = 'more' }) }
     if ($MedalsPage) { [void]$shots.Add(@{ kind = 'medals' }) }
     if ($RankingTiers) { [void]$shots.Add(@{ kind = 'ranking' }) }
     if ($introDefault) { [void]$shots.Add(@{ kind = 'intro' }) }
@@ -266,7 +271,7 @@ if ($Request) {
         if ($Difficulty) { $shot.difficulty = $Difficulty }
         Add-TimedShot $shot $finishTimes
     }
-    if ($shots.Count -eq 0) { throw 'Nothing to capture: pass -All, -HomePage, -Server, -Packs, -ProfilePage, -DanPage, -AchievementsPage, -ShopPage, -MedalsPage, -RankingTiers, -Sample, -StyleGuide, -Intro, -Live, -Info, -Finish, -Library, -Settings, -SettingsTrace, -Result or -Request.' }
+    if ($shots.Count -eq 0) { throw 'Nothing to capture: pass -All, -HomePage, -Server, -Packs, -ProfilePage, -DanPage, -AchievementsPage, -ShopPage, -MorePage, -MedalsPage, -RankingTiers, -Sample, -StyleGuide, -Intro, -Live, -Info, -Finish, -Library, -Settings, -SettingsTrace, -Result or -Request.' }
 
     $requestPath = Join-Path $requestDir "request-$stamp.json"
     $body = @{ outDir = $OutDir; width = $Width; height = $Height; shots = @($shots) }
