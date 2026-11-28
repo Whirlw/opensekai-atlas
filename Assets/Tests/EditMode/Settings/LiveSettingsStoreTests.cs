@@ -75,6 +75,20 @@ namespace OpenSekai.Tests.EditMode.Settings
         }
 
         [Test]
+        public void BackgroundBrightnessDefaultsToFullAndPersistsIndependentlyOfMovieBrightness()
+        {
+            File.WriteAllText(_path, "{\"MovieBrightness\":0.4}");
+            var store = new LiveSettingsStore(_path);
+            var settings = store.Load();
+            Assert.That(settings.Brightness, Is.EqualTo(1f));
+            settings.Brightness = 0f;
+            Assert.That(store.Save(settings), Is.True);
+            var nextPlay = new LiveSettingsStore(_path).CaptureSnapshot().ToLegacyData();
+            Assert.That(nextPlay.Brightness, Is.Zero);
+            Assert.That(nextPlay.MovieBrightness, Is.EqualTo(0.4f));
+        }
+
+        [Test]
         public void SavedValuesComeBack()
         {
             var store = new LiveSettingsStore(_path);

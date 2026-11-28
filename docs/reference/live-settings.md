@@ -45,6 +45,7 @@
 | 界面音量 | `ApplicationLocalSettings.UiVolume` | 0–100% | 立即 |
 | 响度平均 | `ApplicationLocalSettings.LoudnessNormalization` | 用于试听和演奏 | 正在播放的试听立即生效 |
 | 2D MV 亮度 | `MovieBrightness` | 0–100%，每步 10%，默认 100% | 下次开局 |
+| 背景亮度 | `Brightness` | 0–100%，每步 10%，默认 100%。用于未播放 2D MV 时的封面、舞台和资源包背景 | 下次开局 |
 | 音符皮肤、打击音与特效 | 跳转行 | 打开资源包页面 | — |
 
 音符皮肤、打击音和打击特效的两套内置资源已移至资源包页面，由 `MaterialPackState.Builtin` 保存（套装编号 1 / 2）。首次读取缺少该字段的资源包索引时，会从下面三个旧字段导入一次。之后设置面板不再写入这三个字段，见 [资源包页面](../architecture/resource-pack-screen.md)。

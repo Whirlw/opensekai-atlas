@@ -63,6 +63,8 @@ namespace Sekai.Live
 		private MeshRenderer _movieQuadRenderer;
 		private Material _movieMaterial;
 		private bool _movieModeActive;
+		internal bool IsMovieModeActive => _movieModeActive;
+		internal event System.Action MovieModeChanged;
 		private bool _pendingMoviePlay;
 		private bool _movieStarted;
 		private float _pendingMovieStartTime;
@@ -430,7 +432,7 @@ namespace Sekai.Live
 			}
 
 			gameObject.SetActive(true);
-			_movieModeActive = true;
+			SetMovieModeActive(true);
 			_pendingMoviePlay = false;
 			_pendingMovieStartTime = 0f;
 			SetJacketsActive(false);
@@ -522,8 +524,6 @@ namespace Sekai.Live
 			}
 
 			Debug.LogWarningFormat("2DMV playback failed. url:{0} error:{1}", source != null ? source.url : string.Empty, message);
-			_movieModeActive = false;
-			StopMovie();
 			SetupStaticBackground();
 		}
 
@@ -758,9 +758,16 @@ namespace Sekai.Live
 			return Screen.height > 0 ? (float)Screen.width / Screen.height : BASE_ASPECT;
 		}
 
+		private void SetMovieModeActive(bool active)
+		{
+			if (_movieModeActive == active) return;
+			_movieModeActive = active;
+			MovieModeChanged?.Invoke();
+		}
+
 		private void DisableMovieMode()
 		{
-			_movieModeActive = false;
+			SetMovieModeActive(false);
 			StopMovie();
 			if (movieModeRoot != null)
 			{

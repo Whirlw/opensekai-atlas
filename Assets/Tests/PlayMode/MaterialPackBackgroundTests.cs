@@ -23,6 +23,38 @@ namespace OpenSekai.Tests.PlayMode
 {
     public sealed class MaterialPackBackgroundTests
     {
+        [Test]
+        public void MovieAndJacketUseIndependentBrightnessDuringTheIntroFade()
+        {
+            var host = new GameObject("Background brightness test");
+            host.SetActive(false);
+            try
+            {
+                var controller = host.AddComponent<BaseLiveController>();
+                var settings = new LiveSettingData { Brightness = .4f, MovieBrightness = .7f };
+                typeof(BaseLiveController).GetProperty(nameof(controller.Settings)).SetValue(controller, settings);
+                var views = LiveViewFactory.Create(null, host.transform);
+                var front = views.OfType<LiveFrontView>().Single();
+                var background = views.OfType<Background2DView>().Single();
+                front.Setup(controller);
+                var material = front.transform.Find("Background").GetComponent<Renderer>().sharedMaterial;
+                const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                var fade = typeof(LiveFrontView).GetMethod("SetBackgroundFade", flags);
+                var movieMode = typeof(Background2DView).GetMethod("SetMovieModeActive", flags);
+
+                fade.Invoke(front, new object[] { .5f });
+                Assert.That(material.color.r, Is.EqualTo(.2f).Within(.001f));
+                movieMode.Invoke(background, new object[] { true });
+                Assert.That(material.color.r, Is.EqualTo(.5f).Within(.001f), "The movie quad already applies its own brightness.");
+                movieMode.Invoke(background, new object[] { false });
+                Assert.That(material.color.r, Is.EqualTo(.2f).Within(.001f), "Fallback must preserve the current intro fade.");
+            }
+            finally
+            {
+                Object.Destroy(host);
+            }
+        }
+
         [UnityTest]
         public IEnumerator OrderedImagesAndSongJacketsSurviveMissingArtAndRetry() => Exercise(false);
 

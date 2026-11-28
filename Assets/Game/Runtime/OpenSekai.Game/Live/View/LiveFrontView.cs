@@ -103,6 +103,8 @@ namespace Sekai.Live
 		private NoteShowRateView noteShowRateView;
 
 		private Material _backgroundMaterial;
+		private Background2DView _backgroundView;
+		private float _backgroundFade;
 
 		private BaseLiveController _baseController;
 		private NotesViewManager _notesViewManager;
@@ -216,7 +218,7 @@ namespace Sekai.Live
 				{
 					musicInfoView.gameObject.SetActive(false);
 				}
-				SetBackgroundBrightness(GetTargetBackgroundBrightness());
+				SetBackgroundFade(1f);
 				return;
 			}
 
@@ -246,7 +248,7 @@ namespace Sekai.Live
 			LiveEntryCurtain.Release();
 			ResolveMusicInfo()?.Play(1f, false, 0f, null, null);
 			_introFinished = true;
-			SetBackgroundBrightness(GetTargetBackgroundBrightness());
+			SetBackgroundFade(1f);
 		}
 
 		private bool _introFinished = true;
@@ -497,6 +499,9 @@ namespace Sekai.Live
 		private void SetupBackgroundMaterial(BaseLiveController controller)
 		{
 			_backgroundMotion.TryCancel();
+			if (_backgroundView != null) _backgroundView.MovieModeChanged -= ApplyBackgroundBrightness;
+			_backgroundView = controller?.GetComponentInChildren<Background2DView>(true);
+			if (_backgroundView != null) _backgroundView.MovieModeChanged += ApplyBackgroundBrightness;
 			ResolveBackgroundRenderer();
 			if (backgroundRenderer == null)
 			{
@@ -516,7 +521,7 @@ namespace Sekai.Live
 				_backgroundMaterial = new Material(sourceMaterial);
 				backgroundRenderer.material = _backgroundMaterial;
 				_backgroundMaterial.mainTexture = controller?.BackgroundTexture;
-				SetBackgroundBrightness(0f);
+				SetBackgroundFade(0f);
 			}
 
 			backgroundRenderer.enabled = true;
@@ -608,7 +613,6 @@ namespace Sekai.Live
 
 		private void FadeInBackground(Action onComplete)
 		{
-			float brightness = GetTargetBackgroundBrightness();
 			if (_backgroundMaterial == null)
 			{
 				onComplete?.Invoke();
@@ -616,29 +620,31 @@ namespace Sekai.Live
 			}
 
 			_backgroundMotion.TryCancel();
-			Color from = _backgroundMaterial.color;
-			Color to = new Color(brightness, brightness, brightness, 1f);
-			_backgroundMotion = LMotion.Create(0f, 1f, 2f)
+			_backgroundMotion = LMotion.Create(_backgroundFade, 1f, 2f)
 				.WithEase(Ease.OutQuad)
 				.WithScheduler(LiveMotion.Scheduler())
 				.WithOnComplete(onComplete)
-				.Bind(progress => _backgroundMaterial.color = Color.LerpUnclamped(from, to, progress));
+				.Bind(SetBackgroundFade);
 		}
 
-		private float GetTargetBackgroundBrightness()
+		private void SetBackgroundFade(float fadeAmount)
 		{
-			return Mathf.Clamp01(_baseController?.Settings?.Brightness ?? 1f);
+			_backgroundFade = fadeAmount;
+			ApplyBackgroundBrightness();
 		}
 
-		private void SetBackgroundBrightness(float brightness)
+		private void ApplyBackgroundBrightness()
 		{
 			if (_backgroundMaterial == null)
 			{
 				return;
 			}
 
-			float clamped = Mathf.Clamp01(brightness);
-			_backgroundMaterial.color = new Color(clamped, clamped, clamped, 1f);
+			// The movie material already applies MovieBrightness before the intro fade.
+			float brightness = _backgroundView != null && _backgroundView.IsMovieModeActive
+				? _backgroundFade
+				: _backgroundFade * Mathf.Clamp01(_baseController?.Settings?.Brightness ?? 1f);
+			_backgroundMaterial.color = new Color(brightness, brightness, brightness, 1f);
 		}
 
 		private void SetFadeAlpha(float alpha)
@@ -1012,6 +1018,7 @@ namespace Sekai.Live
 
 		private void OnDestroy()
 		{
+			if (_backgroundView != null) _backgroundView.MovieModeChanged -= ApplyBackgroundBrightness;
 			if (_backgroundMaterial != null)
 			{
 				Destroy(_backgroundMaterial);
