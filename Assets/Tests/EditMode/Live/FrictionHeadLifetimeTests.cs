@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using OpenSekai.Charts;
+using OpenSekai.Shared.Live.Simulation;
 using Sekai;
 using Sekai.Core.Live;
 using Sekai.Live;
@@ -29,6 +30,8 @@ namespace OpenSekai.Tests.EditMode.Live
 			internal readonly List<(NoteCategory category, NoteResult result, float at)> Judged = new();
 			internal float Now;
 			internal int InputFeedbackCount;
+			internal readonly List<string> NativeSounds = new();
+			public override void NativeHitSound(NoteBase note, string cue) => NativeSounds.Add(cue);
 			internal readonly List<int> Combos = new();
 			public override void UpdateCombo(LiveScore score) => Combos.Add(score.combo);
 			internal readonly List<int> Scores = new();
@@ -199,7 +202,7 @@ namespace OpenSekai.Tests.EditMode.Live
 			}
 			_harness.Arrange(new MusicScore(new[] { key.MusicScoreInfo }, System.Array.Empty<EventBase>(), new[] { key }));
 			_harness.Logic.Notes.BindNativeVisuals(1);
-			_harness.BindViews(_view);
+			var sounds = BindSoundRecorder(native);
 			_harness.Logic.SetScoreLogic(new ScoreLogic(null));
 			Step(0.8f, false);
 			if (flick) Step(hit - 0.01f, false, Rest(hit - 0.01f, TouchPhase.Began));
@@ -208,6 +211,7 @@ namespace OpenSekai.Tests.EditMode.Live
 			Assert.That(key.Result, Is.EqualTo(NoteResult.Perfect), "input settles this frame");
 			Assert.That(_harness.Logic.Score.perfectCount, Is.EqualTo(1));
 			Assert.That(_view.Judged.Count, Is.EqualTo(alreadyAtLine ? 1 : 0));
+			Assert.That(sounds.Count, Is.EqualTo(alreadyAtLine ? 1 : 0));
 			Assert.That(_view.Removed.Contains(key), Is.EqualTo(alreadyAtLine));
 			Assert.That(_view.InputFeedbackCount, Is.EqualTo(alreadyAtLine ? 0 : 1));
 			if (!alreadyAtLine)
@@ -215,12 +219,14 @@ namespace OpenSekai.Tests.EditMode.Live
 				float crossing = (float)key.VisualTargetTime - lead;
 				Step(crossing - 0.002f, false);
 				Assert.That(_view.Judged, Is.Empty);
+				Assert.That(sounds, Is.Empty);
 				Assert.That(LiveConfig.ViewProgressOf(key, (float)key.VisualTargetTime - 0.002f), Is.GreaterThan(0f).And.LessThan(1f));
 				Assert.That(_harness.Logic.IsNotesAllFinished, Is.False);
 				Step(crossing + 0.001f, false);
 			}
 			Step(1.3f, false);
 			Assert.That(_view.Judged.Count, Is.EqualTo(1));
+			Assert.That(sounds, Has.Count.EqualTo(1));
 			Assert.That(_view.Removed.FindAll(n => n == key).Count, Is.EqualTo(1));
 		}
 
@@ -256,6 +262,104 @@ namespace OpenSekai.Tests.EditMode.Live
 			Assert.That(_view.Judged[0].result, Is.EqualTo(result));
 			Assert.That(_view.Combos, Is.EqualTo(new[] { combo }));
 			Assert.That(_view.Removed, Is.EqualTo(new[] { key }));
+		}
+
+		[Test]
+		public void RubHoldEffectStartsWhenItsHeadReachesTheVisibleLine()
+		{
+			LiveConfig.HasVisualLatency = true;
+			LiveConfig.ViewLeadSeconds = 0.1f;
+			var bar = Arrange(RubBar());
+			Step(0.8f, false);
+			Step(0.95f, false, Rest(0.95f, TouchPhase.Began));
+			Assert.That(bar.HasFinger, Is.True);
+			var hold = _viewObject.AddComponent<LongTapEffectView>();
+			Assert.That(hold.IsHeldForVisuals(bar, (float)bar.VisualTargetTime - 0.001f), Is.False);
+			Assert.That(hold.IsHeldForVisuals(bar, (float)bar.VisualTargetTime), Is.True);
+			Assert.That(hold.IsHeldForVisuals(bar, (float)bar.VisualTailTime), Is.False);
+		}
+
+		private List<string> BindSoundRecorder(bool native)
+		{
+			var sounds = _view.NativeSounds;
+			if (native) _harness.BindViews(_view);
+			else
+			{
+				var front = _viewObject.AddComponent<LiveFrontView>();
+				var tap = _viewObject.AddComponent<TapEffectView>();
+				const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+				typeof(LiveFrontView).GetField("_tapEffect", fields).SetValue(front, tap);
+				typeof(TapEffectView).GetField("_playSeAction", fields).SetValue(tap, (System.Action)(() => sounds.Add("legacy")));
+				_harness.BindViews(_view, front);
+			}
+			return sounds;
+		}
+
+		[TestCase(false)]
+		[TestCase(true)]
+		public void AtlasRubHeadAndTailEachSoundOnTheirOwnVisibleCrossing(bool critical)
+		{
+			LiveConfig.HasVisualLatency = true;
+			LiveConfig.ViewLeadSeconds = 0.02f;
+			var type = critical ? NoteType.Critical : NoteType.Default;
+			var bar = new FrictionLongNote(Info(1f), 1, 4, 5, NoteCategory.FrictionLong, type, null, 1f);
+			var tail = new FrictionNote(Info(2f), 2, 4, 5, NoteCategory.Friction, 0f, type, 1f);
+			bar.AddNoteListAndSetupChildNote(tail);
+			_harness.Arrange(new MusicScore(new[] { bar.MusicScoreInfo }, System.Array.Empty<EventBase>(), new NoteBase[] { bar }));
+			var sounds = BindSoundRecorder(false);
+			Step(0.8f, false);
+			for (int millis = 940; millis <= 2050; millis++)
+			{
+				float now = millis / 1000f;
+				Step(now, false, Rest(now, millis == 940 ? TouchPhase.Began : TouchPhase.Stationary));
+				if (millis is 979 or 981 or 1979 or 1981 or 2050)
+					Assert.That(sounds.Count, Is.EqualTo(millis < 980 ? 0 : millis < 1980 ? 1 : 2), $"at {millis} ms");
+			}
+			Assert.That(tail.Result, Is.EqualTo(NoteResult.Perfect));
+		}
+
+		[TestCase(false, 30f, 0.94f)]
+		[TestCase(true, 30f, 0.94f)]
+		[TestCase(false, 100f, 0.95f)]
+		[TestCase(true, 100f, 0.95f)]
+		[TestCase(false, -30f, 0.99f)]
+		[TestCase(true, -30f, 1.04f)]
+		public void TraceSoundPlaysOnceWhenBothContactAndVisualCrossingHaveOccurred(bool native, float visualMs, float contact)
+		{
+			LiveConfig.HasVisualLatency = true;
+			var timing = new TimingCompensation(0f, visualMs, 0f);
+			LiveConfig.ViewLeadSeconds = timing.ViewLeadSeconds;
+			var key = new FrictionNote(Info(1f), 1, 4, 5, NoteCategory.Friction, 0f, NoteType.Default, 1f);
+			if (native)
+			{
+				key.SetNextRushScroll(new NextRushScrollTimeline(System.Array.Empty<NextRushScrollTimeline.Change>(), 0), 1.015625);
+				key.NativeEffectKind = NextRushEffectKind.CriticalTrace;
+			}
+			_harness.Arrange(new MusicScore(new[] { key.MusicScoreInfo }, System.Array.Empty<EventBase>(), new NoteBase[] { key }));
+			_harness.Logic.Notes.BindNativeVisuals(1);
+			var sounds = BindSoundRecorder(native);
+			Step(0.8f, false);
+			Step(contact, false, Rest(contact, TouchPhase.Began));
+			Assert.That(key.Result, Is.EqualTo(NoteResult.Perfect));
+			float crossing = (float)key.VisualTargetTime - timing.ViewLeadSeconds;
+			if (contact < crossing)
+			{
+				Assert.That(sounds, Is.Empty);
+				Assert.That(_view.Judged, Is.Empty);
+				float before = crossing - 0.001f;
+				Step(before, false);
+				Assert.That(LiveConfig.ViewProgressOf(key, timing.ViewTime(before)), Is.GreaterThan(0f).And.LessThan(1f));
+				Assert.That(sounds, Is.Empty);
+				// Supply the rendered endpoint directly, as the controller supplies its view clock.
+				_harness.Logic.OnUpdate(crossing, INPUT_BASE + crossing, (float)key.VisualTargetTime);
+				_harness.Source.Clear();
+				_harness.OnInput();
+				_harness.OnView();
+			}
+			Assert.That(_view.Judged, Has.Count.EqualTo(1));
+			Assert.That(sounds, Has.Count.EqualTo(1));
+			Step(1.1f, false);
+			Assert.That(sounds, Is.EqualTo(new[] { native ? LiveSoundDefine.SE_LIVE_FRICTION_CRITICAL : "legacy" }));
 		}
 
 		[Test]
@@ -337,6 +441,7 @@ namespace OpenSekai.Tests.EditMode.Live
 			LiveConfig.HasVisualLatency = true;
 			LiveConfig.ViewLeadSeconds = -0.1f;
 			var key = new FrictionNote(Info(1f), 1, 4, 5, NoteCategory.Friction, 0f, NoteType.Default, 1f);
+			key.NativeEffectKind = NextRushEffectKind.Trace;
 			_harness.Arrange(new MusicScore(new[] { key.MusicScoreInfo }, System.Array.Empty<EventBase>(), new NoteBase[] { key }));
 			_harness.BindViews(_view);
 			Step(0.8f, false);
@@ -344,6 +449,7 @@ namespace OpenSekai.Tests.EditMode.Live
 			Assert.That(key.Result, Is.EqualTo(NoteResult.Perfect));
 			_harness.Logic.SeekPractice(1.5f);
 			Step(1.5f, false);
+			Assert.That(_view.NativeSounds, Is.Empty);
 			Assert.That(_view.Judged, Is.Empty);
 			Assert.That(_view.Combos, Is.Empty);
 		}

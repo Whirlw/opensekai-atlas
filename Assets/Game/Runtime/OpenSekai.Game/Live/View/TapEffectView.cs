@@ -347,6 +347,7 @@ namespace Sekai
 
 			LatencyCapture.Record("note_effect", noteId: note.Id, result: result);
 			if (playInputFeedback) PlayInputFeedback(checkPlayedHaptic);
+			else if (!native && note is NoteBase { HasTimedTraceFeedback: true }) _playSeAction?.Invoke();
 		}
 
 		private static bool HasTapFeedback(INote note)
@@ -364,7 +365,7 @@ namespace Sekai
 		{
 			if (!HasTapFeedback(note)) return;
 			SetNoteInfo(note, note.IsNextRush);
-			PlayInputFeedback(checkPlayedHaptic);
+			PlayInputFeedback(checkPlayedHaptic, playSound: !note.HasTimedTraceFeedback);
 		}
 
 		private void SetNoteInfo(INote note, bool native)
@@ -386,9 +387,9 @@ namespace Sekai
 			};
 		}
 
-		private void PlayInputFeedback(Func<bool> checkPlayedHaptic)
+		private void PlayInputFeedback(Func<bool> checkPlayedHaptic, bool playSound = true)
 		{
-			if (!_noteInfo.native)
+			if (playSound && !_noteInfo.native)
 				_playSeAction?.Invoke();
 			if (checkPlayedHaptic == null || !checkPlayedHaptic())
 			{

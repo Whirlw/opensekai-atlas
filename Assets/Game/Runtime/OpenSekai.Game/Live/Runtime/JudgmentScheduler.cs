@@ -64,7 +64,7 @@ namespace Sekai.Core.Live
 					tick.SettleFromCompletedTail();
 			}
 			if (!_session.IsAuto && _logic.Result < 3)
-				_logic.ConnectorAudio.Update(_session.MusicScore, Frame.time, false, _input.ActiveInputs, _session.NoteDisplayTimeOffset);
+				_logic.ConnectorAudio.Update(_session.MusicScore, Frame.time, _presentation.ViewTime, false, _input.ActiveInputs, _session.NoteDisplayTimeOffset);
 
 			// Returns the frame's inputs and forgets the touches that ended. It runs after every channel
 			// has read them, including the release that a lift feeds.
@@ -624,11 +624,19 @@ namespace Sekai.Core.Live
 				&& (note is not (LongHoldCombo or NextRushHiddenTickNote) || _session.IsAuto);
 			var cue = playSound ? LiveSoundDefine.NextRushCue(note.NativeEffectKind,
 				_session.IsAuto ? NoteResult.Auto : note.Result) : null;
-			if (cue != null && _session.Views != null)
+			if (cue != null && note.HasTimedTraceFeedback && !note.IsSkip)
+				_presentation.NativeTraceSound(_session.Views, note, cue);
+			else if (cue != null && _session.Views != null)
 				foreach (var view in _session.Views) view?.NativeHitSound(note, cue);
 
 			// Avoidance and autoplay count towards the result without playing a Friction hit effect.
-			if (note is NextRushHiddenTickNote || note is NextRushDamageNote && note.Result != NoteResult.Miss) return;
+			if (note is NextRushHiddenTickNote) return;
+			if (note is NextRushDamageNote && note.Result != NoteResult.Miss)
+			{
+				// Avoidance has no feedback animation to schedule the key's removal on the view clock.
+				if (note.IsVisible && LiveConfig.HasVisualLatency) note.JudgmentViewTime = note.VisualTargetTime;
+				return;
+			}
 
 			// A marker that is not drawn is silent by construction: the half beat points inside a bar
 			// must never talk for the player. Everything else still shows its judgement, a Miss

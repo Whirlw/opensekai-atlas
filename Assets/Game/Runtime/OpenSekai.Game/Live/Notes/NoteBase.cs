@@ -33,7 +33,8 @@ namespace Sekai.Live
 		internal bool IsAwaitingJudgmentView(double viewTime) => viewTime < JudgmentViewTime;
 
 		internal bool HasTimedTraceFeedback => LiveConfig.HasVisualLatency && UsesTraceFeedback
-			&& Result is NoteResult.Perfect or NoteResult.Auto;
+			&& (Result is NoteResult.Perfect or NoteResult.Auto or NoteResult.Great or NoteResult.Good or NoteResult.Bad
+				|| Result == NoteResult.Miss && HasNextRushHit);
 
 		internal bool IsNextRush => NativeEffectKind != NextRushEffectKind.Default;
 		internal bool HasNextRushHit { get; set; }

@@ -17,7 +17,7 @@ namespace Sekai.Core.Live
 
 		private readonly List<NoteBase> _retiring = new List<NoteBase>();
 
-		private enum ViewEvent { Judgment, Text, Unspawn, Combo, Score, Life }
+		private enum ViewEvent { NativeTraceSound, Judgment, Text, Unspawn, Combo, Score, Life }
 		private struct Pending
 		{
 			internal double Time;
@@ -25,6 +25,7 @@ namespace Sekai.Core.Live
 			internal NoteBase Note;
 			internal LiveScore Score;
 			internal int AddScore;
+			internal string Cue;
 		}
 
 		private readonly List<Pending> _pending = new();
@@ -82,6 +83,10 @@ namespace Sekai.Core.Live
 		{
 			switch (item.Kind)
 			{
+				case ViewEvent.NativeTraceSound:
+					if (views != null)
+						foreach (var view in views) view?.NativeHitSound(item.Note, item.Cue);
+					break;
 				case ViewEvent.Judgment:
 					if (views != null)
 						foreach (var view in views) view?.JudgmentVisualFeedback(item.Note);
@@ -155,6 +160,18 @@ namespace Sekai.Core.Live
 		public void SetupScore(LiveViewBase[] views, LiveScore score)
 		{
 			LiveViewExt.SetupScore(views, score);
+		}
+
+		internal void NativeTraceSound(LiveViewBase[] views, NoteBase note, string cue)
+		{
+			if (views == null) return;
+			var item = new Pending { Time = note.VisualTargetTime, Kind = ViewEvent.NativeTraceSound, Note = note, Cue = cue };
+			if (ViewTime < item.Time)
+			{
+				if (note is LongNote bar) item.Note = bar.CaptureHeadFeedback();
+				Queue(item);
+			}
+			else Dispatch(views, item);
 		}
 
 		/// <summary>A note was graded; its view plays the judgement effect.</summary>

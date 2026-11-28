@@ -249,7 +249,7 @@ namespace Sekai.Core.Live
 		public void OnAutoInput()
 		{
 			NoteFrame.AutoUpdate();
-			if (_result < 3) ConnectorAudio.Update(Session.MusicScore, currentFrameInfo.time, true, null);
+			if (_result < 3) ConnectorAudio.Update(Session.MusicScore, currentFrameInfo.time, _presentation.ViewTime, true, null);
 			else ConnectorAudio.Silence();
 		}
 

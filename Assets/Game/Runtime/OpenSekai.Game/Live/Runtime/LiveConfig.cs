@@ -161,7 +161,7 @@ namespace Sekai.Live
 			{
 				double now = viewTime;
 				if (native.IsNextRushConnectorHeadVisual) return 1f;
-				if (native.IsNextRushHeadKey && now >= native.NativeTarget.Time) return 0f;
+				if ((native.IsNextRushHeadKey || native is NextRushDamageNote) && now >= native.NativeTarget.Time) return 0f;
 				if (native.IsDecoration && native is not LongNote && now >= native.NativeTarget.Time)
 					return 0f;
 				if (native is LongNote bar && bar.KeepsHeadOnTheLine && now >= native.NativeTarget.Time)

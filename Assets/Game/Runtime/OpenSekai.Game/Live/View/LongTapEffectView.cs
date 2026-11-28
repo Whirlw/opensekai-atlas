@@ -242,11 +242,12 @@ namespace Sekai
 			}
 		}
 
-		private bool IsHeldForVisuals(INote note, float time)
+		internal bool IsHeldForVisuals(INote note, float time)
 		{
 			if (LiveConfig.HasVisualLatency && note is LongNote held && held.TailNote != null)
 			{
 				if (time >= held.VisualTailTime) return false;
+				if (time < held.VisualTargetTime && held.Category is NoteCategory.Friction or NoteCategory.FrictionLong) return false;
 				if (_autoplay) return time >= held.VisualTargetTime && (held.NativeConnector != null || !held.IsDecorativeBar);
 				if (held.State == NoteState.Done) return time >= held.VisualTargetTime && held.WasHoldingWhenTerminated;
 			}
