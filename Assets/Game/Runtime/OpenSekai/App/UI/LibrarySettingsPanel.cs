@@ -178,7 +178,7 @@ namespace OpenSekai.App.UI
                 value => { _settings.PreferNoteFaceOnSameBeat = value; SaveSettings(); });
             top += LibrarySettingRows.SectionHeight(TIMING_ROWS) + gap;
 
-            const int DISPLAY_ROWS = 11;
+            const int DISPLAY_ROWS = 12;
             LibrarySettingRows.Section display = _rows.AddSection(content, "画面", DISPLAY_ROWS, 0f, rightStart, top);
             _rows.AddSwitch(display, "播放开场动画",
                 () => _localSettings.PlayStartupAnimation,
@@ -228,6 +228,9 @@ namespace OpenSekai.App.UI
                 () => Mathf.Clamp01(_settings.MovieBrightness),
                 value => { _settings.MovieBrightness = value; SaveSettings(); },
                 0f, 1f, 0.1f, "0.0", Percent);
+            _rows.AddSwitch(display, "背景动态",
+                () => _settings.LiveBackgroundMotion,
+                value => { _settings.LiveBackgroundMotion = value; SaveSettings(); });
             float leftHeight = top + LibrarySettingRows.SectionHeight(DISPLAY_ROWS);
 
             // Right column: sound, appearance, developer.

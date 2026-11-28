@@ -10,7 +10,7 @@ namespace OpenSekai.App.UI
 {
     /// <summary>
     /// The 商店 part: the coin balance and what it has been spent on on the left, the goods on sale
-    /// on the right, by kind (头像, 主题, 游戏背景). The balance and the purchases come from
+    /// on the right, by kind (头像, 主题, 动态背景). The balance and the purchases come from
     /// <see cref="PlayerProfileStore.ReadCoins"/> and <see cref="PlayerProfileStore.ReadPurchases"/>
     /// on the main thread each time the part opens; an item is owned once a purchase records it.
     /// Tapping an item opens its exchange card. Like the other parts it builds its own camera and
@@ -180,6 +180,7 @@ namespace OpenSekai.App.UI
             {
                 ReadWallet(recalculate);
                 LoadError = null;
+                StageInUse = (ReadStage ?? ReadSavedStage)();
                 if (recalculate) _toast.Show("金币已重新计算");
             }
             catch (Exception exception)
@@ -205,6 +206,57 @@ namespace OpenSekai.App.UI
         internal IReadOnlyList<ShopItem> Filtered() => Catalog.In(Filter);
 
         internal bool IsOwned(ShopItem item) => item != null && _owned.ContainsKey(item.Id);
+
+        /// <summary>
+        /// Reads and writes the stage that plays behind the lane, as its <see cref="Sekai.LiveStages"/> id (null: the
+        /// default one). The live settings unless a tool swapped in its own, so its pictures leave them alone.
+        /// </summary>
+        internal Func<string> ReadStage { get; set; }
+
+        internal Action<string> WriteStage { get; set; }
+
+        private static string ReadSavedStage() => OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Load().LiveBackgroundId;
+
+        private static void SaveStage(string id)
+        {
+            Sekai.LiveSettingData settings = OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Load();
+            settings.LiveBackgroundId = id;
+            OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Save(settings);
+        }
+
+        /// <summary>The stage in use when the wallet was last read; null for the default one.</summary>
+        internal string StageInUse { get; private set; }
+
+        /// <summary>True for a background that is owned and is the one playing behind the lane.</summary>
+        internal bool IsInUse(ShopItem item) =>
+            item?.StageId != null && IsOwned(item) && string.Equals(item.StageId, StageInUse, StringComparison.Ordinal);
+
+        /// <summary>
+        /// The exchange card's 使用 on an owned background: puts it behind the lane, or takes it down again when it
+        /// is already there. The card and the shelf are redrawn.
+        /// </summary>
+        internal void ToggleUse(ShopItem item)
+        {
+            if (item?.StageId == null || !IsOwned(item)) return;
+            string next = IsInUse(item) ? null : item.StageId;
+            try
+            {
+                (WriteStage ?? SaveStage)(next);
+                StageInUse = next;
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                Debug.LogWarning("[Shop] Could not save the stage: " + exception.Message);
+                UiSound.Play(UiCue.Error);
+                _toast.Show(ShopCopy.STAGE_NOT_SAVED);
+                return;
+            }
+
+            UiSound.Play(next != null ? UiCue.Success : UiCue.Select);
+            _toast.Show(next != null ? ShopCopy.NowUsing(item) : ShopCopy.BACK_TO_DEFAULT);
+            View.BindGoods(false);
+            if (_purchase.IsOpen) _purchase.Bind(item);
+        }
 
         /// <summary>The purchase that bought <paramref name="item"/>; null while it is not owned.</summary>
         internal CoinPurchase PurchaseOf(ShopItem item) => item != null && _owned.TryGetValue(item.Id, out CoinPurchase purchase) ? purchase : null;

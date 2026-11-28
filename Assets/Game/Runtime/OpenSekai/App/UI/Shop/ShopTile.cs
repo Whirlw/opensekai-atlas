@@ -35,6 +35,7 @@ namespace OpenSekai.App.UI
         private readonly RectTransform _coin;
         private readonly TextMeshProUGUI _priceText;
         private readonly RectTransform _owned;
+        private readonly RectTransform _inUse;
         private MotionHandle _pop;
 
         internal ShopTile(RectTransform content, int index, Action<ShopItem> open)
@@ -87,6 +88,15 @@ namespace OpenSekai.App.UI
             float ownedWidth = Mathf.Ceil(ownedText.GetPreferredValues(ShopCopy.OWNED).x);
             Image check = LibraryWidgets.Icon(_owned, LibraryIcon.Check, ShopCopy.OwnedTint, 20f);
             LibraryWidgets.Place(check.rectTransform, new Vector2(1f, 0.5f), center, new Vector2(-ownedWidth - 18f, 0f), new Vector2(20f, 20f));
+
+            // Over the picture's upper right corner: a solid tag, as on the resource pack cards.
+            _inUse = LibraryWidgets.Panel("InUse", _face, 15f, LibraryTheme.Colors.TextPrimary).rectTransform;
+            TextMeshProUGUI inUseText = LibraryWidgets.Label("InUseLabel", _inUse, ShopCopy.IN_USE, 16f, LibraryTheme.Colors.TextOnAccent, FontStyles.Bold,
+                TextAlignmentOptions.Center);
+            LibraryUi.Stretch(inUseText.rectTransform);
+            float inUseWidth = Mathf.Ceil(inUseText.GetPreferredValues(ShopCopy.IN_USE).x) + 24f;
+            LibraryWidgets.Place(_inUse, Vector2.one, Vector2.one, new Vector2(-INSET - 10f, -INSET - 10f), new Vector2(inUseWidth, 30f));
+            _inUse.gameObject.SetActive(false);
         }
 
         internal RectTransform Root { get; }
@@ -94,6 +104,9 @@ namespace OpenSekai.App.UI
         internal ShopItem Item { get; private set; }
 
         internal bool IsOwned { get; private set; }
+
+        /// <summary>True while the tile wears 使用中: an owned background that is the one behind the lane.</summary>
+        internal bool IsInUse { get; private set; }
 
         /// <summary>Puts the tile in its cell: column by column, row by row from the top.</summary>
         internal void Place(int index)
@@ -108,11 +121,14 @@ namespace OpenSekai.App.UI
         }
 
         /// <param name="affordable">Whether the balance covers the price; when it does not, the price is muted.</param>
-        internal void Bind(ShopItem item, bool owned, bool affordable)
+        /// <param name="inUse">An owned background that is the one behind the lane: the tile wears 使用中.</param>
+        internal void Bind(ShopItem item, bool owned, bool affordable, bool inUse = false)
         {
             Stop();
             Item = item;
             IsOwned = owned;
+            IsInUse = owned && inUse;
+            _inUse.gameObject.SetActive(IsInUse);
             _preview.Bind(item);
             _title.text = item.Title;
             Color32 kind = ShopCopy.Tint(item.Category);

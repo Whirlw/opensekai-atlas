@@ -83,7 +83,13 @@ namespace OpenSekai.EditorTools.Screenshots
                     throw new InvalidOperationException("The 商店 part did not open.");
                 }
 
-                yield return Capture(shot, stem + "-listed", "what the game sells: the avatars, then the kinds still to come", null);
+                // The sample profile has its own stage in use, kept here: the player's live settings are left alone.
+                string stage = null;
+                screen.ReadStage = () => stage;
+                screen.WriteStage = id => stage = id;
+                screen.Reload();
+
+                yield return Capture(shot, stem + "-listed", "what the game sells: the avatars and the backgrounds", null);
                 screen.SetFilter(ShopCategory.Theme);
                 yield return new WaitForSecondsRealtime(0.7f);
                 yield return Capture(shot, stem + "-coming-theme", "nothing on sale yet: the 主题 shelf", null);
@@ -129,6 +135,32 @@ namespace OpenSekai.EditorTools.Screenshots
                     yield return Capture(shot, stem + "-bought-settled", "after it", null);
                 }
 
+                // The backgrounds the game sells, then one of them bought and put behind the lane.
+                screen.Catalog = null;
+                screen.Reload();
+                screen.SetFilter(ShopCategory.Background);
+                screen.View.BindGoods(true);
+                yield return new WaitForSecondsRealtime(0.9f);
+                yield return Capture(shot, stem + "-listed-backgrounds", "the backgrounds on sale", null);
+                ShopCatalog stages = ShopSamples.Stages();
+                ShopItem tunnel = stages.Find(ShopSamples.STAGE);
+                screen.Catalog = stages;
+                screen.Reload();
+                if (screen.Buy(tunnel))
+                {
+                    screen.Reload();
+                    screen.ToggleUse(tunnel);
+                    yield return new WaitForSecondsRealtime(0.9f);
+                    yield return Capture(shot, stem + "-in-use", "a background bought and in use", null);
+                    screen.OpenItem(tunnel);
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    yield return Capture(shot, stem + "-card-in-use", "the exchange card of the background in use", null);
+                    screen.PurchasePanel.Close();
+                }
+
+                screen.Catalog = catalog;
+                screen.SetFilter(ShopCategory.All);
+                screen.Reload();
                 screen.Back();
                 yield return WaitUntil(() => home.IsHomeShown && !home.IsShopShown, "the home page after back");
                 yield return new WaitForSecondsRealtime(1f);
@@ -159,7 +191,13 @@ namespace OpenSekai.EditorTools.Screenshots
             finally
             {
                 MedalClock.Held = null;
-                if (screen != null) screen.Catalog = null;
+                if (screen != null)
+                {
+                    screen.Catalog = null;
+                    screen.ReadStage = null;
+                    screen.WriteStage = null;
+                }
+
                 home.ProfileStore = null;
                 home.ShowLibraryImmediately();
                 try
@@ -207,6 +245,23 @@ namespace OpenSekai.EditorTools.Screenshots
         internal const string OWNED_AVATAR = "sample-avatar-halo";
         internal const string OWNED_THEME = "sample-theme-dusk";
         internal const string DEAR = "sample-background-starsea";
+        internal const string STAGE = "sample-stage-tunnel";
+
+        /// <summary>Two of the game's stages, the first cheap enough for the sample profile to buy and use.</summary>
+        internal static ShopCatalog Stages()
+        {
+            var items = new List<ShopItem>();
+            foreach ((string id, string stage, int price) in new[]
+            {
+                (STAGE, Sekai.LiveStages.ORBIT_TUNNEL, 60), ("sample-stage-plain", Sekai.LiveStages.AURORA_PLAIN, 3000)
+            })
+            {
+                (string title, string description, Color32[] palette) = ShopCopy.Background(stage);
+                items.Add(new ShopItem(id, ShopCategory.Background, title, description, price, palette[0], palette: palette, stageId: stage));
+            }
+
+            return new ShopCatalog(items);
+        }
 
         /// <param name="balance">The sample profile's coins: the dearest item costs more than them.</param>
         internal static ShopCatalog Catalog(long balance)

@@ -17,6 +17,9 @@ namespace Sekai.Live
 		private const string MOVIE_QUAD_NAME = "OpenSekaiMovieQuad";
 		private const int DEFAULT_MOVIE_TEXTURE_WIDTH = 1920;
 		private const int DEFAULT_MOVIE_TEXTURE_HEIGHT = 1080;
+		private const string STAGE_SHADER_RESOURCE = "live/background/LiveStage";
+		private static readonly int _stageModeId = Shader.PropertyToID("_StageMode");
+		private static readonly int _stageTimeId = Shader.PropertyToID("_StageTime");
 
 		[UnityEngine.Serialization.FormerlySerializedAs("_movieCamera")]
 		[SerializeField]
@@ -64,6 +67,11 @@ namespace Sekai.Live
 		private bool _movieStarted;
 		private float _pendingMovieStartTime;
 		private string _moviePlaybackPath;
+		private Material _defaultBackgroundMaterial;
+		private Material _stageMaterial;
+		private bool _stageMoving;
+		private bool _stagePaused;
+		private float _stageClock;
 
 		private void Awake()
 		{
@@ -78,6 +86,7 @@ namespace Sekai.Live
 		{
 			_composition?.Dispose();
 			_composition = null;
+			ClearStage();
 			_skin = (controller?.BootData as FreeLiveBootData)?.BackgroundSkin;
 			_baseController = controller;
 			DisableMovieMode();
@@ -87,12 +96,63 @@ namespace Sekai.Live
 
 		public override void OnLoad()
 		{
-			if ((_skin == null || _skin.PreferVideo) && TrySetupMovie())
+			// A chart's own movie comes first, then the stage chosen in the shop, then a resource pack's scene.
+			LiveStage stage = LiveStages.Find(_baseController?.Settings?.LiveBackgroundId);
+			if ((stage != null || _skin == null || _skin.PreferVideo) && TrySetupMovie())
+			{
+				return;
+			}
+
+			if (stage != null && TrySetupStage(stage))
 			{
 				return;
 			}
 
 			SetupStaticBackground();
+		}
+
+		/// <summary>
+		/// Draws a shop stage on the sprite that otherwise shows the default one, so the cover card stays in
+		/// front of it. It is drawn again every frame on its own clock, which runs from the moment the scene loads
+		/// (the music-info page) until the scene is left and stops only while the live is paused. The music time
+		/// would hold it still before the first note and after the last.
+		/// </summary>
+		private bool TrySetupStage(LiveStage stage)
+		{
+			Shader shader = Resources.Load<Shader>(STAGE_SHADER_RESOURCE);
+			if (shader == null || backgroundRenderer == null || jacketCamera == null)
+			{
+				return false;
+			}
+
+			SetupJacket();
+			_defaultBackgroundMaterial = backgroundRenderer.sharedMaterial;
+			_stageMaterial = new Material(shader) { name = "OpenSekai Stage " + stage.Id };
+			_stageMaterial.SetFloat(_stageModeId, stage.Mode);
+			_stageClock = LiveStages.STILL_TIME;
+			_stagePaused = false;
+			_stageMaterial.SetFloat(_stageTimeId, _stageClock);
+			backgroundRenderer.sharedMaterial = _stageMaterial;
+			_stageMoving = (_baseController?.Settings?.LiveBackgroundMotion ?? true);
+			RenderJacketBackground();
+			return true;
+		}
+
+		private void ClearStage()
+		{
+			_stageMoving = false;
+			if (_stageMaterial == null)
+			{
+				return;
+			}
+
+			if (backgroundRenderer != null)
+			{
+				backgroundRenderer.sharedMaterial = _defaultBackgroundMaterial;
+			}
+			Destroy(_stageMaterial);
+			_stageMaterial = null;
+			_defaultBackgroundMaterial = null;
 		}
 
 		private void SetupStaticBackground()
@@ -188,6 +248,11 @@ namespace Sekai.Live
 				return;
 			}
 
+			if (_stageMoving)
+			{
+				return;
+			}
+
 			if (Screen.width == _lastRenderedScreenWidth && Screen.height == _lastRenderedScreenHeight)
 			{
 				return;
@@ -195,6 +260,19 @@ namespace Sekai.Live
 
 			if (_composition != null) RenderComposition();
 			else RenderJacketBackground();
+		}
+
+		private void Update()
+		{
+			if (!_stageMoving || _stagePaused || _stageMaterial == null)
+			{
+				return;
+			}
+
+			// Unscaled and capped: a hitch while the chart loads must not throw the stage forward.
+			_stageClock += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+			_stageMaterial.SetFloat(_stageTimeId, _stageClock);
+			RenderJacketBackground();
 		}
 
 		public override void MusicStart(float musicTime)
@@ -241,6 +319,7 @@ namespace Sekai.Live
 
 		public override void Pause()
 		{
+			_stagePaused = true;
 			if (_movieModeActive && _videoPlayer != null && _videoPlayer.isPlaying)
 			{
 				_videoPlayer.Pause();
@@ -249,6 +328,7 @@ namespace Sekai.Live
 
 		public override void Resume(float musicTime)
 		{
+			_stagePaused = false;
 			// A pause before the music started (the run-in) must not start the movie early.
 			if (!_movieModeActive || !_movieStarted)
 			{
@@ -266,6 +346,7 @@ namespace Sekai.Live
 
 		public override void Retry()
 		{
+			_stagePaused = false;
 			if (!_movieModeActive)
 			{
 				return;
@@ -807,6 +888,7 @@ namespace Sekai.Live
 		private void OnDestroy()
 		{
 			_composition?.Dispose();
+			ClearStage();
 			if (_videoPlayer != null)
 			{
 				_videoPlayer.prepareCompleted -= OnMoviePrepared;

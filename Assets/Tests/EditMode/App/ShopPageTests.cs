@@ -82,12 +82,32 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void TheShopSellsEveryStageAtItsOwnPrice()
+        {
+            IReadOnlyList<ShopItem> listed = ShopCatalog.Listed.In(ShopCategory.Background);
+            Assert.That(listed.Select(item => item.StageId), Is.EqualTo(Sekai.LiveStages.All.Select(stage => stage.Id)));
+            Assert.That(listed.Select(item => item.Price), Is.EqualTo(new[] { 3000, 3000, 3000, 10000 }));
+            foreach (ShopItem item in listed)
+            {
+                Sekai.LiveStage stage = Sekai.LiveStages.Find(item.StageId);
+                Assert.That(item.Id, Is.EqualTo("background-" + item.StageId));
+                Assert.That(item.Price, Is.EqualTo(stage.Price), item.StageId);
+                Assert.That(item.Title, Is.Not.EqualTo(item.StageId), item.StageId + " has a name");
+                Assert.That(item.Description, Is.Not.Empty, item.StageId);
+                Assert.That(item.AvatarId, Is.Null, item.StageId);
+            }
+
+            Assert.That(Sekai.LiveStages.Find(null), Is.Null, "no choice is the default stage");
+            Assert.That(Sekai.LiveStages.Find("retired"), Is.Null, "a stage no longer on sale falls back to the default one");
+        }
+
+        [Test]
         public void TheShopSellsSixAvatarsAtEachOfThreePrices()
         {
-            IReadOnlyList<ShopItem> listed = ShopCatalog.Listed.Items;
+            IReadOnlyList<ShopItem> listed = ShopCatalog.Listed.In(ShopCategory.Avatar);
             Assert.That(listed.Select(item => item.Price), Is.EqualTo(Enumerable.Repeat(1000, 6).Concat(Enumerable.Repeat(3000, 6))
                 .Concat(Enumerable.Repeat(10000, 6))));
-            Assert.That(listed.All(item => item.Category == ShopCategory.Avatar), Is.True);
+            Assert.That(ShopCatalog.Listed.Items.Take(listed.Count), Is.EqualTo(listed), "the avatars come first on the shelf");
             Assert.That(listed.Take(6).Select(item => item.AvatarId), Is.EqualTo(new[] { "note", "flick", "hexagon", "diamond", "halo", "orbit" }));
             foreach (ShopItem item in listed)
             {
@@ -188,7 +208,7 @@ namespace OpenSekai.Tests.EditMode
 
             screen.SetFilter(ShopCategory.Background);
             Assert.That(Shelves(screen), Is.EqualTo(new[] { "ShelfBackground" }));
-            Assert.That(Text(screen.gameObject, "ShelfTitle"), Is.EqualTo("游戏背景即将上架"));
+            Assert.That(Text(screen.gameObject, "ShelfTitle"), Is.EqualTo("动态背景即将上架"));
         }
 
         [Test]

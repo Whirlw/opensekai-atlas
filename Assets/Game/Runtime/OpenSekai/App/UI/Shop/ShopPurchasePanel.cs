@@ -117,7 +117,15 @@ namespace OpenSekai.App.UI
             _price.SetDivider(!owned);
 
             BindNote(owned, affordable, after);
-            if (owned)
+            if (owned && item.StageId != null)
+            {
+                // An owned background is put behind the lane from here, and taken down again.
+                bool inUse = _screen.IsInUse(item);
+                if (inUse) ServerWidgets.SetLabelledButton(_exchange, ShopCopy.STOP_USING, null, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary);
+                else ServerWidgets.SetLabelledButton(_exchange, ShopCopy.USE, LibraryIcon.Check, LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent);
+                _exchange.interactable = true;
+            }
+            else if (owned)
             {
                 ServerWidgets.SetLabelledButton(_exchange, ShopCopy.OWNED, LibraryIcon.Check, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextSecondary);
                 _exchange.interactable = false;
@@ -162,7 +170,9 @@ namespace OpenSekai.App.UI
 
         private void OnExchange()
         {
-            if (_item != null) _screen.Exchange(_item);
+            if (_item == null) return;
+            if (_item.StageId != null && _screen.IsOwned(_item)) _screen.ToggleUse(_item);
+            else _screen.Exchange(_item);
         }
 
         /// <summary>One line of the ledger: what it is on the left, the coins on the right.</summary>

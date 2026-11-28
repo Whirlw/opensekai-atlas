@@ -290,7 +290,7 @@ namespace OpenSekai.App.UI
         {
             if (ReferenceEquals(_drawn, item)) return;
             _drawn = item;
-            Draw(item.Category, item.Palette, item.AvatarId);
+            Draw(item.Category, item.Palette, item.AvatarId, item.StageId);
         }
 
         /// <summary>What a kind of goods looks like before any of it is on sale.</summary>
@@ -301,7 +301,7 @@ namespace OpenSekai.App.UI
             Draw(category, ShopCopy.SamplePalette(category), null);
         }
 
-        private void Draw(ShopCategory category, IReadOnlyList<Color32> palette, string avatarId)
+        private void Draw(ShopCategory category, IReadOnlyList<Color32> palette, string avatarId, string stageId = null)
         {
             for (int i = _drawing.childCount - 1; i >= 0; i--)
             {
@@ -324,6 +324,7 @@ namespace OpenSekai.App.UI
                     break;
                 default:
                     DrawBackground(main, second, third);
+                    DrawStageMark(stageId, main, second, third);
                     break;
             }
         }
@@ -410,6 +411,72 @@ namespace OpenSekai.App.UI
             rise.sizeDelta = new Vector2(0f, h * 0.2f);
             rise.anchoredPosition = new Vector2(0f, h * 0.1f);
             rise.localEulerAngles = new Vector3(0f, 0f, 180f);
+        }
+
+        /// <summary>What sets a stage apart, round the point where the lanes meet: rings, frames, a planet, an aurora.</summary>
+        private void DrawStageMark(string stageId, Color32 main, Color32 second, Color32 third)
+        {
+            float h = _height;
+            float stroke = Mathf.Max(1.5f, h * 0.011f);
+            Vector2 top = new Vector2(0.5f, 1f), middle = new Vector2(0.5f, 0.5f);
+            Vector2 far = new Vector2(0f, -h * 0.42f);
+            switch (stageId)
+            {
+                case Sekai.LiveStages.ORBIT_TUNNEL:
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float size = h * (0.5f + 0.34f * i);
+                        Image ring = LibraryWidgets.Shape("Ring" + i, _drawing, LibraryShapes.Ring(size * 0.5f, stroke),
+                            HomeTheme.Colors.WithAlpha(i == 1 ? second : main, (byte)(200 - 50 * i)));
+                        LibraryWidgets.Place(ring.rectTransform, top, middle, far, new Vector2(size, size));
+                    }
+
+                    Dot(top, far + new Vector2(h * 0.25f, 0f), h * 0.045f, Color.white);
+                    Dot(top, far + new Vector2(-h * 0.38f, -h * 0.18f), h * 0.035f, Color.white);
+                    break;
+                case Sekai.LiveStages.PRISM_CORRIDOR:
+                    Color32[] run = { main, second, third };
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float size = h * (0.46f + 0.3f * i);
+                        Image frame = LibraryWidgets.Shape("Frame" + i, _drawing, LibraryShapes.Ring(h * 0.02f, stroke), HomeTheme.Colors.WithAlpha(run[i], 210));
+                        LibraryWidgets.Place(frame.rectTransform, top, middle, far, new Vector2(size, size * 0.82f));
+                        if (i == 1) frame.rectTransform.localEulerAngles = new Vector3(0f, 0f, 45f);
+                    }
+
+                    break;
+                case Sekai.LiveStages.DEEP_SPACE:
+                    float planet = h * 0.2f;
+                    Vector2 at = new Vector2(-h * 0.5f, -h * 0.36f);
+                    Image orbit = LibraryWidgets.Shape("Orbit", _drawing, LibraryShapes.Ring(planet, stroke * 2f), HomeTheme.Colors.WithAlpha(second, 220));
+                    LibraryWidgets.Place(orbit.rectTransform, top, middle, at, new Vector2(planet * 2f, planet * 2f));
+                    orbit.rectTransform.localScale = new Vector3(1f, 0.26f, 1f);
+                    orbit.rectTransform.localEulerAngles = new Vector3(0f, 0f, 18f);
+                    Dot(top, at, planet, Color.Lerp(HomeTheme.Colors.Card, main, 0.55f));
+                    Dot(top, at + new Vector2(planet * 0.95f, planet * 0.3f), h * 0.035f, Color.white);
+                    Dot(top, new Vector2(h * 0.46f, -h * 0.2f), h * 0.022f, Color.white);
+                    Dot(top, new Vector2(h * 0.62f, -h * 0.52f), h * 0.018f, Color.white);
+                    Dot(top, new Vector2(h * 0.3f, -h * 0.62f), h * 0.014f, Color.white);
+                    break;
+                case Sekai.LiveStages.AURORA_PLAIN:
+                    Color32[] bands = { main, second, third };
+                    for (int i = 0; i < 3; i++)
+                    {
+                        Image band = LibraryWidgets.Shape("Aurora" + i, _drawing, LibraryShapes.Band(), HomeTheme.Colors.WithAlpha(bands[i], (byte)(150 - 30 * i)));
+                        band.type = Image.Type.Simple;
+                        LibraryWidgets.Place(band.rectTransform, top, middle, new Vector2((i - 1) * h * 0.16f, -h * (0.14f + 0.09f * i)),
+                            new Vector2(h * 1.5f, h * 0.07f));
+                        band.rectTransform.localEulerAngles = new Vector3(0f, 0f, i == 1 ? -4f : 5f);
+                    }
+
+                    break;
+            }
+        }
+
+        private void Dot(Vector2 anchor, Vector2 position, float size, Color color)
+        {
+            Image dot = LibraryWidgets.Panel("Dot", _drawing, size * 0.5f, color);
+            LibraryWidgets.Place(dot.rectTransform, anchor, new Vector2(0.5f, 0.5f), position, new Vector2(size, size));
         }
 
         private void Glow(Vector2 anchor, Vector2 position, float size, Color32 tint, byte alpha)

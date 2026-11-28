@@ -200,7 +200,7 @@ namespace OpenSekai.App.UI
                 _tiles[i].Root.gameObject.SetActive(used);
                 if (!used) continue;
                 _tiles[i].Place(i);
-                _tiles[i].Bind(items[i], _screen.IsOwned(items[i]), _screen.Balance >= items[i].Price);
+                _tiles[i].Bind(items[i], _screen.IsOwned(items[i]), _screen.Balance >= items[i].Price, _screen.IsInUse(items[i]));
             }
 
             _tilesInUse = shown;

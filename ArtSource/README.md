@@ -61,7 +61,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools/import-all-art.ps1
 | 车道、判定线 | 消失点 y 5.46、判定 y −2.96、12 道 × 1.19，写在 `Hud.cs` |
 | `lane_mask` 的上下渐隐 | `data/lane-mask-profile.csv`，逐行照搬，只有左右边按车道重画 |
 | 封面和倒影的四边形 | 第一套的手工坐标，写在 `Hud.cs` 的 `Plane` |
-| 封面后面的卡片 `bg_2dmode_window_*` | 从 `Background2DView` 里封面遮罩的位置往外留边：两侧和近地面的一边 21 px，带菱形的一边 48 px。正面和倒影的板面使用 `JacketInk` 调成暗蓝灰色，描边与轨道外侧边线共用 `Theme.LaneEdge` |
+| 封面后面的卡片 `bg_2dmode_window_*` | 从 `Background2DView` 里封面遮罩的位置往外留边：两侧和近地面的一边 21 px，带菱形的一边 48 px。正面和倒影的板面使用 `JacketInk` 调成暗蓝灰色。描边是 `Theme.HudEdge` 的上亮下紫渐变，里面一道细线，四角加亮色括号；封面嵌在带细线的凹槽里；正面外圈是蓝紫光晕，倒影的网格没有余量，不加 |
+| 默认背景 `default.png` | 2.2 : 1 的手机显示第 560～1490 行，轨道消失点在 (1024, 516)，封面卡占 x 778～1270、第 576～1082 行。三道圆环以消失点为圆心，最小一道绕开封面卡。商店背景的着色器沿用这套坐标，见[游戏内背景重做计划](../docs/plans/live-backgrounds.md) |
 | 评级牌 `ui_scorerank_plate` | 只画评级牌。贴图最上面 52 行在屏幕外，左、右、下各留约 24 px 透明边 |
 | 分数面板 `bg_scoreGauge` | 整条圆角面板由 `FrontUIView` 的 ScoreBase 绘制。面板向左延长 32 个 HUD 像素，左端叠在评级牌后面。右端保持原位，SCORE 标签及阴影位于左侧固定切片内 |
 | 打击特效的格子 | 第一套的切片表，配色按打击特效预制体实际播放的格子分配 |
@@ -86,7 +87,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools/import-all-art.ps1
 | 眉题和大数字（Barlow Condensed） | SCORE / LIFE / RANK、分数、连击、倒计时、判定字、收尾横幅 |
 | 判定色 | GREAT `#FF8CBA`、GOOD `#7AB6FF`、BAD `#7BD88F`、MISS `#9AA6B5` |
 | ALL PERFECT 棱镜（`#FF92D6` → `#BA9EFF` → `#70E0FF`） | PERFECT 判定字（沿用 AP 连击数字的竖向渐变，字面进一步提亮）、AP 连击、ALL PERFECT 横幅和光带 |
-| 深色底加一团光 | `default.png`、`bg_sekai.png` |
+| 深色底加一团光 | `default.png`（光在轨道尽头）、`bg_sekai.png` |
+| 品牌标的轨道和卫星 | `default.png` 套在轨道外的三道圆环 |
 
 收尾横幅的字，除 ALL PERFECT 外色相沿用第一套，不取界面的颜色：FULL COMBO `#FF73B3` → `#AE81FF`，LIVE CLEAR `#FFCC46` → `#FFCAA0`，LIVE FINISH `#65CAFF` → `#AE81FF`，LIVE FAILED `#A5B1C8`。深浅按这一版：字面整体提亮，上浅下深，字脚保留较浓的色相。字母光（`tex_*_flare`）叠在字上，跟着字的颜色走；LIVE CLEAR 的字光接近白色，因为金字叠金光会偏成柠檬黄。
 

@@ -34,7 +34,7 @@ namespace Sekai
 		public const string ORBIT_TUNNEL = "orbit-tunnel";
 		public const string PRISM_CORRIDOR = "prism-corridor";
 
-		/// <summary>The music time a moving stage is held at when motion is switched off, and in the shop's pictures.</summary>
+		/// <summary>Where a stage's clock starts, and where it is held when motion is switched off.</summary>
 		public const float STILL_TIME = 4f;
 
 		private static readonly LiveStage[] _all =

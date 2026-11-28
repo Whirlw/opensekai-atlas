@@ -9,7 +9,7 @@ namespace OpenSekai.App.UI
     internal static class ShopCopy
     {
         internal const string TITLE = "商店";
-        internal const string SUBTITLE = "通关 Ranked 谱面、解锁成就可获得金币，用来兑换头像、主题和游戏背景";
+        internal const string SUBTITLE = "通关 Ranked 谱面、解锁成就可获得金币，用来兑换头像、主题和动态背景";
         internal const string WALLET = "我的金币";
         internal const string BALANCE = "金币余额";
         internal const string SPENT = "累计消费";
@@ -19,9 +19,12 @@ namespace OpenSekai.App.UI
         internal const string EXCHANGE = "兑换";
         internal const string SHORT = "金币不足";
         internal const string UNIT = "金币";
+        internal const string USE = "使用";
+        internal const string IN_USE = "使用中";
+        internal const string STOP_USING = "换回默认";
 
         /// <summary>The tabs, in <see cref="ShopCategory"/> order.</summary>
-        internal static readonly string[] CategoryNames = { "全部", "头像", "主题", "游戏背景" };
+        internal static readonly string[] CategoryNames = { "全部", "头像", "主题", "动态背景" };
 
         /// <summary>Owned, as on the other pages' 已下载.</summary>
         internal static readonly Color32 OwnedTint = new Color32(123, 216, 143, 255);
@@ -48,7 +51,7 @@ namespace OpenSekai.App.UI
                 case ShopCategory.Avatar: return "新的头像，在首页和个人信息页展示";
                 case ShopCategory.Theme: return "换一套界面配色，页面的光晕和强调色随之改变";
                 case ShopCategory.Background: return "游玩时铺在轨道后面的背景画面";
-                default: return "头像、主题和游戏背景";
+                default: return "头像、主题和动态背景";
             }
         }
 
@@ -58,8 +61,8 @@ namespace OpenSekai.App.UI
             switch (category)
             {
                 case ShopCategory.Avatar: return "兑换后在编辑资料里选用";
-                case ShopCategory.Theme:
-                case ShopCategory.Background: return "兑换一次，一直可用";
+                case ShopCategory.Background: return "兑换后在这里选用";
+                case ShopCategory.Theme: return "兑换一次，一直可用";
                 default: return string.Empty;
             }
         }
@@ -109,6 +112,36 @@ namespace OpenSekai.App.UI
         /// <summary>What the 商店 calls the avatar <paramref name="avatarId"/>, and a line about it; its id when it sells no such avatar.</summary>
         internal static (string Title, string Description) Avatar(string avatarId) =>
             avatarId != null && _avatars.TryGetValue(avatarId, out var copy) ? copy : (avatarId, string.Empty);
+
+        // The stages' colors beside the brand's: the ALL PERFECT prism of 棱镜回廊.
+        private static readonly Color32 _prismPink = new Color32(255, 146, 214, 255);
+        private static readonly Color32 _prismViolet = new Color32(186, 158, 255, 255);
+        private static readonly Color32 _prismCyan = new Color32(112, 224, 255, 255);
+
+        /// <summary>The name of each stage the 商店 sells, a line about it and the colors its picture is drawn in, by stage id.</summary>
+        internal static (string Title, string Description, Color32[] Palette) Background(string stageId)
+        {
+            Color32 periwinkle = HomeTheme.Colors.Periwinkle, violet = HomeTheme.Colors.Violet, rose = HomeTheme.Colors.Rose;
+            switch (stageId)
+            {
+                case Sekai.LiveStages.DEEP_SPACE:
+                    return ("深空巡航", "星点从轨道尽头流向四周，远处一颗带环的行星，卫星绕着它慢慢转", new[] { periwinkle, violet, violet });
+                case Sekai.LiveStages.AURORA_PLAIN:
+                    return ("极光平原", "轨道两侧的网格向你滚来，极光在远处缓缓飘动", new[] { periwinkle, violet, rose });
+                case Sekai.LiveStages.ORBIT_TUNNEL:
+                    return ("星轨隧道", "一圈圈带着卫星的轨道环从尽头迎面而来，掠过屏幕边缘", new[] { periwinkle, violet, periwinkle });
+                case Sekai.LiveStages.PRISM_CORRIDOR:
+                    return ("棱镜回廊", "方框与菱形框交替的走廊，每一框都带着 ALL PERFECT 的棱镜色", new[] { _prismViolet, _prismPink, _prismCyan });
+                default:
+                    return (stageId, string.Empty, new[] { periwinkle });
+            }
+        }
+
+        internal static string NowUsing(ShopItem item) => "正在使用「" + item.Title + "」";
+
+        internal const string BACK_TO_DEFAULT = "已换回默认背景";
+
+        internal const string STAGE_NOT_SAVED = "设置没有保存，请稍后再试";
 
         /// <summary>Under the avatar picker, for an avatar still on sale.</summary>
         internal static string AvatarOnSale(int price) => "在商店用 " + ProfileCopy.Number(price) + " " + UNIT + "兑换后可用";

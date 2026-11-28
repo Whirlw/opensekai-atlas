@@ -62,6 +62,9 @@ namespace Sekai
 		/// <summary>The stage from <see cref="LiveStages"/> that plays behind the lane; null is the default stage.</summary>
 		public string LiveBackgroundId { get; set; }
 
+		/// <summary>False holds a moving stage on one frame.</summary>
+		public bool LiveBackgroundMotion { get; set; } = true;
+
 		public float LaneTransparent { get; set; }
 
 		public bool UseCutIn { get; set; }
