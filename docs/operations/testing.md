@@ -92,7 +92,7 @@ EditMode：
 PlayMode：
 
 - `LibrarySmokeTests.LibrarySceneBootsAndShowsThePage`：载入 `Assets/Game/Scenes/Library.unity`，等 `LibraryScreen` 起来并断言 `IsReady` 与 `ScreenManager.ExistsInstance`。单独跑 0.43 s，不依赖同一轮里前面的用例留下的场景。
-- `LibrarySmokeTests.BaselineTapAutoplaysAndReturnsToTheLibrary`：**整首打歌**。从曲库结算面板的「再玩一次」触发 `PlayService` 自动开局，等 Core 场景建出 `SoloLiveController`，再等返回 Library 并检查结算 `Completed / IsAuto / Score=1,000,000 / Rank S`；谱面用仓库里的 `Tools/fixtures/baseline_tap`。约 47.5 s。
+- `LibrarySmokeTests.InterruptedSonolusUpdateLeavesTheOldPackagePlayableFromTheLibrary` 用四秒短谱验证曲库开局、自动判定、满分结算、返回曲库和释放音频。服务器往返和音频预设也用短谱完成真实播放。
 - `LibrarySmokeTests.ShippedWavePackRegistersEveryManifestCue`：按 `StreamingAssets/sound/manifest.csv` 核对清单内的 WAV 全部注册、长度非零、结算音能起播，以及缺失 cue 只警告一次并返回 0。
 
 跑 PlayMode **必须走异步**：进播放模式会触发域重载，同步请求会被丢掉（CLI 会直接拒绝并提示改用 `--async_tests`）。
@@ -102,7 +102,9 @@ unity command test run --mode playmode --async_tests true --timeout 420
 unity command test status --format json
 ```
 
-2026-11-12 实测：3 项全部通过，总 48.08 s（整首 47.47 s、装配 0.03 s、音频 0.54 s）。不要再走「桥接注册回调 + `playmode.xml`」那条路：域重载会把回调一起销毁，报告不会生成，编辑器还会停在播放模式。
+用 Pipeline 的 `test status` 取 PlayMode 结果。进入播放模式时的域重载会销毁 `TestRunnerBridge` 注册的回调，导致 `playmode.xml` 无法生成。
+
+2026-11-28 在 Unity 6000.6.7f1 本机验证，常规 PlayMode 76 项全部通过，用时 207.49 秒。精简前同一项目的常规套件为 90 项、476.74 秒。
 
 ## 两次运行一致性（P4-2）
 
@@ -165,13 +167,18 @@ $rsp    = (Get-ChildItem 'Library\Bee\artifacts' -Recurse -Filter 'OpenSekai.Gam
 - 一条命令就能拿到全部错误（含 `CS0051` 这类可访问性不一致），比在编辑器里翻 Console 快得多。
 - 这条路径只验证语法与类型。运行测试前，用本页开头的验证命令核对编辑器实际加载的代码。DLL 的修改时间和 `script recompile` 的 `up_to_date` 都无法证明某份源码已被编入。
 
-## 「整首打歌」的自动化
+## 按需运行的长流程
 
-`LibrarySmokeTests.BaselineTapAutoplaysAndReturnsToTheLibrary` 是完整的整首往返：仓库里的 `Tools/fixtures/baseline_tap` → 曲库结算面板的「再玩一次」→ `PlayService` 自动开局 → Core 场景的 `SoloLiveController` → 返回 Library → 断言结算 `1,000,000 / S`。**P4-3 起不再标 `[Explicit]`**，默认参与 PlayMode 运行，单次约 47.5 s。
+`LibrarySmokeTests.BaselineTapAutoplaysAndReturnsToTheLibrary` 从结算页的「再玩一次」启动 `Tools/fixtures/baseline_tap`，检查长按特效随暂停恢复，并验证整首完成后返回曲库和获得 `1,000,000 / S`。它曾抓到自动判定游标漏掉 118 个音符的回归。修改判定游标、开局边界或结算回传后，运行这条长谱测试。
 
-它历史上抓到过一次真实回归：完整场景往返后计分缺口（`466,063 / C`，自动判定 103/221），修正自动判定游标后回到 `1,000,000 / S`。**改判定游标、开局边界或结算回传时必须跑它**。
+常规套件保留段位通关授牌和首曲提前失败。末音失败与跳过收尾、第二曲重试与退出、零血量打完整套与逐曲变速三条段位流程可按需运行。
 
-跨域重载和场景切换靠 Unity Pipeline 的异步测试支持：`test run --async_tests` 立即返回、结果用 `test status` 轮询。此前文档里那句「从桥接跑 PlayMode 会丢回调」只适用于自建回调 + `playmode.xml` 的写法，不适用于这条异步路径。
+```powershell
+unity command test run --mode playmode --filter BaselineTapAutoplaysAndReturnsToTheLibrary --include_explicit true --async_tests true
+unity command test status --format json
+```
+
+在 Unity Test Runner 中也可直接选中单条 `[Explicit]` 用例运行。
 
 ## 待补
 
@@ -182,7 +189,7 @@ $rsp    = (Get-ChildItem 'Library\Bee\artifacts' -Recurse -Filter 'OpenSekai.Gam
 
 - 本地/流水线通用入口：`powershell -NoProfile -ExecutionPolicy Bypass -File Tools/run-editmode-tests.ps1`（先关掉编辑器，CLI 才肯起实例）。脚本把 nunit 报告写到 `TestResults/editmode-ci.xml`、打印 `total/passed/failed`，并以 Unity 的退出码收尾，失败即非零。
 - GitHub Actions：`.github/workflows/structure.yml` 不需要 Unity 许可，跑 `verify-structure.ps1`（含上面三项结构门禁）；`.github/workflows/editmode-tests.yml` 用 `game-ci/unity-test-runner@v4`、`unityVersion: auto`、`testMode: EditMode`，上传 `TestResults` 产物。缺失脚本扫描是 EditMode 里的一条测试（`MissingScriptAuditTests`），所以**现有 EditMode 作业已经覆盖它**，不需要额外的 YAML。
-- **PlayMode 没有进 CI**：整首用例需要音频设备与 ~48 s 的连续运行，headless 跑既慢又容易假红。它由本地/发布前跑：`unity command test run --mode playmode --async_tests true` + `test status`。这条是明确的覆盖边界，不是遗漏。
+- PlayMode 在本地和发布前运行。用 `unity command test run --mode playmode --async_tests true` 启动，再用 `test status` 取结果。真实场景、音频设备和渲染仍由这套测试覆盖。
 
 ### 为什么不开 license 时是「绿色跳过」而不是「失败」
 

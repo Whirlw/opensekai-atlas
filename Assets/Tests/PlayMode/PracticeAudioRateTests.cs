@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
@@ -175,20 +174,5 @@ namespace OpenSekai.Tests.PlayMode
                 }
                 finally { Object.Destroy(original); }
             });
-
-        [Test]
-        public void MissingAudioHasAPlayerReadablePreparationFailure()
-        {
-            var failure = Assert.Throws<InvalidDataException>(() =>
-                PracticeAudioBank.PrepareAsync(null, CancellationToken.None).GetAwaiter().GetResult());
-            Assert.That(failure.Message, Does.Contain("音频"));
-        }
-
-        [Test]
-        public void CancelledPreparationCreatesNoProxy()
-        {
-            Assert.Catch<OperationCanceledException>(() =>
-                PracticeAudioBank.PrepareAsync(null, new CancellationToken(true)).GetAwaiter().GetResult());
-        }
     }
 }

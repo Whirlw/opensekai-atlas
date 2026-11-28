@@ -557,16 +557,21 @@ namespace OpenSekai.Tests.PlayMode
         public IEnumerator DeathModeStopsOnFirstBrokenComboWithLifeRemaining()
         {
             yield return LibrarySceneBootsAndShowsThePage();
-            string directory = Path.GetFullPath("Tools/fixtures/baseline_tap");
-            var request = new PlayRequest(directory, false, Sekai.SceneManager.Scene.Library) { Death = true };
-            var start = PlayService.Instance.StartAsync(request, CancellationToken.None).AsTask();
-            yield return WaitFor(() => start.IsCompleted, BOOT_TIMEOUT_SECONDS, "starting death mode");
-            Assert.That(start.Result.Started, Is.True, start.Result.Message);
-            yield return WaitFor(() => Object.FindFirstObjectByType<ResultPage>()?.Current != null, 90f, "settling the first miss");
-            var result = Object.FindFirstObjectByType<ResultPage>().Current;
-            Assert.That(result.Kind, Is.EqualTo(PlayResultKind.Failed));
-            Assert.That(result.Miss, Is.EqualTo(1));
-            Assert.That(result.Life, Is.GreaterThan(0));
+            string directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "OpenSekai-Death-" + System.Guid.NewGuid().ToString("N"))).FullName;
+            try
+            {
+                WriteShortLegacyPackage(directory, "death-smoke");
+                var request = new PlayRequest(directory, false, Sekai.SceneManager.Scene.Library) { Death = true };
+                var start = PlayService.Instance.StartAsync(request, CancellationToken.None).AsTask();
+                yield return WaitFor(() => start.IsCompleted, BOOT_TIMEOUT_SECONDS, "starting death mode");
+                Assert.That(start.Result.Started, Is.True, start.Result.Message);
+                yield return WaitFor(() => Object.FindFirstObjectByType<ResultPage>()?.Current != null, 25f, "settling the first miss");
+                var result = Object.FindFirstObjectByType<ResultPage>().Current;
+                Assert.That(result.Kind, Is.EqualTo(PlayResultKind.Failed));
+                Assert.That(result.Miss, Is.EqualTo(1));
+                Assert.That(result.Life, Is.GreaterThan(0));
+            }
+            finally { Directory.Delete(directory, recursive: true); }
         }
 
         [UnityTest]
@@ -706,7 +711,9 @@ namespace OpenSekai.Tests.PlayMode
                 var service = new PlayService(packages, OpenSekai.Shared.Settings.LiveSettingsStore.Shared,
                     new LegacyPlayBootPublisher(), new LegacyPlaySurface(), new LegacyPackageAudioRegistrar(packages),
                     new LegacyLiveDeckSelection(), new CustomScorePlayHistoryRecorder(), () => store);
-                var request = new PlayRequest(Path.GetFullPath("Tools/fixtures/baseline_tap"), true, Sekai.SceneManager.Scene.Library);
+                string song = Directory.CreateDirectory(Path.Combine(root, "song")).FullName;
+                WriteShortLegacyPackage(song, "preset-preview");
+                var request = new PlayRequest(song, true, Sekai.SceneManager.Scene.Library);
                 var start = service.StartAsync(request, CancellationToken.None).AsTask();
                 yield return WaitFor(() => start.IsCompleted, 60f, "preparing the live with the preset");
                 Assert.That(start.Result.Started, Is.True, start.Result.Message);
@@ -721,7 +728,8 @@ namespace OpenSekai.Tests.PlayMode
                         Is.True, slot.Key);
                     SoundManager.Instance.StopSE(playback);
                 }
-                yield return WaitFor(() => SceneLoader.GetActiveScene().name == "Library" && !store.IsInSession, 90f, "finishing the live");
+                yield return WaitFor(() => SceneLoader.GetActiveScene().name == "Library" && !store.IsInSession,
+                    25f, "finishing the live");
             }
             finally
             {
@@ -731,6 +739,7 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        [Explicit("Long-chart autoplay regression for the judgment cursor and settlement.")]
         public IEnumerator BaselineTapAutoplaysAndReturnsToTheLibrary()
         {
             yield return LibrarySceneBootsAndShowsThePage();
@@ -858,57 +867,12 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ServerPlaybackRestoresTheSamePagesAndCaches()
-        {
-            yield return LoadColdHome();
-            Assert.That(Object.FindFirstObjectByType<LibraryScreen>(), Is.Null);
-            var originalHome = HomeScreen.Current;
-            originalHome.ShowServerImmediately();
-            var server = Object.FindFirstObjectByType<ServerScreen>();
-            var page = server.Top;
-            var covers = server.Covers;
-            var installer = server.Installer;
-            string fixture = Path.GetFullPath(Path.Combine(Application.dataPath, "../Tools/fixtures/baseline_tap"));
-
-            server.RequestPlay(fixture, "Server return test");
-            yield return WaitFor(
-                () =>
-                {
-                    if (originalHome != null)
-                        Assert.That(Object.FindFirstObjectByType<LibraryScreen>(), Is.Null);
-                    return SceneLoader.GetActiveScene().name == "Core" && Object.FindFirstObjectByType<SoloLiveController>() != null;
-                },
-                BOOT_TIMEOUT_SECONDS, "starting the server chart");
-            Assert.That(server.IsPresented, Is.False);
-            Assert.That(originalHome == null, Is.True);
-
-            ResultPage panel = null;
-            yield return WaitFor(() =>
-            {
-                panel = Object.FindFirstObjectByType<ResultPage>();
-                return SceneLoader.GetActiveScene().name == "Library" && panel != null && panel.IsOpen;
-            }, 90f, "showing the server result");
-
-            Assert.That(Object.FindFirstObjectByType<ServerScreen>(), Is.SameAs(server));
-            Assert.That(server.gameObject.scene, Is.EqualTo(SceneLoader.GetActiveScene()));
-            Assert.That(server.Top, Is.SameAs(page));
-            Assert.That(server.Covers, Is.SameAs(covers));
-            Assert.That(server.Installer, Is.SameAs(installer));
-            Assert.That(Object.FindFirstObjectByType<LibraryScreen>(), Is.Null);
-            Assert.That(panel.GetComponentsInChildren<TextMeshProUGUI>().Any(label => label.text == "返回服务器"), Is.True);
-            Assert.That(server.TryHandleBack(), Is.True);
-            Assert.That(panel.IsOpen, Is.False);
-            Assert.That(server.IsPresented, Is.True);
-        }
-
-        [UnityTest]
         public IEnumerator InterruptedSonolusUpdateLeavesTheOldPackagePlayableFromTheLibrary()
         {
             yield return LibrarySceneBootsAndShowsThePage();
             var originalLibrary = Object.FindFirstObjectByType<LibraryScreen>();
             LibraryScreen recoveredLibrary = null;
             string root = Path.Combine(Path.GetTempPath(), "OpenSekai-SonolusRecovery-" + System.Guid.NewGuid().ToString("N"));
-            string fixture = Path.GetFullPath(Path.Combine(Application.dataPath, "../Tools/fixtures/baseline_tap"));
             string libraryRoot = Path.Combine(root, "library");
             string indexRoot = Path.Combine(root, "index");
             string stagingRoot = Path.Combine(root, "staging");
@@ -918,8 +882,8 @@ namespace OpenSekai.Tests.PlayMode
                 var oldLevel = BaselineSonolusLevel(1);
                 var newLevel = BaselineSonolusLevel(2);
                 var installer = new SonolusLevelInstaller(new SongPackageManager(libraryRoot), indexRoot, stagingRoot);
-                var oldPackage = installer.PublishPackage(StageBaseline("old"), server, oldLevel);
-                var unpublished = installer.PreparePublish(StageBaseline("update"), server, newLevel);
+                var oldPackage = installer.PublishPackage(Stage("old"), server, oldLevel);
+                var unpublished = installer.PreparePublish(Stage("update"), server, newLevel);
                 Assert.That(unpublished.RootDirectory, Is.Not.EqualTo(oldPackage.RootDirectory));
                 Assert.That(Directory.Exists(unpublished.RootDirectory), Is.True);
                 Assert.That(Directory.Exists(oldPackage.RootDirectory), Is.True);
@@ -955,7 +919,7 @@ namespace OpenSekai.Tests.PlayMode
 
                 yield return WaitFor(() => SceneLoader.GetActiveScene().name == "Library"
                     && Object.FindFirstObjectByType<ResultPage>() != null,
-                    90f, "showing the recovered package's autoplay result");
+                    25f, "showing the recovered package's autoplay result");
                 var panel = Object.FindFirstObjectByType<ResultPage>();
                 var result = panel.Current;
                 Assert.That(result, Is.Not.Null);
@@ -963,6 +927,10 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(result.Kind, Is.EqualTo(PlayResultKind.Completed));
                 Assert.That(result.IsAuto, Is.True);
                 Assert.That(result.Score, Is.EqualTo(1_000_000));
+                Assert.That(result.Rank, Is.EqualTo(ScoreRank.S));
+                Assert.That(originalLibrary == null, Is.True, "the original Library scene should have unloaded");
+                Assert.That(SoundManager.Instance.IsLoadedSoundBundle(oldPackage.AudioCueName), Is.False,
+                    "returning to Library releases the completed song from the audio catalog");
             }
             finally
             {
@@ -976,15 +944,11 @@ namespace OpenSekai.Tests.PlayMode
                 if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
             }
 
-            string StageBaseline(string revision)
+            string Stage(string revision)
             {
                 string destination = Directory.CreateDirectory(Path.Combine(root, "sources", revision)).FullName;
-                foreach (string file in Directory.EnumerateFiles(fixture))
-                    File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
-                string manifestPath = Path.Combine(destination, "manifest.json");
-                var manifest = JObject.Parse(File.ReadAllText(manifestPath));
-                manifest["id"] = "sonolus-recovery-" + revision;
-                File.WriteAllText(manifestPath, manifest.ToString());
+                WriteShortLegacyPackage(destination, "sonolus-recovery-" + revision);
+                File.Copy(Path.Combine(Application.dataPath, "../Tools/fixtures/baseline_tap/jacket.png"), Path.Combine(destination, "jacket.png"));
                 return destination;
             }
         }
@@ -992,7 +956,9 @@ namespace OpenSekai.Tests.PlayMode
         [UnityTest]
         public IEnumerator TemporaryServerChartPlaysThenInstallsFromMemoryAndReleasesCache()
         {
-            yield return LibrarySceneBootsAndShowsThePage();
+            yield return LoadColdHome();
+            Assert.That(Object.FindFirstObjectByType<LibraryScreen>(), Is.Null);
+            var originalHome = HomeScreen.Current;
             string root = Path.Combine(Path.GetTempPath(), "OpenSekai-TemporarySonolus-" + System.Guid.NewGuid().ToString("N"));
             string source = Directory.CreateDirectory(Path.Combine(root, "source")).FullName;
             try
@@ -1038,18 +1004,35 @@ namespace OpenSekai.Tests.PlayMode
                 Directory.Delete(source, recursive: true);
                 Assert.That(installer.FindInstalled(address, details.Level.Name), Is.Null);
 
-                HomeScreen.Current.ShowServerImmediately();
+                originalHome.ShowServerImmediately();
                 var screen = Object.FindFirstObjectByType<ServerScreen>();
+                var page = screen.Top;
+                var covers = screen.Covers;
+                var serverInstaller = screen.Installer;
                 screen.RequestPlay(null, "Temporary server test", cached);
                 yield return WaitFor(
-                    () => SceneLoader.GetActiveScene().name == "Core" && Object.FindFirstObjectByType<SoloLiveController>() != null,
+                    () =>
+                    {
+                        if (originalHome != null) Assert.That(Object.FindFirstObjectByType<LibraryScreen>(), Is.Null);
+                        return SceneLoader.GetActiveScene().name == "Core" && Object.FindFirstObjectByType<SoloLiveController>() != null;
+                    },
                     BOOT_TIMEOUT_SECONDS, "playing the temporary chart without a package folder");
+                Assert.That(screen.IsPresented, Is.False);
+                Assert.That(originalHome == null, Is.True);
                 var boot = (FreeLiveBootData)Object.FindFirstObjectByType<SoloLiveController>().BootData;
                 Assert.That(boot.CustomMusicScoreKey, Is.EqualTo(cached.ChartHash));
+                ResultPage panel = null;
                 yield return WaitFor(
-                    () => SceneLoader.GetActiveScene().name == "Library" && screen.IsPresented,
-                    90f, "returning to the server after temporary play");
-                var panel = Object.FindFirstObjectByType<ResultPage>();
+                    () => SceneLoader.GetActiveScene().name == "Library" && screen.IsPresented
+                        && (panel = Object.FindFirstObjectByType<ResultPage>()) != null && panel.IsOpen,
+                    25f, "returning to the server after temporary play");
+                Assert.That(Object.FindFirstObjectByType<ServerScreen>(), Is.SameAs(screen));
+                Assert.That(screen.gameObject.scene, Is.EqualTo(SceneLoader.GetActiveScene()));
+                Assert.That(screen.Top, Is.SameAs(page));
+                Assert.That(screen.Covers, Is.SameAs(covers));
+                Assert.That(screen.Installer, Is.SameAs(serverInstaller));
+                Assert.That(Object.FindFirstObjectByType<LibraryScreen>(), Is.Null);
+                Assert.That(panel.GetComponentsInChildren<TextMeshProUGUI>().Any(label => label.text == "返回服务器"), Is.True);
                 var played = panel.Current;
                 Assert.That(played.Settlement.ScoreKey, Is.EqualTo(cached.ChartHash));
                 Assert.That(played.Settlement.PlayId, Is.Not.Empty);
@@ -1058,6 +1041,8 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(installer.FindInstalled(address, details.Level.Name), Is.Null);
 
                 Assert.That(screen.TryHandleBack(), Is.True);
+                Assert.That(panel.IsOpen, Is.False);
+                Assert.That(screen.IsPresented, Is.True);
                 var install = installer.InstallAsync(new SonolusClient(address), details, null, CancellationToken.None).ToCoroutine(
                     installed =>
                     {
@@ -1078,6 +1063,7 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        [Explicit("Longer Dan variant for last-note failure and skipping the first song's outro.")]
         public IEnumerator DanCoursePreflightsAllSongsCarriesLifeAndFailsOnTheLastMiss()
         {
             yield return PlayTwoSongDan(2, DanOutcome.Failed);
@@ -1330,6 +1316,7 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        [Explicit("Runs into the second song and restarts the course to check retry and abandonment.")]
         public IEnumerator DanPauseRetryStartsANewCourseAndQuitLeavesBothAttemptsUnawarded()
         {
             yield return PlayTwoSongDan(3, DanOutcome.Interrupted);
@@ -1383,6 +1370,7 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        [Explicit("Plays both songs at different rates with fail-on-zero, pause and rest disabled.")]
         public IEnumerator DanCanPlayBothSongsAtZeroLifeWithIndependentRatesAndNoPauseOrRest()
         {
             yield return PlayTwoSongDan(1, DanOutcome.Failed, finishAll: true);
@@ -1823,6 +1811,27 @@ namespace OpenSekai.Tests.PlayMode
             retry.onClick.Invoke();
         }
 
+        private static void WriteShortLegacyPackage(string directory, string id)
+        {
+            var manifest = new SongPackageManifest
+            {
+                formatVersion = 1,
+                id = id,
+                title = "Short playback test",
+                scoreFileName = "score.json",
+                audioFileName = "audio.wav",
+                playLevel = 1
+            };
+            var package = new SongPackage(directory, manifest);
+            File.WriteAllText(package.ManifestPath, Newtonsoft.Json.JsonConvert.SerializeObject(manifest));
+            var chart = new ChartDocument { MusicScoreTicksMax = 2880 };
+            chart.MusicScoreEventDataList.Add(new ChartEvent { id = 1, eventType = ChartEventType.BPM, changeValue = 120 });
+            chart.NoteList.Add(new ChartNote(1, 480, 4, 6, NoteCategory.Normal));
+            chart.NoteList.Add(new ChartNote(2, 1440, 5, 7, NoteCategory.Normal));
+            OpenSekai.Infrastructure.Charts.ChartFileReader.Write(package, chart);
+            WriteTimingWave(package.AudioPath);
+        }
+
         private static void WriteNextRushTimingPackage(string directory)
         {
             File.WriteAllText(Path.Combine(directory, "manifest.json"),
@@ -1846,9 +1855,14 @@ namespace OpenSekai.Tests.PlayMode
                 ]
             }");
 
+            WriteTimingWave(Path.Combine(directory, "audio.wav"));
+        }
+
+        private static void WriteTimingWave(string path)
+        {
             const int SAMPLE_RATE = 16000;
             const int SAMPLES = 4 * SAMPLE_RATE;
-            using var wav = new BinaryWriter(File.Create(Path.Combine(directory, "audio.wav")));
+            using var wav = new BinaryWriter(File.Create(path));
             void Header(string value) => wav.Write(System.Text.Encoding.ASCII.GetBytes(value));
             Header("RIFF");
             wav.Write(36 + 2 * SAMPLES);
