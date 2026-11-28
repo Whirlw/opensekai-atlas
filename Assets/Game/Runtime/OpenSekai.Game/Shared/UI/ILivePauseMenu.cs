@@ -22,7 +22,7 @@ namespace OpenSekai.Shared.UI
         public Texture2D Jacket { get; set; }
 
         /// <summary>The jacket's accent, as the song info page computed it.</summary>
-        public Color Accent { get; set; } = new Color32(157, 184, 255, 255);
+        public Color Accent { get; set; } = UiTheme.Current.Accent;
     }
 
     /// <summary>

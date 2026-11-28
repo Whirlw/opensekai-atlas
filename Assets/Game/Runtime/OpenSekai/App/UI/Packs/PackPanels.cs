@@ -437,9 +437,9 @@ namespace OpenSekai.App.UI
                 LibraryUi.Stretch(surface.rectTransform);
                 LibraryWidgets.Outline(surface, 18f);
 
-                Image well = LibraryWidgets.Panel("Well", Root, 14f, new Color32(0, 0, 0, 70));
+                Image well = LibraryWidgets.Panel("Well", Root, 14f, LibraryTheme.Colors.Shade(70));
                 LibraryWidgets.TopStrip(well.rectTransform, 10f, 10f, 10f, 180f);
-                Image checker = LibraryWidgets.Shape("Light", well.transform, HomeShapes.FadeUp(), new Color32(255, 255, 255, 10));
+                Image checker = LibraryWidgets.Shape("Light", well.transform, HomeShapes.FadeUp(), LibraryTheme.Colors.Overlay(10));
                 checker.type = Image.Type.Simple;
                 LibraryUi.Stretch(checker.rectTransform);
                 _picture = LibraryUi.CreateImage("Picture", well.transform, Color.white);

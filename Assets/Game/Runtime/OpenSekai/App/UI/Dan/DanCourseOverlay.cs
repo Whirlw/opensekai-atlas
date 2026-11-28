@@ -601,9 +601,9 @@ namespace OpenSekai.App.UI
             _countdown = LibraryWidgets.Label("Countdown", bottom, string.Empty, 18f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                 TextAlignmentOptions.Center);
             LibraryWidgets.Place(_countdown.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(380f, 28f));
-            Image countdownTrack = LibraryWidgets.Panel("CountdownTrack", _start.transform, 3f, new Color32(12, 15, 20, 40));
+            Image countdownTrack = LibraryWidgets.Panel("CountdownTrack", _start.transform, 3f, HomeTheme.Colors.WithAlpha(LibraryTheme.Colors.TextOnAccent, 40));
             LibraryWidgets.BottomStrip(countdownTrack.rectTransform, 46f, 46f, 12f, 6f);
-            _countdownFill = LibraryWidgets.Panel("Fill", countdownTrack.transform, 3f, new Color32(12, 15, 20, 140));
+            _countdownFill = LibraryWidgets.Panel("Fill", countdownTrack.transform, 3f, HomeTheme.Colors.WithAlpha(LibraryTheme.Colors.TextOnAccent, 140));
             _countdownFill.rectTransform.anchorMin = Vector2.zero;
             _countdownFill.rectTransform.anchorMax = Vector2.one;
             _countdownFill.rectTransform.offsetMin = Vector2.zero;

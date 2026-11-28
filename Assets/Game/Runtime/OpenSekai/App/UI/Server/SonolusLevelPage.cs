@@ -26,7 +26,7 @@ namespace OpenSekai.App.UI
         private const float SMALL_HEIGHT = 72f;
         private const float TAB_WIDTH = 168f;
         private const float TAB_HEIGHT = 60f;
-        private static readonly Color32 _cardColor = new Color32(16, 20, 27, 184);
+        private static Color32 CardColor => LibraryTheme.Colors.CardGlass;
         private static readonly Color32 _gold = new Color32(245, 206, 110, 255);
 
         private readonly SonolusSession _session;
@@ -135,7 +135,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place((RectTransform)_preview.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(half + 16f, -y), new Vector2(half, SMALL_HEIGHT));
             y += SMALL_HEIGHT + 22f;
 
-            _progressTrack = LibraryWidgets.Panel("Progress", left, 3f, new Color32(255, 255, 255, 31));
+            _progressTrack = LibraryWidgets.Panel("Progress", left, 3f, LibraryTheme.Colors.Overlay(31));
             LibraryWidgets.Place(_progressTrack.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -y), new Vector2(COVER, 6f));
             _progressFill = LibraryWidgets.Panel("Fill", _progressTrack.transform, 3f, LibraryTheme.Colors.DefaultAccent);
             _progressFill.rectTransform.anchorMin = Vector2.zero;
@@ -182,7 +182,7 @@ namespace OpenSekai.App.UI
                 _tabs[i] = new Tab(track.transform, tabNames[i], i, () => SelectTab(index, true));
             }
 
-            Image panel = LibraryWidgets.Panel("Panel", right, LibraryTheme.Radius.PANEL, _cardColor);
+            Image panel = LibraryWidgets.Panel("Panel", right, LibraryTheme.Radius.PANEL, CardColor);
             LibraryWidgets.Inset(panel.rectTransform, 0f, 0f, 0f, 336f + TAB_HEIGHT + 20f);
             LibraryWidgets.Outline(panel, LibraryTheme.Radius.PANEL);
             RectTransform inner = LibraryUi.CreateRect("Inner", panel.transform);
@@ -512,7 +512,7 @@ namespace OpenSekai.App.UI
             }
             else if (state == SonolusInstallState.Installed)
             {
-                ServerWidgets.SetLabelledButton(_download, "已下载", LibraryIcon.Check, LibraryTheme.Colors.Control, new Color32(123, 216, 143, 255));
+                ServerWidgets.SetLabelledButton(_download, "已下载", LibraryIcon.Check, LibraryTheme.Colors.Control, LibraryTheme.Colors.Success);
             }
             else if (state == SonolusInstallState.Outdated)
             {
@@ -1042,7 +1042,7 @@ namespace OpenSekai.App.UI
             _recordCount++;
             RectTransform row = ServerWidgets.ListItem(_recordsContent, "Record", 64f);
             Image background = LibraryWidgets.Panel("Background", row, 14f,
-                _recordCount % 2 == 1 ? LibraryTheme.Colors.Control : new Color32(255, 255, 255, 6));
+                _recordCount % 2 == 1 ? LibraryTheme.Colors.Control : LibraryTheme.Colors.Overlay(6));
             LibraryUi.Stretch(background.rectTransform);
 
             int position = _recordCount;

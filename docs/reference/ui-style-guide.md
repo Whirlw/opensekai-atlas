@@ -42,6 +42,15 @@
 
 ## 颜色
 
+### 颜色预设
+
+会随主题变的颜色全部放在一份颜色预设里：`UiPalette`（`Assets/Game/Runtime/OpenSekai.Game/Shared/UI/UiPalette.cs`），当前使用的那份是 `UiTheme.Current`。`LibraryTheme.Colors` 和 `HomeTheme.Colors` 里的底色、面、文字、状态、默认强调色和四个部分色都是它的只读视图，写界面时照旧用这两个类，不直接碰 `UiTheme`。下面各表的值是默认预设的值。
+
+- **白色叠层只有一个来源**：`Control`、`ControlActive`、`Hairline`、`Chip`、`CardHighlight` 都是 `Overlay`（默认白色）按固定不透明度得到的；其他不透明度用 `LibraryTheme.Colors.Overlay(alpha)`。投影和压暗用 `Shade(alpha)`（默认黑色）。不要写 `new Color32(255, 255, 255, n)`。
+- **不随主题变的颜色**不进预设：难度、ALL PERFECT / FULL COMBO、Ranked、玩法模式、评级、判定、名次，以及奖牌、成就、头像自己的配色。打歌画面里资源包能替换的部分也不归预设管。
+- **不要把主题色存进 `static readonly` 字段**，那样换预设后还是旧颜色；需要别名就写成属性（`private static Color32 Tint => HomeTheme.Colors.Violet;`）。
+- 代码构建的页面在构建时读颜色，换预设后要重建才会变；prefab 里的图形挂 `UiPaletteTint`，启用时和换预设时自己更新（曲目信息页由生成器挂好）。
+
 ### 底色与面
 
 | 名称 | 值 | 用途 |
@@ -59,7 +68,7 @@
 | `CoverPlaceholder` | `#252C38` | 没有封面时的底 |
 | `Scrim` | `#06080C` 77% | 弹卡后面的遮罩 |
 
-曲库右侧的成绩卡和谱面详情页的内容卡要透出背景光晕，用 `#10141B` 72%。
+曲库右侧的成绩卡和谱面详情页的内容卡要透出背景光晕，用 `CardGlass`（`#10141B` 72%）。
 
 ### 文字
 
@@ -78,7 +87,7 @@
 | --- | --- | --- |
 | `Warning` | `#F5C451` | 缺少音频等不致命的问题 |
 | `Danger` / `DangerSurface` | `#F58080` / 同色 14% | 删除、失败、错误原因 |
-| 成功 | `#7BD88F` | 已下载、剩余生命充足（`DanCopy.Life`） |
+| `Success` | `#7BD88F` | 已下载、已拥有、剩余生命充足 |
 | 通过 | `#FFCE78` | 段位通过（`DanCopy.Pass`） |
 
 ### 强调色与光晕
@@ -443,7 +452,7 @@ internal sealed class ExamplePanel : IDisposable
 
 ### 自查
 
-- [ ] 没有字面颜色、没有 PNG 切图、没有直接设 `characterSpacing`
+- [ ] 没有字面颜色、没有存进静态字段的主题色、没有 PNG 切图、没有直接设 `characterSpacing`
 - [ ] 一块区域只有一个实心按钮，危险操作要点两次
 - [ ] 外部文本关了富文本，超长会省略
 - [ ] 每个可点的东西有按下反馈和声音，触控区不小于 44
@@ -459,10 +468,10 @@ internal sealed class ExamplePanel : IDisposable
 | --- | --- |
 | 曲库顶栏的返回、刷新、设置圆钮没有描边，其余页面的圆钮有；`AddSettingsButton` 在所有页面都没有 | 用 `ServerWidgets.IconButton`，带描边 |
 | 14、15、16、17、19、21、22、24、25 等字号散落在各处，没有常量 | 取「文字」一节的档位 |
-| 成功绿 `#7BD88F`、名次金、成绩卡底色 `#10141B` 72% 各处重复写字面值 | 先提进主题再用 |
+| 名次金银铜在 `ProfileView` 里写字面值 | 先提进主题再用 |
 | 个人历史的 AP / FC 标签用自己的一对颜色（`ProfileCopy`） | 用 `AllPerfectStops` / `FullCombo*` 同色系 |
 | 内容大卡的圆角 30 在 `ProfileView`、`DanView`、`AchievementView` 里各有一份常量，`Card()` 也各写了一遍；资源包的演示卡和类别卡用 26 | 新页面用 `HomeTheme.Layout.CARD_RADIUS`，能用 `HomeCardFrame` 就用 |
-| 取色和难度色在 `MusicInfoView` 有第二份（程序集隔离） | 改一处要同步另一处 |
+| 封面取色的算法在 `MusicInfoView` 有第二份（程序集隔离）；颜色本身已经共用 `UiPalette` | 改算法要同步另一处 |
 
 ## 截图
 

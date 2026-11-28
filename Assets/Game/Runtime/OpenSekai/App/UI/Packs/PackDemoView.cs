@@ -64,7 +64,7 @@ namespace OpenSekai.App.UI
             _status = PackWidgets.Paragraph(screen, "Status", string.Empty, 20f, LibraryTheme.Colors.TextSecondary);
             _status.alignment = TextAlignmentOptions.Center;
             LibraryWidgets.Inset(_status.rectTransform, 40f, 0f, 40f, 0f);
-            _busy = ServerWidgets.Chip(screen, "正在更新演示", LibraryIcon.Clock, new Color32(0, 0, 0, 150), LibraryTheme.Colors.TextPrimary,
+            _busy = ServerWidgets.Chip(screen, "正在更新演示", LibraryIcon.Clock, LibraryTheme.Colors.Shade(150), LibraryTheme.Colors.TextPrimary,
                 out float busyWidth, 40f);
             LibraryWidgets.Place(_busy, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -16f), new Vector2(busyWidth, 40f));
 

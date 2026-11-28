@@ -30,7 +30,7 @@ namespace OpenSekai.App.UI
         internal static readonly string[] CategoryNames = { "全部", "头像", "主题", "动态背景" };
 
         /// <summary>Owned, as on the other pages' 已下载.</summary>
-        internal static readonly Color32 OwnedTint = new Color32(123, 216, 143, 255);
+        internal static Color32 OwnedTint => LibraryTheme.Colors.Success;
 
         internal static string Name(ShopCategory category) => CategoryNames[(int)category];
 

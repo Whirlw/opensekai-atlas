@@ -37,7 +37,7 @@ namespace OpenSekai.App.UI
 
         private const string LIVE_SCENE_NAME = "Core";
 
-        private static readonly Color32 _backgroundColor = new Color32(12, 15, 20, 255);
+        private static Color32 BackgroundColor => LibraryTheme.Colors.Ground;
 
         private CanvasGroup _group;
         private RectTransform _content;
@@ -96,7 +96,7 @@ namespace OpenSekai.App.UI
             _cancelRequested = onCancel;
             _group = root.gameObject.AddComponent<CanvasGroup>();
 
-            Image background = LibraryUi.CreateImage("Background", root, _backgroundColor);
+            Image background = LibraryUi.CreateImage("Background", root, BackgroundColor);
             LibraryUi.Stretch(background.rectTransform);
             background.raycastTarget = true;
 

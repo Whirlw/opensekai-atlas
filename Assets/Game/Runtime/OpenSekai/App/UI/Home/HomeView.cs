@@ -680,7 +680,7 @@ namespace OpenSekai.App.UI
         internal static TextMeshProUGUI CreateWordmark(string name, Transform parent, float fontSize, float spacing,
             TextAlignmentOptions alignment = TextAlignmentOptions.Left)
         {
-            const string TEXT = "OPEN SEKAI <color=" + HomeTheme.Colors.WORDMARK_ACCENT_HEX + ">ATLAS</color>";
+            string TEXT = "OPEN SEKAI <color=" + HomeTheme.Colors.WordmarkAccentHex + ">ATLAS</color>";
             TextMeshProUGUI label = LibraryWidgets.Label(name, parent, TEXT, fontSize, LibraryTheme.Colors.TextPrimary, alignment: alignment);
             label.richText = true;
             LibraryUi.UseSpacedCondensedFont(label, spacing);

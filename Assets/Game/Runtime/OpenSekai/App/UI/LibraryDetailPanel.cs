@@ -49,9 +49,9 @@ namespace OpenSekai.App.UI
         private const float HINT_HOLD = 2.4f;
 
         private static readonly string[] _judgeNames = { "PERFECT", "GREAT", "GOOD", "BAD", "MISS" };
-        private static readonly Color32 _cardColor = new Color32(16, 20, 27, 184);
-        private static readonly Color32 _blockedControl = new Color32(255, 255, 255, 7);
-        private static readonly Color32 _blockedLabel = new Color32(154, 166, 181, 140);
+        private static Color32 CardColor => LibraryTheme.Colors.CardGlass;
+        private static Color32 BlockedControl => LibraryTheme.Colors.Overlay(7);
+        private static Color32 BlockedLabel => HomeTheme.Colors.WithAlpha(LibraryTheme.Colors.TextMuted, 140);
 
         private readonly Action<bool> _play;
         private readonly RectTransform _content;
@@ -136,7 +136,7 @@ namespace OpenSekai.App.UI
             Image placeholderShape = LibraryWidgets.Panel("Shape", frame.transform, 80f, LibraryTheme.Colors.SurfaceSelected);
             LibraryWidgets.Place(placeholderShape.rectTransform, Vector2.zero, Vector2.zero,
                 new Vector2(coverSize * 0.52f, -coverSize * 0.10f), Vector2.one * (coverSize * 0.58f));
-            Image placeholderLabel = LibraryWidgets.Panel("Placeholder", frame.transform, 6f, new Color32(0, 0, 0, 140));
+            Image placeholderLabel = LibraryWidgets.Panel("Placeholder", frame.transform, 6f, LibraryTheme.Colors.Shade(140));
             LibraryWidgets.Place(placeholderLabel.rectTransform, Vector2.zero, Vector2.zero,
                 new Vector2(20f, 18f), new Vector2(82f, 26f));
             TextMeshProUGUI placeholder = LibraryWidgets.Label(
@@ -215,7 +215,7 @@ namespace OpenSekai.App.UI
                 "Label", _previewRow, "试听中", 18f, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.Place(previewLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(40f, 0f), new Vector2(58f, 26f));
-            Image track = LibraryWidgets.Panel("Track", _previewRow, 2f, new Color32(255, 255, 255, 31));
+            Image track = LibraryWidgets.Panel("Track", _previewRow, 2f, LibraryTheme.Colors.Overlay(31));
             LibraryWidgets.BottomStrip(track.rectTransform, 112f, 0f, 11f, 4f);
             _previewFill = LibraryWidgets.Panel("Progress", track.transform, 2f, LibraryTheme.Colors.DefaultAccent);
             _previewFill.rectTransform.anchorMin = Vector2.zero;
@@ -225,7 +225,7 @@ namespace OpenSekai.App.UI
             SetPreviewProgress(null);
 
             // Best record, filling the space between the jacket and the action row.
-            Image card = LibraryWidgets.Panel("Record", _content, LibraryTheme.Radius.PANEL, _cardColor);
+            Image card = LibraryWidgets.Panel("Record", _content, LibraryTheme.Radius.PANEL, CardColor);
             LibraryWidgets.Inset(card.rectTransform, 0f, ACTION_HEIGHT + GAP, 0f, coverBottom + GAP);
             Image outline = LibraryWidgets.Shape(
                 "Outline", card.transform, LibraryShapes.Ring(LibraryTheme.Radius.PANEL, 1f), LibraryTheme.Colors.Hairline);
@@ -250,7 +250,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(_score.rectTransform, 128f, 240f, 30f, 66f);
 
             Image clearRing = LibraryWidgets.Shape(
-                "Clear", record, LibraryShapes.Ring(18f, 2f), new Color32(255, 255, 255, 72));
+                "Clear", record, LibraryShapes.Ring(18f, 2f), LibraryTheme.Colors.Overlay(72));
             LibraryWidgets.Place(
                 clearRing.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, -8f), new Vector2(170f, 36f));
             _clear = LibraryWidgets.Label(
@@ -398,8 +398,8 @@ namespace OpenSekai.App.UI
         {
             Access = access;
             bool blocked = access == ChartInfoAccess.Blocked;
-            _details.color = blocked ? _blockedControl : LibraryTheme.Colors.Control;
-            _detailsLabel.color = blocked ? _blockedLabel
+            _details.color = blocked ? BlockedControl : LibraryTheme.Colors.Control;
+            _detailsLabel.color = blocked ? BlockedLabel
                 : access == ChartInfoAccess.Checking ? LibraryTheme.Colors.TextMuted : LibraryTheme.Colors.TextPrimary;
             _detailsLabel.text = access == ChartInfoAccess.Check ? "检查" : access == ChartInfoAccess.Checking ? "检查中" : "详情";
         }

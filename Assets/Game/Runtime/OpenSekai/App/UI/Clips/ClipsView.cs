@@ -39,7 +39,7 @@ namespace OpenSekai.App.UI
         private const float KNOB = 28f;
         private const float SUMMARY_WIDTH = 300f;
 
-        private static readonly Color32 _tint = HomeTheme.Colors.Violet;
+        private static Color32 Tint => HomeTheme.Colors.Violet;
 
         private readonly ClipsScreen _screen;
         private readonly RectTransform _root;
@@ -143,9 +143,9 @@ namespace OpenSekai.App.UI
             songButton.onClick.AddListener(screen.PickChart);
             UiSound.Bind(songButton, UiCue.Open);
             LibraryPressFeedback.Attach(song.gameObject, null, 0.99f);
-            _songDisc = LibraryWidgets.Panel("Disc", song.transform, 34f, HomeTheme.Colors.WithAlpha(_tint, 46));
+            _songDisc = LibraryWidgets.Panel("Disc", song.transform, 34f, HomeTheme.Colors.WithAlpha(Tint, 46));
             LibraryWidgets.Place(_songDisc.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 0f), new Vector2(68f, 68f));
-            _songGlyph = LibraryWidgets.Icon(_songDisc.transform, LibraryIcon.Wave, Color.Lerp(_tint, Color.white, 0.4f), 34f);
+            _songGlyph = LibraryWidgets.Icon(_songDisc.transform, LibraryIcon.Wave, Color.Lerp(Tint, Color.white, 0.4f), 34f);
             _songTitle = PackWidgets.UserLabel("SongTitle", song.transform, string.Empty, 27f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.Inset(_songTitle.rectTransform, 106f, SONG_HEIGHT * 0.5f - 2f, 380f, 0f);
             _songTitle.alignment = TextAlignmentOptions.BottomLeft;
@@ -451,8 +451,8 @@ namespace OpenSekai.App.UI
                     + (string.IsNullOrWhiteSpace(charter) ? string.Empty : "  ·  谱师 " + charter);
                 _songMeta.color = LibraryTheme.Colors.Difficulty(song.Entry?.Manifest?.musicDifficultyType);
                 _songAction.text = "更换谱面";
-                _songDisc.color = HomeTheme.Colors.WithAlpha(_tint, 46);
-                _songGlyph.color = Color.Lerp(_tint, Color.white, 0.4f);
+                _songDisc.color = HomeTheme.Colors.WithAlpha(Tint, 46);
+                _songGlyph.color = Color.Lerp(Tint, Color.white, 0.4f);
             }
             else if (clip != null)
             {
@@ -483,9 +483,9 @@ namespace OpenSekai.App.UI
             for (int i = 0; i < _templateChips.Count && i < templates.Count; i++)
             {
                 bool current = templates[i].Name == name && PracticeForm.FormatSequence(templates[i]) == _sequence.text.Trim();
-                ((Image)_templateChips[i].targetGraphic).color = current ? HomeTheme.Colors.WithAlpha(_tint, 60) : LibraryTheme.Colors.Control;
+                ((Image)_templateChips[i].targetGraphic).color = current ? HomeTheme.Colors.WithAlpha(Tint, 60) : LibraryTheme.Colors.Control;
                 _templateChips[i].GetComponentInChildren<TextMeshProUGUI>().color =
-                    current ? Color.Lerp(_tint, Color.white, 0.55f) : (Color)LibraryTheme.Colors.TextPrimary;
+                    current ? Color.Lerp(Tint, Color.white, 0.55f) : (Color)LibraryTheme.Colors.TextPrimary;
             }
         }
 
@@ -613,7 +613,7 @@ namespace OpenSekai.App.UI
             TextMeshProUGUI label = LibraryWidgets.Label("Label", rect, string.Empty, 20f, Color.white, FontStyles.Bold);
             label.overflowMode = TextOverflowModes.Overflow;
             LibraryWidgets.Inset(label.rectTransform, 68f, 0f, 16f, 0f);
-            Image link = LibraryWidgets.Panel("Link", rect, 1.5f, HomeTheme.Colors.WithAlpha(_tint, 120));
+            Image link = LibraryWidgets.Panel("Link", rect, 1.5f, HomeTheme.Colors.WithAlpha(Tint, 120));
             LibraryWidgets.Place(link.rectTransform, new Vector2(1f, 0.5f), new Vector2(0f, 0.5f), new Vector2(7f, 0f), new Vector2(16f, 3f));
             return rect;
         }
@@ -621,8 +621,8 @@ namespace OpenSekai.App.UI
         /// <summary>A play step is a lit chip in the page's color, a rest a quiet one; returns the chip's width.</summary>
         private static float BindStepChip(RectTransform chip, int number, string text, bool play)
         {
-            Color light = Color.Lerp(_tint, Color.white, 0.55f);
-            chip.GetComponent<Image>().color = play ? HomeTheme.Colors.WithAlpha(_tint, 56) : LibraryTheme.Colors.Control;
+            Color light = Color.Lerp(Tint, Color.white, 0.55f);
+            chip.GetComponent<Image>().color = play ? HomeTheme.Colors.WithAlpha(Tint, 56) : LibraryTheme.Colors.Control;
             chip.Find("Number").GetComponent<Image>().color = play ? light : (Color)LibraryTheme.Colors.TextMuted;
             chip.Find("Number/Digit").GetComponent<TextMeshProUGUI>().text = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
             Image glyph = chip.Find("Glyph").GetComponent<Image>();
@@ -801,7 +801,7 @@ namespace OpenSekai.App.UI
                 Root.anchorMax = new Vector2(1f, 1f);
                 Root.pivot = new Vector2(0.5f, 1f);
                 Root.sizeDelta = new Vector2(0f, HEADER_HEIGHT);
-                Image glyph = LibraryWidgets.Icon(Root, LibraryIcon.Wave, Color.Lerp(_tint, Color.white, 0.3f), 22f);
+                Image glyph = LibraryWidgets.Icon(Root, LibraryIcon.Wave, Color.Lerp(Tint, Color.white, 0.3f), 22f);
                 LibraryWidgets.Place(glyph.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, -2f), new Vector2(22f, 22f));
                 _title = PackWidgets.UserLabel("Title", Root, string.Empty, 21f, LibraryTheme.Colors.TextSecondary, FontStyles.Bold);
                 LibraryWidgets.Inset(_title.rectTransform, 46f, 0f, 90f, 0f);
@@ -867,8 +867,8 @@ namespace OpenSekai.App.UI
 
             internal void SetSelected(bool selected)
             {
-                _background.color = selected ? HomeTheme.Colors.WithAlpha(_tint, 40) : LibraryTheme.Colors.Control;
-                _accent.color = selected ? Color.Lerp(_tint, Color.white, 0.35f) : Color.clear;
+                _background.color = selected ? HomeTheme.Colors.WithAlpha(Tint, 40) : LibraryTheme.Colors.Control;
+                _accent.color = selected ? Color.Lerp(Tint, Color.white, 0.35f) : Color.clear;
             }
         }
 
@@ -890,7 +890,7 @@ namespace OpenSekai.App.UI
             internal void Apply(bool animate)
             {
                 bool on = _get();
-                _track.color = on ? (Color)_tint : (Color)LibraryTheme.Colors.ControlActive;
+                _track.color = on ? (Color)Tint : (Color)LibraryTheme.Colors.ControlActive;
                 float x = on ? SWITCH_WIDTH - KNOB - 4f : 4f;
                 _motion.TryCancel();
                 if (animate)

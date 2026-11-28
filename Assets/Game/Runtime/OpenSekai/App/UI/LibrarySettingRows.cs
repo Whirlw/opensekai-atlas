@@ -256,7 +256,7 @@ namespace OpenSekai.App.UI
             input.pointSize = 30f;
             input.caretColor = LibraryTheme.Colors.TextPrimary;
             input.customCaretColor = true;
-            input.selectionColor = new Color32(157, 184, 255, 96);
+            input.selectionColor = LibraryTheme.Colors.Selection;
             input.onSelect.AddListener(_ => background.color = LibraryTheme.Colors.ControlActive);
             input.onEndEdit.AddListener(raw =>
             {
@@ -469,7 +469,7 @@ namespace OpenSekai.App.UI
             input.pointSize = 30f;
             input.caretColor = LibraryTheme.Colors.TextPrimary;
             input.customCaretColor = true;
-            input.selectionColor = new Color32(157, 184, 255, 96);
+            input.selectionColor = LibraryTheme.Colors.Selection;
             input.onSelect.AddListener(_ => background.color = LibraryTheme.Colors.ControlActive);
             input.onEndEdit.AddListener(raw =>
             {

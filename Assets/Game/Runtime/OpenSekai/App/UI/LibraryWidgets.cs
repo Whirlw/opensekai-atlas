@@ -57,7 +57,7 @@ namespace OpenSekai.App.UI
 
         internal static Image Shadow(RectTransform parent, float radius, float blur, float drop, byte opacity)
         {
-            Image shadow = Shape("Shadow", parent, LibraryShapes.Shadow(radius, blur), new Color32(0, 0, 0, opacity));
+            Image shadow = Shape("Shadow", parent, LibraryShapes.Shadow(radius, blur), LibraryTheme.Colors.Shade(opacity));
             Inset(shadow.rectTransform, -blur, -blur - drop, -blur, -blur + drop);
             shadow.transform.SetAsFirstSibling();
             return shadow;
@@ -144,7 +144,7 @@ namespace OpenSekai.App.UI
             input.lineType = TMP_InputField.LineType.SingleLine;
             input.caretColor = LibraryTheme.Colors.TextPrimary;
             input.customCaretColor = true;
-            input.selectionColor = new Color32(157, 184, 255, 96);
+            input.selectionColor = LibraryTheme.Colors.Selection;
             input.onSelect.AddListener(_ => background.color = LibraryTheme.Colors.ControlActive);
             input.onDeselect.AddListener(_ => background.color = LibraryTheme.Colors.Control);
             background.gameObject.SetActive(true);

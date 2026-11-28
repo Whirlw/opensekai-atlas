@@ -218,7 +218,7 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(root);
             _popup = root.gameObject;
 
-            Image backdrop = LibraryUi.CreateImage("Backdrop", root, new Color32(8, 10, 14, 90));
+            Image backdrop = LibraryUi.CreateImage("Backdrop", root, HomeTheme.Colors.WithAlpha(LibraryTheme.Colors.Scrim, 90));
             LibraryUi.Stretch(backdrop.rectTransform);
             Button backdropButton = backdrop.gameObject.AddComponent<Button>();
             backdropButton.targetGraphic = backdrop;

@@ -1,3 +1,4 @@
+using OpenSekai.Shared.UI;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -12,30 +13,24 @@ namespace OpenSekai.App.UI
     {
         internal static class Colors
         {
-            internal static readonly Color32 Periwinkle = ToColor32(BrandArt.Periwinkle);
-            internal static readonly Color32 Violet = ToColor32(BrandArt.Violet);
-            internal static readonly Color32 Rose = ToColor32(BrandArt.Rose);
+            // The section colors and the card faces follow the preset in use.
+            internal static Color32 Periwinkle => UiTheme.Current.Periwinkle;
+            internal static Color32 Violet => UiTheme.Current.Violet;
+            internal static Color32 Rose => UiTheme.Current.Rose;
 
             /// <summary>The 成就 card's tint; the same gold as the 天穹 Ranking Score tier.</summary>
-            internal static readonly Color32 Gold = new Color32(255, 198, 112, 255);
+            internal static Color32 Gold => UiTheme.Current.Gold;
 
             /// <summary>Card body: a step above the library's surface so cards lift off the aurora.</summary>
-            internal static readonly Color32 Card = new Color32(23, 28, 39, 255);
+            internal static Color32 Card => UiTheme.Current.Card;
 
             /// <summary>Top edge light of a card.</summary>
-            internal static readonly Color32 CardHighlight = new Color32(255, 255, 255, 16);
+            internal static Color32 CardHighlight => UiTheme.Current.CardHighlight;
 
-            internal static readonly Color32 Chip = new Color32(255, 255, 255, 18);
+            internal static Color32 Chip => UiTheme.Current.Chip;
 
-            /// <summary>The "ATLAS" in the wordmark.</summary>
-            internal const string WORDMARK_ACCENT_HEX = "#C2AEFF";
-
-            private static Color32 ToColor32(BrandArt.Rgb rgb)
-            {
-                return new Color32(
-                    (byte)Mathf.RoundToInt(rgb.R * 255f), (byte)Mathf.RoundToInt(rgb.G * 255f),
-                    (byte)Mathf.RoundToInt(rgb.B * 255f), 255);
-            }
+            /// <summary>The "ATLAS" in the wordmark, as a rich text color.</summary>
+            internal static string WordmarkAccentHex => "#" + UnityEngine.ColorUtility.ToHtmlStringRGB(UiTheme.Current.WordmarkAccent);
 
             internal static Color32 WithAlpha(Color32 color, byte alpha) => new Color32(color.r, color.g, color.b, alpha);
         }

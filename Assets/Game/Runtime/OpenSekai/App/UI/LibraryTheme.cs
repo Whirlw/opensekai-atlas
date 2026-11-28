@@ -1,5 +1,6 @@
 using System;
 using LitMotion;
+using OpenSekai.Shared.UI;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -7,34 +8,51 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// Design tokens of the library page: every color, size, radius and animation timing the page
     /// uses comes from here, so the look is tuned in one place. Sizes are in canvas units at the
-    /// 1920×1080 reference resolution.
+    /// 1920×1080 reference resolution. The colors a theme changes are views onto the preset in use
+    /// (<see cref="UiTheme.Current"/>).
     /// </summary>
     internal static class LibraryTheme
     {
         internal static class Colors
         {
-            internal static readonly Color32 Ground = new Color32(12, 15, 20, 255);
-            internal static readonly Color32 Surface = new Color32(21, 26, 34, 255);
-            internal static readonly Color32 SurfaceSelected = new Color32(34, 42, 54, 255);
-            internal static readonly Color32 SurfaceRaised = new Color32(27, 34, 44, 255);
-            internal static readonly Color32 Control = new Color32(255, 255, 255, 15);
-            internal static readonly Color32 ControlActive = new Color32(255, 255, 255, 41);
-            internal static readonly Color32 Hairline = new Color32(255, 255, 255, 20);
-            internal static readonly Color32 CoverPlaceholder = new Color32(37, 44, 56, 255);
+            // What a theme changes: read from the preset in use, never cached in a static field.
+            internal static Color32 Ground => UiTheme.Current.Ground;
+            internal static Color32 Surface => UiTheme.Current.Surface;
+            internal static Color32 SurfaceSelected => UiTheme.Current.SurfaceSelected;
+            internal static Color32 SurfaceRaised => UiTheme.Current.SurfaceRaised;
+            internal static Color32 Control => UiTheme.Current.Control;
+            internal static Color32 ControlActive => UiTheme.Current.ControlActive;
+            internal static Color32 Hairline => UiTheme.Current.Hairline;
+            internal static Color32 CoverPlaceholder => UiTheme.Current.CoverPlaceholder;
 
-            internal static readonly Color32 TextPrimary = new Color32(242, 244, 247, 255);
-            internal static readonly Color32 TextSecondary = new Color32(197, 206, 218, 255);
-            internal static readonly Color32 TextMuted = new Color32(154, 166, 181, 255);
-            internal static readonly Color32 TextOnAccent = new Color32(12, 15, 20, 255);
-            internal static readonly Color32 Warning = new Color32(245, 196, 81, 255);
-            internal static readonly Color32 Danger = new Color32(245, 128, 128, 255);
-            internal static readonly Color32 DangerSurface = new Color32(245, 128, 128, 36);
+            /// <summary>A card that lets the page's glow through: the record card, the chart details.</summary>
+            internal static Color32 CardGlass => UiTheme.Current.CardGlass;
+
+            internal static Color32 TextPrimary => UiTheme.Current.TextPrimary;
+            internal static Color32 TextSecondary => UiTheme.Current.TextSecondary;
+            internal static Color32 TextMuted => UiTheme.Current.TextMuted;
+            internal static Color32 TextOnAccent => UiTheme.Current.TextOnAccent;
+            internal static Color32 Warning => UiTheme.Current.Warning;
+            internal static Color32 Danger => UiTheme.Current.Danger;
+            internal static Color32 DangerSurface => UiTheme.Current.DangerSurface;
+            internal static Color32 Success => UiTheme.Current.Success;
 
             /// <summary>Dims the page under a modal card.</summary>
-            internal static readonly Color32 Scrim = new Color32(6, 8, 12, 196);
+            internal static Color32 Scrim => UiTheme.Current.Scrim;
 
             /// <summary>Accent used until a jacket supplies its own.</summary>
-            internal static readonly Color32 DefaultAccent = new Color32(157, 184, 255, 255);
+            internal static Color32 DefaultAccent => UiTheme.Current.Accent;
+
+            /// <summary>Selected text in an input field.</summary>
+            internal static Color32 Selection => UiTheme.Current.Selection;
+
+            /// <summary>The lifting color (white on a dark ground) at <paramref name="alpha"/>: tracks, rings, faint fills.</summary>
+            internal static Color32 Overlay(byte alpha) => UiTheme.Current.OverlayAt(alpha);
+
+            /// <summary>The darkening color at <paramref name="alpha"/>: shadows, dimming over a picture.</summary>
+            internal static Color32 Shade(byte alpha) => UiTheme.Current.ShadeAt(alpha);
+
+            // What stays the same under every theme: colors that carry a meaning of their own.
 
             /// <summary>ALL PERFECT runs pink to violet to cyan. The result page and the library badges share it.</summary>
             internal static readonly Color32[] AllPerfectStops =
@@ -71,24 +89,8 @@ namespace OpenSekai.App.UI
                 return Color.Lerp(AllPerfectStops[stop], AllPerfectStops[stop + 1], scaled - stop);
             }
 
-            private static readonly Color32 _difficultyEasy = new Color32(123, 216, 143, 255);
-            private static readonly Color32 _difficultyNormal = new Color32(124, 200, 245, 255);
-            private static readonly Color32 _difficultyHard = new Color32(245, 196, 81, 255);
-            private static readonly Color32 _difficultyExpert = new Color32(245, 154, 154, 255);
-            private static readonly Color32 _difficultyMaster = new Color32(205, 166, 245, 255);
-            private static readonly Color32 _difficultyAppend = new Color32(242, 176, 222, 255);
-
             /// <summary>Label color of a manifest <c>musicDifficultyType</c>; unknown types read as plain text.</summary>
-            internal static Color32 Difficulty(string difficultyType)
-            {
-                if (string.Equals(difficultyType, "easy", StringComparison.OrdinalIgnoreCase)) return _difficultyEasy;
-                if (string.Equals(difficultyType, "normal", StringComparison.OrdinalIgnoreCase)) return _difficultyNormal;
-                if (string.Equals(difficultyType, "hard", StringComparison.OrdinalIgnoreCase)) return _difficultyHard;
-                if (string.Equals(difficultyType, "expert", StringComparison.OrdinalIgnoreCase)) return _difficultyExpert;
-                if (string.Equals(difficultyType, "master", StringComparison.OrdinalIgnoreCase)) return _difficultyMaster;
-                if (string.Equals(difficultyType, "append", StringComparison.OrdinalIgnoreCase)) return _difficultyAppend;
-                return TextSecondary;
-            }
+            internal static Color32 Difficulty(string difficultyType) => UiPalette.Difficulty(difficultyType) ?? TextSecondary;
         }
 
         internal static class Spacing

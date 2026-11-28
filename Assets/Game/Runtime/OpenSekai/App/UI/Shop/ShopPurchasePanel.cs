@@ -71,7 +71,7 @@ namespace OpenSekai.App.UI
             _liveFitter = _liveImage.gameObject.AddComponent<AspectRatioFitter>();
             _liveFitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
             _liveFitter.aspectRatio = ShopStageDemo.Aspect;
-            RectTransform chip = ServerWidgets.Chip(_live, ShopCopy.LIVE_PREVIEW, LibraryIcon.Play, new Color32(0, 0, 0, 150),
+            RectTransform chip = ServerWidgets.Chip(_live, ShopCopy.LIVE_PREVIEW, LibraryIcon.Play, LibraryTheme.Colors.Shade(150),
                 LibraryTheme.Colors.TextPrimary, out float chipWidth, 36f);
             // Bottom left: the live's own score and life sit along the top.
             LibraryWidgets.Place(chip, Vector2.zero, Vector2.zero, new Vector2(14f, 14f), new Vector2(chipWidth, 36f));

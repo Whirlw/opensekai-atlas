@@ -172,8 +172,8 @@ namespace OpenSekai.App.UI
         };
 
         internal static readonly Color32 Pass = new Color32(255, 206, 120, 255);
-        internal static readonly Color32 Life = new Color32(123, 216, 143, 255);
-        internal static readonly Color32 LifeLow = new Color32(245, 128, 128, 255);
+        internal static Color32 Life => LibraryTheme.Colors.Success;
+        internal static Color32 LifeLow => LibraryTheme.Colors.Danger;
 
         internal static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
 

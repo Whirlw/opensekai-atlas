@@ -11,8 +11,6 @@ namespace OpenSekai.App.UI
     internal static class LibraryUi
     {
         private static readonly Action<TMP_TextInfo> _evenLetterGaps = EvenLetterGaps;
-        private static readonly Color32 _buttonColor = new Color32(54, 67, 80, 255);
-        private static readonly Color32 _accentColor = new Color32(72, 148, 214, 255);
         private static readonly string[] _cjkFontCandidates =
         {
             "Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC",
@@ -346,34 +344,6 @@ namespace OpenSekai.App.UI
                 text.font = font;
             }
             text.fontStyle = style;
-        }
-
-        internal static Button CreateButton(
-            string name, Transform parent, string label, UnityEngine.Events.UnityAction onClick, float width, float height)
-        {
-            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-            go.transform.SetParent(parent, false);
-            RectTransform rect = (RectTransform)go.transform;
-            rect.sizeDelta = new Vector2(width, height);
-
-            Image image = go.GetComponent<Image>();
-            image.color = _buttonColor;
-
-            Button button = go.GetComponent<Button>();
-            button.targetGraphic = image;
-            button.transition = Selectable.Transition.ColorTint;
-            ColorBlock colors = button.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = new Color32(220, 238, 255, 255);
-            colors.pressedColor = new Color32(180, 213, 242, 255);
-            colors.disabledColor = new Color32(120, 126, 132, 120);
-            button.colors = colors;
-            button.onClick.AddListener(onClick);
-
-            TextMeshProUGUI text = CreateText("Label", rect, label, 24f, FontStyles.Bold, TextAlignmentOptions.Center);
-            text.color = _accentColor;
-            Stretch(text.rectTransform);
-            return button;
         }
 
         internal static void Stretch(RectTransform rect)

@@ -858,7 +858,7 @@ namespace OpenSekai.App.UI
             bool canPickFolder = LibraryImport.SupportsFolderPick;
             Button import = LibraryWidgets.PillButton("Import", bar, "导入",
                 canPickFolder ? null : _presenter.ImportZip, IMPORT_WIDTH, height,
-                new Color32(255, 255, 255, 26), LibraryTheme.Colors.TextPrimary,
+                LibraryTheme.Colors.Overlay(26), LibraryTheme.Colors.TextPrimary,
                 sound: canPickFolder ? UiCue.None : UiCue.Press);
             LibraryWidgets.Place((RectTransform)import.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                 new Vector2(-right, 0f), new Vector2(IMPORT_WIDTH, height));
