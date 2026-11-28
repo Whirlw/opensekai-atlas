@@ -91,6 +91,11 @@ namespace Sekai.Core.Live
 			ForEach(views, view => view.OnUpdate(musicTime));
 		}
 
+		internal static void OnUpdate(LiveViewBase[] views, float musicTime, float chartTime)
+		{
+			ForEach(views, view => view.OnUpdateFrame(musicTime, chartTime));
+		}
+
 		public static void CreateNotePool(LiveViewBase[] views, Dictionary<(NoteCategory, NoteType), int> notePoolCount)
 		{
 			ForEach(views, view => view.CreateNotePool(notePoolCount));

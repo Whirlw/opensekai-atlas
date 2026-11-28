@@ -10,7 +10,7 @@ namespace Sekai.Core.Live
 		private readonly LiveInputRouter _input;
 		private readonly LivePresentationBridge _presentation;
 		private readonly System.Action<NoteBase> _visitNativeVisual;
-		private double _nativeViewTime;
+		private double _viewChartTime;
 
 		internal LiveNoteFrame(LiveLogic logic, LiveSessionState session, LiveInputRouter input, LivePresentationBridge presentation)
 		{
@@ -23,8 +23,9 @@ namespace Sekai.Core.Live
 
 		private MusicScoreInfo Frame => _logic.currentFrameInfo;
 
-		internal void PreviewPractice()
+		internal void PreviewPractice(double viewTime)
 		{
+			_viewChartTime = viewTime;
 			// This runs on the discontinuity, never in steady-state playback. Reconstruct the
 			// visible slice without advancing a judgment, event, input or effect.
 			foreach (NoteBase root in _session.Notes.Notes)
@@ -34,13 +35,12 @@ namespace Sekai.Core.Live
 				{
 					if (note.NativeScroll != null || note.State == NoteState.Done) continue;
 					float lead = DisplayOffsetForFrame(note, note.IsHighSpeedNote);
-					if (lead <= 0f || note.MusicScoreInfo.time - Frame.time > lead + PRELOAD_MARGIN_SECONDS) continue;
+					if (lead <= 0f || note.MusicScoreInfo.time - PreloadTime > lead + PRELOAD_MARGIN_SECONDS) continue;
 					note.PreviewPosition(Frame, lead);
 					PreloadView(note, lead);
 				}
 			}
-			_nativeViewTime = (double)Frame.time + LiveConfig.ViewLeadSeconds;
-			_session.Notes.WalkNativeVisuals(_nativeViewTime, _visitNativeVisual);
+			_session.Notes.WalkNativeVisuals(_viewChartTime, _visitNativeVisual);
 		}
 
 		internal void TickViews()
@@ -59,7 +59,8 @@ namespace Sekai.Core.Live
 		{
 			bool isActive = _logic.Result <= 2;
 			_logic.currentFrameInfo = _logic.Clock.Sample(_session.MusicScore, scoreInfoTime, currentGameTime, isActive);
-			_presentation.ViewTime = viewChartTime ?? (Frame.time + LiveConfig.ViewLeadSeconds);
+			_viewChartTime = viewChartTime ?? (Frame.time + LiveConfig.ViewLeadSeconds);
+			_presentation.BeginFrame(Frame.time, _viewChartTime, _session.Views);
 			if (!isActive)
 			{
 				// Nothing is judged and no input arrives any more, so the view is the only thing left
@@ -83,8 +84,7 @@ namespace Sekai.Core.Live
 			}
 
 			UpdateNotes();
-			_nativeViewTime = LiveConfig.HasVisualLatency ? _presentation.ViewTime : (double)Frame.time + LiveConfig.ViewLeadSeconds;
-			_session.Notes.WalkNativeVisuals(_nativeViewTime, _visitNativeVisual);
+			_session.Notes.WalkNativeVisuals(_viewChartTime, _visitNativeVisual);
 			if (_session.IsAuto)
 			{
 				_logic.ApplyFrameOutcome();
@@ -188,7 +188,7 @@ namespace Sekai.Core.Live
 			float offsetTime = DisplayOffsetForFrame(note, highSpeed: false);
 			if (IsTooFarAheadForDisplayHighSpeed(offsetTime, note))
 			{
-				return LiveNoteSession.Scan.Stop;
+				return PreloadAheadOfLogic(note, offsetTime);
 			}
 			PreloadView(note, offsetTime);
 			AdvanceNote(note, offsetTime);
@@ -298,6 +298,18 @@ namespace Sekai.Core.Live
 		/// </summary>
 		internal const float PRELOAD_MARGIN_SECONDS = 0.1f;
 
+		private float PreloadTime => Mathf.Max(Frame.time, (float)_viewChartTime);
+
+		// A leading picture can enter the display window before the logic scan. Prepare
+		// its sprite without advancing the note state or registering an input candidate.
+		private LiveNoteSession.Scan PreloadAheadOfLogic(NoteBase note, float offsetTime)
+		{
+			if (_viewChartTime <= Frame.time || IsTooFarAheadForDisplay(offsetTime, note, (float)_viewChartTime))
+				return LiveNoteSession.Scan.Stop;
+			PreloadView(note, offsetTime);
+			return LiveNoteSession.Scan.Handle;
+		}
+
 		/// <summary>
 		/// Builds the note's view a little before it can be seen. Creating a view is what used to happen at
 		/// whatever progress the frame loop reached it at; doing it a fixed 100 ms early means the note is
@@ -315,7 +327,7 @@ namespace Sekai.Core.Live
 				return;
 			}
 
-			float timeLeft = note.MusicScoreInfo.time - Frame.time;
+			float timeLeft = note.MusicScoreInfo.time - PreloadTime;
 			if (timeLeft > offsetTime + PRELOAD_MARGIN_SECONDS)
 			{
 				return;
@@ -323,20 +335,21 @@ namespace Sekai.Core.Live
 
 			// Idempotent on the view side (the note pool keys off the note), so it can simply be asked every
 			// frame of the margin instead of remembering that it was asked.
+			if (note.State == NoteState.Wait) note.offsetTime = offsetTime;
 			_presentation.Spawn(_session.Views, note, Frame.time);
 		}
 
 		private void PreloadNativeVisual(NoteBase note)
 		{
-			double progress = note.NativeViewProgress(_nativeViewTime, out bool hidden);
-			bool visible = (note.State != NoteState.Done || note.HasTimedTraceFeedback && _nativeViewTime < note.VisualTargetTime) && !hidden && progress > 0 && progress <= LiveConfig.NATIVE_KEY_PROGRESS_END
-				&& (note is LongNote || note.IsVisible && (!note.IsDecoration || _nativeViewTime < note.NativeTarget.Time));
+			double progress = note.NativeViewProgress(_viewChartTime, out bool hidden);
+			bool visible = (note.State != NoteState.Done || note.IsAwaitingJudgmentView(_viewChartTime)) && !hidden && progress > 0 && progress <= LiveConfig.NATIVE_KEY_PROGRESS_END
+				&& (note is LongNote || note.IsVisible && (!note.IsDecoration || _viewChartTime < note.NativeTarget.Time));
 			if (note is LongNote bar)
 			{
 				if (bar.ConnectorHeadViewNote is NoteBase marker)
 				{
 					var previousType = marker.Type;
-					if (bar.UpdateConnectorHeadView(_nativeViewTime))
+					if (bar.UpdateConnectorHeadView(_viewChartTime))
 					{
 						if (previousType != marker.Type) _presentation.Unspawn(_session.Views, marker);
 						_presentation.Spawn(_session.Views, marker, Frame.time);
@@ -352,23 +365,23 @@ namespace Sekai.Core.Live
 				{
 					if (child is not NoteBase node || node == note || node.NativeScroll == null)
 						continue;
-					double next = node.NativeViewProgress(_nativeViewTime, out bool childHidden);
+					double next = node.NativeViewProgress(_viewChartTime, out bool childHidden);
 					var segment = previousNode.NativeConnector;
-					bool edgeHidden = segment?.IsHidden(_nativeViewTime, hideSegment) ?? hideSegment;
+					bool edgeHidden = segment?.IsHidden(_viewChartTime, hideSegment) ?? hideSegment;
 					if (!edgeHidden)
 					{
 						if (segment?.FullScreen == true)
-							visible |= segment.TryFullScreenAlpha(_nativeViewTime, previousTime, node.NativeTarget.Time, out _);
+							visible |= segment.TryFullScreenAlpha(_viewChartTime, previousTime, node.NativeTarget.Time, out _);
 						else
 						{
 							double a = previous, b = next;
-							visible |= NextRushConnectorSegment.TryClip(segment, _nativeViewTime, previousTime,
+							visible |= NextRushConnectorSegment.TryClip(segment, _viewChartTime, previousTime,
 								node.NativeTarget.Time, ref a, ref b, out _, out _);
 						}
 					}
-					if (!node.HasNativeAttachment && node.IsVisible && (node.State != NoteState.Done || node.HasTimedTraceFeedback) && !childHidden
+					if (!node.HasNativeAttachment && node.IsVisible && (node.State != NoteState.Done || node.IsAwaitingJudgmentView(_viewChartTime)) && !childHidden
 						&& next > 0 && next <= LiveConfig.NATIVE_KEY_PROGRESS_END
-						&& _nativeViewTime < node.NativeTarget.Time && bar.ViewNoteList.Contains(node))
+						&& _viewChartTime < node.NativeTarget.Time && bar.ViewNoteList.Contains(node))
 						_presentation.Spawn(_session.Views, node, Frame.time);
 					previous = next;
 					previousTime = node.NativeTarget.Time;
@@ -378,9 +391,9 @@ namespace Sekai.Core.Live
 				foreach (var child in bar.ViewNoteList)
 				{
 					if (child is not NoteBase { HasNativeAttachment: true, IsVisible: true } attached
-						|| attached.State == NoteState.Done && !attached.HasTimedTraceFeedback || _nativeViewTime >= attached.NativeTarget.Time)
+						|| attached.State == NoteState.Done && !attached.IsAwaitingJudgmentView(_viewChartTime) || _viewChartTime >= attached.NativeTarget.Time)
 						continue;
-					double next = attached.NativeViewProgress(_nativeViewTime, out bool childHidden);
+					double next = attached.NativeViewProgress(_viewChartTime, out bool childHidden);
 					if (!childHidden && next > 0 && next <= LiveConfig.NATIVE_KEY_PROGRESS_END)
 						_presentation.Spawn(_session.Views, attached, Frame.time);
 				}
@@ -395,7 +408,7 @@ namespace Sekai.Core.Live
 			float offsetTime = DisplayOffsetForFrame(note, highSpeed: true);
 			if (IsTooFarAheadForDisplay(offsetTime, note))
 			{
-				return LiveNoteSession.Scan.Stop;
+				return PreloadAheadOfLogic(note, offsetTime);
 			}
 
 			PreloadView(note, offsetTime);
@@ -553,7 +566,10 @@ namespace Sekai.Core.Live
 		/// never be reused for registration: doing that is what put a note behind a flick into the list
 		/// already past its bad window.
 		/// </remarks>
-		internal bool IsTooFarAheadForDisplay(float timeOffset, NoteBase note)
+		internal bool IsTooFarAheadForDisplay(float timeOffset, NoteBase note) =>
+			IsTooFarAheadForDisplay(timeOffset, note, Frame.time);
+
+		private bool IsTooFarAheadForDisplay(float timeOffset, NoteBase note, float now)
 		{
 			if (note == null || Mathf.Approximately(timeOffset, 0f))
 			{
@@ -563,7 +579,7 @@ namespace Sekai.Core.Live
 			float lead = Mathf.Max(timeOffset, _session.NoteDisplayTimeOffset);
 			if (LiveConfig.PracticeWindowScale > 1f)
 				lead = Mathf.Max(lead, OpenSekai.Shared.Live.JudgeListLead.SECONDS * LiveConfig.PracticeWindowScale);
-			return Frame.time + lead + LiveClock.REFERENCE_FRAME_SECONDS <= note.MusicScoreInfo.time;
+			return now + lead + LiveClock.REFERENCE_FRAME_SECONDS <= note.MusicScoreInfo.time;
 		}
 
 		/// <summary>

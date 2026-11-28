@@ -93,9 +93,10 @@ namespace Sekai.Core.Live
 				if (view is LiveFrontView front) front.ClearPracticeFrame();
 			_liveLogic.SeekPractice((float)chartSeconds, _practiceEndChart);
 			// Drawing a paused scrub must never hit the key at the cursor, even in autoplay.
-			_liveLogic.PreviewPractice(CurrentLogicChartTime, currentGameTime);
+			float viewChartTime = CurrentViewChartTime;
+			_liveLogic.PreviewPractice(CurrentLogicChartTime, currentGameTime, viewChartTime);
 			LiveViewExt.MusicSeek(_liveViews, CurrentViewTimeSeconds);
-			LiveViewExt.OnUpdate(_liveViews, CurrentViewTimeSeconds);
+			LiveViewExt.OnUpdate(_liveViews, CurrentViewTimeSeconds, viewChartTime);
 			if (playing) PracticeContinue();
 			else PracticeHold();
 		}
@@ -165,11 +166,13 @@ namespace Sekai.Core.Live
 				: Math.Max(0, AudioSettings.dspTime - _practiceDspEnd);
 			double cutoff = currentGameTime - late;
 			currentGameTime = cutoff;
-			_liveLogic.OnUpdate((float)(_practiceEndChart + LogicClockOffset), cutoff);
+			RefreshPracticeViewLead();
+			double viewChartTime = _practiceEndChart + ViewClockOffset;
+			_liveLogic.OnUpdate((float)(_practiceEndChart + LogicClockOffset), cutoff, (float)viewChartTime);
 			if (BootData.IsAuto) _liveLogic.OnAutoInput();
 			else _liveLogic.OnInputBefore(cutoff);
 			_liveLogic.OnView();
-			LiveViewExt.OnUpdate(_liveViews, CurrentViewTimeSeconds);
+			LiveViewExt.OnUpdate(_liveViews, (float)BootData.MusicData.ChartToAudioTime(viewChartTime), (float)viewChartTime);
 		}
 
 		internal static long LimitPracticeTimeMs(long timeMs, long segmentEndMs, double dspNow, double scheduledEnd)

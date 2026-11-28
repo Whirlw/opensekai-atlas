@@ -141,6 +141,9 @@ namespace Sekai.Core.Live
 		public MusicScoreInfo currentFrameInfo;
 
 		public LiveScore Score => Session.Score;
+		internal void PresentAfterFailure(double elapsedChartSeconds) =>
+			_presentation.AdvanceAfterStop(elapsedChartSeconds, Session.Views);
+
 		public bool IsNotesAllFinished => !_presentation.HasPendingVisuals && Session.AreNotesFinished
 			&& (Session.MusicScore == null || currentFrameInfo.time >= Session.MusicScore.LastHiddenLineTime);
 
@@ -283,10 +286,10 @@ namespace Sekai.Core.Live
 		/// <summary>Reads the frame that just ran and moves the session out of play when it has to.</summary>
 		internal bool IsPractice { get; private set; }
 
-		internal void PreviewPractice(float chartSeconds, double gameTime)
+		internal void PreviewPractice(float chartSeconds, double gameTime, float? viewChartTime = null)
 		{
 			currentFrameInfo = Clock.Sample(Session.MusicScore, chartSeconds, gameTime, true);
-			NoteFrame.PreviewPractice();
+			NoteFrame.PreviewPractice(viewChartTime ?? (chartSeconds + LiveConfig.ViewLeadSeconds));
 		}
 
 		internal void SeekPractice(float chartSeconds, double endChartSeconds = double.PositiveInfinity)

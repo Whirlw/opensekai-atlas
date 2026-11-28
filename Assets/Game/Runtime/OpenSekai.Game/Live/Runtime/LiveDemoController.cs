@@ -189,7 +189,8 @@ namespace Sekai.Core.Live
 			currentMusicTimeMs += wholeMs;
 			_clockRemainderMs = stepMs - wholeMs;
 
-			_logic.OnUpdate(CurrentLogicChartTime, currentGameTime);
+			float viewChartTime = CurrentViewChartTime;
+			_logic.OnUpdate(CurrentLogicChartTime, currentGameTime, viewChartTime);
 			_logic.OnAutoInput();
 			if (!_roundOver && _logic.IsNotesAllFinished)
 			{
@@ -198,7 +199,7 @@ namespace Sekai.Core.Live
 			}
 
 			_logic.OnView();
-			LiveViewExt.OnUpdate(_views, CurrentViewTimeSeconds);
+			LiveViewExt.OnUpdate(_views, CurrentViewTimeSeconds, viewChartTime);
 		}
 
 		private IEnumerator PlayResults()

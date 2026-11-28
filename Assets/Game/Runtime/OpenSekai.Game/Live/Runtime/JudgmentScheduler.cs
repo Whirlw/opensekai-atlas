@@ -664,20 +664,20 @@ namespace Sekai.Core.Live
 			if (_session.BootData is FreeLiveBootData { Death: true } && note.HasJudgment
 				&& note.Result != NoteResult.None && _session.Score.combo == 0)
 				_session.ComboBroken = true;
-			_presentation.UpdateCombo(_session.Views, _session.ScoreLogic?.Score ?? default);
+			_presentation.UpdateCombo(_session.Views, note, _session.ScoreLogic?.Score ?? default);
 		}
 
 		private void OnUpdateScore(NoteBase note)
 		{
 			int addScore = _session.ScoreLogic?.CalculateAddScore(note, _session.SkillLogic?.ScoreFactor(note) ?? 1f) ?? 0;
 			if (_session.ScoreLogic?.UseSubtractiveScore != true)
-				_presentation.UpdateScore(_session.Views, _session.Score, addScore);
+				_presentation.UpdateScore(_session.Views, _session.Score, addScore, note);
 		}
 
 		private void OnDamage(NoteBase note)
 		{
 			_session.ScoreLogic?.Damage(note);
-			_presentation.UpdateLife(_session.Views, _session.ScoreLogic?.Score ?? default);
+			_presentation.UpdateLife(_session.Views, note, _session.ScoreLogic?.Score ?? default);
 		}
 
 		private (NoteResult result, NoteResultDescription description) OnUpdateResult((NoteResult result, NoteResultDescription description) result)

@@ -226,6 +226,10 @@ namespace Sekai.Core.Live
 
 			if (state != LiveControllerState.Playing)
 			{
+				// A lethal verdict stops the audio immediately. Its pending HUD and hit effects
+				// can still reach their visual frame during the failure animation.
+				if (state == LiveControllerState.Finish && result == 2)
+					_liveLogic?.PresentAfterFailure(Time.unscaledDeltaTime * TimelinePlaybackRate);
 				if (LatencyCapture.Active)
 					LatencyCapture.Record("play_stopped_frame", value: Time.unscaledDeltaTime * 1000d, detail: state.ToString());
 				LatencyCapture.End("play_stopped");
@@ -245,7 +249,7 @@ namespace Sekai.Core.Live
 			}
 			LatencyCapture.RecordFrame(currentGameTime, currentMusicTimeMs / 1000d, musicPhase == MusicPhase.Playing);
 			float viewTime = CurrentViewTimeSeconds;
-			float viewChartTime = (float)(BootData?.MusicData?.AudioToChartTime(viewTime) ?? viewTime);
+			float viewChartTime = CurrentViewChartTime;
 			_liveLogic?.OnUpdate(CurrentLogicChartTime, currentGameTime, viewChartTime);
 			if (BootData?.IsAuto == true)
 			{
@@ -274,7 +278,7 @@ namespace Sekai.Core.Live
 
 			// The view block, last: it draws what the two blocks above decided.
 			_liveLogic?.OnView();
-			LiveViewExt.OnUpdate(_liveViews, viewTime);
+			LiveViewExt.OnUpdate(_liveViews, viewTime, viewChartTime);
 		}
 
 		private new void OnApplicationPause(bool pauseStatus)

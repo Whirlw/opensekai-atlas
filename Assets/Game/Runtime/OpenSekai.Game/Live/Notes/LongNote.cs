@@ -360,6 +360,9 @@ namespace Sekai.Live
 		/// <summary>A bar that only moves a lane: a guide bar, or any bar the chart flags as decoration.</summary>
 		internal bool IsDecorativeBar => this is GuideNote || IsDecoration;
 
+		// A short bar may move lanes and acquire its tail verdict before the head effect is drawn.
+		internal NoteBase CaptureHeadFeedback() => (LongNote)MemberwiseClone();
+
 		internal void SetHeadJudgeInfo((NoteResult result, NoteResultDescription description) value) => JudgeInfo = value;
 
 		internal Func<(NoteResult result, NoteResultDescription description), (NoteResult result, NoteResultDescription description)> HeadResultUpdater => onUpdateResult;

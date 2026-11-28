@@ -50,18 +50,20 @@ namespace Sekai.Core.Live
 
 		/// <summary>The clock the views draw with, in seconds: the timeline advanced by visual latency.</summary>
 		/// Not clamped at zero: a chart that starts before its music runs the clock from below zero.
-		protected float CurrentViewTimeSeconds => (float)(currentMusicTimeMs / 1000d + ViewClockOffset);
+		private double ViewAudioSeconds => currentMusicTimeMs / 1000d + ViewClockOffset;
+		protected float CurrentViewTimeSeconds => (float)ViewAudioSeconds;
+		protected float CurrentViewChartTime => ToChartTime(ViewAudioSeconds);
 
 		// Practice and variable-speed courses calibrate the picture and input against source time.
 		private bool UsesSourceClock => BootData is FreeLiveBootData { Practice: not null } or FreeLiveBootData { DanSong: { Rate: not 1f } };
 		internal PracticeRateHistory PracticeRates { get; private set; }
-		private double ViewClockOffset => UsesSourceClock
+		protected double ViewClockOffset => UsesSourceClock
 			? PracticeWallOffset((timingCompensation.VisualLatencyMs - timingCompensation.AudioLatencyMs) / 1000d)
 			: timingCompensation.VisualLatencyMs / 1000d;
 		protected double PracticeInputWallOffset =>
 			-(timingCompensation.AudioLatencyMs + timingCompensation.JudgeOffsetMs) / 1000d;
 		protected double LogicClockOffset => UsesSourceClock
-			? PracticeWallOffset(PracticeInputWallOffset) : -timingCompensation.LogicDelaySeconds;
+			? PracticeWallOffset(PracticeInputWallOffset) : -timingCompensation.JudgeOffsetMs / 1000d;
 
 		private double PracticeWallOffset(double seconds) => PracticeRates?.Distance(currentGameTime, currentGameTime + seconds)
 			?? seconds * TimelinePlaybackRate;
@@ -81,14 +83,12 @@ namespace Sekai.Core.Live
 		private long PlaybackForTimeline(long ms) => UsesSourceClock ? ms : timingCompensation.PlaybackAt(ms);
 
 		/// <summary>The signed chart clock used for note execution and judgment.</summary>
-		protected float CurrentLogicChartTime
-		{
-			get
-			{
-				double audioSeconds = currentMusicTimeMs / 1000d + LogicClockOffset;
-				return (float)(BootData?.MusicData?.AudioToChartTime(audioSeconds) ?? audioSeconds);
-			}
-		}
+		protected float CurrentLogicChartTime => ToChartTime(currentMusicTimeMs / 1000d + LogicClockOffset);
+
+		// Round both clocks only after removing the BGM offset. Equal clocks must compare equal
+		// at the presentation queue, even when the chart starts well inside the audio file.
+		private float ToChartTime(double audioSeconds) =>
+			(float)(BootData?.MusicData?.AudioToChartTime(audioSeconds) ?? audioSeconds);
 
 		/// <summary>Where the audio is in its life, as the live clock sees it.</summary>
 		protected internal enum MusicPhase

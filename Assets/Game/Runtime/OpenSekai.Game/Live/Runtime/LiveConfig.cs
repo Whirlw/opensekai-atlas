@@ -186,8 +186,9 @@ namespace Sekai.Live
 			}
 			// A scrolling legacy key can cross the line on either clock first. Sample its
 			// trajectory at display time even after the logic position has crossed it.
-			if (note is NoteBase scrolling && scrolling.offsetTime > 0f && (ViewLeadSeconds != 0f && scrolling.State == NoteState.Scrolling
-				|| scrolling.HasTimedTraceFeedback || scrolling is LongNote barWithTail && barWithTail.KeepsBarVisual(viewTime)))
+			if (note is NoteBase scrolling && scrolling.offsetTime > 0f && (ViewLeadSeconds != 0f && scrolling.State is NoteState.Wait or NoteState.Scrolling
+				|| scrolling.IsAwaitingJudgmentView(viewTime) || scrolling.HasTimedTraceFeedback
+				|| scrolling is LongNote barWithTail && barWithTail.KeepsBarVisual(viewTime)))
 			{
 				return 1f + (viewTime - scrolling.MusicScoreInfo.time) / scrolling.offsetTime;
 			}

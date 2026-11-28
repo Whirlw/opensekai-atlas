@@ -29,7 +29,11 @@ namespace OpenSekai.Tests.EditMode.Live
 			internal readonly List<(NoteCategory category, NoteResult result, float at)> Judged = new();
 			internal float Now;
 			internal int InputFeedbackCount;
-			internal override void TraceInputFeedback(NoteBase note) => InputFeedbackCount++;
+			internal readonly List<int> Combos = new();
+			public override void UpdateCombo(LiveScore score) => Combos.Add(score.combo);
+			internal readonly List<int> Scores = new();
+			public override void UpdateScore(ref LiveScore score, int addScore) => Scores.Add(score.totalScore);
+			internal override void JudgmentInputFeedback(NoteBase note) => InputFeedbackCount++;
 			internal readonly List<NoteBase> Removed = new();
 			public override void UnspawnNote(NoteBase note) => Removed.Add(note);
 
@@ -220,6 +224,113 @@ namespace OpenSekai.Tests.EditMode.Live
 			Assert.That(_view.Removed.FindAll(n => n == key).Count, Is.EqualTo(1));
 		}
 
+		[TestCase(-0.1f, true, 0.94f, NoteResult.Great)]
+		[TestCase(-0.1f, true, 1.06f, NoteResult.Great)]
+		[TestCase(-0.1f, true, 1.16f, NoteResult.Miss)]
+		[TestCase(0.1f, true, 0.94f, NoteResult.Great)]
+		[TestCase(0f, true, 1f, NoteResult.Perfect)]
+		[TestCase(-0.1f, false, 1f, NoteResult.Perfect)]
+		public void TapPresentsItsVerdictOnTheCorrespondingVisualFrame(float lead, bool visualOffset, float at, NoteResult result)
+		{
+			LiveConfig.HasVisualLatency = visualOffset;
+			LiveConfig.ViewLeadSeconds = lead;
+			var key = new NormalNote(Info(1f), 1, 4, 5, NoteCategory.Normal, 1f, NoteType.Default, 0f);
+			_harness.Arrange(new MusicScore(new[] { key.MusicScoreInfo }, System.Array.Empty<EventBase>(), new NoteBase[] { key }));
+			_harness.BindViews(_view);
+			_harness.Logic.SetScoreLogic(new ScoreLogic(null));
+			Step(0.8f, false);
+			if (result == NoteResult.Miss) Step(at, false);
+			else Step(at, false, Rest(at, TouchPhase.Began));
+			Assert.That(key.Result, Is.EqualTo(result));
+			int combo = _harness.Logic.Score.combo;
+			if (lead < 0 && visualOffset)
+			{
+				Step(at - lead - 0.002f, false);
+				Assert.That(_view.Judged, Is.Empty);
+				Assert.That(_view.Removed, Has.No.Member(key));
+				Assert.That(_view.Combos, Is.Empty);
+				Assert.That(_view.InputFeedbackCount, Is.EqualTo(1));
+				Step(at - lead + 0.002f, false);
+			}
+			Assert.That(_view.Judged.Count, Is.EqualTo(1));
+			Assert.That(_view.Judged[0].result, Is.EqualTo(result));
+			Assert.That(_view.Combos, Is.EqualTo(new[] { combo }));
+			Assert.That(_view.Removed, Is.EqualTo(new[] { key }));
+		}
+
+		[Test]
+		public void BufferedTapWaitsOnlyForTheRemainingVisualDelay()
+		{
+			LiveConfig.HasVisualLatency = true;
+			LiveConfig.ViewLeadSeconds = -0.1f;
+			var key = new NormalNote(Info(1f), 1, 4, 5, NoteCategory.Normal, 1f, NoteType.Default, 0f);
+			_harness.Arrange(new MusicScore(new[] { key.MusicScoreInfo }, System.Array.Empty<EventBase>(), new NoteBase[] { key }));
+			_harness.BindViews(_view);
+			Step(0.9f, false);
+			Step(1.08f, false, Rest(1f, TouchPhase.Began));
+			Assert.That(key.Result, Is.EqualTo(NoteResult.Perfect));
+			Assert.That(_view.Judged, Is.Empty);
+			Step(1.101f, false);
+			Assert.That(_view.Judged, Has.Count.EqualTo(1));
+			Assert.That(_view.Removed, Is.EqualTo(new[] { key }));
+		}
+
+		[Test]
+		public void HudKeepsSeparateSnapshotsUntilTheSuppliedViewClockPassesEachVerdict()
+		{
+			LiveConfig.HasVisualLatency = true;
+			var notes = new NoteBase[]
+			{
+				new NormalNote(Info(1f), 1, 4, 5, NoteCategory.Normal, 1f, NoteType.Default, 0f),
+				new NormalNote(Info(1.05f), 2, 4, 5, NoteCategory.Normal, 1f, NoteType.Default, 0f)
+			};
+			_harness.Arrange(new MusicScore(new[] { notes[0].MusicScoreInfo }, System.Array.Empty<EventBase>(), notes));
+			_harness.BindViews(_view);
+			_harness.Logic.SetScoreLogic(new ScoreLogic(null));
+			void Frame(float logic, float view, int finger = 0)
+			{
+				_harness.Logic.OnUpdate(logic, INPUT_BASE + logic, view);
+				_harness.Source.Clear();
+				if (finger != 0) _harness.AddTouch(finger, Position, INPUT_BASE + logic);
+				_harness.OnInput();
+				_harness.OnView();
+			}
+
+			Frame(0.8f, 0.65f);
+			Frame(1f, 0.85f, 1);
+			int firstScore = _harness.Logic.Score.totalScore;
+			Frame(1.06f, 0.92f, 2);
+			int secondScore = _harness.Logic.Score.totalScore;
+			Assert.That(secondScore, Is.GreaterThan(firstScore));
+			Assert.That(_harness.Logic.Score.combo, Is.EqualTo(2));
+			Assert.That(_view.Combos, Is.Empty);
+			Frame(1.15f, 1.01f);
+			Assert.That(_view.Combos, Is.EqualTo(new[] { 1 }));
+			Assert.That(_view.Scores, Is.EqualTo(new[] { firstScore }));
+			Frame(1.25f, 1.08f);
+			Assert.That(_view.Combos, Is.EqualTo(new[] { 1, 2 }));
+			Assert.That(_view.Scores, Is.EqualTo(new[] { firstScore, secondScore }));
+			Assert.That(_view.Removed, Is.EqualTo(notes));
+		}
+
+		[Test]
+		public void SubtractiveScoreFollowsALateTraceAlreadyAtTheVisibleLine()
+		{
+			LiveConfig.HasVisualLatency = true;
+			var bridge = new LivePresentationBridge();
+			var views = new LiveViewBase[] { _view };
+			var trace = new FrictionNote(Info(1f), 1, 4, 5, NoteCategory.Friction, 0f, NoteType.Default, 1f);
+			trace.SetJudgeInfoForDecoration(NoteResult.Perfect);
+			bridge.BeginFrame(1.06, 1.02, views);
+			bridge.Judged(views, trace);
+			bridge.UpdateCombo(views, trace, new LiveScore { combo = 1 });
+			bridge.UpdateScore(views, new LiveScore { totalScore = 1000000 }, 0);
+			Assert.That(_view.Judged, Has.Count.EqualTo(1));
+			Assert.That(_view.Combos, Is.EqualTo(new[] { 1 }));
+			Assert.That(_view.Scores, Is.EqualTo(new[] { 1000000 }));
+			Assert.That(bridge.HasPendingVisuals, Is.False);
+		}
+
 		[Test]
 		public void PracticeSeekDropsPendingTraceFeedback()
 		{
@@ -234,6 +345,7 @@ namespace OpenSekai.Tests.EditMode.Live
 			_harness.Logic.SeekPractice(1.5f);
 			Step(1.5f, false);
 			Assert.That(_view.Judged, Is.Empty);
+			Assert.That(_view.Combos, Is.Empty);
 		}
 
 		[TestCase(false)]

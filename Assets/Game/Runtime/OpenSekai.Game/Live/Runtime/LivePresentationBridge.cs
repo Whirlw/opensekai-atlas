@@ -17,35 +17,88 @@ namespace Sekai.Core.Live
 
 		private readonly List<NoteBase> _retiring = new List<NoteBase>();
 
-		// Keep hit feedback and pooled sprites alive independently of the already settled note.
-		private readonly List<(double time, NoteBase note, bool unspawn)> _pending = new();
-		internal bool HasPendingVisuals => _pending.Count != 0;
-		internal double ViewTime { get; set; }
+		private enum ViewEvent { Judgment, Text, Unspawn, Combo, Score, Life }
+		private struct Pending
+		{
+			internal double Time;
+			internal ViewEvent Kind;
+			internal NoteBase Note;
+			internal LiveScore Score;
+			internal int AddScore;
+		}
 
-		private void Queue(double time, NoteBase note, bool unspawn)
+		private readonly List<Pending> _pending = new();
+		internal bool HasPendingVisuals => _pending.Count != 0;
+		internal double ViewTime { get; private set; }
+		private double _logicTime;
+		private double _lastHudTime = double.NegativeInfinity;
+
+		internal void BeginFrame(double logicTime, double viewTime, LiveViewBase[] views)
+		{
+			_logicTime = logicTime;
+			ViewTime = viewTime;
+			// Deliver older snapshots before an already-due verdict from the new input frame.
+			PresentDue(views);
+		}
+
+		internal void AdvanceAfterStop(double elapsedChartSeconds, LiveViewBase[] views)
+		{
+			ViewTime += elapsedChartSeconds;
+			PresentDue(views);
+		}
+
+		private double FeedbackTime(NoteBase note)
+		{
+			if (!LiveConfig.HasVisualLatency) return ViewTime;
+			// Early traces already wait for their authored visual endpoint. Applying the
+			// clock difference again would delay their feedback twice.
+			if (note.HasTimedTraceFeedback) return note.VisualTargetTime;
+			// A hitch may deliver a buffered press or several autoplay verdicts in one frame.
+			// Only wait for the part of their display delay the view has yet to cover.
+			if (note.Result == NoteResult.Auto) return System.Math.Min(_logicTime, note.MusicScoreInfo.time);
+			if (note.Result != NoteResult.Miss && note.TimingSample.HasValue)
+				return System.Math.Min(_logicTime, note.TimingSample.Value);
+			return _logicTime;
+		}
+
+		private void Queue(Pending item)
 		{
 			int index = _pending.Count;
-			while (index > 0 && _pending[index - 1].time > time) index--;
-			_pending.Insert(index, (time, note, unspawn));
+			while (index > 0 && _pending[index - 1].Time > item.Time) index--;
+			_pending.Insert(index, item);
 		}
 
 		internal void PresentDue(LiveViewBase[] views)
 		{
 			int count = 0;
-			while (count < _pending.Count && _pending[count].time <= ViewTime)
+			while (count < _pending.Count && _pending[count].Time <= ViewTime)
 			{
-				var item = _pending[count++];
-				if (item.unspawn) LiveViewExt.UnspawnNote(views, item.note);
-				else if (views != null)
-					foreach (var view in views) view?.TraceVisualFeedback(item.note);
+				Dispatch(views, _pending[count++]);
 			}
 			if (count > 0) _pending.RemoveRange(0, count);
+		}
+
+		private static void Dispatch(LiveViewBase[] views, Pending item)
+		{
+			switch (item.Kind)
+			{
+				case ViewEvent.Judgment:
+					if (views != null)
+						foreach (var view in views) view?.JudgmentVisualFeedback(item.Note);
+					break;
+				case ViewEvent.Text: LiveViewExt.JudgmentText(views, item.Note); break;
+				case ViewEvent.Unspawn: LiveViewExt.UnspawnNote(views, item.Note); break;
+				case ViewEvent.Combo: LiveViewExt.UpdateCombo(views, item.Score); break;
+				case ViewEvent.Score: LiveViewExt.UpdateScore(views, ref item.Score, item.AddScore); break;
+				case ViewEvent.Life: LiveViewExt.UpdateLife(views, item.Score); break;
+			}
 		}
 
 		/// <summary>Forgets every tracked key; the views themselves are reset by a new score.</summary>
 		public void Reset()
 		{
 			_pending.Clear();
+			_lastHudTime = double.NegativeInfinity;
 			_tailKeys.Clear();
 			_retiring.Clear();
 		}
@@ -85,10 +138,10 @@ namespace Sekai.Core.Live
 				return;
 			}
 
-			if (note is LongNote bar && bar.KeepsBarVisual(ViewTime))
-				Queue(bar.VisualTailTime, note, true);
-			else if (note.HasTimedTraceFeedback && ViewTime < note.VisualTargetTime)
-				Queue(note.VisualTargetTime, note, true);
+			double time = note is LongNote bar && bar.KeepsBarVisual(ViewTime)
+				? bar.VisualTailTime : note.JudgmentViewTime;
+			if (ViewTime < time)
+				Queue(new Pending { Time = time, Note = note, Kind = ViewEvent.Unspawn });
 			else LiveViewExt.UnspawnNote(views, note);
 		}
 
@@ -112,11 +165,14 @@ namespace Sekai.Core.Live
 				return;
 			}
 
-			if (note.HasTimedTraceFeedback && ViewTime < note.VisualTargetTime)
+			double time = FeedbackTime(note);
+			if (ViewTime < time)
 			{
+				note.JudgmentViewTime = time;
 				if (views != null)
-					foreach (var view in views) view?.TraceInputFeedback(note);
-				Queue(note.VisualTargetTime, note, false);
+					foreach (var view in views) view?.JudgmentInputFeedback(note);
+				Queue(new Pending { Time = time, Note = note is LongNote bar ? bar.CaptureHeadFeedback() : note,
+					Kind = ViewEvent.Judgment });
 			}
 			else LiveViewExt.JudgmentNote(views, note);
 		}
@@ -129,7 +185,10 @@ namespace Sekai.Core.Live
 				return;
 			}
 
-			LiveViewExt.JudgmentText(views, note);
+			double time = FeedbackTime(note);
+			if (ViewTime < time)
+				Queue(new Pending { Time = time, Note = note, Kind = ViewEvent.Text });
+			else LiveViewExt.JudgmentText(views, note);
 		}
 
 		/// <summary>A finger touched the lane without picking any note up.</summary>
@@ -138,21 +197,26 @@ namespace Sekai.Core.Live
 			LiveViewExt.Unpicked(views, lane, ref touch);
 		}
 
-		public void UpdateCombo(LiveViewBase[] views, LiveScore score)
-		{
-			LiveViewExt.UpdateCombo(views, score);
-		}
+		public void UpdateCombo(LiveViewBase[] views, NoteBase note, LiveScore score) =>
+			PresentHud(views, note, ViewEvent.Combo, score);
 
 		/// <summary>The score went up by <paramref name="addScore"/>; the counter animates the delta.</summary>
-		public void UpdateScore(LiveViewBase[] views, LiveScore score, int addScore)
-		{
-			LiveViewExt.UpdateScore(views, ref score, addScore);
-		}
+		public void UpdateScore(LiveViewBase[] views, LiveScore score, int addScore, NoteBase note = null) =>
+			PresentHud(views, note, ViewEvent.Score, score, addScore);
 
 		/// <summary>Life moved; the gauge animates to the new value.</summary>
-		public void UpdateLife(LiveViewBase[] views, LiveScore score)
+		public void UpdateLife(LiveViewBase[] views, NoteBase note, LiveScore score) =>
+			PresentHud(views, note, ViewEvent.Life, score);
+
+		private void PresentHud(LiveViewBase[] views, NoteBase note, ViewEvent kind, LiveScore score, int addScore = 0)
 		{
-			LiveViewExt.UpdateLife(views, score);
+			// Cumulative counters must not go backwards if a trace and a regular key present out of order.
+			// The subtractive score arrives at end of frame without a note. It belongs
+			// to the latest combo snapshot, including a late trace already at the line.
+			if (note != null) _lastHudTime = System.Math.Max(_lastHudTime, FeedbackTime(note));
+			var item = new Pending { Time = _lastHudTime, Kind = kind, Score = score, AddScore = addScore };
+			if (ViewTime < item.Time) Queue(item);
+			else Dispatch(views, item);
 		}
 
 		/// <summary>

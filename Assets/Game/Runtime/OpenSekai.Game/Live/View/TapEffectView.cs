@@ -301,23 +301,10 @@ namespace Sekai
 
 		public void Excute(INote note, Func<bool> checkPlayedHaptic, bool playInputFeedback = true)
 		{
-			if (note == null)
-			{
-				return;
-			}
-
+			if (!HasTapFeedback(note)) return;
 			NoteResult result = note.Result;
 			bool native = note is NoteBase { IsNextRush: true };
 			bool missed = result is NoteResult.Miss or NoteResult.Bad;
-
-			if (result is NoteResult.None or NoteResult.Pass
-				|| missed && (!native || result == NoteResult.Miss && note is not NoteBase { HasNextRushHit: true }))
-			{
-				return;
-			}
-
-			// The default Next SEKAI particle pack has no hazard hit particles.
-			if (note is NextRushDamageNote) return;
 
 			if (OpenSekai.Shared.Diagnostics.LiveTrace.IsOn(OpenSekai.Shared.Diagnostics.LiveTraceCategory.Tail))
 			{
@@ -329,10 +316,6 @@ namespace Sekai
 			SetNoteInfo(note, native);
 			switch (_noteInfo.category)
 			{
-				case NoteCategory.FrictionHide:
-				case NoteCategory.FrictionHideLong:
-				case NoteCategory.Hidden:
-					return;
 				case var _ when missed || native && _noteInfo.laneEnd - _noteInfo.laneStart + 1f <= 0f:
 					break;
 				case NoteCategory.Connection:
@@ -366,8 +349,20 @@ namespace Sekai
 			if (playInputFeedback) PlayInputFeedback(checkPlayedHaptic);
 		}
 
-		internal void TraceInputFeedback(NoteBase note, Func<bool> checkPlayedHaptic)
+		private static bool HasTapFeedback(INote note)
 		{
+			if (note == null || note is NextRushDamageNote
+				|| note.Category is NoteCategory.FrictionHide or NoteCategory.FrictionHideLong or NoteCategory.Hidden
+				|| note.Result is NoteResult.None or NoteResult.Pass) return false;
+
+			if (note.Result is NoteResult.Miss or NoteResult.Bad)
+				return note is NoteBase { IsNextRush: true } native && (note.Result == NoteResult.Bad || native.HasNextRushHit);
+			return true;
+		}
+
+		internal void JudgmentInputFeedback(NoteBase note, Func<bool> checkPlayedHaptic)
+		{
+			if (!HasTapFeedback(note)) return;
 			SetNoteInfo(note, note.IsNextRush);
 			PlayInputFeedback(checkPlayedHaptic);
 		}

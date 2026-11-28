@@ -63,6 +63,8 @@ namespace Sekai.Core.Live
 		{
 		}
 
+		internal virtual void OnUpdateFrame(float musicTime, float chartTime) => OnUpdate(musicTime);
+
 		public virtual void CreateNotePool(Dictionary<(NoteCategory, NoteType), int> notePoolCount)
 		{
 		}
@@ -75,8 +77,8 @@ namespace Sekai.Core.Live
 		{
 		}
 
-		internal virtual void TraceInputFeedback(NoteBase note) { }
-		internal virtual void TraceVisualFeedback(NoteBase note) => JudgmentNote(note);
+		internal virtual void JudgmentInputFeedback(NoteBase note) { }
+		internal virtual void JudgmentVisualFeedback(NoteBase note) => JudgmentNote(note);
 
 		public virtual void JudgmentNote(NoteBase note)
 		{

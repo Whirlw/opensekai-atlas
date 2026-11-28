@@ -291,10 +291,12 @@ namespace Sekai.Live
 			FadeIn();
 		}
 
-		public override void OnUpdate(float musicTime)
+		public override void OnUpdate(float musicTime) =>
+			OnUpdateFrame(musicTime, (float)(_baseController?.BootData?.MusicData?.AudioToChartTime(musicTime) ?? musicTime));
+
+		internal override void OnUpdateFrame(float musicTime, float viewTime)
 		{
 			_isPlayedHaptic = false;
-			float viewTime = (float)(_baseController?.BootData?.MusicData?.AudioToChartTime(musicTime) ?? musicTime);
 			_notesViewManager?.OnUpdate(viewTime);
 			_longTapEffectView?.Excute(viewTime);
 			UpdateLaneMask();
@@ -340,15 +342,10 @@ namespace Sekai.Live
 
 		public override void NativeHitSound(NoteBase note, string cue) => _tapEffect?.PlayNativeCue(note, cue);
 
-		internal override void TraceInputFeedback(NoteBase note)
-		{
-			_accuracyBar?.Record(note);
-			_tapEffect?.TraceInputFeedback(note, CheckPlayedHaptic);
-		}
-		internal override void TraceVisualFeedback(NoteBase note) => PresentJudgment(note, playInputFeedback: false);
+		internal override void JudgmentInputFeedback(NoteBase note) => _tapEffect?.JudgmentInputFeedback(note, CheckPlayedHaptic);
+		internal override void JudgmentVisualFeedback(NoteBase note) => PresentJudgment(note, playInputFeedback: false);
 		public override void JudgmentNote(NoteBase note)
 		{
-			_accuracyBar?.Record(note);
 			PresentJudgment(note, playInputFeedback: true);
 		}
 
@@ -368,6 +365,7 @@ namespace Sekai.Live
 
 			// Normal notes: play effect and show judgment text. Several notes can land on the same frame;
 			// only the worst of them owns the popup, and the fast/late caption follows that same note.
+			_accuracyBar?.Record(note);
 			_tapEffect?.Excute(note, CheckPlayedHaptic, playInputFeedback);
 			screenEffectView?.Excute(note);
 			ShowJudgmentText(note);

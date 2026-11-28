@@ -14,6 +14,23 @@ namespace OpenSekai.Tests.EditMode.Live
 {
     public sealed class PracticeTransportRegressionTests
     {
+        private bool _previousVisualLatency;
+        private float _previousViewLead;
+
+        [SetUp]
+        public void SaveCalibration()
+        {
+            _previousVisualLatency = LiveConfig.HasVisualLatency;
+            _previousViewLead = LiveConfig.ViewLeadSeconds;
+        }
+
+        [TearDown]
+        public void RestoreCalibration()
+        {
+            LiveConfig.HasVisualLatency = _previousVisualLatency;
+            LiveConfig.ViewLeadSeconds = _previousViewLead;
+        }
+
         private sealed class Probe : SoloLiveController
         {
             protected override void OnAwake() { }
@@ -42,27 +59,154 @@ namespace OpenSekai.Tests.EditMode.Live
             {
                 currentMusicTimeMs = _nextSourceMs;
                 currentGameTime = _wall;
+                RefreshPracticeViewLead();
             }
-            internal void Begin(LiveHarness harness, MusicScore score)
+            internal void Begin(LiveHarness harness, MusicScore score, bool practice = true, double bgmOffset = 0)
             {
                 var boot = new FreeLiveBootData(0, "master", 0);
                 boot.MusicData.MusicScore = score;
-                boot.Practice = new PracticePlan(0, 1, new PracticeTemplate("take", new[] { PracticeStep.Play(1) }), (_, _) => { });
-                boot.ResolvePracticeRange(2);
+                boot.MusicData.NativeBgmOffsetSeconds = bgmOffset;
+                if (practice)
+                {
+                    boot.Practice = new PracticePlan(0, 1, new PracticeTemplate("take", new[] { PracticeStep.Play(1) }), (_, _) => { });
+                    boot.ResolvePracticeRange(2);
+                }
                 BootData = boot;
-                if (score.EventArray != null) harness.Logic.Session.Bind(boot, Array.Empty<LiveViewBase>());
+                var views = harness.Logic.Session.Views ?? Array.Empty<LiveViewBase>();
+                if (score.EventArray != null) harness.Logic.Session.Bind(boot, views);
                 musicLength = 2000;
                 const BindingFlags FIELDS = BindingFlags.NonPublic | BindingFlags.Instance;
                 typeof(SoloLiveController).GetField("_liveLogic", FIELDS).SetValue(this, harness.Logic);
-                typeof(SoloLiveController).GetField("_liveViews", FIELDS).SetValue(this, Array.Empty<LiveViewBase>());
+                typeof(SoloLiveController).GetField("_liveViews", FIELDS).SetValue(this, views);
                 OnRhythmGameStart();
             }
+            internal void Calibrate(float visual, float judge)
+            {
+                timingCompensation = new TimingCompensation(0, visual, judge);
+                LiveConfig.HasVisualLatency = visual != 0;
+                RefreshPracticeViewLead();
+            }
+            internal void ChangeRate(double rate, double wall) => ChangePracticeRate(rate, wall);
             internal void Frame(long sourceMs, double wall)
             {
                 _nextSourceMs = sourceMs;
                 _wall = wall;
                 OnUpdate();
             }
+        }
+
+        private sealed class FeedbackView : LiveViewBase
+        {
+            internal int Judgments;
+            internal float ChartTime;
+            internal bool Spawned;
+            public override void SpawnNote(NoteBase note) => Spawned = true;
+            public override void JudgmentNote(NoteBase note) => Judgments++;
+            internal override void OnUpdateFrame(float musicTime, float chartTime) => ChartTime = chartTime;
+        }
+
+        [TestCase(-100, 30, 70)]
+        [TestCase(-100, 100, 0)]
+        [TestCase(-100, 150, 0)]
+        [TestCase(-100, -50, 150)]
+        [TestCase(50, -100, 50)]
+        [TestCase(100, -100, 0)]
+        [TestCase(100, 100, 0)]
+        [TestCase(-200, -200, 400)]
+        public void CombinedOffsetsShowAPerfectOnceAtTheCorrectFrame(int visual, int judge, int waitMs)
+        {
+            using var harness = new LiveHarness();
+            const long press = 2502;
+            const double origin = 1.5;
+            float target = (float)((press - judge) / 1000d - origin);
+            NormalNote Key(int id, float time) => new(new MusicScoreInfo { time = time, speedRatio = 1 }, id, 4, 4,
+                NoteCategory.Normal, 1, NoteType.Default, 0);
+            var key = Key(1, target);
+            var score = new MusicScore(null, null, new NoteBase[] { key, Key(2, 3) });
+            var host = new GameObject();
+            try
+            {
+                var view = host.AddComponent<FeedbackView>();
+                harness.Arrange(score);
+                harness.BindViews(view);
+                var probe = host.AddComponent<FrameProbe>();
+                probe.Begin(harness, score, practice: false, bgmOffset: origin);
+                probe.Calibrate(visual, judge);
+                probe.Frame(press - 300, 10.002);
+                harness.AddTouch(1, LiveConfig.JudgmentPositions[4], 10.302);
+                probe.Frame(press, 10.302);
+                Assert.That(key.Result, Is.EqualTo(NoteResult.Perfect));
+                Assert.That(key.TimingSample, Is.EqualTo(target));
+                Assert.That(view.ChartTime, Is.EqualTo((float)((press + visual) / 1000d - origin)));
+                Assert.That(view.Judgments, Is.EqualTo(waitMs == 0 ? 1 : 0));
+                harness.Source.Clear();
+                if (waitMs > 0)
+                {
+                    probe.Frame(press + waitMs - 1, 10.302 + (waitMs - 1) / 1000d);
+                    Assert.That(view.Judgments, Is.Zero);
+                    probe.Frame(press + waitMs, 10.302 + waitMs / 1000d);
+                    Assert.That(view.Judgments, Is.EqualTo(1));
+                }
+                probe.Frame(press + waitMs + 20, 10.322 + waitMs / 1000d);
+                Assert.That(view.Judgments, Is.EqualTo(1));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void LeadingPictureDrawsAKeyBeforeItsLogicDisplayWindowOpens()
+        {
+            using var harness = new LiveHarness();
+            var key = new NormalNote(new MusicScoreInfo { time = 2, speedRatio = 1 }, 1, 4, 4,
+                NoteCategory.Normal, 1, NoteType.Default, 0);
+            var score = new MusicScore(null, null, new NoteBase[] { key });
+            var host = new GameObject();
+            try
+            {
+                var view = host.AddComponent<FeedbackView>();
+                harness.Arrange(score, displayTimeOffset: 1f);
+                harness.BindViews(view);
+                var probe = host.AddComponent<FrameProbe>();
+                probe.Begin(harness, score, practice: false);
+                probe.Calibrate(100, 150);
+                probe.Frame(950, 10);
+                Assert.That(view.Spawned, Is.True);
+                Assert.That(LiveConfig.ViewProgressOf(key, view.ChartTime), Is.EqualTo(.05f).Within(.00001));
+                Assert.That(key.State, Is.EqualTo(NoteState.Wait));
+                Assert.That(harness.Logic.Input.JudgmentNotes, Has.No.Member(key));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void PracticeCutDisplaysTheLastDueVerdictAcrossARateChange()
+        {
+            using var harness = new LiveHarness();
+            var key = new NormalNote(new MusicScoreInfo { time = .833f, speedRatio = 1 }, 1, 4, 4,
+                NoteCategory.Normal, 1, NoteType.Default, 0);
+            var score = new MusicScore(null, null, new NoteBase[] { key });
+            var host = new GameObject();
+            try
+            {
+                var view = host.AddComponent<FeedbackView>();
+                harness.Arrange(score);
+                harness.BindViews(view);
+                var probe = host.AddComponent<FrameProbe>();
+                probe.Begin(harness, score);
+                probe.Calibrate(-100, 50);
+                probe.ChangeRate(2, 100.935);
+                probe.Frame(850, 100.925);
+                harness.AddTouch(1, LiveConfig.JudgmentPositions[4], 100.948);
+                probe.Frame(896, 100.948);
+                Assert.That(key.Result, Is.EqualTo(NoteResult.Perfect));
+                Assert.That(view.Judgments, Is.Zero);
+                harness.Source.Clear();
+                // Cut at wall 101.000. The projected view is .835 there, but using the
+                // clock difference at delivery (101.020) would only reach .815.
+                probe.Frame(1040, 101.020);
+                Assert.That(view.Judgments, Is.EqualTo(1));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(host); }
         }
 
         [TestCase(.995f, .995d, 1000, true)]

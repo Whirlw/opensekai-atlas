@@ -153,10 +153,11 @@ namespace Sekai
 			for (int i = 0; i < _pairNotes.Count; i++)
 			{
 				var (note, pair, independentTrajectories) = _pairNotes[i];
+				NoteState left = ViewState(note, musicTime), right = ViewState(pair, musicTime);
 				if (independentTrajectories
-					? note.State == NoteState.Done || pair.State == NoteState.Done ||
+					? left == NoteState.Done || right == NoteState.Done ||
 					  musicTime > ((NoteBase)note).NativeTarget.Time
-					: note.State > NoteState.Scrolling || pair.State >= NoteState.InputBegan)
+					: left > NoteState.Scrolling || right >= NoteState.InputBegan)
 				{
 					_pairNotes.RemoveAt(i--);
 				}
@@ -189,7 +190,7 @@ namespace Sekai
 					DrawNativePair(note, pair, musicTime, vertexIndex);
 					continue;
 				}
-				if (note.State == NoteState.Scrolling && LiveConfig.IsKeyVisible(note, musicTime))
+				if (ViewState(note, musicTime) == NoteState.Scrolling && LiveConfig.IsKeyVisible(note, musicTime))
 				{
 					float progress = LiveConfig.GetNoteViewProgress(LiveConfig.ViewProgressOf(note, musicTime));
 					if (musicTime >= note.MusicScoreInfo.time && note is LongNote)
@@ -213,6 +214,9 @@ namespace Sekai
 
 			ApplyMesh();
 		}
+
+		private static NoteState ViewState(INote note, float time) =>
+			note is NoteBase key && key.IsAwaitingJudgmentView(time) ? NoteState.Scrolling : note.State;
 
 		private void DrawNativePair(INote note, INote pair, float time, int vertex)
 		{
