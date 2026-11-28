@@ -18,7 +18,7 @@ namespace OpenSekai.Infrastructure.Charts
             foreach (var group in chart.Entities)
             {
                 if (group.Archetype != GROUP) continue;
-                CheckFields(group, "first", "forceNoteSpeed", "editorName", "editorHidden");
+                CheckFields(group, "first", "forceNoteSpeed", "editorName", "editorHidden", "editorFolder");
                 var changes = new List<NextRushScrollTimeline.Change>();
                 var marker = Resolve(chart, group, "first", MARKER);
                 while (marker != null)

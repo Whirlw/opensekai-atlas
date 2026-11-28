@@ -65,6 +65,8 @@ namespace OpenSekai.Infrastructure.Charts
         {
             var compatibility = NextRushCompatibility.Analyze(source);
             if (compatibility.InvalidData.Count > 0) throw Invalid(string.Join("、", compatibility.InvalidData.Take(8)));
+            var stage = compatibility.Archetypes.FirstOrDefault(a => a.Status == NextRushEntityStatus.Unsupported);
+            if (stage.Archetype != null) throw Unsupported("动态舞台（" + stage.Archetype + "）");
             if (compatibility.UnsupportedFeatures.Count > 0) throw Unsupported(string.Join("、", compatibility.UnsupportedFeatures.Take(8)));
             return new Builder(source, config, showPair, isMirror).Build(compatibility);
         }
@@ -418,7 +420,9 @@ namespace OpenSekai.Infrastructure.Charts
                 var type = TypeOf(entity);
                 var group = Resolve(entity, "#TIMESCALE_GROUP", false);
                 if (group != null && group.Archetype != "#TIMESCALE_GROUP") throw Invalid("音符引用的变速组无效");
-                if (entity.Number("elevation") != 0) throw Unsupported(entity.Archetype + ".elevation");
+                double elevation = entity.Number("elevation");
+                if (elevation != 0)
+                    throw Unsupported(FormattableString.Invariant($"音符高度（第 {entity.Number("#BEAT")} 拍，高度 {elevation}）"));
                 double layer = entity.Number("segmentLayer");
                 if (layer < 0 || layer > 3 || layer % 1 != 0) throw Unsupported("segmentLayer=" + layer);
                 double presentation = entity.Number("segmentPresentation");
@@ -1756,7 +1760,7 @@ namespace OpenSekai.Infrastructure.Charts
                     if (Array.IndexOf(allowed, field) < 0) throw Unsupported(entity.Archetype + "." + field);
             }
         }
-        private static InvalidDataException Unsupported(string feature) => new InvalidDataException("NextRUSH+ 暂不支持：" + feature + "。");
-        private static InvalidDataException Invalid(string reason) => new InvalidDataException("NextRUSH+ 谱面无效：" + reason + "。");
+        private static InvalidDataException Unsupported(string feature) => new InvalidDataException("暂不支持：" + feature + "。");
+        private static InvalidDataException Invalid(string reason) => new InvalidDataException("谱面无效：" + reason + "。");
     }
 }

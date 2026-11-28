@@ -9,7 +9,9 @@
 3. 从详情页直接开局，结算后可返回同一详情页。已下载的谱面使用本地文件。未下载的谱面暂存在当前进程的内存中，重启后需重新获取。
 4. 游玩后返回详情并点「下载」。相同资源仍在缓存时，游戏直接保存到曲库。安装成功后会释放该谱面的临时缓存。
 
-可游玩的引擎和功能范围见 [NextRUSH+ 兼容清单](../architecture/next-rush-compatibility.md)。服务器浏览、缓存和安装机制见 [服务器页面](../architecture/server-screen.md)。
+要游玩 Next SEKAI 普通谱，在「添加服务器」中选择「Sonolus」，输入 `https://coconut.sonolus.com/next-sekai`。点「游玩」或「下载」后，游戏会先检查谱面，再读取音乐。遇到动态舞台或非零音符高度时，详情页会显示具体原因。
+
+共用加载器的功能范围见 [NextRUSH+ 兼容清单](../architecture/next-rush-compatibility.md)。服务器浏览、缓存和安装机制见 [服务器页面](../architecture/server-screen.md)。
 
 ## Android 网页服务器
 

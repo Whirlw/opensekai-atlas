@@ -9,6 +9,7 @@ using OpenSekai.Infrastructure.Charts;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Packages;
+using Sekai;
 using UnityEngine.TestTools;
 
 namespace OpenSekai.Tests.EditMode.Sonolus
@@ -20,6 +21,8 @@ namespace OpenSekai.Tests.EditMode.Sonolus
     /// </summary>
     public sealed class SonolusLiveServerTests
     {
+        private const string NEXT_SEKAI_SERVER = "https://coconut.sonolus.com/next-sekai";
+
         [UnityTest]
         public IEnumerator BrowsesAndInstallsFromALiveServer() => UniTask.ToCoroutine(async () =>
         {
@@ -39,12 +42,14 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(levels.Sections, Is.Not.Empty, "the level home page has sections");
 
             SonolusPage<SonolusLevel> first = await client.ListLevelsAsync(null, 0, null, token);
-            SonolusPage<SonolusLevel> second = await client.ListLevelsAsync(null, 1, null, token);
+            SonolusPage<SonolusLevel> second = await client.ListLevelsAsync(null, 1, first.Cursor, token);
             Assert.That(first.Items, Is.Not.Empty);
             Assert.That(second.Items.Select(level => level.Name), Is.Not.EqualTo(first.Items.Select(level => level.Name)), "page 1 differs from page 0");
 
-            SonolusLevel target = first.Items.First(level => SonolusLevelInstaller.IsSupported(level, out _));
-            SonolusLevelDetails details = await client.GetLevelAsync(target.Name, token);
+            // The first level can use an unsupported stage even when the server engine is recognized.
+            string name = client.Address.BaseUrl == NEXT_SEKAI_SERVER ? "coconut-next-sekai-28703"
+                : first.Items.First(level => SonolusLevelInstaller.IsSupported(level, out _)).Name;
+            SonolusLevelDetails details = await client.GetLevelAsync(name, token);
             Assert.That(details.Level.Data, Is.Not.Null);
 
             string root = Path.Combine(Path.GetTempPath(), "sonolus-live-" + Guid.NewGuid().ToString("N"));
@@ -61,9 +66,10 @@ namespace OpenSekai.Tests.EditMode.Sonolus
                 Assert.That(File.Exists(Path.Combine(package.RootDirectory, SonolusLevelInstaller.SOURCE_FILE_NAME)), Is.True);
                 Assert.That(SonolusLevelInstaller.Sha1Hex(File.ReadAllBytes(package.ScorePath)), Is.EqualTo(details.Level.Data.Hash).IgnoreCase,
                     "the chart is kept byte for byte");
-                Assert.That(NextRushChartLoader.ReadFile(package.ScorePath), Is.Not.Null);
+                var chart = RuntimeChartLoader.Load(package, ResourceCatalog.LiveBundleConfig.Load());
+                Assert.That(chart.HasPlayableNotes, Is.True);
                 Assert.That(installer.StateOf(client.Address, details.Level), Is.EqualTo(SonolusInstallState.Installed));
-                Assert.That(installer.FindInstalled(client.Address, target.Name), Is.EqualTo(package.RootDirectory));
+                Assert.That(installer.FindInstalled(client.Address, name), Is.EqualTo(package.RootDirectory));
                 Assert.That(packages.LoadItems().Count, Is.EqualTo(1));
             }
             finally
@@ -72,6 +78,46 @@ namespace OpenSekai.Tests.EditMode.Sonolus
                 {
                     Directory.Delete(root, true);
                 }
+            }
+        });
+
+        [UnityTest]
+        public IEnumerator OfficialNextSekaiExplainsUnsupportedChartsBeforeFetchingMusic() => UniTask.ToCoroutine(async () =>
+        {
+            if (Environment.GetEnvironmentVariable("OPENSEKAI_SONOLUS_LIVE")?.TrimEnd('/') != NEXT_SEKAI_SERVER)
+                Assert.Ignore("Requires the Next SEKAI official server.");
+
+            var client = new SonolusClient(SonolusServerAddress.Parse(NEXT_SEKAI_SERVER));
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            var token = timeout.Token;
+            string root = Path.Combine(Path.GetTempPath(), "sonolus-next-sekai-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var packages = new SongPackageManager(Path.Combine(root, "library"), Path.Combine(root, "tmp"));
+                var installer = new SonolusLevelInstaller(packages, root, Path.Combine(root, "staging"));
+                foreach (var (name, reason) in new[] {
+                    ("coconut-next-sekai-26843", "动态舞台"), ("coconut-next-sekai-28784", "音符高度") })
+                {
+                    var details = await client.GetLevelAsync(name, token);
+                    foreach (bool temporary in new[] { false, true })
+                    {
+                        bool reachedMusic = false;
+                        void Progress(float _, string message) => reachedMusic |= message.Contains("音乐");
+                        try
+                        {
+                            if (temporary) await installer.LoadTemporaryAsync(client, details, Progress, token);
+                            else await installer.InstallAsync(client, details, Progress, token);
+                            Assert.Fail("Unsupported chart was accepted: " + name);
+                        }
+                        catch (SonolusException e) { Assert.That(e.Message, Does.Contain(reason)); }
+                        Assert.That(reachedMusic, Is.False);
+                        Assert.That(installer.StateOf(client.Address, details.Level), Is.EqualTo(SonolusInstallState.Missing));
+                    }
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
             }
         });
     }

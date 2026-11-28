@@ -62,7 +62,7 @@ UntitledCharts 实测（2026-11-18）：`levels/info` 有 4 个栏目（Random S
 
 ### 下载与入库
 
-接受 NextRUSH+（`NextRUSH_P`）和 Sbuga Next RUSH（`next-rush`）的谱面，其它引擎在详情页标明原因并禁用下载。
+接受 NextRUSH+（`NextRUSH_P`）、Sbuga Next RUSH（`next-rush`）和 Next SEKAI 官方服（`coconut-next-sekai-1`）。后者在读取音乐前使用游玩加载器检查普通谱，详情页会显示动态舞台、音符高度等具体限制。其它引擎在详情页标明原因并禁用下载。
 上限：谱面数据 32 MiB、音乐 256 MiB、封面 16 MiB；有 hash 的资源逐个校验 SHA-1，失败不入库。
 暂存目录在 `temporaryCachePath/SonolusStaging/<随机>`，谱面能解析后才交给 `ImportFolder`，结束即删除。
 

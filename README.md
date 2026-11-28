@@ -24,7 +24,7 @@ Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。
 
 ## 谱面兼容性
 
-游戏支持 Open Sekai 曲包，以及受支持的 Sonolus 谱面。NextRUSH+ 谱面由本地引擎加载，支持变速、弯曲长条、装饰引导线和伤害键。Sonolus 服务器上的谱面能否游玩取决于其引擎和使用的谱面特性。 [NextRUSH+ 兼容清单](docs/architecture/next-rush-compatibility.md) · [曲包格式](docs/architecture/chart-package.md)
+游戏支持 Open Sekai 曲包，以及 Next SEKAI、Next RUSH 和 NextRUSH+ 的普通谱。可从 Next SEKAI 官方服直接游玩或下载到曲库。遇到动态舞台或非零音符高度时，游戏会提示原因。本地引擎支持变速、弯曲长条、装饰引导线和伤害键。 [服务器游玩与下载](docs/guides/server-chart-downloads.md) · [NextRUSH+ 兼容清单](docs/architecture/next-rush-compatibility.md) · [曲包格式](docs/architecture/chart-package.md)
 
 ## 从源码运行
 

@@ -57,7 +57,7 @@ namespace OpenSekai.Charts
         {
             switch (archetype)
             {
-                case "Skill": case "FeverChance": case "FeverStart":
+                case "Skill": case "FeverChance": case "FeverStart": case "EditorGroupFolder": case "EditorStageFolder":
                     return NextRushEntityStatus.IgnoredByProject;
                 case "Initialization": case "#BPM_CHANGE": case "#TIMESCALE_GROUP": case "#TIMESCALE_CHANGE":
                 case "Connector": case "SimLine": case "TransientHiddenTickNote": case "AnchorNote": case "DamageNote":

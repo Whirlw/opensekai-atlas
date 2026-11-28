@@ -184,13 +184,15 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         // ---------------------------------------------------------------- installer mapping
 
         [Test]
-        public void OnlyNextRushLevelsAreSupported()
+        public void RecognizesBothRushDeploymentsAndTheOfficialNextSekaiEngine()
         {
             SonolusLevel level = SonolusLevel.From(JToken.Parse(LEVEL_JSON));
             Assert.That(SonolusLevelInstaller.IsSupported(level, out _), Is.True);
             JObject other = JObject.Parse(LEVEL_JSON);
             other["engine"]["name"] = "next-rush";
             other["engine"]["title"] = "Next RUSH";
+            Assert.That(SonolusLevelInstaller.IsSupported(SonolusLevel.From(other), out _), Is.True);
+            other["engine"]["name"] = "coconut-next-sekai-1";
             Assert.That(SonolusLevelInstaller.IsSupported(SonolusLevel.From(other), out _), Is.True);
             other["engine"]["name"] = "pjsekai";
             other["engine"]["title"] = "PJSekai";

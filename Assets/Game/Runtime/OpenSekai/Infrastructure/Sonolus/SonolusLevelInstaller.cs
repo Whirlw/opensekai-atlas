@@ -9,9 +9,12 @@ using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using OpenSekai.App.Playback;
+using OpenSekai.Charts;
 using OpenSekai.Infrastructure.Charts;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Packages;
+using Sekai;
+using Sekai.Live;
 using UnityEngine;
 
 namespace OpenSekai.Infrastructure.Sonolus
@@ -41,6 +44,7 @@ namespace OpenSekai.Infrastructure.Sonolus
     {
         /// <summary>Sonolus engine identifier for NextRUSH+.</summary>
         public const string SUPPORTED_ENGINE = "NextRUSH_P";
+        internal const string NEXT_SEKAI_ENGINE = "coconut-next-sekai-1";
 
         public const string SOURCE_FILE_NAME = "sonolus-source.json";
         public const string DATA_FILE_NAME = "level-data.json.gz";
@@ -97,9 +101,9 @@ namespace OpenSekai.Infrastructure.Sonolus
                 return false;
             }
 
-            if (level.EngineName != SUPPORTED_ENGINE && level.EngineName != "next-rush")
+            if (level.EngineName != SUPPORTED_ENGINE && level.EngineName != "next-rush" && level.EngineName != NEXT_SEKAI_ENGINE)
             {
-                reason = "暂不支持 " + (level.EngineTitle ?? level.EngineName ?? "未知") + " 引擎的谱面，仅支持 NextRUSH 和 NextRUSH+。";
+                reason = "暂不支持 " + (level.EngineTitle ?? level.EngineName ?? "未知") + " 引擎的谱面。可读取 Next SEKAI、Next RUSH 和 NextRUSH+ 谱面。";
                 return false;
             }
 
@@ -177,7 +181,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             if (cached != null)
             {
                 SongPackage installed = await SaveDownloadedAsync(server, details, cached.ChartData, cached.AudioData,
-                    cached.CoverData, progress, cancellationToken, chartValidated: true);
+                    cached.CoverData, progress, cancellationToken);
                 ForgetTemporary(cached);
                 return installed;
             }
@@ -186,7 +190,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             progress?.Invoke(0f, "正在下载谱面…");
             byte[] data = await client.DownloadAsync(level.Data, MAX_DATA_BYTES,
                 value => progress?.Invoke(0.1f * Known(value), "正在下载谱面…"), cancellationToken);
-            await VerifyAsync(data, level.Data.Hash, "谱面", cancellationToken);
+            await ReadDownloadedChartAsync(data, level, cancellationToken);
 
             progress?.Invoke(0.1f, "正在下载音乐…");
             byte[] audio = await client.DownloadAsync(level.Bgm, MAX_AUDIO_BYTES,
@@ -246,19 +250,17 @@ namespace OpenSekai.Infrastructure.Sonolus
         }
 
         private async UniTask<SongPackage> SaveDownloadedAsync(SonolusServerAddress server, SonolusLevelDetails details,
-            byte[] data, byte[] audio, byte[] cover, Action<float, string> progress, CancellationToken token,
-            bool chartValidated = false)
+            byte[] data, byte[] audio, byte[] cover, Action<float, string> progress, CancellationToken token)
         {
             string audioExtension = AudioExtension(audio);
             string coverExtension = cover == null ? null : ImageExtension(cover);
-            progress?.Invoke(0.95f, chartValidated ? "正在保存已缓存的谱面…" : "正在检查谱面…");
+            progress?.Invoke(0.95f, "正在保存谱面…");
             string manifestJson = BuildManifest(details, audioExtension, coverExtension);
             string sourceJson = BuildSource(server, details);
             var installed = await StageAndPublishAsync(server, details.Level, staging =>
             {
                 string chartPath = Path.Combine(staging, DATA_FILE_NAME);
                 File.WriteAllBytes(chartPath, data);
-                if (!chartValidated) NextRushChartLoader.ReadFile(chartPath);
                 File.WriteAllBytes(Path.Combine(staging, "audio" + audioExtension), audio);
                 if (coverExtension != null)
                     File.WriteAllBytes(Path.Combine(staging, "jacket" + coverExtension), cover);
@@ -288,7 +290,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             for (var node = _temporaryPackages.Last; node != null; node = node.Previous)
             {
                 var cached = node.Value;
-                if (cached.Key != key || cached.Package.Audio == null) continue;
+                if (cached.Key != key || cached.Level.EngineName != level.EngineName || cached.Package.Audio == null) continue;
                 bool sameVersion = cached.Level.Version == level.Version;
                 if (!MatchesResource(cached.Level.Data, level.Data, sameVersion)
                     || !MatchesResource(cached.Level.Bgm, level.Bgm, sameVersion)
@@ -320,12 +322,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             progress?.Invoke(0f, "正在读取临时谱面…");
             byte[] data = await client.DownloadAsync(level.Data, MAX_DATA_BYTES,
                 value => progress?.Invoke(0.2f * Known(value), "正在读取临时谱面…"), token);
-            await VerifyAsync(data, level.Data.Hash, "谱面", token);
-            var chart = await UniTask.RunOnThreadPool(() =>
-            {
-                using var stream = new MemoryStream(data, writable: false);
-                return NextRushChartLoader.Read(stream);
-            }, cancellationToken: token);
+            var chart = await ReadDownloadedChartAsync(data, level, token);
 
             progress?.Invoke(0.2f, "正在读取临时音乐…");
             var audio = await client.DownloadAudioAsync(level.Bgm, MAX_AUDIO_BYTES,
@@ -348,6 +345,33 @@ namespace OpenSekai.Infrastructure.Sonolus
                 UnityEngine.Object.Destroy(audio.Clip);
                 throw;
             }
+        }
+
+        private static async UniTask<NextRushChart> ReadDownloadedChartAsync(byte[] data, SonolusLevel level, CancellationToken token)
+        {
+            await VerifyAsync(data, level.Data.Hash, "谱面", token);
+            bool checkGameplay = level.EngineName == NEXT_SEKAI_ENGINE;
+            var settings = checkGameplay ? new ChartConversionSettings(ResourceCatalog.LiveBundleConfig.Load()) : default;
+            return await UniTask.RunOnThreadPool(() =>
+            {
+                using var stream = new MemoryStream(data, writable: false);
+                try
+                {
+                    var chart = NextRushChartLoader.Read(stream);
+                    if (checkGameplay)
+                    {
+                        // Use the play compiler: entity preflight alone misses elevated notes and invalid connector graphs.
+                        var compiled = NextRushChartLoader.Load(chart, settings, showPair: true, isMirror: false);
+                        if (!compiled.HasPlayableNotes && compiled.Score?.HasVisualNotes != true)
+                            throw new SonolusException("这张谱面没有可游玩的音符。");
+                    }
+                    return chart;
+                }
+                catch (Exception e) when (e is InvalidDataException or IOException or JsonException or DecoderFallbackException)
+                {
+                    throw new SonolusException(e.Message);
+                }
+            }, cancellationToken: token);
         }
 
         internal static void RememberTemporary(SonolusServerAddress server, SonolusLevel level, TemporarySongPackage package)
