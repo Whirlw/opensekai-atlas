@@ -3,6 +3,8 @@
     "rootNamespace":  "",
     "references":  [
                        "OpenSekai.Core",
+                       "Unity.Burst",
+                       "Unity.Collections",
                        "Unity.TextMeshPro",
                        "UnityEngine.UI",
                        "Unity.InputSystem",

@@ -113,15 +113,19 @@ namespace Sekai.Live
 
 		public void OnUpdate(float time)
 		{
-			if (_spawnNoteDict != null)
+			try
 			{
-				foreach (BaseNoteView noteView in _spawnNoteDict.Values)
-				{
-					noteView?.MoveWithSkin(time);
-				}
+				_noteLineView?.PrepareMesh(time);
+				_guideLineView?.PrepareMesh(time);
+				if (_spawnNoteDict != null)
+					foreach (BaseNoteView noteView in _spawnNoteDict.Values)
+						noteView?.MoveWithSkin(time);
 			}
-			_noteLineView?.Excute(time);
-			_guideLineView?.Excute(time);
+			finally
+			{
+				_noteLineView?.CompleteMesh();
+				_guideLineView?.CompleteMesh();
+			}
 			if (_isEnablePairNotesLine)
 			{
 				_pairNoteLineView?.Execute(time);
