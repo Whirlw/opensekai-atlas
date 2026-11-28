@@ -966,6 +966,7 @@ namespace OpenSekai.Tests.PlayMode
             }
             finally
             {
+                if (LibraryModes.Enabled(LibraryMode.Auto)) LibraryModes.Toggle(LibraryMode.Auto);
                 if (recoveredLibrary != null)
                 {
                     Object.DestroyImmediate(recoveredLibrary.gameObject);
