@@ -934,6 +934,9 @@ namespace CriWare
 			}
 		}
 
+		// Stopping a cue or recycling it after its last clip ends removes its handle.
+		internal static bool HasPlayback(uint id) => id != 0 && _playbacks.ContainsKey(id);
+
 		public static CriAtomExPlayback.Status GetStatus(uint id)
 		{
 			if (id == 0 || !_playbacks.TryGetValue(id, out PlaybackState state))

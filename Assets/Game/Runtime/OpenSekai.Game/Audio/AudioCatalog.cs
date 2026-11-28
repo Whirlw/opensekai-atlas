@@ -158,7 +158,7 @@ namespace Sekai
 			return null;
 		}
 
-		private static bool IsLiveTapCueName(string cueName)
+		internal static bool IsLiveTapCueName(string cueName)
 		{
 			return !string.IsNullOrEmpty(cueName) && _liveTapCueNameSet.Contains(cueName);
 		}

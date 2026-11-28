@@ -26,6 +26,8 @@ namespace Sekai
 		private readonly AudioCatalog _catalog = new AudioCatalog();
 		private readonly ExternalSoundPack _externalSoundPack;
 		private readonly VolumeService _volume = new VolumeService();
+		private readonly uint[] _noteHits = new uint[80];
+		private readonly uint[] _holdLoops = new uint[20];
 
 		private CriAtomExPlayer _soundEffectPlayer;
 		private CriAtomExPlayer _ingameBgmPlayer;
@@ -271,6 +273,8 @@ namespace Sekai
 
 		public void StopAll()
 		{
+			foreach (uint id in _noteHits) StopSE(id);
+			foreach (uint id in _holdLoops) StopSE(id);
 			CurrentMaterialAudio?.Stop();
 			StopIngame();
 			_soundEffectPlayer?.Stop();
@@ -308,6 +312,22 @@ namespace Sekai
 			// The demo is quiet until its sound is switched on.
 			Sekai.Core.Live.LiveDemoController demo = Sekai.Core.Live.LiveDemoController.Current;
 			if (demo != null && !demo.Audible) return 0;
+			if (!loop && !AudioCatalog.IsLiveTapCueName(cueName))
+				return StartLiveCue(cueName, sequence, loop);
+
+			// Keep sustained notes audible under a burst of taps. Drop excess requests at
+			// their original beat so they cannot interrupt a playing cue or sound late.
+			var slots = loop ? _holdLoops : _noteHits;
+			for (int i = 0; i < slots.Length; i++)
+			{
+				if (CriAtomAudioRuntime.HasPlayback(slots[i])) continue;
+				return slots[i] = StartLiveCue(cueName, sequence, loop);
+			}
+			return 0;
+		}
+
+		private uint StartLiveCue(string cueName, int sequence, bool loop)
+		{
 			var audio = CurrentMaterialAudio;
 			if (audio != null && audio.TryPlay(cueName, loop, _volume.SoundEffect, sequence, out uint playback))
 				return playback;
