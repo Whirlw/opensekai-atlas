@@ -38,22 +38,7 @@ namespace OpenSekai.App.UI
         internal static Color32 Color(int tier) => _colors[Clamp(tier)];
 
         /// <summary>The Ranking Score <paramref name="tier"/> starts at, walked up from 0 through the backend's thresholds.</summary>
-        internal static long Start(int tier)
-        {
-            long start = 0L;
-            for (int i = 0; i < Clamp(tier); i++)
-            {
-                int? next = RankingRules.NextTierThreshold(start);
-                if (!next.HasValue)
-                {
-                    break;
-                }
-
-                start = next.Value;
-            }
-
-            return start;
-        }
+        internal static long Start(int tier) => RankingRules.TierStart(Clamp(tier));
 
         /// <summary>True for the tier drawn in the ALL PERFECT prism rather than one color.</summary>
         internal static bool IsPrismatic(int tier) => Clamp(tier) == TOP;

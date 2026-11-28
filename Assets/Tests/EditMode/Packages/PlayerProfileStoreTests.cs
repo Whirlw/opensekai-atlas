@@ -74,14 +74,67 @@ namespace OpenSekai.Tests.EditMode.Packages
             Assert.That(preview.PurchasesAdded, Is.EqualTo(1));
             Assert.That(_target.ConfirmImport(preview.Id).Coins, Is.EqualTo(20));
             _target.DeleteHistory(_target.ReadHistory(0, 1).Records.Single());
-            Assert.That(_target.ReadCoins(), Is.EqualTo(-10));
-            Assert.That(_target.ReadPurchases().Single().Item, Is.EqualTo("头像"));
+            Assert.That(_target.ReadCoins(), Is.EqualTo(30));
+            Assert.That(_target.ReadPurchases(), Is.Empty);
             preview = _target.PreviewBackup(_backup);
-            Assert.That(preview.PurchasesAdded, Is.Zero);
+            Assert.That(preview.PurchasesAdded, Is.EqualTo(1));
             Assert.That(_target.ConfirmImport(preview.Id).Coins, Is.EqualTo(20));
             preview = _target.PreviewBackup(_backup);
             Assert.That(preview.HasChanges, Is.False);
             Assert.That(_target.ConfirmImport(preview.Id).Coins, Is.EqualTo(20));
+        }
+
+        [Test]
+        public void ManualRefreshReplaysHistoryEvenWhenItsFileLengthIsUnchanged()
+        {
+            Assert.That(_source.ReadCoins(), Is.EqualTo(60));
+            string path = Path.Combine(_sourceRoot, SongPackageStorage.PLAY_HISTORY_FILE_NAME);
+            string original = File.ReadAllText(path);
+            string duplicate = original.Replace("\"recordId\":\"b\"", "\"recordId\":\"a\"");
+            Assert.That(duplicate, Is.Not.EqualTo(original));
+            File.WriteAllText(path, duplicate);
+            Assert.That(_source.ReadCoins(), Is.EqualTo(60));
+            Assert.That(_source.RecalculateCoins(), Is.EqualTo(30));
+            Assert.That(_source.ReadCoins(), Is.EqualTo(30));
+        }
+
+        [Test]
+        public void DebugCreditSurvivesRestartAndRefreshRevokesNewestPurchasesAndUnequipsThem()
+        {
+            var settings = new OpenSekai.Shared.Settings.LiveSettingsStore(Path.Combine(_root, "live-settings.json"));
+            var store = new PlayerProfileStore(_sourceRoot, settings);
+            Assert.That(store.RedeemCoinCode("incorrect"), Is.False);
+            Assert.That(store.ReadCoins(), Is.EqualTo(60));
+            store.SpendCoins("first", "keep", 30);
+            Assert.That(store.RedeemCoinCode(" debug-coins "), Is.True);
+            Assert.That(store.RedeemCoinCode("DEBUG-COINS"), Is.True);
+            store.SpendCoins("second", ShopAvatars.ItemId("halo"), 1000);
+            string stage = Sekai.LiveStages.DEEP_SPACE;
+            store.SpendCoins("third", Sekai.LiveStages.ItemId(stage), 1000);
+            store.SetAppearance("初音", "halo");
+            var live = settings.Load();
+            live.LiveBackgroundId = stage;
+            settings.Save(live);
+
+            store = new PlayerProfileStore(_sourceRoot, settings);
+            Assert.That(store.Read().Coins, Is.EqualTo(18030));
+            Assert.That(store.Read().Appearance.AvatarId, Is.EqualTo("halo"));
+            store.ExportBackup(_backup);
+            var preview = _target.PreviewBackup(_backup);
+            Assert.That(preview.Result.Coins, Is.EqualTo(30));
+            Assert.That(preview.PurchasesAdded, Is.EqualTo(1));
+            Assert.That(_target.ConfirmImport(preview.Id).Appearance.AvatarId, Is.EqualTo(PlayerProfileStore.DEFAULT_AVATAR));
+            Assert.That(_target.ReadPurchases().Single().Item, Is.EqualTo("keep"));
+
+            Assert.That(store.RecalculateCoins(), Is.EqualTo(30));
+            Assert.That(store.ReadPurchases().Single().Item, Is.EqualTo("keep"));
+            Assert.That(store.OwnsAvatar("halo"), Is.False);
+            Assert.That(new OpenSekai.Shared.Settings.LiveSettingsStore(Path.Combine(_root, "live-settings.json")).Load().LiveBackgroundId, Is.Null);
+            Assert.That(store.RecalculateCoins(), Is.EqualTo(30));
+            // Buying them again must not silently re-equip a revoked item.
+            store.RedeemCoinCode("DEBUG-COINS");
+            store.SpendCoins("second", ShopAvatars.ItemId("halo"), 1000);
+            Assert.That(store.Read().Appearance.AvatarId, Is.EqualTo(PlayerProfileStore.DEFAULT_AVATAR));
         }
 
         [Test]

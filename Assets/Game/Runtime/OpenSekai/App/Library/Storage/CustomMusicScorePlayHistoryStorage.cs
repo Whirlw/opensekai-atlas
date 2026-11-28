@@ -35,18 +35,26 @@ namespace OpenSekai.App.Library
 		{
 			var receipt = Ranking.Retry(playId, out var summary);
 			if (summary != null) Recorded?.Invoke(receipt.ScoreKey, summary);
-			return receipt;
+			return WithDisplayRanking(receipt);
 		}
 
 		/// <summary>Entry point for a result page, including a load error before the live scene started.</summary>
 		public static RankingSettlement ForDisplay(PlayResult result)
 		{
-			if (result.Settlement != null) return result.Settlement;
+			if (result.Settlement != null) return WithDisplayRanking(result.Settlement);
 			if (result.Kind != PlayResultKind.LoadError)
 				throw new InvalidOperationException("This result was produced without a history recorder.");
 			var standing = new RankingStanding(ReadBest30().Total, null, null);
-			return new RankingSettlement(string.Empty, string.Empty, RankingEligibility.LoadError,
-				HistorySaveState.NotRecorded, ClearAward.None, 0, standing, standing);
+			return WithDisplayRanking(new RankingSettlement(string.Empty, string.Empty, RankingEligibility.LoadError,
+				HistorySaveState.NotRecorded, ClearAward.None, 0, standing, standing));
+		}
+
+		private static RankingSettlement WithDisplayRanking(RankingSettlement receipt)
+		{
+			if (receipt == null || _ranking != null || !(PlayerProfileStore.Local.DebugRankingScore is long total)) return receipt;
+			RankingStanding Display(RankingStanding value) => new RankingStanding(total, value.ChartBest, value.ChartPosition);
+			return new RankingSettlement(receipt.PlayId, receipt.ScoreKey, receipt.Eligibility, receipt.SaveState, receipt.Award,
+				receipt.BasePoints, Display(receipt.Before), Display(receipt.After), receipt.ReachedAchievementIds, receipt.CoinReward);
 		}
 
 		internal static RankingSettlement Finish(FreeLiveBootData boot, LiveScore score, PlayResultKind kind,

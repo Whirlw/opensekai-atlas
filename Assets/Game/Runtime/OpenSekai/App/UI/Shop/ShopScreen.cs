@@ -163,19 +163,24 @@ namespace OpenSekai.App.UI
 
         internal void OpenSettings()
         {
-            if (_settings == null) _settings = LibrarySettingsPanel.Create(ModalLayer, null);
+            if (_settings == null) _settings = LibrarySettingsPanel.Create(ModalLayer, null, Store, Reload);
             _settings.transform.SetAsLastSibling();
             _settings.Show();
         }
 
         // ---------------------------------------------------------------- data
 
-        internal void Reload()
+        internal void Reload() => Reload(false);
+
+        internal void RefreshCoins() => Reload(true);
+
+        private void Reload(bool recalculate)
         {
             try
             {
-                ReadWallet();
+                ReadWallet(recalculate);
                 LoadError = null;
+                if (recalculate) _toast.Show("金币已重新计算");
             }
             catch (Exception exception)
             {
@@ -306,10 +311,9 @@ namespace OpenSekai.App.UI
         /// <summary>Says what was just bought.</summary>
         internal void Announce(ShopItem item) => _toast.Show(ShopCopy.Bought(item), 2.6f);
 
-        private void ReadWallet()
+        private void ReadWallet(bool recalculate = false)
         {
-            long balance = Store.ReadCoins();
-            IReadOnlyList<CoinPurchase> purchases = Store.ReadPurchases();
+            IReadOnlyList<CoinPurchase> purchases = Store.ReadPurchases(out long balance, recalculate);
             ClearWallet();
             Balance = balance;
             _purchases.AddRange(purchases);

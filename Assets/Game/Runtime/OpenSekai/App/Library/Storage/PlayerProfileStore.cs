@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
+using OpenSekai.Shared.Settings;
 using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Storage;
 using UnityEngine;
@@ -48,6 +49,8 @@ namespace OpenSekai.App.Library
         public long Coins { get; }
         public ProfileAppearance Appearance { get; }
         public Best30Snapshot Best30 { get; }
+        public long RankingScore { get; }
+        public int RankingTier => OpenSekai.Shared.Playback.RankingRules.Tier(RankingScore);
         public IReadOnlyList<string> EarnedDanIds { get; }
 
         /// <summary>The medal in each of the <see cref="Medal.SLOTS"/> slots, null where none is worn.</summary>
@@ -55,14 +58,15 @@ namespace OpenSekai.App.Library
 
         /// <param name="spending">What has been bought: an avatar sold in the 商店 and not bought is worn as the default.</param>
         internal PlayerProfileSnapshot(ProfileAppearance appearance, Best30Snapshot best30, DanArchive archive,
-            Func<IReadOnlyList<AchievementProgress>> achievements, CoinSpending spending, long coins)
+            Func<IReadOnlyList<AchievementProgress>> achievements, CoinSpending spending, long coins, ProfileDebugGrants debug)
         {
             Coins = coins;
             Appearance = PlayerProfileStore.OwnsAvatar(appearance.AvatarId, achievements, spending) ? appearance
                 : new ProfileAppearance(appearance.Nickname, PlayerProfileStore.DEFAULT_AVATAR);
             Best30 = best30;
+            RankingScore = debug.RankingScore ?? best30.Total;
             EarnedDanIds = new List<string>(archive.Earned()).AsReadOnly();
-            WornMedals = Array.AsReadOnly(PlayerProfileStore.WornMedals(archive, achievements));
+            WornMedals = Array.AsReadOnly(PlayerProfileStore.WornMedals(archive, achievements, debug.MedalIds));
         }
 
         public bool IsWorn(string medalKey)
@@ -78,9 +82,10 @@ namespace OpenSekai.App.Library
     {
         private const string PROFILE_FILE = "profile.json";
         private static PlayerProfileStore _local;
-        public static PlayerProfileStore Local => _local ??= new PlayerProfileStore(SongPackageStorage.RootDirectory);
+        public static PlayerProfileStore Local => _local ??= new PlayerProfileStore(SongPackageStorage.RootDirectory, LiveSettingsStore.Shared);
 
         private readonly string _root;
+        private readonly LiveSettingsStore _liveSettings;
         private string _directory;
         internal RankingHistory History { get; private set; }
         internal PlayHistorySummaryCache Summaries { get; private set; }
@@ -90,15 +95,20 @@ namespace OpenSekai.App.Library
         internal const string DEFAULT_AVATAR = "default";
         private static readonly ProfileAppearance _default = new("Player", DEFAULT_AVATAR);
 
-        internal PlayerProfileStore(string root)
+        internal PlayerProfileStore(string root, LiveSettingsStore liveSettings = null)
         {
             _root = root;
+            _liveSettings = liveSettings;
             _directory = SongPackageStorage.ActivePlayerDirectory(root);
             Summaries = new PlayHistorySummaryCache();
             History = new RankingHistory(HistoryPath, Summaries) { DanSource = ReadDanArchive, ClaimsSource = ReadClaims };
         }
 
-        public PlayerProfileSnapshot Read() => new(ReadAppearance(), History.Read(), ReadDanArchive(), RewardAchievements, Spending, ReadCoins());
+        public PlayerProfileSnapshot Read()
+        {
+            long coins = ReadCoins();
+            return new PlayerProfileSnapshot(ReadAppearance(), History.Read(), ReadDanArchive(), RewardAchievements, Spending, coins, DebugProfile);
+        }
         public HistoryPage ReadHistory(int offset, int limit) => History.ReadPage(offset, limit);
 
         public void SetAppearance(string nickname, string avatarId)

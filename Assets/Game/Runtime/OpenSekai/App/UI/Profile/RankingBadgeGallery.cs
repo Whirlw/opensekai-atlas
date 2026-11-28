@@ -39,11 +39,12 @@ namespace OpenSekai.App.UI
         private MotionHandle _replay;
         private Tile _replaying;
 
-        internal RankingBadgeGallery(RectTransform layer)
+        internal RankingBadgeGallery(RectTransform layer, Action refresh = null)
         {
             RectTransform root = LibraryUi.CreateRect("RankingBadges", layer);
             LibraryUi.Stretch(root);
             _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "评级徽章", Close, withSubtitle: true);
+            if (refresh != null) _modal.AddRefreshButton(refresh);
             _tiles = new Tile[RankingTiers.Count];
             for (int tier = 0; tier < _tiles.Length; tier++)
             {

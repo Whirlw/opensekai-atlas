@@ -944,7 +944,7 @@ namespace OpenSekai.App.UI
         internal static float AddSettingsButton(RectTransform bar, UnityEngine.Events.UnityAction openSettings) =>
             AddBarButton(bar, "Settings", LibraryIcon.Settings, openSettings, 0f, UiCue.None);
 
-        private static float AddBarButton(
+        internal static float AddBarButton(
             RectTransform bar, string name, LibraryIcon icon, UnityEngine.Events.UnityAction onClick, float right,
             UiCue sound = UiCue.Press)
         {

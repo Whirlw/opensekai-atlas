@@ -281,22 +281,35 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public void TheWalletListsEveryPurchaseAndShowsABalanceBelowZero()
+        public void SettingsRedeemsCreditAndTheRefreshButtonRecalculatesAndUpdatesTheWallet()
         {
             PlayerProfileStore store = WithCoins();
             store.SpendCoins("receipt", "节拍头像", 40);
-            store.DeleteHistory(store.ReadHistory(0, 1).Records.Single());
-            Assert.That(store.ReadCoins(), Is.EqualTo(-40), "the play's coins were taken back after they were spent");
-
             ShopScreen screen = Open(store, Sample());
-            Assert.That(Text(screen.gameObject, "Balance"), Is.EqualTo("−40"));
-            Assert.That(Find(screen.gameObject, "Negative").activeSelf, Is.True);
             Assert.That(Rows(screen), Is.EqualTo(1));
             // Not on sale, the purchase keeps the text it was recorded with.
             Assert.That(Text(screen.gameObject, "Item"), Is.EqualTo("节拍头像"));
             Assert.That(Text(screen.gameObject, "Amount"), Is.EqualTo("−40 金币"));
             Assert.That(Find(screen.gameObject, "Plain").activeSelf, Is.True);
             Assert.That(Find(screen.gameObject, "Empty").activeSelf, Is.False);
+
+            long before = screen.Balance;
+            screen.OpenSettings();
+            var panel = screen.GetComponentInChildren<LibrarySettingsPanel>();
+            Find(panel.gameObject, "DebugCode").GetComponent<TMP_InputField>().text = "DEBUG-COINS";
+            Find(panel.gameObject, "Redeem").GetComponent<Button>().onClick.Invoke();
+            Assert.That(screen.Balance, Is.EqualTo(before + PlayerProfileStore.DEBUG_COIN_GRANT));
+            panel.Hide();
+            store.DeleteHistory(store.ReadHistory(0, 1).Records.Single());
+            Assert.That(store.ReadPurchases().Count, Is.EqualTo(1));
+            var bar = Find(screen.gameObject, "TopBar");
+            var refresh = Find(bar, "Refresh").GetComponent<Button>();
+            Assert.That(((RectTransform)refresh.transform).anchoredPosition.x,
+                Is.LessThan(((RectTransform)Find(bar, "Settings").transform).anchoredPosition.x));
+            refresh.onClick.Invoke();
+            Assert.That(screen.Balance, Is.Zero);
+            Assert.That(Rows(screen), Is.Zero);
+            Assert.That(Text(screen.gameObject, "Balance"), Is.EqualTo("0"));
         }
 
         [Test]

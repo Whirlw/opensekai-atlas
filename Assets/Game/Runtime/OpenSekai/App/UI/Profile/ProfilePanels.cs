@@ -425,10 +425,10 @@ namespace OpenSekai.App.UI
                 ? "恢复备份中的头像与昵称「" + appearance?.Nickname + "」"
                 : "保留本机的头像与昵称「" + appearance?.Nickname + "」";
 
-            long from = before?.Best30.Total ?? 0L;
-            long to = preview.Result?.Best30.Total ?? from;
-            int tierFrom = before?.Best30.TierId ?? 0;
-            int tierTo = preview.Result?.Best30.TierId ?? tierFrom;
+            long from = before?.RankingScore ?? 0L;
+            long to = preview.Result?.RankingScore ?? from;
+            int tierFrom = before?.RankingTier ?? 0;
+            int tierTo = preview.Result?.RankingTier ?? tierFrom;
             _badge.SetTier(tierTo);
             if (to != from)
             {
@@ -446,6 +446,8 @@ namespace OpenSekai.App.UI
             var notes = new StringBuilder();
             if (preview.PurchasesAdded > 0)
                 notes.Append("新增 ").Append(preview.PurchasesAdded).Append(" 笔消费记录。\n");
+            if (preview.PurchasesRemoved > 0)
+                notes.Append("余额不足，将撤销 ").Append(preview.PurchasesRemoved).Append(" 笔本地消费。\n");
             if (before != null && preview.Result != null && before.Coins != preview.Result.Coins)
                 notes.Append("金币余额 ").Append(ProfileCopy.Number(before.Coins)).Append(" → ")
                     .Append(ProfileCopy.Number(preview.Result.Coins)).Append("。\n");

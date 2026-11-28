@@ -220,8 +220,8 @@ namespace OpenSekai.App.UI
             Best30Snapshot best = snapshot?.Best30;
             int plays = _screen.HistoryCount;
             int charts = best?.Entries.Count ?? 0;
-            long total = best?.Total ?? 0L;
-            int tier = best?.TierId ?? 0;
+            long total = snapshot?.RankingScore ?? 0L;
+            int tier = snapshot?.RankingTier ?? 0;
             bool readable = snapshot != null;
 
             _avatar.SetAvatar(snapshot?.Appearance.AvatarId ?? ProfileAvatars.DEFAULT_ID);
@@ -256,10 +256,10 @@ namespace OpenSekai.App.UI
 
             _tabs.SetLabel(0, "Best 30  " + Count(charts));
             _tabs.SetLabel(1, "全部历史  " + Count(plays));
-            if (best != null && SumOfEntries(best) != total)
+            if (best != null && SumOfEntries(best) != best.Total)
             {
                 // The page shows both numbers; they must agree (one contribution per chart).
-                Debug.LogWarning("[Profile] Best 30 entries add up to " + SumOfEntries(best) + " but the total is " + total + ".");
+                Debug.LogWarning("[Profile] Best 30 entries add up to " + SumOfEntries(best) + " but the total is " + best.Total + ".");
             }
 
             ShowTab(_tab, keepScroll);

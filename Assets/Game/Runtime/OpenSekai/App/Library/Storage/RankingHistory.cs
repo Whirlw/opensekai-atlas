@@ -142,10 +142,12 @@ namespace OpenSekai.App.Library
             return receipt == null ? null : WithReached(receipt);
         }
 
-        private void EnsureLoaded()
+        internal void Reload() => EnsureLoaded(true);
+
+        private void EnsureLoaded(bool force = false)
         {
             long bytes = File.Exists(_path) ? new FileInfo(_path).Length : 0;
-            if (_bytes == bytes) return;
+            if (!force && _bytes == bytes) return;
             var board = new Best30Index();
             var ids = new HashSet<string>(StringComparer.Ordinal);
             RankingSettlement last = null;

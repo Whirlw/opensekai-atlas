@@ -19,6 +19,8 @@ namespace OpenSekai.Shared.Playback
         /// <summary>Returns the highest tier reached, or -1 below the first threshold.</summary>
         public static int Tier(long total) => Array.FindLastIndex(_tierStarts, threshold => total >= threshold);
 
+        public static int TierStart(int tier) => _tierStarts[tier];
+
         /// <summary>Returns the next tier's starting total, or null at the highest tier.</summary>
         public static int? NextTierThreshold(long total)
         {

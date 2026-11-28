@@ -26,7 +26,8 @@ namespace OpenSekai.App.Library
         public int AchievementsAdded { get; internal set; }
         public int RetryStartsAdded { get; internal set; }
         public int PurchasesAdded { get; internal set; }
-        public bool HasChanges => PurchasesAdded > 0 || RetryStartsAdded > 0 || Added > 0 || RestoresAppearance || DanDefinitionsAdded > 0 || DanAttemptsAdded > 0 || AchievementsAdded > 0;
+        public int PurchasesRemoved { get; internal set; }
+        public bool HasChanges => PurchasesRemoved > 0 || PurchasesAdded > 0 || RetryStartsAdded > 0 || Added > 0 || RestoresAppearance || DanDefinitionsAdded > 0 || DanAttemptsAdded > 0 || AchievementsAdded > 0;
         public bool RestoresAppearance { get; internal set; }
         public PlayerProfileSnapshot Result { get; internal set; }
 
@@ -51,7 +52,7 @@ namespace OpenSekai.App.Library
         {
             RequireIdle();
             long bytes = HistoryLength();
-            ProfileBackupArchive.Write(destination, HistoryPath, ReadAppearance(), ReadDanArchive(), ReadClaims(), Spending);
+            ProfileBackupArchive.Write(destination, HistoryPath, ReadAppearance(), DanWithoutDebugSlots(), ReadClaims(), Spending);
             MarkBackupSaved(_directory, bytes);
         }
 
@@ -68,7 +69,7 @@ namespace OpenSekai.App.Library
             string history = HistoryPath;
             long bytes = HistoryLength();
             var appearance = ReadAppearance();
-            var dan = ReadDanArchive();
+            var dan = DanWithoutDebugSlots();
             var claims = ReadClaims();
             var spending = Spending;
             return RunBackupAsync(() =>
@@ -83,7 +84,8 @@ namespace OpenSekai.App.Library
             RequireIdle();
             long bytes = HistoryLength();
             var before = ReadAchievements();
-            return RunBackupAsync(() => Prepare(zipPath, bytes, before, cancel), cancel);
+            var debug = DebugProfile;
+            return RunBackupAsync(() => Prepare(zipPath, bytes, before, debug, cancel), cancel);
         }
 
         private async Task<T> RunBackupAsync<T>(Func<T> operation, CancellationToken cancel)
@@ -97,10 +99,10 @@ namespace OpenSekai.App.Library
         public ProfileImportPreview PreviewBackup(string zipPath)
         {
             RequireIdle();
-            return Prepare(zipPath, HistoryLength(), ReadAchievements(), default);
+            return Prepare(zipPath, HistoryLength(), ReadAchievements(), DebugProfile, default);
         }
 
-        private ProfileImportPreview Prepare(string zipPath, long bytes, IReadOnlyList<AchievementProgress> before, CancellationToken cancel)
+        private ProfileImportPreview Prepare(string zipPath, long bytes, IReadOnlyList<AchievementProgress> before, ProfileDebugGrants debug, CancellationToken cancel)
         {
             if (SongPackageStorage.ActivePlayerDirectory(_root) != _directory)
                 throw new InvalidOperationException("The active archive changed.");
@@ -131,7 +133,9 @@ namespace OpenSekai.App.Library
                 preview.RetryStartsAdded = claims.RetryCount - priorRetries;
                 File.WriteAllText(Path.Combine(stage, ACHIEVEMENTS_FILE), JsonConvert.SerializeObject(claims));
                 var spending = LoadSpending();
-                preview.PurchasesAdded = spending.Merge(incomingSpending);
+                int localPurchases = spending.Count;
+                var addedPurchases = spending.Merge(incomingSpending);
+                // Keep the receipts until activation so even an interrupted commit can finish resetting equipped items.
                 if (spending.Count > 0)
                     File.WriteAllText(Path.Combine(stage, SPENDING_FILE), JsonConvert.SerializeObject(spending));
                 if (!preview.RestoresAppearance) appearance = ReadAppearance();
@@ -142,8 +146,10 @@ namespace OpenSekai.App.Library
                 var after = claims.Apply(history);
                 var pending = new HashSet<string>(after.Where(goal => goal.State == AchievementState.Claimable).Select(goal => goal.Id));
                 preview.ReachedAchievementIds = AchievementIndex.NewlyReached(before, after).Where(pending.Contains).ToList().AsReadOnly();
-                preview.Result = new PlayerProfileSnapshot(appearance, history.Read(), dan, () => claims.Rewards(history), spending,
-                    CoinBalance(history, claims, spending));
+                var retained = spending.Reconcile(CoinIncome(history, claims), out long balance);
+                preview.PurchasesAdded = addedPurchases.Count(retained.ContainsId);
+                preview.PurchasesRemoved = localPurchases - (retained.Count - preview.PurchasesAdded);
+                preview.Result = new PlayerProfileSnapshot(appearance, history.Read(), dan, () => claims.Rewards(history), retained, balance, debug);
                 cancel.ThrowIfCancellationRequested();
                 preview.Id = id;
                 _previewHistoryLength = bytes;
@@ -177,6 +183,7 @@ namespace OpenSekai.App.Library
             History.TransferPendingTo(_preparedHistory);
             ActivateHistory(previewId, _preparedHistory, _preparedSummaries);
             ForgetPreview();
+            ReadCoins();
             return result;
         }
 

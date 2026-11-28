@@ -125,9 +125,6 @@ namespace OpenSekai.App.UI
 
         internal static string Short(long missing) => "还差 " + ProfileCopy.Number(missing) + " " + UNIT;
 
-        /// <summary>A balance below zero: coins taken back with deleted plays, after they were spent.</summary>
-        internal const string NEGATIVE = "删除的游玩记录收回了已发放的金币";
-
         internal const string HISTORY_EMPTY = "还没有消费记录。\n通关 Ranked 谱面、解锁成就可获得金币";
 
         internal static string Bought(ShopItem item) => "已兑换「" + item.Title + "」";

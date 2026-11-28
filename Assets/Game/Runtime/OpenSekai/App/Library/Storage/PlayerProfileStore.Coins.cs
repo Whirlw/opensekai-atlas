@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
@@ -71,15 +72,35 @@ namespace OpenSekai.App.Library
             return next;
         }
 
-        // Called on the staged copy only. Reject conflicting receipts before the import can be activated.
-        internal int Merge(CoinSpending incoming)
+        internal CoinSpending Reconcile(long income, out long balance)
         {
-            int before = Count;
-            foreach (var row in incoming._transactions.Values)
-                if (!Contains(row.Id, row.Item, row.Amount)) _transactions.Add(row.Id, row);
-            _bought = null;
-            return Count - before;
+            balance = income - Total;
+            if (balance >= 0) return this;
+            var next = new CoinSpending { _transactions = new Dictionary<string, CoinPurchase>(_transactions, StringComparer.Ordinal) };
+            foreach (var row in LatestFirst())
+            {
+                next._transactions.Remove(row.Id);
+                balance += row.Amount;
+                if (balance >= 0) break;
+            }
+            return next;
         }
+
+        // Called on the staged copy only. Reject conflicting receipts before the import can be activated.
+        internal List<string> Merge(CoinSpending incoming)
+        {
+            var added = new List<string>();
+            foreach (var row in incoming._transactions.Values)
+                if (!Contains(row.Id, row.Item, row.Amount))
+                {
+                    _transactions.Add(row.Id, row);
+                    added.Add(row.Id);
+                }
+            _bought = null;
+            return added;
+        }
+
+        internal bool ContainsId(string id) => _transactions.ContainsKey(id);
 
         internal static CoinSpending Decode(string json)
         {
@@ -99,19 +120,96 @@ namespace OpenSekai.App.Library
         private CoinSpending LoadSpending() => File.Exists(SpendingPath)
             ? CoinSpending.Decode(File.ReadAllText(SpendingPath)) : new CoinSpending();
 
-        private static long CoinBalance(RankingHistory history, AchievementClaims claims, CoinSpending spending) =>
-            history.PlayCoins + claims.CoinRewards - spending.Total;
+        internal const int DEBUG_COIN_GRANT = 10000;
+        private string DebugCreditPath => Path.Combine(_root, "debug-coins.txt");
+        private long? _debugCredit;
+        private long DebugCredit => _debugCredit ??= File.Exists(DebugCreditPath)
+            ? long.Parse(File.ReadAllText(DebugCreditPath), NumberStyles.None, CultureInfo.InvariantCulture) : 0L;
 
-        public long ReadCoins() => CoinBalance(History, ReadClaims(), Spending);
-        public IReadOnlyList<CoinPurchase> ReadPurchases() => Spending.LatestFirst();
+        public bool RedeemCoinCode(string code)
+        {
+            if (string.IsNullOrWhiteSpace(code) || ProfileDebugCodes.Digest(code) != ProfileDebugCodes.Coins) return false;
+            GrantDebugCoins();
+            return true;
+        }
+
+        private void GrantDebugCoins()
+        {
+            RequireIdle();
+            ReadCoins();
+            long credit = checked(DebugCredit + DEBUG_COIN_GRANT);
+            AtomicFile.WriteAllText(DebugCreditPath, credit.ToString(CultureInfo.InvariantCulture));
+            _debugCredit = credit;
+            CancelPendingPreview();
+        }
+
+        public long RecalculateCoins()
+        {
+            RequireIdle();
+            var claims = LoadClaims();
+            var spending = LoadSpending();
+            History.Reload();
+            CancelPendingPreview();
+            if (File.Exists(DebugCreditPath)) File.Delete(DebugCreditPath);
+            _debugCredit = 0;
+            _cachedClaims = claims;
+            _spending = spending;
+            return ReadCoins();
+        }
+
+        private long CoinIncome(RankingHistory history, AchievementClaims claims) =>
+            checked(history.PlayCoins + claims.CoinRewards + DebugCredit);
+
+        public long ReadCoins()
+        {
+            var spending = Spending;
+            var next = spending.Reconcile(CoinIncome(History, ReadClaims()), out long balance);
+            if (next != spending)
+            {
+                RequireIdle();
+                var appearance = ReadAppearance();
+                var adjusted = PurchasedAppearance(appearance, next);
+                if (appearance != adjusted)
+                    AtomicFile.WriteAllText(ProfilePath, JsonConvert.SerializeObject(adjusted));
+                ResetUnownedStage(next);
+                AtomicFile.WriteAllText(SpendingPath, JsonConvert.SerializeObject(next));
+                _spending = next;
+                CancelPendingPreview();
+            }
+            return balance;
+        }
+
+        private static ProfileAppearance PurchasedAppearance(ProfileAppearance appearance, CoinSpending spending) =>
+            ShopAvatars.Sells(appearance.AvatarId) && !spending.Bought(ShopAvatars.ItemId(appearance.AvatarId))
+                ? new ProfileAppearance(appearance.Nickname, DEFAULT_AVATAR) : appearance;
+
+        private void ResetUnownedStage(CoinSpending spending)
+        {
+            var settings = _liveSettings?.Load();
+            string id = settings?.LiveBackgroundId;
+            if (Sekai.LiveStages.Find(id) == null || spending.Bought(Sekai.LiveStages.ItemId(id))) return;
+            settings.LiveBackgroundId = null;
+            if (_liveSettings.Save(settings)) return;
+            settings.LiveBackgroundId = id;
+            throw new IOException("无法保存默认背景。");
+        }
+
+        public IReadOnlyList<CoinPurchase> ReadPurchases() => ReadPurchases(out _);
+
+        internal IReadOnlyList<CoinPurchase> ReadPurchases(out long balance, bool recalculate = false)
+        {
+            balance = recalculate ? RecalculateCoins() : ReadCoins();
+            return Spending.LatestFirst();
+        }
 
         /// <summary>Use the same transaction ID on retry. Returns false if the same purchase was already recorded.</summary>
         public bool SpendCoins(string transactionId, string item, int amount)
         {
             RequireIdle();
             var row = new CoinPurchase(transactionId, item, amount, DateTimeOffset.UtcNow);
+            long balance = ReadCoins();
             if (Spending.Contains(row.Id, row.Item, row.Amount)) return false;
-            if (ReadCoins() < amount) throw new InvalidOperationException("金币余额不足。");
+            if (balance < amount) throw new InvalidOperationException("金币余额不足。");
             var next = Spending.With(row);
             AtomicFile.WriteAllText(SpendingPath, JsonConvert.SerializeObject(next));
             _spending = next;

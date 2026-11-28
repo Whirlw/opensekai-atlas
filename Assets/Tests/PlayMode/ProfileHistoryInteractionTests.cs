@@ -15,6 +15,41 @@ namespace OpenSekai.Tests.PlayMode
     public sealed class ProfileHistoryInteractionTests
     {
         [UnityTest]
+        public IEnumerator RefreshButtonsRebuildOnlyTheRewardsOnTheirOwnPage()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "OpenSekai-DebugUI-" + Guid.NewGuid().ToString("N"));
+            var store = new PlayerProfileStore(root);
+            var screen = ProfileScreen.Create(null);
+            try
+            {
+                store.RedeemDebugCode("DEBUG-RANK-" + 3);
+                store.RedeemDebugCode("DEBUG-MEDAL-" + "PRISM-01");
+                store.WearMedal(1, Medal.AchievementKey("PRISM-01"));
+                screen.Store = store;
+                screen.SetPresented(true, false);
+                yield return null;
+                Button Refresh(string panel) => screen.ModalLayer.Find(panel).GetComponentsInChildren<Button>()
+                    .Single(button => button.name == "Refresh");
+                screen.OpenBadges();
+                Assert.That(screen.BadgeGallery.CurrentTier, Is.EqualTo(2));
+                Refresh("RankingBadges").onClick.Invoke();
+                Assert.That(screen.BadgeGallery.CurrentTier, Is.Zero);
+                Assert.That(screen.Snapshot.WornMedals[1], Is.Not.Null);
+                screen.TryHandleBack();
+                screen.OpenMedals(1);
+                Refresh("MedalPicker").onClick.Invoke();
+                Assert.That(screen.IsMedalPickerOpen, Is.True);
+                Assert.That(screen.Medals, Is.Empty);
+                Assert.That(screen.Snapshot.WornMedals[1], Is.Null);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DeletionsConfirmTwiceAndClearingAsksForABackup()
         {
             string root = Path.Combine(Path.GetTempPath(), "OpenSekai-HistoryUI-" + Guid.NewGuid().ToString("N"));

@@ -101,6 +101,17 @@ namespace OpenSekai.App.UI
 
         internal bool IsOpen => Root.gameObject.activeSelf;
 
+        internal void AddRefreshButton(Action refresh)
+        {
+            var close = (RectTransform)CloseButton.transform;
+            float width = close.sizeDelta.x + 16f;
+            var button = ServerWidgets.IconButton(_card, "Refresh", LibraryIcon.Refresh, () => refresh(), size: close.sizeDelta.x);
+            LibraryWidgets.Place((RectTransform)button.transform, close.anchorMin, close.pivot,
+                close.anchoredPosition - new Vector2(width, 0f), close.sizeDelta);
+            Title.rectTransform.offsetMax -= new Vector2(width, 0f);
+            if (Subtitle != null) Subtitle.rectTransform.offsetMax -= new Vector2(width, 0f);
+        }
+
         /// <summary>Fits the card to its content. The callback receives the available body width and height.</summary>
         internal void FitToBody(Func<Vector2, float> measureHeight)
         {

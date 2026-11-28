@@ -243,7 +243,7 @@ namespace OpenSekai.App.UI
 
         internal void OpenSettings()
         {
-            if (_settings == null) _settings = LibrarySettingsPanel.Create(ModalLayer, null);
+            if (_settings == null) _settings = LibrarySettingsPanel.Create(ModalLayer, null, Store, Reload);
             _settings.transform.SetAsLastSibling();
             _settings.Show();
         }
@@ -264,8 +264,7 @@ namespace OpenSekai.App.UI
         /// </summary>
         internal void OpenBadges()
         {
-            Best30Snapshot best = Snapshot?.Best30;
-            _badges.Open(best != null ? best.Total : (long?)null);
+            _badges.Open(Snapshot?.RankingScore);
         }
 
         /// <summary>A medal slot on the player's card: choose which medal to wear in it, or none.</summary>
@@ -278,14 +277,28 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            if (Medals.Count == 0)
-            {
-                UiSound.Play(UiCue.Blocked);
-                ShowToast("通过段位挑战或解锁成就后，就能在这里佩戴奖牌");
-                return;
-            }
-
             _medals.Open(Medals, Snapshot.WornMedals, slot);
+        }
+
+        private void RefreshRewards(int? medalSlot = null)
+        {
+            if (IsBusy) { ShowToast("备份完成后可以刷新"); return; }
+            try
+            {
+                if (medalSlot.HasValue) Store.RefreshMedals();
+                else Store.RefreshRanking();
+                Reload(true);
+                if (Snapshot == null) { ShowToast(LoadError); return; }
+                if (medalSlot.HasValue) _medals.Open(Medals, Snapshot.WornMedals, medalSlot.Value);
+                else OpenBadges();
+                DataChanged?.Invoke(false);
+                ShowToast(medalSlot.HasValue ? "已按存档刷新奖牌" : "已按 Best 30 重算评级");
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("[Profile] Could not refresh rewards: " + exception.Message);
+                ShowToast("刷新失败，请重试");
+            }
         }
 
         private bool WearMedal(int slot, string key)
@@ -525,7 +538,7 @@ namespace OpenSekai.App.UI
 
         private void UpdateGlow()
         {
-            Color32 tier = RankingTiers.Color(Snapshot?.Best30.TierId ?? 0);
+            Color32 tier = RankingTiers.Color(Snapshot?.RankingTier ?? 0);
             _tierGlow.color = new Color(tier.r / 255f, tier.g / 255f, tier.b / 255f, 0.16f);
         }
 
@@ -732,7 +745,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            long before = Snapshot?.Best30.Total ?? 0L;
+            long before = Snapshot?.RankingScore ?? 0L;
             _import.SetWorking(true);
             PlayerProfileSnapshot result;
             try
@@ -764,7 +777,7 @@ namespace OpenSekai.App.UI
             _import.Close();
             Reload();
             UiSound.Play(UiCue.Success);
-            long after = result?.Best30.Total ?? before;
+            long after = result?.RankingScore ?? before;
             string score = after != before
                 ? " · Ranking Score " + ProfileCopy.Number(before) + " → " + ProfileCopy.Number(after)
                 : " · Ranking Score 保持 " + ProfileCopy.Number(after);
@@ -849,8 +862,8 @@ namespace OpenSekai.App.UI
             _busy = new ProfileBusyPanel(ModalLayer);
             _import = new ProfileImportPanel(ModalLayer);
             _deletion = new ProfileDeletePanel(ModalLayer);
-            _medals = new MedalPicker(ModalLayer, WearMedal);
-            _badges = new RankingBadgeGallery(ModalLayer);
+            _medals = new MedalPicker(ModalLayer, WearMedal, slot => RefreshRewards(slot));
+            _badges = new RankingBadgeGallery(ModalLayer, () => RefreshRewards());
             _toast = new UiToast(root, 48f, HomeTheme.Colors.Violet);
             _unlock = new AchievementUnlockPopup(root, 18f);
             _thumbnails = new JacketThumbnails(Path.Combine(Application.temporaryCachePath, THUMBNAIL_DIRECTORY));

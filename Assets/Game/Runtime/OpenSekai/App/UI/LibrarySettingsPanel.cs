@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using OpenSekai.App.Library;
 using CP;
 using Sekai;
 using TMPro;
@@ -46,6 +47,10 @@ namespace OpenSekai.App.UI
         private LiveSettingData _settings;
         private ApplicationLocalSettings _localSettings;
         private Action _onChanged;
+        private PlayerProfileStore _profile;
+        private Action _onRedeemed;
+        private TMP_InputField _debugCode;
+        private UiToast _debugToast;
 
         private LibraryModal _modal;
         private LibraryModal _timingHelp;
@@ -56,12 +61,14 @@ namespace OpenSekai.App.UI
         private GameObject _tracePanel;
         private ScrollRect _mainScroll;
 
-        public static LibrarySettingsPanel Create(Transform parent, Action onChanged)
+        public static LibrarySettingsPanel Create(Transform parent, Action onChanged, PlayerProfileStore profile = null, Action onRedeemed = null)
         {
             RectTransform root = LibraryUi.CreateRect("SettingsPanel", parent);
             LibraryUi.Stretch(root);
             LibrarySettingsPanel panel = root.gameObject.AddComponent<LibrarySettingsPanel>();
             panel._onChanged = onChanged;
+            panel._profile = profile;
+            panel._onRedeemed = onRedeemed;
             panel.Build();
             panel.Hide();
             return panel;
@@ -69,6 +76,8 @@ namespace OpenSekai.App.UI
 
         public void Show()
         {
+            _debugCode.SetTextWithoutNotify(string.Empty);
+            _debugToast.Hide();
             _settings = LiveSettingsStore.Shared.Load();
             _localSettings = ApplicationLocalSettings.LoadFromStorage();
             if (_localSettings.LiveVolume == null)
@@ -118,6 +127,7 @@ namespace OpenSekai.App.UI
 
         private void OnDestroy()
         {
+            _debugToast?.Dispose();
             _timingHelp?.Dispose();
             _modal?.Dispose();
             _rows.Dispose();
@@ -247,7 +257,7 @@ namespace OpenSekai.App.UI
             _rows.AddLink(look, "音符皮肤、打击音与特效", DescribeResourcePacks, OpenResourcePacks);
             top += LibrarySettingRows.SectionHeight(1) + gap;
 
-            _developerSection = _rows.AddSection(content, "开发", 2, rightStart, 0f, top);
+            _developerSection = _rows.AddSection(content, "开发", 3, rightStart, 0f, top);
             _rows.AddSwitch(_developerSection, "测试模式",
                 () => LiveTrace.Enabled,
                 value =>
@@ -256,9 +266,18 @@ namespace OpenSekai.App.UI
                     RefreshTraceLink();
                     SaveSettings();
                 });
+            RectTransform codeRow = _developerSection.AddRow("调试码", out _);
+            _debugCode = LibraryWidgets.TextField("DebugCode", codeRow, 52f, "输入调试码");
+            _debugCode.characterLimit = 40;
+            Vector2 right = new Vector2(1f, 0.5f);
+            LibraryWidgets.Place((RectTransform)_debugCode.transform, right, right, new Vector2(-124f, 0f), new Vector2(236f, 52f));
+            Button redeem = LibraryWidgets.PillButton("Redeem", codeRow, "使用", RedeemDebugCode, 96f, 52f,
+                LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
+            LibraryWidgets.Place((RectTransform)redeem.transform, right, right, new Vector2(-14f, 0f), new Vector2(96f, 52f));
+            _debugToast = new UiToast(root, 48f, LibraryTheme.Colors.DefaultAccent);
             _traceLink = _rows.AddLink(_developerSection, "追踪选项", DescribeTrace, OpenTrace);
             RefreshTraceLink();
-            float rightHeight = top + LibrarySettingRows.SectionHeight(2);
+            float rightHeight = top + LibrarySettingRows.SectionHeight(3);
 
             content.sizeDelta = new Vector2(0f, Mathf.Max(leftHeight, rightHeight) + 8f);
 
@@ -385,7 +404,30 @@ namespace OpenSekai.App.UI
         {
             bool enabled = LiveTrace.Enabled;
             _traceLink.SetActive(enabled);
-            _developerSection.SetVisibleRowCount(enabled ? 2 : 1);
+            _developerSection.SetVisibleRowCount(enabled ? 3 : 2);
+        }
+
+        private void RedeemDebugCode()
+        {
+            try
+            {
+                string feedback = (_profile ?? PlayerProfileStore.Local).RedeemDebugCode(_debugCode.text);
+                if (feedback == null)
+                {
+                    _debugToast.Show("调试码无效");
+                    return;
+                }
+                _debugToast.Show(feedback);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("[Settings] Could not apply debug code: " + exception.Message);
+                _debugToast.Show("调试码使用失败，请重试");
+                return;
+            }
+
+            _debugCode.SetTextWithoutNotify(string.Empty);
+            _onRedeemed?.Invoke();
         }
 
         private void OpenTrace()

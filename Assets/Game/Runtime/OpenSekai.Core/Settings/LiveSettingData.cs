@@ -59,6 +59,9 @@ namespace Sekai
 		public float Brightness { get; set; }
 		public float MovieBrightness { get; set; }
 
+		/// <summary>The stage from <see cref="LiveStages"/> that plays behind the lane; null is the default stage.</summary>
+		public string LiveBackgroundId { get; set; }
+
 		public float LaneTransparent { get; set; }
 
 		public bool UseCutIn { get; set; }

@@ -49,7 +49,6 @@ namespace OpenSekai.App.UI
 
         private readonly ShopCoin _coin;
         private readonly TextMeshProUGUI _balance;
-        private readonly TextMeshProUGUI _negative;
         private readonly Stat[] _stats = new Stat[2];
         private readonly RectTransform _historyContent;
         private readonly ScrollRect _historyScroll;
@@ -82,7 +81,8 @@ namespace OpenSekai.App.UI
             _root = LibraryUi.CreateRect("ShopPage", parent);
             LibraryUi.Stretch(_root);
 
-            ServerWidgets.TopBar(_root, ShopCopy.TITLE, screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle, out _);
+            RectTransform bar = ServerWidgets.TopBar(_root, ShopCopy.TITLE, screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle, out float rightInset);
+            LibraryView.AddBarButton(bar, "Refresh", LibraryIcon.Refresh, screen.RefreshCoins, rightInset);
             subtitle.text = ShopCopy.SUBTITLE;
 
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
@@ -114,9 +114,6 @@ namespace OpenSekai.App.UI
             _balance.overflowMode = TextOverflowModes.Overflow;
             _balance.alignment = TextAlignmentOptions.Left;
             LibraryWidgets.TopStrip(_balance.rectTransform, textLeft, PAD, HERO_TOP + 44f, 92f);
-            _negative = LibraryWidgets.Label("Negative", wallet, ShopCopy.NEGATIVE, 16f, LibraryTheme.Colors.Danger);
-            _negative.textWrappingMode = TextWrappingModes.Normal;
-            LibraryWidgets.TopStrip(_negative.rectTransform, textLeft, PAD, HERO_TOP + 136f, 44f);
 
             float statWidth = (LEFT_WIDTH - PAD * 2f - 16f) * 0.5f;
             for (int i = 0; i < _stats.Length; i++)
@@ -389,7 +386,6 @@ namespace OpenSekai.App.UI
             bool failed = _screen.LoadError != null;
             _target = _screen.Balance;
             _shownCount = long.MinValue;
-            _negative.gameObject.SetActive(!failed && _target < 0);
             int bought = 0;
             var counted = new HashSet<string>(StringComparer.Ordinal);
             foreach (CoinPurchase purchase in _screen.Purchases)

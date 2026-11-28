@@ -1312,7 +1312,7 @@ namespace OpenSekai.App.UI
         private void OpenSettings()
         {
             if (_navigating || _splash.IsPlaying) return;
-            if (_settings == null) _settings = LibrarySettingsPanel.Create(_canvasRoot.transform, null);
+            if (_settings == null) _settings = LibrarySettingsPanel.Create(_canvasRoot.transform, null, ProfileStore, RefreshProfileSummary);
             _settings.Show();
         }
 
@@ -1647,7 +1647,7 @@ namespace OpenSekai.App.UI
                 PlayerProfileSnapshot snapshot = store.Read();
                 int plays = store.ReadHistory(0, 1).TotalCount;
                 _view.SetProfile(new HomeProfileSummary(snapshot.Appearance.Nickname, snapshot.Appearance.AvatarId,
-                    snapshot.Best30.Total, snapshot.Best30.TierId, snapshot.Best30.Entries.Count, plays, MedalLook.Of(snapshot.WornMedals), false));
+                    snapshot.RankingScore, snapshot.RankingTier, snapshot.Best30.Entries.Count, plays, MedalLook.Of(snapshot.WornMedals), false));
                 _view.SetShopStatus("金币 " + ProfileCopy.Number(snapshot.Coins));
                 int courses = store.ReadDanDefinitions().Count;
                 _view.SetDanStatus(courses == 0 ? "开始挑战" : courses + " 个段位  ·  已通过 " + snapshot.EarnedDanIds.Count);
