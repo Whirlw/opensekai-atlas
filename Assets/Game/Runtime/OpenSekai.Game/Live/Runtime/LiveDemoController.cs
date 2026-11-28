@@ -16,6 +16,9 @@ namespace Sekai.Core.Live
 	/// none of the screen-wide changes (resolution, frame rate, sleep, garbage collector) a live makes.
 	/// The views lay themselves out for the screen, so the target has the screen's aspect. The root
 	/// sits far from the page cameras, whose culling masks take every layer.
+	///
+	/// The shop shows a stage the same way with <c>stageOnly</c>: one round that never ends, so a chart
+	/// with no notes leaves the lanes empty under the moving background and no result effect plays.
 	/// </summary>
 	public sealed class LiveDemoController : BaseLiveController
 	{
@@ -46,20 +49,24 @@ namespace Sekai.Core.Live
 		private RenderTexture _target;
 		private Coroutine _results;
 		private bool _roundOver;
+		private bool _stageOnly;
 		private bool _audible;
 		private double _clockRemainderMs;
 
 		/// <summary>
 		/// Builds the views under a new object at <paramref name="position"/> and starts the first
 		/// round. The demo owns <paramref name="boot"/> and its skins from here on, and releases them
-		/// when destroyed; <paramref name="target"/> stays the caller's.
+		/// when destroyed; <paramref name="target"/> stays the caller's. With <paramref name="stageOnly"/> the
+		/// round is never ended: no result effects, no restart.
 		/// </summary>
-		public static LiveDemoController Create(Transform parent, Vector3 position, FreeLiveBootData boot, RenderTexture target)
+		public static LiveDemoController Create(Transform parent, Vector3 position, FreeLiveBootData boot, RenderTexture target,
+			bool stageOnly = false)
 		{
 			var root = new GameObject("LiveDemo");
 			root.transform.SetParent(parent, false);
 			root.transform.position = position;
 			LiveDemoController demo = root.AddComponent<LiveDemoController>();
+			demo._stageOnly = stageOnly;
 			try
 			{
 				demo.Begin(boot, target);
@@ -192,7 +199,7 @@ namespace Sekai.Core.Live
 			float viewChartTime = CurrentViewChartTime;
 			_logic.OnUpdate(CurrentLogicChartTime, currentGameTime, viewChartTime);
 			_logic.OnAutoInput();
-			if (!_roundOver && _logic.IsNotesAllFinished)
+			if (!_stageOnly && !_roundOver && _logic.IsNotesAllFinished)
 			{
 				_roundOver = true;
 				_results = StartCoroutine(PlayResults());

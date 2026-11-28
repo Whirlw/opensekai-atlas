@@ -23,6 +23,9 @@ namespace OpenSekai.App.UI
         internal const string IN_USE = "使用中";
         internal const string STOP_USING = "换回默认";
 
+        /// <summary>On a background's picture while the stage plays there.</summary>
+        internal const string LIVE_PREVIEW = "实时预览";
+
         /// <summary>The tabs, in <see cref="ShopCategory"/> order.</summary>
         internal static readonly string[] CategoryNames = { "全部", "头像", "主题", "动态背景" };
 

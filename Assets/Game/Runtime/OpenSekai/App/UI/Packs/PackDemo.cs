@@ -140,7 +140,10 @@ namespace OpenSekai.App.UI
                 var diagnostics = new List<string>();
                 await material.PrepareAsync(diagnostics, token);
                 token.ThrowIfCancellationRequested();
-                boot = CreateBoot(material);
+                LiveSettingData settings = LiveSettingsStore.Shared.CaptureSnapshot()
+                    .WithBuiltinSets(material.Builtin.Notes - 1, material.Builtin.HitFx - 1, material.Builtin.Audio - 1)
+                    .ToLegacyData();
+                boot = CreateBoot(settings, PackDemoChart.Build(), PackDemoChart.TITLE, material);
                 material = null;
                 EnsureTexture();
                 FreeLiveBootData owned = boot;
@@ -198,22 +201,18 @@ namespace OpenSekai.App.UI
             UnityEngine.Screen.height > 0 ? (float)UnityEngine.Screen.width / UnityEngine.Screen.height : 16f / 9f;
 
         /// <summary>
-        /// A live's boot for the demo chart: autoplay shown as PERFECT with combo, no info page, the
-        /// jacket background, the player's own settings otherwise, and the configuration's built-in
-        /// sets and pack skins.
+        /// A live's boot for a demo of <paramref name="chart"/>: autoplay shown as PERFECT with combo, no info
+        /// page, the jacket background, <paramref name="settings"/> otherwise, and the pack skins of
+        /// <paramref name="material"/> (null: the built-in ones, as the shop's stage demo has them).
         /// </summary>
-        private static FreeLiveBootData CreateBoot(MaterialAudioPreparation material)
+        internal static FreeLiveBootData CreateBoot(LiveSettingData settings, ChartDocument chart, string title, MaterialAudioPreparation material)
         {
-            MaterialBuiltinSelection builtin = material.Builtin;
-            LiveSettingData settings = LiveSettingsStore.Shared.CaptureSnapshot()
-                .WithBuiltinSets(builtin.Notes - 1, builtin.HitFx - 1, builtin.Audio - 1)
-                .ToLegacyData();
             settings.CustomMusicScoreMusicInfoDisplayMode = LiveSettingData.MUSIC_INFO_DISPLAY_MODE_SKIP;
             settings.CustomMusicScoreAutoFakePerfectMode = LiveSettingData.AUTO_FAKE_PERFECT_MODE_FAKE_PERFECT;
             settings.CustomMusicScoreLiveBackgroundMode = LiveSettingData.CUSTOM_MUSIC_SCORE_BACKGROUND_MODE_JACKET;
 
             LiveBundleBuildData config = ResourceCatalog.LiveBundleConfig.Load();
-            MusicScore score = RuntimeChartConverter.Convert(PackDemoChart.Build(), config);
+            MusicScore score = RuntimeChartConverter.Convert(chart, config);
             var difficulty = new MasterMusicDifficulty
             {
                 id = MasterMusicDifficulty.INVALID_ID,
@@ -227,24 +226,24 @@ namespace OpenSekai.App.UI
             {
                 LiveEventData = new LiveEventData(Array.Empty<IngameLotterySkill>(), Array.Empty<IngameComboCutin>(), 0, true),
                 LiveSettingData = settings,
-                MaterialAudio = material.Audio,
-                ComboSkin = material.Combo,
-                JudgmentSkin = material.Judgment,
-                HitFxSkin = material.HitFx,
-                BackgroundSkin = material.Background,
-                ResultFxSkin = material.ResultFx,
-                HudSkin = material.Hud,
-                LaneSkin = material.Lane,
-                NoteSkin = material.Notes,
+                MaterialAudio = material?.Audio,
+                ComboSkin = material?.Combo,
+                JudgmentSkin = material?.Judgment,
+                HitFxSkin = material?.HitFx,
+                BackgroundSkin = material?.Background,
+                ResultFxSkin = material?.ResultFx,
+                HudSkin = material?.Hud,
+                LaneSkin = material?.Lane,
+                NoteSkin = material?.Notes,
                 MVQualityType = settings.QualityType,
                 MusicCategory = MusicCategory.image,
                 IsAuto = true,
                 IsCustomMusicScore = true,
                 IsOfficialMusicScore = false,
                 canSkipDisplayMusicInfo = true,
-                CustomMusicScoreTitle = PackDemoChart.TITLE
+                CustomMusicScoreTitle = title
             };
-            boot.MusicData.Music = new MasterMusic { id = 0, title = PackDemoChart.TITLE, fillerSec = 0f };
+            boot.MusicData.Music = new MasterMusic { id = 0, title = title, fillerSec = 0f };
             boot.MusicData.Difficulty = difficulty;
             boot.MusicData.Score = new MasterPlayLevelScore { liveType = LiveType.solo.ToString(), playLevel = PackDemoChart.LEVEL };
             boot.MusicData.IsTestPlay = false;
@@ -285,6 +284,22 @@ namespace OpenSekai.App.UI
         private const double BPM = 150d;
         private const int BEAT = 480;
         private const int BAR = BEAT * 4;
+
+        /// <summary>A chart with no notes: the lanes stay empty, as the shop's stage demo wants them.</summary>
+        internal static ChartDocument Empty() => Document(new List<ChartNote>(), BAR);
+
+        private static ChartDocument Document(List<ChartNote> notes, long ticks) => new ChartDocument
+        {
+            NoteList = notes,
+            MusicScoreTicksMax = ticks,
+            MusicScoreEventDataList = new List<ChartEvent>
+            {
+                new ChartEvent { id = 1, eventType = ChartEventType.BPM, ticks = 0, changeValue = BPM },
+                new ChartEvent { id = 2, eventType = ChartEventType.HighSpeed, ticks = 0, changeValue = 1d },
+                new ChartEvent { id = 3, eventType = ChartEventType.SeVolume, ticks = 0, changeValue = 1d },
+                new ChartEvent { id = 4, eventType = ChartEventType.TimeSignature, ticks = 0, changeValue = "4/4" },
+            }
+        };
 
         internal static ChartDocument Build()
         {
@@ -340,19 +355,7 @@ namespace OpenSekai.App.UI
             Tap(BAR * 8, 1, 4, true);
             Tap(BAR * 8, 7, 10, true);
 
-            var document = new ChartDocument
-            {
-                NoteList = notes,
-                MusicScoreTicksMax = BAR * 9,
-                MusicScoreEventDataList = new List<ChartEvent>
-                {
-                    new ChartEvent { id = 1, eventType = ChartEventType.BPM, ticks = 0, changeValue = BPM },
-                    new ChartEvent { id = 2, eventType = ChartEventType.HighSpeed, ticks = 0, changeValue = 1d },
-                    new ChartEvent { id = 3, eventType = ChartEventType.SeVolume, ticks = 0, changeValue = 1d },
-                    new ChartEvent { id = 4, eventType = ChartEventType.TimeSignature, ticks = 0, changeValue = "4/4" },
-                }
-            };
-            return document;
+            return Document(notes, BAR * 9);
 
             ChartNote Add(long ticks, int left, int right, NoteCategory category, ChartNote.NoteBaseType kind, bool critical,
                 NoteDirection direction = NoteDirection.Default, ChartNote previous = null, bool skip = false)

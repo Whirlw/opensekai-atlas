@@ -158,6 +158,18 @@ namespace OpenSekai.EditorTools.Screenshots
                     screen.PurchasePanel.Close();
                 }
 
+                // Every stage the game sells playing on its card, owned or not.
+                screen.Catalog = null;
+                screen.Reload();
+                foreach (Sekai.LiveStage live in Sekai.LiveStages.All)
+                {
+                    screen.OpenItem(screen.Catalog.Find(Sekai.LiveStages.ItemId(live.Id)));
+                    yield return WaitUntil(() => screen.PurchasePanel.StageDemo.IsRunning, "the stage " + live.Id + " on its card");
+                    yield return new WaitForSecondsRealtime(1.5f);
+                    yield return Capture(shot, stem + "-card-live-" + live.Id, "the exchange card with " + live.Id + " playing", null);
+                    screen.PurchasePanel.Close();
+                }
+
                 screen.Catalog = catalog;
                 screen.SetFilter(ShopCategory.All);
                 screen.Reload();

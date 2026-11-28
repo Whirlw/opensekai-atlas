@@ -88,6 +88,7 @@
 | 四个背景的画法 | `Assets/Game/Resources/live/background/LiveStage.shader` |
 | 打歌里的接入 | `Background2DView.TrySetupStage` |
 | 选用的背景、「背景动态」开关 | `LiveSettingData.LiveBackgroundId`、`LiveBackgroundMotion` |
+| 兑换卡里的实时预览：打歌画面照常搭起来，谱面没有音符、不播结算，只有背景在动；未拥有的也能看 | `ShopStageDemo`、`LiveDemoController` 的 `stageOnly`、`ShopPurchasePanel` |
 | 商店：上架、名称与配色、兑换卡的「使用 / 换回默认」、商品格的「使用中」、商品画面 | `ShopCatalog`、`ShopCopy.Background`、`ShopScreen.ToggleUse`、`ShopPurchasePanel`、`ShopTile`、`ShopPreview.DrawStageMark` |
 
 - 四个背景共用一张着色器，按 `_StageMode` 分支。它画在封面场景里原来显示 `default.png` 的那张精灵上，所以坐标系就是 `default.png` 的（2048 × 2048，消失点在 (1024, 516)），和轨道、封面卡的对齐关系不用再量一遍，封面卡照常叠在上面。
@@ -107,6 +108,7 @@
 | 降低对比度（默认背景、深空的行星、隧道、回廊） | 完成，实机截图过 |
 | 改价：深空、隧道、回廊 3000，极光平原 10000；商店页改名「动态背景」 | 完成 |
 | 商店上架、兑换、「使用 / 换回默认」、「使用中」 | 完成，商店截图过 |
+| 兑换卡里的实时预览 | 完成，四个背景都用 `-ShopPage` 截图过（`shop-card-live-<id>`） |
 | 「背景动态」开关（设置 → 画面） | 已接线，没有实机验证 |
 | 风格指南商店一节、`ArtSource/README.md` | 已更新 |
 | 默认背景的光色跟封面走 | 待做 |

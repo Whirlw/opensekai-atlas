@@ -8,13 +8,19 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// 兑换: one item large, what it is, and the coins: its price, the balance and what is left after
     /// it. 兑换 spends them; when the balance falls short or the item is already owned, the button
-    /// says so instead and cannot be pressed.
+    /// says so instead and cannot be pressed. A background's card is wider: its picture has the screen's
+    /// shape, and once the card is up the stage plays there as a live shows it, with no notes
+    /// (<see cref="ShopStageDemo"/>). Until it runs, and where it cannot, the drawn picture stays.
     /// </summary>
     internal sealed class ShopPurchasePanel : IDisposable
     {
         private const float WIDTH = 980f;
         private const float HEIGHT = 620f;
         private const float PICTURE = 360f;
+
+        /// <summary>How narrow and how wide a background's picture gets, whatever the screen's shape.</summary>
+        private const float STAGE_MIN_WIDTH = 480f;
+        private const float STAGE_MAX_WIDTH = 800f;
         private const float COLUMN_GAP = 40f;
         private const float LINE_HEIGHT = 60f;
         private const float BUTTON_WIDTH = 260f;
@@ -23,7 +29,12 @@ namespace OpenSekai.App.UI
         private readonly ShopScreen _screen;
         private readonly RectTransform _root;
         private readonly LibraryModal _modal;
+        private readonly RectTransform _picture;
         private readonly ShopPreview _preview;
+        private readonly ShopStageDemo _demo;
+        private readonly RectTransform _live;
+        private readonly RawImage _liveImage;
+        private readonly AspectRatioFitter _liveFitter;
         private readonly TextMeshProUGUI _description;
         private readonly Line _price;
         private readonly Line _balance;
@@ -34,6 +45,7 @@ namespace OpenSekai.App.UI
         private readonly Button _exchange;
         private readonly Button _cancel;
         private ShopItem _item;
+        private float _pictureWidth = PICTURE;
 
         internal ShopPurchasePanel(RectTransform layer, ShopScreen screen)
         {
@@ -44,15 +56,34 @@ namespace OpenSekai.App.UI
             RectTransform body = _modal.Body;
             Vector2 topLeft = new Vector2(0f, 1f);
 
-            RectTransform picture = LibraryUi.CreateRect("Picture", body);
-            LibraryWidgets.Place(picture, topLeft, topLeft, Vector2.zero, new Vector2(PICTURE, PICTURE));
-            _preview = new ShopPreview(picture, "Preview", PICTURE, LibraryTheme.Radius.PANEL);
-            Image frame = LibraryWidgets.Shape("Outline", picture, LibraryShapes.Ring(LibraryTheme.Radius.PANEL, 1f), LibraryTheme.Colors.Hairline);
+            _picture = LibraryUi.CreateRect("Picture", body);
+            _preview = new ShopPreview(_picture, "Preview", PICTURE, LibraryTheme.Radius.PANEL);
+
+            // A background playing, over its drawn picture: the live keeps the screen's shape inside the frame.
+            Image live = LibraryWidgets.Panel("Live", _picture, LibraryTheme.Radius.PANEL, new Color32(8, 10, 16, 255));
+            _live = live.rectTransform;
+            LibraryUi.Stretch(_live);
+            live.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            _liveImage = new GameObject("Screen", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            _liveImage.transform.SetParent(_live, false);
+            LibraryUi.Stretch(_liveImage.rectTransform);
+            _liveImage.raycastTarget = false;
+            _liveFitter = _liveImage.gameObject.AddComponent<AspectRatioFitter>();
+            _liveFitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            _liveFitter.aspectRatio = ShopStageDemo.Aspect;
+            RectTransform chip = ServerWidgets.Chip(_live, ShopCopy.LIVE_PREVIEW, LibraryIcon.Play, new Color32(0, 0, 0, 150),
+                LibraryTheme.Colors.TextPrimary, out float chipWidth, 36f);
+            // Bottom left: the live's own score and life sit along the top.
+            LibraryWidgets.Place(chip, Vector2.zero, Vector2.zero, new Vector2(14f, 14f), new Vector2(chipWidth, 36f));
+            _live.gameObject.SetActive(false);
+            _demo = new ShopStageDemo(screen.transform);
+            _demo.Changed += RefreshLive;
+
+            Image frame = LibraryWidgets.Shape("Outline", _picture, LibraryShapes.Ring(LibraryTheme.Radius.PANEL, 1f), LibraryTheme.Colors.Hairline);
             LibraryUi.Stretch(frame.rectTransform);
 
-            float left = PICTURE + COLUMN_GAP;
             _description = PackWidgets.Paragraph(body, "Description", string.Empty, 20f, LibraryTheme.Colors.TextSecondary);
-            LibraryWidgets.TopStrip(_description.rectTransform, left, 0f, 0f, PICTURE - LINE_HEIGHT * 3f - 20f);
+            Arrange(PICTURE);
 
             _ledger = LibraryWidgets.Panel("Ledger", body, LibraryTheme.Radius.ROW, LibraryTheme.Colors.Control).rectTransform;
             PlaceLedger(3);
@@ -84,10 +115,14 @@ namespace OpenSekai.App.UI
 
         internal Button ExchangeButton => _exchange;
 
+        /// <summary>The background playing on the card, when it shows one.</summary>
+        internal ShopStageDemo StageDemo => _demo;
+
         internal void Open(ShopItem item)
         {
             Bind(item);
             _modal.Open();
+            _demo.Show(item.StageId);
         }
 
         /// <summary>Redraws the card for <paramref name="item"/> as the wallet stands now.</summary>
@@ -100,7 +135,9 @@ namespace OpenSekai.App.UI
             bool affordable = after >= 0;
             _modal.Title.text = item.Title;
             _modal.Subtitle.text = ShopCopy.Name(item.Category) + "  ·  " + ShopCopy.Usage(item.Category);
+            Arrange(item.StageId != null ? StageWidth() : PICTURE);
             _preview.Bind(item);
+            RefreshLive();
             _description.text = string.IsNullOrEmpty(item.Description) ? ShopCopy.Pitch(item.Category) : item.Description;
 
             string price = ShopCopy.Price(item.Price);
@@ -145,13 +182,47 @@ namespace OpenSekai.App.UI
             _cancel.GetComponentInChildren<TextMeshProUGUI>().text = owned ? "关闭" : "取消";
         }
 
-        internal void Close() => _modal.Close();
+        internal void Close()
+        {
+            _demo.Stop();
+            RefreshLive();
+            _modal.Close();
+        }
 
-        public void Dispose() => _modal.Dispose();
+        public void Dispose()
+        {
+            _demo.Changed -= RefreshLive;
+            _demo.Dispose();
+            _modal.Dispose();
+        }
+
+        /// <summary>A background's picture is as wide as the live at the picture's height, within limits.</summary>
+        private static float StageWidth() =>
+            Mathf.Round(Mathf.Clamp(PICTURE * ShopStageDemo.Aspect, STAGE_MIN_WIDTH, STAGE_MAX_WIDTH));
+
+        /// <summary>Sets the picture's width; the card grows by as much, so the column beside it keeps its own.</summary>
+        private void Arrange(float pictureWidth)
+        {
+            _pictureWidth = pictureWidth;
+            Vector2 topLeft = new Vector2(0f, 1f);
+            _modal.Resize(new Vector2(WIDTH - PICTURE + pictureWidth, HEIGHT));
+            LibraryWidgets.Place(_picture, topLeft, topLeft, Vector2.zero, new Vector2(pictureWidth, PICTURE));
+            LibraryWidgets.TopStrip(_description.rectTransform, pictureWidth + COLUMN_GAP, 0f, 0f, PICTURE - LINE_HEIGHT * 3f - 20f);
+        }
+
+        /// <summary>Shows the stage over the drawn picture while it plays the card's own item.</summary>
+        private void RefreshLive()
+        {
+            if (_live == null) return;
+            bool playing = _demo.IsRunning && _item?.StageId != null && string.Equals(_item.StageId, _demo.StageId, StringComparison.Ordinal);
+            _liveImage.texture = _demo.Texture;
+            _liveFitter.aspectRatio = ShopStageDemo.Aspect;
+            if (_live.gameObject.activeSelf != playing) _live.gameObject.SetActive(playing);
+        }
 
         /// <summary>The ledger ends level with the picture, so the description has the space above it.</summary>
         private void PlaceLedger(int lines) =>
-            LibraryWidgets.TopStrip(_ledger, PICTURE + COLUMN_GAP, 0f, PICTURE - LINE_HEIGHT * lines, LINE_HEIGHT * lines);
+            LibraryWidgets.TopStrip(_ledger, _pictureWidth + COLUMN_GAP, 0f, PICTURE - LINE_HEIGHT * lines, LINE_HEIGHT * lines);
 
         /// <summary>Beside the buttons: when an owned item was bought, or how many coins are missing.</summary>
         private void BindNote(bool owned, bool affordable, long after)

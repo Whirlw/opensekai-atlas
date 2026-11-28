@@ -119,6 +119,13 @@ namespace OpenSekai.App.UI
             _fit.Fit();
         }
 
+        /// <summary>Changes the card's size, as the constructor's <c>size</c> set it.</summary>
+        internal void Resize(Vector2 size)
+        {
+            _fit.Preferred = size;
+            _fit.Fit();
+        }
+
         /// <param name="sound">Played as the card springs in.</param>
         internal void Open(UiCue sound = UiCue.Open)
         {
