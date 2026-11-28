@@ -789,9 +789,8 @@ namespace OpenSekai.EditorTools.Screenshots
         private static readonly HashSet<ParticleSystem> _seededParticles = new HashSet<ParticleSystem>();
 
         /// <summary>
-        /// Particle systems pick a new random seed every play, so the same tap effect looks different
-        /// in two runs. Give each one a seed made from its place in the hierarchy (pools are built in
-        /// the same order every time). A system that is already playing is restarted to take the seed.
+        /// Give ambient or play-on-awake systems a reproducible initial seed. Hit effect
+        /// controllers assign their next burst seed when played, including on pool reuse.
         /// </summary>
         private static void SeedParticles()
         {
@@ -836,6 +835,9 @@ namespace OpenSekai.EditorTools.Screenshots
         {
             Time.captureDeltaTime = step;
             LiveMotion.CaptureScheduler = _motionClock.Scheduler;
+            // Replay the same sequence of bursts for each new live. Successive hits
+            // still get different particles, including when a pooled emitter is reused.
+            LiveMotion.CaptureParticleRandom = new System.Random(0x53454B41);
         }
 
         internal static void StopMotionClock()
@@ -843,6 +845,7 @@ namespace OpenSekai.EditorTools.Screenshots
             if (LiveMotion.CaptureScheduler == _motionClock.Scheduler)
             {
                 LiveMotion.CaptureScheduler = null;
+                LiveMotion.CaptureParticleRandom = null;
                 _motionClock.Reset();
                 _seededParticles.Clear();
                 Time.captureDeltaTime = 0f;

@@ -8,6 +8,7 @@ namespace Sekai.Live
 #if UNITY_EDITOR
 		// Installed by the screenshot driver before it loads a live scene.
 		internal static IMotionScheduler CaptureScheduler { get; set; }
+		internal static Random CaptureParticleRandom { get; set; }
 #endif
 
 		internal static IMotionScheduler Scheduler(bool unscaled = false)

@@ -11,6 +11,9 @@ namespace Sekai
 
 		private ParticleSystem[] _particleSystems;
 		private (ParticleSystem particles, uint seed)[] _fixedSeedLayers;
+#if UNITY_EDITOR
+		private (ParticleSystem particles, uint salt)[] _captureAutoLayers;
+#endif
 		private static readonly System.Random _burstRandom = new System.Random();
 
 		private ParticleSystemRenderer[] _renderers;
@@ -34,11 +37,17 @@ namespace Sekai
 				if (controller.Sequence == null && skin?.HasTemplateTexture(prefab.name) != true)
 					controller.AlignBuiltInHoldBeams();
 			}
-			if (varyBurst && controller.Sequence == null)
+			if (controller.Sequence == null)
 			{
 				var layers = controller._particleSystems ?? controller.GetComponentsInChildren<ParticleSystem>(true);
-				controller._fixedSeedLayers = layers.Where(p => !p.useAutoRandomSeed)
-					.Select(p => (p, p.randomSeed)).ToArray();
+				if (varyBurst)
+					controller._fixedSeedLayers = layers.Where(p => !p.useAutoRandomSeed)
+						.Select(p => (p, p.randomSeed)).ToArray();
+#if UNITY_EDITOR
+				if (LiveMotion.CaptureParticleRandom != null)
+					controller._captureAutoLayers = layers.Select((p, i) => (particles: p, salt: unchecked((uint)(i + 1) * 2654435761u)))
+						.Where(layer => layer.particles.useAutoRandomSeed).ToArray();
+#endif
 			}
 			return controller;
 		}
@@ -179,16 +188,23 @@ namespace Sekai
 				}
 			}
 
-			if (_fixedSeedLayers is { Length: > 0 })
-			{
-				// A star and its trail share a seed in the prefab. Vary them together on each hit.
-				uint variation = (uint)_burstRandom.Next(1, int.MaxValue);
 #if UNITY_EDITOR
-				if (Live.LiveMotion.CaptureScheduler != null) variation = 0;
-#endif
-				foreach (var layer in _fixedSeedLayers)
-					layer.particles.randomSeed = layer.seed ^ variation;
+			var capture = LiveMotion.CaptureParticleRandom;
+			if (capture != null && (_fixedSeedLayers is { Length: > 0 } || _captureAutoLayers is { Length: > 0 }))
+			{
+				uint variation = (uint)capture.Next(1, int.MaxValue);
+				if (_captureAutoLayers != null)
+					foreach (var layer in _captureAutoLayers)
+					{
+						layer.particles.useAutoRandomSeed = false;
+						layer.particles.randomSeed = layer.salt ^ variation;
+					}
+				VaryFixedLayers(variation);
 			}
+			else
+#endif
+			if (_fixedSeedLayers is { Length: > 0 })
+				VaryFixedLayers((uint)_burstRandom.Next(1, int.MaxValue));
 
 			if (_particleSystems != null)
 			{
@@ -204,6 +220,14 @@ namespace Sekai
 			}
 
 			_isPlayInternal = true;
+		}
+
+		private void VaryFixedLayers(uint variation)
+		{
+			if (_fixedSeedLayers == null) return;
+			// A star and its trail share the authored seed and the variation for this burst.
+			foreach (var layer in _fixedSeedLayers)
+				layer.particles.randomSeed = layer.seed ^ variation;
 		}
 
 		internal void SetStyle(int style)
