@@ -71,6 +71,11 @@ namespace OpenSekai.Tests.EditMode.Sonolus
                 Assert.That(installer.StateOf(client.Address, details.Level), Is.EqualTo(SonolusInstallState.Installed));
                 Assert.That(installer.FindInstalled(client.Address, name), Is.EqualTo(package.RootDirectory));
                 Assert.That(packages.LoadItems().Count, Is.EqualTo(1));
+                if (client.Address.BaseUrl == NEXT_SEKAI_SERVER)
+                {
+                    var item = packages.LoadItems().Single();
+                    Assert.That(ChartRankLookup.CachedLabel(item), Is.EqualTo(ChartRankLookup.RANKED));
+                }
             }
             finally
             {

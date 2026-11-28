@@ -91,13 +91,61 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         public async UniTask<SonolusLevelDetails> GetLevelAsync(string name, CancellationToken cancellationToken)
         {
+            var details = await ReadLevelDetailsAsync(name, cancellationToken);
+            try { await CheckNextSekaiPublicationAsync(details.Level, cancellationToken); }
+            catch (SonolusException e)
+            {
+                // The chart remains playable if only the publication lookup failed.
+                Debug.LogWarning("[Ranked] " + e.Message);
+            }
+            return details;
+        }
+
+        internal async UniTask<SonolusLevelDetails> ReadLevelDetailsAsync(string name, CancellationToken cancellationToken)
+        {
             SonolusLevelDetails details = SonolusLevelDetails.From(await GetJsonAsync("/levels/" + Escape(name), null, cancellationToken));
-            if (details == null)
+            if (details == null || details.Level.Name != name)
             {
                 throw SonolusException.InvalidResponse("服务器返回的谱面详情无效。");
             }
 
             return details;
+        }
+
+        internal async UniTask CheckNextSekaiPublicationAsync(SonolusLevel level, CancellationToken token)
+        {
+            string id = Address.NextSekaiLevelId(level.Name);
+            if (id == null) return;
+            foreach (var tag in level.Tags)
+            {
+                if (tag.Title is "#REVIEWING" or "#DRAFT")
+                {
+                    level.NextSekaiPublished = false;
+                    return;
+                }
+            }
+
+            // Next SEKAI's published section uses quick search. A numeric keyword finds the
+            // level by ID, but other keyword matches may also be returned.
+            var query = new KeyValuePair<string, string>[] { new("type", "quick"), new("keywords", id) };
+            var cursors = new HashSet<string>();
+            string cursor = null;
+            for (int page = 0; ; page++)
+            {
+                var result = await ListLevelsAsync(query, page, cursor, token);
+                foreach (var item in result.Items)
+                {
+                    if (item.Name != level.Name) continue;
+                    level.NextSekaiPublished = item.Rating == level.Rating && !string.IsNullOrEmpty(level.Data?.Hash)
+                        && string.Equals(item.Data?.Hash, level.Data.Hash, StringComparison.OrdinalIgnoreCase);
+                    return;
+                }
+                if (!result.HasMoreAfter(page)) break;
+                cursor = result.Cursor;
+                if (result.UsesCursor && !cursors.Add(cursor))
+                    throw SonolusException.InvalidResponse("已审核谱面列表返回了重复的分页游标。");
+            }
+            level.NextSekaiPublished = false;
         }
 
         /// <summary>The comments a level's community page leads with.</summary>

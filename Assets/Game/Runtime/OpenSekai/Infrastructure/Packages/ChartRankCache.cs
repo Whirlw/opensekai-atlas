@@ -76,6 +76,7 @@ namespace OpenSekai.Infrastructure.Packages
 
         internal static string SonolusKey(SonolusServerAddress server, string name)
         {
+            if (server?.NextSekaiLevelId(name) != null) return name;
             if (!IsSbuga(server)) return UntitledKey(server, name);
             if (string.IsNullOrWhiteSpace(name)) return null;
             using var sha = SHA256.Create();
@@ -84,17 +85,22 @@ namespace OpenSekai.Infrastructure.Packages
         }
 
         internal static bool IsRankedLevel(SonolusServerAddress server, SonolusLevel level) =>
-            level != null && (IsSbuga(server) || (UntitledKey(server, level.Name) != null && IsStaffPick(level)));
+            level != null && (IsSbuga(server) || (UntitledKey(server, level.Name) != null && IsStaffPick(level))
+                || (server?.NextSekaiLevelId(level.Name) != null && level.NextSekaiPublished == true));
 
         internal static bool IsStaffPick(SonolusLevel level) => level?.Tags?.Any(tag =>
             tag.Icon == "trophy" && (string.IsNullOrEmpty(tag.Title)
                 || string.Equals(tag.Title, "Staff Pick", StringComparison.OrdinalIgnoreCase))) == true;
 
-        internal static Verdict FromLevel(SonolusServerAddress server, SonolusLevel level, string scoreKey) => new()
+        internal static Verdict FromLevel(SonolusServerAddress server, SonolusLevel level, string scoreKey)
         {
-            Ranked = IsRankedLevel(server, level), Level = (int)Math.Round(level.Rating), DataHash = level.Data?.Hash,
-            ScoreKey = scoreKey
-        };
+            if (server?.NextSekaiLevelId(level.Name) != null && !level.NextSekaiPublished.HasValue) return null;
+            return new Verdict
+            {
+                Ranked = IsRankedLevel(server, level), Level = (int)Math.Round(level.Rating), DataHash = level.Data?.Hash,
+                ScoreKey = scoreKey
+            };
+        }
 
         internal static Verdict FromWeb(string zone, int level, string hash)
         {

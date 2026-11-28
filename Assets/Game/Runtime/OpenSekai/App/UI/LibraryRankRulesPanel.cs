@@ -21,6 +21,7 @@ namespace OpenSekai.App.UI
             "· sonolus.sbuga.com 上的全部谱面\n" +
             "· opensekai.com 标为「上架」的谱面\n" +
             "· UntitledCharts 带 Staff Pick 标签的谱面\n" +
+            "· Next SEKAI 官方服务器已审核并发布的谱面\n" +
             "从文件导入、本地制作或来自其他服务器的谱面都是 Unranked。\n" +
             SECTION_GAP + HEADING + "本地曲包还要与发布版本一致" + HEADING_END +
             "· 谱面文件与发布方的版本完全相同，改动过的谱面会变成 Unranked\n" +

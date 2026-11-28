@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using System.IO.Compression;
 using Cysharp.Threading.Tasks;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using OpenSekai.App.UI;
 using OpenSekai.Infrastructure.Packages;
@@ -194,6 +195,67 @@ namespace OpenSekai.Tests.EditMode.Packages
             if (expected) Assert.That(key, Does.Match("^sbuga-[0-9a-f]{64}$"));
             else Assert.That(key, Is.Null);
         }
+
+        [TestCase("https://coconut.sonolus.com/next-sekai/", "coconut-next-sekai-28703", true)]
+        [TestCase("https://coconut.sonolus.com:443/next-sekai", "coconut-next-sekai-28703", true)]
+        [TestCase("https://coconut.sonolus.com/official", "coconut-next-sekai-28703", false)]
+        [TestCase("https://coconut.sonolus.com:444/next-sekai", "coconut-next-sekai-28703", false)]
+        [TestCase("https://other.test/next-sekai", "coconut-next-sekai-28703", false)]
+        [TestCase("https://coconut.sonolus.com/next-sekai", "coconut-next-sekai-123/other", false)]
+        public void NextSekaiRankKeyRequiresTheOfficialLevel(string url, string name, bool eligible)
+        {
+            Assert.That(ChartRankCache.SonolusKey(SonolusServerAddress.Parse(url), name), Is.EqualTo(eligible ? name : null));
+        }
+
+        [UnityTest]
+        public IEnumerator NextSekaiConfirmsMembershipAndVersionBeforeRanking() => UniTask.ToCoroutine(async () =>
+        {
+            var client = new SonolusClient(SonolusServerAddress.Parse("https://coconut.sonolus.com/next-sekai"));
+            const string name = "coconut-next-sekai-28703";
+            JObject Item(string levelName, string hash, int rating) => JObject.FromObject(new
+            {
+                name = levelName, rating, data = new { hash, url = "/chart" }
+            });
+            var detail = Item(name, "original", 25);
+            var listed = Item(name, "original", 25);
+            string file = Path.Combine(_root, "list.json");
+            var previous = SonolusClient.CaptureResponder;
+            try
+            {
+                SonolusClient.CaptureResponder = url =>
+                {
+                    Assert.That(url, Does.Contain("/levels/list?").And.Contain("type=quick").And.Contain("keywords=28703"));
+                    bool next = url.Contains("cursor=next");
+                    var page = new JObject { ["pageCount"] = -1, ["items"] = new JArray(next ? listed : Item("another-level", "original", 25)) };
+                    if (!next) page["cursor"] = "next";
+                    File.WriteAllText(file, page.ToString());
+                    return new Uri(file).AbsoluteUri;
+                };
+                var level = SonolusLevel.From(detail);
+                Assert.That(ChartRankCache.FromLevel(client.Address, level, "score"), Is.Null);
+                foreach (var (listedName, hash, rating, expected) in new[]
+                {
+                    (name, "original", 25, true), (name, "updated", 25, false),
+                    (name, "original", 26, false), ("different-level", "original", 25, false)
+                })
+                {
+                    listed = Item(listedName, hash, rating);
+                    await client.CheckNextSekaiPublicationAsync(level, default);
+                    var verdict = ChartRankCache.FromLevel(client.Address, level, "score");
+                    Assert.That(verdict.Matches("score", 25), Is.EqualTo(expected));
+                    Assert.That(verdict.Matches("edited", 25), Is.False);
+                }
+                foreach (string status in new[] { "#REVIEWING", "#DRAFT" })
+                {
+                    detail["tags"] = new JArray(new JObject { ["title"] = status });
+                    level = SonolusLevel.From(detail);
+                    listed = Item(name, "original", 25);
+                    await client.CheckNextSekaiPublicationAsync(level, default);
+                    Assert.That(ChartRankCache.FromLevel(client.Address, level, "score").Ranked, Is.False);
+                }
+            }
+            finally { SonolusClient.CaptureResponder = previous; }
+        });
 
         [TestCase("Staff Pick", "trophy", true)]
         [TestCase("", "trophy", true)]

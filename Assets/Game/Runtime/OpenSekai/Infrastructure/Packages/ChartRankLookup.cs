@@ -128,9 +128,10 @@ namespace OpenSekai.Infrastructure.Packages
 
                 if (!SonolusServerAddress.TryParse(source.SonolusLevelUrl, out var address, out var name, out _))
                     throw new InvalidDataException("无法识别 Sonolus 关卡地址");
-                var details = await new SonolusClient(address).GetLevelAsync(name, CancellationToken.None);
-                if (details.Level.Name != name) throw new InvalidDataException("服务器返回了其他谱面");
+                var client = new SonolusClient(address);
+                var details = await client.ReadLevelDetailsAsync(name, CancellationToken.None);
                 readingDetails = false;
+                await client.CheckNextSekaiPublicationAsync(details.Level, CancellationToken.None);
                 string verified = await VerifyLocalAsync(package, details.Level);
                 if (verified == null && known?.DataHash != null && known.DataHash == details.Level.Data?.Hash)
                     verified = known.ScoreKey;

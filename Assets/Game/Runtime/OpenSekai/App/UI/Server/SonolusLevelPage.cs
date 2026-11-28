@@ -312,7 +312,7 @@ namespace OpenSekai.App.UI
         {
             Clear(_tags);
             float x = 0f;
-            if (ChartRankCache.IsSbuga(_session.Address))
+            if (ChartRankCache.IsSbuga(_session.Address) || _level.NextSekaiPublished == true)
             {
                 var chip = ServerWidgets.Chip(_tags, "Ranked", LibraryIcon.Trophy, LibraryTheme.Colors.Control,
                     LibraryTheme.Colors.TextSecondary, out float width);

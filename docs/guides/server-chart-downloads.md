@@ -19,7 +19,7 @@
 
 ## Ranked 与 Ranking Score
 
-sonolus.sbuga.com 的全部谱面、opensekai.com 标为「上架」的谱面和 UntitledCharts 的 Staff Pick 均可获得 Ranked。Sbuga 的下载与临时游玩直接按来源确认资格。旧下载优先使用本地安装记录核对谱面内容和发布等级。Android 浏览器读取当前详情页已经显示的分区和等级，并把它们按谱面 ID 交给对应的下载任务。UntitledCharts 使用单谱详情中的 Staff Pick 标签，直接游玩和下载使用同一规则。
+sonolus.sbuga.com 的全部谱面、opensekai.com 标为「上架」的谱面、UntitledCharts 的 Staff Pick 和 Next SEKAI 官方服已审核发布的谱面均可获得 Ranked。Sbuga 的下载与临时游玩直接按来源确认资格。旧下载优先使用本地安装记录核对谱面内容和发布等级。Android 浏览器读取当前详情页已经显示的分区和等级，并把它们按谱面 ID 交给对应的下载任务。UntitledCharts 使用单谱详情中的 Staff Pick 标签。Next SEKAI 按谱面 ID 核对已发布栏目中的文件哈希与等级，审核中和草稿为 Unranked。直接游玩与下载使用同一规则，先前下载的谱面可在曲库中点「检查」。
 
 曲库的 RANKED 标签和「谱面详情」来源链接下方的横幅显示该曲包的状态。有来源链接且状态未知的谱面显示「检查」。下载时若无法解析 Ranked 元数据，曲包导入后记为 Unranked。手动核验遇到无法解析的响应时也记为 Unranked，按钮变为「详情」。
 
