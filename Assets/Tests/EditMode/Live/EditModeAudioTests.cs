@@ -11,6 +11,71 @@ namespace OpenSekai.Tests.EditMode.Live
     public sealed class EditModeAudioTests
     {
         [Test]
+        public void ThreeThousandHitsPerSecondRetainTheirOnsetsAndStereoPeakLimit()
+        {
+            const int rate = 48000;
+            const int period = 16;
+            var pcm = new float[2 * (period + 1)];
+            pcm[0] = pcm[2 * period] = 1f;
+            pcm[1] = pcm[2 * period + 1] = -.5f;
+            var mixer = new NoteSampleMixer();
+            var output = new float[250 * 2]; // deliberately crosses pulse and clip boundaries
+            int hits = 0;
+            for (int block = 0; block < rate; block += 250)
+            {
+                while (hits * period < block + 250)
+                {
+                    mixer.Submit(new NoteSampleMixer.Voice { Playback = new NoteSampleMixer.Playback { Remaining = 1 },
+                        Stereo = pcm, StartFrame = hits++ * period, Gain = 1 });
+                }
+                mixer.Render(output, 2, rate, block);
+                for (int i = 0; i < 250; i++)
+                {
+                    float left = output[2 * i];
+                    if ((block + i) % period == 0) Assert.That(left, Is.InRange(.39f, .80001f));
+                    else Assert.That(left, Is.Zero);
+                    Assert.That(output[2 * i + 1], Is.EqualTo(-left / 2).Within(.00001f));
+                }
+            }
+            Assert.That(hits, Is.EqualTo(3000));
+        }
+
+        [Test]
+        public void DenseShippedPerfectSampleMixesAllTailsBelowTheCeiling()
+        {
+            string file = Directory.GetFiles(Path.Combine(Application.streamingAssetsPath, "sound"), "se_live_perfect.wav",
+                SearchOption.AllDirectories)[0];
+            byte[] bytes = File.ReadAllBytes(file);
+            var wave = OpenSekai.MaterialPacks.MaterialPackWave.Read(bytes);
+            float[] stereo = wave.Decode(bytes, 0, wave.Frames);
+            Assert.That(wave.Channels, Is.EqualTo(2));
+            const int blockFrames = 256;
+            var mixer = new NoteSampleMixer();
+            var block = new float[blockFrames * 2];
+            var timings = new System.Collections.Generic.List<double>();
+            int hit = 0;
+            float peak = 0;
+            int rate = wave.Rate;
+            for (int frame = 0; frame < rate * 2 + wave.Frames; frame += blockFrames)
+            {
+                while (hit < 6000 && (long)hit * rate / 3000 < frame + blockFrames)
+                {
+                    mixer.Submit(new NoteSampleMixer.Voice { Playback = new NoteSampleMixer.Playback { Remaining = 1 },
+                        Stereo = stereo, StartFrame = (long)hit++ * rate / 3000, Gain = 1 });
+                }
+                long started = System.Diagnostics.Stopwatch.GetTimestamp();
+                mixer.Render(block, 2, rate, frame);
+                if (frame >= wave.Frames && frame < rate * 2)
+                    timings.Add((System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000d / System.Diagnostics.Stopwatch.Frequency);
+                foreach (float sample in block) peak = System.Math.Max(peak, System.Math.Abs(sample));
+            }
+            Assert.That(mixer.Finished.Count, Is.EqualTo(6000));
+            Assert.That(peak, Is.InRange(.1f, .80001f));
+            timings.Sort();
+            Debug.Log($"[NoteMixTest] 3000 hits/s, {wave.Frames} frames per hit, {blockFrames}-frame mix P95 {timings[(int)(timings.Count * .95)]:F3} ms, peak {peak:F4}");
+        }
+
+        [Test]
         public void MissingAudioHasAPlayerReadablePreparationFailure()
         {
             var failure = Assert.Throws<InvalidDataException>(() =>

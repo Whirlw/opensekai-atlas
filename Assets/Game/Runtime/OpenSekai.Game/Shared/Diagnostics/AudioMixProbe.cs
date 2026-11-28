@@ -47,6 +47,17 @@ namespace OpenSekai.Shared.Diagnostics
                 }
             }
 
+            internal bool ObserveSamples(float[] pcm, int start, int end)
+            {
+                for (int i = start; i < end; i++)
+                    if (System.Math.Abs(pcm[i]) > SIGNAL_THRESHOLD)
+                    {
+                        Interlocked.CompareExchange(ref _firstSignalTicks, Stopwatch.GetTimestamp(), 0);
+                        return true;
+                    }
+                return false;
+            }
+
             internal double DelayMs
             {
                 get

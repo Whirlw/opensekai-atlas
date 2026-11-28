@@ -65,6 +65,7 @@ namespace CriWare
 		private readonly Dictionary<string, List<CueEntry>> _entriesByCueName = new Dictionary<string, List<CueEntry>>(StringComparer.Ordinal);
 		private readonly Dictionary<string, AudioClip> _clipsByCueName = new Dictionary<string, AudioClip>(StringComparer.Ordinal);
 		private readonly Dictionary<AcbEntry, AudioClip> _clipsByEntry = new Dictionary<AcbEntry, AudioClip>();
+		private readonly Dictionary<string, CueAudioClip[]> _cueLayers = new(StringComparer.Ordinal);
 		private readonly Dictionary<string, AudioClip> _externalClipsByCueName = new Dictionary<string, AudioClip>(StringComparer.Ordinal);
 
 		private CriAtomExAcb()
@@ -251,9 +252,16 @@ namespace CriWare
 
 		internal CueAudioClip[] GetOrCreateAudioClips(string _cueName)
 		{
+			if (string.IsNullOrEmpty(_cueName)) return Array.Empty<CueAudioClip>();
+			if (_cueLayers.TryGetValue(_cueName, out var cached))
+			{
+				bool valid = true;
+				foreach (var layer in cached) valid &= layer.Clip != null;
+				if (valid) return cached;
+			}
 			if (!string.IsNullOrEmpty(_cueName) && _externalClipsByCueName.TryGetValue(_cueName, out AudioClip externalClip))
 			{
-				return new[] { new CueAudioClip(externalClip, 1f) };
+				return _cueLayers[_cueName] = new[] { new CueAudioClip(externalClip, 1f) };
 			}
 			if (string.IsNullOrEmpty(_cueName) || !_entriesByCueName.TryGetValue(_cueName, out List<CueEntry> entries) || entries.Count == 0)
 			{
@@ -274,7 +282,9 @@ namespace CriWare
 					clips.Add(new CueAudioClip(clip, cueEntry.VolumeScale));
 				}
 			}
-			return clips.ToArray();
+			var result = clips.ToArray();
+			if (result.Length == entries.Count) _cueLayers[_cueName] = result;
+			return result;
 		}
 
 		internal int PreloadAllAudioClips()
@@ -535,7 +545,7 @@ namespace CriWare
 
 		public CriAtomExPlayback Start() => Start(0);
 
-		internal CriAtomExPlayback Start(int requestSequence, bool loop = false)
+		internal CriAtomExPlayback Start(int requestSequence, bool loop = false, int priority = SoundManager.UiPriority, double dspTime = 0)
 		{
 			if (!Application.isPlaying || _acb == null || string.IsNullOrEmpty(_cueName))
 			{
@@ -544,7 +554,7 @@ namespace CriWare
 			}
 
 			CriAtomExAcb.CueAudioClip[] clips = _acb.GetOrCreateAudioClips(_cueName);
-			_currentPlayback = CriAtomAudioRuntime.Play(clips, _volume, _startTimeMs / 1000f, requestSequence, loop);
+			_currentPlayback = CriAtomAudioRuntime.Play(clips, _volume, _startTimeMs / 1000f, requestSequence, loop, priority, dspTime);
 			_startTimeMs = 0L;
 			return _currentPlayback;
 		}
@@ -628,6 +638,7 @@ namespace CriWare
 
 	internal static class CriAtomAudioRuntime
 	{
+		internal static NoteAudioBus NoteBus { get; private set; }
 		private sealed class PlaybackState
 		{
 						private GameObject _gameObject;
@@ -722,6 +733,7 @@ namespace CriWare
 			if (_root == null)
 			{
 				// A new play session may share the old domain, but never its playback objects.
+				NoteBus = null;
 				_playbacks.Clear();
 				_freeStates.Clear();
 				_freeProbeStates.Clear();
@@ -750,11 +762,26 @@ namespace CriWare
 		}
 
 		public static CriAtomExPlayback Play(CriAtomExAcb.CueAudioClip[] clips, float _volume, float startTimeSeconds,
-			int requestSequence = 0, bool loop = false)
+			int requestSequence = 0, bool loop = false, int priority = SoundManager.UiPriority, double dspTime = 0)
 		{
 			if (clips == null || clips.Length == 0 || !EnsureInitialized())
 			{
 				return CriAtomExPlayback.Invalid;
+			}
+
+			if (priority == SoundManager.NotePriority)
+			{
+				if (NoteBus == null)
+				{
+					var host = new GameObject("Note audio");
+					host.transform.SetParent(_root.transform, false);
+					NoteBus = host.AddComponent<NoteAudioBus>();
+					NoteBus.Initialize();
+				}
+				NoteBus.SetVolume(_volume);
+				uint mixed = NoteBus.Play(clips, loop, dspTime, requestSequence);
+				if (mixed != 0) return new CriAtomExPlayback(mixed);
+				// External callers can register streaming clips whose PCM Unity cannot expose.
 			}
 
 			uint id = AllocatePlaybackId();
@@ -790,6 +817,7 @@ namespace CriWare
 				source.Stop();
 				source.playOnAwake = false;
 				source.loop = loop;
+				source.priority = priority;
 				source.pitch = 1f;
 				source.spatialBlend = 0f;
 				source.clip = clip;
@@ -934,11 +962,19 @@ namespace CriWare
 			}
 		}
 
-		// Stopping a cue or recycling it after its last clip ends removes its handle.
-		internal static bool HasPlayback(uint id) => id != 0 && _playbacks.ContainsKey(id);
+		internal static void StopNotes()
+		{
+			NoteBus?.StopAll();
+			var ids = new List<uint>();
+			foreach (var item in _playbacks)
+				if (item.Value.PrimarySource != null && item.Value.PrimarySource.priority == SoundManager.NotePriority)
+					ids.Add(item.Key);
+			foreach (uint id in ids) Stop(id);
+		}
 
 		public static CriAtomExPlayback.Status GetStatus(uint id)
 		{
+			if (NoteBus != null && NoteBus.TryGetClip(id, out _)) return CriAtomExPlayback.Status.Playing;
 			if (id == 0 || !_playbacks.TryGetValue(id, out PlaybackState state))
 			{
 				return CriAtomExPlayback.Status.Stop;
@@ -1006,6 +1042,7 @@ namespace CriWare
 
 		internal static void StopUsingClips(HashSet<AudioClip> clips)
 		{
+			NoteBus?.StopUsingClips(clips);
 			var ids = new List<uint>();
 			foreach (var item in _playbacks)
 				if (item.Value.PrimarySource != null && clips.Contains(item.Value.PrimarySource.clip))
@@ -1015,6 +1052,7 @@ namespace CriWare
 
 		public static void Stop(uint id)
 		{
+			NoteBus?.Stop(id);
 			if (id == 0 || !_playbacks.TryGetValue(id, out PlaybackState state))
 			{
 				return;
@@ -1461,7 +1499,7 @@ namespace CriWare
 				" playing=", source.isPlaying ? "1" : "0"));
 		}
 
-		private static uint AllocatePlaybackId()
+		internal static uint AllocatePlaybackId()
 		{
 			if (_nextPlaybackId == 0)
 			{

@@ -80,12 +80,12 @@ namespace OpenSekai.Tests.PlayMode
                             bool loop = MaterialPackAudio.UsesLoop(slot.Key);
                             uint playback = loop ? sound.PlayHoldLoop(cue) : sound.PlayIngameSE(cue);
                             Assert.That(playback, Is.Not.Zero, cue);
-                            CheckUpstreamMix(bank, cue, Playing(slot.Value.File, loop).clip, loop);
+                            CheckUpstreamMix(bank, cue, Playing(playback, slot.Value.File), loop);
                             sound.StopSE(playback);
                             if (MaterialPackAudio.AlsoUsesOneShot(slot.Key))
                             {
-                                sound.PlayIngameSEOneShot(cue);
-                                CheckUpstreamMix(bank, cue, Playing(slot.Value.File, false).clip, false);
+                                uint shot = sound.PlayIngameSE(cue);
+                                CheckUpstreamMix(bank, cue, Playing(shot, slot.Value.File), false);
                             }
                         }
                     }
@@ -144,14 +144,15 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(diagnostics, Is.Empty);
                 UserDataManager.Instance.FreeLiveBootData = boot;
                 uint hold = sound.PlayHoldLoop(LiveSoundDefine.SE_LIVE_LONG);
-                var loop = Playing("sound/hold.wav", true);
-                Assert.That(loop.clip.samples, Is.EqualTo(4800));
-                sound.PlayIngameSEOneShot(LiveSoundDefine.SE_LIVE_TRACE);
-                Assert.That(Playing("sound/hold.wav", false).clip.samples, Is.EqualTo(5760));
-                sound.PlayIngameSE(LiveSoundDefine.SE_LIVE_TAP);
-                var click = Playing("sound/click.wav", false).clip;
-                sound.PlayIngameSE(LiveSoundDefine.SE_LIVE_PERFECT);
-                Assert.That(Resources.FindObjectsOfTypeAll<AudioSource>().Count(x => x.clip == click), Is.EqualTo(2));
+                var loop = Playing(hold, "sound/hold.wav");
+                Assert.That(loop.samples, Is.EqualTo(4800));
+                uint trace = sound.PlayIngameSE(LiveSoundDefine.SE_LIVE_TRACE);
+                Assert.That(Playing(trace, "sound/hold.wav").samples, Is.EqualTo(5760));
+                uint tap = sound.PlayIngameSE(LiveSoundDefine.SE_LIVE_TAP);
+                var click = Playing(tap, "sound/click.wav");
+                uint perfect = sound.PlayIngameSE(LiveSoundDefine.SE_LIVE_PERFECT);
+                Assert.That(perfect, Is.Not.EqualTo(tap));
+                Assert.That(Playing(perfect, "sound/click.wav"), Is.SameAs(click));
                 await UniTask.Delay(250, ignoreTimeScale: true);
                 Assert.That(new CriAtomExPlayback(hold).GetStatus(), Is.EqualTo(CriAtomExPlayback.Status.Playing));
                 boot.MaterialAudio.Stop();
@@ -193,10 +194,10 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(warnings.Single(), Does.Contain("audio.perfect"));
                 UserDataManager.Instance.FreeLiveBootData = boot;
                 sound.RegisterExternalAudioClip("fixture", LiveSoundDefine.SE_LIVE_TAP, fallback);
-                sound.PlayIngameSE(LiveSoundDefine.SE_LIVE_TAP);
-                Assert.That(Playing("built-in fallback", false).clip, Is.SameAs(fallback));
-                sound.PlayHoldLoop(LiveSoundDefine.SE_LIVE_LONG);
-                Assert.That(Playing("sound/hold.wav", true).clip.samples, Is.EqualTo(4800));
+                uint hit = sound.PlayIngameSE(LiveSoundDefine.SE_LIVE_TAP);
+                Assert.That(Playing(hit, "built-in fallback"), Is.SameAs(fallback));
+                uint loop = sound.PlayHoldLoop(LiveSoundDefine.SE_LIVE_LONG);
+                Assert.That(Playing(loop, "sound/hold.wav").samples, Is.EqualTo(4800));
             }
             finally
             {
@@ -221,7 +222,11 @@ namespace OpenSekai.Tests.PlayMode
             return path;
         }
 
-        private static AudioSource Playing(string name, bool loop) =>
-            Resources.FindObjectsOfTypeAll<AudioSource>().First(x => x.clip != null && x.clip.name == name && x.loop == loop);
+        private static AudioClip Playing(uint id, string name)
+        {
+            Assert.That(CriAtomAudioRuntime.NoteBus.TryGetClip(id, out var clip), Is.True);
+            Assert.That(clip.name, Is.EqualTo(name));
+            return clip;
+        }
     }
 }

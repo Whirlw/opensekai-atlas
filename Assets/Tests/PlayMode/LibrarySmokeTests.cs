@@ -683,6 +683,8 @@ namespace OpenSekai.Tests.PlayMode
                 // The shipped WAV may have no Unity object name. Identify the built-in clip by
                 // playing its cue directly, independently of the preset and its display labels.
                 var sound = SoundManager.Instance;
+                yield return WaitFor(() => sound.ExistsCueName(MaterialPackAudio.Cue("audio.tap")),
+                    BOOT_TIMEOUT_SECONDS, "loading the shipped hit sounds");
                 var occupied = Resources.FindObjectsOfTypeAll<AudioSource>().Where(a => a.clip != null).ToHashSet();
                 uint probe = sound.PlaySE(MaterialPackAudio.Cue("audio.tap"));
                 Assert.That(probe, Is.Not.Zero);
@@ -724,7 +726,10 @@ namespace OpenSekai.Tests.PlayMode
                 {
                     uint playback = sound.PlayIngameSE(MaterialPackAudio.Cue(slot.Key));
                     Assert.That(playback, Is.Not.Zero, slot.Key);
-                    Assert.That(Resources.FindObjectsOfTypeAll<AudioSource>().Any(a => slot.Value == null ? a.clip == builtin : a.clip != null && a.clip.name == slot.Value),
+                    bool matches = CriWare.CriAtomAudioRuntime.NoteBus != null && CriWare.CriAtomAudioRuntime.NoteBus.TryGetClip(playback, out var mixedClip)
+                        ? (slot.Value == null ? mixedClip == builtin : mixedClip.name == slot.Value)
+                        : Resources.FindObjectsOfTypeAll<AudioSource>().Any(a => slot.Value == null ? a.clip == builtin : a.clip != null && a.clip.name == slot.Value);
+                    Assert.That(matches,
                         Is.True, slot.Key);
                     SoundManager.Instance.StopSE(playback);
                 }

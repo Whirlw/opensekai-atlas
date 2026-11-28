@@ -26,8 +26,10 @@ namespace Sekai
 		private readonly AudioCatalog _catalog = new AudioCatalog();
 		private readonly ExternalSoundPack _externalSoundPack;
 		private readonly VolumeService _volume = new VolumeService();
-		private readonly uint[] _noteHits = new uint[80];
-		private readonly uint[] _holdLoops = new uint[20];
+		// Unity gives lower numbers precedence when choosing real voices.
+		public const int MusicPriority = 0;
+		public const int UiPriority = 64;
+		public const int NotePriority = 128;
 
 		private CriAtomExPlayer _soundEffectPlayer;
 		private CriAtomExPlayer _ingameBgmPlayer;
@@ -74,6 +76,7 @@ namespace Sekai
 		{
 			_volume.Set(master, bgm, se);
 			_soundEffectPlayer?.SetVolume(_volume.SoundEffect);
+			if (CriAtomAudioRuntime.NoteBus != null) CriAtomAudioRuntime.NoteBus.SetVolume(_volume.SoundEffect);
 			_ingameBgmPlayer?.SetVolume(_volume.Bgm * IngameBgmGain);
 		}
 
@@ -165,7 +168,7 @@ namespace Sekai
 					_ingameBgmPlayer.SetCue(acb, resolvedCueName);
 					_ingameBgmPlayer.SetVolume(_volume.Bgm * IngameBgmGain);
 					_ingameBgmPlayer.SetStartTime(startTimeMs);
-					_currentIngamePlayback = _ingameBgmPlayer.Start();
+					_currentIngamePlayback = _ingameBgmPlayer.Start(0, priority: MusicPriority);
 					// OpenSekai: CRI PrepareCore waits in prepared playback until OnMusicStart resumes it.
 					// Our AudioSource shim starts immediately, so hold it during MusicReady.
 					_currentIngamePlayback.Pause();
@@ -273,8 +276,7 @@ namespace Sekai
 
 		public void StopAll()
 		{
-			foreach (uint id in _noteHits) StopSE(id);
-			foreach (uint id in _holdLoops) StopSE(id);
+			CriAtomAudioRuntime.StopNotes();
 			CurrentMaterialAudio?.Stop();
 			StopIngame();
 			_soundEffectPlayer?.Stop();
@@ -307,31 +309,15 @@ namespace Sekai
 
 		internal uint PlayHoldLoop(string cueName) => PlayLiveCue(cueName, loop: true);
 
-		private uint PlayLiveCue(string cueName, int sequence = 0, bool loop = false)
+		private uint PlayLiveCue(string cueName, int sequence = 0, bool loop = false, double dspTime = 0)
 		{
-			// The demo is quiet until its sound is switched on.
-			Sekai.Core.Live.LiveDemoController demo = Sekai.Core.Live.LiveDemoController.Current;
+			var demo = Sekai.Core.Live.LiveDemoController.Current;
 			if (demo != null && !demo.Audible) return 0;
-			if (!loop && !AudioCatalog.IsLiveTapCueName(cueName))
-				return StartLiveCue(cueName, sequence, loop);
-
-			// Keep sustained notes audible under a burst of taps. Drop excess requests at
-			// their original beat so they cannot interrupt a playing cue or sound late.
-			var slots = loop ? _holdLoops : _noteHits;
-			for (int i = 0; i < slots.Length; i++)
-			{
-				if (CriAtomAudioRuntime.HasPlayback(slots[i])) continue;
-				return slots[i] = StartLiveCue(cueName, sequence, loop);
-			}
-			return 0;
-		}
-
-		private uint StartLiveCue(string cueName, int sequence, bool loop)
-		{
+			int priority = loop || AudioCatalog.IsLiveTapCueName(cueName) ? NotePriority : UiPriority;
 			var audio = CurrentMaterialAudio;
-			if (audio != null && audio.TryPlay(cueName, loop, _volume.SoundEffect, sequence, out uint playback))
+			if (audio != null && audio.TryPlay(cueName, loop, _volume.SoundEffect, sequence, priority, dspTime, out uint playback))
 				return playback;
-			return PlaySEInternal(cueName, 1f, 0f, sequence, loop);
+			return PlaySEInternal(cueName, 1f, 0f, sequence, loop, priority, dspTime);
 		}
 
 		public void PlayIngameSEOneShot(string cueName)
@@ -339,9 +325,9 @@ namespace Sekai
 			PlayLiveCue(cueName);
 		}
 
-		internal void PlayIngameSEOneShot(string cueName, int requestSequence)
+		internal void PlayIngameSEOneShot(string cueName, int requestSequence, double dspTime = 0)
 		{
-			PlayLiveCue(cueName, requestSequence);
+			PlayLiveCue(cueName, requestSequence, dspTime: dspTime);
 		}
 
 		public void PlayIngameVoiceOneShot(string cueName)
@@ -362,7 +348,7 @@ namespace Sekai
 		{
 		}
 
-		private uint PlaySEInternal(string cueName, float volume, float startTime, int requestSequence = 0, bool loop = false)
+		private uint PlaySEInternal(string cueName, float volume, float startTime, int requestSequence = 0, bool loop = false, int priority = UiPriority, double dspTime = 0)
 		{
 			string resolvedCueName = _catalog.ResolveCueName(cueName, out CriAtomExAcb acb);
 			if (string.IsNullOrEmpty(resolvedCueName) || acb == null)
@@ -380,7 +366,7 @@ namespace Sekai
 				{
 					player.SetStartTime((long)(startTime * 1000f));
 				}
-				CriAtomExPlayback _playback = player.Start(requestSequence, loop);
+				CriAtomExPlayback _playback = player.Start(requestSequence, loop, priority, dspTime);
 				return _playback.id;
 			}
 			catch (Exception exception)

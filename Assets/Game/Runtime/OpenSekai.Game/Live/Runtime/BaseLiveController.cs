@@ -75,6 +75,33 @@ namespace Sekai.Core.Live
 			TimelinePlaybackRate = rate;
 		}
 
+		private int _noteClockFrame = -1;
+		private double _noteClockOrigin = double.NaN;
+		private double _noteClockRate;
+		private double _noteClockLead;
+
+		// Autoplay judges a whole render frame at once. Map chart time onto one continuous DSP
+		// timeline so notes in that frame retain their spacing. Manual hits use the next audio block.
+		internal double NoteDspTime(INote note)
+		{
+			if (BootData?.IsAuto != true && note.Result != NoteResult.Auto) return 0;
+			double rate = TimelinePlaybackRate;
+			if (_noteClockFrame != Time.frameCount)
+			{
+				_noteClockFrame = Time.frameCount;
+				double origin = AudioSettings.dspTime - CurrentLogicChartTime / rate;
+				if (double.IsNaN(_noteClockOrigin) || rate != _noteClockRate || Math.Abs(origin - _noteClockOrigin) > .04)
+				{
+					AudioSettings.GetDSPBufferSize(out int frames, out _);
+					_noteClockOrigin = origin;
+					_noteClockRate = rate;
+					_noteClockLead = Math.Clamp(Time.unscaledDeltaTime, 1f / 60, .1f) + 2d * frames / AudioSettings.outputSampleRate;
+				}
+			}
+			double time = note is NoteBase n ? n.VisualTargetTime : note.MusicScoreInfo.time;
+			return _noteClockOrigin + _noteClockLead + time / rate;
+		}
+
 		protected void ResetPracticeHistory() => PracticeRates?.Reset(TimelinePlaybackRate);
 
 		protected void RefreshPracticeViewLead() => LiveConfig.ViewLeadSeconds = (float)(ViewClockOffset - LogicClockOffset);

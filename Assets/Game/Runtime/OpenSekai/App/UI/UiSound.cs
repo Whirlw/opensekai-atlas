@@ -120,6 +120,7 @@ namespace OpenSekai.App.UI
             go.hideFlags = HideFlags.HideInHierarchy;
             _source = go.AddComponent<AudioSource>();
             _source.playOnAwake = false;
+            _source.priority = SoundManager.UiPriority;
             _source.spatialBlend = 0f;
             _source.ignoreListenerPause = true;
             return _source;

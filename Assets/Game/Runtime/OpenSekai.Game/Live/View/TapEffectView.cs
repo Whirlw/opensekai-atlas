@@ -26,16 +26,12 @@ namespace Sekai
 
 			public float laneEnd;
 
-			public INote pairNote;
+			public double dspTime;
 
 			public int noteId;
 		}
 
 		private static readonly int _laneCOUNT;
-
-		private const string COLLABORATION_SE_CATEGORY_1 = "collaborationTap1";
-
-		private const string COLLABORATION_SE_CATEGORY_2 = "collaborationTap2";
 
 		private ParticleSystemController[] _tapLaneEffectList;
 
@@ -59,8 +55,7 @@ namespace Sekai
 
 		private Dictionary<int, string> _tapSEDict;
 
-		private Dictionary<int, string> _pairNoteSeMap;
-		private readonly Dictionary<string, double> _nativeCueTimes = new Dictionary<string, double>();
+		private BaseLiveController _controller;
 
 		private NoteInfo _noteInfo;
 
@@ -71,8 +66,6 @@ namespace Sekai
 		private LiveHitEffectSkin _skin;
 		private bool _isEnableVibration;
 
-		private Action _playSeAction;
-
 		public void Setup(BaseLiveController liveBaseController, LiveHitEffectSkin skin = null)
 		{
 			_skin = skin;
@@ -82,7 +75,7 @@ namespace Sekai
 			_criticalLaneEffectList = new ParticleSystemController[_laneCOUNT];
 			_flickLaneEffectList = new ParticleSystemController[_laneCOUNT];
 			_criticalFlickLaneEffectList = new ParticleSystemController[_laneCOUNT];
-			_pairNoteSeMap = new Dictionary<int, string>();
+			_controller = liveBaseController;
 
 			for (int i = 0; i < _laneCOUNT; i++)
 			{
@@ -107,32 +100,17 @@ namespace Sekai
 			CreateTapEffect(LivePrefabDefine.FX_CRITICAL_LONG_AURA, LivePrefabDefine.FX_CRITICAL_LONG_GEN, NoteCategory.Long, NoteType.Critical, NoteResult.Perfect);
 			_connectionPoolDict[NoteType.Default] = CreateEffectPool(LivePrefabDefine.FX_CONNECT_AURA, 5);
 			_connectionPoolDict[NoteType.Critical] = CreateEffectPool(LivePrefabDefine.FX_CRITICAL_CONNECT_AURA, 5);
-
-			bool isCollaborationMode = IsCollaborationMode(liveBaseController?.BootData);
-			SetupSEDict(isCollaborationMode);
-			SetupPlaySE(isCollaborationMode);
-		}
-
-		private bool IsCollaborationMode(LiveBootDataBase bootData)
-		{
-			return bootData?.MusicData?.CollaboModeState == LiveMusicData.CollaborationModeState.On;
-		}
-
-		private void SetupPlaySE(bool isCollaborationMode)
-		{
-			_playSeAction = isCollaborationMode ? PlayCollaborationSE : PlaySe;
+			SetupSEDict();
 		}
 
 		public void Clear()
 		{
 			_lastFrame = 0;
-			_pairNoteSeMap?.Clear();
-			_nativeCueTimes.Clear();
 		}
 
 		public void Dispose() => Clear();
 
-		private void SetupSEDict(bool isCollaborationMode)
+		private void SetupSEDict()
 		{
 			_tapSEDict = new Dictionary<int, string>
 			{
@@ -151,7 +129,6 @@ namespace Sekai
 				[GetTapSeKey(NoteCategory.FrictionFlick, NoteType.Default)] = LiveSoundDefine.SE_LIVE_FLICK,
 				[GetTapSeKey(NoteCategory.FrictionFlick, NoteType.Critical)] = LiveSoundDefine.SE_LIVE_FLICK_CRITICAL
 			};
-			_pairNoteSeMap = new Dictionary<int, string>();
 		}
 
 		private void CreateTapEffect(string effectName, string genName, NoteCategory category, NoteType type, NoteResult result = NoteResult.Perfect)
@@ -347,7 +324,7 @@ namespace Sekai
 
 			LatencyCapture.Record("note_effect", noteId: note.Id, result: result);
 			if (playInputFeedback) PlayInputFeedback(checkPlayedHaptic);
-			else if (!native && note is NoteBase { HasTimedTraceFeedback: true }) _playSeAction?.Invoke();
+			else if (!native && note is NoteBase { HasTimedTraceFeedback: true }) PlaySe();
 		}
 
 		private static bool HasTapFeedback(INote note)
@@ -382,7 +359,7 @@ namespace Sekai
 				native = native,
 				laneStart = native ? visual.Item1 : note.LaneStart,
 				laneEnd = native ? visual.Item2 : note.LaneEnd,
-				pairNote = note.PairNote,
+				dspTime = _controller != null ? _controller.NoteDspTime(note) : 0,
 				noteId = note.Id
 			};
 		}
@@ -390,7 +367,7 @@ namespace Sekai
 		private void PlayInputFeedback(Func<bool> checkPlayedHaptic, bool playSound = true)
 		{
 			if (playSound && !_noteInfo.native)
-				_playSeAction?.Invoke();
+				PlaySe();
 			if (checkPlayedHaptic == null || !checkPlayedHaptic())
 			{
 				PlayHaptic();
@@ -446,10 +423,7 @@ namespace Sekai
 		internal void PlayNativeCue(NoteBase note, string cue)
 		{
 			if (!SoundManager.Instance.ExistsLiveCue(cue)) cue = LiveSoundDefine.NextRushFallbackCue(cue);
-			double now = Time.unscaledTimeAsDouble;
-			if (_nativeCueTimes.TryGetValue(cue, out double previous) && now - previous < 0.0167) return;
-			_nativeCueTimes[cue] = now;
-			SubmitSe(cue, note.Id);
+			SubmitSe(cue, note.Id, _controller != null ? _controller.NoteDspTime(note) : 0);
 		}
 
 		private void PlaySe()
@@ -461,59 +435,15 @@ namespace Sekai
 
 			if (_noteInfo.category == NoteCategory.Normal && _noteInfo.type == NoteType.Default)
 			{
-				switch (_noteInfo.result)
+				mapped = _noteInfo.result switch
 				{
-					case NoteResult.Auto:
-					case NoteResult.Perfect:
-						PlaySE(LiveSoundDefine.SE_LIVE_PERFECT, "perfect", _noteInfo.noteId, _noteInfo.pairNote);
-						return;
-					case NoteResult.Good:
-						PlaySE(LiveSoundDefine.SE_LIVE_GOOD, "good", _noteInfo.noteId, _noteInfo.pairNote);
-						return;
-					case NoteResult.Great:
-						PlaySE(LiveSoundDefine.SE_LIVE_GREAT, "perfect", _noteInfo.noteId, _noteInfo.pairNote);
-						return;
-					default:
-						return;
-				}
+					NoteResult.Auto or NoteResult.Perfect => LiveSoundDefine.SE_LIVE_PERFECT,
+					NoteResult.Good => LiveSoundDefine.SE_LIVE_GOOD,
+					NoteResult.Great => LiveSoundDefine.SE_LIVE_GREAT,
+					_ => null
+				};
 			}
-
-			PlaySE(mapped, mapped, _noteInfo.noteId, _noteInfo.pairNote);
-		}
-
-		private void PlayCollaborationSE()
-		{
-			if (_tapSEDict == null || !_tapSEDict.TryGetValue(GetTapSeKey(_noteInfo.category, _noteInfo.type), out string mapped))
-			{
-				return;
-			}
-
-			string category = GetCollaborationSECategory(_noteInfo);
-			if (_noteInfo.category == NoteCategory.Normal && _noteInfo.type == NoteType.Default)
-			{
-				switch (_noteInfo.result)
-				{
-					case NoteResult.Auto:
-					case NoteResult.Perfect:
-						PlaySE(LiveSoundDefine.SE_LIVE_PERFECT, category, _noteInfo.noteId, _noteInfo.pairNote);
-						return;
-					case NoteResult.Good:
-						PlaySE(LiveSoundDefine.SE_LIVE_GOOD, category, _noteInfo.noteId, _noteInfo.pairNote);
-						return;
-					case NoteResult.Great:
-						PlaySE(LiveSoundDefine.SE_LIVE_GREAT, category, _noteInfo.noteId, _noteInfo.pairNote);
-						return;
-					default:
-						return;
-				}
-			}
-
-			PlaySE(mapped, category, _noteInfo.noteId, _noteInfo.pairNote);
-		}
-
-		private string GetCollaborationSECategory(NoteInfo _noteInfo)
-		{
-			return _noteInfo.type == NoteType.Critical ? COLLABORATION_SE_CATEGORY_2 : COLLABORATION_SE_CATEGORY_1;
+			if (mapped != null) SubmitSe(mapped, _noteInfo.noteId, _noteInfo.dspTime);
 		}
 
 		private void PlayHaptic()
@@ -524,49 +454,10 @@ namespace Sekai
 			}
 		}
 
-		private void PlaySE(string seName, string category, int myNoteId, INote pairNote)
-		{
-			if (string.IsNullOrEmpty(seName))
-			{
-				return;
-			}
-
-			category ??= seName;
-			if (pairNote == null || _pairNoteSeMap == null)
-			{
-				SubmitSe(seName, myNoteId);
-				return;
-			}
-
-			int pairNoteId = pairNote.Id;
-			if (_pairNoteSeMap.ContainsKey(pairNoteId))
-			{
-				if (_pairNoteSeMap[pairNoteId] != category)
-				{
-					SubmitSe(seName, myNoteId);
-				}
-				_pairNoteSeMap.Remove(pairNoteId);
-				return;
-			}
-
-			if (!_pairNoteSeMap.ContainsKey(myNoteId))
-			{
-				_pairNoteSeMap.Add(myNoteId, category);
-				SubmitSe(seName, myNoteId);
-				return;
-			}
-
-			if (_pairNoteSeMap[myNoteId] != category)
-			{
-				SubmitSe(seName, myNoteId);
-			}
-			_pairNoteSeMap.Remove(myNoteId);
-		}
-
-		private static void SubmitSe(string cue, int noteId)
+		private static void SubmitSe(string cue, int noteId, double dspTime)
 		{
 			int requestSequence = LatencyCapture.RecordNoteSe(noteId, cue);
-			SoundManager.Instance.PlayIngameSEOneShot(cue, requestSequence);
+			SoundManager.Instance.PlayIngameSEOneShot(cue, requestSequence, dspTime);
 		}
 
 		private ParticleSystemController LoadTapEffect(string name)
@@ -588,7 +479,6 @@ namespace Sekai
 			_connectionPoolDict = new Dictionary<NoteType, EffectPool>();
 			_frictionPoolDict = new Dictionary<int, EffectPool>();
 			_tapSEDict = new Dictionary<int, string>();
-			_pairNoteSeMap = new Dictionary<int, string>();
 			_lastTapLanes = new int[10];
 			_isEnableVibration = true;
 		}

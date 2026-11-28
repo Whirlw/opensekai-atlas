@@ -39,11 +39,11 @@ namespace Sekai
 
         internal bool Contains(string cue) => _bindings.ContainsKey((cue, false)) || _bindings.ContainsKey((cue, true));
 
-        internal bool TryPlay(string cue, bool loop, float volume, int sequence, out uint playback)
+        internal bool TryPlay(string cue, bool loop, float volume, int sequence, int priority, double dspTime, out uint playback)
         {
             playback = 0;
             if (!_bindings.TryGetValue((cue, loop), out var clips)) return false;
-            playback = CriAtomAudioRuntime.Play(clips, volume, 0, sequence, loop).id;
+            playback = CriAtomAudioRuntime.Play(clips, volume, 0, sequence, loop, priority, dspTime).id;
             return true;
         }
 

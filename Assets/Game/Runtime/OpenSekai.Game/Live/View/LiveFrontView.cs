@@ -434,6 +434,7 @@ namespace Sekai.Live
 
 		public override void Pause()
 		{
+			CriWare.CriAtomAudioRuntime.StopNotes();
 			_hitFxSkin?.SetPaused(true);
 			_longTapEffectView?.Silence();
 			countdownView?.StopCountdown();
@@ -448,6 +449,7 @@ namespace Sekai.Live
 
 		internal void ClearPracticeFrame()
 		{
+			CriWare.CriAtomAudioRuntime.StopNotes();
 			_accuracyBar?.ClearSamples();
 			_hitFxSkin?.ResetPlayback();
 			CancelMotions();
