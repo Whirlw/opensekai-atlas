@@ -324,8 +324,14 @@ namespace OpenSekai.Tests.EditMode.Live
             // The capture's build matched a frame's presses as one chord; replay it the same way.
             Replay replay = Load();
             Outcome baseline = Baseline(replay, frameMatching: true);
+            // The device used chart order for a single press on two simultaneous keys at 125.053 s.
+            // Touch 947 now takes the nearer flick (16302). Touch 948 takes the hold head on the next press.
+            const int reassignedHead = 16291;
+            Assert.That(replay.DeviceResults[reassignedHead], Is.EqualTo(NoteResult.Great));
+            Assert.That(baseline.Judged[reassignedHead].Result, Is.EqualTo(NoteResult.Perfect));
+            Assert.That(baseline.Judged[reassignedHead].At, Is.EqualTo(125.070f).Within(0.001f));
             var both = replay.DeviceResults.Where(pair => baseline.Judged.ContainsKey(pair.Key)).ToArray();
-            var mismatched = both.Where(pair => baseline.Judged[pair.Key].Result != pair.Value).ToArray();
+            var mismatched = both.Where(pair => pair.Key != reassignedHead && baseline.Judged[pair.Key].Result != pair.Value).ToArray();
             string differing = string.Join("\n", mismatched.Take(15)
                 .Select(pair => FormattableString.Invariant($"    note {pair.Key} {baseline.Judged[pair.Key].Kind}: device {pair.Value}, replay {baseline.Judged[pair.Key].Result}")));
             // A flick's swipe threshold is Screen.dpi-based and the capture predates the dpi header field, so

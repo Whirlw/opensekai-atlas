@@ -131,7 +131,7 @@ namespace Sekai.Core.Live
 
 			foreach (var input in inputs)
 			{
-				SortForOneFinger(input.CandidateNotes);
+				SortCandidates(input.CandidateNotes, ref frame, input.Lane);
 				int pick = PickForOneFinger(input.CandidateNotes, input.Touch.musicTime);
 				if (pick < 0)
 				{
@@ -226,7 +226,7 @@ namespace Sekai.Core.Live
 
 				_groupKeys.Clear();
 				_groupKeys.AddRange(keys);
-				SortForOneFinger(_groupKeys);
+				SortCandidates(_groupKeys, ref frame);
 				_assigned.Clear();
 				for (int g = 0; g < _group.Count; g++) _assigned.Add(false);
 
@@ -347,8 +347,7 @@ namespace Sekai.Core.Live
 		}
 
 		/// <summary>
-		/// The order of one finger's own candidates: the earlier chart time first, and at the same time
-		/// the note that comes first in the chart.
+		/// Chart order for a matched pair, or for keys tied in time and distance from one finger.
 		/// </summary>
 		internal static bool PrecedesForOneFinger(NoteBase a, NoteBase b)
 		{
@@ -366,16 +365,16 @@ namespace Sekai.Core.Live
 		}
 
 		/// <summary>
-		/// A stable insertion sort by <see cref="PrecedesForOneFinger"/>. The lists hold a handful of notes,
-		/// and stability keeps two notes the order cannot tell apart in the order they were collected.
+		/// For one press, simultaneous keys are ordered by distance to the finger, then chart order.
+		/// A matched pair has no single finger yet, so its keys are visited in chart order.
 		/// </summary>
-		private static void SortForOneFinger(List<NoteBase> notes)
+		private static void SortCandidates(List<NoteBase> notes, ref MusicScoreInfo frame, float? lane = null)
 		{
 			for (int i = 1; i < notes.Count; i++)
 			{
 				NoteBase current = notes[i];
 				int j = i - 1;
-				while (j >= 0 && PrecedesForOneFinger(current, notes[j]))
+				while (j >= 0 && Precedes(current, notes[j], ref frame, lane))
 				{
 					notes[j + 1] = notes[j];
 					j--;
@@ -383,6 +382,17 @@ namespace Sekai.Core.Live
 
 				notes[j + 1] = current;
 			}
+		}
+
+		private static bool Precedes(NoteBase a, NoteBase b, ref MusicScoreInfo frame, float? lane)
+		{
+			if (lane.HasValue && a.MusicScoreInfo.time == b.MusicScoreInfo.time)
+			{
+				float distanceA = a.LaneDistance(ref frame, lane.Value);
+				float distanceB = b.LaneDistance(ref frame, lane.Value);
+				if (distanceA != distanceB) return distanceA < distanceB;
+			}
+			return PrecedesForOneFinger(a, b);
 		}
 
 		/// <summary>

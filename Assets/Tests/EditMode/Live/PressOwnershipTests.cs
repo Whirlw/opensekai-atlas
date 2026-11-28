@@ -14,7 +14,7 @@ namespace OpenSekai.Tests.EditMode.Live
     /// Who a press goes to. Collecting candidates spends nothing; a press is spent where a note consumes
     /// it, and one finger has one press credit per frame. The two orders are explicit: a shared note goes
     /// to the finger nearer its lane centre, then the smaller finger id; one finger's own candidates are
-    /// ranked by chart time, then chart order.
+    /// ranked by chart time, distance to the finger, then chart order.
     /// </summary>
     public sealed class PressOwnershipTests
     {
@@ -228,7 +228,7 @@ namespace OpenSekai.Tests.EditMode.Live
             // Two fingers 3 ms apart on a chord. The first finger reaches both notes, the second only the
             // left one. Frame matching treats them as one moment and gives each finger a note it reaches;
             // serial judging lets the first press choose alone, as a running game does for presses a frame
-            // apart, and the chart order hands it the left note.
+            // apart. Its touch is equidistant, so chart order gives it the left note.
             var left = new CountingNote(1, 0f, 3, 2.5f, 4.5f);
             var right = new CountingNote(2, 0f, 5, 3.5f, 6.5f);
             Arrange(left, right);
@@ -375,7 +375,7 @@ namespace OpenSekai.Tests.EditMode.Live
 
         [TestCase(false)]
         [TestCase(true)]
-        public void AtTheSameTimeOneFingerTakesTheNoteFirstInTheChart(bool collectedInChartOrder)
+        public void AtTheSameTimeAndDistanceOneFingerTakesTheNoteFirstInTheChart(bool collectedInChartOrder)
         {
             var first = new CountingNote(1, 0f, 4, 3f, 5f);
             var second = new CountingNote(2, 0f, 4, 3f, 5f);
@@ -385,6 +385,45 @@ namespace OpenSekai.Tests.EditMode.Live
             var input = collectedInChartOrder ? Input(1, 4f, first, second) : Input(1, 4f, second, first);
             new LiveCandidatePipeline().SortPressCandidates(new List<LiveLogic.InputTmp> { input }, Info(0f));
             Assert.That(input.CandidateNotes, Is.EqualTo(new NoteBase[] { first }));
+        }
+
+        // The two competing keys and their touches from each missed head in クーネル・エンゲイザー.
+        [TestCase(2.735f, 5, 6, 7, 9, false, 6.19f, 2.722, 9.22f, 2.734)]
+        [TestCase(2.912f, 5, 6, 7, 10, false, 6.08f, 2.879, 9.00f, 2.884)]
+        [TestCase(3.088f, 5, 6, 7, 11, false, 6.02f, 3.072, 8.87f, 3.072)]
+        [TestCase(4.676f, 10, 11, 5, 9, true, 10.23f, 4.678, 7.43f, 4.684)]
+        public void SerialPressesTakeTheNearerChordHead(float beatTime, int headLeft, int headRight,
+            int otherLeft, int otherRight, bool otherIsHead, float firstLane, double firstTime,
+            float secondLane, double secondTime)
+        {
+            LongNote Bar(int id, int left, int right)
+            {
+                var bar = new LongNote(Info(beatTime), id, left, right, NoteCategory.Long, NoteType.Default, 1f, 1.5f);
+                bar.AddNoteListAndSetupChildNote(new NormalNote(Info(beatTime + 1f), id + 10, left, right,
+                    NoteCategory.Long, 1f, NoteType.Default, 0f));
+                return bar;
+            }
+
+            var head = Bar(1, headLeft, headRight);
+            NoteBase other = otherIsHead ? Bar(2, otherLeft, otherRight)
+                : new NormalNote(Info(beatTime), 2, otherLeft, otherRight, NoteCategory.Normal, 1f, NoteType.Default, 1.25f);
+            Arrange(other, head);
+            bool previous = LiveConfig.UseFramePressMatching;
+            try
+            {
+                LiveConfig.UseFramePressMatching = false;
+                float frameTime = beatTime + 0.012f;
+                _logic.OnUpdate(frameTime, INPUT_TIME + frameTime);
+                _source.Add(PressAt(1, firstLane, INPUT_TIME + firstTime, fingerId: 0));
+                _source.Add(PressAt(2, secondLane, INPUT_TIME + secondTime, fingerId: 1));
+                _logic.OnInput();
+                Assert.That(head.Head.Result, Is.EqualTo(NoteResult.Perfect));
+                Assert.That(other is LongNote bar ? bar.Head.Result : other.Result, Is.EqualTo(NoteResult.Perfect));
+            }
+            finally
+            {
+                LiveConfig.UseFramePressMatching = previous;
+            }
         }
 
         [Test]

@@ -19,6 +19,11 @@ namespace Sekai.Live
 		{
 			_bar = bar;
 			_head = head;
+			if (bar.NativeScroll != null)
+			{
+				LaneStartF = bar.NativeLeft;
+				LaneEndF = bar.NativeRight;
+			}
 		}
 
 		internal LongNoteHead Head => _head;
