@@ -205,10 +205,13 @@ namespace OpenSekai.App.UI
                 string rest = slot.Substring(ARROW.Length);
                 bool critical = rest.StartsWith("crtcl_", StringComparison.Ordinal);
                 if (critical) rest = rest.Substring("crtcl_".Length);
+                bool down = rest.EndsWith("_down", StringComparison.Ordinal);
+                if (down) rest = rest.Substring(0, rest.Length - "_down".Length);
                 bool diagonal = rest.EndsWith("_diagonal", StringComparison.Ordinal);
                 if (diagonal) rest = rest.Substring(0, rest.Length - "_diagonal".Length);
                 string width = rest.TrimStart('0');
-                return new SlotInfo((critical ? "CRITICAL " : string.Empty) + (diagonal ? "斜划箭头" : "直划箭头") + " · 宽 " + width,
+                string label = down ? (diagonal ? "斜下划箭头" : "直下划箭头") : (diagonal ? "斜划箭头" : "直划箭头");
+                return new SlotInfo((critical ? "CRITICAL " : string.Empty) + label + " · 宽 " + width,
                     critical ? "CRITICAL 方向箭头" : "方向箭头");
             }
 

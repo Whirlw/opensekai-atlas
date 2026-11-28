@@ -45,7 +45,8 @@ namespace Sekai
 		private SpriteRenderer _currentArrow;
 
 		private Transform _currentMoveRoot;
-		private bool _downOmni;
+		private float _downFlipOffset;
+		protected override SpriteRenderer DownArrowForSkin => note?.Direction >= NoteDirection.Down ? _currentArrow : null;
 
 		public override void Spawn(INote note, float posZ)
 		{
@@ -54,14 +55,21 @@ namespace Sekai
 			int widthIndex = note is NoteBase { IsNextRush: true }
 				? Mathf.RoundToInt(note.LaneEndF - note.LaneStartF + 1f) - 1
 				: note.LaneEnd - note.LaneStart;
-			_downOmni = note.Direction == NoteDirection.Down;
-			bool useSlan = note.Direction is not (NoteDirection.Default or NoteDirection.Down);
+			bool down = note.Direction >= NoteDirection.Down;
+			bool diagonal = note.Direction is not (NoteDirection.Default or NoteDirection.Down);
+			// The diagonal artwork already leans left. Down markers travel in note space,
+			// so display their selected artwork on the unrotated renderer.
+			bool useSlan = diagonal && !down;
 			bool showArrow = note is not NoteBase { IsNextRushConnectorHeadVisual: true };
-			SetArrow(defaultArrow, defaultArrowSprites, widthIndex, showArrow && !useSlan);
+			SetArrow(defaultArrow, down && diagonal ? slanArrowSprites : defaultArrowSprites, widthIndex, showArrow && !useSlan);
 			SetArrow(slanArrow, slanArrowSprites, widthIndex, showArrow && useSlan);
 			if (defaultArrow != null)
 			{
-				defaultArrow.flipY = _downOmni;
+				defaultArrow.flipX = note.Direction == NoteDirection.DownRight;
+				defaultArrow.flipY = down;
+				// Reflect the sprite within its own rectangle, even with a bottom pivot.
+				_downFlipOffset = down && defaultArrow.sprite != null
+					? (defaultArrow.sprite.rect.height - 2f * defaultArrow.sprite.pivot.y) / defaultArrow.sprite.pixelsPerUnit : 0f;
 			}
 
 			_currentArrow = useSlan ? slanArrow : defaultArrow;
@@ -69,12 +77,9 @@ namespace Sekai
 
 			if (slanRoot != null && useSlan)
 			{
-				bool down = note.Direction is NoteDirection.DownLeft or NoteDirection.DownRight;
-				bool rotateFromLeft = note.Direction is NoteDirection.Left or NoteDirection.DownRight;
+				bool rotateFromLeft = note.Direction == NoteDirection.Left;
 				slanRoot.localScale = rotateFromLeft ? LiveUtility.Vector3One : LiveUtility.Vector3OneMinusX;
-				Vector3 angles = rotateFromLeft ? LiveUtility.FlickLeftEulerAngles : LiveUtility.FlickRightEulerAngles;
-				if (down) angles.z += 180f;
-				slanRoot.localEulerAngles = angles;
+				slanRoot.localEulerAngles = rotateFromLeft ? LiveUtility.FlickLeftEulerAngles : LiveUtility.FlickRightEulerAngles;
 			}
 		}
 
@@ -86,15 +91,15 @@ namespace Sekai
 
 		protected void UpdateFlickArrow(float musicTime)
 		{
-			if (_currentMoveRoot == null || _currentArrow == null)
+			if (note == null || _currentMoveRoot == null || _currentArrow == null)
 			{
 				return;
 			}
 
 			float t = Mathf.Repeat(musicTime * SCROLL_COUNT, 1f);
-			if (note is NoteBase { IsNextRush: true })
+			bool down = note.Direction >= NoteDirection.Down;
+			if (down || note is NoteBase { IsNextRush: true })
 			{
-				bool down = note.Direction >= NoteDirection.Down;
 				float distance = down ? 1f - t : t;
 				float horizontal = note.Direction switch
 				{
@@ -103,6 +108,7 @@ namespace Sekai
 					_ => 0f
 				};
 				var offset = new Vector3(horizontal, 2f, 0f) * distance;
+				if (_currentArrow.flipY) offset.y += _downFlipOffset;
 				_currentMoveRoot.localPosition = _currentMoveRoot == slanMoveRoot && slanRoot != null
 					? Vector3.Scale(Quaternion.Inverse(slanRoot.localRotation) * offset, slanRoot.localScale)
 					: offset;
@@ -111,7 +117,7 @@ namespace Sekai
 			}
 
 			float y = t * 2f;
-			_currentMoveRoot.localPosition = Vector3.up * (_downOmni ? -y : y);
+			_currentMoveRoot.localPosition = Vector3.up * y;
 			float alphaT = Mathf.Clamp01(y - 1f);
 			_currentArrow.color = Color.Lerp(ColorUtility.WHITE_ALPHA_1, ColorUtility.WHITE_ALPHA_0, alphaT);
 		}

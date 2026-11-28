@@ -14,13 +14,14 @@ namespace Sekai
             internal Vector4 Slice;
         }
 
-        private readonly Dictionary<Sprite, Part> _parts = new();
+        private readonly Dictionary<(Sprite, bool), Part> _parts = new();
 
-        internal Part ResolvePart(Sprite reference)
+        internal Part ResolvePart(Sprite reference, bool down = false)
         {
             if (reference == null) return null;
-            if (_parts.TryGetValue(reference, out var part)) return part;
-            if (TryGetBinding("notes." + reference.name, out var b))
+            if (_parts.TryGetValue((reference, down), out var part)) return part;
+            string name = down ? reference.name + "_down" : reference.name;
+            if (TryGetBinding("notes." + name, out var b))
             {
                 var slot = b.slot;
                 var r = slot.NoteSlice;
@@ -32,14 +33,14 @@ namespace Sekai
                 var border = Vector4.Scale(reference.border, new Vector4(ratio.x, ratio.y, ratio.x, ratio.y));
                 float ppu = reference.pixelsPerUnit * ratio.x;
                 var sprite = Sprite.Create(b.texture, rect, pivot, ppu, 0, SpriteMeshType.FullRect, border);
-                sprite.name = reference.name;
+                sprite.name = name;
                 Vector2 scale = Pair(slot.Scale, Vector2.one);
                 var offset = Pair(slot.Position, Vector2.zero) * LiveConfig.widthX;
                 part = new Part { Sprite = sprite, Scale = scale, Offset = offset,
                     Slice = new Vector4((rect.y + pivot.y * rect.height) / slot.Height,
                         slot.Height / rect.height * reference.rect.height / reference.pixelsPerUnit * scale.y, offset.y, 0) };
             }
-            _parts.Add(reference, part);
+            _parts.Add((reference, down), part);
             return part;
         }
 
@@ -85,10 +86,12 @@ namespace Sekai
             _usesSlice = renderer.sharedMaterial != null && renderer.sharedMaterial.HasProperty(_sliceProperty);
         }
 
-        internal void Bind(LiveNoteSkin skin)
+        internal void Bind(LiveNoteSkin skin, SpriteRenderer downArrow)
         {
             _reference = _renderer.sprite;
-            _part = skin.ResolvePart(_reference);
+            _part = _renderer == downArrow ? skin.ResolvePart(_reference, down: true) : null;
+            if (_part != null) _renderer.flipY = false;
+            else _part = skin.ResolvePart(_reference);
             if (_part == null) return;
             Vector2 size = _renderer.size;
             _renderer.sprite = _part.Sprite;

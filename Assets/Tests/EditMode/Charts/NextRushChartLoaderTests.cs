@@ -573,9 +573,20 @@ namespace OpenSekai.Tests.EditMode.Charts
                     view.Move(1.8f);
                     bool down = direction >= NoteDirection.Down;
                     bool isOmni = direction is NoteDirection.Default or NoteDirection.Down;
-                    Vector3 Offset() => isOmni ? omni.transform.localPosition
+                    Vector3 Offset() => isOmni || down ? omni.transform.localPosition
                         : slanted.parent.localRotation * Vector3.Scale(slanted.localPosition, slanted.parent.localScale);
-                    if (isOmni) Assert.That(omni.flipY, Is.EqualTo(down));
+                    if (down || isOmni)
+                    {
+                        Assert.That(omni.flipY, Is.EqualTo(down));
+                        Assert.That(omni.flipX, Is.EqualTo(direction == NoteDirection.DownRight));
+                        Assert.That(omni.transform.localScale, Is.EqualTo(Vector3.one));
+                        if (down)
+                        {
+                            float travel = 2f * (1f - Mathf.Repeat(1.8f * 2f, 1f));
+                            float bottom = omni.transform.localPosition.y + omni.localBounds.min.y;
+                            Assert.That(bottom, Is.EqualTo(travel).Within(.001f));
+                        }
+                    }
                     var first = Offset();
                     Assert.That(first.y, Is.GreaterThan(0f));
                     if (!isOmni)
@@ -589,6 +600,40 @@ namespace OpenSekai.Tests.EditMode.Charts
                 }
             }
             finally { UnityEngine.Object.DestroyImmediate(view.gameObject); }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DownFlickArrowsRenderTheDiagonalTextureInTheRequestedDirection(bool right)
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Requires a graphics device");
+            var cameraHost = new GameObject("Arrow camera");
+            var arrowHost = new GameObject("Arrow");
+            try
+            {
+                var camera = cameraHost.AddComponent<Camera>();
+                camera.orthographic = true;
+                camera.orthographicSize = 3f;
+                camera.aspect = 1f;
+                camera.transform.position = new Vector3(0f, 0f, -5f);
+                var arrow = arrowHost.AddComponent<SpriteRenderer>();
+                const string skin = "live/note/custom01/";
+                arrow.sharedMaterial = Resources.Load<Material>(skin + "materials/NoteArrow");
+                arrow.sprite = Resources.Load<Sprite>(skin + "textures/noteskin/notes_flick_arrow_04_diagonal");
+                arrow.flipX = right;
+                arrow.flipY = true;
+                // Sample the left wing of the four-lane arrow and the empty space opposite it.
+                Vector2 wing = (new Vector2(65f, arrow.sprite.rect.height - 150f) - arrow.sprite.pivot) / arrow.sprite.pixelsPerUnit;
+                var point = new Vector3(right ? -wing.x : wing.x, -wing.y);
+                var pixels = ReadGuidePixels(camera, arrow, point, new Vector3(-point.x, point.y));
+                Assert.That(pixels[0].maxColorComponent, Is.GreaterThan(.45f));
+                Assert.That(pixels[1].maxColorComponent, Is.LessThan(.15f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(arrowHost);
+                UnityEngine.Object.DestroyImmediate(cameraHost);
+            }
         }
 
         [TestCase(-1)]

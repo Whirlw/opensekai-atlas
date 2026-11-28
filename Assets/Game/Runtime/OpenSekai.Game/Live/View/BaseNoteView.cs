@@ -23,6 +23,7 @@ namespace Sekai
 		private MaterialPropertyBlock _palette;
 		private int _style;
 		private NoteSkinRenderer[] _skinRenderers;
+		protected virtual SpriteRenderer DownArrowForSkin => null;
 
 		internal void PrepareSkin()
 		{
@@ -32,7 +33,8 @@ namespace Sekai
 
 		internal void BindSkin(LiveNoteSkin skin)
 		{
-			foreach (var renderer in _skinRenderers) renderer.Bind(skin);
+			var downArrow = DownArrowForSkin;
+			foreach (var renderer in _skinRenderers) renderer.Bind(skin, downArrow);
 		}
 
 		internal void MoveWithSkin(float time)

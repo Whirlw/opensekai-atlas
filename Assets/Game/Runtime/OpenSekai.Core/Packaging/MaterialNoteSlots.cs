@@ -21,11 +21,9 @@ namespace OpenSekai.MaterialPacks
             };
             for (int i = 0; i < 7; i++) slots.Add("notes.notes_" + i);
             foreach (string weight in new[] { "", "crtcl_" })
-                foreach (string direction in new[] { "", "_diagonal" })
+                foreach (string direction in new[] { "", "_diagonal", "_down", "_diagonal_down" })
                     for (int i = 1; i <= 6; i++)
                         slots.Add("notes.notes_flick_arrow_" + weight + "0" + i + direction);
-            // Both upstream sets use the third diagonal sprite for four-lane ordinary flicks.
-            slots.Remove("notes.notes_flick_arrow_04_diagonal");
             return slots;
         }
     }

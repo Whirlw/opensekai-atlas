@@ -104,7 +104,10 @@ namespace OpenSekai.Tests.PlayMode
                             for (int width = 1; width <= widths; width++)
                             {
                                 Check(new VisibleNote(1, width, category, type));
-                                if (widths > 1) Check(new VisibleNote(1, width, category, type) { Direction = NoteDirection.Left });
+                                if (widths > 1)
+                                    foreach (var direction in new[] { NoteDirection.Left, NoteDirection.Down,
+                                        NoteDirection.DownLeft, NoteDirection.DownRight })
+                                        Check(new VisibleNote(1, width, category, type) { Direction = direction });
                             }
 
                             void Check(NoteBase note)
@@ -118,6 +121,18 @@ namespace OpenSekai.Tests.PlayMode
                                     var reference = expected[i].sprite;
                                     if (reference == null) continue;
                                     string key = "notes." + reference.name;
+                                    if (note.Direction >= NoteDirection.Down && expected[i].flipY)
+                                    {
+                                        string width = (note.LaneEnd - note.LaneStart + 1).ToString("00");
+                                        string weight = note.Type == NoteType.Critical ? "crtcl_" : "";
+                                        string angle = note.Direction == NoteDirection.Down ? "" : "_diagonal";
+                                        Assert.That(reference.name, Is.EqualTo("notes_flick_arrow_" + weight + width + angle));
+                                        bool hasDown = group.Sprites.ContainsKey(key + "_down");
+                                        if (hasDown) key += "_down";
+                                        Assert.That(actual[i].sprite.name, Is.EqualTo(key.Substring("notes.".Length)));
+                                        Assert.That(actual[i].flipY, Is.EqualTo(!hasDown));
+                                        Assert.That(actual[i].flipX, Is.EqualTo(note.Direction == NoteDirection.DownRight));
+                                    }
                                     if (!group.Sprites.TryGetValue(key, out var slot))
                                     {
                                         Assert.That(actual[i].sprite, Is.SameAs(reference), key);
