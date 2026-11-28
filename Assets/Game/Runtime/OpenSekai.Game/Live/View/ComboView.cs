@@ -266,7 +266,7 @@ namespace Sekai
 			}
 		}
 
-		private static float GlowPulse => (Mathf.Sin(Time.time * AP_EFFECT_SPEED) + 1f) * 0.5f;
+		private static float GlowPulse => (Mathf.Sin(Live.LiveMotion.EffectTime * AP_EFFECT_SPEED) + 1f) * 0.5f;
 
 		private void Update()
 		{

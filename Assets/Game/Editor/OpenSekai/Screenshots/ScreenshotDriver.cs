@@ -754,6 +754,7 @@ namespace OpenSekai.EditorTools.Screenshots
             // clock before that interval can move the first simulation frame by a variable amount.
             TakeClock(controller);
             controller.CaptureTimeMs = controller.TimelineStartMs;
+            LiveMotion.CaptureSongSeconds = controller.CaptureTimeMs / 1000f;
             yield return WaitUntil(() => controller.JustPlayingState, "the live to start");
             yield return new WaitForEndOfFrame();
         }
@@ -767,6 +768,7 @@ namespace OpenSekai.EditorTools.Screenshots
             stepMs = Math.Max(1L, stepMs);
             Time.captureDeltaTime = stepMs / 1000f;
             controller.CaptureTimeMs += stepMs;
+            LiveMotion.CaptureSongSeconds = controller.CaptureTimeMs / 1000f;
             yield return new WaitForEndOfFrame();
             TakeClock(controller);
         }
@@ -796,17 +798,21 @@ namespace OpenSekai.EditorTools.Screenshots
         {
             foreach (ParticleSystem system in UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                if (system == null || !_seededParticles.Add(system) || !system.useAutoRandomSeed)
-                {
-                    continue;
-                }
+                if (system == null || !_seededParticles.Add(system)) continue;
+                uint hash = StableHash(system.transform);
+                // Coplanar transparent emitters otherwise tie on depth and are ordered
+                // by transient renderer IDs, even when every simulated particle matches.
+                if (system.TryGetComponent<ParticleSystemRenderer>(out var renderer)
+                    && system.GetComponentInParent<ParticleSystemController>(true) != null)
+                    renderer.sortingFudge += (hash / (float)uint.MaxValue - 0.5f) * 0.001f;
+                if (!system.useAutoRandomSeed) continue;
                 bool playing = system.isPlaying;
                 if (playing)
                 {
                     system.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
                 }
                 system.useAutoRandomSeed = false;
-                system.randomSeed = StableHash(system.transform);
+                system.randomSeed = hash;
                 if (playing)
                 {
                     system.Play(false);
@@ -846,6 +852,7 @@ namespace OpenSekai.EditorTools.Screenshots
             {
                 LiveMotion.CaptureScheduler = null;
                 LiveMotion.CaptureParticleRandom = null;
+                LiveMotion.CaptureSongSeconds = null;
                 _motionClock.Reset();
                 _seededParticles.Clear();
                 Time.captureDeltaTime = 0f;
