@@ -36,7 +36,7 @@ namespace Sekai
 
         internal void Submit(Voice voice, Voice[] additional = null) => _pending.Enqueue((voice, additional));
 
-        internal void Render(float[] output, int channels, int rate, long blockStart)
+        internal void Render(float[] output, int channels, int rate, long blockStart, float outputVolume = 1f)
         {
             Array.Clear(output, 0, output.Length);
             while (_pending.TryDequeue(out var cue))
@@ -77,8 +77,9 @@ namespace Sekai
             float target = peak > .8f ? .8f / peak : 1f;
             float startGain = Math.Min(_gain, target);
             _gain = target + (startGain - target) * (float)Math.Exp(-frames / (.06 * rate));
-            if (startGain == 1f && _gain == 1f) return;
-            float step = (_gain - startGain) / frames;
+            if (startGain == 1f && _gain == 1f && outputVolume == 1f) return;
+            float step = (_gain - startGain) * outputVolume / frames;
+            startGain *= outputVolume;
             for (int frame = 0, index = 0; frame < frames; frame++)
             {
                 float gain = startGain + frame * step;

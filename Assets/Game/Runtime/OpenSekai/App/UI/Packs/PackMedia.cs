@@ -210,7 +210,7 @@ namespace OpenSekai.App.UI
                 _clip = AudioClip.Create(item.File, wave.Frames, wave.Channels, wave.Rate, false);
                 _clip.SetData(samples, 0);
                 _source.clip = _clip;
-                _source.volume = PreviewVolume();
+                _source.volume = SoundManager.Instance.GetEffectVolume(MaterialPackAudio.Cue(item.Slot));
                 _source.Play();
                 _playingUntil = Time.unscaledTime + _clip.length + 0.05f;
                 return true;
@@ -248,7 +248,7 @@ namespace OpenSekai.App.UI
             {
                 sound.LoadSoundBundle(LiveConfig.BUILTIN_HIT_SOUND_BUNDLE, false);
                 sound.LoadSoundBundle(LiveConfig.LIVE_COMMON_SOUND_BUNDLE, false);
-                _builtinPlayback = sound.PlaySE(MaterialPackAudio.Cue(slot), PreviewVolume());
+                _builtinPlayback = sound.PlaySE(MaterialPackAudio.Cue(slot));
             }
             catch (Exception e)
             {
@@ -308,13 +308,6 @@ namespace OpenSekai.App.UI
             }
 
             _icons.Clear();
-        }
-
-        private static float PreviewVolume()
-        {
-            ApplicationLocalSettings settings = ApplicationLocalSettings.LoadFromStorage();
-            float se = settings.LiveVolume?.Se ?? 1f;
-            return Mathf.Clamp01(se);
         }
 
         private static async UniTask<Texture2D> DecodeAsync(string path, string hash, string name, CancellationToken token)

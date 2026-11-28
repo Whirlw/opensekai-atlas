@@ -2,6 +2,7 @@ using System.Collections;
 using System.Linq;
 using CriWare;
 using NUnit.Framework;
+using OpenSekai.App.UI;
 using Sekai;
 using Sekai.Live;
 using UnityEngine;
@@ -68,7 +69,12 @@ namespace OpenSekai.Tests.PlayMode
                     AudioListener.GetOutputData(block, 0);
                     peak = block.Max(x => Mathf.Abs(x));
                 }
-                Assert.That(peak, Is.InRange(.01f, .801f), "the listener receives the limited note output");
+                Assert.That(peak, Is.InRange(.01f, .321f), "the listener receives the attenuated note output");
+                sound.SetupVolume(1f, 1f, .25f, 1f);
+                yield return new WaitForSecondsRealtime(.2f);
+                AudioListener.GetOutputData(block, 0);
+                Assert.That(block.Max(x => Mathf.Abs(x)), Is.EqualTo(peak * .25f).Within(.005f),
+                    "the hit volume slider also scales already playing, heavily limited hold loops");
                 sound.StopAll();
                 Assert.That(bus.TryGetClip(loop, out _), Is.False);
             }
@@ -79,6 +85,46 @@ namespace OpenSekai.Tests.PlayMode
                 sound.StopAll();
                 UserDataManager.Instance.FreeLiveBootData = previous;
                 Object.Destroy(clip);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MenuPressAtFullUiVolumeIsSixDecibelsAboveTheOriginalClip()
+        {
+            Assert.That(CriAtomAudioRuntime.EnsureInitialized(), Is.True);
+            var clip = Resources.Load<AudioClip>("UiSound/Zen/press");
+            var host = new GameObject("UI reference");
+            var reference = host.AddComponent<AudioSource>();
+            float previous = UiSound.Volume;
+            var block = new float[8192];
+            AudioListener.GetOutputData(block, 0);
+            float peak = 0f;
+            IEnumerator Measure()
+            {
+                double end = Time.realtimeSinceStartupAsDouble + clip.length + .3;
+                peak = 0f;
+                while (Time.realtimeSinceStartupAsDouble < end)
+                {
+                    yield return null;
+                    AudioListener.GetOutputData(block, 0);
+                    peak = Mathf.Max(peak, block.Max(Mathf.Abs));
+                }
+            }
+            try
+            {
+                reference.PlayOneShot(clip);
+                yield return Measure();
+                float original = peak;
+                Assert.That(original, Is.GreaterThan(.01f));
+                UiSound.Volume = 1f;
+                UiSound.Play(UiCue.Press);
+                yield return Measure();
+                Assert.That(peak / original, Is.EqualTo(2f).Within(.08f));
+            }
+            finally
+            {
+                UiSound.Volume = previous;
+                Object.Destroy(host);
             }
         }
 

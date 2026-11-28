@@ -37,6 +37,7 @@ namespace OpenSekai.App.UI
     internal static class UiSound
     {
         private const string CLIP_FOLDER = "UiSound/Zen/";
+        private const float UI_GAIN = 2f;
 
         /// <summary>The same cue again inside this window is dropped, so a double fire never doubles up.</summary>
         private const float REPEAT_WINDOW = 0.04f;
@@ -80,7 +81,7 @@ namespace OpenSekai.App.UI
             }
 
             _lastPlayed[cue] = now;
-            source.PlayOneShot(clip, Volume);
+            source.PlayOneShot(clip, Volume * UI_GAIN);
         }
 
         /// <summary>Plays <paramref name="cue"/> whenever <paramref name="button"/> is clicked, after its own listeners.</summary>

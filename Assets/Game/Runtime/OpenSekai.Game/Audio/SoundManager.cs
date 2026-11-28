@@ -76,7 +76,7 @@ namespace Sekai
 		{
 			_volume.Set(master, bgm, se);
 			_soundEffectPlayer?.SetVolume(_volume.SoundEffect);
-			if (CriAtomAudioRuntime.NoteBus != null) CriAtomAudioRuntime.NoteBus.SetVolume(_volume.SoundEffect);
+			if (CriAtomAudioRuntime.NoteBus != null) CriAtomAudioRuntime.NoteBus.SetVolume(_volume.Note);
 			_ingameBgmPlayer?.SetVolume(_volume.Bgm * IngameBgmGain);
 		}
 
@@ -294,12 +294,15 @@ namespace Sekai
 
 		public uint PlaySE(string cueName, float volume = 1f, float startTime = 0f, int playerIndex = 1)
 		{
-			return PlaySEInternal(cueName, volume, startTime);
+			return PlaySEInternal(cueName, GetEffectVolume(cueName) * Mathf.Clamp01(volume), startTime);
 		}
+
+		public float GetEffectVolume(string cueName) =>
+			AudioCatalog.IsLiveTapCueName(cueName) ? _volume.Note : _volume.SoundEffect;
 
 		public void PlaySEOneShot(string cueName, int priority = 0)
 		{
-			PlaySEInternal(cueName, 1f, 0f);
+			PlaySE(cueName);
 		}
 
 		public uint PlayIngameSE(string cueName)
@@ -314,10 +317,11 @@ namespace Sekai
 			var demo = Sekai.Core.Live.LiveDemoController.Current;
 			if (demo != null && !demo.Audible) return 0;
 			int priority = loop || AudioCatalog.IsLiveTapCueName(cueName) ? NotePriority : UiPriority;
+			float volume = priority == NotePriority ? _volume.Note : _volume.SoundEffect;
 			var audio = CurrentMaterialAudio;
-			if (audio != null && audio.TryPlay(cueName, loop, _volume.SoundEffect, sequence, priority, dspTime, out uint playback))
+			if (audio != null && audio.TryPlay(cueName, loop, volume, sequence, priority, dspTime, out uint playback))
 				return playback;
-			return PlaySEInternal(cueName, 1f, 0f, sequence, loop, priority, dspTime);
+			return PlaySEInternal(cueName, volume, 0f, sequence, loop, priority, dspTime);
 		}
 
 		public void PlayIngameSEOneShot(string cueName)
@@ -361,7 +365,7 @@ namespace Sekai
 			{
 				CriAtomExPlayer player = GetSoundEffectPlayer();
 				player.SetCue(acb, resolvedCueName);
-				player.SetVolume(_volume.SoundEffect * Mathf.Clamp01(volume));
+				player.SetVolume(volume);
 				if (startTime > 0f)
 				{
 					player.SetStartTime((long)(startTime * 1000f));

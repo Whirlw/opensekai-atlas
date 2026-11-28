@@ -40,7 +40,7 @@ namespace OpenSekai.App.Bootstrap
             if (!await PackagedBundleStartup.WaitForReadyAsync(this)) return;
             ApplicationLocalSettings settings = ApplicationLocalSettings.LoadFromStorage();
             SoundManager.Instance.SetupVolume(
-                1f, settings.SystemVolume.Bgm, settings.SystemVolume.Se, settings.SystemVolume.Voice);
+                1f, settings.SystemVolume.Bgm, settings.LiveVolume.Se, settings.SystemVolume.Voice);
 
             // A delivered sound pack lives in StreamingAssets/sound; it replaces the cue sheets.
             SoundManager.Instance.LoadExternalSoundPack();

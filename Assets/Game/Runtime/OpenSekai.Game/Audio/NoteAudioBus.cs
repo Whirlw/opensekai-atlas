@@ -23,7 +23,7 @@ namespace Sekai
         private AudioSource _source;
         private AudioClip _carrier;
         private volatile int _rate;
-        private float _volume = 1f;
+        private volatile float _volume = 1f;
 
         internal void Initialize()
         {
@@ -54,8 +54,7 @@ namespace Sekai
 
         internal void SetVolume(float volume)
         {
-            if (_volume == volume) return;
-            _source.volume = _volume = volume;
+            _volume = volume;
         }
 
         internal uint Play(CriAtomExAcb.CueAudioClip[] clips, bool loop, double dspTime, int sequence)
@@ -129,7 +128,7 @@ namespace Sekai
         private void OnAudioFilterRead(float[] data, int channels)
         {
             int rate = _rate;
-            if (rate > 0) _mixer.Render(data, channels, rate, (long)Math.Round(AudioSettings.dspTime * rate));
+            if (rate > 0) _mixer.Render(data, channels, rate, (long)Math.Round(AudioSettings.dspTime * rate), _volume);
         }
 
         private void LateUpdate()
