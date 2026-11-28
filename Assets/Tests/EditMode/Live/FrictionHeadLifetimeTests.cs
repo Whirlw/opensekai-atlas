@@ -279,20 +279,26 @@ namespace OpenSekai.Tests.EditMode.Live
 			Assert.That(hold.IsHeldForVisuals(bar, (float)bar.VisualTailTime), Is.False);
 		}
 
+		private sealed class RecordingTapEffect : TapEffectView
+		{
+			internal readonly List<string> Cues = new();
+			internal override void SubmitSe(string cue, int noteId, double dspTime) => Cues.Add(cue);
+		}
+
 		private List<string> BindSoundRecorder(bool native)
 		{
-			var sounds = _view.NativeSounds;
-			if (native) _harness.BindViews(_view);
-			else
+			if (native)
 			{
-				var front = _viewObject.AddComponent<LiveFrontView>();
-				var tap = _viewObject.AddComponent<TapEffectView>();
-				const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-				typeof(LiveFrontView).GetField("_tapEffect", fields).SetValue(front, tap);
-				typeof(TapEffectView).GetField("_playSeAction", fields).SetValue(tap, (System.Action)(() => sounds.Add("legacy")));
-				_harness.BindViews(_view, front);
+				_harness.BindViews(_view);
+				return _view.NativeSounds;
 			}
-			return sounds;
+			var front = _viewObject.AddComponent<LiveFrontView>();
+			var tap = _viewObject.AddComponent<RecordingTapEffect>();
+			tap.SetupSEDict();
+			const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+			typeof(LiveFrontView).GetField("_tapEffect", fields).SetValue(front, tap);
+			_harness.BindViews(_view, front);
+			return tap.Cues;
 		}
 
 		[TestCase(false)]
@@ -316,6 +322,8 @@ namespace OpenSekai.Tests.EditMode.Live
 					Assert.That(sounds.Count, Is.EqualTo(millis < 980 ? 0 : millis < 1980 ? 1 : 2), $"at {millis} ms");
 			}
 			Assert.That(tail.Result, Is.EqualTo(NoteResult.Perfect));
+			string cue = critical ? LiveSoundDefine.SE_LIVE_FRICTION_CRITICAL : LiveSoundDefine.SE_LIVE_FRICTION;
+			Assert.That(sounds, Is.EqualTo(new[] { cue, cue }));
 		}
 
 		[TestCase(false, 30f, 0.94f)]
@@ -359,7 +367,7 @@ namespace OpenSekai.Tests.EditMode.Live
 			Assert.That(_view.Judged, Has.Count.EqualTo(1));
 			Assert.That(sounds, Has.Count.EqualTo(1));
 			Step(1.1f, false);
-			Assert.That(sounds, Is.EqualTo(new[] { native ? LiveSoundDefine.SE_LIVE_FRICTION_CRITICAL : "legacy" }));
+			Assert.That(sounds, Is.EqualTo(new[] { native ? LiveSoundDefine.SE_LIVE_FRICTION_CRITICAL : LiveSoundDefine.SE_LIVE_FRICTION }));
 		}
 
 		[Test]

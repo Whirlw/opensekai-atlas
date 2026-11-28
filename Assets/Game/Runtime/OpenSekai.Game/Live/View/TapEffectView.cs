@@ -110,7 +110,7 @@ namespace Sekai
 
 		public void Dispose() => Clear();
 
-		private void SetupSEDict()
+		internal void SetupSEDict()
 		{
 			_tapSEDict = new Dictionary<int, string>
 			{
@@ -454,7 +454,7 @@ namespace Sekai
 			}
 		}
 
-		private static void SubmitSe(string cue, int noteId, double dspTime)
+		internal virtual void SubmitSe(string cue, int noteId, double dspTime)
 		{
 			int requestSequence = LatencyCapture.RecordNoteSe(noteId, cue);
 			SoundManager.Instance.PlayIngameSEOneShot(cue, requestSequence, dspTime);

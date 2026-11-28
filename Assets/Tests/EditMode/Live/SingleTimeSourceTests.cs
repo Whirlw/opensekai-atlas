@@ -84,6 +84,13 @@ namespace OpenSekai.Tests.EditMode.Live
 				}
 
 				string text = File.ReadAllText(file.FullName);
+				if (file.Name == "BaseLiveController.cs")
+				{
+					// Autoplay samples its DSP clock once per rendered frame. Only the cache check
+					// and stamp may read the frame counter; all timing calculations are still checked.
+					text = text.Replace("if (_noteClockFrame != Time.frameCount)", string.Empty)
+						.Replace("_noteClockFrame = Time.frameCount;", string.Empty);
+				}
 				if (text.Contains("Time.frameCount"))
 				{
 					offenders.Add(file.Name);

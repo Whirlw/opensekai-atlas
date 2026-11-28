@@ -237,7 +237,7 @@ namespace Sekai.Core.Live
 					for (int g = 0; g < _group.Count; g++)
 					{
 						if (_assigned[g]) continue;
-						if (nearest < 0 || ClaimsSharedNote(key, inputs[_group[g]], inputs[_group[nearest]], ref frame))
+						if (nearest < 0 || ClaimsPairKey(k, inputs[_group[g]], inputs[_group[nearest]], ref frame))
 						{
 							nearest = g;
 						}
@@ -257,6 +257,19 @@ namespace Sekai.Core.Live
 					other.Remove(_groupKeys[1]);
 				}
 			}
+		}
+
+		private bool ClaimsPairKey(int keyIndex, LiveLogic.InputTmp claimant, LiveLogic.InputTmp other, ref MusicScoreInfo frame)
+		{
+			NoteBase first = _groupKeys[0], second = _groupKeys[1];
+			if (LiveConfig.PreferNoteFaceOnSameBeat && keyIndex == 0 && first.MusicScoreInfo.time == second.MusicScoreInfo.time)
+			{
+				// Both fingers can reach both keys. Prefer the pairing with more presses on their key faces.
+				int direct = FaceHit(first, claimant.Lane) + FaceHit(second, other.Lane);
+				int swapped = FaceHit(first, other.Lane) + FaceHit(second, claimant.Lane);
+				if (direct != swapped) return direct > swapped;
+			}
+			return ClaimsSharedNote(_groupKeys[keyIndex], claimant, other, ref frame);
 		}
 
 		private static bool SameKeys(List<NoteBase> a, List<NoteBase> b)
@@ -365,7 +378,7 @@ namespace Sekai.Core.Live
 		}
 
 		/// <summary>
-		/// For one press, simultaneous keys are ordered by distance to the finger, then chart order.
+		/// For one press, simultaneous keys optionally prefer face hits, then use centre distance and chart order.
 		/// A matched pair has no single finger yet, so its keys are visited in chart order.
 		/// </summary>
 		private static void SortCandidates(List<NoteBase> notes, ref MusicScoreInfo frame, float? lane = null)
@@ -388,12 +401,21 @@ namespace Sekai.Core.Live
 		{
 			if (lane.HasValue && a.MusicScoreInfo.time == b.MusicScoreInfo.time)
 			{
+				if (LiveConfig.PreferNoteFaceOnSameBeat)
+				{
+					int faceA = FaceHit(a, lane.Value), faceB = FaceHit(b, lane.Value);
+					if (faceA != faceB) return faceA > faceB;
+				}
 				float distanceA = a.LaneDistance(ref frame, lane.Value);
 				float distanceB = b.LaneDistance(ref frame, lane.Value);
 				if (distanceA != distanceB) return distanceA < distanceB;
 			}
 			return PrecedesForOneFinger(a, b);
 		}
+
+		// Endpoints are lane centres, including fractional centres on native charts.
+		private static int FaceHit(NoteBase note, float lane) =>
+			lane >= note.LaneStartF - 0.5f && lane <= note.LaneEndF + 0.5f ? 1 : 0;
 
 		/// <summary>
 		/// Decides whether a note joins the list the judging pass walks, and whether it is the note

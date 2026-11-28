@@ -24,6 +24,7 @@ namespace OpenSekai.Tests.EditMode.Live
         private Mouse _isolatedMouse;
         private Mouse _previousMouse;
         private bool _previousLegacyTiming;
+        private bool _previousFacePreference;
         private MusicScoreInfo _previousFrame;
         private LiveConfig.NoteTypeJudgeData _previousJudgeData;
 
@@ -49,10 +50,12 @@ namespace OpenSekai.Tests.EditMode.Live
         public void SetUp()
         {
             _previousLegacyTiming = LiveConfig.UseLegacyJudgeTiming;
+            _previousFacePreference = LiveConfig.PreferNoteFaceOnSameBeat;
             _previousFrame = MusicScore.CurrentFrameInfo;
             _previousJudgeData = LiveConfig.noteTypeJudgeData;
             LiveConfig.LoadMasterConfig();
             LiveConfig.UseLegacyJudgeTiming = false;
+            LiveConfig.PreferNoteFaceOnSameBeat = false;
             _previousMouse = Mouse.current;
             _isolatedMouse = InputSystem.AddDevice<Mouse>();
             _source = new FakeTouchSource();
@@ -66,6 +69,7 @@ namespace OpenSekai.Tests.EditMode.Live
             InputSystem.RemoveDevice(_isolatedMouse);
             if (_previousMouse != null && _previousMouse.added) _previousMouse.MakeCurrent();
             LiveConfig.UseLegacyJudgeTiming = _previousLegacyTiming;
+            LiveConfig.PreferNoteFaceOnSameBeat = _previousFacePreference;
             LiveConfig.noteTypeJudgeData = _previousJudgeData;
             MusicScore.CurrentFrameInfo = _previousFrame;
         }
@@ -424,6 +428,68 @@ namespace OpenSekai.Tests.EditMode.Live
             {
                 LiveConfig.UseFramePressMatching = previous;
             }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SplitFrameLongHeadsAt6088FollowTheFacePreference(bool enabled)
+        {
+            const float target = 6.088f;
+            LongNote Bar(int id, int left, int right)
+            {
+                var bar = new LongNote(Info(target), id, left, right, NoteCategory.Long, NoteType.Default, 1f, 1.5f);
+                bar.AddNoteListAndSetupChildNote(new NormalNote(Info(7.5f), id + 10, left, right,
+                    NoteCategory.Long, 1f, NoteType.Default, 0f));
+                return bar;
+            }
+            var wide = Bar(1154, 0, 7);
+            var narrow = Bar(1068, 8, 11);
+            Arrange(narrow, wide);
+            LiveConfig.PreferNoteFaceOnSameBeat = enabled;
+            _logic.OnUpdate(6.086f, INPUT_TIME + 6.086);
+            _source.Add(PressAt(1, 6.71f, INPUT_TIME + 6.082, 3));
+            _logic.OnInput();
+            Assert.That(wide.Head.IsSettled, Is.EqualTo(enabled));
+            Assert.That(narrow.Head.IsSettled, Is.EqualTo(!enabled));
+
+            _source.Clear();
+            _logic.OnUpdate(6.094f, INPUT_TIME + 6.094);
+            _source.Add(PressAt(2, 9.45f, INPUT_TIME + 6.087, 4));
+            _logic.OnInput();
+            _source.Clear();
+            _logic.OnUpdate(6.219f, INPUT_TIME + 6.219);
+            _logic.OnInput();
+            Assert.That(wide.Head.Result, Is.EqualTo(enabled ? NoteResult.Perfect : NoteResult.Miss));
+            Assert.That(narrow.Head.Result, Is.EqualTo(NoteResult.Perfect));
+        }
+
+        [TestCase(5, 6, 6.4f, 0f, true)]    // Both faces: nearer narrow key.
+        [TestCase(9, 9, 7.9f, 0f, true)]    // Both margins: nearer narrow key.
+        [TestCase(9, 9, 7.5f, 0f, false)]   // Inclusive right edge of the wide face.
+        [TestCase(8, 11, 6.71f, -0.01f, true)] // Earlier narrow key keeps timing priority.
+        public void FacePreferenceRespectsBoundsDistanceAndChartTime(int left, int right, float lane,
+            float narrowTime, bool expectNarrow)
+        {
+            LiveConfig.PreferNoteFaceOnSameBeat = true;
+            var wide = new NormalNote(Info(0f), 1, 0, 7, NoteCategory.Normal, 1f, NoteType.Default, 2f);
+            var narrow = new NormalNote(Info(narrowTime), 2, left, right, NoteCategory.Normal, 1f, NoteType.Default, 2f);
+            var input = Input(1, lane, narrow, wide);
+            Sort(input);
+            Assert.That(input.CandidateNotes, Is.EqualTo(new[] { expectNarrow ? narrow : wide }));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void MatchedSameBeatPairCanPutBothFingersOnFaces(bool enabled)
+        {
+            LiveConfig.PreferNoteFaceOnSameBeat = enabled;
+            var wide = new NormalNote(Info(0f), 1, 0, 7, NoteCategory.Normal, 1f, NoteType.Default, 2f) { ChartOrder = 0 };
+            var narrow = new NormalNote(Info(0f), 2, 5, 6, NoteCategory.Normal, 1f, NoteType.Default, 2f) { ChartOrder = 1 };
+            var onBoth = Input(1, 5.4f, wide, narrow);
+            var onWide = Input(2, 6.8f, wide, narrow);
+            Sort(onBoth, onWide);
+            Assert.That(onBoth.CandidateNotes, Is.EqualTo(new[] { enabled ? narrow : wide }));
+            Assert.That(onWide.CandidateNotes, Is.EqualTo(new[] { enabled ? wide : narrow }));
         }
 
         [Test]

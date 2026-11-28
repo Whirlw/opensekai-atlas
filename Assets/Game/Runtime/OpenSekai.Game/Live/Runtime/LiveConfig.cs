@@ -72,6 +72,7 @@ namespace Sekai.Live
 		/// press is judged alone in timestamp order. Loaded from <see cref="LiveSettingData.UseFramePressMatching"/>.
 		/// </summary>
 		public static bool UseFramePressMatching;
+		public static bool PreferNoteFaceOnSameBeat;
 
 		public static readonly int LotteryPraiseCount;
 
@@ -321,6 +322,7 @@ namespace Sekai.Live
 			ScoreMakerPreviewModeIndex = liveSettingData.ScoreMakerPreviewModeIndex;
 			UseLegacyJudgeTiming = liveSettingData.UseLegacyJudgeTiming;
 			UseFramePressMatching = liveSettingData.UseFramePressMatching;
+			PreferNoteFaceOnSameBeat = liveSettingData.PreferNoteFaceOnSameBeat;
 			CacheSpeedTime = 0f;
 			CacheTimingTime = 0f;
 			NoteSpeedOffset = 0.04f;

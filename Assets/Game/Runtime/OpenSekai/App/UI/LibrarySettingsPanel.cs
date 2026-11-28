@@ -139,7 +139,8 @@ namespace OpenSekai.App.UI
 
             // Left column: timing, then display.
             float top = 0f;
-            LibrarySettingRows.Section timing = _rows.AddSection(content, "判定与延迟", 5, 0f, rightStart, top);
+            const int TIMING_ROWS = 6;
+            LibrarySettingRows.Section timing = _rows.AddSection(content, "判定与延迟", TIMING_ROWS, 0f, rightStart, top);
             // See TimingCompensation for what each one moves.
             AddTimingRow(timing, "音频延迟",
                 "调整打歌时背景音乐的播放时间。如果音符先到线、鼓点随后才响，可以增大这个值。\n\n+30 ms 会让音乐提前 30 毫秒，−30 ms 会让音乐推迟 30 毫秒。打击音仍在触发判定时播放。",
@@ -162,7 +163,10 @@ namespace OpenSekai.App.UI
                 () => _settings.UseLegacyJudgeTiming || _settings.UseFramePressMatching ? 1 : 0,
                 index => { _settings.UseFramePressMatching = index == 1; SaveSettings(); }, 150f,
                 locked: () => _settings.UseLegacyJudgeTiming);
-            top += LibrarySettingRows.SectionHeight(5) + gap;
+            _rows.AddSwitch(timing, "同拍键面优先",
+                () => _settings.PreferNoteFaceOnSameBeat,
+                value => { _settings.PreferNoteFaceOnSameBeat = value; SaveSettings(); });
+            top += LibrarySettingRows.SectionHeight(TIMING_ROWS) + gap;
 
             const int DISPLAY_ROWS = 11;
             LibrarySettingRows.Section display = _rows.AddSection(content, "画面", DISPLAY_ROWS, 0f, rightStart, top);

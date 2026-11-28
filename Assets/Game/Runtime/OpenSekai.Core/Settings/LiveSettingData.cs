@@ -141,6 +141,8 @@ namespace Sekai
 		/// </summary>
 		public bool UseFramePressMatching { get; set; }
 
+		public bool PreferNoteFaceOnSameBeat { get; set; }
+
 		public bool? UseVSync { get; set; }
 
 		public int NoteEffect { get; set; }
@@ -253,6 +255,7 @@ namespace Sekai
 			FrameRateLimit = 0;
 			UseLegacyJudgeTiming = false;
 			UseFramePressMatching = false;
+			PreferNoteFaceOnSameBeat = true;
 			NoteEffect = 0;
 			_noteShowRate = 0f;
 			FeverEffectTypeIndex = 0;
