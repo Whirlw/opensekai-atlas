@@ -112,8 +112,10 @@ namespace OpenSekai.Tests.EditMode
             LibraryMode previous = LibraryModes.Selected;
             void Clear()
             {
-                foreach (var mode in new[] { LibraryMode.Auto, LibraryMode.Practice, LibraryMode.ConstantScroll, LibraryMode.Death })
+                foreach (var mode in new[] { LibraryMode.Auto, LibraryMode.Practice, LibraryMode.ConstantScroll })
                     if (LibraryModes.Enabled(mode)) LibraryModes.Toggle(mode);
+                // 死亡's slot steps through 死亡 and 完美 before it is off again.
+                while (LibraryModes.Enabled(LibraryMode.Death | LibraryMode.Perfect)) LibraryModes.Toggle(LibraryMode.Death);
             }
             try
             {
@@ -126,6 +128,11 @@ namespace OpenSekai.Tests.EditMode
                 LibraryModes.Toggle(LibraryMode.ConstantScroll);
                 Assert.That(LibraryModes.Unranked, Is.True);
                 LibraryModes.Toggle(LibraryMode.Death);
+                Assert.That(LibraryModes.Selected, Is.EqualTo(LibraryMode.Perfect | LibraryMode.ConstantScroll));
+                Assert.That(LibraryModes.Shown(LibraryMode.Death), Is.EqualTo(LibraryMode.Perfect));
+                Assert.That(LibraryModes.Locked(LibraryMode.Auto), Is.True);
+                LibraryModes.Toggle(LibraryMode.Death);
+                Assert.That(LibraryModes.Selected, Is.EqualTo(LibraryMode.ConstantScroll));
                 LibraryModes.Toggle(LibraryMode.Practice);
                 LibraryModes.Toggle(LibraryMode.Auto);
                 Assert.That(LibraryModes.Locked(LibraryMode.Death), Is.True);
@@ -134,8 +141,10 @@ namespace OpenSekai.Tests.EditMode
             finally
             {
                 Clear();
-                foreach (LibraryMode mode in Enum.GetValues(typeof(LibraryMode)))
+                foreach (var mode in new[] { LibraryMode.Auto, LibraryMode.Practice, LibraryMode.ConstantScroll })
                     if ((previous & mode) != 0) LibraryModes.Toggle(mode);
+                if ((previous & (LibraryMode.Death | LibraryMode.Perfect)) != 0) LibraryModes.Toggle(LibraryMode.Death);
+                if ((previous & LibraryMode.Perfect) != 0) LibraryModes.Toggle(LibraryMode.Death);
             }
         }
 

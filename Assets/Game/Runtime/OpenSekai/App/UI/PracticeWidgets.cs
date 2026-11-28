@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 namespace OpenSekai.App.UI
 {
-    /// <summary>The plain buttons and anchor placement the practice controls and the library's mode card share.</summary>
+    /// <summary>The plain buttons and anchor placement the practice controls use.</summary>
     internal static class PracticeWidgets
     {
         internal static void Place(Transform control, float left, float bottom, float right, float top)

@@ -18,6 +18,9 @@ namespace Sekai.Core.Live
 		internal SkillLogic SkillLogic { get; set; } = new NullSkillLogic();
 		internal float NoteDisplayTimeOffset { get; set; }
 		internal bool ComboBroken { get; set; }
+
+		/// <summary>完美 mode: a judgement below PERFECT landed, so the controller starts the song over.</summary>
+		internal bool PerfectBroken { get; set; }
 		internal int TapCount { get; set; }
 
 		/// <summary>
@@ -60,6 +63,7 @@ namespace Sekai.Core.Live
 			_timeline.Reset();
 			_endExclusive = double.PositiveInfinity;
 			ComboBroken = false;
+			PerfectBroken = false;
 			TapCount = 0;
 			presentation.Reset();
 			MusicScore?.ResetNote();

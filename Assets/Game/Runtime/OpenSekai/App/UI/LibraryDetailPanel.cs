@@ -87,6 +87,16 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI _noRecordTitle;
         private readonly TextMeshProUGUI _noRecordBody;
 
+        private const float MODE_TILE_SIZE = 36f;
+        private const float MODE_TILE_GAP = 6f;
+        private const float MODE_ICON_SIZE = 28f;
+        private const float MODE_LABEL_GAP = 12f;
+        private const float MODE_LABEL_WIDTH = 48f;
+        private readonly Image _modesIcon;
+        private readonly TextMeshProUGUI _modesLabel;
+        private readonly Image[] _modeTiles = new Image[LibraryModes.All.Length];
+        private readonly Image[] _modeTileIcons = new Image[LibraryModes.All.Length];
+
         private readonly Button _startButton;
         private readonly Image _startBackground;
         private readonly TextMeshProUGUI _startLabel;
@@ -305,11 +315,25 @@ namespace OpenSekai.App.UI
             RectTransform actions = LibraryUi.CreateRect("Actions", _content);
             LibraryWidgets.BottomStrip(actions, 0f, 0f, 0f, ACTION_HEIGHT);
 
+            // 模式 names itself with an icon and its label; every mode that is on adds its square.
             Button modes = LibraryWidgets.PillButton(
-                "Modes", actions, "模式", () => openModes?.Invoke(), MODE_WIDTH, ACTION_HEIGHT,
+                "Modes", actions, string.Empty, () => openModes?.Invoke(), MODE_WIDTH, ACTION_HEIGHT,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary);
+            LibraryWidgets.Outline((Image)modes.targetGraphic, ACTION_HEIGHT * 0.5f);
+            _modesIcon = LibraryWidgets.Icon(modes.transform, LibraryIcon.Grid, LibraryTheme.Colors.TextSecondary, MODE_ICON_SIZE);
+            _modesLabel = LibraryWidgets.Label(
+                "ModesLabel", modes.transform, "模式", 22f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.Place((RectTransform)modes.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                 Vector2.zero, new Vector2(MODE_WIDTH, ACTION_HEIGHT));
+            for (int i = 0; i < _modeTiles.Length; i++)
+            {
+                LibraryMode mode = LibraryModes.All[i];
+                _modeTiles[i] = LibraryWidgets.Panel(
+                    mode + "Tile", modes.transform, MODE_TILE_SIZE * LibraryModeRow.TILE_RADIUS, LibraryModes.Tint(mode));
+                _modeTileIcons[i] = LibraryWidgets.Icon(
+                    _modeTiles[i].transform, LibraryModes.Icon(mode), LibraryTheme.Colors.TextOnAccent, 22f);
+            }
+            RefreshModes();
 
             Button moreButton = LibraryWidgets.PillButton(
                 "More", actions, string.Empty, () => more?.Invoke(), ACTION_HEIGHT, ACTION_HEIGHT,
@@ -329,6 +353,43 @@ namespace OpenSekai.App.UI
             _startIcon.rectTransform.anchoredPosition = new Vector2(-63f, 0f);
 
             Show(null, null, false);
+        }
+
+        /// <summary>
+        /// Lays the 模式 button out: its label, led by the plain mode icon while nothing is on and by
+        /// the square of each mode that is on otherwise, so the page says how the next play will run
+        /// without opening the card. The whole group stays centered.
+        /// </summary>
+        internal void RefreshModes()
+        {
+            int count = 0;
+            foreach (LibraryMode slot in LibraryModes.All)
+            {
+                if (LibraryModes.Enabled(LibraryModes.Shown(slot))) count++;
+            }
+
+            float lead = count == 0 ? MODE_ICON_SIZE : count * MODE_TILE_SIZE + (count - 1) * MODE_TILE_GAP;
+            float left = -(lead + MODE_LABEL_GAP + MODE_LABEL_WIDTH) * 0.5f;
+            Vector2 center = new Vector2(0.5f, 0.5f);
+            Vector2 leftCenter = new Vector2(0f, 0.5f);
+
+            _modesIcon.enabled = count == 0;
+            LibraryWidgets.Place(_modesIcon.rectTransform, center, leftCenter, new Vector2(left, 0f), new Vector2(MODE_ICON_SIZE, MODE_ICON_SIZE));
+            LibraryWidgets.Place(_modesLabel.rectTransform, center, leftCenter,
+                new Vector2(left + lead + MODE_LABEL_GAP, 0f), new Vector2(MODE_LABEL_WIDTH, 32f));
+
+            float x = left;
+            for (int i = 0; i < _modeTiles.Length; i++)
+            {
+                LibraryMode shown = LibraryModes.Shown(LibraryModes.All[i]);
+                bool on = LibraryModes.Enabled(shown);
+                _modeTiles[i].gameObject.SetActive(on);
+                if (!on) continue;
+                _modeTiles[i].color = LibraryModes.Tint(shown);
+                _modeTileIcons[i].sprite = LibraryShapes.Icon(LibraryModes.Icon(shown));
+                LibraryWidgets.Place(_modeTiles[i].rectTransform, center, leftCenter, new Vector2(x, 0f), new Vector2(MODE_TILE_SIZE, MODE_TILE_SIZE));
+                x += MODE_TILE_SIZE + MODE_TILE_GAP;
+            }
         }
 
         internal ChartInfoAccess Access { get; private set; }

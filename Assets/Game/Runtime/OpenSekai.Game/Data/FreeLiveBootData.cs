@@ -27,6 +27,9 @@ namespace Sekai
 
 		public bool Death { get; set; }
 
+		/// <summary>Any judgement below PERFECT starts the song over, without a failure.</summary>
+		public bool Perfect { get; set; }
+
 		public string RetrySourceId { get; set; }
 		public string RetrySource { get; set; }
 		public System.Action<string, string, string, string> RecordRetryStart { get; set; }

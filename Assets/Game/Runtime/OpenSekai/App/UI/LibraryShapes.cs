@@ -7,7 +7,8 @@ namespace OpenSekai.App.UI
     {
         Back, Search, Add, Refresh, Settings, List, Grid, Check, Wave, Play, More,
         Close, Minus, ChevronRight, Export, Trash, Info, Forward,
-        Heart, Comment, Clock, Trophy, Tag, Globe, Download, Browser, User, Bundle, Star, Lock
+        Heart, Comment, Clock, Trophy, Tag, Globe, Download, Browser, User, Bundle, Star, Lock,
+        ModeAuto, ModePractice, ModeConstantScroll, ModeDeath
     }
 
     /// <summary>
@@ -290,7 +291,9 @@ namespace OpenSekai.App.UI
 
             const int VIEW_SIZE = 24;
             // The bundle also appears at 120 canvas units on the mode card; a star pops to twice its size.
-            int scale = icon == LibraryIcon.Bundle ? 8 : icon == LibraryIcon.Star ? 4 : SCALE;
+            // A mode icon shows both on its row's tile and, smaller, on the 模式 button.
+            bool mipmapped = icon == LibraryIcon.Star || icon >= LibraryIcon.ModeAuto;
+            int scale = icon == LibraryIcon.Bundle ? 8 : mipmapped ? 4 : SCALE;
             int size = VIEW_SIZE * scale;
             var pixels = new Color32[size * size];
             for (int y = 0; y < size; y++)
@@ -304,7 +307,7 @@ namespace OpenSekai.App.UI
             }
 
             // A star mostly shows at a quarter of its texture; without mipmaps its thin points go ragged there.
-            Texture2D texture = CreateTexture(icon.ToString(), size, size, pixels, icon == LibraryIcon.Star);
+            Texture2D texture = CreateTexture(icon.ToString(), size, size, pixels, mipmapped);
             sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f * scale);
             _icons[icon] = sprite;
             return sprite;
@@ -413,6 +416,28 @@ namespace OpenSekai.App.UI
                     // A solid body under a tall shackle.
                     return Mathf.Min(RoundedRectRing(point, new Vector2(12f, 15.7f), new Vector2(6.6f, 4.8f), 1.4f, true),
                         Mathf.Min(Mathf.Max(Ring(12, 7.6f, 3.9f), point.y - 7.6f), Mathf.Min(Line(8.1f, 7.6f, 8.1f, 12f), Line(15.9f, 7.6f, 15.9f, 12f))));
+                case LibraryIcon.ModeAuto:
+                    // A play head inside a turning arrow: the chart plays itself.
+                    return Mathf.Min(RefreshDistance(point),
+                        Triangle(point, new Vector2(10f, 8.6f), new Vector2(10f, 15.4f), new Vector2(15.6f, 12f)) - 0.6f);
+                case LibraryIcon.ModePractice:
+                    // A crosshair on a target.
+                    return Mathf.Min(Mathf.Min(Ring(12, 12, 7.2f), Circle(12, 12, 2.3f)),
+                        Mathf.Min(Mathf.Min(Line(12, 2.5f, 12, 5.5f), Line(12, 18.5f, 12, 21.5f)),
+                            Mathf.Min(Line(2.5f, 12, 5.5f, 12), Line(18.5f, 12, 21.5f, 12))));
+                case LibraryIcon.ModeConstantScroll:
+                    // Two arrows falling side by side at one speed.
+                    float Fall(float x) => Mathf.Min(Line(x, 4.5f, x, 19.5f),
+                        Mathf.Min(Line(x, 19.5f, x - 3f, 16f), Line(x, 19.5f, x + 3f, 16f)));
+                    return Mathf.Min(Fall(7.5f), Fall(16.5f));
+                case LibraryIcon.ModeDeath:
+                    // A skull: eyes, nose and the gaps between its teeth are cut out of the solid head.
+                    float head = Mathf.Min(Circle(12, 10.2f, 7.6f),
+                        RoundedRectRing(point, new Vector2(12f, 17.6f), new Vector2(3.4f, 2.6f), 1.2f, true));
+                    float eyes = Mathf.Min(Circle(8.9f, 10.6f, 2.3f), Circle(15.1f, 10.6f, 2.3f));
+                    float nose = Triangle(point, new Vector2(12f, 13.3f), new Vector2(10.9f, 15.3f), new Vector2(13.1f, 15.3f));
+                    float Gap(float x) => Mathf.Max(Mathf.Abs(point.x - x) - 0.5f, 17.9f - point.y);
+                    return Mathf.Max(head, -Mathf.Min(Mathf.Min(eyes, nose), Mathf.Min(Gap(10.6f), Gap(13.4f))));
                 default:
                     return Mathf.Min(Circle(5, 12, 1.9f), Mathf.Min(Circle(12, 12, 1.9f), Circle(19, 12, 1.9f)));
             }

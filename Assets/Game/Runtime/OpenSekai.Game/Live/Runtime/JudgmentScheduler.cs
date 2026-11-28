@@ -672,6 +672,11 @@ namespace Sekai.Core.Live
 			if (_session.BootData is FreeLiveBootData { Death: true } && note.HasJudgment
 				&& note.Result != NoteResult.None && _session.Score.combo == 0)
 				_session.ComboBroken = true;
+			// Auto and Pass are the answers of notes that carry no grade of their own; only a real
+			// grade below PERFECT ends a 完美 run.
+			if (!_session.IsAuto && _session.BootData is FreeLiveBootData { Perfect: true } && note.HasJudgment
+				&& note.Result is NoteResult.Great or NoteResult.Good or NoteResult.Bad or NoteResult.Miss)
+				_session.PerfectBroken = true;
 			_presentation.UpdateCombo(_session.Views, note, _session.ScoreLogic?.Score ?? default);
 		}
 

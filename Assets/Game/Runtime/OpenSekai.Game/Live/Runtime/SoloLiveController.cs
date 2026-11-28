@@ -18,6 +18,8 @@ namespace Sekai.Core.Live
 		private RankingSettlement _settlement;
 		private bool _retiredByPlayer;
 		private bool _restartDan;
+		/// <summary>What the next retry is recorded as: the pause menu's, or 完美 mode's own restart.</summary>
+		private string _retrySource = "pause";
 		private DanLiveSong DanSong => (BootData as FreeLiveBootData)?.DanSong;
 		private ILivePauseMenu _pauseOverlay;
 		private MusicInfoView _musicInfoView;
@@ -259,6 +261,15 @@ namespace Sekai.Core.Live
 			{
 				_liveLogic?.OnInput();
 			}
+			if (state == LiveControllerState.Playing && _practice == null && _liveLogic?.Session.PerfectBroken == true)
+			{
+				// 完美 mode: the first judgement below PERFECT starts the song over. It is a retry, not
+				// a failure, so nothing of the failed-live sequence plays.
+				_retrySource = "perfect";
+				Retry();
+				_retrySource = "pause";
+				return;
+			}
 			if (state == LiveControllerState.Playing && _practice == null && _liveLogic?.Result == 2 && _liveLogic.IsNotesAllFinished)
 			{
 				OnFinished();
@@ -467,7 +478,7 @@ namespace Sekai.Core.Live
 			if (BootData is FreeLiveBootData boot)
 			{
 				boot.RetrySourceId = _playId;
-				boot.RetrySource = "pause";
+				boot.RetrySource = _retrySource;
 			}
 			_playId = System.Guid.NewGuid().ToString("N");
 			_settlement = null;

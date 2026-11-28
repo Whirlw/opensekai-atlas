@@ -538,6 +538,7 @@ namespace OpenSekai.App.UI
                         RetryFrom = retryFrom,
                         ConstantScroll = LibraryModes.Enabled(LibraryMode.ConstantScroll),
                         Death = LibraryModes.Enabled(LibraryMode.Death),
+                        Perfect = LibraryModes.Enabled(LibraryMode.Perfect),
                         Practice = LibraryModes.Enabled(LibraryMode.Practice)
                             ? LibraryModes.FullSong() : null
                     },
