@@ -60,7 +60,6 @@ namespace Sekai
 			{
 				UnityEngine.InputSystem.InputSystem.ResetDevice(device, false);
 			}
-			_touchesDirty = true;
 		}
 
 		public static void Disable()
