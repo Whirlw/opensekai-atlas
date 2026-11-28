@@ -40,7 +40,10 @@ namespace OpenSekai.App.UI
             RectTransform stage = LibraryUi.CreateRect("Stage", _modal.Body);
             LibraryWidgets.Inset(stage, 0f, FOOTER + 16f, 0f, 0f);
             _coinItem = new Item(stage, "CoinItem");
-            LibraryWidgets.CoinIcon(_coinItem.Picture, 134f);
+            // The 商店's coin, at rest.
+            RectTransform coin = new ShopCoin(_coinItem.Picture, "Coin", 134f, glow: false).Root;
+            Vector2 middle = new Vector2(0.5f, 0.5f);
+            LibraryWidgets.Place(coin, middle, middle, Vector2.zero, new Vector2(134f, 134f));
             _medalItem = new Item(stage, "MedalItem");
             _medal = new MedalPlate(_medalItem.Picture, "RewardMedal", _medalSize, glow: true);
             _avatarItem = new Item(stage, "AvatarItem");

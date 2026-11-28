@@ -40,8 +40,8 @@ namespace OpenSekai.App.UI
         internal static readonly Color32 Ink = new Color32(135, 83, 30, 255);
         private static readonly Color32 _light = new Color32(255, 240, 204, 255);
         private static readonly Color32 _fieldGold = new Color32(244, 178, 92, 255);
-        private static readonly Color32 _edgeLit = new Color32(214, 148, 70, 255);
-        private static readonly Color32 _edgeShade = new Color32(146, 90, 34, 255);
+        internal static readonly Color32 EdgeLit = new Color32(214, 148, 70, 255);
+        internal static readonly Color32 EdgeShade = new Color32(146, 90, 34, 255);
 
         private readonly float _size;
         private readonly Image _side;
@@ -174,7 +174,7 @@ namespace OpenSekai.App.UI
                 side.localScale = new Vector3(width, 1f, 1f);
                 side.sizeDelta = new Vector2(_size + thickness * Mathf.Abs(across) / width, _size);
                 // Showing on the left, the edge faces the light; on the right, away from it.
-                _side.color = Color.Lerp(_edgeShade, _edgeLit, 0.5f + 0.5f * facing * Mathf.Sign(across));
+                _side.color = Color.Lerp(EdgeShade, EdgeLit, 0.5f + 0.5f * facing * Mathf.Sign(across));
             }
 
             // Turned away from the light, the face darkens toward its edge's color.

@@ -127,8 +127,9 @@ namespace OpenSekai.App.UI
             _content = content.gameObject.AddComponent<CanvasGroup>();
             _content.blocksRaycasts = false;
             _medal = new MedalThumb(content, "Medal", _medalSize);
-            _coin = LibraryWidgets.CoinIcon(content, 46f);
-            _coin.anchoredPosition = new Vector2(0f, CAPTION * 0.5f);
+            // The 商店's coin, at rest.
+            _coin = new ShopCoin(content, "Coin", 46f, glow: false).Root;
+            LibraryWidgets.Place(_coin, center, center, new Vector2(0f, CAPTION * 0.5f), new Vector2(46f, 46f));
             _avatarSlot = LibraryUi.CreateRect("AvatarSlot", content);
             _caption = LibraryWidgets.Label("RewardCaption", Root, string.Empty, 15f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                 TextAlignmentOptions.Center);
