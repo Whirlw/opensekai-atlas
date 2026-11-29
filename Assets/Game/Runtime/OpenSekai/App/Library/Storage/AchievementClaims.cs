@@ -28,6 +28,10 @@ namespace OpenSekai.App.Library
             public string Source;
             [JsonProperty(Required = Required.Always)]
             public DateTimeOffset Time;
+
+            internal static bool IsValid(string id, string scoreKey, string sourceId, string source) =>
+                !string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(scoreKey) &&
+                !string.IsNullOrWhiteSpace(sourceId) && source is ("pause" or "result" or "perfect");
         }
 
         internal long CoinRewards => _times.Keys.Concat(_times.Keys.SelectMany(Successors)).Distinct(StringComparer.Ordinal)
@@ -134,9 +138,8 @@ namespace OpenSekai.App.Library
             AchievementClaims claims;
             try { claims = ProfileBackupArchive.Parse(json).ToObject<AchievementClaims>(); }
             catch (JsonException e) { throw new InvalidDataException("Invalid achievement archive.", e); }
-            if (claims._retryStarts == null || claims._retryStarts.Any(pair => string.IsNullOrWhiteSpace(pair.Key) ||
-                pair.Value == null || string.IsNullOrWhiteSpace(pair.Value.ScoreKey) || string.IsNullOrWhiteSpace(pair.Value.SourceId) ||
-                pair.Value.Source is not ("pause" or "result") || pair.Value.Time == default))
+            if (claims._retryStarts == null || claims._retryStarts.Any(pair => pair.Value == null || pair.Value.Time == default ||
+                !RetryStart.IsValid(pair.Key, pair.Value.ScoreKey, pair.Value.SourceId, pair.Value.Source)))
                 throw new InvalidDataException("Invalid retry start.");
             if (claims._times.Keys.Any(string.IsNullOrWhiteSpace)) throw new InvalidDataException("Invalid unlocked achievement.");
             return claims;

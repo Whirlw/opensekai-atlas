@@ -447,17 +447,32 @@ namespace OpenSekai.Tests.EditMode.Packages
                 Is.EqualTo("2026-01-02"));
         }
 
-        [Test]
-        public void RetryStartSurvivesWithoutSettlementAndMergesOnce()
+        [TestCase("pause")]
+        [TestCase("result")]
+        [TestCase("perfect")]
+        public void RetryStartSurvivesWithoutSettlementAndMergesOnce(string source)
         {
-            _store.RecordRetryStart("new", "chart", "previous", "pause");
-            _store.RecordRetryStart("new", "chart", "previous", "pause");
+            _store.RecordRetryStart("new", "chart", "previous", source);
+            _store.RecordRetryStart("new", "chart", "previous", source);
+            _store = new PlayerProfileStore(_root);
+            Assert.That(_store.Read().Coins, Is.EqualTo(0));
             string zip = Path.Combine(_root, "retry.zip");
             _store.ExportBackup(zip);
             _store = new PlayerProfileStore(Path.Combine(_root, "restore"));
             _store.ConfirmImport(_store.PreviewBackup(zip).Id);
             Assert.That(Item("RETRY-01").Current, Is.EqualTo(1));
             Assert.That(_store.PreviewBackup(zip).HasChanges, Is.False);
+        }
+
+        [Test]
+        public void PerfectRetryCountsFromSettlementAloneAndOnlyOnceWhenAlsoRecordedAtStart()
+        {
+            Save(With(Play(1, "chart"), ("retrySource", "perfect"), ("retrySourceId", "prior")));
+            _store.RecordRetryStart("run-2", "chart", "run-1", "perfect");
+            Save(With(Play(2, "chart"), ("retrySource", "perfect"), ("retrySourceId", "run-1")));
+            _store = new PlayerProfileStore(_root);
+            Assert.That(Item("RETRY-02").Current, Is.EqualTo(2));
+            Assert.That(_store.Read().Coins, Is.EqualTo(280));
         }
 
         [Test]

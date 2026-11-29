@@ -100,8 +100,7 @@ namespace OpenSekai.App.Library
         {
             if (e == null || _events.Contains((e.Id, e.SongNumber))) return true;
             if (_last != null && e.CompareTo(_last) < 0) return false;
-            if (e.Play is { RetrySource: "pause" or "result" } retried && !string.IsNullOrEmpty(retried.RetrySourceId)
-                && !string.IsNullOrEmpty(retried.ScoreKey))
+            if (e.Play is { } retried && AchievementClaims.RetryStart.IsValid(e.Id, retried.ScoreKey, retried.RetrySourceId, retried.RetrySource))
                 TryAppend(new AchievementEvent { Id = e.Id, Time = e.Time, SongNumber = -1, RetryKey = retried.ScoreKey });
             _events.Add((e.Id, e.SongNumber));
             _last = e;

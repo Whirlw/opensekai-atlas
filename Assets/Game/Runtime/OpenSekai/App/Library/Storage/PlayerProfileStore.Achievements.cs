@@ -59,7 +59,7 @@ namespace OpenSekai.App.Library
 
         internal void RecordRetryStart(string id, string scoreKey, string sourceId, string source)
         {
-            if (string.IsNullOrEmpty(scoreKey) || string.IsNullOrEmpty(id) || string.IsNullOrEmpty(sourceId)) return;
+            if (!AchievementClaims.RetryStart.IsValid(id, scoreKey, sourceId, source)) return;
             var start = new AchievementClaims.RetryStart { Time = DateTimeOffset.UtcNow, ScoreKey = scoreKey, SourceId = sourceId, Source = source };
             try
             {
