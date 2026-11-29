@@ -14,7 +14,7 @@
 
 | 文档 | 内容 |
 | --- | --- |
-| [设置项](live-settings.md) | `LiveSettingData` 字段、曲库设置面板 9 项、存储位置 |
+| [设置项](live-settings.md) | `LiveSettingData` 字段、设置面板的六个标签页、存储位置 |
 | [构建宏](build-defines.md) | 编译宏的配置方式与已停用的宏 |
 | [术语表](glossary.md) | 曲包、谱面、AB、判定、规则版本等名词 |
 | [界面美术风格指南](ui-style-guide.md) | 打歌以外界面的配色、字号、部件、动效、文案与各界面截图 |

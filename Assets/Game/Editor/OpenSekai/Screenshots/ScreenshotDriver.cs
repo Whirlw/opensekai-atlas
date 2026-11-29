@@ -241,6 +241,8 @@ namespace OpenSekai.EditorTools.Screenshots
             {
                 ((LibraryView)view).ShowSettings();
                 settings = screen.GetComponentInChildren<LibrarySettingsPanel>(true);
+                // The panel reopens on the tab last used; the shot always starts from the first.
+                settings.SelectTab(default);
                 if (panel == "settings-trace")
                 {
                     GameObject trace = settings.transform.GetComponentsInChildren<Transform>(true)
@@ -325,6 +327,18 @@ namespace OpenSekai.EditorTools.Screenshots
                 if (panel == "result") resultPage.Skip();
                 yield return null;
                 yield return Capture(shot, FileStem(shot, null), detail, null);
+                if (panel == "settings")
+                {
+                    // The other tabs, one file each: settings-timing, settings-display and so on.
+                    foreach (LibrarySettingsPanel.SettingsTab tab in Enum.GetValues(typeof(LibrarySettingsPanel.SettingsTab)))
+                    {
+                        if (tab == default(LibrarySettingsPanel.SettingsTab)) continue;
+                        settings.SelectTab(tab);
+                        yield return new WaitForSecondsRealtime(0.3f);
+                        yield return Capture(shot, FileStem(shot, null) + "-" + tab.ToString().ToLowerInvariant(), "settings, " + tab, null);
+                    }
+                    settings.SelectTab(default);
+                }
             }
 
             settings?.Hide();

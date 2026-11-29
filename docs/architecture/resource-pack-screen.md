@@ -7,7 +7,7 @@
 
 ## 概述
 
-资源包页面与服务器页面一样，由代码构建，自带相机（`depth 103`）和 Canvas，并与首页和曲库共用 `Library.unity`。首页的资源包卡片会放大并铺满整页，然后页面从同色幕布中升起。从设置面板的「音符皮肤、打击音与特效」行也能进入。返回时回到进入前的页面，可能是首页、曲库或服务器。
+资源包页面与服务器页面一样，由代码构建，自带相机（`depth 103`）和 Canvas，并与首页和曲库共用 `Library.unity`。首页的资源包卡片会放大并铺满整页，然后页面从同色幕布中升起。这是唯一的入口，返回时回到首页。
 
 页面不自行保存状态，所有数据都来自 `MaterialPackStore.Shared`。进入页面时读取 `List()`。玩家每确认一次选择，页面都会通过 `SaveConfiguration` 在同一次提交中写入九类选择、内置套装和方案来源，然后重新读取。新的选择从下一次新开局起生效。当前局和局内重开继续使用开局时捕获的组合。
 
@@ -56,7 +56,7 @@
 
 `MaterialPackState.Builtin` 保存音符皮肤和打击特效的套装编号（1 或 2），音效固定为 1。旧索引缺少该字段时，从 `NoteSkinIndex` 和 `NoteEffect` 迁移；旧音效编号统一对应 `live_se_key`。原有外部组、顺序和逐槽指定保持不变。迁移结果在第一次写入时落盘；在此之前，每次读取都从同样的旧值得出同样结果，因此迁移是幂等的。
 
-开局时，`MaterialAudioPreparation` 在捕获资源组合的同时取得内置套装。`PlayService` 用 `PlaybackSettingsSnapshot.WithBuiltinSets` 把套装写入本局的设置快照，不修改 `LiveSettingsStore` 的数据。打歌场景中的 `BaseLiveController.Setup` 从 `BootData.LiveSettingData` 设置音符和打击特效的资源包名。打击音优先播放当局资源包提供的音效，缺项回退到 `live_se_key`。资源包索引无法读取时，快照保留旧设置的值。设置面板的三组开关已移除，原位置保留一个跳转到资源包页的入口。
+开局时，`MaterialAudioPreparation` 在捕获资源组合的同时取得内置套装。`PlayService` 用 `PlaybackSettingsSnapshot.WithBuiltinSets` 把套装写入本局的设置快照，不修改 `LiveSettingsStore` 的数据。打歌场景中的 `BaseLiveController.Setup` 从 `BootData.LiveSettingData` 设置音符和打击特效的资源包名。打击音优先播放当局资源包提供的音效，缺项回退到 `live_se_key`。资源包索引无法读取时，快照保留旧设置的值。设置面板的三组开关和后来的跳转行都已移除。
 
 ### 导入与卸载
 

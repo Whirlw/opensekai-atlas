@@ -1,6 +1,6 @@
 # Android 日志采集
 
-游戏内打开「设置 → 开发 → 日志」，可分别查看两类日志的占用空间、调整保留量或清空。系统日志默认保留最近 2000 行，保存在 `persistentDataPath/logs/system.log`，多行消息和异常堆栈按实际行数计算。游玩测试日志默认保留最近 10 局，测试模式开启后，每次开局及重试创建新的 `live-*.log`；暂停和恢复属于同一局，该局的 `latency-*.tsv` 采样随追踪文件一起清理。旧版文件缺少局标识，每个旧文件按一局计入。上述设置只管理游戏自身保存的文件。Android 的 Logcat 和 Unity 的 Editor.log、Player.log 由平台管理。
+游戏内打开「设置」的「日志」标签页，可分别查看两类日志的占用空间、调整保留量或清空。系统日志默认保留最近 2000 行，保存在 `persistentDataPath/logs/system.log`，多行消息和异常堆栈按实际行数计算。游玩测试日志默认保留最近 10 局，测试模式开启后，每次开局及重试创建新的 `live-*.log`；暂停和恢复属于同一局，该局的 `latency-*.tsv` 采样随追踪文件一起清理。旧版文件缺少局标识，每个旧文件按一局计入。同一页右侧按局列出游玩日志，显示歌曲名和开局时间；旧版日志没有记录歌曲名，显示「未记录歌曲」。「导出系统日志」和每局的「导出」会把文件打成 zip（`OpenSekai-system-log-<时间>.zip`、`OpenSekai-play-log-<开局时间>.zip`，后者包含该局的 `live-*.log` 和全部 `latency-*.tsv`），再交给系统的保存对话框，不需要连接电脑。上述设置只管理游戏自身保存的文件。Android 的 Logcat 和 Unity 的 Editor.log、Player.log 由平台管理。
 
 在仓库根目录用 PowerShell 7 运行。连接手机，开启 USB 调试并授权。工具会查找 Android SDK 或 Unity 自带的 ADB，也可以用 `-Adb` 指定路径。多台设备连接时，用 `-Device` 指定序列号。
 
@@ -23,7 +23,7 @@
 
 `hold-transitions.json` 只保留 `barExcute` 中前后状态不同的记录，包括谱面头时间、发生时的音乐时间、前后状态和原始行号。`-BarTime` 按日志中的谱面头时间（秒）筛选，同一时刻起头的多条长条均会匹配。Logcat 和 LiveTrace 可能记录同一个事件，以各自的来源和行号保留。这个筛选只涵盖日志中已经记录的状态变化。排查换手和回按时，可同时查看原始的 `Hold`、`Resident` 和 `Release` 记录。
 
-`live-*.log` 的第一行写着生成它的构建：`commit=<短哈希>[+dirty] built=<UTC 时间>`（`BuildStampBuildStep` 在每次打包前写入，`editor` 表示没有打包信息）。分析前先确认这个提交与仓库里要对照的代码一致；不一致时，日志反映的是另一份代码。
+`live-*.log` 的第一行写着生成它的构建：`commit=<短哈希>[+dirty] built=<UTC 时间>`（`BuildStampBuildStep` 在每次打包前写入，`editor` 表示没有打包信息）。第二行是 `# song=<歌曲名>`，日志页的列表读取这一行；没有歌曲名时不写。分析前先确认这个提交与仓库里要对照的代码一致；不一致时，日志反映的是另一份代码。
 
 开启「判定结果」（`Judge`）追踪后，长条内部点（`LongHoldCombo`）的每次变化都有一行。`pointDue` 表示到达谱面时刻，`by=` 是推进它的方法。`pointHit` 和 `pointMiss` 记录正常结算，`pointTailHit` 表示因关联尾键收到输入而判 `Perfect`，`pointTerminateHit` 和 `pointTerminateMiss` 记录收尾结算。每行带 `now`、`dueAt` 和所属长条的状态、是否有手指、当前判定车道。内部点在 ±83.3 ms 内记录父条处于按住或 `Last` 的接触，`inPlay` 表示是否已有记录。排查超窗 Miss 时对照整个接触窗内的条身状态。
 

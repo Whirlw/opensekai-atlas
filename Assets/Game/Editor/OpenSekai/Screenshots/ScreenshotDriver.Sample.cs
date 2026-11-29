@@ -159,13 +159,18 @@ namespace OpenSekai.EditorTools.Screenshots
             view.TryHandleBack();
 
             view.ShowSettings();
+            LibrarySettingsPanel settings = screen.GetComponentInChildren<LibrarySettingsPanel>(true);
+            settings.SelectTab(default);
             yield return new WaitForSecondsRealtime(0.8f);
             yield return Capture(shot, stem + "-settings", "settings", null);
-            LibrarySettingsPanel settings = screen.GetComponentInChildren<LibrarySettingsPanel>(true);
-            var scroll = (ScrollRect)settings.GetType().GetField("_mainScroll", ANY).GetValue(settings);
-            scroll.verticalNormalizedPosition = 0f;
-            yield return new WaitForSecondsRealtime(0.5f);
-            yield return Capture(shot, stem + "-settings-end", "settings, scrolled to the end", null);
+            foreach (LibrarySettingsPanel.SettingsTab tab in Enum.GetValues(typeof(LibrarySettingsPanel.SettingsTab)))
+            {
+                if (tab == default(LibrarySettingsPanel.SettingsTab)) continue;
+                settings.SelectTab(tab);
+                yield return new WaitForSecondsRealtime(0.5f);
+                yield return Capture(shot, stem + "-settings-" + tab.ToString().ToLowerInvariant(), "settings, " + tab, null);
+            }
+            settings.SelectTab(default);
             settings.Hide();
             Select("Aurora Line");
             yield return new WaitForSecondsRealtime(1f);

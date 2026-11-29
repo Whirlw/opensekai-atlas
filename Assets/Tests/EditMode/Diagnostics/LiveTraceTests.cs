@@ -29,6 +29,24 @@ namespace EditMode.Diagnostics
         }
 
         [Test]
+        public void ARoundsFileNamesItsSongOnOneLine()
+        {
+            LiveTrace.Shutdown();
+            LiveTrace.Enabled = true;
+            LiveTrace.BeginRound("Night\nSignal ");
+            string file = LiveTrace.LogFilePath;
+            LiveTrace.Shutdown();
+            try
+            {
+                Assert.That(System.IO.File.ReadAllLines(file)[1], Is.EqualTo("# song=Night Signal"));
+            }
+            finally
+            {
+                System.IO.File.Delete(file);
+            }
+        }
+
+        [Test]
         public void OnlyPlayingStartsARoundAndResumingKeepsTheSameFile()
         {
             LiveTrace.Shutdown();

@@ -334,21 +334,42 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public void LocalLogsOpenWithoutTestModeAndClearTheSelectedCategoryAfterConfirmation()
+        public void TheLogsTabWorksWithoutTestModeAndClearsTheSelectedCategoryAfterConfirmation()
         {
             var panel = LibrarySettingsPanel.Create(_canvas.transform, null);
             bool testMode = LiveTrace.Enabled;
             int previousLimit = LocalLogs.LineLimit;
             var dir = Directory.CreateDirectory(LocalLogs.DirectoryPath);
             string trace = Path.Combine(dir.FullName, "live-20261128-100001.log");
-            File.WriteAllText(trace, "fixture");
+            File.WriteAllText(trace, "# Open Sekai Atlas live trace\n# song=Night Signal\n[TL][Judge] fixture\n");
+            var saved = new List<string>();
+            var save = LocalLogExport.Save;
+            LocalLogExport.Save = archive =>
+            {
+                using (var zip = System.IO.Compression.ZipFile.OpenRead(archive))
+                    saved.Add(Path.GetFileName(archive) + ":" + string.Join(",", zip.Entries.Select(entry => entry.Name)));
+                return System.Threading.Tasks.Task.FromResult(true);
+            };
             try
             {
                 LiveTrace.Enabled = false;
                 panel.Show();
-                Find(panel.gameObject, "Row-日志").GetComponent<Button>().onClick.Invoke();
-                var modal = Find(panel.gameObject, "LocalLogs");
+                Find(panel.gameObject, "Tab-日志").GetComponent<Button>().onClick.Invoke();
+                var modal = Find(panel.gameObject, "Page-Logs");
                 Assert.That(modal.activeInHierarchy, Is.True);
+
+                // Each round is listed with its song and when it was played, and exports on its own.
+                var round = Find(modal, "Round-20261128-100001");
+                Assert.That(Text(round, "Song"), Is.EqualTo("Night Signal"));
+                Assert.That(Text(round, "Detail"), Does.StartWith("2026-11-28 10:00:01"));
+                Find(round, "Export").GetComponent<Button>().onClick.Invoke();
+                Assert.That(saved, Is.EqualTo(new[] { "OpenSekai-play-log-20261128-100001.zip:live-20261128-100001.log" }));
+                Assert.That(Text(modal, "Status"), Is.EqualTo("已导出「Night Signal」的日志。"));
+                // Edit mode has no log listener; the file the export reads is put there directly.
+                File.WriteAllText(Path.Combine(dir.FullName, "system.log"), "a line for the system log");
+                Find(modal, "Export", "Section-系统日志").GetComponent<Button>().onClick.Invoke();
+                Assert.That(saved.Count, Is.EqualTo(2));
+                Assert.That(saved[1], Does.StartWith("OpenSekai-system-log-").And.EndsWith(":system.log"));
                 var system = Find(modal, "Section-系统日志");
                 var field = Find(system, "Limit").GetComponent<TMP_InputField>();
                 field.onEndEdit.Invoke("17");
@@ -363,15 +384,54 @@ namespace OpenSekai.Tests.EditMode
                 clear.onClick.Invoke();
                 Assert.That(File.Exists(trace), Is.False);
                 Assert.That(Text(play, "Size"), Is.EqualTo("0 B"));
+                Assert.That(modal.GetComponentsInChildren<RectTransform>(true).Select(rect => rect.name), Has.None.StartsWith("Round-"));
+                Assert.That(Find(modal, "Empty").activeSelf, Is.True);
+                // Nothing to fold away: back leaves the card itself.
                 panel.Back();
-                Assert.That(modal.activeSelf, Is.False);
-                Assert.That(panel.IsOpen, Is.True);
+                Assert.That(panel.IsOpen, Is.False);
             }
             finally
             {
+                LocalLogExport.Save = save;
                 File.Delete(trace);
                 LocalLogs.SetLineLimit(previousLimit);
                 LiveTrace.Enabled = testMode;
+                panel.SelectTab(default);
+                panel.Hide();
+            }
+        }
+
+        [Test]
+        public void SettingsTabsShowOneModuleAtATimeAndReopenOnTheLastOne()
+        {
+            var panel = LibrarySettingsPanel.Create(_canvas.transform, null);
+            string[] tabs = { "游玩", "判定", "画面", "声音", "开发", "日志" };
+            string[] rows = { "Row-音符流速", "Row-音频延迟", "Row-帧率上限", "Row-音乐音量", "Row-测试模式", "Section-系统日志" };
+            try
+            {
+                panel.SelectTab(default);
+                panel.Show();
+                for (int i = 0; i < tabs.Length; i++)
+                {
+                    Find(panel.gameObject, "Tab-" + tabs[i]).GetComponent<Button>().onClick.Invoke();
+                    Assert.That((int)panel.CurrentTab, Is.EqualTo(i));
+                    for (int other = 0; other < rows.Length; other++)
+                    {
+                        Assert.That(Find(panel.gameObject, rows[other]).activeInHierarchy, Is.EqualTo(other == i), tabs[i] + " / " + rows[other]);
+                    }
+                }
+
+                panel.Hide();
+                panel.Show();
+                Assert.That(panel.CurrentTab, Is.EqualTo(LibrarySettingsPanel.SettingsTab.Logs));
+                Assert.That(Find(panel.gameObject, "Section-游玩测试日志").activeInHierarchy, Is.True);
+                // The resource pack part is reached from the home page only.
+                Assert.That(panel.GetComponentsInChildren<RectTransform>(true).Select(rect => rect.name),
+                    Has.None.Contains("音符皮肤"));
+            }
+            finally
+            {
+                panel.SelectTab(default);
                 panel.Hide();
             }
         }

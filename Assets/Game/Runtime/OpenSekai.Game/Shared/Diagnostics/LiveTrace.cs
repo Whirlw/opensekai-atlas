@@ -264,7 +264,12 @@ namespace OpenSekai.Shared.Diagnostics
                 var stream = new FileStream(_logFilePath, FileMode.Append, FileAccess.Write, FileShare.Read);
                 _sink = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
                 if (stream.Length == 0)
+                {
                     _sink.WriteLine("# Open Sekai Atlas live trace " + Application.version + " " + BuildStamp);
+                    // The log page lists rounds by this line.
+                    if (!string.IsNullOrWhiteSpace(_roundSong))
+                        _sink.WriteLine(LocalLogs.SONG_HEADER + _roundSong.Replace('\r', ' ').Replace('\n', ' ').Trim());
+                }
                 _sink.WriteLine(TraceBanner);
                 LocalLogs.TrimRounds(directory, LocalLogs.RoundLimit, RoundId);
             }
@@ -318,10 +323,14 @@ namespace OpenSekai.Shared.Diagnostics
             _sink?.Flush();
         }
 
-        internal static void BeginRound()
+        private static string _roundSong;
+
+        /// <param name="song">The title of the song being played; the round's trace file records it.</param>
+        internal static void BeginRound(string song = null)
         {
             Shutdown();
             ClearBuffer();
+            _roundSong = song;
             _inRound = true;
             if (Enabled) OpenSink();
         }

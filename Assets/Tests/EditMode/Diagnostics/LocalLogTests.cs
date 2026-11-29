@@ -78,5 +78,35 @@ namespace EditMode.Diagnostics
             LocalLogs.TrimRounds(_root, 0, null);
             Assert.That(Directory.GetFiles(_root).Select(Path.GetFileName), Is.EquivalentTo(unrelated));
         }
+
+        [Test]
+        public void RoundsAreListedNewestFirstWithTheirSongAndExportAllTheirFiles()
+        {
+            string older = "20261129-110000-638900000000000000";
+            string newer = "20261129-110530-638900000000000001";
+            string segment = "ff7e011ba84042a98648746149c00bc2";
+            File.WriteAllText(Path.Combine(_root, $"live-{older}.log"), "# Open Sekai Atlas live trace 1.0 editor\n# song=Aurora Line\n[TL][Judge] a\n");
+            File.WriteAllText(Path.Combine(_root, $"latency-{older}-{segment}.tsv"), "rows");
+            // Written before titles were recorded.
+            File.WriteAllText(Path.Combine(_root, $"live-{newer}.log"), "# Open Sekai Atlas live trace 1.0 editor\n[TL][Judge] b\n");
+            File.WriteAllText(Path.Combine(_root, "system.log"), "not a round");
+
+            var rounds = LocalLogs.ListRounds(_root);
+            Assert.That(rounds.Select(round => round.Id), Is.EqualTo(new[] { newer, older }));
+            Assert.That(rounds[0].Song, Is.Null);
+            Assert.That(rounds[0].StartedAt, Is.EqualTo(new DateTime(2026, 11, 29, 11, 5, 30)));
+            Assert.That(rounds[1].Song, Is.EqualTo("Aurora Line"));
+            Assert.That(rounds[1].Bytes, Is.EqualTo(new FileInfo(Path.Combine(_root, $"live-{older}.log")).Length + 4));
+
+            string output = Directory.CreateDirectory(Path.Combine(_root, "out")).FullName;
+            string archive = LocalLogs.WriteRoundArchive(_root, older, output);
+            Assert.That(Path.GetFileName(archive), Is.EqualTo("OpenSekai-play-log-20261129-110000.zip"));
+            using (var zip = System.IO.Compression.ZipFile.OpenRead(archive))
+            {
+                Assert.That(zip.Entries.Select(entry => entry.Name),
+                    Is.EquivalentTo(new[] { $"live-{older}.log", $"latency-{older}-{segment}.tsv" }));
+            }
+            Assert.That(() => LocalLogs.WriteRoundArchive(_root, "20200101-000000", output), Throws.InstanceOf<FileNotFoundException>());
+        }
     }
 }

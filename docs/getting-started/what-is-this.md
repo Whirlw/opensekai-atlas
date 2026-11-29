@@ -21,7 +21,7 @@ Open Sekai Atlas 是开源下落式音游，Android 应用显示为 OpenSekai。
 | --- | --- | --- |
 | 曲库首页 | `Assets/Game/Runtime/OpenSekai/App/UI/LibraryScreen.cs` | 代码构建的 UGUI 页面，含封面、手动/自动入口 |
 | 曲包导入 | `Assets/Game/Runtime/OpenSekai/App/UI/LibraryImport.cs` | Android 通过系统文档选择器导入 `.zip` / `.oskp`，Unity 编辑器也支持选择曲包文件夹 |
-| 设置面板 | `Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs` | 流速、判定延迟、帧率、亮度、音量和打歌素材 |
+| 设置面板 | `Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs` | 按游玩、判定、画面、声音、开发、日志六个标签页分组：流速、判定延迟、帧率、亮度、音量、诊断和本机日志 |
 | 加载浮层 | `Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs` | 开局进度文案 + 取消 |
 | 打歌运行时 | `Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/` | `SoloLiveController` / `LiveLogic` / `ScoreLogic` |
 | 结算页 | `Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.cs` | 曲库与服务器共用的全屏页：分数、评级、FC/AP、判定、本次成绩分与 Ranking Score 变化、再玩一次 / 返回来源页 |

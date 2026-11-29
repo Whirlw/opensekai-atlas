@@ -48,7 +48,7 @@
 | `-PlainAuto` | 打歌画面显示原始自动游玩（AUTO、不计连击），不加时显示 PERFECT + 连击 | 关 |
 | `-Theme` | 所有截图用哪套界面主题：`sakura` / `mint` / `amber` / `abyss` / `dusk` / `crimson` / `graphite` / `midnight` / `facet` / `block` / `ticket` / `leaf`。只在本次运行里生效，不读也不改本机保存的主题 | 默认外观 |
 | `-Library` | 拍曲库页 | 关 |
-| `-Settings` | 拍设置页 | 关 |
+| `-Settings` | 拍设置页的六个标签页：`settings.png`（游玩）和 `settings-timing` / `-display` / `-sound` / `-developer` / `-logs` | 关 |
 | `-SettingsTrace` | 拍设置页里的「追踪选项」子页 | 关 |
 | `-Result` | 拍结算页，可逗号分隔多个样例：`default`（首次通关）/ `fc`（同谱刷新）/ `ap`（新谱挤入第 30 名并跨档）/ `outside`（榜外谱刷新）/ `auto` / `failed` / `retired` / `savefailed` / `loaderror`。除 `loaderror` 外都取后端的 `SettlementSamples`，只换上当前选中曲包的封面和曲名。默认拍动画结束后的定格 | — |
 | `-ResultAt` | 结算页开场时间线上的秒数，可多个，每个时间拍一帧（如 `-Result ap -ResultAt 2.45,2.7` 拍升级动画） | — |

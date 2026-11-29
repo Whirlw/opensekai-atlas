@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using OpenSekai.App.Library;
 using CP;
+using LitMotion;
+using LitMotion.Extensions;
 using Sekai;
 using TMPro;
 using UnityEngine;
@@ -15,18 +17,35 @@ using Sekai.Live;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// Settings card of the player library, in the page's look: grouped rows in two columns for
-    /// timing, display, sound, appearance and developer options, and a 追踪选项 sub-page for the
-    /// trace categories. It edits the existing settings objects (<see cref="LiveSettingData"/> /
+    /// Settings card of the player library, in the page's look. The tabs in its header split the
+    /// options by module (游玩, 判定, 画面, 声音, 开发, 日志); each tab is a page of grouped rows in two
+    /// columns, and 开发 leads to a 追踪选项 sub-page for the trace categories. It edits the existing settings objects (<see cref="LiveSettingData"/> /
     /// <see cref="ApplicationLocalSettings"/>) so nothing about the stored format changes, and
     /// never touches editor-only preferences.
     /// </summary>
     public sealed class LibrarySettingsPanel : MonoBehaviour
     {
+        /// <summary>The tabs of the settings card, in the order they are shown.</summary>
+        internal enum SettingsTab
+        {
+            Gameplay,
+            Timing,
+            Display,
+            Sound,
+            Developer,
+            Logs
+        }
+
         private const float CARD_WIDTH = 1360f;
-        private const float CARD_HEIGHT = 880f;
+        private const float CARD_HEIGHT = 700f;
+        private const float TAB_WIDTH = 140f;
+        private const float TAB_HEIGHT = 56f;
         private const float COLUMN_GAP = 40f;
         private const float FOOTER_HEIGHT = 44f;
+
+        private static readonly string[] _tabLabels = { "游玩", "判定", "画面", "声音", "开发", "日志" };
+        // The card reopens on the tab the player last used, whichever page it is opened from.
+        private static SettingsTab _lastTab;
 
         private static readonly string[] _judgeTimingLabels = { "触摸时刻", "下一帧(旧式)" };
         private static readonly string[] _pressMatchingLabels = { "按时间顺序", "同帧候选(旧式)" };
@@ -60,7 +79,12 @@ namespace OpenSekai.App.UI
         private LibrarySettingRows.Section _developerSection;
         private GameObject _traceLink;
         private GameObject _tracePanel;
-        private ScrollRect _mainScroll;
+        private readonly List<GameObject> _pages = new List<GameObject>();
+        private readonly List<ScrollRect> _scrolls = new List<ScrollRect>();
+        private readonly List<TextMeshProUGUI> _tabTexts = new List<TextMeshProUGUI>();
+        private RectTransform _tabHighlight;
+        private MotionHandle _tabMotion;
+        private SettingsTab _tab;
 
         public static LibrarySettingsPanel Create(Transform parent, Action onChanged, PlayerProfileStore profile = null, Action onRedeemed = null)
         {
@@ -89,7 +113,7 @@ namespace OpenSekai.App.UI
             RefreshTraceLink();
             _rows.Refresh();
             if (_tracePanel != null) _tracePanel.SetActive(false);
-            if (_mainScroll != null) _mainScroll.verticalNormalizedPosition = 1f;
+            SelectTab(_lastTab);
             _modal.Open();
         }
 
@@ -97,22 +121,47 @@ namespace OpenSekai.App.UI
         {
             if (_tracePanel != null) _tracePanel.SetActive(false);
             _timingHelp.Close();
-            _logs.Close();
             _modal.Close();
         }
 
         internal bool IsOpen => _modal != null && _modal.IsOpen;
 
+        internal SettingsTab CurrentTab => _tab;
+
+        /// <summary>Shows one tab's page, scrolled to its top.</summary>
+        internal void SelectTab(SettingsTab tab, bool animate = false)
+        {
+            _tab = tab;
+            _lastTab = tab;
+            int index = (int)tab;
+            for (int i = 0; i < _pages.Count; i++)
+            {
+                bool current = i == index;
+                _pages[i].SetActive(current);
+                _tabTexts[i].color = current ? LibraryTheme.Colors.TextOnAccent : LibraryTheme.Colors.TextSecondary;
+                LibraryUi.ApplyCjkTextStyle(_tabTexts[i], current ? FontStyles.Bold : FontStyles.Normal);
+            }
+
+            _scrolls[index].verticalNormalizedPosition = 1f;
+            // Sizes on disk change behind the card's back, so the page reads them each time it is shown.
+            if (tab == SettingsTab.Logs) _logs.Refresh();
+            float x = 4f + TAB_WIDTH * index;
+            _tabMotion.TryCancel();
+            if (animate)
+            {
+                _tabMotion = LMotion.Create(_tabHighlight.anchoredPosition.x, x, LibraryTheme.Motion.STANDARD)
+                    .WithEase(LibraryTheme.Motion.ENTER_EASE)
+                    .BindToAnchoredPositionX(_tabHighlight);
+            }
+            else
+            {
+                _tabHighlight.anchoredPosition = new Vector2(x, 0f);
+            }
+        }
+
         /// <summary>The Android back key: leaves the trace page first, then closes the panel.</summary>
         internal void Back()
         {
-            if (_logs.IsOpen)
-            {
-                _logs.Close();
-                UiSound.Play(UiCue.Back);
-                return;
-            }
-
             if (_timingHelp.IsOpen)
             {
                 _timingHelp.Close();
@@ -136,8 +185,8 @@ namespace OpenSekai.App.UI
 
         private void OnDestroy()
         {
+            _tabMotion.TryCancel();
             _debugToast?.Dispose();
-            _logs?.Dispose();
             _timingHelp?.Dispose();
             _modal?.Dispose();
             _rows.Dispose();
@@ -147,159 +196,19 @@ namespace OpenSekai.App.UI
         {
             var root = (RectTransform)transform;
             _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "设置", Hide);
+            BuildTabs(_modal.Card);
 
             // Dropdown lists draw above the card, so they get their own layer on top of it.
             RectTransform overlay = LibraryUi.CreateRect("Overlay", root);
             LibraryUi.Stretch(overlay);
 
-            RectTransform content = ScrollBody(_modal.Body, out _mainScroll);
-            float columnWidth = (CARD_WIDTH - LibraryTheme.Layout.MODAL_PADDING * 2f - COLUMN_GAP) * 0.5f;
-            float rightStart = columnWidth + COLUMN_GAP;
-            float gap = LibraryTheme.Layout.SECTION_GAP;
+            BuildGameplayPage(AddPage(SettingsTab.Gameplay));
+            BuildTimingPage(AddPage(SettingsTab.Timing));
+            BuildDisplayPage(AddPage(SettingsTab.Display), overlay);
+            BuildSoundPage(AddPage(SettingsTab.Sound));
+            BuildDeveloperPage(AddPage(SettingsTab.Developer), root);
+            _logs = new LocalLogPanel(AddPage(SettingsTab.Logs), _rows, RightColumn);
 
-            // Left column: timing, then display.
-            float top = 0f;
-            const int TIMING_ROWS = 6;
-            LibrarySettingRows.Section timing = _rows.AddSection(content, "判定与延迟", TIMING_ROWS, 0f, rightStart, top);
-            // See TimingCompensation for what each one moves.
-            AddTimingRow(timing, "音频延迟",
-                "调整打歌时背景音乐的播放时间。如果音符先到线、鼓点随后才响，可以增大这个值。\n\n+30 ms 会让音乐提前 30 毫秒，−30 ms 会让音乐推迟 30 毫秒。打击音仍在触发判定时播放。",
-                () => _settings.AudioLatencyMs,
-                value => { _settings.AudioLatencyMs = TimingCompensation.ClampAudioLatency(value); SaveSettings(); });
-            AddTimingRow(timing, "画面延迟",
-                "调整音符到达判定线的时间。如果听到鼓点时音符还在判定线上方，可以增大这个值。\n\n+30 ms 会让音符提前 30 毫秒到线，−30 ms 会让音符推迟 30 毫秒到线。",
-                () => _settings.VisualLatencyMs,
-                value => { _settings.VisualLatencyMs = TimingCompensation.ClampVisualLatency(value); SaveSettings(); });
-            AddTimingRow(timing, "判定延迟",
-                "调整手动游玩时的判定窗口。如果打在节拍上却经常显示 LATE，可以增大这个值；经常显示 FAST 则可以减小。\n\n+30 ms 会让判定中心推迟 30 毫秒，−30 ms 会让它提前 30 毫秒。自动游玩忽略此项。",
-                () => _settings.JudgeOffsetMs,
-                value => { _settings.JudgeOffsetMs = TimingCompensation.ClampJudgeOffset(value); SaveSettings(); });
-            _rows.AddSegmented(timing, "判定时机", _judgeTimingLabels,
-                () => _settings.UseLegacyJudgeTiming ? 1 : 0,
-                index => { _settings.UseLegacyJudgeTiming = index == 1; SaveSettings(); }, 150f);
-            // Legacy judge timing flattens timestamps, so it locks the old per-frame matching; the player's own
-            // choice is kept and comes back when legacy timing is turned off.
-            _rows.AddSegmented(timing, "多押分配", _pressMatchingLabels,
-                () => _settings.UseLegacyJudgeTiming || _settings.UseFramePressMatching ? 1 : 0,
-                index => { _settings.UseFramePressMatching = index == 1; SaveSettings(); }, 150f,
-                locked: () => _settings.UseLegacyJudgeTiming);
-            _rows.AddSwitch(timing, "同拍键面优先",
-                () => _settings.PreferNoteFaceOnSameBeat,
-                value => { _settings.PreferNoteFaceOnSameBeat = value; SaveSettings(); });
-            top += LibrarySettingRows.SectionHeight(TIMING_ROWS) + gap;
-
-            const int DISPLAY_ROWS = 13;
-            LibrarySettingRows.Section display = _rows.AddSection(content, "画面", DISPLAY_ROWS, 0f, rightStart, top);
-            _rows.AddSwitch(display, "播放开场动画",
-                () => _localSettings.PlayStartupAnimation,
-                value => { _localSettings.PlayStartupAnimation = value; SaveLocal(); });
-            _rows.AddStepper(display, "音符流速",
-                () => _settings.NoteSpeed,
-                value => { _settings.NoteSpeed = value; SaveSettings(); },
-                0.5f, 12f, 0.1f, "0.0");
-            _rows.AddStepper(display, "长条条身不透明度",
-                () => _settings.LongNoteBodyOpacity,
-                value => { _settings.LongNoteBodyOpacity = value; SaveSettings(); },
-                0f, 1f, 0.1f, "0.0", Percent);
-            _rows.AddSwitch(display, "同时押线",
-                () => _settings.UseSimultaneousPushingLine,
-                value => { _settings.UseSimultaneousPushingLine = value; SaveSettings(); });
-            _rows.AddSwitch(display, "显示准度条",
-                () => _settings.ShowAccuracyBar,
-                value => { _settings.ShowAccuracyBar = value; SaveSettings(); });
-            _rows.AddStepper(display, "准度条高度",
-                () => Mathf.Clamp01(_settings.AccuracyBarHeight),
-                value => { _settings.AccuracyBarHeight = value; SaveSettings(); },
-                0f, 1f, 0.05f, "0.00", Percent);
-            _rows.AddSwitch(display, "显示 FAST / LATE",
-                () => _settings.ShowFastLate,
-                value => { _settings.ShowFastLate = value; SaveSettings(); });
-            _rows.AddSwitch(display, "显示滑反提示",
-                () => _settings.ShowFlickMiss,
-                value => { _settings.ShowFlickMiss = value; SaveSettings(); });
-            _rows.AddSwitch(display, "减法分数",
-                () => _settings.UseSubtractiveScore,
-                value => { _settings.UseSubtractiveScore = value; SaveSettings(); });
-            int[] limits = FramerateUtility.SupportedLimits;
-            var limitLabels = new List<string>(limits.Length);
-            foreach (int limit in limits)
-            {
-                limitLabels.Add(FramerateUtility.GetLimitLabel(limit));
-            }
-            _rows.AddDropdown(display, "帧率上限", overlay, limitLabels,
-                () => Array.IndexOf(limits, FramerateUtility.SanitizeLimit(_settings.FrameRateLimit)),
-                index =>
-                {
-                    _settings.FrameRateLimit = limits[index];
-                    FramerateUtility.ApplyFrameRateLimit(limits[index]);
-                    SaveSettings();
-                });
-            _rows.AddStepper(display, "2D MV 亮度",
-                () => Mathf.Clamp01(_settings.MovieBrightness),
-                value => { _settings.MovieBrightness = value; SaveSettings(); },
-                0f, 1f, 0.1f, "0.0", Percent);
-            _rows.AddStepper(display, "背景亮度",
-                () => Mathf.Clamp01(_settings.Brightness),
-                value => { _settings.Brightness = value; SaveSettings(); },
-                0f, 1f, 0.1f, "0.0", Percent);
-            _rows.AddSwitch(display, "背景动态",
-                () => _settings.LiveBackgroundMotion,
-                value => { _settings.LiveBackgroundMotion = value; SaveSettings(); });
-            float leftHeight = top + LibrarySettingRows.SectionHeight(DISPLAY_ROWS);
-
-            // Right column: sound, appearance, developer.
-            top = 0f;
-            LibrarySettingRows.Section sound = _rows.AddSection(content, "声音", 4, rightStart, 0f, top);
-            _rows.AddStepper(sound, "音乐音量",
-                () => _localSettings.LiveVolume.Bgm,
-                value => { _localSettings.LiveVolume.Bgm = value; SaveLocal(); },
-                0f, 1f, 0.1f, "0.0", Percent);
-            _rows.AddStepper(sound, "音效音量",
-                () => _localSettings.LiveVolume.Se,
-                value => { _localSettings.LiveVolume.Se = value; SaveLocal(); },
-                0f, 1f, 0.1f, "0.0", Percent);
-            // Menu pages only; each step plays at the new level, so the row is its own preview.
-            _rows.AddStepper(sound, "界面音量",
-                () => _localSettings.UiVolume,
-                value => { _localSettings.UiVolume = value; UiSound.Volume = value; SaveLocal(); },
-                0f, 1f, 0.1f, "0.0", Percent);
-            // Preview and live music alike; a playing preview follows the switch at once.
-            _rows.AddSwitch(sound, "响度平均",
-                () => _localSettings.LoudnessNormalization,
-                value => { _localSettings.LoudnessNormalization = value; SaveLocal(); });
-            top += LibrarySettingRows.SectionHeight(4) + gap;
-
-            // Note skin, hit sound and hit effect sets belong to the resource pack page now.
-            LibrarySettingRows.Section look = _rows.AddSection(content, "外观（下一次开局生效）", 1, rightStart, 0f, top);
-            _rows.AddLink(look, "音符皮肤、打击音与特效", DescribeResourcePacks, OpenResourcePacks);
-            top += LibrarySettingRows.SectionHeight(1) + gap;
-
-            _developerSection = _rows.AddSection(content, "开发", 4, rightStart, 0f, top);
-            _rows.AddSwitch(_developerSection, "测试模式",
-                () => LiveTrace.Enabled,
-                value =>
-                {
-                    LiveTrace.Enabled = value;
-                    RefreshTraceLink();
-                    SaveSettings();
-                });
-            RectTransform codeRow = _developerSection.AddRow("调试码", out _);
-            _debugCode = LibraryWidgets.TextField("DebugCode", codeRow, 52f, "输入调试码");
-            _debugCode.characterLimit = 40;
-            Vector2 right = new Vector2(1f, 0.5f);
-            LibraryWidgets.Place((RectTransform)_debugCode.transform, right, right, new Vector2(-124f, 0f), new Vector2(236f, 52f));
-            Button redeem = LibraryWidgets.PillButton("Redeem", codeRow, "使用", RedeemDebugCode, 96f, 52f,
-                LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
-            LibraryWidgets.Place((RectTransform)redeem.transform, right, right, new Vector2(-14f, 0f), new Vector2(96f, 52f));
-            _debugToast = new UiToast(root, 48f, LibraryTheme.Colors.DefaultAccent);
-            _rows.AddLink(_developerSection, "日志", null, () => _logs.Open());
-            _traceLink = _rows.AddLink(_developerSection, "追踪选项", DescribeTrace, OpenTrace);
-            RefreshTraceLink();
-            float rightHeight = top + LibrarySettingRows.SectionHeight(4);
-
-            content.sizeDelta = new Vector2(0f, Mathf.Max(leftHeight, rightHeight) + 8f);
-
-            _logs = new LocalLogPanel(root, _rows);
             BuildTracePanel(_modal.Card);
             overlay.SetAsLastSibling();
 
@@ -311,6 +220,229 @@ namespace OpenSekai.App.UI
             _timingDescription.textWrappingMode = TextWrappingModes.Normal;
             LibraryUi.Stretch(_timingDescription.rectTransform);
             _timingHelp.Close();
+
+            // Every page is built active (text fields and labels measure themselves then); from
+            // here on only the current tab's page is.
+            SelectTab(_lastTab);
+        }
+
+        /// <summary>The tab strip, centered in the card's header between the title and the close button.</summary>
+        private void BuildTabs(RectTransform card)
+        {
+            RectTransform bar = LibraryUi.CreateRect("Tabs", card);
+            LibraryWidgets.Place(bar, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -LibraryTheme.Layout.MODAL_HEADER_HEIGHT * 0.5f),
+                new Vector2(TAB_WIDTH * _tabLabels.Length + 8f, TAB_HEIGHT));
+            Image track = LibraryWidgets.Panel("Track", bar, LibraryTheme.Radius.Pill(TAB_HEIGHT), LibraryTheme.Colors.Control);
+            LibraryUi.Stretch(track.rectTransform);
+            LibraryWidgets.Outline(track, TAB_HEIGHT * 0.5f);
+
+            float inner = TAB_HEIGHT - 8f;
+            Vector2 left = new Vector2(0f, 0.5f);
+            Image highlight = LibraryWidgets.Panel("Selected", bar, LibraryTheme.Radius.Pill(inner), LibraryTheme.Colors.TextPrimary);
+            _tabHighlight = highlight.rectTransform;
+            LibraryWidgets.Place(_tabHighlight, left, left, new Vector2(4f, 0f), new Vector2(TAB_WIDTH, inner));
+
+            for (int i = 0; i < _tabLabels.Length; i++)
+            {
+                var tab = (SettingsTab)i;
+                Image hit = LibraryUi.CreateImage("Tab-" + _tabLabels[i], bar, new Color32(0, 0, 0, 0));
+                LibraryWidgets.Place(hit.rectTransform, left, left, new Vector2(4f + TAB_WIDTH * i, 0f), new Vector2(TAB_WIDTH, inner));
+                Button button = hit.gameObject.AddComponent<Button>();
+                button.transition = Selectable.Transition.None;
+                button.targetGraphic = hit;
+                button.onClick.AddListener(() =>
+                {
+                    if (_tab == tab)
+                    {
+                        return;
+                    }
+
+                    SelectTab(tab, true);
+                    UiSound.Play(UiCue.Select);
+                });
+                TextMeshProUGUI text = LibraryWidgets.Label(
+                    "Label", hit.transform, _tabLabels[i], 22f, LibraryTheme.Colors.TextSecondary,
+                    FontStyles.Normal, TextAlignmentOptions.Center);
+                LibraryUi.Stretch(text.rectTransform);
+                _tabTexts.Add(text);
+            }
+        }
+
+        /// <summary>A tab's page: a scroll view filling the card's body; returns its content.</summary>
+        private RectTransform AddPage(SettingsTab tab)
+        {
+            RectTransform page = LibraryUi.CreateRect("Page-" + tab, _modal.Body);
+            LibraryUi.Stretch(page);
+            RectTransform content = ScrollBody(page, out ScrollRect scroll);
+            _pages.Add(page.gameObject);
+            _scrolls.Add(scroll);
+            return content;
+        }
+
+        /// <summary>Left edge of the right column, which is also the left column's right inset.</summary>
+        private static float RightColumn => (CARD_WIDTH - LibraryTheme.Layout.MODAL_PADDING * 2f + COLUMN_GAP) * 0.5f;
+
+        private static void SetContentRows(RectTransform content, int leftRows, int rightRows)
+        {
+            content.sizeDelta = new Vector2(0f, LibrarySettingRows.SectionHeight(Mathf.Max(leftRows, rightRows)) + 8f);
+        }
+
+        private void BuildGameplayPage(RectTransform content)
+        {
+            LibrarySettingRows.Section notes = _rows.AddSection(content, "音符", 3, 0f, RightColumn, 0f);
+            _rows.AddStepper(notes, "音符流速",
+                () => _settings.NoteSpeed,
+                value => { _settings.NoteSpeed = value; SaveSettings(); },
+                0.5f, 12f, 0.1f, "0.0");
+            _rows.AddStepper(notes, "长条条身不透明度",
+                () => _settings.LongNoteBodyOpacity,
+                value => { _settings.LongNoteBodyOpacity = value; SaveSettings(); },
+                0f, 1f, 0.1f, "0.0", Percent);
+            _rows.AddSwitch(notes, "同时押线",
+                () => _settings.UseSimultaneousPushingLine,
+                value => { _settings.UseSimultaneousPushingLine = value; SaveSettings(); });
+
+            LibrarySettingRows.Section feedback = _rows.AddSection(content, "判定与分数显示", 5, RightColumn, 0f, 0f);
+            _rows.AddSwitch(feedback, "显示准度条",
+                () => _settings.ShowAccuracyBar,
+                value => { _settings.ShowAccuracyBar = value; SaveSettings(); });
+            _rows.AddStepper(feedback, "准度条高度",
+                () => Mathf.Clamp01(_settings.AccuracyBarHeight),
+                value => { _settings.AccuracyBarHeight = value; SaveSettings(); },
+                0f, 1f, 0.05f, "0.00", Percent);
+            _rows.AddSwitch(feedback, "显示 FAST / LATE",
+                () => _settings.ShowFastLate,
+                value => { _settings.ShowFastLate = value; SaveSettings(); });
+            _rows.AddSwitch(feedback, "显示滑反提示",
+                () => _settings.ShowFlickMiss,
+                value => { _settings.ShowFlickMiss = value; SaveSettings(); });
+            _rows.AddSwitch(feedback, "减法分数",
+                () => _settings.UseSubtractiveScore,
+                value => { _settings.UseSubtractiveScore = value; SaveSettings(); });
+            SetContentRows(content, 3, 5);
+        }
+
+        private void BuildTimingPage(RectTransform content)
+        {
+            LibrarySettingRows.Section latency = _rows.AddSection(content, "延迟校准", 3, 0f, RightColumn, 0f);
+            // See TimingCompensation for what each one moves.
+            AddTimingRow(latency, "音频延迟",
+                "调整打歌时背景音乐的播放时间。如果音符先到线、鼓点随后才响，可以增大这个值。\n\n+30 ms 会让音乐提前 30 毫秒，−30 ms 会让音乐推迟 30 毫秒。打击音仍在触发判定时播放。",
+                () => _settings.AudioLatencyMs,
+                value => { _settings.AudioLatencyMs = TimingCompensation.ClampAudioLatency(value); SaveSettings(); });
+            AddTimingRow(latency, "画面延迟",
+                "调整音符到达判定线的时间。如果听到鼓点时音符还在判定线上方，可以增大这个值。\n\n+30 ms 会让音符提前 30 毫秒到线，−30 ms 会让音符推迟 30 毫秒到线。",
+                () => _settings.VisualLatencyMs,
+                value => { _settings.VisualLatencyMs = TimingCompensation.ClampVisualLatency(value); SaveSettings(); });
+            AddTimingRow(latency, "判定延迟",
+                "调整手动游玩时的判定窗口。如果打在节拍上却经常显示 LATE，可以增大这个值；经常显示 FAST 则可以减小。\n\n+30 ms 会让判定中心推迟 30 毫秒，−30 ms 会让它提前 30 毫秒。自动游玩忽略此项。",
+                () => _settings.JudgeOffsetMs,
+                value => { _settings.JudgeOffsetMs = TimingCompensation.ClampJudgeOffset(value); SaveSettings(); });
+
+            LibrarySettingRows.Section rules = _rows.AddSection(content, "判定方式", 3, RightColumn, 0f, 0f);
+            _rows.AddSegmented(rules, "判定时机", _judgeTimingLabels,
+                () => _settings.UseLegacyJudgeTiming ? 1 : 0,
+                index => { _settings.UseLegacyJudgeTiming = index == 1; SaveSettings(); }, 150f);
+            // Legacy judge timing flattens timestamps, so it locks the old per-frame matching; the player's own
+            // choice is kept and comes back when legacy timing is turned off.
+            _rows.AddSegmented(rules, "多押分配", _pressMatchingLabels,
+                () => _settings.UseLegacyJudgeTiming || _settings.UseFramePressMatching ? 1 : 0,
+                index => { _settings.UseFramePressMatching = index == 1; SaveSettings(); }, 150f,
+                locked: () => _settings.UseLegacyJudgeTiming);
+            _rows.AddSwitch(rules, "同拍键面优先",
+                () => _settings.PreferNoteFaceOnSameBeat,
+                value => { _settings.PreferNoteFaceOnSameBeat = value; SaveSettings(); });
+            SetContentRows(content, 3, 3);
+        }
+
+        private void BuildDisplayPage(RectTransform content, RectTransform overlay)
+        {
+            LibrarySettingRows.Section background = _rows.AddSection(content, "打歌背景", 3, 0f, RightColumn, 0f);
+            _rows.AddStepper(background, "2D MV 亮度",
+                () => Mathf.Clamp01(_settings.MovieBrightness),
+                value => { _settings.MovieBrightness = value; SaveSettings(); },
+                0f, 1f, 0.1f, "0.0", Percent);
+            _rows.AddStepper(background, "背景亮度",
+                () => Mathf.Clamp01(_settings.Brightness),
+                value => { _settings.Brightness = value; SaveSettings(); },
+                0f, 1f, 0.1f, "0.0", Percent);
+            _rows.AddSwitch(background, "背景动态",
+                () => _settings.LiveBackgroundMotion,
+                value => { _settings.LiveBackgroundMotion = value; SaveSettings(); });
+
+            LibrarySettingRows.Section system = _rows.AddSection(content, "帧率与启动", 2, RightColumn, 0f, 0f);
+            int[] limits = FramerateUtility.SupportedLimits;
+            var limitLabels = new List<string>(limits.Length);
+            foreach (int limit in limits)
+            {
+                limitLabels.Add(FramerateUtility.GetLimitLabel(limit));
+            }
+            _rows.AddDropdown(system, "帧率上限", overlay, limitLabels,
+                () => Array.IndexOf(limits, FramerateUtility.SanitizeLimit(_settings.FrameRateLimit)),
+                index =>
+                {
+                    _settings.FrameRateLimit = limits[index];
+                    FramerateUtility.ApplyFrameRateLimit(limits[index]);
+                    SaveSettings();
+                });
+            _rows.AddSwitch(system, "播放开场动画",
+                () => _localSettings.PlayStartupAnimation,
+                value => { _localSettings.PlayStartupAnimation = value; SaveLocal(); });
+            SetContentRows(content, 3, 2);
+        }
+
+        private void BuildSoundPage(RectTransform content)
+        {
+            LibrarySettingRows.Section volume = _rows.AddSection(content, "音量", 3, 0f, RightColumn, 0f);
+            _rows.AddStepper(volume, "音乐音量",
+                () => _localSettings.LiveVolume.Bgm,
+                value => { _localSettings.LiveVolume.Bgm = value; SaveLocal(); },
+                0f, 1f, 0.1f, "0.0", Percent);
+            _rows.AddStepper(volume, "音效音量",
+                () => _localSettings.LiveVolume.Se,
+                value => { _localSettings.LiveVolume.Se = value; SaveLocal(); },
+                0f, 1f, 0.1f, "0.0", Percent);
+            // Menu pages only; each step plays at the new level, so the row is its own preview.
+            _rows.AddStepper(volume, "界面音量",
+                () => _localSettings.UiVolume,
+                value => { _localSettings.UiVolume = value; UiSound.Volume = value; SaveLocal(); },
+                0f, 1f, 0.1f, "0.0", Percent);
+
+            LibrarySettingRows.Section music = _rows.AddSection(content, "音乐", 1, RightColumn, 0f, 0f);
+            // Preview and live music alike; a playing preview follows the switch at once.
+            _rows.AddSwitch(music, "响度平均",
+                () => _localSettings.LoudnessNormalization,
+                value => { _localSettings.LoudnessNormalization = value; SaveLocal(); });
+            SetContentRows(content, 3, 1);
+        }
+
+        private void BuildDeveloperPage(RectTransform content, RectTransform root)
+        {
+            _developerSection = _rows.AddSection(content, "诊断", 2, 0f, RightColumn, 0f);
+            _rows.AddSwitch(_developerSection, "测试模式",
+                () => LiveTrace.Enabled,
+                value =>
+                {
+                    LiveTrace.Enabled = value;
+                    RefreshTraceLink();
+                    SaveSettings();
+                });
+            // Last, so hiding it only shortens the group.
+            _traceLink = _rows.AddLink(_developerSection, "追踪选项", DescribeTrace, OpenTrace);
+            RefreshTraceLink();
+
+            LibrarySettingRows.Section debug = _rows.AddSection(content, "调试", 1, RightColumn, 0f, 0f);
+            RectTransform codeRow = debug.AddRow("调试码", out _);
+            _debugCode = LibraryWidgets.TextField("DebugCode", codeRow, 52f, "输入调试码");
+            _debugCode.characterLimit = 40;
+            Vector2 right = new Vector2(1f, 0.5f);
+            LibraryWidgets.Place((RectTransform)_debugCode.transform, right, right, new Vector2(-124f, 0f), new Vector2(236f, 52f));
+            Button redeem = LibraryWidgets.PillButton("Redeem", codeRow, "使用", RedeemDebugCode, 96f, 52f,
+                LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
+            LibraryWidgets.Place((RectTransform)redeem.transform, right, right, new Vector2(-14f, 0f), new Vector2(96f, 52f));
+            _debugToast = new UiToast(root, 48f, LibraryTheme.Colors.DefaultAccent);
+            SetContentRows(content, 2, 1);
         }
 
         private void AddTimingRow(LibrarySettingRows.Section section, string title, string description,
@@ -355,8 +487,7 @@ namespace OpenSekai.App.UI
             RectTransform body = LibraryUi.CreateRect("Body", pageRect);
             LibraryWidgets.Inset(body, padding, padding, padding, header);
             RectTransform content = ScrollBody(body, out _);
-            float columnWidth = (CARD_WIDTH - padding * 2f - COLUMN_GAP) * 0.5f;
-            float rightStart = columnWidth + COLUMN_GAP;
+            float rightStart = RightColumn;
             float gap = LibraryTheme.Layout.SECTION_GAP;
 
             LibrarySettingRows.Section shown = _rows.AddSection(content, "诊断工具", 4, 0f, rightStart, 0f);
@@ -423,7 +554,7 @@ namespace OpenSekai.App.UI
         {
             bool enabled = LiveTrace.Enabled;
             _traceLink.SetActive(enabled);
-            _developerSection.SetVisibleRowCount(enabled ? 4 : 3);
+            _developerSection.SetVisibleRowCount(enabled ? 2 : 1);
         }
 
         private void RedeemDebugCode()
@@ -470,29 +601,6 @@ namespace OpenSekai.App.UI
             foreach (LiveTraceCategory category in _inputCategories) if ((LiveTrace.Categories & category) != 0) count++;
             foreach (LiveTraceCategory category in _viewCategories) if ((LiveTrace.Categories & category) != 0) count++;
             return count + " 项已开启";
-        }
-
-        /// <summary>What the next live uses, as the link to the resource pack page shows it.</summary>
-        private static string DescribeResourcePacks()
-        {
-            try
-            {
-                var state = OpenSekai.Infrastructure.Packages.MaterialPackStore.Shared.List();
-                if (!state.IsPresetMode) return "资源包 · 混搭";
-                var pack = state.PresetPack;
-                string name = state.Preset.IsBuiltin ? PackScreen.BUILTIN_BUNDLE_NAME : pack?.Preset?.Name ?? state.Preset.PackId;
-                return "资源包 · 预设「" + name + "」";
-            }
-            catch (Exception)
-            {
-                return "在资源包页设置";
-            }
-        }
-
-        private void OpenResourcePacks()
-        {
-            Hide();
-            HomeScreen.Current?.OpenResourcePacks();
         }
 
         private static string Percent(float value)

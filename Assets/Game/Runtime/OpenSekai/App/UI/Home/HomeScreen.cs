@@ -40,7 +40,6 @@ namespace OpenSekai.App.UI
         private bool _homeJacketsReady;
         private ServerScreen _server;
         private PackScreen _packs;
-        private PackOrigin _packsOrigin;
         private ProfileScreen _profile;
         private DanScreen _dan;
         private AchievementScreen _achievements;
@@ -127,18 +126,6 @@ namespace OpenSekai.App.UI
             if (_clips == null) return;
             _clips.ClipStore = clips;
             _clips.TemplateStore = templates;
-        }
-
-        /// <summary>Where back from the resource pack part leads: the page it was opened from.</summary>
-        private enum PackOrigin
-        {
-            Home,
-            Library,
-            Server,
-            Profile,
-            Dan,
-            Achievements,
-            Shop
         }
 
         /// <summary>True once the emblem has its bundled layers.</summary>
@@ -291,7 +278,6 @@ namespace OpenSekai.App.UI
             HideShop();
             HideClips();
             HideHome();
-            _packsOrigin = PackOrigin.Home;
             EnsurePacks().SetPresented(true, false);
         }
 
@@ -756,7 +742,6 @@ namespace OpenSekai.App.UI
             _navigating = true;
             UiSound.Play(UiCue.Forward);
             PackScreen packs = EnsurePacks();
-            _packsOrigin = PackOrigin.Home;
             _view.PlayExpand(HomeDestination.Packs, () =>
             {
                 HideHome();
@@ -765,84 +750,7 @@ namespace OpenSekai.App.UI
             });
         }
 
-        /// <summary>
-        /// Opens the resource pack part from wherever the player is: from the home page through its
-        /// card, from the library or the server part through the ground-colored curtain. Back then
-        /// returns to that page. The settings panel's 资源包 row uses this.
-        /// </summary>
-        internal void OpenResourcePacks()
-        {
-            if (_navigating || IsPacksShown)
-            {
-                return;
-            }
-
-            if (_homeShown)
-            {
-                _settings?.Hide();
-                if (_splash.IsPlaying)
-                {
-                    _splash.Stop();
-                    _splash.Evaluate(HomeSplash.Length);
-                }
-
-                // The 资源包 card is on the first page.
-                _view.TurnTo(HomeView.PageOf(HomeDestination.Library), false);
-                OpenPacks();
-                return;
-            }
-
-            if (_profile != null && _profile.IsPresented)
-            {
-                CoverThenShowPacks(PackOrigin.Profile, _profile.PlayExit, () => _profile.SetPresented(false, false));
-                return;
-            }
-
-            if (_dan != null && _dan.IsPresented)
-            {
-                CoverThenShowPacks(PackOrigin.Dan, _dan.PlayExit, () => _dan.SetPresented(false, false));
-                return;
-            }
-
-            if (_achievements != null && _achievements.IsPresented)
-            {
-                CoverThenShowPacks(PackOrigin.Achievements, _achievements.PlayExit, () => _achievements.SetPresented(false, false));
-                return;
-            }
-
-            if (_shop != null && _shop.IsPresented)
-            {
-                CoverThenShowPacks(PackOrigin.Shop, _shop.PlayExit, () => _shop.SetPresented(false, false));
-                return;
-            }
-
-            if (_server != null && _server.IsPresented)
-            {
-                CoverThenShowPacks(PackOrigin.Server, _server.PlayExit, () => _server.SetPresented(false, false));
-                return;
-            }
-
-            if (_library != null && _library.IsPresented)
-            {
-                CoverThenShowPacks(PackOrigin.Library, _library.PlayExit, () => _library.SetPresented(false, false));
-            }
-        }
-
-        private void CoverThenShowPacks(PackOrigin origin, Action<Action> playExit, Action hide)
-        {
-            _navigating = true;
-            UiSound.Play(UiCue.Forward);
-            PackScreen packs = EnsurePacks();
-            playExit(() =>
-            {
-                hide();
-                _packsOrigin = origin;
-                packs.SetPresented(true, true);
-                _navigating = false;
-            });
-        }
-
-        /// <summary>The resource pack part falls into the ground, then the page it came from returns.</summary>
+        /// <summary>The resource pack part falls into the ground, then the home page returns.</summary>
         private void ReturnFromPacks()
         {
             if (_navigating || _packs == null || !_packs.IsPresented)
@@ -851,53 +759,9 @@ namespace OpenSekai.App.UI
             }
 
             _navigating = true;
-            PackOrigin origin = _packsOrigin;
             _packs.PlayExit(() =>
             {
                 _packs.SetPresented(false, false);
-                _packsOrigin = PackOrigin.Home;
-                if (origin == PackOrigin.Library && _library != null)
-                {
-                    _library.SetPresented(true, true);
-                    _navigating = false;
-                    return;
-                }
-
-                if (origin == PackOrigin.Server && _server != null)
-                {
-                    _server.SetPresented(true, true);
-                    _navigating = false;
-                    return;
-                }
-
-                if (origin == PackOrigin.Profile && _profile != null)
-                {
-                    _profile.SetPresented(true, true);
-                    _navigating = false;
-                    return;
-                }
-
-                if (origin == PackOrigin.Dan && _dan != null)
-                {
-                    _dan.SetPresented(true, true);
-                    _navigating = false;
-                    return;
-                }
-
-                if (origin == PackOrigin.Achievements && _achievements != null)
-                {
-                    _achievements.SetPresented(true, true);
-                    _navigating = false;
-                    return;
-                }
-
-                if (origin == PackOrigin.Shop && _shop != null)
-                {
-                    _shop.SetPresented(true, true);
-                    _navigating = false;
-                    return;
-                }
-
                 ShowHome();
                 _splash.Evaluate(HomeSplash.Length);
                 _view.PlayCollapse(HomeDestination.Packs, () => _navigating = false);
@@ -923,8 +787,6 @@ namespace OpenSekai.App.UI
             {
                 _packs.SetPresented(false, false);
             }
-
-            _packsOrigin = PackOrigin.Home;
         }
 
         /// <summary>The 个人信息 card grows over the second page, then the part rises out of it.</summary>

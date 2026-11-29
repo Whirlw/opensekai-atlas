@@ -67,9 +67,16 @@ namespace Sekai.Core.Live
 			}
 		}
 
+		/// <summary>The song's title as the round's trace file records it.</summary>
+		private string TraceSongTitle()
+		{
+			string title = BootData?.MusicData?.Music?.title;
+			return string.IsNullOrWhiteSpace(title) ? (BootData as FreeLiveBootData)?.CustomMusicScoreTitle : title;
+		}
+
 		private void BeginLive()
 		{
-			LiveTrace.BeginRound();
+			LiveTrace.BeginRound(TraceSongTitle());
 			currentMusicTimeMs = System.Math.Max(0L, BootData.MusicData?.StartMusicTimeMs ?? 0L);
 			Setup();
 			LoadSound();
@@ -476,7 +483,7 @@ namespace Sekai.Core.Live
 			EndPracticeTake();
 			(BootData as FreeLiveBootData)?.MaterialAudio?.Stop();
 			LatencyCapture.End("retry");
-			LiveTrace.BeginRound();
+			LiveTrace.BeginRound(TraceSongTitle());
 			_pauseOverlay?.Hide();
 			HideSkip();
 			_outroSkipAtMs = null;

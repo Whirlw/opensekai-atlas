@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -102,6 +104,17 @@ namespace OpenSekai.Shared.Diagnostics
             }
         }
 
+        /// <summary>Hands the file to <paramref name="read"/> with everything queued so far written to it.</summary>
+        internal void Read(Action<string> read)
+        {
+            lock (_disk)
+            {
+                Flush();
+                if (!File.Exists(_path)) throw new FileNotFoundException("系统日志是空的。");
+                read(_path);
+            }
+        }
+
         internal void Clear()
         {
             lock (_disk)
@@ -116,8 +129,34 @@ namespace OpenSekai.Shared.Diagnostics
         }
     }
 
+    /// <summary>One round's play logs: its trace file and the latency captures taken during it.</summary>
+    public readonly struct PlayLogRound
+    {
+        internal PlayLogRound(string id, DateTime startedAt, string song, long bytes)
+        {
+            Id = id;
+            StartedAt = startedAt;
+            Song = song;
+            Bytes = bytes;
+        }
+
+        /// <summary>What the round's files share in their names.</summary>
+        public string Id { get; }
+
+        /// <summary>Local time the round started, from the file name.</summary>
+        public DateTime StartedAt { get; }
+
+        /// <summary>The song's title; null for logs written before titles were recorded.</summary>
+        public string Song { get; }
+
+        public long Bytes { get; }
+    }
+
     public static class LocalLogs
     {
+        /// <summary>Starts the line of a trace file that names the round's song.</summary>
+        internal const string SONG_HEADER = "# song=";
+
         private const string LinesKey = "diagnostics.system.lines";
         private const string RoundsKey = "diagnostics.play.rounds";
         public const int MaxLines = 100000;
@@ -196,6 +235,14 @@ namespace OpenSekai.Shared.Diagnostics
         public static long SystemBytes => SystemFile.Size();
         public static void ClearSystem() => SystemFile.Clear();
 
+        /// <summary>Writes the system log as a zip into <paramref name="directory"/> and returns the file.</summary>
+        public static string WriteSystemArchive(string directory)
+        {
+            string archive = Path.Combine(directory, "OpenSekai-system-log-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".zip");
+            SystemFile.Read(path => WriteArchive(archive, new[] { path }));
+            return archive;
+        }
+
         // Old files lack a round ID. Each old standalone capture counts as one historical entry.
         private static readonly Regex PlayName = new Regex(
             @"^(?:live-(?<id>[0-9]{8}-[0-9]{6}(?:-[0-9]+)?)\.log|latency-(?<id>[0-9]{8}-[0-9]{6}(?:-[0-9]+)?)-(?<segment>[a-f0-9]{32})\.tsv(?:\.tmp)?)$");
@@ -216,15 +263,83 @@ namespace OpenSekai.Shared.Diagnostics
                 }, item => item.file);
         }
 
+        /// <summary>Newest round first, after the one being played.</summary>
+        private static IEnumerable<IGrouping<string, FileInfo>> Ordered(string directory, string activeId)
+        {
+            return Groups(directory).OrderByDescending(g => g.Key == activeId)
+                .ThenByDescending(g => g.Key.Substring(0, 15), StringComparer.Ordinal)
+                .ThenByDescending(g => g.Key.Length > 16 && long.TryParse(g.Key.Substring(16), out var suffix) ? suffix : 0);
+        }
+
         internal static void TrimRounds(string directory, int keep, string activeId)
         {
             lock (PlayGate)
             {
-                var groups = Groups(directory).OrderByDescending(g => g.Key == activeId)
-                    .ThenByDescending(g => g.Key.Substring(0, 15), StringComparer.Ordinal)
-                    .ThenByDescending(g => g.Key.Length > 16 && long.TryParse(g.Key.Substring(16), out var suffix) ? suffix : 0).Skip(keep).ToArray();
+                var groups = Ordered(directory, activeId).Skip(keep).ToArray();
                 foreach (var group in groups)
                     foreach (FileInfo file in group) file.Delete();
+            }
+        }
+
+        /// <summary>The rounds that have play logs, newest first.</summary>
+        public static IReadOnlyList<PlayLogRound> ListRounds() => ListRounds(DirectoryPath);
+
+        internal static IReadOnlyList<PlayLogRound> ListRounds(string directory)
+        {
+            lock (PlayGate)
+            {
+                return Ordered(directory, null).Select(group =>
+                {
+                    DateTime.TryParseExact(group.Key.Substring(0, 15), "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture,
+                        DateTimeStyles.None, out DateTime startedAt);
+                    FileInfo trace = group.FirstOrDefault(file => file.Extension == ".log");
+                    return new PlayLogRound(group.Key, startedAt, trace == null ? null : ReadSong(trace.FullName), group.Sum(file => file.Length));
+                }).ToArray();
+            }
+        }
+
+        // The title is one of the first lines; the round being played still has the file open for writing.
+        private static string ReadSong(string trace)
+        {
+            using var stream = new FileStream(trace, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            for (int i = 0; i < 4; i++)
+            {
+                string line = reader.ReadLine();
+                if (line == null) break;
+                if (line.StartsWith(SONG_HEADER, StringComparison.Ordinal))
+                {
+                    string song = line.Substring(SONG_HEADER.Length).Trim();
+                    return song.Length == 0 ? null : song;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Writes every file of one round as a zip into <paramref name="directory"/> and returns the file.</summary>
+        public static string WriteRoundArchive(string id, string directory) => WriteRoundArchive(DirectoryPath, id, directory);
+
+        internal static string WriteRoundArchive(string source, string id, string directory)
+        {
+            lock (PlayGate)
+            {
+                var group = Groups(source).FirstOrDefault(g => g.Key == id)
+                    ?? throw new FileNotFoundException("这一局的日志已经被清理。");
+                if (id == LiveTrace.RoundId) LiveTrace.Flush();
+                string archive = Path.Combine(directory, "OpenSekai-play-log-" + id.Substring(0, 15) + ".zip");
+                WriteArchive(archive, group.Select(file => file.FullName));
+                return archive;
+            }
+        }
+
+        private static void WriteArchive(string archive, IEnumerable<string> files)
+        {
+            using var zip = new ZipArchive(new FileStream(archive, FileMode.Create), ZipArchiveMode.Create);
+            foreach (string file in files)
+            {
+                using var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using Stream output = zip.CreateEntry(Path.GetFileName(file), System.IO.Compression.CompressionLevel.Optimal).Open();
+                input.CopyTo(output);
             }
         }
 
