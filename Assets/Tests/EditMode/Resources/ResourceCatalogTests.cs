@@ -132,6 +132,12 @@ namespace OpenSekai.Tests.EditMode.ResourceLoading
             AssertEntry(ResourceCatalog.LongNoteLineMaterial, "long note line material");
         }
 
+        [Test]
+        public void TheFixedShadersResolve()
+        {
+            AssertEntry(ResourceCatalog.LiveStageShader, "live stage shader");
+        }
+
         /// <summary>
         /// A wrong path must stay a null, not an exception: the old call sites all handled null, and the
         /// catalog must not change that contract.

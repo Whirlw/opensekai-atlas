@@ -17,7 +17,6 @@ namespace Sekai.Live
 		private const string MOVIE_QUAD_NAME = "OpenSekaiMovieQuad";
 		private const int DEFAULT_MOVIE_TEXTURE_WIDTH = 1920;
 		private const int DEFAULT_MOVIE_TEXTURE_HEIGHT = 1080;
-		private const string STAGE_SHADER_RESOURCE = "live/background/LiveStage";
 		private static readonly int _stageModeId = Shader.PropertyToID("_StageMode");
 		private static readonly int _stageTimeId = Shader.PropertyToID("_StageTime");
 
@@ -121,7 +120,7 @@ namespace Sekai.Live
 		/// </summary>
 		private bool TrySetupStage(LiveStage stage)
 		{
-			Shader shader = Resources.Load<Shader>(STAGE_SHADER_RESOURCE);
+			Shader shader = ResourceCatalog.LiveStageShader.Load();
 			if (shader == null || backgroundRenderer == null || jacketCamera == null)
 			{
 				return false;

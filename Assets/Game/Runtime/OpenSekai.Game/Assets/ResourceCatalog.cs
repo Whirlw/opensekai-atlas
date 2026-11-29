@@ -125,5 +125,11 @@ namespace Sekai
 
 		public static readonly ResourceEntry<Material> LongNoteLineMaterial =
 			new ResourceEntry<Material>("Materials/Ingame/LongNoteLine", "materials/ingame/LongNoteLine");
+
+		// ---- fixed shaders -----------------------------------------------------------------------
+
+		/// <summary>Draws every shop stage behind the live; <c>_StageMode</c> picks which one.</summary>
+		public static readonly ResourceEntry<Shader> LiveStageShader =
+			new ResourceEntry<Shader>("live/background/LiveStage");
 	}
 }
