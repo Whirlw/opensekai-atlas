@@ -115,5 +115,17 @@ namespace OpenSekai.Tests.EditMode.Playback
             Assert.That(new PracticeTemplateStore(_path).Load().Select(t => t.Name),
                 Is.EquivalentTo(Enumerable.Range(0, 12).Select(i => "set" + i)));
         }
+
+        [Test]
+        public void DeletingATemplateKeepsTheOthersAndAnUnknownNameChangesNothing()
+        {
+            var store = new PracticeTemplateStore(_path);
+            store.Save(new PracticeTemplate("热身", new[] { PracticeStep.Play(0.5f) }));
+            store.Save(new PracticeTemplate("冲刺", new[] { PracticeStep.Play(1f) }));
+            store.Delete("没有这个");
+            Assert.That(store.Load().Count, Is.EqualTo(2));
+            store.Delete("热身");
+            Assert.That(new PracticeTemplateStore(_path).Load().Select(t => t.Name), Is.EqualTo(new[] { "冲刺" }));
+        }
     }
 }

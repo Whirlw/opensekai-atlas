@@ -33,6 +33,7 @@ namespace OpenSekai.App.UI
         private const float SECTION_GAP = 26f;
         private const float STEP_HEIGHT = 44f;
         private const float CHIP_HEIGHT = 52f;
+        private const float TEMPLATE_DELETE = 40f;
         private const float FOOTER = 120f;
         private const float SWITCH_WIDTH = 64f;
         private const float SWITCH_HEIGHT = 36f;
@@ -369,6 +370,17 @@ namespace OpenSekai.App.UI
                 rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
                 rect.pivot = new Vector2(0f, 0.5f);
                 chip.GetComponentInChildren<TextMeshProUGUI>().richText = false;
+                // The name gives way to the × at the chip's right end.
+                ((RectTransform)chip.transform.Find("Label")).offsetMax = new Vector2(-(TEMPLATE_DELETE - 10f), 0f);
+                Image delete = LibraryUi.CreateImage("Delete", chip.transform, Color.clear);
+                delete.raycastTarget = true;
+                LibraryWidgets.Place(delete.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-4f, 0f),
+                    new Vector2(TEMPLATE_DELETE, CHIP_HEIGHT));
+                Image cross = LibraryWidgets.Icon(delete.transform, LibraryIcon.Close, LibraryTheme.Colors.TextMuted, 16f);
+                cross.raycastTarget = false;
+                var deleteButton = delete.gameObject.AddComponent<Button>();
+                deleteButton.transition = Selectable.Transition.None;
+                deleteButton.onClick.AddListener(() => _screen.DeleteTemplate(_screen.Templates[index]));
                 _templateChips.Add(chip);
             }
 
@@ -381,7 +393,7 @@ namespace OpenSekai.App.UI
                 if (!used) continue;
                 TextMeshProUGUI label = chip.GetComponentInChildren<TextMeshProUGUI>();
                 label.text = templates[i].Name;
-                float width = Mathf.Ceil(label.GetPreferredValues(templates[i].Name).x) + 48f;
+                float width = Mathf.Ceil(label.GetPreferredValues(templates[i].Name).x) + 38f + TEMPLATE_DELETE;
                 RectTransform rect = (RectTransform)chip.transform;
                 rect.sizeDelta = new Vector2(width, CHIP_HEIGHT);
                 rect.anchoredPosition = new Vector2(x, 0f);

@@ -41,6 +41,17 @@ namespace OpenSekai.Shared.Playback
             }
         }
 
+        /// <summary>Removes the template called <paramref name="name"/>; the file is left alone when there is none.</summary>
+        public void Delete(string name)
+        {
+            lock (_fileLock)
+            {
+                var templates = ReadTemplates();
+                if (templates.RemoveAll(saved => saved.Name == name) == 0) return;
+                AtomicFile.WriteAllText(_path, JsonConvert.SerializeObject(templates, Formatting.Indented));
+            }
+        }
+
         private List<PracticeTemplate> ReadTemplates()
         {
             if (!File.Exists(_path)) return new List<PracticeTemplate>();

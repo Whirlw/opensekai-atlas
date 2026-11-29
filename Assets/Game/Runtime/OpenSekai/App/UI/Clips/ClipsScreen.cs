@@ -364,6 +364,25 @@ namespace OpenSekai.App.UI
             }
         }
 
+        /// <summary>Removes a saved template. Clips keep their own copy of the sequence, so none of them changes.</summary>
+        internal void DeleteTemplate(PracticeTemplate template)
+        {
+            try
+            {
+                TemplateStore.Delete(template.Name);
+                _templates = TemplateStore.Load();
+            }
+            catch (Exception exception) when (StorageError(exception))
+            {
+                Refuse("模板删除失败：" + exception.Message);
+                return;
+            }
+
+            View.BindTemplates();
+            UiSound.Play(UiCue.Success);
+            ShowToast("已删除模板「" + template.Name + "」");
+        }
+
         internal void SaveClip()
         {
             string chartKey = Song != null ? ChartKeyOf(Song) : Selected?.ChartKey;
