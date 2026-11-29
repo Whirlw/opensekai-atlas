@@ -72,6 +72,22 @@ namespace OpenSekai.EditorTools.Screenshots
             Log("output " + _request.outDir + " at " + _request.width + "x" + _request.height);
 
             yield return WaitForLibrary();
+            if (!string.IsNullOrEmpty(_request.theme))
+            {
+                if (Sekai.UiThemes.Find(_request.theme) == null)
+                {
+                    throw new InvalidOperationException("No theme is called " + _request.theme + ".");
+                }
+
+                // Held for the whole run, lives included; the pages built so far are built again in it.
+                UiThemeCatalog.Pin(_request.theme);
+                HomeScreen.Current.Rebuild();
+                yield return null;
+                yield return null;
+                yield return WaitForLibrary();
+                Log("theme " + _request.theme);
+            }
+
             foreach (Shot shot in _request.shots)
             {
                 if (shot == null)

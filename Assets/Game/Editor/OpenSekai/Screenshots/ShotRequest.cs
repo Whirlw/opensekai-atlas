@@ -22,6 +22,12 @@ namespace OpenSekai.EditorTools.Screenshots
         public int width = 2800;
         public int height = 1272;
 
+        /// <summary>
+        /// The interface theme every shot is taken in, as its <c>Sekai.UiThemes</c> id; empty for the default
+        /// look. The player's own choice is neither read nor changed.
+        /// </summary>
+        public string theme;
+
         /// <summary>Quit the editor when done (used when the script launched the editor itself).</summary>
         public bool quitWhenDone;
 

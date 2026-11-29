@@ -17,7 +17,7 @@ namespace OpenSekai.App.UI
         internal const float HEIGHT = 300f;
         internal const float GAP = 20f;
         internal const float STEP = HEIGHT + GAP;
-        private const float RADIUS = 24f;
+        private static float RADIUS => LibraryTheme.Radius.PANEL;
         private const float INSET = 12f;
         private const float PREVIEW = 176f;
         private const float POP = 0.6f;
@@ -59,12 +59,12 @@ namespace OpenSekai.App.UI
             _outline = LibraryWidgets.Shape("Outline", _face, LibraryShapes.Ring(RADIUS, 1f), LibraryTheme.Colors.Hairline);
             LibraryUi.Stretch(_outline.rectTransform);
             // Over the outline: the gold ring of a purchase.
-            _flash = LibraryWidgets.Shape("Flash", _face, LibraryShapes.Ring(RADIUS + 3f, 3f), HomeTheme.Colors.WithAlpha(HomeTheme.Colors.Gold, 0));
+            _flash = LibraryWidgets.Shape("Flash", _face, LibraryShapes.Ring(LibraryTheme.Radius.Grow(RADIUS, 3f), 3f), HomeTheme.Colors.WithAlpha(HomeTheme.Colors.Gold, 0));
             LibraryWidgets.Inset(_flash.rectTransform, -3f, -3f, -3f, -3f);
 
             RectTransform picture = LibraryUi.CreateRect("Picture", _face);
             LibraryWidgets.TopStrip(picture, INSET, INSET, INSET, PREVIEW);
-            _preview = new ShopPreview(picture, "Preview", PREVIEW, RADIUS - INSET * 0.5f);
+            _preview = new ShopPreview(picture, "Preview", PREVIEW, LibraryTheme.Radius.Grow(RADIUS, -INSET * 0.5f));
 
             _title = LibraryWidgets.Label("Title", _face, string.Empty, 22f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(_title.rectTransform, 22f, 22f, INSET + PREVIEW + 16f, 32f);
@@ -188,7 +188,7 @@ namespace OpenSekai.App.UI
     /// </summary>
     internal sealed class ShopShelf
     {
-        private const float RADIUS = 24f;
+        private static float RADIUS => LibraryTheme.Radius.PANEL;
         private const float INSET = 14f;
         private const float PREVIEW = 240f;
 
@@ -212,7 +212,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(picture, INSET, INSET, INSET, PREVIEW);
             // Not yet on sale: the picture is held back a little.
             picture.gameObject.AddComponent<CanvasGroup>().alpha = 0.7f;
-            var preview = new ShopPreview(picture, "Preview", PREVIEW, RADIUS - INSET * 0.5f);
+            var preview = new ShopPreview(picture, "Preview", PREVIEW, LibraryTheme.Radius.Grow(RADIUS, -INSET * 0.5f));
             preview.BindCategory(category);
             RectTransform coming = PackWidgets.Tag(_face, ShopCopy.COMING, tint, out float comingWidth, 32f);
             LibraryWidgets.Place(coming, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(INSET + 14f, -INSET - 14f), new Vector2(comingWidth, 32f));

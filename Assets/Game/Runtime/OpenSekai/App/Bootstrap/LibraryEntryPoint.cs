@@ -32,6 +32,8 @@ namespace OpenSekai.App.Bootstrap
             SoundUtility.SetupGlobalSeSettings(GlobalSeSettings.Normal);
 
             LiveSettingData settings = LiveSettingsStore.Shared.Load();
+            // Before anything is built: pages read the theme's colors and shapes while they build.
+            UiThemeCatalog.ApplySaved(settings.UiThemeId);
             FramerateUtility.ApplyFrameRateLimit(settings.FrameRateLimit);
         }
 

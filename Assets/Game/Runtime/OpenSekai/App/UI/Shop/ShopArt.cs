@@ -290,7 +290,7 @@ namespace OpenSekai.App.UI
         {
             if (ReferenceEquals(_drawn, item)) return;
             _drawn = item;
-            Draw(item.Category, item.Palette, item.AvatarId, item.StageId);
+            Draw(item.Category, item.Palette, item.AvatarId, item.StageId, item.ThemeId);
         }
 
         /// <summary>What a kind of goods looks like before any of it is on sale.</summary>
@@ -301,7 +301,7 @@ namespace OpenSekai.App.UI
             Draw(category, ShopCopy.SamplePalette(category), null);
         }
 
-        private void Draw(ShopCategory category, IReadOnlyList<Color32> palette, string avatarId, string stageId = null)
+        private void Draw(ShopCategory category, IReadOnlyList<Color32> palette, string avatarId, string stageId = null, string themeId = null)
         {
             for (int i = _drawing.childCount - 1; i >= 0; i--)
             {
@@ -320,7 +320,7 @@ namespace OpenSekai.App.UI
                     DrawAvatar(avatarId, main);
                     break;
                 case ShopCategory.Theme:
-                    DrawTheme(main, second, third);
+                    DrawTheme(main, second, third, UiThemeCatalog.Find(themeId));
                     break;
                 default:
                     DrawBackground(main, second, third);
@@ -341,10 +341,19 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(view.Root, center, center, Vector2.zero, view.Root.sizeDelta);
         }
 
-        /// <summary>A small page in the theme: its glows behind a card with a title bar, an accent button and the swatches.</summary>
-        private void DrawTheme(Color32 main, Color32 second, Color32 third)
+        /// <summary>
+        /// A small page in the theme: its glows behind a card with a title bar, an accent button and the swatches.
+        /// With a <paramref name="look"/> the page is that theme's own: its ground, its card and its corners.
+        /// </summary>
+        private void DrawTheme(Color32 main, Color32 second, Color32 third, UiThemeLook look = null)
         {
             float h = _height;
+            if (look != null)
+            {
+                DrawLook(look);
+                return;
+            }
+
             _base.color = Color.Lerp(LibraryTheme.Colors.Ground, main, 0.12f);
             Glow(Vector2.one, new Vector2(-h * 0.2f, -h * 0.15f), h * 1.5f, main, 110);
             Glow(Vector2.zero, new Vector2(h * 0.2f, h * 0.1f), h * 1.3f, second, 80);
@@ -374,6 +383,49 @@ namespace OpenSekai.App.UI
 
             Image button = LibraryWidgets.Panel("Accent", page.transform, h * 0.045f, main);
             LibraryWidgets.Place(button.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-pad, pad), new Vector2(card.x * 0.3f, h * 0.09f));
+        }
+
+        private void DrawLook(UiThemeLook look)
+        {
+            float h = _height;
+            OpenSekai.Shared.UI.UiPalette colors = look.Palette;
+            UiSkin skin = look.Skin;
+            _base.color = colors.Ground;
+            Glow(Vector2.one, new Vector2(-h * 0.2f, -h * 0.15f), h * 1.5f, colors.AccentGlow, 200);
+            Glow(Vector2.zero, new Vector2(h * 0.2f, h * 0.1f), h * 1.3f, colors.Violet, 46);
+
+            Vector2 center = new Vector2(0.5f, 0.5f);
+            Vector2 card = new Vector2(h * 0.8f, h * 0.52f);
+            // The small page stands for a content card with a 30 unit corner; the skin's own limits shrink with it.
+            float unit = h * 0.08f / 30f;
+            float radius = Mathf.Min(h * 0.08f * skin.RadiusScale, skin.RadiusMax * unit * 2f);
+            float stroke = Mathf.Max(1f, skin.OutlineWidth);
+            Image page = LibraryWidgets.Shape("Page", _drawing, LibraryShapes.Frame(skin.Corner, radius), colors.Card);
+            LibraryWidgets.Place(page.rectTransform, center, center, Vector2.zero, card);
+            Image outline = LibraryWidgets.Shape("Outline", page.transform, LibraryShapes.FrameRing(skin.Corner, radius, stroke),
+                HomeTheme.Colors.WithAlpha(colors.Accent, 110));
+            LibraryUi.Stretch(outline.rectTransform);
+
+            Vector2 topLeft = new Vector2(0f, 1f);
+            float pad = h * 0.07f;
+            Image title = LibraryWidgets.Panel("TitleBar", page.transform, h * 0.025f, HomeTheme.Colors.WithAlpha(colors.TextPrimary, 200));
+            LibraryWidgets.Place(title.rectTransform, topLeft, topLeft, new Vector2(pad, -pad), new Vector2(card.x * 0.46f, h * 0.05f));
+            Image line = LibraryWidgets.Panel("Line", page.transform, h * 0.02f, HomeTheme.Colors.WithAlpha(colors.TextMuted, 150));
+            LibraryWidgets.Place(line.rectTransform, topLeft, topLeft, new Vector2(pad, -pad - h * 0.09f), new Vector2(card.x * 0.32f, h * 0.04f));
+
+            float dot = h * 0.085f;
+            float dotRadius = Mathf.Min(dot * skin.PillRatio, skin.PillMax * unit * 2f);
+            Color32[] swatches = { colors.Periwinkle, colors.Violet, colors.Rose };
+            for (int i = 0; i < swatches.Length; i++)
+            {
+                Image swatch = LibraryWidgets.Shape("Swatch" + i, page.transform, LibraryShapes.Frame(skin.Corner, dotRadius), swatches[i]);
+                LibraryWidgets.Place(swatch.rectTransform, Vector2.zero, Vector2.zero, new Vector2(pad + i * (dot + h * 0.03f), pad), new Vector2(dot, dot));
+            }
+
+            float buttonHeight = h * 0.09f;
+            float buttonRadius = Mathf.Min(buttonHeight * skin.PillRatio, skin.PillMax * unit * 2f);
+            Image button = LibraryWidgets.Shape("Accent", page.transform, LibraryShapes.Frame(skin.Corner, buttonRadius), colors.Accent);
+            LibraryWidgets.Place(button.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-pad, pad), new Vector2(card.x * 0.3f, buttonHeight));
         }
 
         /// <summary>A stage under the background's light: lanes running to the horizon and the judgment line across them.</summary>

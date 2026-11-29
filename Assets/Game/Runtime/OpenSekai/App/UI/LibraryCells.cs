@@ -357,7 +357,7 @@ namespace OpenSekai.App.UI
     {
         private const float CORNER = 10f;
         private const float RING_WIDTH = 4f;
-        private const float COVER_RADIUS = 18f;
+        private static float COVER_RADIUS => LibraryTheme.Radius.ROW;
         private const float CHIP_HEIGHT = 32f;
         private const float CHIP_RADIUS = 9f;
         private const float CHIP_PADDING = 10f;
@@ -389,7 +389,7 @@ namespace OpenSekai.App.UI
 
             // The ring sits just outside the jacket so it never covers the art.
             _ring = LibraryWidgets.Shape(
-                "Ring", _holder, LibraryShapes.Ring(COVER_RADIUS + RING_WIDTH, RING_WIDTH), LibraryTheme.Colors.DefaultAccent);
+                "Ring", _holder, LibraryShapes.Ring(LibraryTheme.Radius.Grow(COVER_RADIUS, RING_WIDTH), RING_WIDTH), LibraryTheme.Colors.DefaultAccent);
             LibraryWidgets.Inset(_ring.rectTransform, -RING_WIDTH, -RING_WIDTH, -RING_WIDTH, -RING_WIDTH);
 
             Image frame = CreateCover(_holder, COVER_RADIUS, out _cover);
@@ -466,7 +466,7 @@ namespace OpenSekai.App.UI
         {
             _shadow.enabled = Selected;
             float stroke = Selected ? RING_WIDTH : 1f;
-            _ring.sprite = LibraryShapes.Ring(COVER_RADIUS + stroke, stroke);
+            _ring.sprite = LibraryShapes.Ring(LibraryTheme.Radius.Grow(COVER_RADIUS, stroke), stroke);
             LibraryWidgets.Inset(_ring.rectTransform, -stroke, -stroke, -stroke, -stroke);
             _ring.color = Selected ? Palette.Accent : LibraryTheme.Colors.Control;
             _title.color = Selected ? Palette.Accent : LibraryTheme.Colors.TextPrimary;

@@ -21,7 +21,7 @@ namespace OpenSekai.App.UI
     {
         private const float LEFT_WIDTH = 640f;
         private const float COLUMN_GAP = 28f;
-        private const float CARD_RADIUS = 30f;
+        private static float CARD_RADIUS => LibraryTheme.Radius.CARD;
         private const float PAD = 32f;
         private const float ROW_HEIGHT = 112f;
         private const float ROW_GAP = 10f;

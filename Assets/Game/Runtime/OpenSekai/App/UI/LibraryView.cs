@@ -945,7 +945,7 @@ namespace OpenSekai.App.UI
             space.minWidth = 6f;
             space.flexibleWidth = 1f;
 
-            Image toggle = LibraryWidgets.Panel("ViewMode", _browseControls, HEIGHT * 0.5f, LibraryTheme.Colors.Control);
+            Image toggle = LibraryWidgets.Panel("ViewMode", _browseControls, LibraryTheme.Radius.Pill(HEIGHT), LibraryTheme.Colors.Control);
             toggle.rectTransform.sizeDelta = new Vector2(TOGGLE_WIDTH, HEIGHT);
             SetBrowseControlWidth(toggle.gameObject, TOGGLE_WIDTH, TOGGLE_WIDTH);
             LibraryWidgets.Outline(toggle, HEIGHT * 0.5f);

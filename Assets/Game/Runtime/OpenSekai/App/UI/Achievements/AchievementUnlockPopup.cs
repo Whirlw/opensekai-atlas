@@ -73,7 +73,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_glow.rectTransform, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(PAD + MEDAL * 0.5f, 0f),
                 new Vector2(360f, 360f));
             LibraryWidgets.Shadow(_card, HEIGHT * 0.5f, 36f, 12f, 170);
-            Image surface = LibraryWidgets.Panel("UnlockSurface", _card, HEIGHT * 0.5f, LibraryTheme.Colors.SurfaceRaised);
+            Image surface = LibraryWidgets.Panel("UnlockSurface", _card, LibraryTheme.Radius.Pill(HEIGHT), LibraryTheme.Colors.SurfaceRaised);
             LibraryUi.Stretch(surface.rectTransform);
             surface.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             Image wash = LibraryWidgets.Shape("UnlockWash", surface.transform, HomeShapes.FadeRight(), HomeTheme.Colors.WithAlpha(gold, 34));

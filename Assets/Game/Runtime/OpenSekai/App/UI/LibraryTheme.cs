@@ -103,12 +103,29 @@ namespace OpenSekai.App.UI
             internal const float PAGE_MARGIN = 64f;
         }
 
+        /// <summary>
+        /// Corner radii, the way the skin in use draws them (<see cref="UiSkin"/>). Pass them to the
+        /// shape and widget builders as they are; a skin that cuts corners returns them negative, so
+        /// take <see cref="Mathf.Abs(float)"/> before doing layout arithmetic with one.
+        /// </summary>
         internal static class Radius
         {
-            internal const float CHIP = 8f;
-            internal const float COVER_SMALL = 12f;
-            internal const float ROW = 18f;
-            internal const float PANEL = 24f;
+            internal static float CHIP => UiSkin.Current.Frame(8f);
+            internal static float COVER_SMALL => UiSkin.Current.Frame(12f);
+            internal static float ROW => UiSkin.Current.Frame(18f);
+            internal static float PANEL => UiSkin.Current.Frame(24f);
+
+            /// <summary>The large content cards of a page.</summary>
+            internal static float CARD => UiSkin.Current.Frame(30f);
+
+            /// <summary>Any other frame's corner, for a size the named ones do not cover.</summary>
+            internal static float Frame(float radius) => UiSkin.Current.Frame(radius);
+
+            /// <summary>The corner of a pill-shaped control: a button, a field, a tag.</summary>
+            internal static float Pill(float height) => UiSkin.Current.Pill(height);
+
+            /// <summary><paramref name="radius"/> made larger by <paramref name="by"/> (smaller when negative), whatever its sign.</summary>
+            internal static float Grow(float radius, float by) => radius < 0f ? Mathf.Min(radius - by, -0.5f) : Mathf.Max(radius + by, 0f);
         }
 
         /// <summary>

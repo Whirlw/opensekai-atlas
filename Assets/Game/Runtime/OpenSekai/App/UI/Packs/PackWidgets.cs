@@ -15,7 +15,7 @@ namespace OpenSekai.App.UI
     /// </summary>
     internal static class PackWidgets
     {
-        internal const float ROW_RADIUS = LibraryTheme.Radius.ROW;
+        internal static float ROW_RADIUS => LibraryTheme.Radius.ROW;
         internal const float SMALL_BUTTON = 56f;
 
         internal static Color32 Accent => HomeTheme.Colors.Rose;

@@ -154,9 +154,9 @@ namespace OpenSekai.App.UI
             _price.SetDivider(!owned);
 
             BindNote(owned, affordable, after);
-            if (owned && item.StageId != null)
+            if (owned && ShopScreen.CanUse(item))
             {
-                // An owned background is put behind the lane from here, and taken down again.
+                // An owned background or theme is put to use from here, and taken down again.
                 bool inUse = _screen.IsInUse(item);
                 if (inUse) ServerWidgets.SetLabelledButton(_exchange, ShopCopy.STOP_USING, null, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary);
                 else ServerWidgets.SetLabelledButton(_exchange, ShopCopy.USE, LibraryIcon.Check, LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent);
@@ -242,7 +242,7 @@ namespace OpenSekai.App.UI
         private void OnExchange()
         {
             if (_item == null) return;
-            if (_item.StageId != null && _screen.IsOwned(_item)) _screen.ToggleUse(_item);
+            if (ShopScreen.CanUse(_item) && _screen.IsOwned(_item)) _screen.ToggleUse(_item);
             else _screen.Exchange(_item);
         }
 

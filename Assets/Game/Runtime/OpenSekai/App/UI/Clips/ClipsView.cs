@@ -21,7 +21,7 @@ namespace OpenSekai.App.UI
     {
         private const float LEFT_WIDTH = 600f;
         private const float COLUMN_GAP = 28f;
-        private const float CARD_RADIUS = 30f;
+        private static float CARD_RADIUS => LibraryTheme.Radius.CARD;
         private const float PAD = 32f;
         private const float HEADER_HEIGHT = 46f;
         private const float ROW_HEIGHT = 92f;
@@ -596,7 +596,7 @@ namespace OpenSekai.App.UI
 
         private static RectTransform StepChip(RectTransform parent, int index)
         {
-            Image chip = LibraryWidgets.Panel("Step" + index, parent, STEP_HEIGHT * 0.5f, Color.white);
+            Image chip = LibraryWidgets.Panel("Step" + index, parent, LibraryTheme.Radius.Pill(STEP_HEIGHT), Color.white);
             RectTransform rect = chip.rectTransform;
             rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
             rect.pivot = new Vector2(0f, 0.5f);

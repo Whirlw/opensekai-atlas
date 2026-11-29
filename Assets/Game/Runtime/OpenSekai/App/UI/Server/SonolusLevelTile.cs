@@ -20,7 +20,7 @@ namespace OpenSekai.App.UI
         /// <summary>Height under the cover for the two text lines.</summary>
         internal const float TEXT_HEIGHT = 74f;
 
-        private const float COVER_RADIUS = 18f;
+        private static float COVER_RADIUS => LibraryTheme.Radius.ROW;
         private const float CORNER = 10f;
         private const float ENTER_OFFSET = 16f;
         private static Color32 CornerBackground => HomeTheme.Colors.WithAlpha(LibraryTheme.Colors.Ground, 220);

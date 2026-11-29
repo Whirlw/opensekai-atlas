@@ -49,7 +49,7 @@ namespace OpenSekai.App.UI
             float top = 8f;
             Caption(body, "类型", top);
             top += 38f;
-            Image track = LibraryWidgets.Panel("Kind", body, FIELD_HEIGHT * 0.5f, LibraryTheme.Colors.Control);
+            Image track = LibraryWidgets.Panel("Kind", body, LibraryTheme.Radius.Pill(FIELD_HEIGHT), LibraryTheme.Colors.Control);
             LibraryWidgets.Outline(track, FIELD_HEIGHT * 0.5f);
             LibraryWidgets.Place(track.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -top),
                 new Vector2(KIND_WIDTH * 2f + 8f, FIELD_HEIGHT));

@@ -15,6 +15,11 @@ namespace OpenSekai.App.UI
     /// Shape sprites the library page draws with: rounded rectangles, rings, a soft glow and a
     /// chevron. They are generated once and cached, white with alpha, so an Image tints them with
     /// its color. Rounded shapes are 9-sliced: one small texture serves every size.
+    /// <para>
+    /// A negative radius is one that came from the skin (<see cref="UiSkin.Frame"/>,
+    /// <see cref="UiSkin.Pill"/>): the corner is cut the way <see cref="UiSkin.Corner"/> says, at the
+    /// size of its absolute value. A positive radius is always a plain round corner.
+    /// </para>
     /// </summary>
     internal static class LibraryShapes
     {
@@ -23,8 +28,13 @@ namespace OpenSekai.App.UI
         private const float PIXELS_PER_UNIT = 100f * SCALE;
         private const int GLOW_SIZE = 256;
         private const int HEXAGON_SIZE = 320;
+        private const int CORNER_KINDS = 4;
+
+        /// <summary>The small corners of a <see cref="UiCorner.Leaf"/>, as a share of its large ones.</summary>
+        private const float LEAF_SMALL = 0.22f;
 
         private static readonly Dictionary<int, Sprite> _roundedRects = new Dictionary<int, Sprite>();
+        private static readonly Dictionary<Sprite, float> _frameRadii = new Dictionary<Sprite, float>();
         private static readonly Dictionary<int, Sprite> _hexagons = new Dictionary<int, Sprite>();
         private static readonly Dictionary<long, Sprite> _rings = new Dictionary<long, Sprite>();
         private static readonly Dictionary<long, Sprite> _shadows = new Dictionary<long, Sprite>();
@@ -38,34 +48,72 @@ namespace OpenSekai.App.UI
         /// <summary>Filled rectangle with the given corner radius, in canvas units.</summary>
         internal static Sprite RoundedRect(float radius)
         {
+            float asked = radius;
+            UiCorner corner = CornerOf(ref radius);
+            return Frame(corner, radius, asked);
+        }
+
+        /// <summary>A filled frame with its corners cut as <paramref name="corner"/>, whatever skin is in use.</summary>
+        internal static Sprite Frame(UiCorner corner, float radius) => Frame(corner, radius, corner == UiCorner.Round ? radius : -radius);
+
+        private static Sprite Frame(UiCorner corner, float radius, float asked)
+        {
             int pixels = Mathf.Max(1, Mathf.RoundToInt(radius * SCALE));
-            if (!_roundedRects.TryGetValue(pixels, out Sprite sprite) || sprite == null)
+            int key = pixels * CORNER_KINDS + (int)corner;
+            if (!_roundedRects.TryGetValue(key, out Sprite sprite) || sprite == null)
             {
-                sprite = CreateSliced("RoundedRect" + pixels, pixels, 0f);
-                _roundedRects[pixels] = sprite;
+                sprite = CreateSliced(corner + "Rect" + pixels, pixels, 0f, corner);
+                _roundedRects[key] = sprite;
+                _frameRadii[sprite] = asked;
             }
 
             return sprite;
         }
 
+        /// <summary>
+        /// The radius <paramref name="sprite"/> was made with by <see cref="RoundedRect"/>, sign and all, so
+        /// an outline can match the panel it goes around; false for any other sprite.
+        /// </summary>
+        internal static bool TryGetFrameRadius(Sprite sprite, out float radius)
+        {
+            radius = 0f;
+            return sprite != null && _frameRadii.TryGetValue(sprite, out radius);
+        }
+
+        /// <summary>Splits a signed radius into the corner to cut and the size to cut it at.</summary>
+        private static UiCorner CornerOf(ref float radius)
+        {
+            if (radius >= 0f) return UiCorner.Round;
+            radius = -radius;
+            return UiSkin.Current.Corner;
+        }
+
         /// <summary>Outline of a rounded rectangle, stroked inward from its edge.</summary>
         internal static Sprite Ring(float radius, float thickness)
         {
+            UiCorner corner = CornerOf(ref radius);
+            return FrameRing(corner, radius, thickness);
+        }
+
+        /// <summary>The outline of <see cref="Frame(UiCorner, float)"/>.</summary>
+        internal static Sprite FrameRing(UiCorner corner, float radius, float thickness)
+        {
             int pixels = Mathf.Max(1, Mathf.RoundToInt(radius * SCALE));
             int stroke = Mathf.Max(1, Mathf.RoundToInt(thickness * SCALE));
-            long key = ((long)pixels << 32) | (uint)stroke;
+            long key = ((long)corner << 56) | ((long)pixels << 32) | (uint)stroke;
             if (!_rings.TryGetValue(key, out Sprite sprite) || sprite == null)
             {
-                sprite = CreateSliced("Ring" + pixels + "x" + stroke, pixels, stroke);
+                sprite = CreateSliced(corner + "Ring" + pixels + "x" + stroke, pixels, stroke, corner);
                 _rings[key] = sprite;
             }
 
             return sprite;
         }
 
+        /// <summary>A soft shadow; always round, whatever the skin cuts the panel above it to.</summary>
         internal static Sprite Shadow(float radius, float blur)
         {
-            int corner = Mathf.RoundToInt(radius * SCALE);
+            int corner = Mathf.RoundToInt(Mathf.Abs(radius) * SCALE);
             int spread = Mathf.RoundToInt(blur * SCALE);
             long key = ((long)corner << 32) | (uint)spread;
             if (_shadows.TryGetValue(key, out Sprite shadow) && shadow != null)
@@ -509,8 +557,14 @@ namespace OpenSekai.App.UI
             return Mathf.Min(arc, arrow) - 1f;
         }
 
-        private static Sprite CreateSliced(string name, int radius, float stroke)
+        private static Sprite CreateSliced(string name, int radius, float stroke, UiCorner corner = UiCorner.Round)
         {
+            if (corner != UiCorner.Round)
+            {
+                return CreateCut(name, radius, stroke, corner);
+            }
+
+
             // Two extra pixels in the middle give the 9-slice a center to stretch.
             int size = radius * 2 + 2;
             var pixels = new Color32[size * size];
@@ -527,6 +581,64 @@ namespace OpenSekai.App.UI
                     if (stroke > 0f)
                     {
                         alpha *= Mathf.Clamp01(distance - (radius - stroke) + 0.5f);
+                    }
+
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+                }
+            }
+
+            Texture2D texture = CreateTexture(name, size, size, pixels);
+            return Sprite.Create(
+                texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), PIXELS_PER_UNIT, 0,
+                SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
+        }
+
+        /// <summary>
+        /// The 9-slice of a frame whose corners are not round. Distances are signed, negative inside:
+        /// the box's own, joined with the corner's cut.
+        /// </summary>
+        private static Sprite CreateCut(string name, int radius, float stroke, UiCorner corner)
+        {
+            int size = radius * 2 + 2;
+            float middle = size * 0.5f;
+            float small = Mathf.Max(2f, radius * LEAF_SMALL);
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float px = x + 0.5f;
+                    float py = y + 0.5f;
+                    // Distances to the nearest vertical and horizontal edge of the box.
+                    float u = Mathf.Min(px, size - px);
+                    float v = Mathf.Min(py, size - py);
+                    float distance = -Mathf.Min(u, v);
+                    switch (corner)
+                    {
+                        case UiCorner.Cut:
+                            distance = Mathf.Max(distance, (radius - u - v) * 0.70710678f);
+                            break;
+                        case UiCorner.Scoop:
+                            distance = Mathf.Max(distance, radius - Mathf.Sqrt(u * u + v * v));
+                            break;
+                        default:
+                        {
+                            // Texture rows run bottom to top: the top left and the bottom right stay round.
+                            bool large = (px < middle) == (py > middle);
+                            float r = large ? radius : small;
+                            if (u < r && v < r)
+                            {
+                                distance = Mathf.Sqrt((r - u) * (r - u) + (r - v) * (r - v)) - r;
+                            }
+
+                            break;
+                        }
+                    }
+
+                    float alpha = Mathf.Clamp01(0.5f - distance);
+                    if (stroke > 0f)
+                    {
+                        alpha *= Mathf.Clamp01(distance + stroke + 0.5f);
                     }
 
                     pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));

@@ -97,7 +97,7 @@ namespace OpenSekai.App.UI
 
         private Chip CreateChip()
         {
-            Image background = LibraryWidgets.Panel("Chip", _content, HEIGHT * 0.5f, LibraryTheme.Colors.Control);
+            Image background = LibraryWidgets.Panel("Chip", _content, LibraryTheme.Radius.Pill(HEIGHT), LibraryTheme.Colors.Control);
             background.raycastTarget = true;
             RectTransform root = background.rectTransform;
             root.anchorMin = new Vector2(0f, 0.5f);

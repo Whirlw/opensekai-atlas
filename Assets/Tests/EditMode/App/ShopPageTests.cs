@@ -361,6 +361,48 @@ namespace OpenSekai.Tests.EditMode
             }
         }
 
+        [Test]
+        public void AnOwnedThemeIsPutOnAndTakenOffFromItsCard()
+        {
+            PlayerProfileStore store = WithCoins();
+            var catalog = new ShopCatalog(new[]
+            {
+                new ShopItem("theme-amber", ShopCategory.Theme, "琥珀", null, 30, Color.white, themeId: Sekai.UiThemes.AMBER)
+            });
+            ShopScreen screen = Open(store, catalog);
+            string saved = null;
+            screen.ReadTheme = () => saved;
+            screen.WriteTheme = id => saved = id;
+            screen.Reload();
+            var said = new List<string>();
+            screen.ThemeChanged += said.Add;
+            ShopItem amber = catalog.Find("theme-amber");
+            try
+            {
+                Assert.That(screen.Buy(amber), Is.True);
+                Assert.That(screen.IsInUse(amber), Is.False, "bought is not yet worn");
+                Assert.That(UiThemeCatalog.CurrentId, Is.Null);
+
+                screen.OpenItem(amber);
+                Assert.That(Text(screen.PurchasePanel.ExchangeButton.gameObject, "Label"), Is.EqualTo("使用"));
+                screen.PurchasePanel.ExchangeButton.onClick.Invoke();
+                Assert.That(saved, Is.EqualTo(Sekai.UiThemes.AMBER));
+                Assert.That(UiThemeCatalog.CurrentId, Is.EqualTo(Sekai.UiThemes.AMBER), "the look is applied before the pages are rebuilt");
+                Assert.That(screen.IsInUse(amber), Is.True);
+                Assert.That(said, Is.EqualTo(new[] { "正在使用「琥珀」" }), "the host is told to rebuild, with what to say afterwards");
+
+                screen.ToggleUse(amber);
+                Assert.That(saved, Is.Null);
+                Assert.That(UiThemeCatalog.CurrentId, Is.Null);
+                Assert.That(screen.IsInUse(amber), Is.False);
+                Assert.That(said.Last(), Is.EqualTo(ShopCopy.THEME_BACK_TO_DEFAULT));
+            }
+            finally
+            {
+                UiThemeCatalog.Apply(null);
+            }
+        }
+
         // ---------------------------------------------------------------- helpers
 
         private ShopScreen Open(PlayerProfileStore store, ShopCatalog catalog = null)

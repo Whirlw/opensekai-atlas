@@ -222,7 +222,7 @@ namespace OpenSekai.App.UI
             StepButton(group, LibraryIcon.Minus, new Vector2(0f, 0.5f), () => Nudge(-1f));
             StepButton(group, LibraryIcon.Add, new Vector2(1f, 0.5f), () => Nudge(1f));
 
-            Image background = LibraryWidgets.Panel("Field", group, CONTROL_HEIGHT * 0.5f, LibraryTheme.Colors.Control);
+            Image background = LibraryWidgets.Panel("Field", group, LibraryTheme.Radius.Pill(CONTROL_HEIGHT), LibraryTheme.Colors.Control);
             background.raycastTarget = true;
             LibraryWidgets.Place(background.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(FIELD_WIDTH, CONTROL_HEIGHT));
@@ -295,12 +295,12 @@ namespace OpenSekai.App.UI
 
             RectTransform group = ControlGroup(row, width);
             CanvasGroup lockFade = locked != null ? group.gameObject.AddComponent<CanvasGroup>() : null;
-            Image track = LibraryWidgets.Panel("Track", group, CONTROL_HEIGHT * 0.5f, LibraryTheme.Colors.Control);
+            Image track = LibraryWidgets.Panel("Track", group, LibraryTheme.Radius.Pill(CONTROL_HEIGHT), LibraryTheme.Colors.Control);
             LibraryUi.Stretch(track.rectTransform);
             LibraryWidgets.Outline(track, CONTROL_HEIGHT * 0.5f);
 
             float inner = CONTROL_HEIGHT - 8f;
-            Image highlight = LibraryWidgets.Panel("Selected", group, inner * 0.5f, LibraryTheme.Colors.TextPrimary);
+            Image highlight = LibraryWidgets.Panel("Selected", group, LibraryTheme.Radius.Pill(inner), LibraryTheme.Colors.TextPrimary);
             RectTransform highlightRect = highlight.rectTransform;
             LibraryWidgets.Place(highlightRect, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(4f, 0f), new Vector2(segmentWidth, inner));
@@ -433,7 +433,7 @@ namespace OpenSekai.App.UI
             StepButton(group, LibraryIcon.Minus, new Vector2(0f, 0.5f), () => Nudge(-step));
             StepButton(group, LibraryIcon.Add, new Vector2(1f, 0.5f), () => Nudge(step));
 
-            Image background = LibraryWidgets.Panel("Field", group, CONTROL_HEIGHT * 0.5f, LibraryTheme.Colors.Control);
+            Image background = LibraryWidgets.Panel("Field", group, LibraryTheme.Radius.Pill(CONTROL_HEIGHT), LibraryTheme.Colors.Control);
             background.raycastTarget = true;
             LibraryWidgets.Place(background.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(FIELD_WIDTH, CONTROL_HEIGHT));

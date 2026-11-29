@@ -195,7 +195,7 @@ namespace OpenSekai.App.UI
                     "Credit" + i, info, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
             }
 
-            Image hint = LibraryWidgets.Panel("Hint", info, HINT_HEIGHT * 0.5f, LibraryTheme.Colors.SurfaceRaised);
+            Image hint = LibraryWidgets.Panel("Hint", info, LibraryTheme.Radius.Pill(HINT_HEIGHT), LibraryTheme.Colors.SurfaceRaised);
             LibraryWidgets.Outline(hint, HINT_HEIGHT * 0.5f);
             _hint = hint.rectTransform;
             _hintGroup = hint.gameObject.AddComponent<CanvasGroup>();

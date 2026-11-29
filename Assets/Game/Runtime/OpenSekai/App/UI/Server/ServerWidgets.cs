@@ -130,7 +130,7 @@ namespace OpenSekai.App.UI
             Transform parent, string text, LibraryIcon? icon, Color32 background, Color32 foreground, out float width,
             float height = CHIP_HEIGHT, float fontSize = LibraryTheme.FontSize.CAPTION, bool condensed = false)
         {
-            Image chip = LibraryWidgets.Panel("Chip", parent, height * 0.5f, background);
+            Image chip = LibraryWidgets.Panel("Chip", parent, LibraryTheme.Radius.Pill(height), background);
             TextMeshProUGUI label = LibraryWidgets.Label("Label", chip.transform, text, fontSize, foreground, FontStyles.Bold);
             if (condensed)
             {

@@ -49,9 +49,19 @@ namespace OpenSekai.App.UI
             return image;
         }
 
+        /// <summary>
+        /// A hairline around <paramref name="panel"/>. Under a skin of its own the line follows the corner the
+        /// panel was really given, which for a pill or a named radius is not the number the caller knows.
+        /// </summary>
         internal static void Outline(Image panel, float radius)
         {
-            Image outline = Shape("Outline", panel.transform, LibraryShapes.Ring(radius, 1f), LibraryTheme.Colors.Hairline);
+            UiSkin skin = UiSkin.Current;
+            if (skin != UiSkin.Default && LibraryShapes.TryGetFrameRadius(panel.sprite, out float framed))
+            {
+                radius = framed;
+            }
+
+            Image outline = Shape("Outline", panel.transform, LibraryShapes.Ring(radius, skin.OutlineWidth), LibraryTheme.Colors.Hairline);
             LibraryUi.Stretch(outline.rectTransform);
         }
 
@@ -82,7 +92,7 @@ namespace OpenSekai.App.UI
             Color32 background, Color32 foreground, float fontSize = LibraryTheme.FontSize.BODY,
             FontStyles style = FontStyles.Normal, UiCue sound = UiCue.Press)
         {
-            Image image = Panel(name, parent, height * 0.5f, background);
+            Image image = Panel(name, parent, LibraryTheme.Radius.Pill(height), background);
             image.raycastTarget = true;
             image.rectTransform.sizeDelta = new Vector2(width, height);
 
@@ -109,7 +119,7 @@ namespace OpenSekai.App.UI
             string name, Transform parent, float height, string placeholderText, LibraryIcon? icon = null,
             float fontSize = LibraryTheme.FontSize.BODY)
         {
-            Image background = Panel(name, parent, height * 0.5f, LibraryTheme.Colors.Control);
+            Image background = Panel(name, parent, LibraryTheme.Radius.Pill(height), LibraryTheme.Colors.Control);
             background.raycastTarget = true;
             Outline(background, height * 0.5f);
             float left = 22f;

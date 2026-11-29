@@ -54,6 +54,8 @@
 #   -Fps          Sequence frame rate (1..240, default 60). Intro/Live/Info/Finish/ResultAt accept start..end.
 #   -Alpha        Transparent background for tier-upgrade, achievement-card and special-medals.
 #   -Clean        Hide the dan-award caption and buttons.
+#   -Theme        Interface theme every shot is taken in: sakura|mint|amber|abyss|dusk|crimson|graphite|midnight|
+#                 facet|block|ticket|leaf. The player's own choice is neither read nor changed.
 #   -Package      Package to play: id, folder name (or part of it), title, or a folder path.
 #                 Installed packages are searched first, then Tools/fixtures.
 #   -Difficulty   easy|normal|hard|expert|master|append; overrides the package's own (badge colours etc.).
@@ -141,6 +143,7 @@ param(
     [switch]$Clean,
     [switch]$All,
     [switch]$PlainAuto,
+    [string]$Theme,
     [int]$Width = 2800,
     [int]$Height = 1272,
     [string]$OutDir,
@@ -275,6 +278,7 @@ if ($Request) {
 
     $requestPath = Join-Path $requestDir "request-$stamp.json"
     $body = @{ outDir = $OutDir; width = $Width; height = $Height; shots = @($shots) }
+    if ($Theme) { $body.theme = $Theme }
     $body | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $requestPath -Encoding UTF8
 }
 

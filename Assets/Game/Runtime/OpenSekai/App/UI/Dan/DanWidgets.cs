@@ -28,7 +28,7 @@ namespace OpenSekai.App.UI
         /// <summary>A tall rounded field whose text wraps and scrolls, for pasting a shared 段位.</summary>
         internal static TMP_InputField MultiLineField(Transform parent, string name, string placeholder, float fontSize)
         {
-            const float RADIUS = 18f;
+            float RADIUS = LibraryTheme.Radius.ROW;
             Image background = LibraryWidgets.Panel(name, parent, RADIUS, LibraryTheme.Colors.Control);
             background.raycastTarget = true;
             LibraryWidgets.Outline(background, RADIUS);

@@ -62,6 +62,12 @@ namespace Sekai
 		/// <summary>The stage from <see cref="LiveStages"/> that plays behind the lane; null is the default stage.</summary>
 		public string LiveBackgroundId { get; set; }
 
+		/// <summary>
+		/// The interface theme from <see cref="UiThemes"/> in use; null is the default look. Kept here, beside
+		/// the stage, because both are things the shop sells and the same store takes them back.
+		/// </summary>
+		public string UiThemeId { get; set; }
+
 		/// <summary>False holds a moving stage on one frame.</summary>
 		public bool LiveBackgroundMotion { get; set; } = true;
 

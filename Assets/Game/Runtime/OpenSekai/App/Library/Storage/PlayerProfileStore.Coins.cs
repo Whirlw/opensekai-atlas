@@ -171,7 +171,7 @@ namespace OpenSekai.App.Library
                 var adjusted = PurchasedAppearance(appearance, next);
                 if (appearance != adjusted)
                     AtomicFile.WriteAllText(ProfilePath, JsonConvert.SerializeObject(adjusted));
-                ResetUnownedStage(next);
+                ResetUnownedGoods(next);
                 AtomicFile.WriteAllText(SpendingPath, JsonConvert.SerializeObject(next));
                 _spending = next;
                 CancelPendingPreview();
@@ -183,15 +183,21 @@ namespace OpenSekai.App.Library
             ShopAvatars.Sells(appearance.AvatarId) && !spending.Bought(ShopAvatars.ItemId(appearance.AvatarId))
                 ? new ProfileAppearance(appearance.Nickname, DEFAULT_AVATAR) : appearance;
 
-        private void ResetUnownedStage(CoinSpending spending)
+        /// <summary>Puts the default stage and the default theme back where the one in use is no longer paid for.</summary>
+        private void ResetUnownedGoods(CoinSpending spending)
         {
             var settings = _liveSettings?.Load();
-            string id = settings?.LiveBackgroundId;
-            if (Sekai.LiveStages.Find(id) == null || spending.Bought(Sekai.LiveStages.ItemId(id))) return;
-            settings.LiveBackgroundId = null;
+            string stage = settings?.LiveBackgroundId;
+            string theme = settings?.UiThemeId;
+            bool dropStage = Sekai.LiveStages.Find(stage) != null && !spending.Bought(Sekai.LiveStages.ItemId(stage));
+            bool dropTheme = Sekai.UiThemes.Find(theme) != null && !spending.Bought(Sekai.UiThemes.ItemId(theme));
+            if (!dropStage && !dropTheme) return;
+            if (dropStage) settings.LiveBackgroundId = null;
+            if (dropTheme) settings.UiThemeId = null;
             if (_liveSettings.Save(settings)) return;
-            settings.LiveBackgroundId = id;
-            throw new IOException("无法保存默认背景。");
+            settings.LiveBackgroundId = stage;
+            settings.UiThemeId = theme;
+            throw new IOException("无法保存默认背景和主题。");
         }
 
         public IReadOnlyList<CoinPurchase> ReadPurchases() => ReadPurchases(out _);

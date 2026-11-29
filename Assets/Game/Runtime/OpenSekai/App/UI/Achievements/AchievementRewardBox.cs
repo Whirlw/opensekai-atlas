@@ -87,7 +87,7 @@ namespace OpenSekai.App.UI
     {
         internal const float SIZE = 124f;
 
-        private const float RADIUS = 18f;
+        private static float RADIUS => LibraryTheme.Radius.ROW;
         private const float CAPTION = 26f;
         private const float BADGE = 28f;
 

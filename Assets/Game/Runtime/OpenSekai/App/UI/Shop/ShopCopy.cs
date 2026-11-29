@@ -52,7 +52,7 @@ namespace OpenSekai.App.UI
             switch (category)
             {
                 case ShopCategory.Avatar: return "新的头像，在首页和个人信息页展示";
-                case ShopCategory.Theme: return "换一套界面配色，页面的光晕和强调色随之改变";
+                case ShopCategory.Theme: return "换一套界面的配色；有几套连卡片和按钮的形状也一起换";
                 case ShopCategory.Background: return "游玩时铺在轨道后面的背景画面";
                 default: return "头像、主题和动态背景";
             }
@@ -65,7 +65,7 @@ namespace OpenSekai.App.UI
             {
                 case ShopCategory.Avatar: return "兑换后在编辑资料里选用";
                 case ShopCategory.Background: return "兑换后在这里选用";
-                case ShopCategory.Theme: return "兑换一次，一直可用";
+                case ShopCategory.Theme: return "兑换后在这里选用";
                 default: return string.Empty;
             }
         }
@@ -116,6 +116,27 @@ namespace OpenSekai.App.UI
         internal static (string Title, string Description) Avatar(string avatarId) =>
             avatarId != null && _avatars.TryGetValue(avatarId, out var copy) ? copy : (avatarId, string.Empty);
 
+        /// <summary>The name of each theme the 商店 sells and a line about it, by theme id.</summary>
+        internal static (string Title, string Description) Theme(string themeId)
+        {
+            switch (themeId)
+            {
+                case Sekai.UiThemes.SAKURA: return ("樱霞", "梅红的底色配樱粉的强调色，像傍晚的花枝");
+                case Sekai.UiThemes.MINT: return ("薄荷", "青绿的底色配薄荷色的强调色，清爽安静");
+                case Sekai.UiThemes.AMBER: return ("琥珀", "暖棕的底色配琥珀色的光，像一盏旧台灯");
+                case Sekai.UiThemes.ABYSS: return ("深海", "更浓的蓝，强调色是浅水处的青");
+                case Sekai.UiThemes.DUSK: return ("暮紫", "入夜前的紫，强调色是淡淡的薰衣草色");
+                case Sekai.UiThemes.CRIMSON: return ("绯红", "深红的底色配珊瑚红的强调色");
+                case Sekai.UiThemes.GRAPHITE: return ("石墨", "几乎不带颜色的灰，强调色是银白");
+                case Sekai.UiThemes.MIDNIGHT: return ("极夜", "接近纯黑的底色配冰蓝的强调色");
+                case Sekai.UiThemes.FACET: return ("切面", "连形状一起换：卡片和按钮的角一刀切平，配钢青色");
+                case Sekai.UiThemes.BLOCK: return ("方块", "连形状一起换：几乎没有圆角的方块和加粗的描边，灰底配明黄");
+                case Sekai.UiThemes.TICKET: return ("票根", "连形状一起换：四个角各咬掉一口，像一张票根，配暖色的纸面");
+                case Sekai.UiThemes.LEAF: return ("叶片", "连形状一起换：左上和右下是大圆角，另外两角近乎直角，配草木绿");
+                default: return (themeId, string.Empty);
+            }
+        }
+
         // The stages' colors beside the brand's: the ALL PERFECT prism of 棱镜回廊.
         private static readonly Color32 _prismPink = new Color32(255, 146, 214, 255);
         private static readonly Color32 _prismViolet = new Color32(186, 158, 255, 255);
@@ -124,7 +145,9 @@ namespace OpenSekai.App.UI
         /// <summary>The name of each stage the 商店 sells, a line about it and the colors its picture is drawn in, by stage id.</summary>
         internal static (string Title, string Description, Color32[] Palette) Background(string stageId)
         {
-            Color32 periwinkle = HomeTheme.Colors.Periwinkle, violet = HomeTheme.Colors.Violet, rose = HomeTheme.Colors.Rose;
+            // A stage is drawn in its own colors whatever theme is on, so its picture takes the default ones.
+            OpenSekai.Shared.UI.UiPalette brand = OpenSekai.Shared.UI.UiPalette.Default;
+            Color32 periwinkle = brand.Periwinkle, violet = brand.Violet, rose = brand.Rose;
             switch (stageId)
             {
                 case Sekai.LiveStages.DEEP_SPACE:
@@ -143,6 +166,8 @@ namespace OpenSekai.App.UI
         internal static string NowUsing(ShopItem item) => "正在使用「" + item.Title + "」";
 
         internal const string BACK_TO_DEFAULT = "已换回默认背景";
+
+        internal const string THEME_BACK_TO_DEFAULT = "已换回默认主题";
 
         internal const string STAGE_NOT_SAVED = "设置没有保存，请稍后再试";
 

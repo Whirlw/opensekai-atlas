@@ -44,8 +44,8 @@ namespace OpenSekai.App.UI
             /// <summary>Share of the grid's width the library card takes.</summary>
             internal const float HERO_SHARE = 0.585f;
 
-            internal const float HERO_RADIUS = 36f;
-            internal const float CARD_RADIUS = 30f;
+            internal static float HERO_RADIUS => UiSkin.Current.Frame(36f);
+            internal static float CARD_RADIUS => LibraryTheme.Radius.CARD;
             internal const float CARD_PADDING = 44f;
             internal const float HERO_PADDING = 56f;
 

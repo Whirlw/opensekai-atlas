@@ -181,6 +181,13 @@ namespace OpenSekai.App.UI
                 ReadWallet(recalculate);
                 LoadError = null;
                 StageInUse = (ReadStage ?? ReadSavedStage)();
+                ThemeInUse = (ReadTheme ?? ReadSavedTheme)();
+                // Coins taken back can take the theme with them; the page that hosts this one redraws itself then.
+                if (ThemeChanged != null && !UiThemeCatalog.IsPinned && !string.Equals(ThemeInUse, UiThemeCatalog.CurrentId, StringComparison.Ordinal))
+                {
+                    UiThemeCatalog.Apply(ThemeInUse);
+                    ThemeChanged.Invoke(null);
+                }
                 if (recalculate) _toast.Show("金币已重新计算");
             }
             catch (Exception exception)
@@ -227,9 +234,44 @@ namespace OpenSekai.App.UI
         /// <summary>The stage in use when the wallet was last read; null for the default one.</summary>
         internal string StageInUse { get; private set; }
 
-        /// <summary>True for a background that is owned and is the one playing behind the lane.</summary>
-        internal bool IsInUse(ShopItem item) =>
-            item?.StageId != null && IsOwned(item) && string.Equals(item.StageId, StageInUse, StringComparison.Ordinal);
+        /// <summary>
+        /// Reads and writes the interface theme, as its <see cref="Sekai.UiThemes"/> id (null: the default look).
+        /// The live settings unless a tool swapped in its own.
+        /// </summary>
+        internal Func<string> ReadTheme { get; set; }
+
+        internal Action<string> WriteTheme { get; set; }
+
+        private static string ReadSavedTheme() => OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Load().UiThemeId;
+
+        private static void SaveTheme(string id)
+        {
+            Sekai.LiveSettingData settings = OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Load();
+            settings.UiThemeId = id;
+            OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Save(settings);
+        }
+
+        /// <summary>The theme in use when the wallet was last read; null for the default look.</summary>
+        internal string ThemeInUse { get; private set; }
+
+        /// <summary>
+        /// Raised after the theme in use changed and <see cref="UiThemeCatalog"/> has it applied. Every page
+        /// built before that still wears the old look, this one included, so the listener rebuilds them; the
+        /// argument is what to tell the player once the shop is back, or null.
+        /// </summary>
+        internal event Action<string> ThemeChanged;
+
+        /// <summary>True for the goods that are put to use from their exchange card: backgrounds and themes.</summary>
+        internal static bool CanUse(ShopItem item) => item != null && (item.StageId != null || item.ThemeId != null);
+
+        /// <summary>True for a background or a theme that is owned and is the one in use.</summary>
+        internal bool IsInUse(ShopItem item)
+        {
+            if (!CanUse(item) || !IsOwned(item)) return false;
+            return item.ThemeId != null
+                ? string.Equals(item.ThemeId, ThemeInUse, StringComparison.Ordinal)
+                : string.Equals(item.StageId, StageInUse, StringComparison.Ordinal);
+        }
 
         /// <summary>
         /// The exchange card's 使用 on an owned background: puts it behind the lane, or takes it down again when it
@@ -237,7 +279,13 @@ namespace OpenSekai.App.UI
         /// </summary>
         internal void ToggleUse(ShopItem item)
         {
-            if (item?.StageId == null || !IsOwned(item)) return;
+            if (!CanUse(item) || !IsOwned(item)) return;
+            if (item.ThemeId != null)
+            {
+                ToggleTheme(item);
+                return;
+            }
+
             string next = IsInUse(item) ? null : item.StageId;
             try
             {
@@ -256,6 +304,47 @@ namespace OpenSekai.App.UI
             _toast.Show(next != null ? ShopCopy.NowUsing(item) : ShopCopy.BACK_TO_DEFAULT);
             View.BindGoods(false);
             if (_purchase.IsOpen) _purchase.Bind(item);
+        }
+
+        /// <summary>
+        /// Puts an owned theme on the interface, or takes it off again when it is the one on. With a listener on
+        /// <see cref="ThemeChanged"/> the pages are rebuilt in the new look; without one (a tool showing the
+        /// shop alone) the choice is saved and this page says so.
+        /// </summary>
+        private void ToggleTheme(ShopItem item)
+        {
+            string next = IsInUse(item) ? null : item.ThemeId;
+            try
+            {
+                (WriteTheme ?? SaveTheme)(next);
+                ThemeInUse = next;
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                Debug.LogWarning("[Shop] Could not save the theme: " + exception.Message);
+                UiSound.Play(UiCue.Error);
+                _toast.Show(ShopCopy.STAGE_NOT_SAVED);
+                return;
+            }
+
+            UiSound.Play(next != null ? UiCue.Success : UiCue.Select);
+            string message = next != null ? ShopCopy.NowUsing(item) : ShopCopy.THEME_BACK_TO_DEFAULT;
+            UiThemeCatalog.Apply(next);
+            if (ThemeChanged != null)
+            {
+                ThemeChanged.Invoke(message);
+                return;
+            }
+
+            _toast.Show(message);
+            View.BindGoods(false);
+            if (_purchase.IsOpen) _purchase.Bind(item);
+        }
+
+        /// <summary>Says <paramref name="message"/> on the page's toast.</summary>
+        internal void Say(string message)
+        {
+            if (!string.IsNullOrEmpty(message)) _toast.Show(message);
         }
 
         /// <summary>The purchase that bought <paramref name="item"/>; null while it is not owned.</summary>

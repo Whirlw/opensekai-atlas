@@ -17,13 +17,13 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// One thing on the shelf. <see cref="Id"/> is stable: it is what a purchase records as its item,
     /// so it is never renamed or reused. An avatar names the built-in avatar it is drawn as; a
-    /// background names the stage it plays (<see cref="Sekai.LiveStages"/>) and, like a theme, is
-    /// drawn from <see cref="Palette"/>.
+    /// background names the stage it plays (<see cref="Sekai.LiveStages"/>) and is drawn from
+    /// <see cref="Palette"/>; a theme names the look it puts on (<see cref="Sekai.UiThemes"/>).
     /// </summary>
     internal sealed class ShopItem
     {
         internal ShopItem(string id, ShopCategory category, string title, string description, int price, Color32 tint,
-            string avatarId = null, IReadOnlyList<Color32> palette = null, string stageId = null)
+            string avatarId = null, IReadOnlyList<Color32> palette = null, string stageId = null, string themeId = null)
         {
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("A shop item needs an id.", nameof(id));
             if (category == ShopCategory.All) throw new ArgumentException("A shop item belongs to one category.", nameof(category));
@@ -36,6 +36,7 @@ namespace OpenSekai.App.UI
             Tint = tint;
             AvatarId = avatarId;
             StageId = stageId;
+            ThemeId = themeId;
             Palette = palette != null && palette.Count > 0 ? palette : new[] { tint };
         }
 
@@ -54,6 +55,9 @@ namespace OpenSekai.App.UI
         /// <summary>The stage a background item plays behind the lane; null for the other kinds.</summary>
         internal string StageId { get; }
 
+        /// <summary>The theme a theme item puts on the interface; null for the other kinds.</summary>
+        internal string ThemeId { get; }
+
         /// <summary>The colors a theme or a background is drawn in, the main one first; never empty.</summary>
         internal IReadOnlyList<Color32> Palette { get; }
 
@@ -63,7 +67,7 @@ namespace OpenSekai.App.UI
 
     /// <summary>
     /// The goods on sale, in shelf order. <see cref="Listed"/> is what the game sells: the avatars
-    /// of <see cref="ShopAvatars"/> and the stages of <see cref="Sekai.LiveStages"/>; themes show what is coming. Tools and
+    /// of <see cref="ShopAvatars"/>, the themes of <see cref="Sekai.UiThemes"/> and the stages of <see cref="Sekai.LiveStages"/>. Tools and
     /// tests swap in their own through <see cref="ShopScreen.Catalog"/>.
     /// </summary>
     internal sealed class ShopCatalog
@@ -118,10 +122,19 @@ namespace OpenSekai.App.UI
             return items;
         }
 
-        /// <summary>The shop item that sells the stage <paramref name="stageId"/>.</summary>
         private static IEnumerable<ShopItem> ListGoods()
         {
             foreach (ShopItem item in ListAvatars()) yield return item;
+            foreach (Sekai.UiThemeListing theme in Sekai.UiThemes.All)
+            {
+                (string title, string description) = ShopCopy.Theme(theme.Id);
+                OpenSekai.Shared.UI.UiPalette colors = UiThemeCatalog.Find(theme.Id).Palette;
+                // The colors its tile is outlined and remembered by: its accent, then two of its section colors.
+                var palette = new[] { colors.Accent, colors.Violet, colors.Rose };
+                yield return new ShopItem(Sekai.UiThemes.ItemId(theme.Id), ShopCategory.Theme, title, description, theme.Price,
+                    palette[0], palette: palette, themeId: theme.Id);
+            }
+
             foreach (Sekai.LiveStage stage in Sekai.LiveStages.All)
             {
                 (string title, string description, Color32[] palette) = ShopCopy.Background(stage.Id);

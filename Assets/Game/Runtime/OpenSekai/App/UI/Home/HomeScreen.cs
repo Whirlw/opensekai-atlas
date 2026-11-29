@@ -36,6 +36,7 @@ namespace OpenSekai.App.UI
         private int _homeShownFrame;
         private bool _introSummaryPending;
         private bool _showHomeWhenReady;
+        private bool _rebuilding;
         private bool _homeJacketsReady;
         private ServerScreen _server;
         private PackScreen _packs;
@@ -1298,7 +1299,59 @@ namespace OpenSekai.App.UI
             _shop.transform.SetParent(transform, false);
             _shop.Store = _profileStore;
             _shop.BackRequested += ReturnFromShop;
+            _shop.ThemeChanged += OnThemeChanged;
             return _shop;
+        }
+
+        /// <summary>
+        /// The theme in use changed while the shop was open. Every page read its colors and shapes when it
+        /// was built, so all of them are built again: this object and the library are replaced by new ones,
+        /// which come up on the shop where the player was. A frame later, so nothing of the old pages is
+        /// still running when they go.
+        /// </summary>
+        private void OnThemeChanged(string message)
+        {
+            if (_rebuilding) return;
+            _rebuilding = true;
+            StartCoroutine(RebuildInNewTheme(message));
+        }
+
+        private System.Collections.IEnumerator RebuildInNewTheme(string message)
+        {
+            yield return null;
+            ShopCategory filter = _shop != null ? _shop.Filter : ShopCategory.All;
+            HomeScreen next = Rebuild();
+            next.ShowShopImmediately();
+            next._showHomeWhenReady = false;
+            next._shop.SetFilter(filter);
+            next._shop.Say(message);
+        }
+
+        /// <summary>
+        /// Replaces this home page, its parts and the library with newly built ones, in the theme in use now.
+        /// The new page waits where a start without the splash leaves it; this object is gone after the call.
+        /// </summary>
+        internal HomeScreen Rebuild()
+        {
+            AppContext context = _context;
+            PlayerProfileStore profile = _profileStore;
+            PracticeClipStore clips = _clipStore;
+            PracticeTemplateStore templates = _templateStore;
+            HideShop();
+            if (_library != null)
+            {
+                _library.BackRequested -= GoHome;
+                Destroy(_library.gameObject);
+                _library = null;
+            }
+
+            _camera.enabled = false;
+            Destroy(gameObject);
+
+            HomeScreen next = Create(context, coldStart: true, playIntro: false);
+            if (profile != null) next.ProfileStore = profile;
+            if (clips != null || templates != null) next.UsePracticeStores(clips, templates);
+            return next;
         }
 
         private void HideShop()
@@ -1814,6 +1867,7 @@ namespace OpenSekai.App.UI
             if (_shop != null)
             {
                 _shop.BackRequested -= ReturnFromShop;
+                _shop.ThemeChanged -= OnThemeChanged;
             }
 
             if (_clips != null)

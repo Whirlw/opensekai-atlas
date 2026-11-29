@@ -172,7 +172,7 @@ namespace OpenSekai.App.UI
 
             RectTransform tabBar = LibraryUi.CreateRect("Tabs", right);
             LibraryWidgets.TopStrip(tabBar, 0f, 0f, 336f, TAB_HEIGHT);
-            Image track = LibraryWidgets.Panel("Track", tabBar, TAB_HEIGHT * 0.5f, LibraryTheme.Colors.Control);
+            Image track = LibraryWidgets.Panel("Track", tabBar, LibraryTheme.Radius.Pill(TAB_HEIGHT), LibraryTheme.Colors.Control);
             LibraryWidgets.Outline(track, TAB_HEIGHT * 0.5f);
             LibraryWidgets.Place(track.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(TAB_WIDTH * 3f + 8f, TAB_HEIGHT));
             string[] tabNames = { "简介", "社区", "排行榜" };

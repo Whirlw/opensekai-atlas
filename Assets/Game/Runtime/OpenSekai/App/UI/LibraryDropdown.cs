@@ -57,7 +57,7 @@ namespace OpenSekai.App.UI
         /// <param name="height">Height of the button.</param>
         internal static LibraryDropdown Create(Transform parent, RectTransform overlay, string caption, float width, float height)
         {
-            Image background = LibraryWidgets.Panel("Dropdown-" + caption, parent, height * 0.5f, LibraryTheme.Colors.Control);
+            Image background = LibraryWidgets.Panel("Dropdown-" + caption, parent, LibraryTheme.Radius.Pill(height), LibraryTheme.Colors.Control);
             background.raycastTarget = true;
             background.rectTransform.sizeDelta = new Vector2(width, height);
             LibraryWidgets.Outline(background, height * 0.5f);

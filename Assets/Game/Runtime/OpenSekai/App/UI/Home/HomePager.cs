@@ -74,12 +74,12 @@ namespace OpenSekai.App.UI
             Vector2 center = new Vector2(0.5f, 0.5f);
             LibraryWidgets.Place(Root, center, center, Vector2.zero,
                 new Vector2(segmentWidth * names.Length + INSET * 2f, height));
-            Image pill = LibraryWidgets.Panel("Pill", Root, height * 0.5f, HomeTheme.Colors.Chip);
+            Image pill = LibraryWidgets.Panel("Pill", Root, LibraryTheme.Radius.Pill(height), HomeTheme.Colors.Chip);
             LibraryUi.Stretch(pill.rectTransform);
             LibraryWidgets.Outline(pill, height * 0.5f);
 
             float inner = height - INSET * 2f;
-            Image highlight = LibraryWidgets.Panel("Highlight", Root, inner * 0.5f, LibraryTheme.Colors.ControlActive);
+            Image highlight = LibraryWidgets.Panel("Highlight", Root, LibraryTheme.Radius.Pill(inner), LibraryTheme.Colors.ControlActive);
             _highlight = highlight.rectTransform;
             LibraryWidgets.Place(_highlight, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(INSET, 0f),
                 new Vector2(segmentWidth, inner));
@@ -142,7 +142,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(Root, anchor, new Vector2(0.5f, 0.5f), new Vector2((right ? -1f : 1f) * margin * 0.5f, 0f),
                 new Vector2(WIDTH, HEIGHT));
             _group = Root.gameObject.AddComponent<CanvasGroup>();
-            Image pill = LibraryWidgets.Panel("Pill", Root, WIDTH * 0.5f, HomeTheme.Colors.Chip);
+            Image pill = LibraryWidgets.Panel("Pill", Root, LibraryTheme.Radius.Pill(WIDTH), HomeTheme.Colors.Chip);
             pill.raycastTarget = true;
             LibraryUi.Stretch(pill.rectTransform);
             LibraryWidgets.Outline(pill, WIDTH * 0.5f);

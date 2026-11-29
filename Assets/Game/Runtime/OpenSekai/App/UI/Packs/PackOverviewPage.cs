@@ -375,14 +375,14 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.Place(caption.rectTransform, Vector2.zero, Vector2.zero, new Vector2(pad, pad - 14f), new Vector2(180f, 26f));
 
                 // The switch: the current mode filled, the other one a tap away.
-                Image track = LibraryWidgets.Panel("Switch", content, SWITCH_HEIGHT * 0.5f, HomeTheme.Colors.Chip);
+                Image track = LibraryWidgets.Panel("Switch", content, LibraryTheme.Radius.Pill(SWITCH_HEIGHT), HomeTheme.Colors.Chip);
                 track.raycastTarget = false;
                 LibraryWidgets.Place(track.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-pad, pad - 10f),
                     new Vector2(SWITCH_WIDTH, SWITCH_HEIGHT));
                 string[] labels = { "预设", "混搭" };
                 for (int i = 0; i < 2; i++)
                 {
-                    Image segment = LibraryWidgets.Panel("Segment" + i, track.transform, (SWITCH_HEIGHT - 8f) * 0.5f, HomeTheme.Colors.Rose);
+                    Image segment = LibraryWidgets.Panel("Segment" + i, track.transform, LibraryTheme.Radius.Pill(SWITCH_HEIGHT - 8f), HomeTheme.Colors.Rose);
                     segment.raycastTarget = false;
                     segment.rectTransform.anchorMin = new Vector2(i * 0.5f, 0f);
                     segment.rectTransform.anchorMax = new Vector2((i + 1) * 0.5f, 1f);

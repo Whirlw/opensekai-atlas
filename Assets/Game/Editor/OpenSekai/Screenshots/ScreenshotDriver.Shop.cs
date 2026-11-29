@@ -87,12 +87,15 @@ namespace OpenSekai.EditorTools.Screenshots
                 string stage = null;
                 screen.ReadStage = () => stage;
                 screen.WriteStage = id => stage = id;
+                string theme = UiThemeCatalog.CurrentId;
+                screen.ReadTheme = () => theme;
+                screen.WriteTheme = id => theme = id;
                 screen.Reload();
 
-                yield return Capture(shot, stem + "-listed", "what the game sells: the avatars and the backgrounds", null);
+                yield return Capture(shot, stem + "-listed", "what the game sells: the avatars, the themes and the backgrounds", null);
                 screen.SetFilter(ShopCategory.Theme);
                 yield return new WaitForSecondsRealtime(0.7f);
-                yield return Capture(shot, stem + "-coming-theme", "nothing on sale yet: the 主题 shelf", null);
+                yield return Capture(shot, stem + "-listed-themes", "the 主题 tab: eight recolors and four that reshape", null);
 
                 // Bought only now: with nothing on sale, their records would read as the items' ids.
                 ShopSamples.BuySome(sample, catalog);

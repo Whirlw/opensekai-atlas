@@ -181,7 +181,7 @@ namespace OpenSekai.App.UI
             _ctaGlow.raycastTarget = false;
             LibraryWidgets.Place(_ctaGlow.rectTransform, bottomLeft, new Vector2(0.5f, 0.5f),
                 new Vector2(pad + CTA_WIDTH * 0.5f, pad + CTA_HEIGHT * 0.5f - 6f), new Vector2(CTA_WIDTH * 1.9f, CTA_HEIGHT * 2.6f));
-            _cta = LibraryWidgets.Panel("Cta", copyRoot, CTA_HEIGHT * 0.5f, LibraryTheme.Colors.DefaultAccent);
+            _cta = LibraryWidgets.Panel("Cta", copyRoot, LibraryTheme.Radius.Pill(CTA_HEIGHT), LibraryTheme.Colors.DefaultAccent);
             LibraryWidgets.Place(_cta.rectTransform, bottomLeft, bottomLeft, new Vector2(pad, pad), new Vector2(CTA_WIDTH, CTA_HEIGHT));
             TextMeshProUGUI ctaLabel = LibraryWidgets.Label(
                 "Label", _cta.transform, "个人信息", 26f, LibraryTheme.Colors.TextOnAccent, FontStyles.Bold, TextAlignmentOptions.Left);

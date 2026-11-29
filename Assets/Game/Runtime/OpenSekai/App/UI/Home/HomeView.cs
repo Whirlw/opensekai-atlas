@@ -296,7 +296,7 @@ namespace OpenSekai.App.UI
             _expansion = amount;
             int targetIndex = (int)target;
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
-            float bleed = HomeTheme.Layout.HERO_RADIUS + 8f;
+            float bleed = Mathf.Abs(HomeTheme.Layout.HERO_RADIUS) + 8f;
             var bleedMin = new Vector2(-margin - bleed, -HomeTheme.Layout.FOOTER_HEIGHT - bleed);
             var bleedMax = new Vector2(margin + bleed, HomeTheme.Layout.HEADER_HEIGHT + bleed);
 
@@ -658,7 +658,7 @@ namespace OpenSekai.App.UI
 
             string version = "v" + Application.version;
             const float CHIP_HEIGHT = 34f;
-            Image chip = LibraryWidgets.Panel("Version", header, CHIP_HEIGHT * 0.5f, HomeTheme.Colors.Chip);
+            Image chip = LibraryWidgets.Panel("Version", header, LibraryTheme.Radius.Pill(CHIP_HEIGHT), HomeTheme.Colors.Chip);
             TextMeshProUGUI chipLabel = LibraryWidgets.Label(
                 "Label", chip.transform, version, 20f, LibraryTheme.Colors.TextMuted, FontStyles.Normal, TextAlignmentOptions.Center);
             LibraryUi.UseSpacedCondensedFont(chipLabel, 6f);
