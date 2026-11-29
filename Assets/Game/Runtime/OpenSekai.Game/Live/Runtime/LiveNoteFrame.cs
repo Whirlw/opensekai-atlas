@@ -34,6 +34,9 @@ namespace Sekai.Core.Live
 				foreach (NoteBase note in root.NoteList)
 				{
 					if (note.NativeScroll != null || note.State == NoteState.Done) continue;
+					// A paused frame shows only what is still on its way. The picture can lead the
+					// judgment clock, and a key in that gap would be drawn beyond the line.
+					if (note is not LongNote && note.MusicScoreInfo.time < _viewChartTime) continue;
 					float lead = DisplayOffsetForFrame(note, note.IsHighSpeedNote);
 					if (lead <= 0f || note.MusicScoreInfo.time - PreloadTime > lead + PRELOAD_MARGIN_SECONDS) continue;
 					note.PreviewPosition(Frame, lead);

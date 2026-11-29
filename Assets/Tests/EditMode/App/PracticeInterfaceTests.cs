@@ -197,17 +197,186 @@ namespace OpenSekai.Tests.EditMode
                 Assert.That(controls.Rate, Is.EqualTo(0.75321d).Within(1e-6));
                 var slider = root.GetComponentInChildren<Slider>(true);
                 slider.value = 0.75f;
-                Assert.That(controls.PositionSeconds, Is.EqualTo(74d));
+                Assert.That(controls.PositionSeconds, Is.EqualTo(74.25d));
                 controls.Paused = false;
                 slider.value = 0.5f;
-                Assert.That(controls.PositionSeconds, Is.EqualTo(74d));
+                Assert.That(controls.PositionSeconds, Is.EqualTo(74.25d));
+                controls.Paused = true;
+                slider.value = 0f;
+                Assert.That(controls.PositionSeconds, Is.EqualTo(0d), "the bar starts at zero even when the chart clock starts below it");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void StepButtonsMoveThePausedCursorByTenthsAndHundredths()
+        {
+            var root = new GameObject("Live");
+            try
+            {
+                var controls = new Controls();
+                PracticeLiveControls.Create(root.transform, controls);
+                Transform scrub = root.GetComponentInChildren<PracticeLiveControls>().transform.Find("PauseMenu/Scrub");
+                void Press(string id) => scrub.Find(id).GetComponent<Button>().onClick.Invoke();
+                Press("Forward100");
+                Assert.That(controls.PositionSeconds, Is.EqualTo(0.1d).Within(1e-9));
+                Press("Forward10");
+                Assert.That(controls.PositionSeconds, Is.EqualTo(0.11d).Within(1e-9));
+                Press("Back100");
+                Press("Back10");
+                Assert.That(controls.PositionSeconds, Is.EqualTo(0d).Within(1e-9));
+                Press("Back100");
+                Assert.That(controls.PositionSeconds, Is.EqualTo(0d), "a step never goes below zero");
+                root.GetComponentInChildren<Slider>(true).value = 0.9995f;
+                Press("Forward100");
+                Assert.That(controls.PositionSeconds, Is.EqualTo(99d));
+                controls.Paused = false;
+                Press("Back100");
+                Assert.That(controls.PositionSeconds, Is.EqualTo(99d));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void DraggingTheProgressBarSeeksEveryFrameAtFullPrecision()
+        {
+            var root = new GameObject("Live");
+            try
+            {
+                var controls = new Controls();
+                PracticeLiveControls.Create(root.transform, controls);
+                var view = root.GetComponentInChildren<PracticeLiveControls>();
+                var slider = root.GetComponentInChildren<PracticeSeekSlider>(true);
+                var finger = new UnityEngine.EventSystems.PointerEventData(null) { pointerId = 1 };
+                slider.OnPointerDown(finger);
+                Assert.That(slider.Scrubbing, Is.True);
+                slider.SetValueWithoutNotify(0.75f);
+                view.Refresh();
+                Assert.That(controls.PositionSeconds, Is.EqualTo(74.25d));
+                slider.SetValueWithoutNotify(0.50123f);
+                view.Refresh();
+                Assert.That(controls.PositionSeconds, Is.EqualTo(49.62177d).Within(1e-4));
+                int seeks = controls.Seeks;
+                view.Refresh();
+                Assert.That(controls.Seeks, Is.EqualTo(seeks));
+                slider.OnPointerUp(finger);
+                Assert.That(slider.Scrubbing, Is.False);
+                Assert.That(controls.PositionSeconds, Is.EqualTo(49.62177d).Within(1e-4));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void TheThumbStaysWhereItWasPutWhileTheFillFollowsTheSongAndReplayReturnsToTheThumb()
+        {
+            var root = new GameObject("Live");
+            try
+            {
+                var controls = new Controls { Paused = false, PositionSeconds = 19.8d };
+                PracticeLiveControls.Create(root.transform, controls);
+                var view = root.GetComponentInChildren<PracticeLiveControls>();
+                var slider = root.GetComponentInChildren<Slider>(true);
+                var fill = (RectTransform)view.transform.Find("PauseMenu/Scrub/Progress/Track/Played/Fill");
+                controls.Paused = true;
+                view.Refresh();
+                Assert.That(slider.value, Is.EqualTo(0.2f).Within(1e-5f), "the first pause drops the thumb at the cursor");
+                Assert.That(fill.anchorMax.x, Is.EqualTo(0.2f).Within(1e-5f));
+
+                controls.Paused = false;
+                controls.PositionSeconds = 59.4d;
+                view.Refresh();
+                controls.Paused = true;
+                view.Refresh();
+                Assert.That(slider.value, Is.EqualTo(0.2f).Within(1e-5f), "a later pause leaves the thumb alone");
+                Assert.That(fill.anchorMax.x, Is.EqualTo(0.6f).Within(1e-5f), "the fill runs past it to the cursor");
+
+                int seeks = controls.Seeks;
+                view.transform.Find("PauseMenu/Actions/Restart").GetComponent<Button>().onClick.Invoke();
+                Assert.That((controls.PositionSeconds, controls.Paused, controls.Seeks - seeks),
+                    Is.EqualTo((19.8d, false, 1)));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void MarkersAreAddedJumpedToTappedRemovedAndKeptForTheChart()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OpenSekai-Marks-" + System.Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(folder);
+            var store = new PracticeMarkerStore(System.IO.Path.Combine(folder, "marks.json"));
+            var root = new GameObject("Live");
+            try
+            {
+                var controls = new Controls();
+                PracticeLiveControls.Create(root.transform, controls, false, store, "chart-a");
+                Transform menu = root.GetComponentInChildren<PracticeLiveControls>().transform.Find("PauseMenu");
+                var slider = root.GetComponentInChildren<Slider>(true);
+                Transform marks = menu.Find("Scrub/Progress/Marks");
+                void Press(string id) => menu.Find("Marks/" + id).GetComponent<Button>().onClick.Invoke();
+                string Toggle() => menu.Find("Marks/Toggle").GetComponentInChildren<TextMeshProUGUI>().text;
+
+                slider.value = 0.25f;
+                Press("Toggle");
+                slider.value = 0.5f;
+                root.GetComponentInChildren<PracticeLiveControls>().Refresh();
+                Assert.That(Toggle(), Is.EqualTo("添加标记"));
+                Press("Toggle");
+                root.GetComponentInChildren<PracticeLiveControls>().Refresh();
+                Assert.That(Toggle(), Is.EqualTo("删除标记"));
+                Assert.That(store.Load("chart-a"), Is.EqualTo(new[] { 24.75d, 49.5d }));
+                Assert.That(store.Load("chart-b"), Is.Empty);
+                Assert.That(marks.childCount, Is.EqualTo(2));
+
+                Press("Prev");
+                Assert.That(controls.PositionSeconds, Is.EqualTo(24.75d));
+                Press("Prev");
+                Assert.That(controls.PositionSeconds, Is.EqualTo(24.75d), "there is no marker before the first");
+                Press("Next");
+                Assert.That(controls.PositionSeconds, Is.EqualTo(49.5d));
+                slider.value = 0.9f;
+                marks.GetChild(0).GetComponent<Button>().onClick.Invoke();
+                Assert.That((controls.PositionSeconds, slider.value), Is.EqualTo((24.75d, 0.25f)), "a tap puts the anchor on the marker");
+                Press("Toggle");
+                Assert.That(store.Load("chart-a"), Is.EqualTo(new[] { 49.5d }));
+
+                UnityEngine.Object.DestroyImmediate(root);
+                root = new GameObject("Live");
+                PracticeLiveControls.Create(root.transform, new Controls(), false, store, "chart-a");
+                menu = root.GetComponentInChildren<PracticeLiveControls>().transform.Find("PauseMenu");
+                Assert.That(menu.Find("Scrub/Progress/Marks").childCount, Is.EqualTo(1), "the next take loads them");
+                menu.Find("Marks/Reset").GetComponent<Button>().onClick.Invoke();
+                Assert.That(menu.Find("Scrub/Progress/Marks").childCount, Is.EqualTo(0));
+                Assert.That(store.Load("chart-a"), Is.Empty);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [Test]
+        public void TheClockShowsMinutesAndTheRateMovesInTwentieths()
+        {
+            var root = new GameObject("Live");
+            try
+            {
+                var controls = new Controls { PositionSeconds = 75.9d };
+                PracticeLiveControls.Create(root.transform, controls);
+                Transform status = root.GetComponentInChildren<PracticeLiveControls>().transform.Find("PauseMenu/Status");
+                Assert.That(status.Find("Time").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("01:15 / 01:39"));
+                status.Find("Faster").GetComponent<Button>().onClick.Invoke();
+                Assert.That(controls.Rate, Is.EqualTo(1.05d).Within(1e-6));
+                status.Find("Slower").GetComponent<Button>().onClick.Invoke();
+                status.Find("Slower").GetComponent<Button>().onClick.Invoke();
+                Assert.That(controls.Rate, Is.EqualTo(0.95d).Within(1e-6));
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }
 
         private sealed class Controls : IPracticeControls
         {
-            public double PositionSeconds { get; private set; }
+            public double PositionSeconds { get; set; }
             public double MinimumSeconds => -1d;
             public double MaximumSeconds => 99d;
             public double Rate { get; private set; } = 1d;
@@ -215,7 +384,12 @@ namespace OpenSekai.Tests.EditMode
             public bool Resting => false;
             public bool Completed => false;
             public void SetRate(double speed) => Rate = speed;
-            public void Seek(double seconds) => PositionSeconds = seconds;
+            public int Seeks { get; private set; }
+            public void Seek(double seconds)
+            {
+                PositionSeconds = seconds;
+                Seeks++;
+            }
             public void TogglePause() => Paused = !Paused;
             public void Restart() { }
             public void Quit() { }

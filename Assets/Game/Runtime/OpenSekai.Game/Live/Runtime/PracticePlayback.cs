@@ -14,6 +14,9 @@ namespace Sekai.Core.Live
         private readonly Action _hold;
         private readonly Action _resume;
         private readonly Action _quit;
+        private readonly Action _countIn;
+        private readonly double _countInSeconds;
+        private double _countInLeft;
         private PracticeSequence _sequence;
         private bool _free;
         private bool _closed;
@@ -22,7 +25,7 @@ namespace Sekai.Core.Live
 
         public PracticePlayback(PracticePlan plan, double minimum, double maximum, Func<double> position,
             Action<double, bool> jump, Action<double> setRate, Action<double> setBoundary,
-            Action hold, Action resume, Action quit)
+            Action hold, Action resume, Action quit, double countInSeconds = 0d, Action countIn = null)
         {
             _plan = plan;
             MinimumSeconds = minimum;
@@ -34,6 +37,8 @@ namespace Sekai.Core.Live
             _hold = hold;
             _resume = resume;
             _quit = quit;
+            _countInSeconds = countInSeconds;
+            _countIn = countIn;
         }
 
         public double MinimumSeconds { get; }
@@ -42,7 +47,9 @@ namespace Sekai.Core.Live
         public bool Paused { get; private set; }
         public bool Completed { get; private set; }
         public bool Resting => !_free && _sequence?.Phase == PracticePhase.Resting;
-        public bool IsPlaying => !_closed && !Paused && !Resting && !Completed;
+        /// <summary>Leaving a pause counts in before the take runs; nothing is judged meanwhile.</summary>
+        public bool CountingIn => _countInLeft > 0d;
+        public bool IsPlaying => !_closed && !Paused && !Resting && !Completed && !CountingIn;
         internal bool AtSegmentEnd => IsPlaying && _position() >= (_free ? MaximumSeconds : _sequence.EndSeconds);
         public double Rate => _rate;
 
@@ -50,6 +57,7 @@ namespace Sekai.Core.Live
         {
             if (_closed) return;
             Paused = false;
+            _countInLeft = 0d;
             _free = false;
             _nextPassStart = null;
             double start = Math.Max(_plan.StartSeconds, MinimumSeconds);
@@ -94,7 +102,17 @@ namespace Sekai.Core.Live
             if (_closed || Completed) return;
             Paused = !Paused;
             if (Resting) return;
-            if (Paused) _hold();
+            if (Paused)
+            {
+                // Holding again also cancels a count-in that was still running.
+                _countInLeft = 0d;
+                _hold();
+            }
+            else if (_countInSeconds > 0d)
+            {
+                _countInLeft = _countInSeconds;
+                _countIn?.Invoke();
+            }
             else _resume();
         }
 
@@ -122,6 +140,14 @@ namespace Sekai.Core.Live
         public bool Tick(double deltaSeconds)
         {
             if (_closed || Paused || Completed) return false;
+            if (CountingIn)
+            {
+                _countInLeft -= deltaSeconds;
+                if (_countInLeft > 0d) return false;
+                _countInLeft = 0d;
+                _resume();
+                return false;
+            }
             if (_free)
             {
                 if (_position() < MaximumSeconds) return false;

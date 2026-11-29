@@ -6,6 +6,8 @@ namespace Sekai.Core.Live
     {
         private PracticePlan PracticePlan => (BootData as FreeLiveBootData)?.Practice;
         private PracticePlayback _practice;
+        // The same three counts an ordinary live shows when it leaves its pause.
+        private const double RESUME_COUNTDOWN_SECONDS = 3d;
 
         private void StartPractice()
         {
@@ -13,7 +15,8 @@ namespace Sekai.Core.Live
             var boot = (FreeLiveBootData)BootData;
             _practice = new PracticePlayback(PracticePlan, boot.PracticeMinimum, boot.PracticeMaximum,
                 () => music.AudioToChartTime(currentMusicTimeMs / 1000d),
-                PracticeJump, PracticeRate, PracticeBoundary, PracticeHold, PracticeContinue, QuitPractice);
+                PracticeJump, PracticeRate, PracticeBoundary, PracticeHold, PracticeContinue, QuitPractice,
+                RESUME_COUNTDOWN_SECONDS, () => LiveViewExt.Countdown(_liveViews));
             _practice.Restart();
             PracticePlan.CreateControls(transform, _practice);
             _liveLogic.Input.PracticeInputArea = GetComponentInChildren<IPracticeInputArea>();

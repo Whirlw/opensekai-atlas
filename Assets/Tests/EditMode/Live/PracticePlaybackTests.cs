@@ -73,6 +73,34 @@ namespace OpenSekai.Tests.EditMode.Live
         }
 
         [Test]
+        public void LeavingAPauseCountsInBeforeTheTakeRunsAndPausingAgainCancelsIt()
+        {
+            bool audio = true;
+            int counts = 0;
+            var template = new PracticeTemplate("count", new[] { PracticeStep.Play(1) });
+            var player = new PracticePlayback(new PracticePlan(10, 15, template, (_, __) => { }), 0, 40,
+                () => 12d, (_, playing) => audio = playing, _ => { }, _ => { }, () => audio = false,
+                () => audio = true, () => { }, 3d, () => counts++);
+            player.Restart();
+            Assert.That((player.IsPlaying, counts), Is.EqualTo((true, 0)), "a new take starts at once");
+            player.TogglePause();
+            player.TogglePause();
+            Assert.That((player.Paused, player.CountingIn, player.IsPlaying, audio, counts),
+                Is.EqualTo((false, true, false, false, 1)));
+            player.Seek(20);
+            Assert.That(player.CountingIn, Is.True, "the cursor is fixed once the count starts");
+            player.Tick(2.9);
+            Assert.That((player.IsPlaying, audio), Is.EqualTo((false, false)));
+            player.TogglePause();
+            Assert.That((player.Paused, player.CountingIn, audio), Is.EqualTo((true, false, false)));
+            player.Tick(5);
+            Assert.That(audio, Is.False, "a cancelled count never starts the music");
+            player.TogglePause();
+            player.Tick(3);
+            Assert.That((player.IsPlaying, audio, counts), Is.EqualTo((true, true, 2)));
+        }
+
+        [Test]
         public void PausingAndChangingSpeedDoesNotRejudgeTheCurrentNote()
         {
             _position = 12.3;
