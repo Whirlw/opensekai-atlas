@@ -466,6 +466,13 @@ namespace OpenSekai.App.UI
                 RankingCrestArt.Rgb rgb = RankingCrestArt.Prism(position);
                 return new Ink(rgb.R, rgb.G, rgb.B, a);
             }
+
+            /// <summary>The same prism at full strength, as the 寰宇 crest's solid shapes are drawn in.</summary>
+            internal static Ink DeepPrism(float position, float a = 1f)
+            {
+                RankingCrestArt.Rgb rgb = RankingCrestArt.DeepPrism(position);
+                return new Ink(rgb.R, rgb.G, rgb.B, a);
+            }
         }
 
         internal readonly struct Vertex

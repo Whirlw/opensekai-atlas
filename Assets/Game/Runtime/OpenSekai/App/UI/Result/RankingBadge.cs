@@ -147,7 +147,8 @@ namespace OpenSekai.App.UI
             _tier = tier;
             _color = RankingTiers.Color(tier);
             Color32 glow = RankingTiers.IsPrismatic(tier) ? LibraryTheme.Colors.AllPerfectStops[1] : _color;
-            _glow.color = new Color32(glow.r, glow.g, glow.b, (byte)(70 + 8 * Mathf.Clamp(tier, 0, RankingTiers.TOP)));
+            // No brighter above 银河: more glow only blurs a crest.
+            _glow.color = new Color32(glow.r, glow.g, glow.b, (byte)(70 + 8 * Mathf.Clamp(tier, 0, 3)));
             _ring.color = _color;
             _inner.color = new Color32(_color.r, _color.g, _color.b, 90);
             _fill.color = Color.Lerp(LibraryTheme.Colors.Surface, _color, 0.22f);
@@ -356,7 +357,7 @@ namespace OpenSekai.App.UI
             // Rays: fade in spinning, then turn slowly.
             float raysIn = HomeMotion.Span(r, 0.15f, 0.45f);
             float spin = (1f - EaseUtility.Evaluate(r, Ease.OutCubic)) * 120f;
-            _rays.rectTransform.localEulerAngles = new Vector3(0f, 0f, -(time * (tier >= RankingTiers.TOP ? 8f : 5f) % 360f) - spin);
+            _rays.rectTransform.localEulerAngles = new Vector3(0f, 0f, -(time * RankingCrestArt.RaySpeed(tier) % 360f) - spin);
             SetAlpha(_rays, raysIn);
 
             // Flank diamonds: slide out from behind the plaque.
