@@ -10,10 +10,11 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// One medal's plate: a rectangle tinted with the medal's color, its emblem or mark in a band on
     /// the left, its text, and its grade on the right when it has one. Rectangular on purpose,
-    /// unlike the hexagonal Ranking Score badge. The tier picks the frame: 初阶 is a plain outline
-    /// and the others are drawn by <see cref="MedalArt"/>. 段位 medals carry a diamond lattice on
-    /// the face, which is the same size in every tier. A 特殊 medal replaces the face, the frame and
-    /// the emblem with its own (<see cref="SpecialPlateArt"/>) and moves. <see cref="SetLook"/> redraws
+    /// unlike the hexagonal Ranking Score badge. A 段位 medal's template picks the frame: 初阶 is a
+    /// plain outline and the others are drawn by <see cref="MedalArt"/>; it carries a diamond lattice
+    /// on the face, which is the same size in every template. An achievement medal whose series is
+    /// drawn replaces the face, the frame and the emblem with its series' own
+    /// (<see cref="SpecialPlateArt"/>), and moves only when its art does (<see cref="SpecialPlateArt.Animated"/>). <see cref="SetLook"/> redraws
     /// it; <see cref="SetLocked"/> greys it out for a medal not earned yet. <see cref="Shine"/> sweeps a
     /// light across it.
     /// </summary>

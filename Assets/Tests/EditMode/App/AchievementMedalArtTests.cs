@@ -9,11 +9,14 @@ using UnityEngine.UI;
 
 namespace OpenSekai.Tests.EditMode
 {
-    /// <summary>The achievements' emblems, special medals and avatars, as drawings and on the widgets that wear them.</summary>
+    /// <summary>The achievements' emblems, the medals drawn their own way and avatars, as drawings and on the widgets that wear them.</summary>
     public sealed class AchievementMedalArtTests
     {
         private static readonly string[] _special = AchievementGoals.All.Where(goal => goal.MedalTier == MedalTiers.SPECIAL)
             .Select(goal => goal.Id).ToArray();
+
+        /// <summary>Every medal whose series is drawn so far.</summary>
+        private static readonly string[] _drawn = AchievementGoals.All.Where(goal => SpecialPlateArt.Has(goal.Id)).Select(goal => goal.Id).ToArray();
 
         /// <summary>The profile's plate, the picker's, a home chip and a reward thumbnail.</summary>
         private static readonly (string Name, PlateSpace Space)[] _spaces =
@@ -39,16 +42,19 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public void EveryGoalHasAnEmblemAndOnlyTheSpecialOnesAFaceOfTheirOwn()
+        public void EveryGoalHasAnEmblemAndEveryDrawnMedalAFaceOfItsOwn()
         {
             Assert.That(_special.Length, Is.EqualTo(11));
+            Assert.That(_drawn, Is.SupersetOf(_special), "every 特殊 medal is drawn");
             foreach (AchievementGoal goal in AchievementGoals.All)
             {
                 AchievementLook look = AchievementCopy.For(goal.Id);
                 Assert.That(look.Glyph, Is.EqualTo(AchievementGlyph.Emblem), goal.Id);
-                bool special = _special.Contains(goal.Id);
-                Assert.That(SpecialPlateArt.Has(look.Emblem), Is.EqualTo(special), goal.Id);
-                Assert.That(special || MedalEmblemArt.Has(look.Emblem), Is.True, goal.Id);
+                bool drawn = _drawn.Contains(goal.Id);
+                if (drawn) Assert.That(goal.GivesMedal, Is.True, goal.Id + " gives no medal to draw");
+                Assert.That(SpecialPlateArt.Has(look.Emblem), Is.EqualTo(drawn), goal.Id);
+                // The 特殊 ones draw their own emblem; any other drawn medal falls back on its series'.
+                Assert.That(_special.Contains(goal.Id) || MedalEmblemArt.Has(look.Emblem), Is.True, goal.Id);
                 MedalLook medal = MedalLook.Of(look);
                 Assert.That(medal.Art, Is.EqualTo(look.Emblem), goal.Id);
                 if (!goal.GivesMedal) continue;
@@ -61,7 +67,8 @@ namespace OpenSekai.Tests.EditMode
         {
             foreach (IGrouping<string, AchievementGoal> steps in AchievementGoals.All.GroupBy(goal => goal.Series))
             {
-                List<AchievementLook> looks = steps.Where(goal => !_special.Contains(goal.Id)).Select(goal => AchievementCopy.For(goal.Id)).ToList();
+                // A drawn medal carries its own face instead of the series' emblem.
+                List<AchievementLook> looks = steps.Where(goal => !_drawn.Contains(goal.Id)).Select(goal => AchievementCopy.For(goal.Id)).ToList();
                 if (looks.Count == 0) continue;
                 bool ranking = steps.Key == "B30";
                 Assert.That(looks.Select(look => look.Emblem).Distinct().Count(), Is.EqualTo(ranking ? 6 : 1), steps.Key);
@@ -97,7 +104,7 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public void EveryDrawingIsSoundAndStaysNearItsMedal([ValueSource(nameof(_special))] string id)
+        public void EveryDrawingIsSoundAndStaysNearItsMedal([ValueSource(nameof(_drawn))] string id)
         {
             var mesh = new VectorMesh();
             foreach ((string name, PlateSpace space) in _spaces)
@@ -105,13 +112,18 @@ namespace OpenSekai.Tests.EditMode
                 SpecialPlateArt art = SpecialPlateArt.Create(id);
                 art.SetSpace(space);
                 Action<VectorMesh>[] still = { art.Ground, art.Frame };
+                int vertices = 0;
                 foreach (Action<VectorMesh> draw in still)
                 {
                     mesh.Begin(1f, 0.02f);
                     draw(mesh);
                     Check(mesh, space.HalfWidth + SpecialPlateArt.MARGIN + 0.1f, 0.5f + SpecialPlateArt.MARGIN, id + " " + name);
+                    vertices += mesh.Vertices.Count;
                 }
 
+                // Every plate on a page keeps its still layers; a rare medal may spend more on them.
+                Assert.That(vertices, Is.LessThan(AchievementGoals.Find(id).MedalRare ? 6000 : 3000), id + " " + name + " still layers");
+                if (!art.Animated) continue;
                 for (float time = 0f; time < 9f; time += 0.37f)
                 {
                     mesh.Begin(1f, 0.02f);
@@ -127,6 +139,7 @@ namespace OpenSekai.Tests.EditMode
             plain.Emblem(mesh);
             Check(mesh, 0.72f, 0.6f, id + " emblem");
             Assert.That(mesh.Indices, Is.Not.Empty);
+            if (!plain.HasDisc) return;
             mesh.Begin(1f, 0.02f);
             plain.Disc(mesh);
             plain.DiscMotion(mesh, 1.3f);
@@ -135,11 +148,16 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public void TheSpecialMedalsDifferFromOneAnotherAndMove()
+        public void TheDrawnMedalsDifferFromOneAnotherAndOnlyTheRareOnesMove()
         {
             var seen = new HashSet<string>();
-            foreach (string id in _special)
+            foreach (string id in _drawn)
             {
+                AchievementGoal goal = AchievementGoals.Find(id);
+                // 皆传 and 真·皆传 VII and VIII move a little below their rare levels.
+                int number = int.Parse(id.Substring(id.IndexOf('-') + 1));
+                bool moves = goal.MedalRare || goal.Series is "FCLVL" or "APLVL" && number is 7 or 8;
+                Assert.That(SpecialPlateArt.Create(id).Animated, Is.EqualTo(moves), id);
                 foreach ((string name, PlateSpace space) in _spaces)
                 {
                     SpecialPlateArt art = SpecialPlateArt.Create(id);
@@ -150,29 +168,37 @@ namespace OpenSekai.Tests.EditMode
                         art.Frame(mesh);
                     });
                     Assert.That(seen.Add(name + still), Is.True, id + " looks like another one as a " + name);
-                    Assert.That(Print(mesh => art.FrameMotion(mesh, 0.4f)), Is.Not.EqualTo(Print(mesh => art.FrameMotion(mesh, 0.9f))), id + " " + name);
+                    if (!art.Animated) continue;
+                    Assert.That(Paint(mesh => art.FrameMotion(mesh, 0.4f)), Is.Not.EqualTo(Paint(mesh => art.FrameMotion(mesh, 0.9f))), id + " " + name);
                 }
 
                 SpecialPlateArt disc = SpecialPlateArt.Create(id);
-                Assert.That(Print(mesh => disc.DiscMotion(mesh, 0.4f)), Is.Not.EqualTo(Print(mesh => disc.DiscMotion(mesh, 0.9f))), id);
+                if (!disc.HasDisc || !disc.Animated) continue;
+                Assert.That(Paint(mesh => disc.DiscMotion(mesh, 0.4f)), Is.Not.EqualTo(Paint(mesh => disc.DiscMotion(mesh, 0.9f))), id);
             }
         }
 
         [Test]
-        public void ALetterUpAddsAPeakOrACrystal()
+        public void EachMasteryLevelAddsToTheOneBelowItsSequence()
         {
+            // I to VI, VII to X and α to δ are three drawings; within each, a level only adds.
             foreach (string series in new[] { "FCLVL", "APLVL" })
             {
-                int before = 0;
-                for (int level = 11; level <= 14; level++)
+                foreach ((int first, int last) in new[] { (1, 6), (7, 10), (11, 14) })
                 {
-                    SpecialPlateArt art = SpecialPlateArt.Create(series + "-" + level);
-                    art.SetSpace(_spaces[1].Space);
-                    var mesh = new VectorMesh();
-                    mesh.Begin(1f, 0.02f);
-                    art.Frame(mesh);
-                    Assert.That(mesh.Vertices.Count, Is.GreaterThan(before), series + "-" + level);
-                    before = mesh.Vertices.Count;
+                    int before = 0;
+                    for (int level = first; level <= last; level++)
+                    {
+                        SpecialPlateArt art = SpecialPlateArt.Create(series + "-" + level.ToString("00"));
+                        art.SetSpace(_spaces[1].Space);
+                        int vertices = Count(mesh =>
+                        {
+                            art.Ground(mesh);
+                            art.Frame(mesh);
+                        });
+                        Assert.That(vertices, Is.GreaterThan(before), series + "-" + level);
+                        before = vertices;
+                    }
                 }
             }
         }
@@ -193,13 +219,53 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(Image(plate.Root, "Frame").enabled, Is.True, "终乐章 keeps 虹阶's frame");
             Assert.That(Image(plate.Root, "GradeLine").enabled, Is.False, "the final barline divides its grade");
 
-            plate.SetLook(MedalLook.Of(AchievementCopy.For("SET-05")));
+            // A legacy medal keeps its tier frame and mark.
+            plate.SetLook(MedalLook.Of(AchievementCopy.For("manual_hits_50000")));
             Assert.That(Graphics(plate.Root).Any(graphic => graphic.enabled), Is.False);
             Assert.That(Image(plate.Root, "Frame").enabled, Is.True);
             Assert.That(plate.Label.enableVertexGradient, Is.False);
             plate.SetEmpty("未佩戴奖牌");
             Assert.That(plate.Label.text, Is.EqualTo("未佩戴奖牌"));
             plate.Dispose();
+        }
+
+        [Test]
+        public void AStillMedalIsDrawnOnceAndBuildsNothingToMove()
+        {
+            var plate = new MedalPlate(_canvas.transform, "Plate", new Vector2(400f, 80f));
+            plate.SetLook(MedalLook.Of(AchievementCopy.For("GREAT-04")));
+            plate.SetLocked(false);
+            Assert.That(Graphics(plate.Root).Select(graphic => graphic.name), Is.EquivalentTo(new[] { "SpecialGround", "SpecialFrame" }));
+            Assert.That(Graphics(plate.Root).Any(graphic => graphic.IsAnimated), Is.False);
+            Assert.That(plate.Root.GetComponentsInChildren<Canvas>(true), Is.Empty, "no canvas of its own");
+
+            plate.SetLook(MedalLook.Of(AchievementCopy.For("GREAT-05")));
+            Assert.That(Graphics(plate.Root).Count(graphic => graphic.enabled && graphic.IsAnimated), Is.EqualTo(2), "IV is rare");
+            plate.SetLook(MedalLook.Of(AchievementCopy.For("HOLD-03")));
+            Assert.That(Graphics(plate.Root).Count(graphic => graphic.enabled), Is.EqualTo(2), "牵丝 stands still again");
+            plate.Dispose();
+        }
+
+        [Test]
+        public void TheLevelsBelowTheRareMastersMoveALittle()
+        {
+            foreach (string id in new[] { "FCLVL-07", "APLVL-08" })
+            {
+                foreach ((string name, PlateSpace space) in _spaces)
+                {
+                    SpecialPlateArt art = SpecialPlateArt.Create(id);
+                    art.SetSpace(space);
+                    Assert.That(Print(mesh => art.GroundMotion(mesh, 0.4f)), Is.Empty, id + " " + name + " keeps its face still");
+                    int plain = Count(mesh => art.FrameMotion(mesh, 0.4f));
+                    SpecialPlateArt rare = SpecialPlateArt.Create(id.Substring(0, 6) + "10");
+                    rare.SetSpace(space);
+                    Assert.That(plain, Is.GreaterThan(0).And.LessThan(Count(mesh => rare.FrameMotion(mesh, 0.4f))), id + " " + name + " moves less than X");
+                }
+            }
+
+            var medal = new AchievementMedal(_canvas.transform, "Disc", 108f);
+            medal.Bind(AchievementCopy.For("APLVL-08"), AchievementState.Unlocked, 1f);
+            Assert.That(Graphics(medal.Root).Count(graphic => graphic.enabled && graphic.IsAnimated), Is.EqualTo(1), "VIII's disc moves too");
         }
 
         [Test]
@@ -238,8 +304,13 @@ namespace OpenSekai.Tests.EditMode
             medal.Bind(look, AchievementState.Claimable, 1f);
             Assert.That(Graphics(medal.Root).Count(graphic => graphic.enabled), Is.EqualTo(3));
             Assert.That(Image(medal.Root, "MedalTrack").enabled || Image(medal.Root, "MedalArc").enabled, Is.False, "its rim takes the ring's place");
-            medal.Bind(AchievementCopy.For("APLVL-10"), AchievementState.Unlocked, 1f);
+            medal.Bind(AchievementCopy.For("APLVL-06"), AchievementState.Unlocked, 1f);
             Assert.That(Graphics(medal.Root).Count(graphic => graphic.enabled), Is.EqualTo(1));
+            Assert.That(Image(medal.Root, "MedalArc").enabled, Is.True);
+            medal.Bind(AchievementCopy.For("APLVL-08"), AchievementState.Unlocked, 1f);
+            Assert.That(Graphics(medal.Root).Count(graphic => graphic.enabled), Is.EqualTo(3), "VIII wears the crystal disc, and it moves");
+            medal.Bind(AchievementCopy.For("HOLD-05"), AchievementState.Unlocked, 1f);
+            Assert.That(Graphics(medal.Root).Count(graphic => graphic.enabled), Is.EqualTo(1), "牵丝's plate is drawn, its disc is the plain one");
             Assert.That(Image(medal.Root, "MedalArc").enabled, Is.True);
         }
 
@@ -305,6 +376,24 @@ namespace OpenSekai.Tests.EditMode
             mesh.Begin(1f, 0.02f);
             draw(mesh);
             return string.Join(";", mesh.Vertices.Select(vertex => vertex.X.ToString("F3") + "," + vertex.Y.ToString("F3") + "," + vertex.Ink.A.ToString("F2")));
+        }
+
+        /// <summary>Like <see cref="Print"/>, with colors too, for a motion that only shifts them.</summary>
+        private static string Paint(Action<VectorMesh> draw)
+        {
+            var mesh = new VectorMesh();
+            mesh.Begin(1f, 0.02f);
+            draw(mesh);
+            return string.Join(";", mesh.Vertices.Select(vertex => vertex.X.ToString("F3") + "," + vertex.Y.ToString("F3") + ","
+                + vertex.Ink.R.ToString("F2") + "," + vertex.Ink.G.ToString("F2") + "," + vertex.Ink.B.ToString("F2") + "," + vertex.Ink.A.ToString("F2")));
+        }
+
+        private static int Count(Action<VectorMesh> draw)
+        {
+            var mesh = new VectorMesh();
+            mesh.Begin(1f, 0.02f);
+            draw(mesh);
+            return mesh.Vertices.Count;
         }
 
         private static void Check(VectorMesh mesh, float reachX, float reachY, string what)

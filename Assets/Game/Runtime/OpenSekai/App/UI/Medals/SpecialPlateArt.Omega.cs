@@ -32,6 +32,8 @@ namespace OpenSekai.App.UI
 
             internal override Ink TextBottom => Ink.Of(212, 222, 255);
 
+            internal override bool HasDisc => true;
+
             protected override void Outline(Path path, float grow) => PlateOutline(path, grow, Corner.Round, 0f);
 
             internal override void Ground(VectorMesh m)
@@ -312,6 +314,8 @@ namespace OpenSekai.App.UI
 
             internal override Ink TextBottom => Ink.Of(255, 218, 178);
 
+            internal override bool HasDisc => true;
+
             private float Notch => Space.Compact ? 0.16f : NOTCH;
 
             private float BulbGrow => Space.Compact ? 0.11f : 0.092f;
@@ -522,6 +526,8 @@ namespace OpenSekai.App.UI
             internal override Ink TextTop => Ink.Of(255, 250, 238);
 
             internal override Ink TextBottom => Ink.Of(240, 220, 186);
+
+            internal override bool HasDisc => true;
 
             internal override bool KeepsTierFrame => true;
 

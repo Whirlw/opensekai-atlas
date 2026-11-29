@@ -76,11 +76,16 @@ namespace OpenSekai.App.UI
 
         internal static string Kind(MedalKind kind) => kind == MedalKind.Dan ? "段位" : "成就";
 
-        /// <summary>"段位 · 高阶" under a medal in a list.</summary>
-        internal static string Describe(Medal medal) => Kind(medal.Kind) + " · " + Tier(TierOf(medal));
+        /// <summary>
+        /// "段位 · 高阶" or "成就 · 稀有" under a medal in a list: a 段位 medal names the frame it was
+        /// made with; an achievement's has no tier, only its rarity.
+        /// </summary>
+        internal static string Describe(Medal medal) => medal.Kind == MedalKind.Dan
+            ? Kind(medal.Kind) + " · " + Tier(medal.Dan.Tier)
+            : Rarity(medal.Achievement.Goal) == null ? Kind(medal.Kind) : Kind(medal.Kind) + " · " + Rarity(medal.Achievement.Goal);
 
-        /// <summary>The medal's own tier; 终乐章's is 特殊, though it wears 虹阶's frame.</summary>
-        private static int TierOf(Medal medal) => medal.Kind == MedalKind.Achievement ? medal.Achievement.Goal.MedalTier : medal.Dan.Tier;
+        /// <summary>"稀有" for a medal that moves; null for the others.</summary>
+        internal static string Rarity(AchievementGoal goal) => goal.MedalRare ? "稀有" : null;
 
         /// <summary>The medal's text with its grade, as a toast names it.</summary>
         internal static string Name(Medal medal)

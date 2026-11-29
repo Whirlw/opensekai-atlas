@@ -166,6 +166,7 @@ namespace OpenSekai.App.UI
             _tint = tint;
             Color32 dim = LibraryTheme.Colors.TextMuted;
             SpecialPlateArt special = lit ? SpecialPlateArt.Create(look.Emblem) : null;
+            if (special != null && !special.HasDisc) special = null;
             BindSpecial(special);
             SetGlow(unlocked ? 0.25f : 0f);
             _track.color = HomeTheme.Colors.Chip;
@@ -193,7 +194,7 @@ namespace OpenSekai.App.UI
 
             bool drawn = look.Glyph == AchievementGlyph.Emblem;
             Color ink = lit ? (Color)DanStyles.Light(tint) : (Color)HomeTheme.Colors.WithAlpha(dim, 210);
-            _emblem.Show(drawn ? look.Emblem : null, ink, _body.sizeDelta.x * (special != null ? 0.5f : 0.46f), !lit);
+            _emblem.Show(drawn ? look.Emblem : null, ink, _body.sizeDelta.x * (special != null ? 0.5f : 0.46f), !lit, disc: true);
             _emblem.Root.anchoredPosition = new Vector2(0f, captioned ? _body.sizeDelta.x * 0.07f : 0f);
 
             Color32 light = Color.Lerp(tint, Color.white, 0.35f);
@@ -221,7 +222,7 @@ namespace OpenSekai.App.UI
             }
 
             _special.Show((mesh, time) => special.Disc(mesh), _body.sizeDelta.x);
-            _specialMotion.Show(special.DiscMotion, _body.sizeDelta.x, true);
+            _specialMotion.Show(special.Animated ? special.DiscMotion : null, _body.sizeDelta.x, true);
         }
 
         /// <param name="strength">0 hides the glow behind the medal, 1 is full.</param>

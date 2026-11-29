@@ -10,7 +10,9 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// 选择奖牌: which of the two slots to fill, then every medal the player owns, two to a row, with
     /// the one worn there ringed and 不佩戴 first. A tap wears the medal (or empties the slot) and
-    /// closes the card; a medal worn in the other slot trades places.
+    /// closes the card; a medal worn in the other slot trades places. Only the rows in view, and one
+    /// more past each edge, have tiles: row r always takes the pool's (r mod pool rows)th pair, so a
+    /// tile that stays on screen keeps its plate as drawn and only a row that scrolls in is drawn.
     /// </summary>
     internal sealed class MedalPicker : IDisposable
     {
@@ -19,16 +21,30 @@ namespace OpenSekai.App.UI
         private const float TABS_HEIGHT = 56f;
         private const float TILE_HEIGHT = 128f;
         private const float GAP = 16f;
+        private const float ROW_PITCH = TILE_HEIGHT + GAP;
+        private const int COLUMNS = 2;
+
+        /// <summary>Rows kept drawn past each edge of the viewport, so a fling never shows a gap.</summary>
+        private const int BUFFER_ROWS = 1;
+
+        /// <summary>The rows' geometry; a tile takes its width from its anchors, so no cell width is needed.</summary>
+        private static readonly VirtualListLayout _grid = new VirtualListLayout(COLUMNS, 0f, TILE_HEIGHT, GAP, GAP, 0f, GAP);
 
         private readonly RectTransform _root;
         private readonly LibraryModal _modal;
         private readonly HomePageTabs _tabs;
+        private readonly ScrollRect _scroll;
         private readonly RectTransform _content;
+
+        /// <summary>The pool, a pair of tiles per row: row r of the list stands on pair r mod <see cref="_poolRows"/>.</summary>
         private readonly List<Tile> _tiles = new List<Tile>();
         private readonly Func<int, string, bool> _onChoose;
         private IReadOnlyList<Medal> _medals = Array.Empty<Medal>();
         private IReadOnlyList<Medal> _worn = Array.Empty<Medal>();
         private int _slot;
+        private int _poolRows;
+        private int _firstRow;
+        private int _rowCount;
 
         /// <param name="onChoose">Wears the medal with this key in this slot (null empties it); true closes the card.</param>
         internal MedalPicker(RectTransform layer, Func<int, string, bool> onChoose, Action<int> refresh)
@@ -43,7 +59,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_tabs.Root, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, _tabs.Root.sizeDelta);
             RectTransform area = LibraryUi.CreateRect("Area", _modal.Body);
             LibraryWidgets.Inset(area, 0f, 0f, 0f, TABS_HEIGHT + 20f);
-            _content = PackWidgets.Scroll(area, out _);
+            _content = PackWidgets.Scroll(area, out _scroll);
+            _scroll.onValueChanged.AddListener(_ => BindRows(false));
             _root.gameObject.SetActive(false);
         }
 
@@ -54,24 +71,13 @@ namespace OpenSekai.App.UI
         {
             _medals = medals;
             _worn = worn;
-            int count = medals.Count + 1;
-            while (_tiles.Count < count) _tiles.Add(new Tile(_content, _tiles.Count, this));
-            for (int i = 0; i < _tiles.Count; i++)
-            {
-                Tile tile = _tiles[i];
-                tile.Root.gameObject.SetActive(i < count);
-                int column = i % 2;
-                int row = i / 2;
-                tile.Root.anchorMin = new Vector2(column * 0.5f, 1f);
-                tile.Root.anchorMax = new Vector2(column * 0.5f + 0.5f, 1f);
-                tile.Root.offsetMin = new Vector2(column == 0 ? 0f : GAP * 0.5f, -(row * (TILE_HEIGHT + GAP) + TILE_HEIGHT));
-                tile.Root.offsetMax = new Vector2(column == 0 ? -GAP * 0.5f : 0f, -row * (TILE_HEIGHT + GAP));
-            }
-
-            _content.sizeDelta = new Vector2(0f, ((count + 1) / 2) * (TILE_HEIGHT + GAP));
+            // The whole list's height, so the scrollbar and a fling behave as if every row were built.
+            _content.sizeDelta = new Vector2(0f, _grid.ContentHeight(medals.Count + 1));
+            _scroll.StopMovement();
             _content.anchoredPosition = Vector2.zero;
-            ShowSlot(slot, false);
+            // Open first: the card fits a short screen as it shows, and the rows follow the viewport it leaves.
             _modal.Open();
+            ShowSlot(slot, false);
         }
 
         internal void Close() => _modal.Close();
@@ -87,10 +93,44 @@ namespace OpenSekai.App.UI
             if (sound && slot != _slot) UiSound.Play(UiCue.Select);
             _slot = slot;
             _tabs.Apply(slot);
-            for (int i = 0; i <= _medals.Count; i++)
+            BindRows(true);
+        }
+
+        /// <summary>
+        /// Gives the rows in view, and <see cref="BUFFER_ROWS"/> past each edge, their tiles and hides
+        /// the rest of the pool. A scroll that keeps the same rows in view changes nothing.
+        /// </summary>
+        /// <param name="rebind">The list or the slot changed, so every tile on show is bound again.</param>
+        private void BindRows(bool rebind)
+        {
+            int count = _medals.Count + 1;
+            float view = _scroll.viewport.rect.height;
+            _grid.VisibleRange(_content.anchoredPosition.y, view, count, BUFFER_ROWS, out int start, out int end);
+            // As many rows as can meet the viewport at once, and the buffer past each edge.
+            int poolRows = Mathf.CeilToInt((Mathf.Max(0f, view) + TILE_HEIGHT) / ROW_PITCH) + 2 * BUFFER_ROWS;
+            int first = start / COLUMNS;
+            int rows = end > start ? Mathf.Min((end - 1) / COLUMNS - first + 1, poolRows) : 0;
+            if (!rebind && first == _firstRow && rows == _rowCount && poolRows == _poolRows) return;
+            _firstRow = first;
+            _rowCount = rows;
+            _poolRows = poolRows;
+
+            bool empty = _worn[_slot] == null;
+            int pool = poolRows * COLUMNS;
+            for (int place = 0; place < Mathf.Max(pool, _tiles.Count); place++)
             {
-                Medal medal = i == 0 ? null : _medals[i - 1];
-                _tiles[i].Bind(medal, SlotOf(medal), slot, _worn[slot] == null);
+                // The row in [first, first + poolRows) whose number mod poolRows is this place's.
+                int row = place < pool ? first + ((place / COLUMNS - first) % poolRows + poolRows) % poolRows : -1;
+                int index = row * COLUMNS + place % COLUMNS;
+                if (row < 0 || row >= first + rows || index >= count)
+                {
+                    if (place < _tiles.Count) _tiles[place].Hide();
+                    continue;
+                }
+
+                while (_tiles.Count <= place) _tiles.Add(new Tile(_content, _tiles.Count, this));
+                Medal medal = index == 0 ? null : _medals[index - 1];
+                _tiles[place].Show(row, medal, SlotOf(medal), _slot, empty);
             }
         }
 
@@ -116,12 +156,20 @@ namespace OpenSekai.App.UI
             private readonly MedalPlate _plate;
             private readonly TextMeshProUGUI _kind;
             private readonly TextMeshProUGUI _state;
+            private readonly int _column;
+            private bool _drawn;
             private string _key;
+            private Color32 _tint;
+            private int _row = -1;
 
-            internal Tile(RectTransform content, int index, MedalPicker owner)
+            /// <param name="place">Its place in the pool, which fixes its column.</param>
+            internal Tile(RectTransform content, int place, MedalPicker owner)
             {
-                Root = LibraryUi.CreateRect("Medal" + index, content);
+                _column = place % COLUMNS;
+                Root = LibraryUi.CreateRect("Medal" + place, content);
                 Root.pivot = new Vector2(0.5f, 1f);
+                Root.anchorMin = new Vector2(_column / (float)COLUMNS, 1f);
+                Root.anchorMax = new Vector2((_column + 1) / (float)COLUMNS, 1f);
                 _background = LibraryWidgets.Panel("Background", Root, LibraryTheme.Radius.ROW, LibraryTheme.Colors.Control);
                 LibraryUi.Stretch(_background.rectTransform);
                 _ring = LibraryWidgets.Shape("Ring", Root, LibraryShapes.Ring(LibraryTheme.Radius.ROW, 2.5f), Color.clear);
@@ -137,39 +185,61 @@ namespace OpenSekai.App.UI
                 _state = LibraryWidgets.Label("State", Root, string.Empty, 18f, LibraryTheme.Colors.TextMuted, FontStyles.Bold,
                     TextAlignmentOptions.Right);
                 LibraryWidgets.Place(_state.rectTransform, right, right, new Vector2(-20f, -14f), new Vector2(112f, 30f));
+                // Shown once a row is given to it.
+                Root.gameObject.SetActive(false);
             }
 
             internal RectTransform Root { get; }
 
+            /// <param name="row">The row of the list it stands in.</param>
             /// <param name="medal">Null for 不佩戴.</param>
             /// <param name="wornIn">The slot it is worn in, -1 for none.</param>
             /// <param name="empty">The slot being filled holds nothing.</param>
-            internal void Bind(Medal medal, int wornIn, int slot, bool empty)
+            internal void Show(int row, Medal medal, int wornIn, int slot, bool empty)
             {
-                _key = medal?.Key;
-                Color32 tint = LibraryTheme.Colors.TextMuted;
-                if (medal == null)
+                Root.gameObject.SetActive(true);
+                if (row != _row)
                 {
-                    _plate.SetEmpty("不佩戴");
-                    _kind.text = string.Empty;
-                }
-                else
-                {
-                    MedalLook look = MedalLook.Of(medal);
-                    tint = look.Color;
-                    _plate.SetLook(look);
-                    _plate.SetLocked(false);
-                    _kind.text = MedalCopy.Describe(medal);
+                    _row = row;
+                    float top = row * ROW_PITCH;
+                    Root.offsetMin = new Vector2(_column == 0 ? 0f : GAP * 0.5f, -(top + TILE_HEIGHT));
+                    Root.offsetMax = new Vector2(_column == COLUMNS - 1 ? 0f : -GAP * 0.5f, -top);
                 }
 
+                Bind(medal);
                 bool here = medal == null ? empty : wornIn == slot;
-                _ring.color = here ? (Color)DanStyles.Light(tint) : Color.clear;
-                _background.color = here ? HomeTheme.Colors.WithAlpha(tint, 30) : LibraryTheme.Colors.Control;
+                _ring.color = here ? (Color)DanStyles.Light(_tint) : Color.clear;
+                _background.color = here ? HomeTheme.Colors.WithAlpha(_tint, 30) : LibraryTheme.Colors.Control;
                 _state.text = medal == null || wornIn < 0 ? string.Empty : here ? "佩戴中" : MedalCopy.Slot(wornIn);
-                _state.color = here ? DanStyles.Light(tint) : LibraryTheme.Colors.TextMuted;
+                _state.color = here ? DanStyles.Light(_tint) : LibraryTheme.Colors.TextMuted;
             }
 
+            internal void Hide() => Root.gameObject.SetActive(false);
+
             public void Dispose() => _plate.Dispose();
+
+            /// <summary>Draws the plate for <paramref name="medal"/> unless it already shows it: a medal's key names its look.</summary>
+            private void Bind(Medal medal)
+            {
+                string key = medal?.Key;
+                if (_drawn && string.Equals(key, _key, StringComparison.Ordinal)) return;
+                _drawn = true;
+                _key = key;
+                if (medal == null)
+                {
+                    _tint = LibraryTheme.Colors.TextMuted;
+                    _plate.SetEmpty("不佩戴");
+                    _kind.text = string.Empty;
+                    return;
+                }
+
+                MedalLook look = MedalLook.Of(medal);
+                _tint = look.Color;
+                // Unlocked before the look, so a plate that showed 不佩戴 is drawn once, as this medal.
+                _plate.SetLocked(false);
+                _plate.SetLook(look);
+                _kind.text = MedalCopy.Describe(medal);
+            }
         }
     }
 }

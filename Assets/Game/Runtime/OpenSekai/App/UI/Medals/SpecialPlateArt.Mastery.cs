@@ -8,14 +8,16 @@ namespace OpenSekai.App.UI
     internal abstract partial class SpecialPlateArt
     {
         /// <summary>
-        /// 皆传 α to δ: FULL COMBO as one line that never breaks. The frame is a single golden line; it
-        /// rises out of the top into one peak per letter, and the face carries the same line from the
-        /// band to the grade with the same peaks. A light runs along both without stopping, and each
-        /// peak flashes as it passes.
+        /// 皆传 VII to X, and α to δ until theirs is drawn: FULL COMBO as one line that never breaks.
+        /// The frame is a single golden line; it rises out of the top into one peak per level of the
+        /// four, and the face carries the same line from the band to the grade with the same peaks. On
+        /// a rare one a light runs along both without stopping, and each peak flashes as it passes; VII
+        /// and VIII have one light round the frame and nothing else.
         /// </summary>
         private sealed class FullComboArt : SpecialPlateArt
         {
             private const float LAP = 4.2f;
+            private const float PLAIN_LAP = 5f;
 
             private static readonly Ink _top = Ink.Of(255, 240, 186);
             private static readonly Ink _deep = Ink.Of(255, 176, 84);
@@ -37,6 +39,10 @@ namespace OpenSekai.App.UI
             internal override Ink TextTop => _top;
 
             internal override Ink TextBottom => Ink.Of(255, 200, 118);
+
+            internal override bool HasDisc => true;
+
+            internal override bool Animated => true;
 
             private float Base => -0.25f;
 
@@ -137,7 +143,7 @@ namespace OpenSekai.App.UI
 
             internal override void GroundMotion(VectorMesh m, float time)
             {
-                if (Space.Compact) return;
+                if (Space.Compact || !Step.Rare) return;
                 float at = VectorMesh.Cycle(time, LAP) * 1.7f;
                 m.Stroke(_trace, false, 0.06f, new VectorMesh.Comet(_white, _gold, at, 0.3f, false));
                 m.Stroke(_trace, false, 0.14f, new VectorMesh.Comet(_gold.With(0.4f), _deep, at, 0.2f, false));
@@ -213,8 +219,14 @@ namespace OpenSekai.App.UI
             internal override void FrameMotion(VectorMesh m, float time)
             {
                 bool compact = Space.Compact;
-                float at = VectorMesh.Cycle(time, LAP);
                 float width = compact ? 0.075f : 0.05f;
+                if (!Step.Rare)
+                {
+                    RunAround(m, _white, _top, width, VectorMesh.Cycle(time, PLAIN_LAP), 0.2f);
+                    return;
+                }
+
+                float at = VectorMesh.Cycle(time, LAP);
                 int lights = _rank >= 3 ? 2 : 1;
                 for (int i = 0; i < lights; i++)
                 {
@@ -276,6 +288,12 @@ namespace OpenSekai.App.UI
             {
                 Path path = m.NewPath();
                 DiscLine(path, -0.018f);
+                if (!Step.Rare)
+                {
+                    m.Stroke(path, true, 0.05f, new VectorMesh.Comet(_white, _top, VectorMesh.Cycle(time, PLAIN_LAP), 0.28f, true));
+                    return;
+                }
+
                 float at = VectorMesh.Cycle(time, LAP);
                 int lights = _rank >= 3 ? 2 : 1;
                 for (int i = 0; i < lights; i++)
@@ -411,9 +429,11 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
-        /// 真·皆传 α to δ: ALL PERFECT as a crystal without a flaw. The plate's corners are cut, its
-        /// strokes run through the prism, and one crystal per letter stands on its top edge and on its
-        /// face. The colors drift along the frame, and the crystals catch the light one after another.
+        /// 真·皆传 VII to X, and α to δ until theirs is drawn: ALL PERFECT as a crystal without a
+        /// flaw. The plate's corners are cut, its strokes run through the prism, and one crystal per
+        /// level of the four stands on its top edge and on its face. On a rare one the colors drift
+        /// along the frame, and the crystals catch the light one after another; on VII and VIII only
+        /// the colors drift.
         /// </summary>
         private sealed class AllPerfectArt : SpecialPlateArt
         {
@@ -437,6 +457,10 @@ namespace OpenSekai.App.UI
             internal override Ink TextTop => _white;
 
             internal override Ink TextBottom => Ink.Of(214, 196, 255);
+
+            internal override bool HasDisc => true;
+
+            internal override bool Animated => true;
 
             private float Turns => 0.5f / (Space.HalfWidth * 2f);
 
@@ -520,6 +544,7 @@ namespace OpenSekai.App.UI
 
             internal override void GroundMotion(VectorMesh m, float time)
             {
+                if (!Step.Rare) return;
                 float at = VectorMesh.Cycle(time, GLINT);
                 for (int i = 0; i < _cluster.Length; i++) Glint(m, _cluster[i], Passed(at, 0.1f + i * 0.09f, 0.22f), 0.85f);
             }
@@ -593,6 +618,7 @@ namespace OpenSekai.App.UI
                 bool compact = Space.Compact;
                 // The prism moves on along the whole outline, over the one that stands still.
                 m.Stroke(OutlinePath, true, compact ? 0.05f : 0.03f, new VectorMesh.Spectrum(Turns * 2f, 0.5f - VectorMesh.Cycle(time, DRIFT), 0.35f, 0.9f));
+                if (!Step.Rare) return;
                 float at = VectorMesh.Cycle(time, GLINT);
                 RunAround(m, _white, _pale, compact ? 0.06f : 0.04f, VectorMesh.Cycle(time, GLINT * 2f), 0.14f);
                 for (int i = 0; i < _crown.Length; i++)
@@ -667,6 +693,7 @@ namespace OpenSekai.App.UI
                 Path path = m.NewPath();
                 path.Arc(0f, 0f, 0.482f, 0.482f, -PI * 0.5f, -PI * 2.5f, 64, false);
                 m.Stroke(path, true, 0.03f, new VectorMesh.Spectrum(1f, 0.5f - VectorMesh.Cycle(time, DRIFT), 0.35f, 0.9f));
+                if (!Step.Rare) return;
                 m.Stroke(path, true, 0.042f, new VectorMesh.Comet(_white, _pale, VectorMesh.Cycle(time, GLINT * 2f), 0.2f, true));
                 float at = VectorMesh.Cycle(time, GLINT);
                 for (int i = 0; i < _rank; i++) Glint(m, DiscCrystal(i), Passed(at, 0.1f + i * 0.1f, 0.24f), 1f);

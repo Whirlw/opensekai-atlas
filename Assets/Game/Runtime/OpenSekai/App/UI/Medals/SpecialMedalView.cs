@@ -4,8 +4,9 @@ using UnityEngine;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// The drawing of a special medal on a plate, a chip or a thumbnail: its face under the owner's text
-    /// and its frame over it, each with what moves on it. Nothing is built until a special medal shows.
+    /// The drawing of a medal drawn its own way (<see cref="SpecialPlateArt"/>) on a plate, a chip or a
+    /// thumbnail: its face under the owner's text and its frame over it. A rare medal also gets what
+    /// moves on them, each on a canvas of its own; nothing for that is built until a rare one shows.
     /// </summary>
     internal sealed class SpecialMedalView
     {
@@ -52,23 +53,29 @@ namespace OpenSekai.App.UI
             if (_ground == null)
             {
                 _ground = VectorGraphic.Create("SpecialGround", _back);
-                _groundMotion = VectorGraphic.Create("SpecialGroundMotion", _back, ownCanvas: true);
                 _frame = VectorGraphic.Create("SpecialFrame", _front);
-                _frameMotion = VectorGraphic.Create("SpecialFrameMotion", _front, ownCanvas: true);
             }
 
             SpecialPlateArt art = Art;
+            // Only a medal whose art moves (a rare one, 皆传's VII and VIII), and not before it is earned.
+            bool moving = art.Animated && !muted;
+            if (moving && _groundMotion == null)
+            {
+                _groundMotion = VectorGraphic.Create("SpecialGroundMotion", _back, ownCanvas: true);
+                _frameMotion = VectorGraphic.Create("SpecialFrameMotion", _front, ownCanvas: true);
+            }
+
             art.SetSpace(space);
             Vector2 reach = size + Vector2.one * (size.y * SpecialPlateArt.MARGIN * 2f);
             Place(_ground, size);
-            Place(_groundMotion, size);
             Place(_frame, reach);
-            Place(_frameMotion, reach);
             _ground.Show((mesh, time) => art.Ground(mesh), size.y, false, muted);
             _frame.Show((mesh, time) => art.Frame(mesh), size.y, false, muted);
-            // A medal not earned yet stands still.
-            _groundMotion.Show(muted ? null : art.GroundMotion, size.y, true);
-            _frameMotion.Show(muted ? null : art.FrameMotion, size.y, true);
+            if (_groundMotion == null) return;
+            Place(_groundMotion, size);
+            Place(_frameMotion, reach);
+            _groundMotion.Show(moving ? art.GroundMotion : null, size.y, true);
+            _frameMotion.Show(moving ? art.FrameMotion : null, size.y, true);
         }
 
         /// <summary>Gives <paramref name="label"/> the medal's letters, or its own again.</summary>
@@ -95,8 +102,9 @@ namespace OpenSekai.App.UI
     }
 
     /// <summary>
-    /// The emblem of an achievement's medal: its series', in one color, or a special medal's own. It
-    /// fills a square that the owner sizes.
+    /// The emblem of an achievement's medal: its series', in one color, or a drawn medal's own. It
+    /// fills a square that the owner sizes. On the achievement list's disc only a medal that draws the
+    /// disc (<see cref="SpecialPlateArt.HasDisc"/>) shows its own; the others keep the series'.
     /// </summary>
     internal sealed class MedalEmblemView
     {
@@ -110,9 +118,10 @@ namespace OpenSekai.App.UI
 
         internal RectTransform Root => _graphic.rectTransform;
 
-        /// <param name="id">A series or a special medal; null hides it.</param>
+        /// <param name="id">A series or a medal; null hides it.</param>
         /// <param name="ink">Its color, for a series.</param>
-        internal void Show(string id, Color ink, float size, bool muted = false)
+        /// <param name="disc">On the achievement list's disc rather than a plate.</param>
+        internal void Show(string id, Color ink, float size, bool muted = false, bool disc = false)
         {
             var wanted = (id, ink, size, muted);
             if (wanted.Equals(_drawn)) return;
@@ -125,6 +134,7 @@ namespace OpenSekai.App.UI
 
             _graphic.rectTransform.sizeDelta = new Vector2(size, size);
             SpecialPlateArt special = SpecialPlateArt.Create(id);
+            if (disc && special != null && !special.HasDisc) special = null;
             VectorMesh.Ink tone = SpecialMedalView.ToInk(ink);
             if (special != null) _graphic.Show((mesh, time) => special.Emblem(mesh), size, false, muted);
             else _graphic.Show((mesh, time) => MedalEmblemArt.Draw(mesh, id, tone), size);

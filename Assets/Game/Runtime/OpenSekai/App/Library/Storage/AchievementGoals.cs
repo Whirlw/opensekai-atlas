@@ -56,6 +56,9 @@ namespace OpenSekai.App.Library
         public int MedalTier { get; }
         public string MedalGrade { get; }
         public int MedalFrameTier => Id == "CODA-01" ? MedalTiers.TOP : MedalTier;
+
+        /// <summary>A medal rare enough to move: 虹阶 and 特殊 ones. Only these are drawn again every frame.</summary>
+        public bool MedalRare => MedalName != null && MedalTier >= MedalTiers.TOP;
         public string MedalFaceId => MedalName == null ? null : Id;
         public string MedalDisplayName => MedalGrade == null ? MedalName : MedalName + " " + MedalGrade;
         public string AvatarName { get; }
