@@ -56,6 +56,49 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator StageAnimationResumesWhenMotionIsEnabledForTheNextPlay()
+        {
+            var host = new GameObject("Stage motion test");
+            host.SetActive(false);
+            var controller = host.AddComponent<BaseLiveController>();
+            var settings = new LiveSettingData { LiveBackgroundId = LiveStages.DEEP_SPACE, LiveBackgroundMotion = false };
+            typeof(BaseLiveController).GetProperty(nameof(controller.Settings)).SetValue(controller, settings);
+            var target = RenderTexture.GetTemporary(64, 36, 24);
+            typeof(BaseLiveController).GetProperty(nameof(controller.BackgroundTexture)).SetValue(controller, target);
+            var view = Object.Instantiate(Resources.Load<GameObject>("live/view/Background2DView")).GetComponent<Background2DView>();
+            var background = view.GetComponentsInChildren<SpriteRenderer>(true).Single(r => r.name == "Background");
+            try
+            {
+                view.Setup(controller);
+                view.OnLoad();
+                yield return null;
+                Assert.That(background.sharedMaterial.GetFloat("_StageTime"), Is.EqualTo(LiveStages.STILL_TIME));
+
+                settings.LiveBackgroundMotion = true;
+                view.Setup(controller);
+                view.OnLoad();
+                yield return null;
+                var material = background.sharedMaterial;
+                Assert.That(material.GetFloat("_StageTime"), Is.GreaterThan(LiveStages.STILL_TIME));
+
+                view.Pause();
+                float pausedTime = material.GetFloat("_StageTime");
+                yield return null;
+                Assert.That(material.GetFloat("_StageTime"), Is.EqualTo(pausedTime));
+                view.Resume(0f);
+                yield return null;
+                Assert.That(material.GetFloat("_StageTime"), Is.GreaterThan(pausedTime));
+            }
+            finally
+            {
+                foreach (var camera in view.GetComponentsInChildren<Camera>(true)) camera.targetTexture = null;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(view.gameObject);
+                Object.Destroy(host);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator OrderedImagesAndSongJacketsSurviveMissingArtAndRetry() => Exercise(false);
 
         [UnityTest]

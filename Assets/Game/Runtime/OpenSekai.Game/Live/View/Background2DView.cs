@@ -135,8 +135,9 @@ namespace Sekai.Live
 			_stagePaused = false;
 			_stageMaterial.SetFloat(_stageTimeId, _stageClock);
 			backgroundRenderer.sharedMaterial = _stageMaterial;
-			_stageMoving = (_baseController?.Settings?.LiveBackgroundMotion ?? true);
+			_stageMoving = _baseController?.Settings?.LiveBackgroundMotion ?? true;
 			RenderJacketBackground();
+			gameObject.SetActive(_stageMoving);
 			return true;
 		}
 
@@ -174,6 +175,8 @@ namespace Sekai.Live
 				_composition = null;
 			}
 			SetupJacket();
+			RenderJacketBackground();
+			gameObject.SetActive(false);
 		}
 
 		private void RenderComposition()
@@ -221,9 +224,6 @@ namespace Sekai.Live
 			{
 				ApplyJacketTexture(jacketTexture);
 			}
-
-			RenderJacketBackground();
-			gameObject.SetActive(false);
 		}
 
 		private void LoadDefaultBackground()
