@@ -61,6 +61,8 @@ namespace OpenSekai.Shared.Playback
 
         /// <summary>True for the moment between two passes of a clip, before the next one's count-in.</summary>
         bool Switching { get; }
+        /// <summary>Opacity of the clip cover, including the reveal before the first pass.</summary>
+        float SwitchOpacity { get; }
         bool Completed { get; }
         void SetRate(double speed);
         void Seek(double chartSeconds);

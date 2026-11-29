@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace Sekai.Core.Live
 {
@@ -68,7 +69,13 @@ namespace Sekai.Core.Live
         protected override void OnBackKey()
         {
             if (_practice == null) base.OnBackKey();
-            else if (PracticePlan.Kind == PracticePlanKind.Pick) _practice.Quit();
+            else if (PracticePlan.Kind == PracticePlanKind.Pick)
+            {
+                var cancel = new BaseEventData(EventSystem.current);
+                foreach (GameObject view in _practiceViews)
+                    if (ExecuteEvents.Execute(view, cancel, ExecuteEvents.cancelHandler)) return;
+                _practice.Quit();
+            }
             else if (PracticePlan.Kind == PracticePlanKind.Clip)
             {
                 if (_practice.Paused) ResumePractice();
@@ -88,6 +95,12 @@ namespace Sekai.Core.Live
                 return;
             }
             state = LiveControllerState.Finish;
+            if (PracticePlan.Kind == PracticePlanKind.Clip)
+            {
+                result = 1;
+                SetFinish(0f, 0f, FINISH_FADE_SECONDS, null);
+                return;
+            }
             Exit();
         }
     }

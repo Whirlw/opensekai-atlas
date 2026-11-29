@@ -419,10 +419,16 @@ namespace OpenSekai.Tests.EditMode
                 var picker = root.GetComponentInChildren<ClipRangePicker>();
                 Assert.That(controls.Paused, Is.True, "the chart is held from the start");
                 Transform menu = picker.transform.Find("Picker");
+                var curtain = picker.transform.Find("Curtain").GetComponent<Image>();
+                Assert.That(curtain.color, Is.EqualTo(Color.black));
                 Assert.That(menu.Find("Actions").GetComponentsInChildren<Button>().Select(button => button.name),
                     Is.EqualTo(new[] { "Save", "Quit" }));
                 picker.Refresh(0f);
                 Assert.That(controls.PositionSeconds, Is.EqualTo(10d), "the start anchor is the one shown first");
+                picker.Refresh(0.1f);
+                Assert.That(curtain.color.a, Is.InRange(0.59f, 0.61f));
+                picker.Refresh(0.2f);
+                Assert.That(curtain.color.a, Is.Zero);
 
                 menu.Find("Scrub/Forward100").GetComponent<Button>().onClick.Invoke();
                 menu.Find("Scrub/Forward10").GetComponent<Button>().onClick.Invoke();
@@ -450,15 +456,20 @@ namespace OpenSekai.Tests.EditMode
                 menu.Find("Actions/Save").GetComponent<Button>().onClick.Invoke();
                 Assert.That(saved.Value.from, Is.EqualTo(10.11d).Within(1e-9));
                 Assert.That(saved.Value.to, Is.Null, "an end on the chart's end means to the end");
-                Assert.That(controls.Quits, Is.EqualTo(1));
+                Assert.That(controls.Quits, Is.Zero);
                 picker.Refresh(0.1f);
-                Assert.That(menu.GetComponent<CanvasGroup>().alpha, Is.EqualTo(0.6f).Within(1e-5f));
+                Assert.That(curtain.color.a, Is.InRange(0.39f, 0.41f));
+                Assert.That(controls.Quits, Is.Zero);
+                picker.Refresh(0.2f);
+                picker.Refresh(1f);
+                Assert.That((curtain.color.a, controls.Quits), Is.EqualTo((1f, 1)));
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }
 
-        [Test]
-        public void LeavingTheRangePickerKeepsNothing()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LeavingTheRangePickerKeepsNothing(bool cancel)
         {
             var root = new GameObject("Live");
             try
@@ -468,7 +479,11 @@ namespace OpenSekai.Tests.EditMode
                 ClipRangePicker.Create(root.transform, controls, 0d, null, (_, __) => saved = true);
                 var picker = root.GetComponentInChildren<ClipRangePicker>();
                 Assert.That((picker.From, picker.To), Is.EqualTo((0d, 99d)), "a new clip starts as the whole chart, never before zero");
-                picker.transform.Find("Picker/Actions/Quit").GetComponent<Button>().onClick.Invoke();
+                picker.Refresh(0.15f);
+                if (cancel) picker.OnCancel(null);
+                else picker.transform.Find("Picker/Actions/Quit").GetComponent<Button>().onClick.Invoke();
+                Assert.That((saved, controls.Quits), Is.EqualTo((false, 0)));
+                picker.Refresh(0.25f);
                 Assert.That((saved, controls.Quits), Is.EqualTo((false, 1)));
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
@@ -484,15 +499,21 @@ namespace OpenSekai.Tests.EditMode
                 ClipPassOverlay.Create(root.transform, controls);
                 var overlay = root.GetComponentInChildren<ClipPassOverlay>();
                 var group = overlay.GetComponent<CanvasGroup>();
-                overlay.Step(1f);
+                overlay.Refresh();
                 Assert.That((group.alpha, group.blocksRaycasts), Is.EqualTo((0f, false)));
+                Assert.That((Color32)overlay.transform.Find("Dim").GetComponent<Image>().color, Is.EqualTo(LibraryTheme.Colors.Ground));
                 controls.SetRate(0.7d);
                 controls.Switching = true;
-                overlay.Step(1f);
-                Assert.That(group.alpha, Is.EqualTo(1f));
+                foreach (float opacity in new[] { 0.25f, 0.75f, 1f, 0.75f, 0.25f })
+                {
+                    controls.SwitchOpacity = opacity;
+                    overlay.Refresh();
+                    Assert.That(group.alpha, Is.EqualTo(opacity));
+                }
                 Assert.That(overlay.transform.Find("Rate").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("0.7x"));
                 controls.Switching = false;
-                overlay.Step(1f);
+                controls.SwitchOpacity = 0f;
+                overlay.Refresh();
                 Assert.That(group.alpha, Is.EqualTo(0f));
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
@@ -507,6 +528,7 @@ namespace OpenSekai.Tests.EditMode
             public bool Paused { get; set; } = true;
             public bool Resting => false;
             public bool Switching { get; set; }
+            public float SwitchOpacity { get; set; }
             public bool Completed { get; set; }
             public void SetRate(double speed) => Rate = speed;
             public int Seeks { get; private set; }

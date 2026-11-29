@@ -7,16 +7,11 @@ using UnityEngine.UI;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// What a clip shows between two passes: the picture dims while the old pass is held, the
-    /// next pass's rate stands in the middle, and both clear as the count-in begins on the new
-    /// start. Nothing else is on screen while a clip plays; it pauses with the ordinary menu.
+    /// Covers the seek between clip passes with the song info page's ground and the next rate.
+    /// The next pass is revealed before its count-in.
     /// </summary>
     internal sealed class ClipPassOverlay : MonoBehaviour
     {
-        private const float DIM = 0.82f;
-        // The pass is held for PracticePlayback.SWITCH_SECONDS; the dim has to be down by then.
-        private const float FADE_SECONDS = 0.28f;
-
         private IPracticeControls _controls;
         private CanvasGroup _group;
         private TextMeshProUGUI _rate;
@@ -44,20 +39,19 @@ namespace OpenSekai.App.UI
             _group.blocksRaycasts = false;
             _group.interactable = false;
 
-            Color32 ground = LibraryTheme.Colors.Ground;
-            ground.a = (byte)(DIM * 255f);
-            Image dim = LibraryUi.CreateImage("Dim", transform, ground);
+            Image dim = LibraryUi.CreateImage("Dim", transform, LibraryTheme.Colors.Ground);
             dim.raycastTarget = false;
             LibraryUi.Stretch(dim.rectTransform);
             _rate = LibraryWidgets.Label("Rate", transform, string.Empty, 96f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold,
                 TextAlignmentOptions.Center);
             _rate.raycastTarget = false;
             LibraryUi.Stretch(_rate.rectTransform);
+            Refresh();
         }
 
-        private void Update() => Step(Time.unscaledDeltaTime);
+        private void LateUpdate() => Refresh();
 
-        internal void Step(float seconds)
+        internal void Refresh()
         {
             if (_controls == null) return;
             bool switching = _controls.Switching;
@@ -66,7 +60,7 @@ namespace OpenSekai.App.UI
                 _shownRate = _controls.Rate;
                 _rate.text = ((float)_shownRate).ToString("0.###", CultureInfo.InvariantCulture) + "x";
             }
-            _group.alpha = Mathf.MoveTowards(_group.alpha, switching ? 1f : 0f, seconds / FADE_SECONDS);
+            _group.alpha = _controls.SwitchOpacity;
         }
     }
 }

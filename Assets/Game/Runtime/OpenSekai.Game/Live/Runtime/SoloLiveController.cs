@@ -125,6 +125,7 @@ namespace Sekai.Core.Live
 
 		/// <summary>How long past the end of the timeline a live may stay open before it is ended by force.</summary>
 		private const long STALLED_FINISH_GRACE_MS = 3000L;
+		private const float FINISH_FADE_SECONDS = 2f;
 
 		private long IntroSkipTargetMs => (long)System.Math.Floor(timelineSpan.IntroSkipTargetSeconds * 1000d);
 
@@ -674,7 +675,7 @@ namespace Sekai.Core.Live
 			_outroSkipAtMs = result == 3 && resultEffectAtMs.HasValue && timelineSpan.HasOutroSkip
 				? (long)System.Math.Ceiling(timelineSpan.OutroSkipAvailableSeconds * 1000d)
 				: null;
-			SetFinish(delay, waitTime, 2f, resultEffectAtMs);
+			SetFinish(delay, waitTime, FINISH_FADE_SECONDS, resultEffectAtMs);
 		}
 
 		private IEnumerator ExitDanSong()

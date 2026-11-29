@@ -13,7 +13,7 @@ namespace OpenSekai.App.UI
     /// clip. The steps at the bar's ends move that same anchor. 保存片段 hands the range back and
     /// leaves, 退出 leaves without it. Like the practice controls, everything stays off the lane.
     /// </summary>
-    internal sealed class ClipRangePicker : MonoBehaviour, IPracticeInputArea
+    internal sealed class ClipRangePicker : MonoBehaviour, IPracticeInputArea, ICancelHandler
     {
         private const float EDGE = 24f;
         private const float COLUMN_TOP = 176f;
@@ -27,7 +27,7 @@ namespace OpenSekai.App.UI
         private const float BAR_HEIGHT = 72f;
         private const float BAR_PADDING = 9f;
         private const float THUMB_INSET = 16f;
-        private const float LEAVE_SECONDS = 0.25f;
+        private const float FADE_SECONDS = 0.25f;
         /// <summary>The shortest clip the two anchors can be pushed down to.</summary>
         internal const double MINIMUM_SECONDS = 0.1d;
         // An end anchor this close to the chart's end means "to the end", not a time.
@@ -36,6 +36,7 @@ namespace OpenSekai.App.UI
         private IPracticeControls _controls;
         private Action<double, double?> _save;
         private CanvasGroup _group;
+        private Image _curtain;
         private ClipRangeBar _bar;
         private TextMeshProUGUI _fromLabel;
         private TextMeshProUGUI _toLabel;
@@ -128,6 +129,9 @@ namespace OpenSekai.App.UI
             _bar.Bind(travel, fill.rectTransform, Thumb(travel, "Start"), Thumb(travel, "End"));
             _bar.Dragged = OnDragged;
 
+            _curtain = LibraryUi.CreateImage("Curtain", transform, Color.black);
+            LibraryUi.Stretch(_curtain.rectTransform);
+            _curtain.raycastTarget = false;
             if (!_controls.Paused && !_controls.Completed) _controls.TogglePause();
             Show();
         }
@@ -219,8 +223,10 @@ namespace OpenSekai.App.UI
             if (_leaving) return;
             _leaving = true;
             _group.blocksRaycasts = false;
-            _controls.Quit();
+            _group.interactable = false;
         }
+
+        public void OnCancel(BaseEventData eventData) => Leave();
 
         public bool ContainsControl(Vector2 position) => true;
 
@@ -230,9 +236,17 @@ namespace OpenSekai.App.UI
         internal void Refresh(float seconds)
         {
             if (_controls == null) return;
+            Color shade = _curtain.color;
+            shade.a = Mathf.MoveTowards(shade.a, _leaving ? 1f : 0f, seconds / FADE_SECONDS);
+            _curtain.color = shade;
             if (_leaving)
             {
-                _group.alpha = Mathf.Max(0f, _group.alpha - seconds / LEAVE_SECONDS);
+                if (shade.a == 1f)
+                {
+                    var controls = _controls;
+                    _controls = null;
+                    controls.Quit();
+                }
                 return;
             }
 

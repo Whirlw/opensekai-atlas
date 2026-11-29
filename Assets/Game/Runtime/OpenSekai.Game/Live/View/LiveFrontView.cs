@@ -1,4 +1,5 @@
 using OpenSekai.Shared.UI;
+using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Settings;
 using System;
 using System.Collections.Generic;
@@ -203,6 +204,12 @@ namespace Sekai.Live
 
 		public override void MusicStart(float musicTime)
 		{
+			// Keep the page's ground behind its exit animation until the clip cover takes over.
+			if (IsClip && fade != null)
+			{
+				fade.color = UiTheme.Current.Ground;
+				fade.enabled = true;
+			}
 			bool skipMusicInfo = _baseController?.BootData?.IsCustomMusicScore == true &&
 				_baseController?.BootData?.LiveSettingData?.SkipsCustomMusicScoreMusicInfo == true;
 
@@ -454,7 +461,6 @@ namespace Sekai.Live
 			CriWare.CriAtomAudioRuntime.StopNotes();
 			_accuracyBar?.ClearSamples();
 			_hitFxSkin?.ResetPlayback();
-			CancelMotions();
 			comboView?.Clear();
 			scoreView?.Clear();
 			lifeView?.Clear();
@@ -467,6 +473,7 @@ namespace Sekai.Live
 
 		public override void Retry()
 		{
+			CancelMotions();
 			if (_accuracyBar != null) _accuracyBar.gameObject.SetActive(false);
 			ClearPracticeFrame();
 			if (autoLabel != null)
@@ -672,7 +679,7 @@ namespace Sekai.Live
 				SetFadeAlpha(0f);
 			}
 
-			if (_baseController?.BootData?.MusicData?.PlayStartEffectEnabled == true)
+			if (!IsClip && _baseController?.BootData?.MusicData?.PlayStartEffectEnabled == true)
 			{
 				_spriteAlphaMotion.TryCancel();
 				_spriteAlphaMotion = LMotion.Create(0f, 1f, 2f)
@@ -686,6 +693,8 @@ namespace Sekai.Live
 			UpdateSpriteAlpha(1f);
 			UpdateAutoLabel();
 		}
+
+		private bool IsClip => (_baseController?.BootData as FreeLiveBootData)?.Practice?.Kind == PracticePlanKind.Clip;
 
 		private void FadeOut(float duration)
 		{

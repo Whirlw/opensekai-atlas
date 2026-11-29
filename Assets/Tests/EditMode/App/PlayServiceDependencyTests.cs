@@ -69,11 +69,13 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(_audio.ReleaseCount, Is.EqualTo(1));
         }
 
-        [Test]
-        public async System.Threading.Tasks.Task PracticeBootHasNoRankedHistoryOrStartEffect()
+        [TestCase(PracticePlanKind.Practice, false)]
+        [TestCase(PracticePlanKind.Pick, false)]
+        [TestCase(PracticePlanKind.Clip, true)]
+        public async System.Threading.Tasks.Task PracticeBootShowsTheStartEffectOnlyForClips(PracticePlanKind kind, bool showInfo)
         {
             var plan = new PracticePlan(0, 1, new PracticeTemplate("warmup", new[] { PracticeStep.Play(0.7f) }),
-                (_, __) => { });
+                (_, __) => { }, kind: kind);
             var request = new PlayRequest(_fixtureDirectory, false, SceneManager.Scene.Library) { Practice = plan };
 
             var started = await _service.StartAsync(request, CancellationToken.None);
@@ -82,7 +84,7 @@ namespace OpenSekai.Tests.EditMode
             var boot = (FreeLiveBootData)_boot.State.Boot;
             Assert.That(boot.Practice, Is.SameAs(plan));
             Assert.That(boot.CustomMusicScoreRanked, Is.False);
-            Assert.That(boot.MusicData.PlayStartEffectEnabled, Is.False);
+            Assert.That(boot.MusicData.PlayStartEffectEnabled, Is.EqualTo(showInfo));
             Assert.That(new LiveContext(boot, PlayMode.None, "attempt", "chart", 1, _playHistory).PlayHistory, Is.Null);
         }
 

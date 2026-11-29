@@ -19,7 +19,8 @@ namespace Sekai.Core.Live
         private double _countInLeft;
         // A clip counts in before every pass. Between two passes the old one is held for a
         // moment first, so the view can cover the jump back to the start.
-        internal const double SWITCH_SECONDS = 0.35d;
+        internal const double SWITCH_SECONDS = 1.35d;
+        private const double SWITCH_HALF_SECONDS = SWITCH_SECONDS / 2d;
         private readonly bool _countInPasses;
         private double _switchLeft;
         private double _passStart;
@@ -57,8 +58,10 @@ namespace Sekai.Core.Live
         public bool Resting => !_free && _sequence?.Phase == PracticePhase.Resting;
         /// <summary>Leaving a pause counts in before the take runs; nothing is judged meanwhile.</summary>
         public bool CountingIn => _countInLeft > 0d;
-        public bool Switching => _switchLeft > 0d;
-        public bool IsPlaying => !_closed && !Paused && !Resting && !Completed && !CountingIn && !Switching;
+        private bool Transitioning => _switchLeft > 0d;
+        public bool Switching => Transitioning && !_firstPass;
+        public float SwitchOpacity => (float)(Math.Min(_switchLeft, SWITCH_SECONDS - _switchLeft) / SWITCH_HALF_SECONDS);
+        public bool IsPlaying => !_closed && !Paused && !Resting && !Completed && !CountingIn && !Transitioning;
         internal bool AtSegmentEnd => IsPlaying && _position() >= (_free ? MaximumSeconds : _sequence.EndSeconds);
         public double Rate => _rate;
 
@@ -104,22 +107,13 @@ namespace Sekai.Core.Live
                 return;
             }
 
-            if (_firstPass)
-            {
-                _firstPass = false;
-                EnterPass();
-                return;
-            }
-
             _hold();
-            _switchLeft = SWITCH_SECONDS;
+            _switchLeft = _firstPass ? SWITCH_HALF_SECONDS : SWITCH_SECONDS;
         }
 
-        // Shows the pass's first frame held at its start, then counts in.
-        private void EnterPass()
+        private void BeginCountIn()
         {
-            _switchLeft = 0d;
-            _jump(_passStart, false);
+            _firstPass = false;
             _countInLeft = _countInSeconds;
             _countIn?.Invoke();
         }
@@ -141,19 +135,15 @@ namespace Sekai.Core.Live
             {
                 // Holding again also cancels a count-in that was still running. A pause between
                 // two passes lands on the next one's start, where the resume counts in.
-                if (Switching)
+                if (Transitioning)
                 {
+                    if (_switchLeft >= SWITCH_HALF_SECONDS) _jump(_passStart, false);
                     _switchLeft = 0d;
-                    _jump(_passStart, false);
                 }
                 _countInLeft = 0d;
                 _hold();
             }
-            else if (_countInSeconds > 0d)
-            {
-                _countInLeft = _countInSeconds;
-                _countIn?.Invoke();
-            }
+            else if (_countInSeconds > 0d) BeginCountIn();
             else _resume();
         }
 
@@ -181,10 +171,18 @@ namespace Sekai.Core.Live
         public bool Tick(double deltaSeconds)
         {
             if (_closed || Paused || Completed) return false;
-            if (Switching)
+            if (Transitioning)
             {
-                _switchLeft -= deltaSeconds;
-                if (_switchLeft <= 0d) EnterPass();
+                if (deltaSeconds <= 0d) return false;
+                if (_switchLeft > SWITCH_HALF_SECONDS)
+                {
+                    // Render one fully covered frame before seeking and revealing the new pass.
+                    _switchLeft = Math.Max(SWITCH_HALF_SECONDS, _switchLeft - deltaSeconds);
+                    return false;
+                }
+                if (_switchLeft == SWITCH_HALF_SECONDS) _jump(_passStart, false);
+                _switchLeft = Math.Max(0d, _switchLeft - deltaSeconds);
+                if (!Transitioning) BeginCountIn();
                 return false;
             }
             if (CountingIn)

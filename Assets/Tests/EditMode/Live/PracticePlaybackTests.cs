@@ -234,6 +234,11 @@ namespace OpenSekai.Tests.EditMode.Live
                 rate => _rate = rate, _ => { }, () => _audioPlaying = false, () => _audioPlaying = true, () => _exits++,
                 3d, () => countIns++);
             player.Restart();
+            double quarter = PracticePlayback.SWITCH_SECONDS / 4d;
+            Assert.That((player.SwitchOpacity, player.Switching, countIns), Is.EqualTo((1f, false, 0)));
+            player.Tick(quarter);
+            Assert.That((player.SwitchOpacity, _position, _audioPlaying, countIns), Is.EqualTo((0.5f, 10d, false, 0)));
+            player.Tick(quarter);
             Assert.That((_position, _audioPlaying, player.CountingIn, countIns), Is.EqualTo((10d, false, true, 1)));
             player.Tick(2.9);
             Assert.That(_audioPlaying, Is.False);
@@ -244,9 +249,14 @@ namespace OpenSekai.Tests.EditMode.Live
             Assert.That(player.Tick(0.02), Is.True);
             Assert.That((player.Switching, _audioPlaying, _position, _rate), Is.EqualTo((true, false, 15d, 1d)),
                 "the finished pass stays on screen while the view covers the jump");
-            player.Tick(PracticePlayback.SWITCH_SECONDS - 0.01);
-            Assert.That((player.Switching, countIns), Is.EqualTo((true, 1)));
-            player.Tick(0.02);
+            player.Tick(quarter);
+            Assert.That((player.SwitchOpacity, _position, countIns), Is.EqualTo((0.5f, 15d, 1)));
+            player.Tick(quarter + 0.01); // A frame that crosses the peak still renders the opaque cover.
+            Assert.That((player.SwitchOpacity, _position, countIns), Is.EqualTo((1f, 15d, 1)));
+            player.Tick(quarter);
+            Assert.That((player.SwitchOpacity, _position, countIns), Is.EqualTo((0.5f, 10d, 1)));
+            player.Tick(quarter);
+            Assert.That(player.SwitchOpacity, Is.Zero);
             Assert.That((player.Switching, player.CountingIn, _position, countIns), Is.EqualTo((false, true, 10d, 2)));
             player.Tick(3);
             Assert.That(_audioPlaying, Is.True);
@@ -264,6 +274,7 @@ namespace OpenSekai.Tests.EditMode.Live
                 (position, playing) => { _position = position; _audioPlaying = playing; },
                 _ => { }, _ => { }, () => _audioPlaying = false, () => _audioPlaying = true, () => { }, 3d);
             player.Restart();
+            player.Tick(PracticePlayback.SWITCH_SECONDS / 2d);
             player.Tick(3);
             _position = 15;
             player.Tick(0.02);

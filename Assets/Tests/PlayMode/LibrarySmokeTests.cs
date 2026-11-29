@@ -1805,6 +1805,69 @@ namespace OpenSekai.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator ClipShowsSongInfoBeforeEachRoundAndFadesWhenLeavingFromPause()
+        {
+            yield return LibrarySceneBootsAndShowsThePage();
+            var settings = OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Load();
+            int? previousInfoMode = settings.CustomMusicScoreMusicInfoDisplayMode;
+            settings.CustomMusicScoreMusicInfoDisplayMode = LiveSettingData.MUSIC_INFO_DISPLAY_MODE_CUSTOM_SCORE;
+            try
+            {
+                var steps = new PracticeTemplate("clip", new[] { PracticeStep.Play(1f), PracticeStep.Play(0.5f) });
+                var request = new PlayRequest(Path.GetFullPath("Tools/fixtures/baseline_tap"), false, Sekai.SceneManager.Scene.Library)
+                {
+                    Practice = LibraryModes.Clip(1d, 1.5d, steps)
+                };
+                var start = PlayService.Instance.StartAsync(request, CancellationToken.None).AsTask();
+                yield return WaitFor(() => start.IsCompleted, BOOT_TIMEOUT_SECONDS, "starting the clip");
+                Assert.That(start.Result.Started, Is.True, start.Result.Message);
+
+                LiveFrontView front = null;
+                yield return WaitFor(() =>
+                {
+                    front = Object.FindFirstObjectByType<LiveFrontView>();
+                    return front != null && !front.IsIntroFinished && front.GetComponentInChildren<MusicInfoView>() != null;
+                }, BOOT_TIMEOUT_SECONDS, "showing song info before the first pass");
+                yield return WaitFor(() => Object.FindFirstObjectByType<ClipPassOverlay>() != null, BOOT_TIMEOUT_SECONDS, "starting the first round");
+                var judgeLane = front.GetComponentsInChildren<SpriteRenderer>(true).Single(sprite => sprite.name == "JudgeLane");
+                var lifeView = front.GetComponentInChildren<LifeView>();
+                var pauseButton = (SpriteRenderer)typeof(LifeView).GetField("pauseButton", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(lifeView);
+                bool Visible(SpriteRenderer sprite) => sprite.enabled && sprite.gameObject.activeInHierarchy && sprite.color.a > 0.5f;
+                bool HudVisible() => Visible(judgeLane) && Visible(pauseButton);
+                var overlay = Object.FindFirstObjectByType<ClipPassOverlay>();
+                var cover = overlay.GetComponent<CanvasGroup>();
+                var countdown = front.GetComponentInChildren<CountdownView>(true).transform;
+                bool CountdownVisible() => countdown.Cast<Transform>().Any(digit => digit.gameObject.activeInHierarchy);
+                yield return WaitFor(() => cover.alpha > 0f && cover.alpha < 1f && HudVisible(), 3f, "revealing the chart and HUD together");
+                Assert.That(CountdownVisible(), Is.False);
+                Assert.That(overlay.GetComponentInChildren<TextMeshProUGUI>().text, Is.Empty);
+                yield return WaitFor(() => cover.alpha == 0f && CountdownVisible(), 4f, "counting in after the opening reveal");
+                yield return WaitFor(() => cover.alpha == 1f, BOOT_TIMEOUT_SECONDS, "covering the change of pass");
+                Assert.That(overlay.GetComponentInChildren<TextMeshProUGUI>().text, Is.EqualTo("0.5x"));
+                Assert.That(CountdownVisible(), Is.False);
+                yield return WaitFor(() => cover.alpha > 0f && cover.alpha < 1f, 2f, "revealing the next pass");
+                Assert.That(CountdownVisible(), Is.False);
+                yield return WaitFor(() => cover.alpha == 0f && CountdownVisible(), 4f, "counting in with the cover gone");
+                yield return WaitFor(() => !front.IsIntroFinished && front.GetComponentInChildren<MusicInfoView>() != null,
+                    BOOT_TIMEOUT_SECONDS, "reopening song info after the last pass");
+                yield return WaitFor(() => Object.FindFirstObjectByType<ClipPassOverlay>() != null, BOOT_TIMEOUT_SECONDS, "starting the next round");
+                var nextCover = Object.FindFirstObjectByType<ClipPassOverlay>().GetComponent<CanvasGroup>();
+                yield return WaitFor(() => nextCover.alpha > 0f && nextCover.alpha < 1f && HudVisible(), 3f, "revealing the chart and HUD again after retry");
+                yield return WaitFor(() => nextCover.alpha == 0f && CountdownVisible(), 4f, "counting in after the retry reveal");
+
+                Object.FindFirstObjectByType<SoloLiveController>().Pause();
+                var pause = Object.FindFirstObjectByType<LivePausePanel>();
+                var quit = pause.GetComponentsInChildren<Button>().Single(button => button.name == "Quit");
+                quit.onClick.Invoke();
+                quit.onClick.Invoke();
+                var fade = (SpriteRenderer)typeof(LiveFrontView).GetField("fade", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(front);
+                yield return WaitFor(() => fade.enabled && fade.color.a > 0f && fade.color.a < 1f, 2f, "fading the live before returning");
+                yield return WaitFor(() => SceneLoader.GetActiveScene().name == "Library", BOOT_TIMEOUT_SECONDS, "returning to the library");
+            }
+            finally { settings.CustomMusicScoreMusicInfoDisplayMode = previousInfoMode; }
+        }
+
         private static void StartThroughLibraryRetry(string directory, bool isAuto = true)
         {
             var library = Object.FindFirstObjectByType<LibraryScreen>();
