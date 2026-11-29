@@ -8,6 +8,7 @@ namespace OpenSekai.App.Library
     internal static class ProfileDebugCodes
     {
         internal const string Coins = "rpWHjU62QHLL0e5743kz47x0Fqi5iTmhDu0LW/K/6eY=";
+        internal const string AllMedals = "Ck/dSDJOG1t4AAag6Dh3vuP3Nn8E+hv5p50aIG8BdGo=";
 
         // In ascending order, starting with the first badge shown in the gallery.
         internal static readonly string[] Ranking = {
@@ -23,15 +24,6 @@ namespace OpenSekai.App.Library
         // Digest of the complete input mapped to the stable achievement ID.
         internal static readonly IReadOnlyDictionary<string, string> Medals = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["A3nPrVLjesgbNdoGtgr/YZgvEAH6NF5Kew7G7SpyOBg="] = "manual_hits_10000",
-            ["PKv5rcshnusVLjFpUuKVKaFFzvYcQLk9NKqF93j9afE="] = "manual_hits_50000",
-            ["2qyQvnm/qEjjPFUm0GwWdb/JPEyyMVizxTMseBpAYno="] = "manual_hits_100000",
-            ["2Rvzu5SOFiLtdCbSBKJ7T2RWWDWwWZNKBUHU7FsBMbk="] = "manual_hits_500000",
-            ["POOLgAl0BKv+Wr/5cPz8yI8Z2DaaXSJadg1pVF9JOFo="] = "manual_hits_1000000",
-            ["0TqcdTe2ooJOyc6bbv3i3Dznjj8ulGt3Tu0WR+38YdM="] = "fc_lv25",
-            ["gZTjWSVNAtUo1dNIMHF2xCT4qP41i94cgjFp0vqkny8="] = "fc_lv28_10",
-            ["IQ3ciXlZhThtyGtHtMUzaoeG0H0FwRiMSZKc+FpMD4k="] = "first_ap",
-            ["e5N2Z24R4gSj3lp1DAeVM6u+vrR3zckkBhkeBTwI6bw="] = "first_dan_pass",
             ["j6QptHmG+Mdj75naOGFL4gGsKQrLzfVQnobjVJzRmRw="] = "HIT-01",
             ["73449/evodQ26fvwUbTBwiDhIsoRu4yO3CObn4bQflM="] = "HIT-02",
             ["fQ31ZBrvw6e6juXANdjvHj7GroBg/QQbcSlo5Rb8xEY="] = "HIT-03",

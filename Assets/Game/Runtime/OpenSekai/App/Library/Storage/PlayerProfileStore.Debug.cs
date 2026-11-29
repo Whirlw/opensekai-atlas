@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
@@ -21,9 +20,6 @@ namespace OpenSekai.App.Library
         public string[] MedalIds { get; }
         [JsonIgnore]
         internal long? RankingScore => RankingTier.HasValue ? RankingRules.TierStart(RankingTier.Value) : (long?)null;
-
-        internal static AchievementGoal MedalGoal(string id) => AchievementGoals.Find(id)
-            ?? AchievementGoals.Legacy.FirstOrDefault(goal => goal.Id == id);
     }
 
     public sealed partial class PlayerProfileStore
@@ -59,13 +55,26 @@ namespace OpenSekai.App.Library
                 SaveDebugProfile(new ProfileDebugGrants(tier, DebugProfile.MedalIds));
                 return $"临时 Ranking Score 已设为 {RankingRules.TierStart(tier):N0}";
             }
+            if (digest == ProfileDebugCodes.AllMedals) return GrantAllDebugMedals();
             if (!ProfileDebugCodes.Medals.TryGetValue(digest, out string id)) return null;
             RequireIdle();
-            var goal = ProfileDebugGrants.MedalGoal(id);
+            var goal = AchievementGoals.Find(id);
             if (goal?.GivesMedal != true) return null;
             if (ReadMedals().Any(medal => medal.Key == Medal.AchievementKey(id))) return "已拥有「" + goal.MedalDisplayName + "」";
             SaveDebugProfile(new ProfileDebugGrants(DebugProfile.RankingTier, DebugProfile.MedalIds.Append(id).ToArray()));
             return "已发放临时奖牌「" + goal.MedalDisplayName + "」";
+        }
+
+        private string GrantAllDebugMedals()
+        {
+            RequireIdle();
+            var owned = ReadMedals().Select(medal => medal.Key).ToHashSet(StringComparer.Ordinal);
+            var missing = AchievementGoals.All
+                .Where(goal => goal.GivesMedal && !owned.Contains(Medal.AchievementKey(goal.Id)))
+                .Select(goal => goal.Id).ToArray();
+            if (missing.Length == 0) return "已拥有全部成就奖牌";
+            SaveDebugProfile(new ProfileDebugGrants(DebugProfile.RankingTier, DebugProfile.MedalIds.Concat(missing).ToArray()));
+            return $"已发放 {missing.Length} 枚临时成就奖牌";
         }
 
         public void RefreshRanking()

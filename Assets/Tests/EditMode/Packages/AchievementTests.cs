@@ -476,7 +476,7 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
-        public void LegacyClaimsPreserveWornKeysAcrossRestoreAndHistoryDeletion()
+        public void LegacyClaimsKeepAvatarsAndLoseRetiredMedalsAcrossRestoreAndHistoryDeletion()
         {
             Save(With(Play(1, "old", 50000, ap: true), ("ranked", false)));
             File.WriteAllText(Path.Combine(_root, PlayerProfileStore.ACHIEVEMENTS_FILE),
@@ -484,38 +484,38 @@ namespace OpenSekai.Tests.EditMode.Packages
             _store = new PlayerProfileStore(_root);
             Assert.That(Item("AP-01").State, Is.EqualTo(AchievementState.Unlocked));
             Assert.That(_store.ReadAchievements().Count(g => g.State == AchievementState.Unlocked), Is.EqualTo(1));
-            _store.WearMedal(0, Medal.AchievementKey("manual_hits_50000"));
-            _store.WearMedal(1, Medal.AchievementKey("first_ap"));
+            Assert.That(_store.ReadMedals(), Is.Empty);
+            File.WriteAllText(Path.Combine(_root, PlayerProfileStore.DAN_FILE),
+                "{'Definitions':[],'Attempts':[],'Worn':['achievement:manual_hits_50000','achievement:first_ap']}");
+            _store = new PlayerProfileStore(_root);
+            Assert.That(_store.Read().WornMedals, Is.All.Null);
             Assert.That(_store.OwnsAvatar("sparkle"), Is.True);
             string zip = Path.Combine(_root, "legacy.zip");
             _store.ExportBackup(zip);
             _store = new PlayerProfileStore(Path.Combine(_root, "restore"));
             _store.ConfirmImport(_store.PreviewBackup(zip).Id);
-            Assert.That(_store.Read().WornMedals.Select(m => m.Key),
-                Is.EqualTo(new[] { Medal.AchievementKey("manual_hits_50000"), Medal.AchievementKey("first_ap") }));
+            Assert.That(_store.Read().WornMedals, Is.All.Null);
             Assert.That(Save(Play(2, "new", 500, 25, ap: true)).ReachedAchievementIds, Does.Not.Contain("AP-01"));
             var claim = _store.ClaimAchievement("AP-02");
             Assert.That(claim, Is.EqualTo((true, Medal.AchievementKey("AP-02"), (string)null)));
-            Assert.That(_store.ReadMedals().Count, Is.EqualTo(3));
+            Assert.That(_store.ReadMedals().Single().Key, Is.EqualTo(Medal.AchievementKey("AP-02")));
             _store.DeleteHistory(_store.ReadHistory(0, 10).Records.Single(r => r.RecordId == "run-1"));
-            Assert.That(_store.Read().WornMedals[0]?.Key, Is.EqualTo(Medal.AchievementKey("manual_hits_50000")));
-            Assert.That(_store.Read().WornMedals[1]?.Key, Is.EqualTo(Medal.AchievementKey("first_ap")));
+            Assert.That(_store.Read().WornMedals, Is.All.Null);
             Assert.That(_store.OwnsAvatar("sparkle"), Is.True);
             _store.DeleteHistory(_store.ReadHistory(0, 10).Records.Single());
-            Assert.That(_store.Read().WornMedals.Select(m => m.Key),
-                Is.EqualTo(new[] { Medal.AchievementKey("manual_hits_50000"), Medal.AchievementKey("first_ap") }));
+            Assert.That(_store.Read().WornMedals, Is.All.Null);
             Assert.That(_store.OwnsAvatar("sparkle"), Is.True);
         }
 
         [Test]
-        public void InheritedHitPlateRetainsItsAppearanceAndSingleInventorySlot()
+        public void InheritedHitClaimGrantsTheCurrentMedal()
         {
             Save(Play(1, "old", 10000, kind: PlayResultKind.Retired));
             File.WriteAllText(Path.Combine(_root, PlayerProfileStore.ACHIEVEMENTS_FILE),
                 "{'unlocked':{'manual_hits_10000':'2026-01-02T12:00:00Z'}}");
             _store = new PlayerProfileStore(_root);
             Assert.That(Item("HIT-01").State, Is.EqualTo(AchievementState.Unlocked));
-            Assert.That(_store.ReadMedals().Single().Key, Is.EqualTo(Medal.AchievementKey("manual_hits_10000")));
+            Assert.That(_store.ReadMedals().Single().Key, Is.EqualTo(Medal.AchievementKey("HIT-01")));
         }
 
         [Test]

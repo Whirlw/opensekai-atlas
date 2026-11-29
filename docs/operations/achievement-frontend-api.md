@@ -51,16 +51,16 @@ if (receipt.NewlyClaimed)
 | `goal.MedalName`、`MedalGrade`、`MedalDisplayName` | 分别是牌名主体、右侧等级字形、带等级的完整文字。横牌绘制前两项，纯文本提示直接用完整文字。 |
 | `goal.MedalTier`、`MedalFrameTier`、`MedalFaceId` | 第一项是主表阶位，第二项是实际边框。初至虹阶为 0–4，成就特殊阶为 5。用稳定的 FaceId 查找牌面资源。CODA-01 的阶位为特殊，边框为 4。两组皆传的希腊牌和三个 ω 牌分别有独立 FaceId。 |
 | `goal.AvatarId`、`goal.AvatarName` | 稳定资源键与展示名，无头像时为空。沿用 beat、crest、sparkle。其余资源键可从目录枚举。 |
-| `store.ReadMedals()` | 已拥有的段位牌和成就牌。成就牌的 `medal.Achievement.Goal` 提供同一份显示定义，旧收藏的 `IsLegacy` 为真。 |
+| `store.ReadMedals()` | 已拥有的段位牌和现役成就牌。成就牌的 `medal.Achievement.Goal` 提供显示定义。 |
 | `store.WearMedal(slot, key)`、`store.RemoveMedal(key)` | 指定槽位 0 或 1，传入收藏中的 `Medal.Key`。传 null 清空指定槽位。另有 `WearMedal(key)` 自动选槽并返回下标。 |
-| `store.Read().WornMedals` | 两个槽，空槽为 null。旧档原有佩戴键仍可解析。 |
+| `store.Read().WornMedals` | 两个槽，空槽及原先佩戴退役奖牌的槽位均为 null。 |
 | `store.OwnsAvatar(id)`、`store.SetAppearance(nickname, id)` | 对目录中列出的成就头像查询所有权和选用。旧版已领头像同样参与所有权判断。 |
 
 ## 结算和数据刷新
 
 - 普通演奏读取 `PlayResult.Settlement.ReachedAchievementIds`。保存失败时先展示保存状态。现有 `CustomMusicScorePlayHistoryStorage.RetrySave(playId)` 成功后使用它返回的新回执。
 - 段位读取 `DanChallengeService.Local.ReachedAchievementIds`，由现有 `Changed` 通知驱动刷新。每首提交后击打数即可增长，整套通过后再判定通过次数、后光与终乐章。
-- 备份预览读取 `ProfileImportPreview.ReachedAchievementIds`；确认导入或删除记录后重读进度、收藏和已佩戴槽位。旧版收藏不会增加 145 项的分母。
+- 备份预览读取 `ProfileImportPreview.ReachedAchievementIds`；确认导入或删除记录后重读进度、收藏和已佩戴槽位。
 - 暂停重试与曲库、服务器结果页重试均由游玩入口记录。新局启动按新局 ID 去重。重新选择同一谱面不会增加 RETRY。页面无需自行累加或写入存档。
 - 历史缺少游戏日、专项音符统计或段位 Ranked／等级快照时，对应项目等待有证据的新记录。成绩可证明的其他进度仍会回算。前端不需要解析历史 JSON。
 

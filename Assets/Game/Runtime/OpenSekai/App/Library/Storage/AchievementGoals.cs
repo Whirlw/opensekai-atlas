@@ -18,7 +18,7 @@ namespace OpenSekai.App.Library
     public sealed class AchievementGoal
     {
         internal AchievementGoal(string id, AchievementMetric metric, int minimumLevel, int target, string series = null,
-            string avatarId = null, bool givesMedal = true, string legacyMedal = null, int legacyTier = 0)
+            string avatarId = null, bool givesMedal = true, string legacyTitle = null)
         {
             Id = id;
             Metric = metric;
@@ -26,10 +26,9 @@ namespace OpenSekai.App.Library
             Target = target;
             Series = series ?? id;
             AvatarId = avatarId;
-            GivesMedal = givesMedal;
-            IsLegacy = legacyMedal != null;
-            Title = MedalName = legacyMedal;
-            MedalTier = legacyTier;
+            GivesMedal = givesMedal && legacyTitle == null;
+            IsLegacy = legacyTitle != null;
+            Title = legacyTitle;
         }
 
         internal AchievementGoal(string id, AchievementMetric metric, int target, string title, string description, int coinReward,
@@ -94,15 +93,15 @@ namespace OpenSekai.App.Library
 
         internal static readonly AchievementGoal[] Legacy =
         {
-            new("manual_hits_10000", AchievementMetric.ManualHits, 0, 10000, HITS, legacyMedal: "万键之路", legacyTier: 1),
-            new("manual_hits_50000", AchievementMetric.ManualHits, 0, 50000, HITS, legacyMedal: "五万键之路", legacyTier: 2),
-            new("manual_hits_100000", AchievementMetric.ManualHits, 0, 100000, HITS, "beat", legacyMedal: "十万键之路", legacyTier: 2),
-            new("manual_hits_500000", AchievementMetric.ManualHits, 0, 500000, HITS, legacyMedal: "五十万键之路", legacyTier: 3),
-            new("manual_hits_1000000", AchievementMetric.ManualHits, 0, 1000000, HITS, legacyMedal: "百万键之路", legacyTier: 4),
-            new("fc_lv25", AchievementMetric.FullComboCharts, 25, 1, FULL_COMBO, legacyMedal: "高阶全连", legacyTier: 2),
-            new("fc_lv28_10", AchievementMetric.FullComboCharts, 28, 10, FULL_COMBO, "crest", legacyMedal: "十面全连", legacyTier: 3),
-            new("first_ap", AchievementMetric.AllPerfect, 0, 1, avatarId: "sparkle", legacyMedal: "完美无缺", legacyTier: 2),
-            new("first_dan_pass", AchievementMetric.DanPass, 0, 1, legacyMedal: "初获段位", legacyTier: 0)
+            new("manual_hits_10000", AchievementMetric.ManualHits, 0, 10000, HITS, legacyTitle: "万键之路"),
+            new("manual_hits_50000", AchievementMetric.ManualHits, 0, 50000, HITS, legacyTitle: "五万键之路"),
+            new("manual_hits_100000", AchievementMetric.ManualHits, 0, 100000, HITS, "beat", legacyTitle: "十万键之路"),
+            new("manual_hits_500000", AchievementMetric.ManualHits, 0, 500000, HITS, legacyTitle: "五十万键之路"),
+            new("manual_hits_1000000", AchievementMetric.ManualHits, 0, 1000000, HITS, legacyTitle: "百万键之路"),
+            new("fc_lv25", AchievementMetric.FullComboCharts, 25, 1, FULL_COMBO, legacyTitle: "高阶全连"),
+            new("fc_lv28_10", AchievementMetric.FullComboCharts, 28, 10, FULL_COMBO, "crest", legacyTitle: "十面全连"),
+            new("first_ap", AchievementMetric.AllPerfect, 0, 1, avatarId: "sparkle", legacyTitle: "完美无缺"),
+            new("first_dan_pass", AchievementMetric.DanPass, 0, 1, legacyTitle: "初获段位")
         };
 
         private static readonly AchievementGoal[] _all =

@@ -48,6 +48,25 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
+        public void AllMedalsCodeGrantsMissingAchievementMedalsUntilRefresh()
+        {
+            string course = Pass("一段");
+            File.WriteAllText(Path.Combine(_root, "debug-profile.json"), "{'MedalIds':['first_ap','PRISM-01']}");
+            _store = new PlayerProfileStore(_root);
+            Assert.That(_store.ReadMedals().Any(medal => medal.Key == Medal.AchievementKey("first_ap")), Is.False);
+            var expected = AchievementGoals.All
+                .Where(goal => goal.GivesMedal).Select(goal => Medal.AchievementKey(goal.Id)).Append(course).ToArray();
+            int missing = expected.Length - _store.ReadMedals().Count;
+
+            Assert.That(_store.RedeemDebugCode(" debug-medal-all "), Does.Contain($"{missing} 枚"));
+            _store = new PlayerProfileStore(_root);
+            Assert.That(_store.ReadMedals().Select(medal => medal.Key), Is.EquivalentTo(expected));
+            Assert.That(_store.RedeemDebugCode("DEBUG-MEDAL-ALL"), Does.Contain("已拥有"));
+            _store.RefreshMedals();
+            Assert.That(_store.ReadMedals().Select(medal => medal.Key), Is.EquivalentTo(new[] { course, _dan }));
+        }
+
+        [Test]
         public void MedalRefreshUsesClaimsAndKeepsEarnedMedalsWorn()
         {
             string temporary = Medal.AchievementKey("PRISM-01");

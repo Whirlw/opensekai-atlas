@@ -69,7 +69,7 @@ namespace OpenSekai.App.Library
             var keys = medals.Select(medal => medal.Key).ToHashSet(StringComparer.Ordinal);
             foreach (string id in debugMedals)
             {
-                var goal = ProfileDebugGrants.MedalGoal(id);
+                var goal = AchievementGoals.Find(id);
                 if (goal?.GivesMedal == true && keys.Add(Medal.AchievementKey(id)))
                     medals.Add(Medal.Of(new AchievementProgress(goal)));
             }

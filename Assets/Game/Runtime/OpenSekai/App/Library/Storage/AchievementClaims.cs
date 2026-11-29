@@ -62,7 +62,7 @@ namespace OpenSekai.App.Library
             return next;
         }
 
-        // Legacy keys keep their original medal slots and grant the corresponding modern goals.
+        // A legacy claim also unlocks its corresponding current goals.
         internal IReadOnlyList<AchievementProgress> Apply(RankingHistory history)
         {
             var legacy = LegacyRewards(history);
@@ -91,16 +91,8 @@ namespace OpenSekai.App.Library
         internal AchievementProgress[] LegacyRewards(RankingHistory history) => history.ReadLegacyAchievements()
             .Select(WithClaim).Where(goal => goal.State == AchievementState.Unlocked).ToArray();
 
-        internal IReadOnlyList<AchievementProgress> Rewards(RankingHistory history)
-        {
-            var legacy = LegacyRewards(history);
-            // The inherited HIT plate keeps its original appearance and slot key. A separately
-            // claimed modern plate (for example in a merged backup) is also an owned reward.
-            var inheritedHits = legacy.Where(row => row.Metric == AchievementMetric.ManualHits)
-                .SelectMany(row => Successors(row.Id)).ToHashSet();
-            return Apply(history).Where(row => !inheritedHits.Contains(row.Id) || _times.ContainsKey(row.Id))
-                .Concat(legacy).ToArray();
-        }
+        internal IReadOnlyList<AchievementProgress> Rewards(RankingHistory history) =>
+            Apply(history).Concat(LegacyRewards(history).Where(row => row.Goal.AvatarId != null)).ToArray();
 
         private AchievementProgress WithClaim(AchievementProgress goal) =>
             goal.WithClaim(_times.TryGetValue(goal.Id, out var time) ? time : (DateTimeOffset?)null);
