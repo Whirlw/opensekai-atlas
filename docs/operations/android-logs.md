@@ -1,5 +1,7 @@
 # Android 日志采集
 
+游戏内打开「设置 → 开发 → 日志」，可分别查看两类日志的占用空间、调整保留量或清空。系统日志默认保留最近 2000 行，保存在 `persistentDataPath/logs/system.log`，多行消息和异常堆栈按实际行数计算。游玩测试日志默认保留最近 10 局，测试模式开启后，每次开局及重试创建新的 `live-*.log`；暂停和恢复属于同一局，该局的 `latency-*.tsv` 采样随追踪文件一起清理。旧版文件缺少局标识，每个旧文件按一局计入。上述设置只管理游戏自身保存的文件。Android 的 Logcat 和 Unity 的 Editor.log、Player.log 由平台管理。
+
 在仓库根目录用 PowerShell 7 运行。连接手机，开启 USB 调试并授权。工具会查找 Android SDK 或 Unity 自带的 ADB，也可以用 `-Adb` 指定路径。多台设备连接时，用 `-Device` 指定序列号。
 
 ```powershell

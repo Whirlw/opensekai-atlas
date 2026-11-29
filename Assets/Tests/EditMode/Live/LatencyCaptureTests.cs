@@ -11,6 +11,42 @@ namespace OpenSekai.Tests.EditMode.Live
     public sealed class LatencyCaptureTests
     {
         [Test]
+        public void ExpiringARoundDuringExportCannotRestoreItsFiles()
+        {
+            bool trace = LiveTrace.Enabled;
+            bool capture = LatencyCapture.Enabled;
+            int rounds = LocalLogs.RoundLimit;
+            Task export = Task.CompletedTask;
+            try
+            {
+                LocalLogs.SetRoundLimit(1);
+                LiveTrace.Enabled = true;
+                LiveTrace.BeginRound();
+                string oldId = LiveTrace.RoundId;
+                LatencyCapture.Enabled = true;
+                LatencyCapture.Begin("expiry", "master", false, 0f, 0f, 0f, false);
+                LatencyCapture.Record("marker");
+                lock (LocalLogs.PlayGate)
+                {
+                    export = LatencyCapture.End("retry");
+                    LiveTrace.BeginRound();
+                }
+                export.GetAwaiter().GetResult();
+                Assert.That(Directory.GetFiles(LocalLogs.DirectoryPath, "*" + oldId + "*"), Is.Empty);
+                Assert.That(File.Exists(LiveTrace.LogFilePath), Is.True);
+            }
+            finally
+            {
+                export.GetAwaiter().GetResult();
+                LatencyCapture.End("cleanup").GetAwaiter().GetResult();
+                LiveTrace.Shutdown();
+                LiveTrace.Enabled = trace;
+                LatencyCapture.Enabled = capture;
+                LocalLogs.SetRoundLimit(rounds);
+            }
+        }
+
+        [Test]
         public void DisabledTestModeBlocksSavedLatencyAndMixCapture()
         {
             bool testMode = LiveTrace.Enabled;
@@ -32,6 +68,7 @@ namespace OpenSekai.Tests.EditMode.Live
             {
                 LatencyCapture.Enabled = enabled;
                 LatencyCapture.MixProbeEnabled = mix;
+                LiveTrace.Shutdown();
                 LiveTrace.Enabled = testMode;
             }
         }
@@ -42,13 +79,14 @@ namespace OpenSekai.Tests.EditMode.Live
             bool testMode = LiveTrace.Enabled;
             bool enabled = LatencyCapture.Enabled;
             bool mix = LatencyCapture.MixProbeEnabled;
-            string directory = Path.Combine(Application.persistentDataPath, "logs");
+            string directory = LocalLogs.DirectoryPath;
             var existing = Directory.Exists(directory) ? Directory.GetFiles(directory, "latency-*.tsv") : Array.Empty<string>();
             string marker = Guid.NewGuid().ToString("N");
             Task first = Task.CompletedTask;
             Task second = Task.CompletedTask;
             try
             {
+                LiveTrace.BeginRound();
                 LiveTrace.Enabled = true;
                 LatencyCapture.Enabled = true;
                 LatencyCapture.MixProbeEnabled = false;
@@ -77,6 +115,7 @@ namespace OpenSekai.Tests.EditMode.Live
                 Task.WhenAll(first, second, LatencyCapture.End("test_cleanup")).GetAwaiter().GetResult();
                 LatencyCapture.MixProbeEnabled = mix;
                 LatencyCapture.Enabled = enabled;
+                LiveTrace.Shutdown();
                 LiveTrace.Enabled = testMode;
                 if (Directory.Exists(directory))
                 {
@@ -95,12 +134,13 @@ namespace OpenSekai.Tests.EditMode.Live
             bool testMode = LiveTrace.Enabled;
             bool enabled = LatencyCapture.Enabled;
             bool mix = LatencyCapture.MixProbeEnabled;
-            string directory = Path.Combine(Application.persistentDataPath, "logs");
+            string directory = LocalLogs.DirectoryPath;
             var existing = Directory.Exists(directory) ? Directory.GetFiles(directory, "latency-*.tsv") : Array.Empty<string>();
             string marker = Guid.NewGuid().ToString("N");
             Task export = Task.CompletedTask;
             try
             {
+                LiveTrace.BeginRound();
                 LiveTrace.Enabled = true;
                 LatencyCapture.Enabled = true;
                 LatencyCapture.MixProbeEnabled = false;
@@ -132,6 +172,7 @@ namespace OpenSekai.Tests.EditMode.Live
                 Task.WhenAll(export, LatencyCapture.End("test_cleanup")).GetAwaiter().GetResult();
                 LatencyCapture.MixProbeEnabled = mix;
                 LatencyCapture.Enabled = enabled;
+                LiveTrace.Shutdown();
                 LiveTrace.Enabled = testMode;
                 if (Directory.Exists(directory))
                 {

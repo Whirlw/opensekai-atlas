@@ -54,6 +54,7 @@ namespace OpenSekai.App.UI
 
         private LibraryModal _modal;
         private LibraryModal _timingHelp;
+        private LocalLogPanel _logs;
         private TextMeshProUGUI _timingDescription;
         private readonly LibrarySettingRows _rows = new LibrarySettingRows();
         private LibrarySettingRows.Section _developerSection;
@@ -96,6 +97,7 @@ namespace OpenSekai.App.UI
         {
             if (_tracePanel != null) _tracePanel.SetActive(false);
             _timingHelp.Close();
+            _logs.Close();
             _modal.Close();
         }
 
@@ -104,6 +106,13 @@ namespace OpenSekai.App.UI
         /// <summary>The Android back key: leaves the trace page first, then closes the panel.</summary>
         internal void Back()
         {
+            if (_logs.IsOpen)
+            {
+                _logs.Close();
+                UiSound.Play(UiCue.Back);
+                return;
+            }
+
             if (_timingHelp.IsOpen)
             {
                 _timingHelp.Close();
@@ -128,6 +137,7 @@ namespace OpenSekai.App.UI
         private void OnDestroy()
         {
             _debugToast?.Dispose();
+            _logs?.Dispose();
             _timingHelp?.Dispose();
             _modal?.Dispose();
             _rows.Dispose();
@@ -264,7 +274,7 @@ namespace OpenSekai.App.UI
             _rows.AddLink(look, "音符皮肤、打击音与特效", DescribeResourcePacks, OpenResourcePacks);
             top += LibrarySettingRows.SectionHeight(1) + gap;
 
-            _developerSection = _rows.AddSection(content, "开发", 3, rightStart, 0f, top);
+            _developerSection = _rows.AddSection(content, "开发", 4, rightStart, 0f, top);
             _rows.AddSwitch(_developerSection, "测试模式",
                 () => LiveTrace.Enabled,
                 value =>
@@ -282,12 +292,14 @@ namespace OpenSekai.App.UI
                 LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
             LibraryWidgets.Place((RectTransform)redeem.transform, right, right, new Vector2(-14f, 0f), new Vector2(96f, 52f));
             _debugToast = new UiToast(root, 48f, LibraryTheme.Colors.DefaultAccent);
+            _rows.AddLink(_developerSection, "日志", null, () => _logs.Open());
             _traceLink = _rows.AddLink(_developerSection, "追踪选项", DescribeTrace, OpenTrace);
             RefreshTraceLink();
-            float rightHeight = top + LibrarySettingRows.SectionHeight(3);
+            float rightHeight = top + LibrarySettingRows.SectionHeight(4);
 
             content.sizeDelta = new Vector2(0f, Mathf.Max(leftHeight, rightHeight) + 8f);
 
+            _logs = new LocalLogPanel(root, _rows);
             BuildTracePanel(_modal.Card);
             overlay.SetAsLastSibling();
 
@@ -381,7 +393,7 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>A vertical scroll view filling <paramref name="parent"/>; returns its top-anchored content.</summary>
-        private static RectTransform ScrollBody(RectTransform parent, out ScrollRect scroll)
+        internal static RectTransform ScrollBody(RectTransform parent, out ScrollRect scroll)
         {
             RectTransform viewport = LibraryUi.CreateRect("Viewport", parent);
             LibraryUi.Stretch(viewport);
@@ -411,7 +423,7 @@ namespace OpenSekai.App.UI
         {
             bool enabled = LiveTrace.Enabled;
             _traceLink.SetActive(enabled);
-            _developerSection.SetVisibleRowCount(enabled ? 3 : 2);
+            _developerSection.SetVisibleRowCount(enabled ? 4 : 3);
         }
 
         private void RedeemDebugCode()

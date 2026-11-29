@@ -9,6 +9,7 @@ using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.App.UI;
 using OpenSekai.Shared.Playback;
+using OpenSekai.Shared.Diagnostics;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -330,6 +331,49 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(screen.Balance, Is.Zero);
             Assert.That(Rows(screen), Is.Zero);
             Assert.That(Text(screen.gameObject, "Balance"), Is.EqualTo("0"));
+        }
+
+        [Test]
+        public void LocalLogsOpenWithoutTestModeAndClearTheSelectedCategoryAfterConfirmation()
+        {
+            var panel = LibrarySettingsPanel.Create(_canvas.transform, null);
+            bool testMode = LiveTrace.Enabled;
+            int previousLimit = LocalLogs.LineLimit;
+            var dir = Directory.CreateDirectory(LocalLogs.DirectoryPath);
+            string trace = Path.Combine(dir.FullName, "live-20261128-100001.log");
+            File.WriteAllText(trace, "fixture");
+            try
+            {
+                LiveTrace.Enabled = false;
+                panel.Show();
+                Find(panel.gameObject, "Row-日志").GetComponent<Button>().onClick.Invoke();
+                var modal = Find(panel.gameObject, "LocalLogs");
+                Assert.That(modal.activeInHierarchy, Is.True);
+                var system = Find(modal, "Section-系统日志");
+                var field = Find(system, "Limit").GetComponent<TMP_InputField>();
+                field.onEndEdit.Invoke("17");
+                Assert.That(field.text, Is.EqualTo("17"));
+                field.onEndEdit.Invoke("0");
+                Assert.That(field.text, Is.EqualTo("17"));
+                var play = Find(modal, "Section-游玩测试日志");
+                var clear = Find(play, "Clear").GetComponent<Button>();
+                clear.onClick.Invoke();
+                Assert.That(File.Exists(trace), Is.True);
+                Assert.That(Text(clear.gameObject, "Label"), Is.EqualTo("确认清空"));
+                clear.onClick.Invoke();
+                Assert.That(File.Exists(trace), Is.False);
+                Assert.That(Text(play, "Size"), Is.EqualTo("0 B"));
+                panel.Back();
+                Assert.That(modal.activeSelf, Is.False);
+                Assert.That(panel.IsOpen, Is.True);
+            }
+            finally
+            {
+                File.Delete(trace);
+                LocalLogs.SetLineLimit(previousLimit);
+                LiveTrace.Enabled = testMode;
+                panel.Hide();
+            }
         }
 
         [Test]

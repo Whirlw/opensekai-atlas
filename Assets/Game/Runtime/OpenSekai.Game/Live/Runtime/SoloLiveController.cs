@@ -69,6 +69,7 @@ namespace Sekai.Core.Live
 
 		private void BeginLive()
 		{
+			LiveTrace.BeginRound();
 			currentMusicTimeMs = System.Math.Max(0L, BootData.MusicData?.StartMusicTimeMs ?? 0L);
 			Setup();
 			LoadSound();
@@ -475,6 +476,7 @@ namespace Sekai.Core.Live
 			EndPracticeTake();
 			(BootData as FreeLiveBootData)?.MaterialAudio?.Stop();
 			LatencyCapture.End("retry");
+			LiveTrace.BeginRound();
 			_pauseOverlay?.Hide();
 			HideSkip();
 			_outroSkipAtMs = null;
@@ -593,6 +595,7 @@ namespace Sekai.Core.Live
 			_liveLogic?.ConnectorAudio.Reset();
 			(BootData as FreeLiveBootData)?.ReleaseMaterialAudio();
 			LatencyCapture.End("destroy");
+			if (_context?.BootData != null) LiveTrace.Shutdown();
 			base.OnDestroy();
 		}
 

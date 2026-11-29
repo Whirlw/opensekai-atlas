@@ -13,17 +13,37 @@ namespace EditMode.Diagnostics
         [SetUp]
         public void SetUp()
         {
+            LiveTrace.Shutdown();
             LiveTrace.Enabled = false;
             LiveTrace.Categories = LiveTraceCategory.Hold | LiveTraceCategory.Tail;
-            LiveTrace.ClearBuffer();
+            LiveTrace.BeginRound();
         }
 
         [TearDown]
         public void TearDown()
         {
+            LiveTrace.Shutdown();
             LiveTrace.Enabled = false;
             LiveTrace.Categories = LiveTraceCategory.Hold | LiveTraceCategory.Tail;
             LiveTrace.ClearBuffer();
+        }
+
+        [Test]
+        public void OnlyPlayingStartsARoundAndResumingKeepsTheSameFile()
+        {
+            LiveTrace.Shutdown();
+            LiveTrace.Enabled = true;
+            Assert.That(LiveTrace.LogFilePath, Is.Null);
+            LiveTrace.BeginRound();
+            string file = LiveTrace.LogFilePath;
+            LiveTrace.Write(LiveTraceCategory.Hold, "before pause");
+            LiveTrace.Flush();
+            LiveTrace.Enabled = false;
+            LiveTrace.Enabled = true;
+            Assert.That(LiveTrace.LogFilePath, Is.EqualTo(file));
+            LiveTrace.Write(LiveTraceCategory.Hold, "after resume");
+            LiveTrace.Shutdown();
+            Assert.That(ReadAll(file), Does.Contain("before pause").And.Contain("after resume"));
         }
 
         [Test]
@@ -150,6 +170,7 @@ namespace EditMode.Diagnostics
             string first = LiveTrace.LogFilePath;
 
             LiveTrace.Shutdown();
+            LiveTrace.BeginRound();
             LiveTrace.Write(LiveTraceCategory.Hold, "after-quit");
 
             Assert.That(LiveTrace.LogFilePath, Is.Not.EqualTo(first), "a resumed run gets its own file");

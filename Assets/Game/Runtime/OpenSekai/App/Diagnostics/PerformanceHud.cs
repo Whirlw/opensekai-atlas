@@ -113,9 +113,9 @@ namespace OpenSekai.Diagnostics
                 .Append(" refresh=").Append(resolution.refreshRateRatio.value.ToString("F1"))
                 .Append(" targetFrameRate=").Append(Application.targetFrameRate)
                 .Append(" vsyncCount=").Append(QualitySettings.vSyncCount);
-            Debug.Log(builder.ToString());
+            LiveTrace.WritePerformance(builder.ToString());
             // The output latency the device adds is part of the same picture as the frame pacing.
-            Debug.Log("[PerfHud] " + Sekai.AudioOutputTuning.Report);
+            LiveTrace.WritePerformance("[PerfHud] " + Sekai.AudioOutputTuning.Report);
         }
 
         private void Update()
@@ -203,7 +203,7 @@ namespace OpenSekai.Diagnostics
                 return;
             }
 
-            Debug.Log("[PerfHud] fps=" + _lastFps.ToString("F1")
+            LiveTrace.WritePerformance("[PerfHud] fps=" + _lastFps.ToString("F1")
                 + " frames=" + _lastFrames
                 + " avgMs=" + _lastAvgMs.ToString("F2")
                 + " p50=" + _lastP50.ToString("F2")
