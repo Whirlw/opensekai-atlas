@@ -207,6 +207,12 @@ namespace Sekai.Core.Live
 				QuitPractice();
 				return;
 			}
+			if (_practice?.Completed == true && PracticePlan.Kind == PracticePlanKind.Clip && state == LiveControllerState.Playing)
+			{
+				// A clip that has played its last pass retries by itself and starts over from its first pass.
+				Retry();
+				return;
+			}
 			if (_practice != null && !_practice.IsPlaying)
 			{
 				_practice.Tick(Time.unscaledDeltaTime);
@@ -320,7 +326,7 @@ namespace Sekai.Core.Live
 			if (DanSong?.AllowPause == false) return;
 			if (_practice != null)
 			{
-				if (!_practice.Paused && !_practice.Completed) _practice.TogglePause();
+				PausePractice();
 				return;
 			}
 			if ((state == LiveControllerState.Playing || state == LiveControllerState.ResumeCountDown) && result == 0)
@@ -417,7 +423,7 @@ namespace Sekai.Core.Live
 		{
 			if (_practice != null)
 			{
-				if (_practice.Paused) _practice.TogglePause();
+				ResumePractice();
 				return;
 			}
 			if (state != LiveControllerState.Pause)
@@ -465,6 +471,7 @@ namespace Sekai.Core.Live
 				OnRetireByMySelf();
 				return;
 			}
+			EndPracticeTake();
 			(BootData as FreeLiveBootData)?.MaterialAudio?.Stop();
 			LatencyCapture.End("retry");
 			_pauseOverlay?.Hide();
@@ -474,7 +481,8 @@ namespace Sekai.Core.Live
 			_resultEffectAtMs = null;
 			liveOutUIController?.Destroy();
 			SoundManager.Instance.StopIngame();
-			FinishAttempt(PlayResultKind.Retired);
+			// A clip starting over is not an attempt at the chart that was given up.
+			if (PracticePlan == null) FinishAttempt(PlayResultKind.Retired);
 			if (BootData is FreeLiveBootData boot)
 			{
 				boot.RetrySourceId = _playId;

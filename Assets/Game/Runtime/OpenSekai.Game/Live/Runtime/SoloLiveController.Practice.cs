@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using OpenSekai.Shared.Playback;
+using UnityEngine;
 
 namespace Sekai.Core.Live
 {
@@ -8,9 +10,12 @@ namespace Sekai.Core.Live
         private PracticePlayback _practice;
         // The same three counts an ordinary live shows when it leaves its pause.
         private const double RESUME_COUNTDOWN_SECONDS = 3d;
+        // What the plan built for this take; a clip that starts over builds it again.
+        private readonly List<GameObject> _practiceViews = new List<GameObject>();
 
         private void StartPractice()
         {
+            ClearPracticeViews();
             var music = BootData.MusicData;
             var boot = (FreeLiveBootData)BootData;
             _practice = new PracticePlayback(PracticePlan, boot.PracticeMinimum, boot.PracticeMaximum,
@@ -18,13 +23,57 @@ namespace Sekai.Core.Live
                 PracticeJump, PracticeRate, PracticeBoundary, PracticeHold, PracticeContinue, QuitPractice,
                 RESUME_COUNTDOWN_SECONDS, () => LiveViewExt.Countdown(_liveViews));
             _practice.Restart();
+            int before = transform.childCount;
             PracticePlan.CreateControls(transform, _practice);
+            for (int i = before; i < transform.childCount; i++) _practiceViews.Add(transform.GetChild(i).gameObject);
             _liveLogic.Input.PracticeInputArea = GetComponentInChildren<IPracticeInputArea>();
+        }
+
+        private void ClearPracticeViews()
+        {
+            foreach (GameObject view in _practiceViews)
+                if (view != null) Destroy(view);
+            _practiceViews.Clear();
+        }
+
+        // Ends the take in hand before the live starts over: its rate, its audio and its views.
+        private void EndPracticeTake()
+        {
+            if (_practice == null) return;
+            ResetPracticeRate();
+            ClearPracticeViews();
+            _practice = null;
+        }
+
+        private void PausePractice()
+        {
+            if (PracticePlan.Kind == PracticePlanKind.Pick || _practice.Paused || _practice.Completed) return;
+            _practice.TogglePause();
+            if (PracticePlan.Kind != PracticePlanKind.Clip) return;
+            // A clip is played as written, so it pauses like any live: resume, start over, leave.
+            _pauseOverlay ??= OpenSekai.Shared.UI.LivePauseMenus.Create(transform);
+            _pauseOverlay.Show(BuildPauseInfo(), ResumePractice, Retry, () =>
+            {
+                _pauseOverlay.Hide();
+                _practice?.Quit();
+            });
+        }
+
+        private void ResumePractice()
+        {
+            _pauseOverlay?.Hide();
+            if (_practice.Paused) _practice.TogglePause();
         }
 
         protected override void OnBackKey()
         {
             if (_practice == null) base.OnBackKey();
+            else if (PracticePlan.Kind == PracticePlanKind.Pick) _practice.Quit();
+            else if (PracticePlan.Kind == PracticePlanKind.Clip)
+            {
+                if (_practice.Paused) ResumePractice();
+                else PausePractice();
+            }
             else _practice.TogglePause();
         }
 

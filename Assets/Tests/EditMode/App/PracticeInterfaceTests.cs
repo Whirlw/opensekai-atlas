@@ -412,7 +412,8 @@ namespace OpenSekai.Tests.EditMode
             public double Rate { get; private set; } = 1d;
             public bool Paused { get; set; } = true;
             public bool Resting => false;
-            public bool Completed => false;
+            public bool Switching { get; set; }
+            public bool Completed { get; set; }
             public void SetRate(double speed) => Rate = speed;
             public int Seeks { get; private set; }
             public void Seek(double seconds)

@@ -17,6 +17,13 @@ namespace Sekai.Core.Live
         private readonly Action _countIn;
         private readonly double _countInSeconds;
         private double _countInLeft;
+        // A clip counts in before every pass. Between two passes the old one is held for a
+        // moment first, so the view can cover the jump back to the start.
+        internal const double SWITCH_SECONDS = 0.35d;
+        private readonly bool _countInPasses;
+        private double _switchLeft;
+        private double _passStart;
+        private bool _firstPass;
         private PracticeSequence _sequence;
         private bool _free;
         private bool _closed;
@@ -39,6 +46,7 @@ namespace Sekai.Core.Live
             _quit = quit;
             _countInSeconds = countInSeconds;
             _countIn = countIn;
+            _countInPasses = plan.Kind == PracticePlanKind.Clip && countInSeconds > 0d;
         }
 
         public double MinimumSeconds { get; }
@@ -49,7 +57,8 @@ namespace Sekai.Core.Live
         public bool Resting => !_free && _sequence?.Phase == PracticePhase.Resting;
         /// <summary>Leaving a pause counts in before the take runs; nothing is judged meanwhile.</summary>
         public bool CountingIn => _countInLeft > 0d;
-        public bool IsPlaying => !_closed && !Paused && !Resting && !Completed && !CountingIn;
+        public bool Switching => _switchLeft > 0d;
+        public bool IsPlaying => !_closed && !Paused && !Resting && !Completed && !CountingIn && !Switching;
         internal bool AtSegmentEnd => IsPlaying && _position() >= (_free ? MaximumSeconds : _sequence.EndSeconds);
         public double Rate => _rate;
 
@@ -58,6 +67,8 @@ namespace Sekai.Core.Live
             if (_closed) return;
             Paused = false;
             _countInLeft = 0d;
+            _switchLeft = 0d;
+            _firstPass = true;
             _free = false;
             _nextPassStart = null;
             double start = Math.Max(_plan.StartSeconds, MinimumSeconds);
@@ -85,8 +96,32 @@ namespace Sekai.Core.Live
             }
 
             SetRate(_sequence.Speed);
-            _jump(_nextPassStart ?? _sequence.StartSeconds, true);
+            _passStart = _nextPassStart ?? _sequence.StartSeconds;
             _nextPassStart = null;
+            if (!_countInPasses)
+            {
+                _jump(_passStart, true);
+                return;
+            }
+
+            if (_firstPass)
+            {
+                _firstPass = false;
+                EnterPass();
+                return;
+            }
+
+            _hold();
+            _switchLeft = SWITCH_SECONDS;
+        }
+
+        // Shows the pass's first frame held at its start, then counts in.
+        private void EnterPass()
+        {
+            _switchLeft = 0d;
+            _jump(_passStart, false);
+            _countInLeft = _countInSeconds;
+            _countIn?.Invoke();
         }
 
         public void SetRate(double speed)
@@ -104,7 +139,13 @@ namespace Sekai.Core.Live
             if (Resting) return;
             if (Paused)
             {
-                // Holding again also cancels a count-in that was still running.
+                // Holding again also cancels a count-in that was still running. A pause between
+                // two passes lands on the next one's start, where the resume counts in.
+                if (Switching)
+                {
+                    _switchLeft = 0d;
+                    _jump(_passStart, false);
+                }
                 _countInLeft = 0d;
                 _hold();
             }
@@ -140,6 +181,12 @@ namespace Sekai.Core.Live
         public bool Tick(double deltaSeconds)
         {
             if (_closed || Paused || Completed) return false;
+            if (Switching)
+            {
+                _switchLeft -= deltaSeconds;
+                if (_switchLeft <= 0d) EnterPass();
+                return false;
+            }
             if (CountingIn)
             {
                 _countInLeft -= deltaSeconds;

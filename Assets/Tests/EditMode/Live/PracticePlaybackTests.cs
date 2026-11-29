@@ -222,5 +222,57 @@ namespace OpenSekai.Tests.EditMode.Live
             Assert.That(_audioPlaying, Is.False);
             Assert.That(_jumps, Is.EqualTo(1));
         }
+
+        [Test]
+        public void AClipCountsInBeforeEveryPassAndHoldsTheOldOneWhileItSwitches()
+        {
+            int countIns = 0;
+            var template = new PracticeTemplate("clip", new[] { PracticeStep.Play(0.5f), PracticeStep.Play(1f) });
+            var plan = new PracticePlan(10, 15, template, (_, __) => { }, kind: PracticePlanKind.Clip);
+            var player = new PracticePlayback(plan, -2, 40, () => _position,
+                (position, playing) => { _position = position; _audioPlaying = playing; },
+                rate => _rate = rate, _ => { }, () => _audioPlaying = false, () => _audioPlaying = true, () => _exits++,
+                3d, () => countIns++);
+            player.Restart();
+            Assert.That((_position, _audioPlaying, player.CountingIn, countIns), Is.EqualTo((10d, false, true, 1)));
+            player.Tick(2.9);
+            Assert.That(_audioPlaying, Is.False);
+            player.Tick(0.2);
+            Assert.That((_audioPlaying, player.IsPlaying), Is.EqualTo((true, true)));
+
+            _position = 15;
+            Assert.That(player.Tick(0.02), Is.True);
+            Assert.That((player.Switching, _audioPlaying, _position, _rate), Is.EqualTo((true, false, 15d, 1d)),
+                "the finished pass stays on screen while the view covers the jump");
+            player.Tick(PracticePlayback.SWITCH_SECONDS - 0.01);
+            Assert.That((player.Switching, countIns), Is.EqualTo((true, 1)));
+            player.Tick(0.02);
+            Assert.That((player.Switching, player.CountingIn, _position, countIns), Is.EqualTo((false, true, 10d, 2)));
+            player.Tick(3);
+            Assert.That(_audioPlaying, Is.True);
+            _position = 15;
+            player.Tick(0.02);
+            Assert.That((player.Completed, player.Switching, _audioPlaying), Is.EqualTo((true, false, false)));
+        }
+
+        [Test]
+        public void PausingAClipBetweenTwoPassesWaitsOnTheNextOnesStart()
+        {
+            var template = new PracticeTemplate("clip", new[] { PracticeStep.Play(1f), PracticeStep.Play(1f) });
+            var plan = new PracticePlan(10, 15, template, (_, __) => { }, kind: PracticePlanKind.Clip);
+            var player = new PracticePlayback(plan, -2, 40, () => _position,
+                (position, playing) => { _position = position; _audioPlaying = playing; },
+                _ => { }, _ => { }, () => _audioPlaying = false, () => _audioPlaying = true, () => { }, 3d);
+            player.Restart();
+            player.Tick(3);
+            _position = 15;
+            player.Tick(0.02);
+            player.TogglePause();
+            Assert.That((player.Switching, player.Paused, _position), Is.EqualTo((false, true, 10d)));
+            player.TogglePause();
+            Assert.That((player.CountingIn, _audioPlaying), Is.EqualTo((true, false)));
+            player.Tick(3);
+            Assert.That(_audioPlaying, Is.True);
+        }
     }
 }
