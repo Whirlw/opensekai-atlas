@@ -77,6 +77,7 @@
 - [字体](reference/fonts.md)
 - [术语表](reference/glossary.md)
 - [界面美术风格指南](reference/ui-style-guide.md)
+- [成就奖牌绘制简报](reference/medal-art-brief.md)
 - [判定窗口](reference/judging.md)
 - [设置项](reference/live-settings.md)
 
