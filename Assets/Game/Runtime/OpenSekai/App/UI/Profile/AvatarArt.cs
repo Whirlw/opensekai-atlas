@@ -451,119 +451,110 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
-        /// Ranker: the 寰宇 crest, the top Ranking Score badge (<see cref="RankingCrestArt"/>), in the badge's
-        /// own proportions: the dark plaque in a bevelled band of the ALL PERFECT prism, lit from the upper
-        /// left, inside a pale frame with a diamond on every corner; the six-pointed flare through those
-        /// corners; the orbit passing behind and in front with a satellite on it; a diamond out of each flank;
-        /// and at its heart a star in a ring. The star is left uncut, as an avatar is the badge made simpler.
-        /// It sits in a night sky lit pink and cyan, and glints where the badge twinkles.
+        /// Ranker: a crown for whoever stands first, held over a small 寰宇 crest, the top Ranking Score badge
+        /// (<see cref="RankingCrestArt"/>). The crown runs the ALL PERFECT prism from pink on the left to cyan on
+        /// the right: three points, each cut down its middle like the crest's star and tipped with a jewel, on a
+        /// band set with three diamonds. The crest under it is the badge made simple: the dark plaque in its
+        /// bevelled prism band, lit from the upper left, with the star at its heart. It sits in a night sky lit
+        /// pink and cyan, with a few stars about it.
         /// </summary>
         private static void Ranker(VectorMesh m, Tones t)
         {
-            // The badge's proportions for 寰宇, at two thirds of a badge so its flare and orbit stay in the disc.
-            const float K = 0.66f;
-            const float S = 0.88f * K;
-            const float ORBIT_X = 0.64f * K;
-            const float ORBIT_Y = 0.15f * K;
-            const float TILT = -0.24f;
-            const float BAND = 0.06f * S;
-            const float FLANK = 0.085f * K;
-            float radius = (0.5f * 0.88f - 0.005f) * K;
-            float frame = radius + 0.05f * S;
-            float root = radius * 0.8660254f;
+            const float BAND_Y = 0.065f;
+            const float BAND_HALF = 0.037f;
+            const float FOOT = BAND_Y + BAND_HALF - 0.006f;
+            const float CREST_Y = -0.19f;
+            const float RADIUS = 0.16f;
+            const float STROKE = 0.034f;
             Ink violet = Ink.Prism(0.25f);
-            // Fine lines are a pale violet: a thin line cannot carry the prism.
-            Ink fine = Ink.Lerp(violet, _white, 0.4f);
             Backdrop(m, Ink.Of(12, 14, 34), Ink.Of(30, 26, 64));
             m.Glow(-0.22f, 0.2f, 0.36f, 0.3f, Ink.Prism(0f, 0.24f));
             m.Glow(0.22f, -0.18f, 0.36f, 0.3f, Ink.Prism(0.5f, 0.24f));
-            Specks(m, 18, 0.32f, 0.47f, _white.With(0.6f));
-            m.Glow(0f, 0f, 0.46f, 0.46f, t.Color.With(0.26f));
-            // The flare: a tapered ray through every corner, the top and bottom ones longest, each cut down its middle.
-            for (int i = 0; i < 6; i++)
+            Specks(m, 18, 0.34f, 0.47f, _white.With(0.6f));
+            m.Glow(0f, 0.14f, 0.34f, 0.26f, t.Color.With(0.34f));
+
+            // The crown's points: the side ones lean out. Each is cut from its tip to the middle of its foot,
+            // the left half in the light.
+            for (int i = -1; i <= 1; i++)
             {
-                float angle = PI * 0.5f + i * PI / 3f;
-                bool isLong = i % 3 == 0;
-                Point from = Point.Polar(angle, 0.44f * K);
-                Point tip = Point.Polar(angle, (isLong ? 0.64f : 0.6f) * K);
-                Point half = Point.Polar(angle + PI * 0.5f, (isLong ? 0.036f : 0.026f) * K);
-                Ink ray = Ink.DeepPrism(angle / TAU, isLong ? 0.95f : 0.7f);
-                m.Triangle(from + half, from, tip, Ink.Lerp(ray, _white.With(ray.A), 0.5f));
-                m.Triangle(from, from - half, tip, ray);
+                var tip = new Point(i * 0.28f, i == 0 ? 0.345f : 0.28f);
+                float inner = i == 0 ? -0.105f : i * 0.06f;
+                float outer = i == 0 ? 0.105f : i * 0.23f;
+                var left = new Point(Math.Min(inner, outer), FOOT);
+                var right = new Point(Math.Max(inner, outer), FOOT);
+                Point middle = Point.Lerp(left, right, 0.5f);
+                Ink ink = Ink.DeepPrism(0.25f + i * 0.2f);
+                m.Triangle(left, middle, tip, Ink.Lerp(ink, _white, 0.5f));
+                m.Triangle(middle, right, tip, ink);
+                m.Glow(tip.X, tip.Y, 0.06f, 0.06f, _white.With(0.5f));
+                m.Dot(tip.X, tip.Y, 0.024f, _white);
+                m.Dot(tip.X, tip.Y, 0.013f, Ink.Lerp(ink, _white, 0.3f));
             }
 
-            Path orbit = m.NewPath();
-            orbit.Arc(0f, 0f, ORBIT_X, ORBIT_Y, 0f, PI, 32, true, TILT);
-            m.Stroke(orbit, false, 0.018f * K, new Round(0f, 0.95f));
-            for (int side = -1; side <= 1; side += 2)
+            // The band, the prism across it, with a light edge along its top and a diamond under each point.
+            Path band = m.NewPath();
+            band.Box(0f, BAND_Y, 0.24f, BAND_HALF, 0.014f);
+            m.Fill(band, new Point(0f, BAND_Y), new Sweep(-0.24f, 0.24f, 0f));
+            m.Line(-0.225f, BAND_Y + BAND_HALF - 0.008f, 0.225f, BAND_Y + BAND_HALF - 0.008f, 0.008f, _white.With(0.55f));
+            m.Line(-0.225f, BAND_Y - BAND_HALF + 0.007f, 0.225f, BAND_Y - BAND_HALF + 0.007f, 0.008f, Ink.Of(22, 14, 52, 0.4f));
+            for (int i = -1; i <= 1; i++)
             {
-                m.Line(side * root, 0f, side * (root + 0.13f * K), 0f, 0.009f * K, fine.With(0.8f), fine.With(0f));
-                CrestDiamond(m, side * (root + FLANK), 0f, 0.044f * K, 1.2f / TAU);
+                m.Diamond(i * 0.145f, BAND_Y, i == 0 ? 0.03f : 0.023f, _white, Ink.Lerp(Ink.DeepPrism(0.25f + i * 0.2f), _white, 0.4f));
             }
 
-            CrestLine(m, frame, 0.014f * S, new VectorMesh.Solid(fine.With(0.75f)));
-            for (int i = 0; i < 6; i++)
-            {
-                float corner = PI * 0.5f + i * PI / 3f;
-                Point stud = Point.Polar(corner, frame);
-                CrestDiamond(m, stud.X, stud.Y, 0.036f * S, corner / TAU);
-            }
-
-            // The plaque: darker than the badge's surface, so the prism stands off it, lit violet in the middle.
+            // The crest under the crown.
+            m.Place(0f, CREST_Y);
             Path hex = m.NewPath();
-            hex.Arc(0f, 0f, radius, radius, PI * 0.5f, PI * 2.5f, 6, false);
+            hex.Arc(0f, 0f, RADIUS, RADIUS, PI * 0.5f, PI * 2.5f, 6, false);
             m.Fill(hex, default, Ink.Lerp(Ink.Of(12, 14, 34), violet, 0.14f));
-            m.Glow(0f, 0f, radius, radius, violet.With(0.2f));
-            CrestLine(m, radius * 0.8f - 0.0115f * S, 0.02f * S, new VectorMesh.Solid(fine.With(0.36f)));
-            // The heart.
-            m.Glow(0f, 0f, 0.3f * S, 0.3f * S, violet.With(0.42f));
-            Path ring = m.NewPath();
-            ring.Arc(0f, 0f, 0.15f * S, 0.15f * S, 0f, TAU, 40, false);
-            m.Stroke(ring, true, 0.012f * S, fine.With(0.8f));
-            m.Place(0f, 0f, PI * 0.25f);
-            m.Sparkle(0f, 0f, 0.12f * S, 0.12f * S, new Round(1f / TAU, 0.6f));
-            m.Place(0f, 0f);
-            m.Sparkle(0f, 0f, 0.25f * S, 0.25f * S, new Round(0f, 1f));
-            CrestDiamond(m, 0f, 0f, 0.07f * S, 0.45f);
+            m.Glow(0f, 0f, RADIUS * 0.7f, RADIUS * 0.7f, violet.With(0.4f));
+            m.Sparkle(0f, 0f, 0.075f, 0.075f, new Sweep(-0.075f, 0.075f, 0.35f));
+            m.Diamond(0f, 0f, 0.02f, _white, _white);
             // The band, then its bevel: each side's outer half takes the light from the upper left and its
             // inner half the opposite, as on the badge.
-            CrestLine(m, radius - BAND * 0.5f, BAND, new Round(0f, 1f));
+            CrestLine(m, RADIUS - STROKE * 0.5f, STROKE, new Sweep(-RADIUS, RADIUS, 0f));
             for (int i = 0; i < 6; i++)
             {
                 float normal = i * PI / 3f;
                 float light = (float)Math.Cos(normal) * -0.34f + (float)Math.Sin(normal) * 0.94f;
-                float middle = radius - BAND * 0.5f / 0.8660254f;
-                float inner = radius - BAND / 0.8660254f;
+                float middle = RADIUS - STROKE * 0.5f / 0.8660254f;
+                float inner = RADIUS - STROKE / 0.8660254f;
                 float a = normal - PI / 6f;
                 float b = normal + PI / 6f;
-                m.Quad(Point.Polar(a, radius), Point.Polar(b, radius), Point.Polar(b, middle), Point.Polar(a, middle), Bevel(light));
+                m.Quad(Point.Polar(a, RADIUS), Point.Polar(b, RADIUS), Point.Polar(b, middle), Point.Polar(a, middle), Bevel(light));
                 m.Quad(Point.Polar(a, middle), Point.Polar(b, middle), Point.Polar(b, inner), Point.Polar(a, inner), Bevel(-0.6f * light));
             }
 
-            orbit = m.NewPath();
-            orbit.Arc(0f, 0f, ORBIT_X, ORBIT_Y, PI, TAU, 32, true, TILT);
-            m.Stroke(orbit, false, 0.018f * K, new Round(0f, 0.95f));
-            // The satellite, on the near half of the orbit.
-            float u = (float)Math.Cos(5.5f) * ORBIT_X;
-            float v = (float)Math.Sin(5.5f) * ORBIT_Y;
-            var satellite = new Point(u * (float)Math.Cos(TILT) - v * (float)Math.Sin(TILT), u * (float)Math.Sin(TILT) + v * (float)Math.Cos(TILT));
-            m.Glow(satellite.X, satellite.Y, 0.05f, 0.05f, _white.With(0.6f));
-            m.Dot(satellite.X, satellite.Y, 0.013f, _white);
-            // Glints where the badge twinkles: the heart, a stud and the diamond out of a flank.
-            m.Sparkle(0.13f * S, 0.12f * S, 0.03f, 0.03f, _white.With(0.9f));
-            m.Sparkle(-frame * 0.866f, frame * 0.5f, 0.032f, 0.032f, _white.With(0.9f));
-            m.Sparkle(root + FLANK, 0f, 0.034f, 0.034f, _white.With(0.9f));
+            m.Place(0f, 0f);
+            // Stars about it, and a glint on the crown's middle point.
+            m.Sparkle(-0.33f, -0.08f, 0.04f, 0.04f, _white.With(0.9f));
+            m.Sparkle(0.32f, 0.03f, 0.03f, 0.03f, _white.With(0.8f));
+            m.Sparkle(0.27f, -0.25f, 0.034f, 0.034f, _white.With(0.85f));
+            m.Sparkle(0f, 0.345f, 0.05f, 0.05f, _white.With(0.9f));
+        }
+
+        /// <summary>
+        /// The ALL PERFECT prism at full strength from pink at <c>x0</c> to cyan at <c>x1</c>, some white mixed in.
+        /// </summary>
+        private readonly struct Sweep : VectorMesh.IShade
+        {
+            private readonly float _x0;
+            private readonly float _x1;
+            private readonly float _white;
+
+            internal Sweep(float x0, float x1, float white)
+            {
+                _x0 = x0;
+                _x1 = x1;
+                _white = white;
+            }
+
+            public Ink At(Point point, float along) =>
+                Ink.Lerp(Ink.DeepPrism(0.5f * VectorMesh.Clamp01((point.X - _x0) / (_x1 - _x0))), Ink.White(1f), _white);
         }
 
         /// <summary>What the bevel lays over the 寰宇 crest's band: white where a facet takes <paramref name="light"/>, a deep violet where it is turned away.</summary>
         private static Ink Bevel(float light) => light >= 0f ? _white.With(0.6f * light) : Ink.Of(22, 14, 52, -0.58f * light);
-
-        /// <summary>A diamond on the 寰宇 crest, <paramref name="hue"/> of the way round the prism, its heart lighter.</summary>
-        private static void CrestDiamond(VectorMesh m, float x, float y, float size, float hue)
-        {
-            Ink ink = Ink.DeepPrism(hue);
-            m.Diamond(x, y, size, ink, Ink.Lerp(ink, _white, 0.65f));
-        }
 
         /// <summary>A line round the 寰宇 crest's plaque, a pointy-topped hexagon <paramref name="radius"/> to its corners.</summary>
         private static void CrestLine<T>(VectorMesh m, float radius, float width, in T shade) where T : struct, VectorMesh.IShade
@@ -880,24 +871,6 @@ namespace OpenSekai.App.UI
                 Point at = Point.Polar(i * 2.39996f, inner + (outer - inner) * share);
                 m.Dot(at.X, at.Y, i % 3 == 0 ? 0.008f : 0.005f, ink.Fade(i % 2 == 0 ? 1f : 0.6f));
             }
-        }
-
-        /// <summary>
-        /// The ALL PERFECT prism round the middle at full strength, as on the 寰宇 crest: pink, violet, cyan and
-        /// back again as the angle turns, starting <c>phase</c> turns on.
-        /// </summary>
-        private readonly struct Round : VectorMesh.IShade
-        {
-            private readonly float _phase;
-            private readonly float _alpha;
-
-            internal Round(float phase, float alpha)
-            {
-                _phase = phase;
-                _alpha = alpha;
-            }
-
-            public Ink At(Point point, float along) => Ink.DeepPrism((float)Math.Atan2(point.Y, point.X) / TAU + _phase, _alpha);
         }
 
         /// <summary>One ink along a stroke, full at its middle and gone at both its ends.</summary>
