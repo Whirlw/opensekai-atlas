@@ -51,7 +51,8 @@ namespace OpenSekai.Tests.EditMode
                 Assert.That(Contrast(colors.TextMuted, colors.SurfaceSelected), Is.GreaterThan(4.5f), theme.Id + ": captions on a selected row");
                 Assert.That(Contrast(colors.TextOnAccent, colors.Accent), Is.GreaterThan(7f), theme.Id + ": the label of an accent button");
                 Assert.That(Contrast(colors.TextOnAccent, colors.TextPrimary), Is.GreaterThan(12f), theme.Id + ": the label of a white button");
-                Assert.That(Contrast(colors.Card, colors.Ground), Is.GreaterThan(1.02f), theme.Id + ": a card lifts off the ground");
+                Assert.That(Contrast(colors.Card, colors.Ground), Is.GreaterThan(1.1f), theme.Id + ": a card lifts off the ground");
+                Assert.That(Contrast(colors.SurfaceSelected, colors.Surface), Is.GreaterThan(1.2f), theme.Id + ": a selected row stands out of its list");
             }
         }
 

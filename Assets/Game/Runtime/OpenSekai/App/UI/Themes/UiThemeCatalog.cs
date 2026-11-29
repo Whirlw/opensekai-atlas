@@ -31,8 +31,8 @@ namespace OpenSekai.App.UI
     /// The looks of the themes on sale, and the one in use. Eight are recolors: the default shapes in
     /// another palette. Four also swap the stock templates (corners, pills, hairlines) through a skin.
     /// A palette is not written out color by color: the grounds, faces and text of the default look
-    /// are turned to the theme's hue (<see cref="Tinted"/>), so every theme keeps the same steps of
-    /// lightness between its layers, and only the accent and the section colors are picked by hand.
+    /// are turned to the theme's hue (<see cref="Tinted"/>), with the steps of lightness between
+    /// its layers widened by one rule, and only the accent and the section colors are picked by hand.
     /// </summary>
     internal static class UiThemeCatalog
     {
@@ -97,36 +97,36 @@ namespace OpenSekai.App.UI
             switch (id)
             {
                 case UiThemes.SAKURA:
-                    return Recolor(id, Tinted(335f, 0.9f), C(255, 170, 205), C(255, 150, 190), C(226, 150, 255), C(255, 128, 160), C(255, 184, 216));
+                    return Recolor(id, Tinted(335f, 1.4f, 1.1f), C(255, 150, 196), C(255, 170, 150), C(214, 150, 255), C(255, 120, 170), C(255, 184, 216));
                 case UiThemes.MINT:
-                    return Recolor(id, Tinted(168f, 0.95f), C(140, 236, 210), C(110, 214, 200), C(130, 200, 255), C(160, 240, 170), C(150, 240, 216));
+                    return Recolor(id, Tinted(165f, 1.4f), C(110, 236, 200), C(110, 200, 255), C(150, 170, 255), C(190, 240, 130), C(150, 240, 216));
                 case UiThemes.AMBER:
-                    return Recolor(id, Tinted(32f, 0.9f), C(255, 206, 140), C(255, 180, 110), C(255, 150, 120), C(255, 222, 130), C(255, 214, 150));
+                    return Recolor(id, Tinted(32f, 1.5f, 1.05f), C(255, 196, 110), C(255, 150, 96), C(255, 128, 150), C(240, 226, 110), C(255, 214, 150));
                 case UiThemes.ABYSS:
-                    return Recolor(id, Tinted(205f, 1.35f, 0.9f), C(120, 214, 255), C(90, 170, 255), C(110, 130, 255), C(110, 230, 235), C(140, 220, 255));
+                    return Recolor(id, Tinted(208f, 1.9f, 1.1f), C(96, 200, 255), C(90, 140, 255), C(150, 130, 255), C(90, 236, 220), C(140, 220, 255));
                 case UiThemes.DUSK:
-                    return Recolor(id, Tinted(268f, 1.1f), C(200, 170, 255), C(150, 150, 255), C(196, 140, 255), C(255, 150, 230), C(214, 186, 255));
+                    return Recolor(id, Tinted(268f, 1.6f, 1.15f), C(196, 160, 255), C(130, 160, 255), C(240, 140, 255), C(255, 150, 200), C(214, 186, 255));
                 case UiThemes.CRIMSON:
-                    return Recolor(id, Tinted(352f, 1f), C(255, 150, 150), C(255, 140, 120), C(255, 120, 160), C(255, 110, 130), C(255, 164, 164));
+                    return Recolor(id, Tinted(352f, 1.7f, 1.12f), C(255, 128, 128), C(255, 160, 110), C(240, 130, 220), C(255, 100, 150), C(255, 164, 164));
                 case UiThemes.GRAPHITE:
-                    return Recolor(id, Tinted(220f, 0.12f), C(226, 230, 236), C(176, 190, 210), C(196, 196, 214), C(214, 196, 204), C(236, 238, 242));
+                    return Recolor(id, Tinted(220f, 0.12f, 1.05f), C(226, 230, 236), C(150, 190, 236), C(190, 176, 236), C(236, 176, 200), C(236, 238, 242));
                 case UiThemes.MIDNIGHT:
-                    return Recolor(id, Tinted(225f, 0.6f, 0.5f), C(150, 200, 255), C(120, 156, 255), C(172, 146, 255), C(255, 150, 210), C(176, 206, 255));
+                    return Recolor(id, Tinted(228f, 1.2f, 0.6f, 2.2f), C(150, 200, 255), C(120, 156, 255), C(172, 146, 255), C(255, 150, 210), C(176, 206, 255));
                 case UiThemes.FACET:
                     return new UiThemeLook(id,
-                        Finish(Tinted(195f, 0.7f), C(130, 232, 255), C(100, 190, 255), C(150, 170, 255), C(120, 240, 220), C(160, 236, 255)),
+                        Finish(Tinted(195f, 1.3f, 1.05f), C(110, 226, 255), C(100, 170, 255), C(170, 150, 255), C(110, 240, 200), C(160, 236, 255)),
                         new UiSkin { Corner = UiCorner.Cut, RadiusScale = 0.6f, PillRatio = 0.3f });
                 case UiThemes.BLOCK:
                     return new UiThemeLook(id,
-                        Finish(Tinted(240f, 0.15f, 0.75f), C(255, 222, 89), C(120, 170, 255), C(190, 150, 255), C(255, 130, 170), C(255, 230, 120)),
+                        Finish(Tinted(240f, 0.2f, 0.85f, 1.7f), C(255, 222, 89), C(110, 170, 255), C(190, 140, 255), C(255, 120, 160), C(255, 230, 120)),
                         new UiSkin { RadiusMax = 6f, PillMax = 6f, OutlineWidth = 2f });
                 case UiThemes.TICKET:
                     return new UiThemeLook(id,
-                        Finish(Tinted(28f, 0.6f), C(255, 186, 150), C(255, 170, 130), C(240, 150, 190), C(255, 140, 150), C(255, 200, 170)),
+                        Finish(Tinted(22f, 1.2f, 1.05f), C(255, 176, 136), C(255, 206, 120), C(236, 140, 196), C(255, 124, 130), C(255, 200, 170)),
                         new UiSkin { Corner = UiCorner.Scoop, RadiusScale = 0.55f, PillRatio = 0.28f });
                 case UiThemes.LEAF:
                     return new UiThemeLook(id,
-                        Finish(Tinted(140f, 0.8f), C(170, 236, 150), C(120, 220, 170), C(120, 200, 240), C(220, 236, 130), C(186, 240, 170)),
+                        Finish(Tinted(135f, 1.3f), C(160, 236, 130), C(100, 220, 180), C(110, 196, 246), C(226, 236, 110), C(186, 240, 170)),
                         new UiSkin { Corner = UiCorner.Leaf, RadiusScale = 1.25f });
                 default:
                     throw new ArgumentOutOfRangeException(nameof(id), id, "A theme on sale has no look.");
@@ -153,23 +153,28 @@ namespace OpenSekai.App.UI
             return palette;
         }
 
+        /// <summary>How far a theme's faces stand above its ground, against the default look's steps.</summary>
+        private const float SPREAD = 1.3f;
+
         /// <summary>
         /// The default palette with its grounds, faces and text turned to <paramref name="hue"/> (degrees).
         /// <paramref name="saturation"/> scales how much color they carry; <paramref name="value"/> scales the
-        /// lightness of the dark layers only, so text keeps its contrast.
+        /// lightness of the dark layers only, so text keeps its contrast. <paramref name="spread"/> widens the
+        /// steps of lightness from the ground up to each face, so cards and rows stand clear of the ground.
         /// </summary>
-        private static UiPalette Tinted(float hue, float saturation, float value = 1f)
+        private static UiPalette Tinted(float hue, float saturation, float value = 1f, float spread = SPREAD)
         {
             UiPalette source = UiPalette.Default;
             float h = Mathf.Repeat(hue / 360f, 1f);
+            Color.RGBToHSV(source.Ground, out float _, out float _, out float floor);
             UiPalette palette = UiPalette.Default;
             palette.Ground = Turn(source.Ground, h, saturation, value);
-            palette.Surface = Turn(source.Surface, h, saturation, value);
-            palette.SurfaceSelected = Turn(source.SurfaceSelected, h, saturation, value);
-            palette.SurfaceRaised = Turn(source.SurfaceRaised, h, saturation, value);
-            palette.Card = Turn(source.Card, h, saturation, value);
-            palette.CardGlass = Turn(source.CardGlass, h, saturation, value);
-            palette.CoverPlaceholder = Turn(source.CoverPlaceholder, h, saturation, value);
+            palette.Surface = Lift(source.Surface, h, saturation, value, floor, spread);
+            palette.SurfaceSelected = Lift(source.SurfaceSelected, h, saturation, value, floor, spread);
+            palette.SurfaceRaised = Lift(source.SurfaceRaised, h, saturation, value, floor, spread);
+            palette.Card = Lift(source.Card, h, saturation, value, floor, spread);
+            palette.CardGlass = Lift(source.CardGlass, h, saturation, value, floor, spread);
+            palette.CoverPlaceholder = Lift(source.CoverPlaceholder, h, saturation, value, floor, spread);
             palette.Scrim = Turn(source.Scrim, h, saturation, value);
             palette.TextOnAccent = Turn(source.TextOnAccent, h, saturation, value);
             palette.NeutralGlow = Turn(source.NeutralGlow, h, saturation, 1f);
@@ -183,9 +188,21 @@ namespace OpenSekai.App.UI
         private static Color32 Turn(Color32 color, float hue, float saturation, float value)
         {
             Color.RGBToHSV(color, out float _, out float s, out float v);
-            Color turned = Color.HSVToRGB(hue, Mathf.Clamp01(s * saturation), Mathf.Clamp01(v * value));
-            turned.a = color.a / 255f;
-            return turned;
+            return Hsv(hue, s * saturation, v * value, color.a);
+        }
+
+        /// <summary>A face: turned like the ground, with its step of lightness above <paramref name="floor"/> scaled by <paramref name="spread"/>.</summary>
+        private static Color32 Lift(Color32 color, float hue, float saturation, float value, float floor, float spread)
+        {
+            Color.RGBToHSV(color, out float _, out float s, out float v);
+            return Hsv(hue, s * saturation, (floor + (v - floor) * spread) * value, color.a);
+        }
+
+        private static Color32 Hsv(float hue, float saturation, float value, byte alpha)
+        {
+            Color color = Color.HSVToRGB(hue, Mathf.Clamp01(saturation), Mathf.Clamp01(value));
+            color.a = alpha / 255f;
+            return color;
         }
 
         private static Color32 C(byte r, byte g, byte b) => new Color32(r, g, b, 255);

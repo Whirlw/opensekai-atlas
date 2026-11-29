@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// 商店: a little shopfront in the coins' gold: a striped awning with a scalloped hem, a sign
+    /// 商店: a little shopfront in the theme's accent: a striped awning with a scalloped hem, a gold sign
     /// hung above it with the shop page's coin turning on it, lit windows (an avatar in one,
     /// a theme's swatches in the other) and a door left ajar. What it sells circles it on a tilted
     /// orbit: an avatar, a theme and a background; those behind the shop are smaller and dimmer than
@@ -29,12 +29,13 @@ namespace OpenSekai.App.UI
         private const float STRIPE = 24f;
         private const int DOTS = 40;
 
-        private static readonly Color32 _cream = new Color32(255, 240, 214, 255);
-
         private static readonly Vector2[] _sparklePositions =
         {
             new Vector2(-108f, 96f), new Vector2(100f, 104f), new Vector2(128f, 22f), new Vector2(-130f, -6f), new Vector2(20f, 132f)
         };
+
+        /// <summary>The shop's own color: the accent of the theme in use. Only the sign and its coin stay gold.</summary>
+        private readonly Color32 _tint = LibraryTheme.Colors.DefaultAccent;
 
         private readonly RectTransform _body;
         private readonly RectTransform _behind;
@@ -71,7 +72,7 @@ namespace OpenSekai.App.UI
                 Vector2 position = Orbit(angle);
                 // In front of the building the path stays faint, so the shopfront reads.
                 byte alpha = (byte)(!near ? 50 : Mathf.Abs(position.x) < 66f ? 45 : 110);
-                Image dot = LibraryWidgets.Panel("Dot" + i, near ? _ahead : _behind, 2f, HomeTheme.Colors.WithAlpha(HomeTheme.Colors.Gold, alpha));
+                Image dot = LibraryWidgets.Panel("Dot" + i, near ? _ahead : _behind, 2f, HomeTheme.Colors.WithAlpha(_tint, alpha));
                 LibraryWidgets.Place(dot.rectTransform, center, center, position, new Vector2(4f, 4f));
             }
 
@@ -89,7 +90,7 @@ namespace OpenSekai.App.UI
                 float size = i % 2 == 0 ? 28f : 20f;
                 LibraryWidgets.Place(sparkle.rectTransform, center, center, _sparklePositions[i], new Vector2(size, size));
                 _sparkles[i] = sparkle;
-                _stars[i] = LibraryWidgets.Icon(sparkle.transform, LibraryIcon.Star, Color.Lerp(HomeTheme.Colors.Gold, Color.white, 0.55f), size);
+                _stars[i] = LibraryWidgets.Icon(sparkle.transform, LibraryIcon.Star, Color.Lerp(_tint, Color.white, 0.55f), size);
             }
 
             Tick(0d);
@@ -106,11 +107,11 @@ namespace OpenSekai.App.UI
             for (int i = 0; i < _windows.Length; i++)
             {
                 float flicker = 0.5f + 0.5f * Mathf.Sin((float)((time + i * 1.3d) % 2.6d / 2.6d) * Mathf.PI * 2f);
-                _windows[i].color = HomeTheme.Colors.WithAlpha(HomeTheme.Colors.Gold, (byte)Mathf.RoundToInt(Mathf.Lerp(120f, 190f, flicker)));
+                _windows[i].color = HomeTheme.Colors.WithAlpha(_tint, (byte)Mathf.RoundToInt(Mathf.Lerp(120f, 190f, flicker)));
             }
 
             float door = 0.5f + 0.5f * Mathf.Sin((float)(time % 3.4d / 3.4d) * Mathf.PI * 2f);
-            _door.color = HomeTheme.Colors.WithAlpha(HomeTheme.Colors.Gold, (byte)Mathf.RoundToInt(Mathf.Lerp(70f, 120f, door)));
+            _door.color = HomeTheme.Colors.WithAlpha(_tint, (byte)Mathf.RoundToInt(Mathf.Lerp(70f, 120f, door)));
 
             // A hop: down, up past where it stands, and settling.
             float squash = Mathf.Sin(_hop * Mathf.PI * 2f) * (1f - _hop);
@@ -184,11 +185,13 @@ namespace OpenSekai.App.UI
         private void BuildStore(out ShopCoin signCoin, out Image doorLight)
         {
             Color32 gold = HomeTheme.Colors.Gold;
-            Color32 wall = Color.Lerp(HomeTheme.Colors.Card, gold, 0.2f);
-            Color32 inside = Color.Lerp(LibraryTheme.Colors.Ground, gold, 0.12f);
+            Color32 tint = _tint;
+            Color32 pale = Color.Lerp(tint, Color.white, 0.82f);
+            Color32 wall = Color.Lerp(HomeTheme.Colors.Card, tint, 0.2f);
+            Color32 inside = Color.Lerp(LibraryTheme.Colors.Ground, tint, 0.12f);
             Vector2 center = new Vector2(0.5f, 0.5f);
 
-            Image glow = LibraryUi.CreateImage("Glow", _store, HomeTheme.Colors.WithAlpha(gold, 60));
+            Image glow = LibraryUi.CreateImage("Glow", _store, HomeTheme.Colors.WithAlpha(tint, 60));
             glow.sprite = LibraryShapes.Glow();
             glow.raycastTarget = false;
             LibraryWidgets.Place(glow.rectTransform, center, center, new Vector2(0f, 4f), new Vector2(STORE * 2f, STORE * 2f));
@@ -198,9 +201,9 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(footprint, center, center, new Vector2(0f, -32f), new Vector2(124f, 84f));
             LibraryWidgets.Shadow(footprint, 14f, 22f, 8f, 120);
             Image building = Piece("Building", new Vector2(0f, -32f), new Vector2(124f, 84f), 14f, wall);
-            Image wallLine = LibraryWidgets.Shape("Outline", building.transform, LibraryShapes.Ring(14f, 1.5f), HomeTheme.Colors.WithAlpha(gold, 110));
+            Image wallLine = LibraryWidgets.Shape("Outline", building.transform, LibraryShapes.Ring(14f, 1.5f), HomeTheme.Colors.WithAlpha(tint, 110));
             LibraryUi.Stretch(wallLine.rectTransform);
-            Piece("Step", new Vector2(0f, -76f), new Vector2(144f, 7f), 3.5f, Color.Lerp(HomeTheme.Colors.Card, gold, 0.5f));
+            Piece("Step", new Vector2(0f, -76f), new Vector2(144f, 7f), 3.5f, Color.Lerp(HomeTheme.Colors.Card, tint, 0.5f));
 
             // Two lit windows, with something on show in each.
             for (int i = 0; i < _windows.Length; i++)
@@ -208,7 +211,7 @@ namespace OpenSekai.App.UI
                 float x = i == 0 ? -38f : 38f;
                 Image frame = Piece("Window" + i, new Vector2(x, -28f), new Vector2(30f, 28f), 7f, inside);
                 frame.gameObject.AddComponent<Mask>().showMaskGraphic = true;
-                _windows[i] = LibraryWidgets.Shape("Light", frame.transform, HomeShapes.FadeUp(), HomeTheme.Colors.WithAlpha(gold, 150));
+                _windows[i] = LibraryWidgets.Shape("Light", frame.transform, HomeShapes.FadeUp(), HomeTheme.Colors.WithAlpha(tint, 150));
                 _windows[i].type = Image.Type.Simple;
                 _windows[i].rectTransform.localEulerAngles = new Vector3(0f, 0f, 180f);
                 LibraryUi.Stretch(_windows[i].rectTransform);
@@ -226,11 +229,11 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.Place(swatch.rectTransform, center, center, new Vector2((i - 1) * 7f, -7f), new Vector2(5f, 5f));
             }
 
-            // The door, ajar: warm light inside and a knob.
+            // The door, ajar: light inside and a knob.
             Image door = Piece("Door", new Vector2(0f, -50f), new Vector2(32f, 46f), 8f, inside);
-            doorLight = LibraryWidgets.Panel("DoorLight", door.transform, 6f, HomeTheme.Colors.WithAlpha(gold, 90));
+            doorLight = LibraryWidgets.Panel("DoorLight", door.transform, 6f, HomeTheme.Colors.WithAlpha(tint, 90));
             LibraryWidgets.Inset(doorLight.rectTransform, 4f, 0f, 10f, 4f);
-            Image knob = LibraryWidgets.Panel("Knob", door.transform, 2f, gold);
+            Image knob = LibraryWidgets.Panel("Knob", door.transform, 2f, tint);
             LibraryWidgets.Place(knob.rectTransform, center, center, new Vector2(9f, -2f), new Vector2(4f, 4f));
 
             // The awning: stripes under a rounded top edge, a scalloped hem, a shadow on the wall.
@@ -240,7 +243,7 @@ namespace OpenSekai.App.UI
             awning.gameObject.AddComponent<Mask>().showMaskGraphic = false;
             for (int i = 0; i < STRIPES; i++)
             {
-                Color32 color = i % 2 == 0 ? gold : _cream;
+                Color32 color = i % 2 == 0 ? tint : pale;
                 float x = (i - (STRIPES - 1) * 0.5f) * STRIPE;
                 Image stripe = LibraryUi.CreateImage("Stripe" + i, awning.transform, color);
                 stripe.raycastTarget = false;

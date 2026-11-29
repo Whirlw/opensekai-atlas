@@ -145,7 +145,7 @@ namespace OpenSekai.App.UI
                 },
                 available: openDan != null, status: openDan != null ? "开始挑战" : null);
             _shop = new HomeFeatureCard(Slot(2, 1).Rect, "ShopCard", "SHOP", "商店", "头像 · 主题 · 动态背景",
-                HomeTheme.Colors.Gold, root => new HomeShopArt(root),
+                LibraryTheme.Colors.DefaultAccent, root => new HomeShopArt(root),
                 () =>
                 {
                     if (openShop != null) openShop();
