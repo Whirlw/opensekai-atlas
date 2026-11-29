@@ -18,8 +18,8 @@ namespace OpenSekai.App.UI
 {
     /// <summary>
     /// Settings card of the player library, in the page's look. The tabs in its header split the
-    /// options by module (游玩, 判定, 画面, 声音, 开发, 日志); each tab is a page of grouped rows in two
-    /// columns, and 开发 leads to a 追踪选项 sub-page for the trace categories. It edits the existing settings objects (<see cref="LiveSettingData"/> /
+    /// options by module (游玩, 判定, 画面, 声音, 开发). The 开发 page includes local logs and a
+    /// 追踪选项 sub-page for the trace categories. It edits the existing settings objects (<see cref="LiveSettingData"/> /
     /// <see cref="ApplicationLocalSettings"/>) so nothing about the stored format changes, and
     /// never touches editor-only preferences.
     /// </summary>
@@ -32,8 +32,7 @@ namespace OpenSekai.App.UI
             Timing,
             Display,
             Sound,
-            Developer,
-            Logs
+            Developer
         }
 
         private const float CARD_WIDTH = 1360f;
@@ -43,7 +42,7 @@ namespace OpenSekai.App.UI
         private const float COLUMN_GAP = 40f;
         private const float FOOTER_HEIGHT = 44f;
 
-        private static readonly string[] _tabLabels = { "游玩", "判定", "画面", "声音", "开发", "日志" };
+        private static readonly string[] _tabLabels = { "游玩", "判定", "画面", "声音", "开发" };
         // The card reopens on the tab the player last used, whichever page it is opened from.
         private static SettingsTab _lastTab;
 
@@ -77,6 +76,8 @@ namespace OpenSekai.App.UI
         private TextMeshProUGUI _timingDescription;
         private readonly LibrarySettingRows _rows = new LibrarySettingRows();
         private LibrarySettingRows.Section _developerSection;
+        private RectTransform _developerContent;
+        private RectTransform _developerControls;
         private GameObject _traceLink;
         private GameObject _tracePanel;
         private readonly List<GameObject> _pages = new List<GameObject>();
@@ -144,7 +145,7 @@ namespace OpenSekai.App.UI
 
             _scrolls[index].verticalNormalizedPosition = 1f;
             // Sizes on disk change behind the card's back, so the page reads them each time it is shown.
-            if (tab == SettingsTab.Logs) _logs.Refresh();
+            if (tab == SettingsTab.Developer) _logs.Refresh();
             float x = 4f + TAB_WIDTH * index;
             _tabMotion.TryCancel();
             if (animate)
@@ -207,7 +208,6 @@ namespace OpenSekai.App.UI
             BuildDisplayPage(AddPage(SettingsTab.Display), overlay);
             BuildSoundPage(AddPage(SettingsTab.Sound));
             BuildDeveloperPage(AddPage(SettingsTab.Developer), root);
-            _logs = new LocalLogPanel(AddPage(SettingsTab.Logs), _rows, RightColumn);
 
             BuildTracePanel(_modal.Card);
             overlay.SetAsLastSibling();
@@ -419,6 +419,7 @@ namespace OpenSekai.App.UI
 
         private void BuildDeveloperPage(RectTransform content, RectTransform root)
         {
+            _developerContent = content;
             _developerSection = _rows.AddSection(content, "诊断", 2, 0f, RightColumn, 0f);
             _rows.AddSwitch(_developerSection, "测试模式",
                 () => LiveTrace.Enabled,
@@ -430,9 +431,14 @@ namespace OpenSekai.App.UI
                 });
             // Last, so hiding it only shortens the group.
             _traceLink = _rows.AddLink(_developerSection, "追踪选项", DescribeTrace, OpenTrace);
-            RefreshTraceLink();
 
-            LibrarySettingRows.Section debug = _rows.AddSection(content, "调试", 1, RightColumn, 0f, 0f);
+            _developerControls = LibraryUi.CreateRect("DeveloperControls", content);
+            _logs = new LocalLogPanel(content, _developerControls, _rows, RightColumn);
+            float debugTop = _logs.ControlsHeight + LibraryTheme.Layout.SECTION_GAP;
+            float controlsHeight = debugTop + LibrarySettingRows.SectionHeight(1);
+            LibraryWidgets.TopStrip(_developerControls, 0f, RightColumn, 0f, controlsHeight);
+
+            LibrarySettingRows.Section debug = _rows.AddSection(_developerControls, "调试", 1, 0f, 0f, debugTop);
             RectTransform codeRow = debug.AddRow("调试码", out _);
             _debugCode = LibraryWidgets.TextField("DebugCode", codeRow, 52f, "输入调试码");
             _debugCode.characterLimit = 40;
@@ -442,7 +448,7 @@ namespace OpenSekai.App.UI
                 LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
             LibraryWidgets.Place((RectTransform)redeem.transform, right, right, new Vector2(-14f, 0f), new Vector2(96f, 52f));
             _debugToast = new UiToast(root, 48f, LibraryTheme.Colors.DefaultAccent);
-            SetContentRows(content, 2, 1);
+            RefreshTraceLink();
         }
 
         private void AddTimingRow(LibrarySettingRows.Section section, string title, string description,
@@ -554,7 +560,14 @@ namespace OpenSekai.App.UI
         {
             bool enabled = LiveTrace.Enabled;
             _traceLink.SetActive(enabled);
-            _developerSection.SetVisibleRowCount(enabled ? 2 : 1);
+            int rows = enabled ? 2 : 1;
+            _developerSection.SetVisibleRowCount(rows);
+
+            float top = LibrarySettingRows.SectionHeight(rows) + LibraryTheme.Layout.SECTION_GAP;
+            Vector2 position = _developerControls.anchoredPosition;
+            position.y = -top;
+            _developerControls.anchoredPosition = position;
+            _developerContent.sizeDelta = new Vector2(0f, top + _developerControls.sizeDelta.y + 8f);
         }
 
         private void RedeemDebugCode()

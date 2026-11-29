@@ -10,7 +10,7 @@ using UnityEngine.UI;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// The 日志 tab of the settings card. On the left the system log and the play logs each have
+    /// The log sections of the 开发 settings tab. On the left the system log and the play logs each have
     /// their keep limit, the space they take and a two-tap clear, and the system log an export; the
     /// line under them carries the hint and whatever the last change has to say. On the right is
     /// the list of rounds that have play logs, each with when it was played, its song and an
@@ -37,11 +37,11 @@ namespace OpenSekai.App.UI
         private Button _pendingClear;
         private bool _exporting;
 
-        /// <param name="content">The tab's scroll content; its height is set here.</param>
-        /// <param name="rightColumn">Left edge of the right column, also the left column's right inset.</param>
-        internal LocalLogPanel(RectTransform content, LibrarySettingRows rows, float rightColumn)
+        internal float ControlsHeight { get; }
+
+        internal LocalLogPanel(RectTransform content, RectTransform controls, LibrarySettingRows rows, float rightColumn)
         {
-            _refreshSystem = AddGroup(content, rows, "系统日志", "保留行数", 3, 0f, rightColumn, LocalLogs.MaxLines,
+            _refreshSystem = AddGroup(controls, rows, "系统日志", "保留行数", 3, 0f, LocalLogs.MaxLines,
                 () => LocalLogs.LineLimit, LocalLogs.SetLineLimit, () => LocalLogs.SystemBytes, LocalLogs.ClearSystem,
                 out LibrarySettingRows.Section system);
             RectTransform exportRow = system.AddRow("导出系统日志", out _);
@@ -50,14 +50,13 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place((RectTransform)export.transform, _right, _right, new Vector2(-16f, 0f), new Vector2(160f, 50f));
 
             float top = LibrarySettingRows.SectionHeight(3) + LibraryTheme.Layout.SECTION_GAP;
-            _refreshPlay = AddGroup(content, rows, "游玩测试日志", "保留局数", 2, top, rightColumn, LocalLogs.MaxRounds,
+            _refreshPlay = AddGroup(controls, rows, "游玩测试日志", "保留局数", 2, top, LocalLogs.MaxRounds,
                 () => LocalLogs.RoundLimit, LocalLogs.SetRoundLimit, () => LocalLogs.PlayBytes, LocalLogs.ClearPlay, out _);
 
             top += LibrarySettingRows.SectionHeight(2) + STATUS_GAP;
-            _status = LibraryWidgets.Label("Status", content, HINT, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
-            LibraryWidgets.TopStrip(_status.rectTransform, 8f, rightColumn, top, STATUS_HEIGHT);
-            float height = top + STATUS_HEIGHT + 8f;
-            content.sizeDelta = new Vector2(0f, height);
+            _status = LibraryWidgets.Label("Status", controls, HINT, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
+            LibraryWidgets.TopStrip(_status.rectTransform, 8f, 0f, top, STATUS_HEIGHT);
+            ControlsHeight = top + STATUS_HEIGHT;
 
             // The list scrolls on its own, so the limits beside it stay in place.
             float caption = LibraryTheme.Layout.SECTION_CAPTION_HEIGHT;
@@ -66,7 +65,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(captionText.rectTransform, rightColumn + 8f, 0f, 0f, caption - 10f);
             captionText.alignment = TextAlignmentOptions.BottomLeft;
             RectTransform area = LibraryUi.CreateRect("Rounds", content);
-            LibraryWidgets.TopStrip(area, rightColumn, 0f, caption, height - caption);
+            LibraryWidgets.TopStrip(area, rightColumn, 0f, caption, ControlsHeight + 8f - caption);
             _list = LibrarySettingsPanel.ScrollBody(area, out _);
 
             _empty = LibraryWidgets.Label("Empty", area, "还没有游玩日志。开启测试模式后，每次开局记录一份。",
@@ -85,10 +84,10 @@ namespace OpenSekai.App.UI
         }
 
         private Action AddGroup(RectTransform content, LibrarySettingRows rows, string title, string limitTitle, int lines, float top,
-            float right, int maximum, Func<int> getLimit, Action<int> setLimit, Func<long> bytes, Action clear,
+            int maximum, Func<int> getLimit, Action<int> setLimit, Func<long> bytes, Action clear,
             out LibrarySettingRows.Section section)
         {
-            section = rows.AddSection(content, title, lines, 0f, right, top);
+            section = rows.AddSection(content, title, lines, 0f, 0f, top);
             var row = section.AddRow(limitTitle, out _);
             var field = LibraryWidgets.TextField("Limit", row, 50f, $"1–{maximum}");
             field.contentType = TMP_InputField.ContentType.IntegerNumber;

@@ -317,6 +317,7 @@ namespace OpenSekai.Tests.EditMode
             long before = screen.Balance;
             screen.OpenSettings();
             var panel = screen.GetComponentInChildren<LibrarySettingsPanel>();
+            panel.SelectTab(LibrarySettingsPanel.SettingsTab.Developer);
             Find(panel.gameObject, "DebugCode").GetComponent<TMP_InputField>().text = "DEBUG-COINS";
             Find(panel.gameObject, "Redeem").GetComponent<Button>().onClick.Invoke();
             Assert.That(screen.Balance, Is.EqualTo(before + PlayerProfileStore.DEBUG_COIN_GRANT));
@@ -334,7 +335,7 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public void TheLogsTabWorksWithoutTestModeAndClearsTheSelectedCategoryAfterConfirmation()
+        public void DeveloperLogsWorkWithoutTestModeAndClearTheSelectedCategoryAfterConfirmation()
         {
             var panel = LibrarySettingsPanel.Create(_canvas.transform, null);
             bool testMode = LiveTrace.Enabled;
@@ -354,9 +355,10 @@ namespace OpenSekai.Tests.EditMode
             {
                 LiveTrace.Enabled = false;
                 panel.Show();
-                Find(panel.gameObject, "Tab-日志").GetComponent<Button>().onClick.Invoke();
-                var modal = Find(panel.gameObject, "Page-Logs");
+                Find(panel.gameObject, "Tab-开发").GetComponent<Button>().onClick.Invoke();
+                var modal = Find(panel.gameObject, "Page-Developer");
                 Assert.That(modal.activeInHierarchy, Is.True);
+                Assert.That(Find(modal, "Row-追踪选项").activeSelf, Is.False);
 
                 // Each round is listed with its song and when it was played, and exports on its own.
                 var round = Find(modal, "Round-20261128-100001");
@@ -405,8 +407,8 @@ namespace OpenSekai.Tests.EditMode
         public void SettingsTabsShowOneModuleAtATimeAndReopenOnTheLastOne()
         {
             var panel = LibrarySettingsPanel.Create(_canvas.transform, null);
-            string[] tabs = { "游玩", "判定", "画面", "声音", "开发", "日志" };
-            string[] rows = { "Row-音符流速", "Row-音频延迟", "Row-帧率上限", "Row-音乐音量", "Row-测试模式", "Section-系统日志" };
+            string[] tabs = { "游玩", "判定", "画面", "声音", "开发" };
+            string[] rows = { "Row-音符流速", "Row-音频延迟", "Row-帧率上限", "Row-音乐音量", "Row-测试模式" };
             try
             {
                 panel.SelectTab(default);
@@ -423,8 +425,24 @@ namespace OpenSekai.Tests.EditMode
 
                 panel.Hide();
                 panel.Show();
-                Assert.That(panel.CurrentTab, Is.EqualTo(LibrarySettingsPanel.SettingsTab.Logs));
+                Assert.That(panel.CurrentTab, Is.EqualTo(LibrarySettingsPanel.SettingsTab.Developer));
                 Assert.That(Find(panel.gameObject, "Section-游玩测试日志").activeInHierarchy, Is.True);
+                Assert.That(Find(panel.gameObject, "Tabs").GetComponentsInChildren<Button>(true).Select(button => button.name),
+                    Is.EqualTo(tabs.Select(tab => "Tab-" + tab)));
+
+                Canvas.ForceUpdateCanvases();
+                var developer = Find(panel.gameObject, "Page-Developer");
+                Vector3 Position(string name) => developer.transform.InverseTransformPoint(Find(developer, name).transform.position);
+                Vector3 testMode = Position("Row-测试模式");
+                Vector3 systemLog = Position("Section-系统日志");
+                Vector3 playLogs = Position("Section-游玩测试日志");
+                Vector3 debugCode = Position("Row-调试码");
+                Assert.That(testMode.y, Is.GreaterThan(systemLog.y));
+                Assert.That(systemLog.y, Is.GreaterThan(playLogs.y));
+                Assert.That(playLogs.y, Is.GreaterThan(debugCode.y));
+                Assert.That(debugCode.x, Is.EqualTo(testMode.x).Within(0.01f));
+                Assert.That(debugCode.x, Is.LessThan(Position("Rounds").x));
+
                 // The resource pack part is reached from the home page only.
                 Assert.That(panel.GetComponentsInChildren<RectTransform>(true).Select(rect => rect.name),
                     Has.None.Contains("音符皮肤"));
