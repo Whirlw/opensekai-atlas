@@ -167,7 +167,7 @@ namespace OpenSekai.App.UI
         // kept for what moves on it.
         private void BuildBar()
         {
-            RectTransform bar = Raised("Scrub", _menu, LibraryTheme.Radius.Pill(BAR_HEIGHT), LibraryTheme.Colors.Surface, 28f, 8f, 130);
+            RectTransform bar = PracticeWidgets.Raised("Scrub", _menu, LibraryTheme.Radius.Pill(BAR_HEIGHT), LibraryTheme.Colors.Surface, 28f, 8f, 130);
             LibraryWidgets.Outline(bar.Find("Back").GetComponent<Image>(), LibraryTheme.Radius.Pill(BAR_HEIGHT));
             bar.anchorMin = Vector2.zero;
             bar.anchorMax = new Vector2(1f, 0f);
@@ -206,7 +206,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Inset(_markHits, THUMB_INSET, 0f, THUMB_INSET, 0f);
             var travel = LibraryUi.CreateRect("Travel", hit.transform);
             LibraryWidgets.Inset(travel, THUMB_INSET, 0f, THUMB_INSET, 0f);
-            RectTransform handle = Raised("Handle", travel, 13f, LibraryTheme.Colors.DefaultAccent, 10f, 2f, 150);
+            RectTransform handle = PracticeWidgets.Raised("Handle", travel, 13f, LibraryTheme.Colors.DefaultAccent, 10f, 2f, 150);
             handle.sizeDelta = new Vector2(26f, -18f);
             Image grip = LibraryWidgets.Panel("Grip", handle, 3f, LibraryTheme.Colors.TextOnAccent);
             var center = new Vector2(0.5f, 0.5f);
@@ -225,25 +225,12 @@ namespace OpenSekai.App.UI
 
         private RectTransform Column(string id, float side, float columnTop, float height)
         {
-            RectTransform panel = Raised(id, _menu, LibraryTheme.Radius.PANEL, LibraryTheme.Colors.Surface, 28f, 8f, 130);
+            RectTransform panel = PracticeWidgets.Raised(id, _menu, LibraryTheme.Radius.PANEL, LibraryTheme.Colors.Surface, 28f, 8f, 130);
             LibraryWidgets.Outline(panel.Find("Back").GetComponent<Image>(), LibraryTheme.Radius.PANEL);
             var corner = new Vector2(side, 1f);
             LibraryWidgets.Place(panel, corner, corner,
                 new Vector2(side > 0f ? -EDGE : EDGE, -columnTop), new Vector2(COLUMN_WIDTH, height));
             return panel;
-        }
-
-        // A filled shape over its own drop shadow. The shadow is a child and children draw
-        // over their parent, so the two are siblings under the rect the caller places.
-        private static RectTransform Raised(string id, Transform parent, float radius, Color32 color,
-            float blur, float drop, byte opacity)
-        {
-            RectTransform root = LibraryUi.CreateRect(id, parent);
-            LibraryWidgets.Shadow(root, radius, blur, drop, opacity);
-            Image back = LibraryWidgets.Panel("Back", root, radius, color);
-            back.raycastTarget = true;
-            LibraryUi.Stretch(back.rectTransform);
-            return root;
         }
 
         // Stacks a control down a column and advances the cursor past it.

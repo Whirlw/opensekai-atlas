@@ -144,8 +144,8 @@ namespace OpenSekai.EditorTools.Screenshots
             templates = new PracticeTemplateStore(Path.Combine(folder, "templates.json"));
             var store = new PracticeClipStore(Path.Combine(folder, "clips.json"));
             clips = store;
-            PracticeTemplate warmUp = PracticeForm.ReadSequence("慢速热身", "0.5x, 2s, 0.7x, 2s, 1x");
-            PracticeTemplate thrice = PracticeForm.ReadSequence("原速三遍", "1x, 1s, 1x, 1s, 1x");
+            PracticeTemplate warmUp = PracticeForm.ReadSequence("慢速热身", "0.5x, 0.7x, 1x");
+            PracticeTemplate thrice = PracticeForm.ReadSequence("原速三遍", "1x, 1x, 1x");
             PracticeTemplate sprint = PracticeForm.ReadSequence("渐进冲刺", "0.8x, 0.9x, 1x, 1.1x");
             templates.Save(warmUp);
             templates.Save(thrice);

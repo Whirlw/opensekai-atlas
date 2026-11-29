@@ -50,11 +50,13 @@ namespace OpenSekai.App.UI
         internal static string Length(double from, double? to) =>
             to.HasValue ? (to.Value - from).ToString("0.#", CultureInfo.InvariantCulture) + " 秒" : null;
 
-        /// <summary>A template's steps for a line of text: "0.5x → 休息 2s → 1x".</summary>
+        /// <summary>
+        /// A template's passes for a line of text: "0.5x → 0.7x → 1x". A rest saved by an older
+        /// version is left out: a clip counts in before every pass instead.
+        /// </summary>
         internal static string Describe(PracticeTemplate template) =>
-            string.Join(" → ", template.Steps.Select(step => step.Kind == PracticeStepKind.Play
-                ? step.Speed.ToString("0.###", CultureInfo.InvariantCulture) + "x"
-                : "休息 " + step.RestSeconds.ToString("0.###", CultureInfo.InvariantCulture) + "s"));
+            string.Join(" → ", template.Steps.Where(step => step.Kind == PracticeStepKind.Play)
+                .Select(step => step.Speed.ToString("0.###", CultureInfo.InvariantCulture) + "x"));
 
         internal static (double start, double? end) ReadRange(string from, string to)
         {
@@ -77,7 +79,7 @@ namespace OpenSekai.App.UI
             foreach (string field in sequence.Split(',', '，'))
             {
                 string token = field.Trim();
-                if (token.Length < 2) throw new FormatException("请用逗号分隔步骤，例如 0.5x, 2s, 0.7x。");
+                if (token.Length < 2) throw new FormatException("请用逗号分隔每一遍的倍速，例如 0.5x, 0.7x, 1x。");
                 string value = token.Substring(0, token.Length - 1);
                 switch (char.ToLowerInvariant(token[token.Length - 1]))
                 {
@@ -86,22 +88,21 @@ namespace OpenSekai.App.UI
                         steps.Add(PracticeStep.Play(Speed(value)));
                         break;
                     case 's':
-                        double rest = Seconds(value);
-                        if (rest <= 0d) throw new FormatException("休息时长必须大于零。");
-                        steps.Add(PracticeStep.Rest(rest));
-                        break;
+                        throw new FormatException("剪辑不再有休息段：每一遍开始前会自动倒计时，去掉以 s 结尾的步骤即可。");
                     default:
-                        throw new FormatException("播放倍速以 x 结尾，休息秒数以 s 结尾。");
+                        throw new FormatException("每一遍写成倍速并以 x 结尾，例如 0.7x。");
                 }
             }
-            if (!steps.Any(step => step.Kind == PracticeStepKind.Play))
-                throw new FormatException("序列需要至少一个播放步骤。");
             return new PracticeTemplate(name, steps);
         }
 
+        /// <summary>The passes as the editor writes them; a rest saved by an older version is left out.</summary>
         internal static string FormatSequence(PracticeTemplate template) =>
-            string.Join(", ", template.Steps.Select(step => step.Kind == PracticeStepKind.Play
-                ? step.Speed.ToString("R", CultureInfo.InvariantCulture) + "x"
-                : step.RestSeconds.ToString("R", CultureInfo.InvariantCulture) + "s"));
+            string.Join(", ", template.Steps.Where(step => step.Kind == PracticeStepKind.Play)
+                .Select(step => step.Speed.ToString("R", CultureInfo.InvariantCulture) + "x"));
+
+        /// <summary>The template with only its passes, for a clip saved while rests still existed.</summary>
+        internal static PracticeTemplate WithoutRests(PracticeTemplate template) =>
+            new PracticeTemplate(template.Name, template.Steps.Where(step => step.Kind == PracticeStepKind.Play));
     }
 }

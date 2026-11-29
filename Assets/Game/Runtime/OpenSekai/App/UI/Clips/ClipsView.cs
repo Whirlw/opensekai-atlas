@@ -79,6 +79,7 @@ namespace OpenSekai.App.UI
         private readonly Button _delete;
         private readonly Button _save;
         private readonly Button _start;
+        private readonly Button _pick;
         private readonly List<Switch> _switches = new List<Switch>();
         private MotionHandle _enter;
 
@@ -90,7 +91,7 @@ namespace OpenSekai.App.UI
 
             RectTransform bar = ServerWidgets.TopBar(_root, "剪辑", screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle,
                 out float rightInset);
-            subtitle.text = "把一首歌的一段存下来，按练习序列放慢、休息、再提速。练习不计成绩";
+            subtitle.text = "把一首歌的一段存下来，按练习序列一遍遍放慢再提速，每一遍开始前都有倒计时。练习不计成绩";
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
             const float CREATE_WIDTH = 212f;
             Button create = ServerWidgets.LabelledButton(bar, "NewClip", "新建剪辑", LibraryIcon.Add, screen.NewClip, CREATE_WIDTH, height,
@@ -180,7 +181,7 @@ namespace OpenSekai.App.UI
             _lengthUnit = LibraryWidgets.Label("Unit", range, "秒", 18f, LibraryTheme.Colors.TextMuted);
             _lengthUnit.alignment = TextAlignmentOptions.Left;
             Strip(_lengthUnit.rectTransform, 0.84f, 1f, CAPTION, FIELD_HEIGHT);
-            TextMeshProUGUI rangeHint = LibraryWidgets.Label("Hint", range, "写 62.5 或 1:02.5 都行；留空即从谱面开头开始、一直播到谱尾", 17f,
+            TextMeshProUGUI rangeHint = LibraryWidgets.Label("Hint", range, "写 62.5 或 1:02.5，留空即从头到谱尾；也可以点下方「选取片段」在谱面上拖两个锚点", 17f,
                 LibraryTheme.Colors.TextMuted);
             Strip(rangeHint.rectTransform, 0f, 1f, CAPTION + FIELD_HEIGHT + 8f, 26f);
             _from.onValueChanged.AddListener(_ => OnRangeEdited());
@@ -196,10 +197,10 @@ namespace OpenSekai.App.UI
             // The sequence, with its steps drawn out under it.
             RectTransform sequence = Section(editor, "SequenceSection", 0f, 1f, top, CAPTION + FIELD_HEIGHT + 12f + STEP_HEIGHT);
             Caption(sequence, "练习序列", 0f, 0.4f);
-            TextMeshProUGUI sequenceHint = LibraryWidgets.Label("Hint", sequence, "倍速以 x 结尾，休息秒数以 s 结尾，用逗号隔开", 17f,
+            TextMeshProUGUI sequenceHint = LibraryWidgets.Label("Hint", sequence, "每一遍的倍速以 x 结尾，用逗号隔开", 17f,
                 LibraryTheme.Colors.TextMuted, FontStyles.Normal, TextAlignmentOptions.Right);
             Strip(sequenceHint.rectTransform, 0.4f, 1f, 0f, CAPTION - 8f);
-            _sequence = Field(sequence, "Sequence", "例如 0.5x, 2s, 0.7x, 2s, 1x", 0f, 1f);
+            _sequence = Field(sequence, "Sequence", "例如 0.5x, 0.7x, 1x", 0f, 1f);
             _sequence.onValueChanged.AddListener(ShowSteps);
             _steps = LibraryUi.CreateRect("Steps", sequence);
             Strip(_steps, 0f, 1f, CAPTION + FIELD_HEIGHT + 12f, STEP_HEIGHT);
@@ -218,7 +219,7 @@ namespace OpenSekai.App.UI
 
             // The saved templates, and saving the sequence as one.
             RectTransform templates = Section(editor, "Templates", 0f, 1f, top, CAPTION + CHIP_HEIGHT);
-            Caption(templates, "模板 · 点一下套用", 0f, 0.5f);
+            Caption(templates, "模板 · 点一下套用，点 × 删除", 0f, 0.5f);
             const float NAME_WIDTH = 280f;
             const float SAVE_WIDTH = 160f;
             RectTransform chips = LibraryUi.CreateRect("Chips", templates);
@@ -251,6 +252,12 @@ namespace OpenSekai.App.UI
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None, 24f);
             LibraryWidgets.Place((RectTransform)_start.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-PAD, 18f),
                 new Vector2(300f, buttonHeight));
+            const float PICK_WIDTH = 220f;
+            _pick = ServerWidgets.LabelledButton(editor, "PickRange", "选取片段", LibraryIcon.Clock, screen.PickRange, PICK_WIDTH, 64f,
+                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None, 19f);
+            LibraryWidgets.Outline((Image)_pick.targetGraphic, 32f);
+            LibraryWidgets.Place((RectTransform)_pick.transform, new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-(PAD + 300f + 14f), 18f + (buttonHeight - 64f) * 0.5f), new Vector2(PICK_WIDTH, 64f));
             _save = FooterButton(editor, "SaveClip", "保存剪辑", LibraryIcon.Check, screen.SaveClip, 0);
             _delete = FooterButton(editor, "Delete", "删除", LibraryIcon.Trash, screen.RequestDelete, 1);
             ServerWidgets.SetLabelledButton(_delete, "删除", LibraryIcon.Trash, LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
@@ -321,6 +328,7 @@ namespace OpenSekai.App.UI
         internal void SetStarting(bool starting)
         {
             PackWidgets.SetEnabled(_start, !starting);
+            PackWidgets.SetEnabled(_pick, !starting);
             ServerWidgets.SetLabelledButton(_start, starting ? "正在准备…" : "开始练习", LibraryIcon.Play, LibraryTheme.Colors.TextPrimary,
                 LibraryTheme.Colors.TextOnAccent);
         }
@@ -535,7 +543,6 @@ namespace OpenSekai.App.UI
 
             int plays = 0;
             double playing = 0d;
-            double resting = 0d;
             double? length = null;
             try
             {
@@ -548,19 +555,12 @@ namespace OpenSekai.App.UI
 
             foreach (PracticeStep step in _shownSequence.Steps)
             {
-                if (step.Kind == PracticeStepKind.Rest)
-                {
-                    resting += step.RestSeconds;
-                    continue;
-                }
-
                 plays++;
                 if (length.HasValue) playing += length.Value / step.Speed;
             }
 
-            string round = length.HasValue
-                ? "一轮约 <color=#F2F4F7>" + Seconds(playing + resting) + "</color> 秒"
-                : resting > 0d ? "另休息 " + Seconds(resting) + " 秒" : string.Empty;
+            // The count-in before every pass is left out: it is the same whatever the clip.
+            string round = length.HasValue ? "一轮约 <color=#F2F4F7>" + Seconds(playing) + "</color> 秒" : string.Empty;
             _summary.text = "播放 <color=#F2F4F7>" + plays + "</color> 遍" + (round.Length > 0 ? "  ·  " + round : string.Empty);
         }
 
@@ -587,14 +587,11 @@ namespace OpenSekai.App.UI
             for (int i = 0; i < count; i++)
             {
                 PracticeStep step = template.Steps[i];
-                bool play = step.Kind == PracticeStepKind.Play;
                 while (_stepChips.Count <= i) _stepChips.Add(StepChip(_steps, _stepChips.Count));
                 RectTransform chip = _stepChips[i];
                 chip.gameObject.SetActive(true);
-                string label = play
-                    ? step.Speed.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "x"
-                    : "休息 " + step.RestSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "s";
-                float width = BindStepChip(chip, i + 1, label, play);
+                string label = step.Speed.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "x";
+                float width = BindStepChip(chip, i + 1, label);
                 chip.anchoredPosition = new Vector2(x, 0f);
                 x += width + 30f;
                 chip.Find("Link").gameObject.SetActive(i < count - 1);
@@ -630,19 +627,17 @@ namespace OpenSekai.App.UI
             return rect;
         }
 
-        /// <summary>A play step is a lit chip in the page's color, a rest a quiet one; returns the chip's width.</summary>
-        private static float BindStepChip(RectTransform chip, int number, string text, bool play)
+        /// <summary>One pass as a lit chip in the page's color; returns the chip's width.</summary>
+        private static float BindStepChip(RectTransform chip, int number, string text)
         {
             Color light = Color.Lerp(Tint, Color.white, 0.55f);
-            chip.GetComponent<Image>().color = play ? HomeTheme.Colors.WithAlpha(Tint, 56) : LibraryTheme.Colors.Control;
-            chip.Find("Number").GetComponent<Image>().color = play ? light : (Color)LibraryTheme.Colors.TextMuted;
+            chip.GetComponent<Image>().color = HomeTheme.Colors.WithAlpha(Tint, 56);
+            chip.Find("Number").GetComponent<Image>().color = light;
             chip.Find("Number/Digit").GetComponent<TextMeshProUGUI>().text = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            Image glyph = chip.Find("Glyph").GetComponent<Image>();
-            glyph.sprite = LibraryShapes.Icon(play ? LibraryIcon.Play : LibraryIcon.Clock);
-            glyph.color = play ? light : (Color)LibraryTheme.Colors.TextMuted;
+            chip.Find("Glyph").GetComponent<Image>().color = light;
             TextMeshProUGUI label = chip.Find("Label").GetComponent<TextMeshProUGUI>();
             label.text = text;
-            label.color = play ? LibraryTheme.Colors.TextPrimary : LibraryTheme.Colors.TextSecondary;
+            label.color = LibraryTheme.Colors.TextPrimary;
             float width = 68f + Mathf.Ceil(label.GetPreferredValues(text).x) + 18f;
             chip.sizeDelta = new Vector2(width, STEP_HEIGHT);
             return width;

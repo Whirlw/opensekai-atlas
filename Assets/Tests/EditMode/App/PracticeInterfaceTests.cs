@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using NUnit.Framework;
 using OpenSekai.App.UI;
 using OpenSekai.Shared.Playback;
@@ -56,8 +57,12 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(PracticeForm.Range(0d, null), Is.EqualTo("0:00 – 谱尾"));
             Assert.That(PracticeForm.Length(62.4d, 75.8d), Is.EqualTo("13.4 秒"));
             Assert.That(PracticeForm.Length(0d, null), Is.Null);
-            var template = PracticeForm.ReadSequence("热身", "0.5x, 2s, 1x");
-            Assert.That(PracticeForm.Describe(template), Is.EqualTo("0.5x → 休息 2s → 1x"));
+            var template = PracticeForm.ReadSequence("热身", "0.5x, 0.7x, 1x");
+            Assert.That(PracticeForm.Describe(template), Is.EqualTo("0.5x → 0.7x → 1x"));
+            var old = new PracticeTemplate("旧", new[] { PracticeStep.Play(0.5f), PracticeStep.Rest(2), PracticeStep.Play(1f) });
+            Assert.That(PracticeForm.Describe(old), Is.EqualTo("0.5x → 1x"), "a rest saved by an older version is left out");
+            Assert.That(PracticeForm.FormatSequence(old), Is.EqualTo("0.5x, 1x"));
+            Assert.That(PracticeForm.WithoutRests(old).Steps.Count, Is.EqualTo(2));
         }
 
         [TestCase("4.2", "4.2")]
@@ -68,19 +73,17 @@ namespace OpenSekai.Tests.EditMode
             Assert.Throws<FormatException>(() => PracticeForm.ReadRange(from, to));
 
         [Test]
-        public void SequenceEditorRoundTripsRatesAndTimedRestsIndependentOfDeviceLocale()
+        public void SequenceEditorRoundTripsRatesIndependentOfDeviceLocale()
         {
             var previous = CultureInfo.CurrentCulture;
             try
             {
                 CultureInfo.CurrentCulture = new CultureInfo("fr-FR");
-                var template = PracticeForm.ReadSequence("渐快", "0.5×， 2S, 0.7123456X, 0.250000000001s");
-                Assert.That(template.Steps.Count, Is.EqualTo(4));
+                var template = PracticeForm.ReadSequence("渐快", "0.5×， 0.7123456X, 1x");
+                Assert.That(template.Steps.Count, Is.EqualTo(3));
                 Assert.That(template.Steps[0].Speed, Is.EqualTo(0.5f));
-                Assert.That(template.Steps[1].RestSeconds, Is.EqualTo(2d));
                 var restored = PracticeForm.ReadSequence(template.Name, PracticeForm.FormatSequence(template));
-                Assert.That(restored.Steps[2].Speed, Is.EqualTo(template.Steps[2].Speed));
-                Assert.That(restored.Steps[3].RestSeconds, Is.EqualTo(template.Steps[3].RestSeconds));
+                Assert.That(restored.Steps[1].Speed, Is.EqualTo(template.Steps[1].Speed));
             }
             finally { CultureInfo.CurrentCulture = previous; }
         }
@@ -90,7 +93,7 @@ namespace OpenSekai.Tests.EditMode
         [TestCase("NaNx")]
         [TestCase("Infinityx")]
         [TestCase("2s")]
-        [TestCase("1x, -2s")]
+        [TestCase("1x, 2s")]
         [TestCase("1x, 0s")]
         [TestCase("1z")]
         public void InvalidSequenceIsRejectedAsAWhole(string sequence) =>
@@ -400,6 +403,97 @@ namespace OpenSekai.Tests.EditMode
                 status.Find("Slower").GetComponent<Button>().onClick.Invoke();
                 status.Find("Slower").GetComponent<Button>().onClick.Invoke();
                 Assert.That(controls.Rate, Is.EqualTo(0.95d).Within(1e-6));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void TheRangePickerMovesOnlyTheSelectedAnchorAndShowsItsFrame()
+        {
+            var root = new GameObject("Live");
+            try
+            {
+                var controls = new Controls { Paused = false };
+                (double from, double? to)? saved = null;
+                ClipRangePicker.Create(root.transform, controls, 10d, 20d, (from, to) => saved = (from, to));
+                var picker = root.GetComponentInChildren<ClipRangePicker>();
+                Assert.That(controls.Paused, Is.True, "the chart is held from the start");
+                Transform menu = picker.transform.Find("Picker");
+                Assert.That(menu.Find("Actions").GetComponentsInChildren<Button>().Select(button => button.name),
+                    Is.EqualTo(new[] { "Save", "Quit" }));
+                picker.Refresh(0f);
+                Assert.That(controls.PositionSeconds, Is.EqualTo(10d), "the start anchor is the one shown first");
+
+                menu.Find("Scrub/Forward100").GetComponent<Button>().onClick.Invoke();
+                menu.Find("Scrub/Forward10").GetComponent<Button>().onClick.Invoke();
+                Assert.That((picker.From, picker.To), Is.EqualTo((10.11d, 20d)).Within(1e-9));
+                int seeks = controls.Seeks;
+                picker.Refresh(0f);
+                picker.Refresh(0f);
+                Assert.That((controls.PositionSeconds, controls.Seeks - seeks), Is.EqualTo((10.11d, 1)).Within(1e-9));
+
+                var bar = menu.Find("Scrub/Progress").GetComponent<ClipRangeBar>();
+                Assert.That((bar.Nearest(0.05f), bar.Nearest(0.5f)), Is.EqualTo((false, true)), "a press takes the nearer anchor");
+                bar.Dragged(true, 30f / 99f);
+                Assert.That(picker.EndSelected, Is.True);
+                Assert.That(picker.To, Is.EqualTo(30d).Within(1e-5));
+                menu.Find("Scrub/Back100").GetComponent<Button>().onClick.Invoke();
+                Assert.That(picker.From, Is.EqualTo(10.11d).Within(1e-9), "the steps move the end now");
+                Assert.That(picker.To, Is.EqualTo(29.9d).Within(1e-5));
+                picker.Refresh(0f);
+                Assert.That(controls.PositionSeconds, Is.EqualTo(29.9d).Within(1e-5));
+
+                bar.Dragged(true, 0f);
+                Assert.That(picker.To, Is.EqualTo(10.11d + ClipRangePicker.MINIMUM_SECONDS).Within(1e-9), "the end cannot cross the start");
+                bar.Dragged(true, 1f);
+                menu.Find("Actions/Save").GetComponent<Button>().onClick.Invoke();
+                menu.Find("Actions/Save").GetComponent<Button>().onClick.Invoke();
+                Assert.That(saved.Value.from, Is.EqualTo(10.11d).Within(1e-9));
+                Assert.That(saved.Value.to, Is.Null, "an end on the chart's end means to the end");
+                Assert.That(controls.Quits, Is.EqualTo(1));
+                picker.Refresh(0.1f);
+                Assert.That(menu.GetComponent<CanvasGroup>().alpha, Is.EqualTo(0.6f).Within(1e-5f));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void LeavingTheRangePickerKeepsNothing()
+        {
+            var root = new GameObject("Live");
+            try
+            {
+                var controls = new Controls();
+                bool saved = false;
+                ClipRangePicker.Create(root.transform, controls, 0d, null, (_, __) => saved = true);
+                var picker = root.GetComponentInChildren<ClipRangePicker>();
+                Assert.That((picker.From, picker.To), Is.EqualTo((0d, 99d)), "a new clip starts as the whole chart, never before zero");
+                picker.transform.Find("Picker/Actions/Quit").GetComponent<Button>().onClick.Invoke();
+                Assert.That((saved, controls.Quits), Is.EqualTo((false, 1)));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void TheClipOverlayDimsOnlyWhileAPassIsSwitching()
+        {
+            var root = new GameObject("Live");
+            try
+            {
+                var controls = new Controls { Paused = false };
+                ClipPassOverlay.Create(root.transform, controls);
+                var overlay = root.GetComponentInChildren<ClipPassOverlay>();
+                var group = overlay.GetComponent<CanvasGroup>();
+                overlay.Step(1f);
+                Assert.That((group.alpha, group.blocksRaycasts), Is.EqualTo((0f, false)));
+                controls.SetRate(0.7d);
+                controls.Switching = true;
+                overlay.Step(1f);
+                Assert.That(group.alpha, Is.EqualTo(1f));
+                Assert.That(overlay.transform.Find("Rate").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("0.7x"));
+                controls.Switching = false;
+                overlay.Step(1f);
+                Assert.That(group.alpha, Is.EqualTo(0f));
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }

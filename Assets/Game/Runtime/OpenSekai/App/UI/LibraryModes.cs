@@ -104,6 +104,19 @@ namespace OpenSekai.App.UI
         // The decoded chart supplies its actual lower bound at boot, including any pre-BGM notes.
         internal static PracticePlan FullSong() => Plan(double.MinValue, null, PracticeForm.ReadSequence("全曲练习", "1x"), true);
 
+        /// <summary>A saved clip played as written: the ordinary pause menu, a count-in before every pass, then over again.</summary>
+        internal static PracticePlan Clip(double from, double? to, PracticeTemplate sequence) =>
+            new PracticePlan(from, to, PracticeForm.WithoutRests(sequence), ClipPassOverlay.Create, SpeedFollows, JudgmentFollows, false,
+                PracticePlanKind.Clip);
+
+        /// <summary>
+        /// The whole chart held still, for choosing a clip's range on it. <paramref name="save"/>
+        /// receives the range the player keeps; its end is null when it runs to the chart's end.
+        /// </summary>
+        internal static PracticePlan Pick(double from, double? to, System.Action<double, double?> save) =>
+            new PracticePlan(double.MinValue, null, PracticeForm.ReadSequence("选取片段", "1x"),
+                (parent, controls) => ClipRangePicker.Create(parent, controls, from, to, save), true, true, false, PracticePlanKind.Pick);
+
         internal static PracticePlan Plan(double from, double? to, PracticeTemplate sequence, bool recordResult = false) =>
             new PracticePlan(from, to, sequence, recordResult ? PracticeLiveControls.CreateForSong : PracticeLiveControls.Create, SpeedFollows, JudgmentFollows, recordResult);
     }

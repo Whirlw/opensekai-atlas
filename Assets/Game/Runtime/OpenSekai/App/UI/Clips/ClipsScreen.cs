@@ -24,6 +24,9 @@ namespace OpenSekai.App.UI
         internal string To = string.Empty;
         internal string Sequence = "1x";
         internal string TemplateName = string.Empty;
+
+        /// <summary>Set when the range was kept on the chart: the page saves the clip as it opens again.</summary>
+        internal bool SaveOnReturn;
     }
 
     /// <summary>
@@ -449,9 +452,12 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- practice
 
-        internal void StartPractice() => StartAsync().Forget();
+        internal void StartPractice() => StartAsync(false).Forget();
 
-        private async UniTaskVoid StartAsync()
+        /// <summary>Opens the chart held still, to choose the range with two anchors on its progress bar.</summary>
+        internal void PickRange() => StartAsync(true).Forget();
+
+        private async UniTaskVoid StartAsync(bool pick)
         {
             if (_starting != null) return;
             if (Song == null)
@@ -460,7 +466,16 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            if (!TryRead(out double from, out double? to, out PracticeTemplate template)) return;
+            double from = 0d;
+            double? to = null;
+            PracticeTemplate template = null;
+            if (pick)
+            {
+                // The picker starts from what is typed when it reads, and from the whole chart when it does not.
+                try { (from, to) = PracticeForm.ReadRange(View.From, View.To); }
+                catch (FormatException) { from = 0d; to = null; }
+            }
+            else if (!TryRead(out from, out to, out template)) return;
             var cancel = new CancellationTokenSource();
             _starting = cancel;
             View.SetStarting(true);
@@ -471,7 +486,14 @@ namespace OpenSekai.App.UI
             ClipsReturnHandoff.Await(draft);
             try
             {
-                PracticePlan plan = LibraryModes.Plan(from, to, template);
+                PracticePlan plan = pick
+                    ? LibraryModes.Pick(from, to, (start, end) =>
+                    {
+                        draft.From = PracticeForm.Time(start);
+                        draft.To = end.HasValue ? PracticeForm.Time(end.Value) : string.Empty;
+                        draft.SaveOnReturn = true;
+                    })
+                    : LibraryModes.Clip(from, to, template);
                 var request = new PlayRequest(Song.Entry.RootDirectory, false, Sekai.SceneManager.Scene.Library) { Practice = plan };
                 PlayStartResult result = await _playback.StartAsync(request, cancel.Token, ShowToast);
                 if (!result.Started)
@@ -508,6 +530,7 @@ namespace OpenSekai.App.UI
             Song = Find(draft.ChartKey);
             View.Bind();
             View.ShowDraft(draft);
+            if (draft.SaveOnReturn) SaveClip();
         }
 
         // ---------------------------------------------------------------- helpers
