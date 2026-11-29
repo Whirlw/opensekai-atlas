@@ -312,8 +312,8 @@ namespace OpenSekai.Tests.EditMode
                 Transform menu = root.GetComponentInChildren<PracticeLiveControls>().transform.Find("PauseMenu");
                 var slider = root.GetComponentInChildren<Slider>(true);
                 Transform marks = menu.Find("Scrub/Progress/Marks");
-                void Press(string id) => menu.Find("Marks/" + id).GetComponent<Button>().onClick.Invoke();
-                string Toggle() => menu.Find("Marks/Toggle").GetComponentInChildren<TextMeshProUGUI>().text;
+                void Press(string id) => menu.Find("Status/" + id).GetComponent<Button>().onClick.Invoke();
+                string Toggle() => menu.Find("Status/Toggle").GetComponentInChildren<TextMeshProUGUI>().text;
 
                 slider.value = 0.25f;
                 Press("Toggle");
@@ -333,9 +333,16 @@ namespace OpenSekai.Tests.EditMode
                 Assert.That(controls.PositionSeconds, Is.EqualTo(24.75d), "there is no marker before the first");
                 Press("Next");
                 Assert.That(controls.PositionSeconds, Is.EqualTo(49.5d));
+                var view = root.GetComponentInChildren<PracticeLiveControls>();
+                Assert.That(menu.Find("Scrub/Progress/MarkHits").childCount, Is.EqualTo(2));
                 slider.value = 0.9f;
-                marks.GetChild(0).GetComponent<Button>().onClick.Invoke();
-                Assert.That((controls.PositionSeconds, slider.value), Is.EqualTo((24.75d, 0.25f)), "a tap puts the anchor on the marker");
+                Assert.That(view.TapMark(0.7f, 0.1f), Is.False, "a tap out of every marker's reach is not theirs");
+                Assert.That(view.TapMark(0.33f, 0.1f), Is.True);
+                Assert.That((controls.PositionSeconds, slider.value), Is.EqualTo((24.75d, 0.25f)), "anywhere in its reach puts the anchor on the marker");
+                Assert.That(view.TapMark(0.38f, 0.2f), Is.True);
+                Assert.That(controls.PositionSeconds, Is.EqualTo(49.5d), "where two reaches overlap the nearer marker wins");
+                Assert.That(view.TapMark(0.37f, 0.2f), Is.True);
+                Assert.That(controls.PositionSeconds, Is.EqualTo(24.75d));
                 Press("Toggle");
                 Assert.That(store.Load("chart-a"), Is.EqualTo(new[] { 49.5d }));
 
@@ -344,7 +351,7 @@ namespace OpenSekai.Tests.EditMode
                 PracticeLiveControls.Create(root.transform, new Controls(), false, store, "chart-a");
                 menu = root.GetComponentInChildren<PracticeLiveControls>().transform.Find("PauseMenu");
                 Assert.That(menu.Find("Scrub/Progress/Marks").childCount, Is.EqualTo(1), "the next take loads them");
-                menu.Find("Marks/Reset").GetComponent<Button>().onClick.Invoke();
+                menu.Find("Status/Reset").GetComponent<Button>().onClick.Invoke();
                 Assert.That(menu.Find("Scrub/Progress/Marks").childCount, Is.EqualTo(0));
                 Assert.That(store.Load("chart-a"), Is.Empty);
             }
@@ -353,6 +360,29 @@ namespace OpenSekai.Tests.EditMode
                 UnityEngine.Object.DestroyImmediate(root);
                 System.IO.Directory.Delete(folder, true);
             }
+        }
+
+        [Test]
+        public void QuittingFadesTheControlsOutAndQuitsOnce()
+        {
+            var root = new GameObject("Live");
+            try
+            {
+                var controls = new Controls();
+                PracticeLiveControls.Create(root.transform, controls);
+                var view = root.GetComponentInChildren<PracticeLiveControls>();
+                Transform menu = view.transform.Find("PauseMenu");
+                var group = menu.GetComponent<CanvasGroup>();
+                Button quit = menu.Find("Actions/Quit").GetComponent<Button>();
+                quit.onClick.Invoke();
+                quit.onClick.Invoke();
+                Assert.That((controls.Quits, group.blocksRaycasts, menu.gameObject.activeSelf), Is.EqualTo((1, false, true)));
+                view.Fade(0.1f);
+                Assert.That(group.alpha, Is.EqualTo(0.6f).Within(1e-5f));
+                view.Fade(0.2f);
+                Assert.That((group.alpha, menu.gameObject.activeSelf), Is.EqualTo((0f, false)));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
         }
 
         [Test]
@@ -392,7 +422,8 @@ namespace OpenSekai.Tests.EditMode
             }
             public void TogglePause() => Paused = !Paused;
             public void Restart() { }
-            public void Quit() { }
+            public int Quits { get; private set; }
+            public void Quit() => Quits++;
         }
     }
 }

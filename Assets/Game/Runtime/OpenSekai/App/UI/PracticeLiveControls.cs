@@ -13,7 +13,6 @@ namespace OpenSekai.App.UI
         private const float EDGE = 24f;
         private const float COLUMN_TOP = 176f;
         private const float COLUMN_WIDTH = 220f;
-        private const float COLUMN_GAP = 12f;
         private const float PADDING = 12f;
         private const float GAP = 8f;
         private const float ROW = 54f;
@@ -26,6 +25,7 @@ namespace OpenSekai.App.UI
         private const float BAR_PADDING = 9f;
         private const float THUMB_INSET = 16f;
         private const float RATE_STEP = 0.05f;
+        private const float LEAVE_SECONDS = 0.25f;
         // Two places closer than this are the same place: half of the finest step.
         private const double SAME_PLACE_SECONDS = 0.005d;
 
@@ -38,12 +38,15 @@ namespace OpenSekai.App.UI
         private TextMeshProUGUI _toggleLabel;
         private RectTransform _fill;
         private RectTransform _markViews;
+        private RectTransform _markHits;
         // The thumb is the anchor the player returns to, not the playhead: the first pause
         // drops it at the cursor and after that only the player moves it. NaN until then.
         private double _anchor = double.NaN;
         private List<double> _marks = new List<double>();
         private bool _hideCompleted;
         private RectTransform _menu;
+        private CanvasGroup _group;
+        private bool _leaving;
         private PracticeSeekSlider _slider;
         private float _errorUntil;
         private double _displayedRate = double.NaN;
@@ -87,22 +90,23 @@ namespace OpenSekai.App.UI
 
             _menu = LibraryUi.CreateRect("PauseMenu", transform);
             LibraryUi.Stretch(_menu);
+            _group = _menu.gameObject.AddComponent<CanvasGroup>();
             _menu.gameObject.SetActive(false);
 
-            BuildStatus();
-            float actions = 2f * PADDING + 3f * ROW + 2f * GAP;
-            BuildActions(actions);
-            BuildMarkPanel(COLUMN_TOP + actions + COLUMN_GAP);
+            // Both columns are one height: the left one sets it and the three actions share it.
+            float height = 2f * PADDING + TIME_HEIGHT + TITLE_HEIGHT + 5f * ROW + 6f * GAP;
+            BuildStatus(height);
+            BuildActions(height);
             BuildBar();
             if (_store != null && _chart.Length > 0) _marks = _store.Load(_chart);
             ShowMarks();
             Refresh();
         }
 
-        private void BuildStatus()
+        private void BuildStatus(float height)
         {
             float top = PADDING;
-            RectTransform panel = Column("Status", 0f, COLUMN_TOP, 2f * PADDING + TIME_HEIGHT + 2f * ROW + 2f * GAP);
+            RectTransform panel = Column("Status", 0f, COLUMN_TOP, height);
             _position = LibraryWidgets.Label("Time", panel, "", 24f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold,
                 TextAlignmentOptions.Center);
             Row(_position.transform, ref top, TIME_HEIGHT);
@@ -124,33 +128,11 @@ namespace OpenSekai.App.UI
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary).transform, ref row, ROW, 0f, 0.5f);
             Row(PracticeWidgets.IconButton(panel, "Faster", LibraryIcon.Add, null, () => Nudge(RATE_STEP),
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary).transform, ref top, ROW, 0.5f, 1f);
-        }
 
-        private void BuildActions(float height)
-        {
-            float top = PADDING;
-            RectTransform panel = Column("Actions", 1f, COLUMN_TOP, height);
-            var pause = PracticeWidgets.IconButton(panel, "Pause", LibraryIcon.Play, "暂停", () =>
-            {
-                if (_controls.Completed) _controls.Restart();
-                else _controls.TogglePause();
-            }, LibraryTheme.Colors.DefaultAccent, LibraryTheme.Colors.TextOnAccent, bold: true);
-            _pauseLabel = pause.GetComponentInChildren<TextMeshProUGUI>();
-            Row(pause.transform, ref top, ROW);
-            Row(PracticeWidgets.IconButton(panel, "Restart", LibraryIcon.Refresh, "回到锚点", ReplayFromAnchor,
-                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary).transform, ref top, ROW);
-            Row(PracticeWidgets.IconButton(panel, "Quit", LibraryIcon.Close, "退出练习", _controls.Quit,
-                LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger).transform, ref top, ROW);
-        }
-
-        private void BuildMarkPanel(float columnTop)
-        {
-            float top = PADDING;
-            RectTransform panel = Column("Marks", 1f, columnTop, 2f * PADDING + TITLE_HEIGHT + 3f * ROW + 3f * GAP);
-            var title = LibraryWidgets.Label("Title", panel, "标记", 18f, LibraryTheme.Colors.TextSecondary,
+            var title = LibraryWidgets.Label("MarksTitle", panel, "标记", 18f, LibraryTheme.Colors.TextSecondary,
                 alignment: TextAlignmentOptions.Center);
             Row(title.transform, ref top, TITLE_HEIGHT);
-            float row = top;
+            row = top;
             Row(PracticeWidgets.IconButton(panel, "Prev", LibraryIcon.Back, null, () => JumpToMark(-1),
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary).transform, ref row, ROW, 0f, 0.5f);
             Row(PracticeWidgets.IconButton(panel, "Next", LibraryIcon.Forward, null, () => JumpToMark(1),
@@ -161,6 +143,24 @@ namespace OpenSekai.App.UI
             Row(toggle.transform, ref top, ROW);
             Row(PracticeWidgets.IconButton(panel, "Reset", LibraryIcon.Trash, "重置标记", ResetMarks,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary).transform, ref top, ROW);
+        }
+
+        private void BuildActions(float height)
+        {
+            float top = PADDING;
+            float button = (height - 2f * PADDING - 2f * GAP) / 3f;
+            RectTransform panel = Column("Actions", 1f, COLUMN_TOP, height);
+            var pause = PracticeWidgets.IconButton(panel, "Pause", LibraryIcon.Play, "暂停", () =>
+            {
+                if (_controls.Completed) _controls.Restart();
+                else _controls.TogglePause();
+            }, LibraryTheme.Colors.DefaultAccent, LibraryTheme.Colors.TextOnAccent, bold: true);
+            _pauseLabel = pause.GetComponentInChildren<TextMeshProUGUI>();
+            Row(pause.transform, ref top, button);
+            Row(PracticeWidgets.IconButton(panel, "Restart", LibraryIcon.Refresh, "回到锚点", ReplayFromAnchor,
+                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary).transform, ref top, button);
+            Row(PracticeWidgets.IconButton(panel, "Quit", LibraryIcon.Close, "退出练习", Leave,
+                LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger).transform, ref top, button);
         }
 
         // One bar in the panels' own surface carries the steps and the track; the accent is
@@ -198,10 +198,12 @@ namespace OpenSekai.App.UI
             _fill.anchorMax = new Vector2(0f, 1f);
             _fill.offsetMin = new Vector2(-THUMB_INSET, 0f);
             _fill.offsetMax = Vector2.zero;
-            // Markers lie under the thumb: a tap on one moves the anchor there, while a thumb
+            // Markers lie under the thumb: a tap near one moves the anchor there, while a thumb
             // resting on a marker is still the thing a finger picks up.
             _markViews = LibraryUi.CreateRect("Marks", hit.transform);
             LibraryWidgets.Inset(_markViews, THUMB_INSET, 0f, THUMB_INSET, 0f);
+            _markHits = LibraryUi.CreateRect("MarkHits", hit.transform);
+            LibraryWidgets.Inset(_markHits, THUMB_INSET, 0f, THUMB_INSET, 0f);
             var travel = LibraryUi.CreateRect("Travel", hit.transform);
             LibraryWidgets.Inset(travel, THUMB_INSET, 0f, THUMB_INSET, 0f);
             RectTransform handle = Raised("Handle", travel, 13f, LibraryTheme.Colors.DefaultAccent, 10f, 2f, 150);
@@ -285,6 +287,22 @@ namespace OpenSekai.App.UI
             _controls.Seek(_anchor);
         }
 
+        // The live fades out behind a quit; the controls go with it instead of staying lit
+        // over the fade until the scene is gone.
+        private void Leave()
+        {
+            if (_leaving) return;
+            _leaving = true;
+            _group.blocksRaycasts = false;
+            _controls.Quit();
+        }
+
+        internal void Fade(float seconds)
+        {
+            _group.alpha = Mathf.Max(0f, _group.alpha - seconds / LEAVE_SECONDS);
+            if (_group.alpha <= 0f) _menu.gameObject.SetActive(false);
+        }
+
         private void ReplayFromAnchor()
         {
             if (double.IsNaN(_anchor) || !_controls.Paused && !_controls.Completed) return;
@@ -337,34 +355,70 @@ namespace OpenSekai.App.UI
 
         private void ShowMarks()
         {
-            for (int i = _markViews.childCount - 1; i >= 0; i--)
-            {
-                GameObject old = _markViews.GetChild(i).gameObject;
-                old.transform.SetParent(null, false);
-                if (Application.isPlaying) Destroy(old);
-                else DestroyImmediate(old);
-            }
-
+            Clear(_markViews);
+            Clear(_markHits);
             Color32 grey = LibraryTheme.Colors.TextSecondary;
             grey.a = 120;
             foreach (double mark in _marks)
             {
                 if (mark < From || mark > To) continue;
-                double seconds = mark;
+                float x = Place(mark);
                 Image image = LibraryWidgets.Panel("Mark", _markViews, 9f, grey);
-                image.raycastTarget = true;
-                float x = Place(seconds);
-                image.rectTransform.anchorMin = new Vector2(x, 0f);
-                image.rectTransform.anchorMax = new Vector2(x, 1f);
-                image.rectTransform.sizeDelta = new Vector2(18f, -22f);
-                image.rectTransform.anchoredPosition = Vector2.zero;
-                Button button = image.gameObject.AddComponent<Button>();
-                button.targetGraphic = image;
-                button.transition = Selectable.Transition.None;
-                button.onClick.AddListener(() => MoveAnchor(seconds));
-                UiSound.Bind(button, UiCue.Press);
+                PlaceMark(image.rectTransform, x, new Vector2(18f, -22f));
+                // The pill is small; what a finger aims at is as large as a step button.
+                Image reach = LibraryUi.CreateImage("Hit", _markHits, Color.clear);
+                reach.raycastTarget = true;
+                PlaceMark(reach.rectTransform, x, new Vector2(STEP_WIDTH, -2f * BAR_PADDING));
+                reach.gameObject.AddComponent<PracticeMarkHit>().Tapped = OnMarkTapped;
             }
             _displayedOnMark = null;
+        }
+
+        private static void PlaceMark(RectTransform rect, float x, Vector2 size)
+        {
+            rect.anchorMin = new Vector2(x, 0f);
+            rect.anchorMax = new Vector2(x, 1f);
+            rect.sizeDelta = size;
+            rect.anchoredPosition = Vector2.zero;
+        }
+
+        private static void Clear(RectTransform parent)
+        {
+            for (int i = parent.childCount - 1; i >= 0; i--)
+            {
+                GameObject old = parent.GetChild(i).gameObject;
+                old.transform.SetParent(null, false);
+                if (Application.isPlaying) Destroy(old);
+                else DestroyImmediate(old);
+            }
+        }
+
+        private void OnMarkTapped(PointerEventData data)
+        {
+            Rect area = _markHits.rect;
+            if (area.width <= 0f || !RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                _markHits, data.position, data.pressEventCamera, out Vector2 point)) return;
+            if (TapMark((point.x - area.xMin) / area.width, STEP_WIDTH * 0.5f / area.width)) UiSound.Play(UiCue.Press);
+        }
+
+        /// <summary>
+        /// Puts the anchor on the marker a tap at <paramref name="value"/> reaches. Reaches overlap
+        /// where markers are close; only then does the distance decide, and the nearest one wins.
+        /// </summary>
+        internal bool TapMark(float value, float reach)
+        {
+            int nearest = -1;
+            float distance = reach;
+            for (int i = 0; i < _marks.Count; i++)
+            {
+                float away = Mathf.Abs(Place(_marks[i]) - value);
+                if (away > distance) continue;
+                distance = away;
+                nearest = i;
+            }
+            if (nearest < 0) return false;
+            MoveAnchor(_marks[nearest]);
+            return true;
         }
 
         private void Nudge(float change)
@@ -392,6 +446,11 @@ namespace OpenSekai.App.UI
         internal void Refresh()
         {
             if (_controls == null) return;
+            if (_leaving)
+            {
+                if (_menu.gameObject.activeSelf) Fade(Time.unscaledDeltaTime);
+                return;
+            }
             // The lane follows the thumb: one seek per frame while it moves.
             if (!_slider.Scrubbing) _scrubbed = float.NaN;
             else if (_scrubbed != _slider.value) SeekTo(_scrubbed = _slider.value);
@@ -448,6 +507,17 @@ namespace OpenSekai.App.UI
             _menu.anchorMin = new Vector2(safe.xMin / Screen.width, safe.yMin / Screen.height);
             _menu.anchorMax = new Vector2(safe.xMax / Screen.width, safe.yMax / Screen.height);
         }
+    }
+
+    // A marker's reach on the bar. It takes the press as well as the click, so the slider
+    // underneath does not also jump its thumb to the finger.
+    internal sealed class PracticeMarkHit : MonoBehaviour, IPointerDownHandler, IPointerClickHandler
+    {
+        internal System.Action<PointerEventData> Tapped;
+
+        public void OnPointerDown(PointerEventData data) { }
+
+        public void OnPointerClick(PointerEventData data) => Tapped?.Invoke(data);
     }
 
     // Seeking rebuilds judgment state and voices, so a finger's moves are not applied as they
