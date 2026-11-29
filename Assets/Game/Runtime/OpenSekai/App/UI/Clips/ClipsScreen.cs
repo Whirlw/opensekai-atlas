@@ -343,7 +343,7 @@ namespace OpenSekai.App.UI
             if (name.Length == 0)
             {
                 View.MarkTemplateName();
-                Refuse("先给模板起个名字");
+                Refuse("请先填写练习模板名称");
                 return;
             }
 
@@ -363,7 +363,7 @@ namespace OpenSekai.App.UI
             }
             catch (Exception exception) when (StorageError(exception))
             {
-                Refuse("模板保存失败：" + exception.Message);
+                Refuse("练习模板保存失败：" + exception.Message);
             }
         }
 
@@ -377,7 +377,7 @@ namespace OpenSekai.App.UI
             }
             catch (Exception exception) when (StorageError(exception))
             {
-                Refuse("模板删除失败：" + exception.Message);
+                Refuse("练习模板删除失败：" + exception.Message);
                 return;
             }
 
@@ -446,7 +446,7 @@ namespace OpenSekai.App.UI
                 Reload();
                 View.ShowDraft(draft);
                 UiSound.Play(UiCue.Success);
-                ShowToast("已删除剪辑；需要时可以再存一次");
+                ShowToast("已删除剪辑");
             });
         }
 
@@ -636,7 +636,7 @@ namespace OpenSekai.App.UI
             View = new ClipsView(root, this);
             ModalLayer = LibraryUi.CreateRect("Modals", root);
             LibraryUi.Stretch(ModalLayer);
-            _picker = new DanLibraryPicker(ModalLayer, Pick, IsCandidate, "选择练习谱面");
+            _picker = new DanLibraryPicker(ModalLayer, Pick, IsCandidate, "选择剪辑的谱面");
             _delete = new ClipDeletePanel(ModalLayer);
             _toast = new UiToast(root, 48f, HomeTheme.Colors.Violet);
 

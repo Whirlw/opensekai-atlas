@@ -74,7 +74,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_plate.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -4f), _plate.Root.sizeDelta);
             _shape = LibraryWidgets.Label("Shape", _preview, string.Empty, 20f, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.TopStrip(_shape.rectTransform, 4f, 0f, 116f, 30f);
-            DanWidgets.Caption(_preview, "每个判定的扣血", 4f, 156f);
+            DanWidgets.Caption(_preview, "每个判定扣除的生命值", 4f, 156f);
             _damage = new DanJudgeTable(_preview, "Damage", 26f);
             LibraryWidgets.TopStrip(_damage.Root, 0f, 0f, 184f, 72f);
             DanWidgets.Caption(_preview, "曲目顺序", 4f, 276f);
@@ -153,7 +153,7 @@ namespace OpenSekai.App.UI
             _definition = null;
             if (text.Length == 0)
             {
-                ShowProblem("粘贴分享文本后，这里会显示段位牌、曲目顺序和扣血");
+                ShowProblem("粘贴分享文本后，这里会显示段位牌、曲目顺序和生命值扣减规则");
                 return;
             }
 

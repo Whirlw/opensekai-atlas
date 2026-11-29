@@ -12,7 +12,7 @@
 
 | 标签页 | 分组 |
 | --- | --- |
-| 游玩 | 音符（流速、长条条身不透明度、同时押线）；判定与分数显示（准度条及其高度、FAST / LATE、滑反提示、减法分数） |
+| 游玩 | 音符（流速、长条条身不透明度、同时线）；判定与分数显示（准度条及其高度、FAST / LATE、划键方向提示、减法分数） |
 | 判定 | 延迟校准（音频、画面、判定延迟）；判定方式（判定时机、多押分配、同拍键面优先） |
 | 画面 | 打歌背景（2D MV 亮度、背景亮度、背景动态）；帧率与启动（帧率上限、播放开场动画） |
 | 声音 | 音量（音乐、音效、界面）；音乐（响度平均） |
@@ -45,11 +45,11 @@
 | 判定时机 / 多押分配 | `UseLegacyJudgeTiming` / `UseFramePressMatching` | 旧判定时机会锁定为逐帧分配 | 下次开局 |
 | 音符流速 | `NoteSpeed` | 步进 0.1 | 下次开局 |
 | 长条条身不透明度 | `LongNoteBodyOpacity` | 0–100%，每步 10%。默认 100% 使用皮肤原有的不透明度，0% 隐藏条身 | 下次开局 |
-| 同时押线 | `UseSimultaneousPushingLine` | 开 / 关 | 下次开局（构建运行时谱面时读取） |
+| 同时线 | `UseSimultaneousPushingLine` | 开 / 关 | 下次开局（构建运行时谱面时读取） |
 | 显示准度条 | `ShowAccuracyBar` | 默认关。手动演奏时，判定线下显示最近 24 次命中的位置，指针标出最新一击。左早右晚，九档次数按普通点按的时间窗累计。练习跳转及重开会清空统计 | 下次开局 |
 | 准度条高度 | `AccuracyBarHeight` | 0–100%，每步 5%。100% 为默认位置，靠近判定线；0% 靠近屏幕安全区域底部 | 下次开局 |
 | 显示 FAST / LATE | `ShowFastLate` | 默认关。开启后，GREAT、GOOD、BAD 上方显示 FAST（偏早）或 LATE（偏晚） | 下次开局 |
-| 显示滑反提示 | `ShowFlickMiss` | 默认关。有方向的 Flick 判为滑反时，在 GREAT 上方显示滑反图标。旧存档的两个开关均继承原快慢提示设置 | 下次开局 |
+| 显示划键方向提示 | `ShowFlickMiss` | 默认关。有方向的划键划错方向时，在 GREAT 上方显示方向错误图标。旧存档的两个开关均继承原快慢提示设置 | 下次开局 |
 | 帧率 | `FrameRateLimit` | 跟随屏幕 / 120 / 144 / 165 / 185 / 240 | **立即**（`FramerateUtility.ApplyFrameRateLimit`） |
 | 音乐音量 | `ApplicationLocalSettings.LiveVolume` | 0–1 | **立即**（`SoundManager.SetupVolume`） |
 | 音效音量 | `ApplicationLocalSettings.LiveVolume.Se` | 0–100% | 立即 |

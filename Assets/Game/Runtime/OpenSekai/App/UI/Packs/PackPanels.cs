@@ -27,8 +27,8 @@ namespace OpenSekai.App.UI
         {
             _root = LibraryUi.CreateRect("PackImport", layer);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(780f, 420f), "正在导入…", null, withSubtitle: true);
-            _modal.Subtitle.text = "校验清单、素材与容量后安装，不会改变当前选择";
+            _modal = new LibraryModal(_root, new Vector2(780f, 420f), "正在导入资源包…", null, withSubtitle: true);
+            _modal.Subtitle.text = "校验资源包的清单、文件与大小后安装";
             _file = PackWidgets.UserLabel("File", _modal.Body, string.Empty, 24f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(_file.rectTransform, 0f, 0f, 22f, 36f);
             TextMeshProUGUI status = LibraryWidgets.Label("Status", _modal.Body, "正在读取 ZIP…", LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
@@ -151,7 +151,8 @@ namespace OpenSekai.App.UI
             catch (Exception e) when (e is InvalidDataException or IOException)
             {
                 UiSound.Play(UiCue.Error);
-                _screen.ShowToast("无法预览：" + e.Message);
+                string action = group.Category == MaterialCategories.AUDIO ? "试听" : "预览";
+                _screen.ShowToast("无法" + action + "：" + e.Message);
                 return;
             }
 
@@ -278,7 +279,7 @@ namespace OpenSekai.App.UI
         {
             if (items.Count == 0)
             {
-                ShowNothing("此来源没有可预览的内容。");
+                ShowNothing(_category == MaterialCategories.AUDIO ? "此资源组没有可试听的音效。" : "此资源组没有可预览的内容。");
                 return;
             }
 

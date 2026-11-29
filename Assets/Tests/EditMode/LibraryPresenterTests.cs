@@ -249,7 +249,7 @@ namespace OpenSekai.Tests.EditMode
 
             _presenter.StartImport(path, isFolder);
 
-            Assert.That(_view.Status, Does.StartWith("导入失败").And.Contain("manifest.json"));
+            Assert.That(_view.Status, Does.StartWith("无法导入曲包").And.Contain("manifest.json"));
             Assert.That(_view.Items.Single().Entry.Manifest.id, Is.EqualTo("track"));
             Assert.That(_packages.LoadItems().Count, Is.EqualTo(1));
         }

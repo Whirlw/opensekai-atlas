@@ -72,9 +72,9 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [TestCase(SettlementExample.FirstClear, "0  →  267", "267", "第 1 名", "基础 267")]
-        [TestCase(SettlementExample.SameChartFullCombo, "267  →  272", "267  →  272", "第 1 名", "基础 267   FC 奖励 +5")]
-        [TestCase(SettlementExample.NewChartAllPerfectTierUp, "7,790  →  7,850", "310", "第 1 名", "基础 300   AP 奖励 +10")]
-        [TestCase(SettlementExample.OutsideBest30, "谱面新纪录在 Best 30 之外，总分持平", "167  →  172", "榜外", "基础 167   FC 奖励 +5")]
+        [TestCase(SettlementExample.SameChartFullCombo, "267  →  272", "267  →  272", "第 1 名", "基础 267   全连奖励 +5")]
+        [TestCase(SettlementExample.NewChartAllPerfectTierUp, "7,790  →  7,850", "310", "第 1 名", "基础 300   全 Perfect 奖励 +10")]
+        [TestCase(SettlementExample.OutsideBest30, "谱面新纪录在 Best 30 之外，总分持平", "167  →  172", "榜外", "基础 167   全连奖励 +5")]
         public void TheContributionLinesDescribeTheRanking(
             SettlementExample example, string standing, string best, string position, string breakdown)
         {
@@ -158,13 +158,13 @@ namespace OpenSekai.Tests.EditMode
         public void ALoadErrorShowsItsReasonAndTheCurrentTotal()
         {
             ResultPage page = Create();
-            page.Show(PlayResult.FromLoadError("Broken", false, string.Empty, "找不到音频文件。"), null, _accent);
+            page.Show(PlayResult.FromLoadError("Broken", false, string.Empty, "找不到音乐文件。"), null, _accent);
             page.Skip();
 
-            Assert.That(Text(page, "Body"), Is.EqualTo("找不到音频文件。"));
+            Assert.That(Text(page, "Body"), Is.EqualTo("找不到音乐文件。"));
             Assert.That(Find<RectTransform>(page, "Judgements").gameObject.activeSelf, Is.False);
             Assert.That(Text(page, "Total"), Is.EqualTo("0"));
-            Assert.That(Text(page, "Status"), Is.EqualTo("曲包没能载入，本局没有开始"));
+            Assert.That(Text(page, "Status"), Is.EqualTo("无法加载曲包，本局未开始"));
             Assert.That(Find<Button>(page, "Retry").GetComponentInChildren<TextMeshProUGUI>().text, Is.EqualTo("重试"));
         }
 

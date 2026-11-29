@@ -47,7 +47,7 @@ namespace OpenSekai.App.UI
             RectTransform bar = ServerWidgets.TopBar(Root, "资源包", screen.Back, screen.OpenSettings, out _, out _subtitle, out float rightInset);
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
             const float IMPORT_WIDTH = 220f;
-            Button import = ServerWidgets.LabelledButton(bar, "Import", "导入 ZIP", LibraryIcon.Add, screen.Import, IMPORT_WIDTH, height,
+            Button import = ServerWidgets.LabelledButton(bar, "Import", "导入资源包", LibraryIcon.Add, screen.Import, IMPORT_WIDTH, height,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.Place((RectTransform)import.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-rightInset, 0f),
                 new Vector2(IMPORT_WIDTH, height));

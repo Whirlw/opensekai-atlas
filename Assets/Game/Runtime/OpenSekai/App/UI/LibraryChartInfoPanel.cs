@@ -18,7 +18,7 @@ namespace OpenSekai.App.UI
         internal const string RANKED_BANNER = "-Ranked-";
         internal const string UNRANKED_BANNER = "-Unranked-";
 
-        private const string REFRESH_LABEL = "刷新Ranked状态";
+        internal const string REFRESH_LABEL = "刷新 Ranked 状态";
         private const float CARD_WIDTH = 1120f;
         private const float COPY_WIDTH = 136f;
         private const float FOOTER_HEIGHT = 56f;
@@ -125,14 +125,14 @@ namespace OpenSekai.App.UI
             SongPackageSource source = item?.Source;
             if (source == null)
             {
-                _first.Bind("来源", "未记录下载地址", copyable: false);
+                _first.Bind("来源", "未记录来源链接", copyable: false);
                 _second.Hide();
             }
             else
             {
                 bool web = source.IsWeb;
                 _first.Bind(web ? "来源网页" : "Sonolus 服务器", source.PageUrl ?? source.SonolusServerUrl);
-                _second.Bind(web ? "下载直链" : "Sonolus 关卡", source.DownloadUrl ?? source.SonolusLevelUrl);
+                _second.Bind(web ? "曲包下载链接" : "Sonolus 谱面", source.DownloadUrl ?? source.SonolusLevelUrl);
             }
 
             _refresh.gameObject.SetActive(item?.RankKey != null);
@@ -221,7 +221,7 @@ namespace OpenSekai.App.UI
         internal static string RankNote(SongPackageItem item)
         {
             if (LibraryModes.Unranked) return "当前模式的成绩按 Unranked 记录";
-            if (item?.Source == null) return "未记录下载地址，不能参与 Ranked";
+            if (item?.Source == null) return "未记录来源链接，无法核验 Ranked 状态";
             if (LibraryModel.IsRanked(item)) return "已与发布版本核对，成绩可计入 Best 30";
             if (item.RankKey == null) return "此来源不提供 Ranked 谱面";
             ChartRankCache.Verdict verdict = ChartRankCache.Read(item.RankKey);

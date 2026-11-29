@@ -388,7 +388,7 @@ namespace OpenSekai.Tests.EditMode
                     Assert.That(boot.MusicData.TotalNoteCount, Is.Zero);
                 }
                 else Assert.That(result.Message, Is.EqualTo(hasFakeKey
-                    ? "此谱面仅含装饰，请选择自动游玩。" : "没有可游玩的音符。"));
+                    ? "此谱面仅含装饰，请选择「自动演奏」。" : "没有可游玩的音符。"));
             }
             finally { Directory.Delete(directory, true); }
         }

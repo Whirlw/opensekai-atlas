@@ -27,7 +27,7 @@ namespace OpenSekai.App.Library
         internal CoinPurchase(string id, string item, int amount, DateTimeOffset time)
         {
             if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(item) || amount <= 0 || time == default)
-                throw new ArgumentException("无效的金币消费记录。");
+                throw new ArgumentException("无效的金币兑换记录。");
             Id = id;
             Item = item;
             Amount = amount;
@@ -61,7 +61,7 @@ namespace OpenSekai.App.Library
         {
             if (!_transactions.TryGetValue(id, out var existing)) return false;
             if (existing.Item != item || existing.Amount != amount)
-                throw new InvalidDataException("同一笔金币消费的商品或金额不同。");
+                throw new InvalidDataException("同一笔兑换的商品或金额不一致。");
             return true;
         }
 
@@ -106,7 +106,7 @@ namespace OpenSekai.App.Library
         {
             var spending = ProfileBackupArchive.Parse(json).ToObject<CoinSpending>();
             if (spending._transactions.Any(pair => pair.Value == null || pair.Key != pair.Value.Id))
-                throw new InvalidDataException("无效的金币消费记录。");
+                throw new InvalidDataException("无效的金币兑换记录。");
             return spending;
         }
     }

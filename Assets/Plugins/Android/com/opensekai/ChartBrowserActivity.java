@@ -86,7 +86,7 @@ public final class ChartBrowserActivity extends Activity {
         title.setEllipsize(TextUtils.TruncateAt.END);
         labels.addView(title);
         status = new TextView(this);
-        status.setText("选择谱面下载后，返回游戏即自动导入");
+        status.setText("下载曲包后，返回游戏自动导入");
         status.setTextColor(MUTED);
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         status.setSingleLine(true);
@@ -152,8 +152,8 @@ public final class ChartBrowserActivity extends Activity {
                     && ("/download".equals(Uri.parse(page).getPath()) || id.equals(chartId(url)));
                 MiniWebView.download(this, url, agent, disposition, mime, page, hosts,
                     matched ? chartZone : null, matched ? chartLevel : 0);
-                status.setText("已开始下载，返回游戏后自动导入");
-                Toast.makeText(this, "下载已开始，可继续选谱或返回游戏", Toast.LENGTH_LONG).show();
+                status.setText("曲包下载中，完成后自动导入");
+                Toast.makeText(this, "曲包下载已开始，可继续浏览谱面或返回游戏", Toast.LENGTH_LONG).show();
             } catch (Exception e) { status.setText(e.getMessage()); }
         });
         if (state == null || web.restoreState(state) == null) web.loadUrl(startUrl);

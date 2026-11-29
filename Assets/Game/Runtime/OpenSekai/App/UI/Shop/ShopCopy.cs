@@ -12,9 +12,9 @@ namespace OpenSekai.App.UI
         internal const string SUBTITLE = "通关 Ranked 谱面、解锁成就可获得金币，用来兑换头像、主题和动态背景";
         internal const string WALLET = "我的金币";
         internal const string BALANCE = "金币余额";
-        internal const string SPENT = "累计消费";
+        internal const string SPENT = "金币支出";
         internal const string OWNED = "已拥有";
-        internal const string HISTORY = "消费记录";
+        internal const string HISTORY = "兑换记录";
         internal const string COMING = "即将上架";
         internal const string EXCHANGE = "兑换";
         internal const string SHORT = "金币不足";
@@ -59,15 +59,11 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>Where a bought item is used, under its picture in the exchange card.</summary>
-        internal static string Usage(ShopCategory category)
+        internal static string Usage(ShopCategory category, bool owned)
         {
-            switch (category)
-            {
-                case ShopCategory.Avatar: return "兑换后在编辑资料里选用";
-                case ShopCategory.Background: return "兑换后在这里选用";
-                case ShopCategory.Theme: return "兑换后在这里选用";
-                default: return string.Empty;
-            }
+            if (category == ShopCategory.Avatar)
+                return owned ? "在「编辑资料」中选择并保存" : "兑换后可在「编辑资料」中使用";
+            return owned ? null : "兑换后可在这里使用";
         }
 
         /// <summary>The draw a kind's empty shelf and history glyph use until it has goods of its own.</summary>
@@ -172,7 +168,7 @@ namespace OpenSekai.App.UI
         internal const string STAGE_NOT_SAVED = "设置没有保存，请稍后再试";
 
         /// <summary>Under the avatar picker, for an avatar still on sale.</summary>
-        internal static string AvatarOnSale(int price) => "在商店用 " + ProfileCopy.Number(price) + " " + UNIT + "兑换后可用";
+        internal static string AvatarOnSale(int price) => "需在商店用 " + ProfileCopy.Number(price) + " " + UNIT + "兑换";
 
         /// <summary>One purchase per item: the same id on a retry, and the store says it is already there.</summary>
         internal static string TransactionId(ShopItem item) => "shop:" + item.Id;
@@ -186,7 +182,7 @@ namespace OpenSekai.App.UI
 
         internal static string Short(long missing) => "还差 " + ProfileCopy.Number(missing) + " " + UNIT;
 
-        internal const string HISTORY_EMPTY = "还没有消费记录。\n通关 Ranked 谱面、解锁成就可获得金币";
+        internal const string HISTORY_EMPTY = "还没有兑换记录。\n通关 Ranked 谱面、解锁成就可获得金币";
 
         internal static string Bought(ShopItem item) => "已兑换「" + item.Title + "」";
 

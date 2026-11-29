@@ -165,8 +165,8 @@ namespace OpenSekai.App.UI
             // Not built yet: the card only says so.
             _multiplayer = new HomeMultiplayerCard(Slot(0, 0).Rect, () => comingSoon?.Invoke("多人模式"));
             _clips = new HomeFeatureCard(Slot(0, 1).Rect, "ClipsCard", "CLIPS", "剪辑",
-                "保存歌曲片段 · 应用练习模板", HomeTheme.Colors.Violet, root => new HomeClipArt(root),
-                () => openClips?.Invoke(), available: openClips != null, status: "管理片段");
+                "保存谱面片段 · 套用练习模板", HomeTheme.Colors.Violet, root => new HomeClipArt(root),
+                () => openClips?.Invoke(), available: openClips != null, status: "管理剪辑");
             Bind(0, 0, _multiplayer);
             Bind(0, 1, _clips);
             Bind(0, 2, _dan);

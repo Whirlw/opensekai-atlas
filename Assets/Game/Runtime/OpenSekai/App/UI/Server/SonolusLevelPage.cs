@@ -13,7 +13,7 @@ namespace OpenSekai.App.UI
 {
     /// <summary>
     /// One level of a Sonolus server, laid out like the library's detail side: the cover and the
-    /// buttons that act on it on the left (游玩, 下载 / 更新, 试听), the title, credits and tags on
+    /// buttons that act on it on the left (临时游玩 / 游玩, 下载 / 更新, 试听), the title, credits and tags on
     /// the right, and three tabs under them: 简介 (the description), 社区 (comments, paged) and
     /// 排行榜 (each leaderboard the server lists, paged). 游玩 downloads first when the level is
     /// not in the library yet, then hands the package to the library to start.
@@ -120,7 +120,7 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_cover.rectTransform);
 
             float y = COVER + 32f;
-            _play = ServerWidgets.LabelledButton(left, "Play", "游玩", LibraryIcon.Play, Play, COVER, PLAY_HEIGHT,
+            _play = ServerWidgets.LabelledButton(left, "Play", "临时游玩", LibraryIcon.Play, Play, COVER, PLAY_HEIGHT,
                 LibraryTheme.Colors.DefaultAccent, LibraryTheme.Colors.TextOnAccent, UiCue.None, 26f);
             LibraryWidgets.Place((RectTransform)_play.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -y), new Vector2(COVER, PLAY_HEIGHT));
             y += PLAY_HEIGHT + 16f;
@@ -164,7 +164,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(_title.rectTransform, 0f, 0f, 54f, 120f);
 
             _artists = CreditLine(right, "艺术家", 184f);
-            _author = CreditLine(right, "谱面", 222f);
+            _author = CreditLine(right, "谱面作者", 222f);
 
             _tags = LibraryUi.CreateRect("Tags", right);
             LibraryWidgets.TopStrip(_tags, 0f, 0f, 272f, 40f);
@@ -502,7 +502,9 @@ namespace OpenSekai.App.UI
             SonolusInstallState state = InstallState;
 
             Color32 accent = _accent;
-            ServerWidgets.SetLabelledButton(_play, installing && _preparingPlay ? "准备游玩…" : "游玩", LibraryIcon.Play,
+            string playLabel = state == SonolusInstallState.Missing ? "临时游玩" : "游玩";
+            if (installing && _preparingPlay) playLabel = "准备临时游玩…";
+            ServerWidgets.SetLabelledButton(_play, playLabel, LibraryIcon.Play,
                 supported ? accent : LibraryTheme.Colors.ControlActive, supported ? LibraryTheme.Colors.TextOnAccent : LibraryTheme.Colors.TextMuted);
             _play.interactable = !installing && (supported && _details != null || state != SonolusInstallState.Missing);
 
@@ -540,15 +542,15 @@ namespace OpenSekai.App.UI
             }
             else if (state == SonolusInstallState.Installed)
             {
-                SetState("已在曲库中，可离线游玩。", LibraryTheme.Colors.TextMuted);
+                SetState("曲包已加入曲库，可离线游玩。", LibraryTheme.Colors.TextMuted);
             }
             else if (state == SonolusInstallState.Outdated)
             {
-                SetState("服务器上的谱面已更新，点“更新”替换曲库中的旧版本。", LibraryTheme.Colors.Warning);
+                SetState("服务器上的谱面已更新。点「更新」替换曲库中的旧曲包。", LibraryTheme.Colors.Warning);
             }
             else
             {
-                SetState(_details == null ? "正在读取谱面信息…" : "直接游玩仅暂存；点击下载可加入曲库。", LibraryTheme.Colors.TextMuted);
+                SetState(_details == null ? "正在读取谱面信息…" : "「临时游玩」只暂存数据。「下载」将曲包加入曲库。", LibraryTheme.Colors.TextMuted);
             }
         }
 
@@ -606,7 +608,7 @@ namespace OpenSekai.App.UI
             if (state == SonolusInstallState.Installed)
             {
                 UiSound.Play(UiCue.Blocked);
-                Screen.ShowToast("已在曲库中");
+                Screen.ShowToast("曲包已在曲库中");
                 return;
             }
 
@@ -629,15 +631,16 @@ namespace OpenSekai.App.UI
 
         private void StartInstall(bool temporary)
         {
+            string action = temporary ? "临时游玩" : InstallState == SonolusInstallState.Outdated ? "更新" : "下载";
             _preparingPlay = temporary;
             _install = new CancellationTokenSource();
             UpdateActions();
             _progressTrack.gameObject.SetActive(true);
-            SetProgress(0f, "准备下载…");
-            InstallAsync(temporary, _install.Token).Forget();
+            SetProgress(0f, "准备" + action + "…");
+            InstallAsync(temporary, action, _install.Token).Forget();
         }
 
-        private async UniTaskVoid InstallAsync(bool temporary, CancellationToken cancellationToken)
+        private async UniTaskVoid InstallAsync(bool temporary, string action, CancellationToken cancellationToken)
         {
             try
             {
@@ -656,7 +659,7 @@ namespace OpenSekai.App.UI
                     FinishInstall();
                     Screen.RaiseLibraryChanged();
                     UiSound.Play(UiCue.Success);
-                    Screen.ShowToast("“" + _level.Title + "”已加入曲库");
+                    Screen.ShowToast("「" + _level.Title + "」的曲包已加入曲库");
                 }
             }
             catch (OperationCanceledException)
@@ -669,7 +672,7 @@ namespace OpenSekai.App.UI
             catch (Exception exception)
             {
                 Debug.LogException(exception);
-                Fail("下载失败：" + exception.Message);
+                Fail(action + "失败：" + exception.Message);
             }
         }
 
@@ -714,13 +717,13 @@ namespace OpenSekai.App.UI
             if (_level.Preview == null && _level.Bgm == null)
             {
                 UiSound.Play(UiCue.Blocked);
-                Screen.ShowToast("服务器没有提供试听音频");
+                Screen.ShowToast("服务器未提供可试听的音乐");
                 return;
             }
 
             UiSound.Play(UiCue.Press);
             preview.Play(_session.Address, _level);
-            ServerWidgets.SetLabelledButton(_preview, "加载中…", LibraryIcon.Wave, LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
+            ServerWidgets.SetLabelledButton(_preview, "加载试听…", LibraryIcon.Wave, LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
         }
 
         private void OnPreviewState(bool playing)

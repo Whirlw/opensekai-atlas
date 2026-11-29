@@ -180,7 +180,7 @@ namespace OpenSekai.App.UI
                 medalTop += MEDAL_HEIGHT + MEDAL_GAP;
             }
 
-            TextMeshProUGUI medalCaption = LibraryWidgets.Label("MedalCaption", card, "奖牌", 18f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
+            TextMeshProUGUI medalCaption = LibraryWidgets.Label("MedalCaption", card, "佩戴的奖牌", 18f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
             LibraryWidgets.BottomStrip(medalCaption.rectTransform, PAD, PAD, medalTop - 2f, 26f);
             Divider(card, medalTop + 38f, false);
 
@@ -233,7 +233,7 @@ namespace OpenSekai.App.UI
             RankingTiers.Paint(_tier, tier);
             _nextTier.text = best != null ? ProfileCopy.NextTier(total) : string.Empty;
             _coverage.text = charts == 0
-                ? "手动完成一首谱面后，成绩会计入 Best 30"
+                ? "首个符合条件的成绩会计入 Best 30"
                 : "Best 30 已收录 " + charts + " / 30 张谱面";
 
             int owned = _screen.Medals.Count;
@@ -252,7 +252,7 @@ namespace OpenSekai.App.UI
 
             _medalNote.text = owned > 0
                 ? "已取得 " + owned + " 块奖牌，点按即可更换"
-                : "通过段位挑战或解锁成就，就能得到奖牌";
+                : "奖牌来自段位挑战和部分成就";
 
             _tabs.SetLabel(0, "Best 30  " + Count(charts));
             _tabs.SetLabel(1, "全部历史  " + Count(plays));
@@ -313,7 +313,7 @@ namespace OpenSekai.App.UI
             }
             else if (tab == ProfileTab.Best30)
             {
-                _status.ShowMessage("还没有计入 Best 30 的成绩\n手动打完一首谱面，它就会出现在这里");
+                _status.ShowMessage("还没有计入 Best 30 的成绩\n手动通关 Ranked 谱面并达到 C 级，即可获得积分");
             }
             else
             {
@@ -404,7 +404,7 @@ namespace OpenSekai.App.UI
             row.SetSong(ProfileCopy.Title(play), ProfileCopy.Difficulty(play), ProfileCopy.DifficultyColor(play),
                 ProfileCopy.Number(play.TotalScore) + when);
             row.SetTag(ProfileCopy.AwardTag(entry.Award), ProfileCopy.AwardColor(entry.Award));
-            row.SetValue(ProfileCopy.Number(entry.Points), LibraryTheme.Colors.TextPrimary, "成绩分", LibraryTheme.Colors.TextMuted);
+            row.SetValue(ProfileCopy.Number(entry.Points), LibraryTheme.Colors.TextPrimary, "积分", LibraryTheme.Colors.TextMuted);
             _screen.RequestJacket(play.ScoreKey, row);
         }
 
@@ -420,7 +420,7 @@ namespace OpenSekai.App.UI
 
             ProfileCopy.TryWhen(play, out string date, out string time);
             row.SetLead(date, time, LibraryTheme.Colors.TextSecondary, date.Length > 5 ? 22f : 30f);
-            string mode = ProfileCopy.IsAuto(play) ? "自动演奏" : "手动演奏";
+            string mode = ProfileCopy.IsAuto(play) ? LibraryModes.AUTO_TITLE : LibraryModes.MANUAL_TITLE;
             string combo = play.TotalComboCount > 0
                 ? "  ·  连击 " + ProfileCopy.Number(play.MaxCombo) + " / " + ProfileCopy.Number(play.TotalComboCount)
                 : string.Empty;

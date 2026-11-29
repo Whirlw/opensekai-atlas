@@ -29,7 +29,7 @@ namespace OpenSekai.App.UI
         internal string PageUrl { get; private set; }
         internal bool RequiresLocalPackage { get; private set; }
         internal string Availability => Installed ? "本机已有" : PageUrl != null ? "手动下载"
-            : RequiresLocalPackage ? "需要导入曲包" : "开打前下载";
+            : RequiresLocalPackage ? "需要导入曲包" : "挑战前下载曲包";
         internal string ManualDownloadPage => Installed ? null : PageUrl;
 
         /// <summary>The song's title: the installed chart's, then one a past attempt saved, then the level's name.</summary>
@@ -160,6 +160,8 @@ namespace OpenSekai.App.UI
     /// <summary>The words, numbers and colors of the 段位 pages, kept apart from their layout.</summary>
     internal static class DanCopy
     {
+        internal const string BEST_REMAINING_LIFE = "最高剩余生命值";
+
         internal static readonly string[] JudgeNames = { "PERFECT", "GREAT", "GOOD", "BAD", "MISS" };
 
         internal static readonly Color32[] JudgeColors =
@@ -277,9 +279,9 @@ namespace OpenSekai.App.UI
             return (seconds / 60L).ToString(CultureInfo.InvariantCulture) + ":" + (seconds % 60L).ToString("00", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>"3 首  ·  生命 100".</summary>
+        /// <summary>"3 首  ·  生命值 100".</summary>
         internal static string Shape(DanDefinition definition) =>
-            definition.Songs.Count + " 首  ·  生命 " + Number(definition.InitialLife);
+            definition.Songs.Count + " 首  ·  生命值 " + Number(definition.InitialLife);
 
         /// <summary>What the player has done with a 段位, for its list row.</summary>
         internal static string Status(DanRecord record)
@@ -288,8 +290,8 @@ namespace OpenSekai.App.UI
             if (record.Earned)
             {
                 return record.BestLife >= 0
-                    ? "已通关  ·  最多剩余生命 " + Number(record.BestLife)
-                    : "已通关";
+                    ? "已通过  ·  " + BEST_REMAINING_LIFE + " " + Number(record.BestLife)
+                    : "已通过";
             }
 
             if (record.Attempts.Count == 0) return "尚未挑战";
@@ -298,7 +300,7 @@ namespace OpenSekai.App.UI
 
         internal static string Rules(DanDefinition definition) => string.Join("  ·  ",
             definition.AllowPause ? "允许暂停" : "禁止暂停",
-            definition.FailOnZero ? "清零立即失败" : "清零可打完整套",
+            definition.FailOnZero ? "生命耗尽时失败" : "生命耗尽后可打完整套",
             definition.RestEnabled && definition.RestSeconds > 0 ? $"曲间休息 {definition.RestSeconds} 秒" : "无曲间休息");
 
         /// <summary>One attempt in a line: how far it got and what was left.</summary>
@@ -309,9 +311,9 @@ namespace OpenSekai.App.UI
             switch (attempt.Outcome)
             {
                 case DanOutcome.Passed:
-                    return "完成全部 " + count + " 首  ·  剩余生命 " + Number(life) + " / " + Number(definition.InitialLife);
+                    return "完成全部 " + count + " 首  ·  剩余生命值 " + Number(life) + " / " + Number(definition.InitialLife);
                 case DanOutcome.Failed:
-                    return definition.FailOnZero ? "第 " + attempt.Songs.Count + " 首生命耗尽" : "已打完整套，结算生命为 0";
+                    return definition.FailOnZero ? "第 " + attempt.Songs.Count + " 首生命耗尽" : "已打完整套，剩余生命值为 0";
                 default:
                     return attempt.Songs.Count == 0 || attempt.Songs[attempt.Songs.Count - 1].Kind == PlayResultKind.Completed
                         ? "完成 " + Cleared(attempt) + " / " + count + " 首后中断"
@@ -339,9 +341,9 @@ namespace OpenSekai.App.UI
             {
                 case "version": return "无法识别 OpenSekai 段位分享文本的版本";
                 case "json": return "分享文本不完整或已损坏，请重新复制";
-                case "initialLife": return "初始生命需要是大于 0 的整数";
-                case "damage": return "缺少扣血表";
-                case "songs": return songCount < 2 ? "段位至少需要两首谱面" : "曲目列表无效";
+                case "initialLife": return "初始生命值需要是大于 0 的整数";
+                case "damage": return "缺少生命值扣减表";
+                case "songs": return songCount < 2 ? "段位至少需要两首曲目" : "曲目列表无效";
                 case "style": return "缺少段位牌样式";
                 case "style.label": return "段位名不能为空，也不能包含控制字符";
                 case "style.emblem": return "段位牌图案无效";
@@ -355,8 +357,8 @@ namespace OpenSekai.App.UI
                 string judge = field.Substring(7);
                 int at = Array.IndexOf(JudgeNames, judge.ToUpperInvariant());
                 return at >= 0
-                    ? JudgeNames[at] + " 的扣血需要是不小于 0 的整数"
-                    : "扣血表里有无法识别的项目：" + judge;
+                    ? JudgeNames[at] + " 的生命值扣减需要是不小于 0 的整数"
+                    : "生命值扣减表里有无法识别的项目：" + judge;
             }
 
             return "分享文本里有无法识别的字段：" + field;

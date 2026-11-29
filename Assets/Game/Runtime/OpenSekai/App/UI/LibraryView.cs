@@ -231,7 +231,7 @@ namespace OpenSekai.App.UI
             if (_presented) PlayEnter(list);
 
             _emptyText.gameObject.SetActive(_items.Count == 0);
-            _emptyText.text = listing.TotalCount == 0 ? "还没有曲包" : "没有符合条件的曲包";
+            _emptyText.text = listing.TotalCount == 0 ? "还没有曲包" : "没有符合条件的谱面";
             ShowDetail();
         }
 
@@ -763,7 +763,7 @@ namespace OpenSekai.App.UI
             string charter = item.Entry?.Manifest?.userName;
             if (!string.IsNullOrWhiteSpace(charter))
             {
-                text += "  ·  谱面 " + charter.Trim();
+                text += "  ·  谱面作者 " + charter.Trim();
             }
             return text;
         }

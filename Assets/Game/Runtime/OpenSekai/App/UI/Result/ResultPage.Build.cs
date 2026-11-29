@@ -86,7 +86,6 @@ namespace OpenSekai.App.UI
         private Button _saveRetry;
 
         private Image _retryBackground;
-        private TextMeshProUGUI _retryLabel;
         private Image _retryIcon;
         private AchievementUnlockPopup _unlock;
 
@@ -254,8 +253,8 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.Place(_judges[i].rectTransform, Vector2.zero, Vector2.zero, new Vector2(i * JUDGE_WIDTH, -4f), new Vector2(JUDGE_WIDTH, 52f));
             }
 
-            // Right side: 总物量 against the edge, 最大连击 before it.
-            _totalNotes = Column(strip.transform, "Notes", "总物量", CARD_PADDING, COLUMN);
+            // Right side: 总键数 against the edge, 最大连击 before it.
+            _totalNotes = Column(strip.transform, "Notes", "总键数", CARD_PADDING, COLUMN);
             RectTransform combo = LibraryUi.CreateRect("Combo", strip.transform);
             LibraryUi.Stretch(combo);
             _comboColumn = combo.gameObject;
@@ -293,14 +292,14 @@ namespace OpenSekai.App.UI
 
         private void BuildPoints(RectTransform section)
         {
-            TextMeshProUGUI caption = Caption(section, "Caption", "本次成绩分");
+            TextMeshProUGUI caption = Caption(section, "Caption", "本局积分");
             TopLeft(caption.rectTransform, 0f, 26f, 300f, 26f);
             _points = Number(section, "Points", 84f, TextAlignmentOptions.BottomLeft);
             TopLeft(_points.rectTransform, 0f, 52f, 300f, 96f);
             _breakdown = LibraryWidgets.Label("Breakdown", section, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
             TopLeft(_breakdown.rectTransform, 0f, BREAKDOWN_TOP, 420f, 32f);
 
-            Row(section, "Best", "该谱最佳", 176f, out _bestValue);
+            Row(section, "Best", "最高积分", 176f, out _bestValue);
             _recordTag = new Chip(section, "Record", 178f, TAG_HEIGHT);
             _recordTag.Set(ResultCopy.NEW_RECORD, LibraryTheme.Colors.DefaultAccent);
             Row(section, "Position", "Best 30", 222f, out _positionValue);
@@ -347,13 +346,14 @@ namespace OpenSekai.App.UI
             _blocks.Add(new Block(actions, 0.24f));
 
             Button retry = LibraryWidgets.PillButton(
-                "Retry", actions, "再玩一次", Retry, RETRY_WIDTH, BUTTON_HEIGHT,
+                "Retry", actions, "重试", Retry, RETRY_WIDTH, BUTTON_HEIGHT,
                 LibraryTheme.Colors.DefaultAccent, LibraryTheme.Colors.TextOnAccent, 26f, FontStyles.Bold, UiCue.Retry);
             LibraryWidgets.Place((RectTransform)retry.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                 Vector2.zero, new Vector2(RETRY_WIDTH, BUTTON_HEIGHT));
             _retryBackground = (Image)retry.targetGraphic;
-            _retryLabel = retry.GetComponentInChildren<TextMeshProUGUI>();
+            TextMeshProUGUI retryLabel = retry.GetComponentInChildren<TextMeshProUGUI>();
             _retryIcon = LibraryWidgets.Icon(retry.transform, LibraryIcon.Refresh, LibraryTheme.Colors.TextOnAccent, 26f);
+            LayoutRetryLabel(retryLabel);
         }
 
         // ---------------------------------------------------------------- binding
@@ -385,10 +385,9 @@ namespace OpenSekai.App.UI
             _scoreHero.SetActive(hasScore);
             _errorHero.SetActive(!hasScore);
             _strip.SetActive(hasScore);
-            SetRetryLabel(hasScore ? "再玩一次" : "重试");
             if (!hasScore)
             {
-                _errorBody.text = string.IsNullOrWhiteSpace(result.Message) ? "曲包无法载入。" : result.Message;
+                _errorBody.text = string.IsNullOrWhiteSpace(result.Message) ? "无法加载曲包。" : result.Message;
                 return;
             }
 
@@ -557,14 +556,13 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>Icon and label sit together as one centered group, whatever the label's length.</summary>
-        private void SetRetryLabel(string text)
+        private void LayoutRetryLabel(TextMeshProUGUI label)
         {
             const float ICON = 26f;
             const float ICON_GAP = 10f;
-            _retryLabel.text = text;
-            float group = ICON + ICON_GAP + Mathf.Ceil(_retryLabel.GetPreferredValues(text).x);
+            float group = ICON + ICON_GAP + Mathf.Ceil(label.GetPreferredValues(label.text).x);
             _retryIcon.rectTransform.anchoredPosition = new Vector2(-group * 0.5f + ICON * 0.5f, 0f);
-            LibraryWidgets.Inset(_retryLabel.rectTransform, ICON + ICON_GAP, 0f, 0f, 0f);
+            LibraryWidgets.Inset(label.rectTransform, ICON + ICON_GAP, 0f, 0f, 0f);
         }
 
         /// <summary>One color per letter, running pink to violet to cyan.</summary>

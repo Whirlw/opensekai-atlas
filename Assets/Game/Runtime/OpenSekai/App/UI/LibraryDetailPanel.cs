@@ -185,7 +185,7 @@ namespace OpenSekai.App.UI
                 _title.lineSpacing = (TITLE_LINE_HEIGHT - defaultLineHeight) * 100f / _title.fontSize;
             }
 
-            string[] creditNames = { "演唱", "作曲", "谱面" };
+            string[] creditNames = { "演唱", "作曲", "谱面作者" };
             for (int i = 0; i < _credits.Length; i++)
             {
                 TextMeshProUGUI name = LibraryWidgets.Label(
@@ -469,7 +469,7 @@ namespace OpenSekai.App.UI
             ShowScore(item, summary);
 
             _startButton.interactable = _playable;
-            string unavailableReason = item.StatusText == "缺少音频" ? "缺少音频文件" : item.StatusText;
+            string unavailableReason = item.StatusText;
             _startLabel.text = _playable ? "开始演奏" : "无法演奏 · " + unavailableReason;
             _startLabel.fontSize = _playable ? 28f : 24f;
             LibraryWidgets.Inset(_startLabel.rectTransform, _playable ? 40f : 0f, 0f, 0f, 0f);
@@ -564,6 +564,7 @@ namespace OpenSekai.App.UI
         {
             const float TITLE_TOP = 54f;
             const float CREDIT_GAP = 18f;
+            const float CREDIT_NAME_WIDTH = 96f;
             float titleHeight = Mathf.Clamp(Mathf.Ceil(_title.GetPreferredValues(_title.text, _info.rect.width, 0f).y),
                 TITLE_LINE_HEIGHT, TITLE_LINE_HEIGHT * 2f);
             LibraryWidgets.TopStrip(_title.rectTransform, 0f, 0f, TITLE_TOP, titleHeight);
@@ -571,8 +572,8 @@ namespace OpenSekai.App.UI
             {
                 float top = TITLE_TOP + titleHeight + CREDIT_GAP + i * 36f;
                 Vector2 anchor = new Vector2(0f, 1f);
-                LibraryWidgets.Place(_creditNames[i], anchor, anchor, new Vector2(0f, -top), new Vector2(64f, 30f));
-                LibraryWidgets.TopStrip(_credits[i].rectTransform, 68f, 0f, top, 30f);
+                LibraryWidgets.Place(_creditNames[i], anchor, anchor, new Vector2(0f, -top), new Vector2(CREDIT_NAME_WIDTH, 30f));
+                LibraryWidgets.TopStrip(_credits[i].rectTransform, CREDIT_NAME_WIDTH + 8f, 0f, top, 30f);
             }
         }
 

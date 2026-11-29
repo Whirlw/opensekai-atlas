@@ -202,8 +202,8 @@ namespace OpenSekai.App.UI
 
             top += 28f + FIELD_HEIGHT + 10f;
             const float GRADE_WIDTH = 190f;
-            DanWidgets.Caption(right, "阶位（决定边框）", 4f, top, 260f);
-            DanWidgets.Caption(right, "等级", width - GRADE_WIDTH + 4f, top, GRADE_WIDTH);
+            DanWidgets.Caption(right, "段位牌阶位（决定边框）", 4f, top, 260f);
+            DanWidgets.Caption(right, "段位牌等级", width - GRADE_WIDTH + 4f, top, GRADE_WIDTH);
             RectTransform medalRow = LibraryUi.CreateRect("Medal", right);
             LibraryWidgets.TopStrip(medalRow, 0f, 0f, top + 28f, TIER_HEIGHT);
             float tierWidth = (width - GRADE_WIDTH - 20f - 8f * MedalTiers.TOP) / (MedalTiers.TOP + 1);
@@ -238,11 +238,11 @@ namespace OpenSekai.App.UI
             _gradePicker = new MedalGradePicker(layer, picked => ChooseGrade(picked));
 
             top += 28f + TIER_HEIGHT + 12f;
-            DanWidgets.Caption(right, "初始生命与每个判定的扣血", 4f, top);
+            DanWidgets.Caption(right, "初始生命值与各判定的扣减值", 4f, top);
             RectTransform lifeRow = LibraryUi.CreateRect("Life", right);
             LibraryWidgets.TopStrip(lifeRow, 0f, 0f, top + 28f, FIELD_HEIGHT + 24f);
             const float LIFE_WIDTH = 150f;
-            TextMeshProUGUI lifeName = LibraryWidgets.Label("LifeName", lifeRow, "初始生命", 14f, DanCopy.Life, FontStyles.Bold,
+            TextMeshProUGUI lifeName = LibraryWidgets.Label("LifeName", lifeRow, "初始生命值", 14f, DanCopy.Life, FontStyles.Bold,
                 TextAlignmentOptions.Center);
             LibraryWidgets.Place(lifeName.rectTransform, topLeft, topLeft, Vector2.zero, new Vector2(LIFE_WIDTH, 20f));
             _life = DanWidgets.NumberField(lifeRow, "InitialLife", FIELD_HEIGHT);
@@ -289,8 +289,8 @@ namespace OpenSekai.App.UI
             _source = source;
             _modal.Title.text = source == null ? "新建段位" : "编辑段位";
             _modal.Subtitle.text = source == null
-                ? "从曲库选择谱面或粘贴 Sonolus 关卡链接，再设定扣血与段位牌"
-                : "保存后成为一个新的段位；原来的段位、通关记录和已取得的段位牌都会保留";
+                ? "从曲库选择谱面或粘贴 Sonolus 谱面链接，再设定挑战规则与段位牌"
+                : "另存为一套新段位，原段位及其挑战记录和段位牌仍可查看";
             if (source != null) Load(source);
             else LoadFresh();
             _modal.Open();
@@ -324,7 +324,7 @@ namespace OpenSekai.App.UI
         private void RefreshRules()
         {
             _pauseToggle.GetComponentInChildren<TextMeshProUGUI>().text = _allowPause ? "暂停：允许" : "暂停：禁止";
-            _failToggle.GetComponentInChildren<TextMeshProUGUI>().text = _failOnZero ? "清零：立即失败" : "清零：打完整套";
+            _failToggle.GetComponentInChildren<TextMeshProUGUI>().text = _failOnZero ? "耗尽时立即失败" : "耗尽后打完整套";
             _restToggle.GetComponentInChildren<TextMeshProUGUI>().text = _restEnabled ? "曲间休息（秒）" : "曲间休息：关";
             _restSeconds.interactable = _restEnabled;
         }
@@ -558,7 +558,7 @@ namespace OpenSekai.App.UI
             ScrollToEnd();
             ClearMessage();
             UiSound.Play(UiCue.Success);
-            _toast?.Invoke("已添加 " + links.Count + " 首谱面");
+            _toast?.Invoke("已添加 " + links.Count + " 首曲目");
         }
 
         private void Move(int index, int direction)
@@ -675,7 +675,7 @@ namespace OpenSekai.App.UI
             if (life == null || life.Value <= 0)
             {
                 DanWidgets.SetFieldError(_life, true);
-                ShowError("初始生命需要是大于 0 的整数");
+                ShowError("初始生命值需要是大于 0 的整数");
                 return null;
             }
 
@@ -686,7 +686,7 @@ namespace OpenSekai.App.UI
                 if (cost == null)
                 {
                     DanWidgets.SetFieldError(_damage[i], true);
-                    ShowError("请填写 " + DanCopy.JudgeNames[i] + " 的扣血，不扣血就填 0");
+                    ShowError("请填写 " + DanCopy.JudgeNames[i] + " 扣除的生命值，不扣除就填 0");
                     return null;
                 }
 

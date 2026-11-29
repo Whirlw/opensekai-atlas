@@ -37,7 +37,7 @@ namespace OpenSekai.EditorTools.Screenshots
         private const int BASE_BPM = 120;
         private const float FILLER_SECONDS = 9f;
 
-        /// <summary>The song whose audio is left out, so the list shows 缺少音频.</summary>
+        /// <summary>The song whose audio is left out, so the list shows 缺少音乐文件.</summary>
         private const string WITHOUT_AUDIO = "Faraway Choir";
 
         /// <summary>The song whose cover is left out, so the page shows its placeholder.</summary>

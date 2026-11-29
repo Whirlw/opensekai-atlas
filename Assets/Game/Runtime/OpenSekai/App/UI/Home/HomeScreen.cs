@@ -1565,7 +1565,7 @@ namespace OpenSekai.App.UI
                     snapshot.RankingScore, snapshot.RankingTier, snapshot.Best30.Entries.Count, plays, MedalLook.Of(snapshot.WornMedals), false));
                 _view.SetShopStatus("金币 " + ProfileCopy.Number(snapshot.Coins));
                 int courses = store.ReadDanDefinitions().Count;
-                _view.SetDanStatus(courses == 0 ? "开始挑战" : courses + " 个段位  ·  已通过 " + snapshot.EarnedDanIds.Count);
+                _view.SetDanStatus(courses == 0 ? "开始挑战" : courses + " 套段位  ·  已通过 " + snapshot.EarnedDanIds.Count + " 套");
                 int goals = 0;
                 int unlocked = 0;
                 int claimable = 0;

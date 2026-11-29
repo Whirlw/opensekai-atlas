@@ -47,7 +47,7 @@ namespace OpenSekai.App.UI
             Strip(version.rectTransform, textLeft, 72f, 30f);
 
             TextMeshProUGUI summary = LibraryWidgets.Label(
-                "Summary", body, "开源下落式音游，支持导入本地曲包。\n在 Sonolus 搜谱、试听或直接游玩。\n点「下载」加入曲库，随时离线打歌。", 22f,
+                "Summary", body, "开源下落式音游，支持导入本地曲包。\n在 Sonolus 搜索谱面、试听或临时游玩。\n点「下载」将曲包加入曲库，离线也能游玩。", 22f,
                 LibraryTheme.Colors.TextSecondary);
             summary.textWrappingMode = TextWrappingModes.Normal;
             summary.overflowMode = TextOverflowModes.Overflow;

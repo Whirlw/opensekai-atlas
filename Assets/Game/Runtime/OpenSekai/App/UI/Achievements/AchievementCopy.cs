@@ -105,7 +105,7 @@ namespace OpenSekai.App.UI
         internal static readonly Color32 PrismStart = new Color32(255, 146, 214, 255);
         internal static readonly Color32 PrismEnd = new Color32(112, 224, 255, 255);
 
-        internal const string HITS_RULE = "Perfect、Great、Good、Bad 都算，段位各曲与中途结束前的击打也算；Miss 和自动游玩不计";
+        internal const string HITS_RULE = "Perfect、Great、Good、Bad 都算，段位各曲与中途退出前的击打也算；Miss 和自动演奏不计";
 
         internal static readonly string[] CategoryNames = { "全部", "练习曲库", "单谱技巧", "稳定发挥", "段位组曲", "特殊奖牌" };
 
@@ -121,14 +121,14 @@ namespace OpenSekai.App.UI
                 AchievementCategory.Practice, AchievementGlyph.Hits, "500K", "HITS", HitsTint, 3),
             ["manual_hits_1000000"] = new AchievementLook("百万键之路", "1,000,000 HITS", "累计击打 1,000,000 个音符", HITS_RULE,
                 AchievementCategory.Practice, AchievementGlyph.Hits, "1M", "HITS", HitsTint, 4),
-            ["fc_lv25"] = new AchievementLook("高阶全连", "FULL COMBO · LV.25+", "在 Lv.25 及以上的谱面取得 FULL COMBO",
-                "普通模式手动通关即可，ALL PERFECT 同样算数；段位中的曲目不计",
+            ["fc_lv25"] = new AchievementLook("高阶全连", "FULL COMBO · LV.25+", "在 Lv.25 及以上的谱面取得全连",
+                "全 Perfect 也计为全连；段位中的曲目不计",
                 AchievementCategory.Technique, AchievementGlyph.FullCombo, "FC", "LV25+", FullComboTint, 2),
-            ["fc_lv28_10"] = new AchievementLook("十面全连", "10 × FULL COMBO · LV.28+", "在 10 张 Lv.28 及以上的谱面取得 FULL COMBO",
-                "按谱面计数，同一张谱反复全连只算一张；ALL PERFECT 同样算数",
+            ["fc_lv28_10"] = new AchievementLook("十面全连", "10 × FULL COMBO · LV.28+", "在 10 张 Lv.28 及以上的谱面取得全连",
+                "同一张谱面只计 1 次；全 Perfect 也计为全连",
                 AchievementCategory.Technique, AchievementGlyph.FullCombo, "FC", "×10", FullComboDeepTint, 3),
-            ["first_ap"] = new AchievementLook("完美无缺", "ALL PERFECT", "首次取得 ALL PERFECT",
-                "普通模式手动通关，每一个判定都是 Perfect",
+            ["first_ap"] = new AchievementLook("完美无缺", "ALL PERFECT", "首次取得全 Perfect",
+                "手动通关且所有判定均为 Perfect；段位中的曲目不计",
                 AchievementCategory.Technique, AchievementGlyph.AllPerfect, "AP", string.Empty, AllPerfectTint, 2),
             ["first_dan_pass"] = new AchievementLook("初获段位", "DAN CLEAR", "首次通过段位挑战",
                 "打完段位的全部曲目时仍有生命即为通过，任何段位都算",
@@ -267,16 +267,16 @@ namespace OpenSekai.App.UI
             {
                 case AchievementMetric.ManualHits:
                     return new AchievementLook("累计击打 " + target, target + " HITS", "累计击打 " + target + " 个音符",
-                        "Perfect、Great、Good、Bad 都算；Miss 和自动游玩不计", AchievementCategory.Practice, AchievementGlyph.Hits,
+                        "Perfect、Great、Good、Bad 都算；Miss 和自动演奏不计", AchievementCategory.Practice, AchievementGlyph.Hits,
                         Short(progress.Target), "HITS", HitsTint);
                 case AchievementMetric.FullComboCharts:
                     return new AchievementLook(target + " 张全连", target + " × FULL COMBO",
-                        "在 " + target + " 张" + level + "谱面取得 FULL COMBO", "按谱面计数，同一张谱只算一张",
+                        "在 " + target + " 张" + level + "谱面取得全连", "同一张谱面只计 1 次；全 Perfect 也计为全连",
                         AchievementCategory.Technique, AchievementGlyph.FullCombo, "FC",
                         progress.Target > 1 ? "×" + target : progress.MinimumLevel > 0 ? "LV" + progress.MinimumLevel + "+" : string.Empty,
                         FullComboTint);
                 case AchievementMetric.AllPerfect:
-                    return new AchievementLook("ALL PERFECT", "ALL PERFECT", "取得 ALL PERFECT", "普通模式手动通关，每一个判定都是 Perfect",
+                    return new AchievementLook("ALL PERFECT", "ALL PERFECT", "取得全 Perfect", "手动通关且所有判定均为 Perfect",
                         AchievementCategory.Technique, AchievementGlyph.AllPerfect, "AP", string.Empty, AllPerfectTint);
                 default:
                     return new AchievementLook("段位通关", "DAN CLEAR", "通过段位挑战", "打完段位的全部曲目时仍有生命即为通过",

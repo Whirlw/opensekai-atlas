@@ -176,7 +176,7 @@ public class ShareExportHelper {
             shareIntent.setType("application/zip");
             shareIntent.putExtra(Intent.EXTRA_STREAM, destUri);
             shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            activity.startActivity(Intent.createChooser(shareIntent, "分享谱面"));
+            activity.startActivity(Intent.createChooser(shareIntent, "分享曲包"));
         } catch (Exception e) {
             e.printStackTrace();
             // Fallback: try sharing via cache file
@@ -213,7 +213,7 @@ public class ShareExportHelper {
         shareIntent.setType("application/zip");
         shareIntent.putExtra(Intent.EXTRA_STREAM, shareUri);
         shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        activity.startActivity(Intent.createChooser(shareIntent, "分享谱面"));
+        activity.startActivity(Intent.createChooser(shareIntent, "分享曲包"));
     }
 
     /**

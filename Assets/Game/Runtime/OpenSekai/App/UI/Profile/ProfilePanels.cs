@@ -353,8 +353,8 @@ namespace OpenSekai.App.UI
         {
             _root = LibraryUi.CreateRect("ProfileImport", layer);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(1120f, 760f), "导入个人档案", () => _onCancel?.Invoke(), withSubtitle: true);
-            _modal.Subtitle.text = "确认前不会改动本机档案；同一局只会计入一次";
+            _modal = new LibraryModal(_root, new Vector2(1120f, 760f), "导入备份", () => _onCancel?.Invoke(), withSubtitle: true);
+            _modal.Subtitle.text = "确认合并前不会改动本机档案，同一局只会计入一次";
             RectTransform body = _modal.Body;
 
             string[] names = { "Added", "Duplicates", "Conflicts" };
@@ -445,9 +445,9 @@ namespace OpenSekai.App.UI
 
             var notes = new StringBuilder();
             if (preview.PurchasesAdded > 0)
-                notes.Append("新增 ").Append(preview.PurchasesAdded).Append(" 笔消费记录。\n");
+                notes.Append("新增 ").Append(preview.PurchasesAdded).Append(" 笔兑换记录。\n");
             if (preview.PurchasesRemoved > 0)
-                notes.Append("余额不足，将撤销 ").Append(preview.PurchasesRemoved).Append(" 笔本地消费。\n");
+                notes.Append("金币不足，将撤销 ").Append(preview.PurchasesRemoved).Append(" 笔本地兑换。\n");
             if (before != null && preview.Result != null && before.Coins != preview.Result.Coins)
                 notes.Append("金币余额 ").Append(ProfileCopy.Number(before.Coins)).Append(" → ")
                     .Append(ProfileCopy.Number(preview.Result.Coins)).Append("。\n");
@@ -467,7 +467,7 @@ namespace OpenSekai.App.UI
             {
                 notes.Append("段位：");
                 var parts = new List<string>();
-                if (preview.DanDefinitionsAdded > 0) parts.Add("新增 " + ProfileCopy.Number(preview.DanDefinitionsAdded) + " 个段位");
+                if (preview.DanDefinitionsAdded > 0) parts.Add("新增 " + ProfileCopy.Number(preview.DanDefinitionsAdded) + " 套段位");
                 if (preview.DanAttemptsAdded > 0) parts.Add(ProfileCopy.Number(preview.DanAttemptsAdded) + " 次挑战记录");
                 if (preview.DanDuplicates > 0) parts.Add(ProfileCopy.Number(preview.DanDuplicates) + " 项已在本机");
                 if (danConflicts > 0) parts.Add(ProfileCopy.Number(danConflicts) + " 次挑战与本机不同，保留本机");

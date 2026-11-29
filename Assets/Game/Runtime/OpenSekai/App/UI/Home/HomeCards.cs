@@ -127,6 +127,8 @@ namespace OpenSekai.App.UI
     /// </summary>
     internal sealed class HomeLibraryCard : IHomeCard
     {
+        private const string DESCRIPTION = "导入曲包 · 试听音乐 · 开始演奏";
+
         private const int COLUMNS = 3;
         private const int ROWS = 6;
         private const float TEXT_WIDTH = 600f;
@@ -241,7 +243,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(title.rectTransform, topLeft, topLeft, new Vector2(pad - 4f, -pad - 34f), new Vector2(TEXT_WIDTH, 120f));
 
             _description = LibraryWidgets.Label(
-                "Description", copyRoot, "导入曲包 · 试听预览 · 开始演奏", 23f, LibraryTheme.Colors.TextSecondary);
+                "Description", copyRoot, DESCRIPTION, 23f, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.Place(_description.rectTransform, topLeft, topLeft, new Vector2(pad, -pad - 160f),
                 new Vector2(TEXT_WIDTH - pad - 24f, 34f));
 
@@ -300,11 +302,11 @@ namespace OpenSekai.App.UI
             ApplyCount(_counted);
             if (_summary.PackageCount == 0)
             {
-                _description.text = "还没有曲包，进去导入第一首吧";
+                _description.text = "曲库为空，导入曲包即可游玩";
             }
             else
             {
-                _description.text = "导入曲包 · 试听预览 · 开始演奏";
+                _description.text = DESCRIPTION;
             }
 
             if (string.IsNullOrEmpty(_summary.RecentTitle))

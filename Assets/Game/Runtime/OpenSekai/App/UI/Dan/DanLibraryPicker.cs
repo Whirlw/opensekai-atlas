@@ -33,7 +33,7 @@ namespace OpenSekai.App.UI
             RectTransform root = LibraryUi.CreateRect("DanLibraryPicker", parent);
             LibraryUi.Stretch(root);
             _modal = new LibraryModal(root, new Vector2(1000f, 760f), title, Close);
-            _search = LibraryWidgets.TextField("Search", _modal.Body, 58f, "搜索曲名或谱师", LibraryIcon.Search, 22f);
+            _search = LibraryWidgets.TextField("Search", _modal.Body, 58f, "搜索曲名或谱面作者", LibraryIcon.Search, 22f);
             _search.textComponent.richText = false;
             LibraryWidgets.TopStrip((RectTransform)_search.transform, 0f, 0f, 0f, 58f);
             _search.onValueChanged.AddListener(Filter);

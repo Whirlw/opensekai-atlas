@@ -112,10 +112,10 @@ namespace OpenSekai.Shared.UI
             Button resume = CreateButton("Resume", panel, "继续", Resume, 420f, 68f);
             Place((RectTransform)resume.transform, 250f);
 
-            Button retry = CreateButton("Retry", panel, "重开", Retry, 420f, 68f);
+            Button retry = CreateButton("Retry", panel, "重试", Retry, 420f, 68f);
             Place((RectTransform)retry.transform, 160f);
 
-            Button quit = CreateButton("Quit", panel, "退出到曲库", Quit, 420f, 68f);
+            Button quit = CreateButton("Quit", panel, "返回曲库", Quit, 420f, 68f);
             Place((RectTransform)quit.transform, 70f);
         }
 

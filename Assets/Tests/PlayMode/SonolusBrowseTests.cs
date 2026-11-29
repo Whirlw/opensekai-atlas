@@ -98,6 +98,39 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator UninstalledDetailsDistinguishListeningTemporaryPlayAndDownload()
+        {
+            var address = SonolusServerAddress.Parse("example.invalid");
+            var session = new SonolusSession(new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl), address);
+            var item = new JObject
+            {
+                ["name"] = Guid.NewGuid().ToString("N"),
+                ["engine"] = new JObject { ["name"] = SonolusLevelInstaller.SUPPORTED_ENGINE },
+                ["data"] = new JObject { ["url"] = "/chart" },
+                ["bgm"] = new JObject { ["url"] = "/music" }
+            };
+            var details = SonolusLevelDetails.From(new JObject { ["item"] = item });
+            var screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                using var page = new SonolusLevelPage(screen, session, details.Level, (_, __) => UniTask.FromResult(details));
+                page.OnShown();
+                yield return null;
+
+                var actions = page.Root.Find("Main/Left");
+                Assert.That(actions.Find("Play").GetComponentInChildren<TMP_Text>().text, Is.EqualTo("临时游玩"));
+                Assert.That(actions.Find("Download").GetComponentInChildren<TMP_Text>().text, Is.EqualTo("下载"));
+                Assert.That(actions.Find("Preview").GetComponentInChildren<TMP_Text>().text, Is.EqualTo("试听"));
+                Assert.That(actions.Find("State").GetComponent<TMP_Text>().text, Does.Contain("曲包加入曲库"));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ReturningFromHomeRestartsTheInterruptedFirstSearchPage()
         {
             var firstPage = new UniTaskCompletionSource<SonolusPage<SonolusLevel>>();

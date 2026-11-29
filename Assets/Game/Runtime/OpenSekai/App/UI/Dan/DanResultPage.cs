@@ -149,7 +149,7 @@ namespace OpenSekai.App.UI
             _reason.richText = false;
             LibraryWidgets.TopStrip(_reason.rectTransform, 12f, 0f, 272f, 32f);
 
-            DanWidgets.Caption(left, "剩余生命", 12f, 330f);
+            DanWidgets.Caption(left, "剩余生命值", 12f, 330f);
             _life = LibraryWidgets.Label("Life", left, "0", 96f, LibraryTheme.Colors.TextPrimary);
             LibraryUi.UseCondensedFont(_life);
             _life.overflowMode = TextOverflowModes.Overflow;
@@ -458,7 +458,7 @@ namespace OpenSekai.App.UI
                     return "完成全部 " + count + " 首";
                 case DanOutcome.Failed:
                 {
-                    if (!model.Definition.FailOnZero) return "已打完全部 " + count + " 首，结算生命为 0";
+                    if (!model.Definition.FailOnZero) return "已打完全部 " + count + " 首，剩余生命值为 0";
                     DanSongResult last = attempt.Songs[attempt.Songs.Count - 1];
                     return "第 " + attempt.Songs.Count + " 首「" + last.Title + "」生命耗尽  ·  " + DanCopy.Clock(last.PositionMs);
                 }

@@ -22,7 +22,7 @@ namespace OpenSekai.App.UI
         internal static string NextTier(long total)
         {
             int? threshold = RankingRules.NextTierThreshold(total);
-            return threshold.HasValue ? "距下一评级还差 " + Number(threshold.Value - total) + " 分" : "已达最高评级";
+            return threshold.HasValue ? "距下一档个人评级还差 " + Number(threshold.Value - total) + " 分" : "已达最高个人评级";
         }
 
         /// <summary>The song's name as the run saved it.</summary>
@@ -129,8 +129,8 @@ namespace OpenSekai.App.UI
         internal static string HistoryNote(CustomMusicScorePlayHistoryRecord play)
         {
             if (play.SchemaVersion < 3 || !play.EndReason.HasValue) return "旧版记录 · 不计入";
-            if (IsAuto(play)) return "自动演奏 · 不计入";
-            if (play.EndReason == PlayResultKind.Failed) return "未完成 · 不计入";
+            if (IsAuto(play)) return LibraryModes.AUTO_TITLE + " · 不计入";
+            if (play.EndReason == PlayResultKind.Failed) return "未通关 · 不计入";
             if (play.EndReason == PlayResultKind.Retired) return "中途退出 · 不计入";
             return null;
         }
@@ -164,7 +164,7 @@ namespace OpenSekai.App.UI
                 case InvalidDataException _:
                     return importing ? "备份文件无效或已损坏，没有导入任何内容" : "游玩记录超过备份上限，无法导出";
                 case PlatformNotSupportedException _:
-                    return "当前平台不支持" + action + "个人档案";
+                    return "当前平台不支持" + action + "备份";
                 case UnauthorizedAccessException _:
                     return "没有读写权限，" + action + "失败";
                 case InvalidOperationException _:

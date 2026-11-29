@@ -110,7 +110,7 @@ namespace OpenSekai.App.UI
     /// with a crystal per letter; α to δ gather X's row into one great summit and one great stone with
     /// a star on the tip, points leaving the plate's ends and hanging under it.</item>
     /// <item>Consistency: 今日歌单 a checklist taped at its corners, 全连接力 interlocking links, 复习
-    /// index tabs and a bookmark, 半音阶 a stepped top edge, 把断点接上 a crack stitched shut, the
+    /// index tabs and a bookmark, 半音阶 a stepped top edge, 断点续接 a crack stitched shut, the
     /// Ranking Score medals a constellation in their tier's color.</item>
     /// <item>Course: 过段 stacked plates with cut corners, 后光 a halo with rays behind the emblem.</item>
     /// <item>特殊: 白昼折光 comes apart into five colors toward its right end, 不落幕的安可 is a ticket

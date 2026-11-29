@@ -99,7 +99,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             ["Minimum Rating"] = "最低等级",
             ["Maximum Rating"] = "最高等级",
             ["Title Contains"] = "标题包含",
-            ["Chart Author Name Contains"] = "谱师名称包含",
+            ["Chart Author Name Contains"] = "谱面作者名称包含",
             ["Description Contains"] = "简介包含",
             ["Artists Contains"] = "艺术家名称包含",
             ["Minimum Likes"] = "最少点赞数",

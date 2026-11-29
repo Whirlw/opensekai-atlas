@@ -105,7 +105,7 @@ namespace OpenSekai.App.Playback
                 {
                     return Result(PlayStartStatus.Failed, "曲库界面尚未就绪。");
                 }
-                progress?.Invoke("正在读取谱面...");
+                progress?.Invoke("正在读取谱面…");
                 await UniTask.DelayFrame(1, cancellationToken: cancellationToken);
                 if (request.DanSong == null && !await _surface.PrepareLiveLoadingAsync(cancellationToken))
                 {
@@ -133,17 +133,17 @@ namespace OpenSekai.App.Playback
                     () => PrepareChart(request, cached, conversion, settings, cancellationToken), cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!IsRequestSceneReady(request))
-                    return Result(PlayStartStatus.Failed, "曲库状态已变化，请重新开始游玩。");
+                    return Result(PlayStartStatus.Failed, "当前界面已切换，请返回后重试。");
                 if (chart == null || !chart.HasPlayableNotes)
                 {
                     if (chart?.NextRush == null || chart.Score?.HasVisualNotes != true)
                         return Result(PlayStartStatus.Failed, "没有可游玩的音符。");
                     if (!request.IsAuto)
-                        return Result(PlayStartStatus.Failed, "此谱面仅含装饰，请选择自动游玩。");
+                        return Result(PlayStartStatus.Failed, "此谱面仅含装饰，请选择「自动演奏」。");
                 }
                 _surface.BeginSession(chartHash);
                 cancellationToken.ThrowIfCancellationRequested();
-                progress?.Invoke("正在加载音频...");
+                progress?.Invoke("正在加载音乐…");
                 audioRegistrationStarted = true;
                 if (temporary != null)
                 {
@@ -151,7 +151,7 @@ namespace OpenSekai.App.Playback
                 }
                 else if (!await _audio.RegisterAsync(entry, cancellationToken))
                 {
-                    return Result(PlayStartStatus.Failed, "无法加载音频文件。");
+                    return Result(PlayStartStatus.Failed, "无法加载音乐文件。");
                 }
                 cancellationToken.ThrowIfCancellationRequested();
                 double audioDuration = request.Practice != null || request.DanSong is { Rate: not 1f } ? await _audio.PreparePracticeAsync(cancellationToken) : 0;
@@ -174,12 +174,12 @@ namespace OpenSekai.App.Playback
                     boot.RetrySource = "result";
                 }
                 cancellationToken.ThrowIfCancellationRequested();
-                string message = request.IsAuto ? "正在开始自动游玩..." : "正在开始游玩...";
+                string message = request.IsAuto ? "正在开始自动演奏…" : "正在开始游玩…";
                 progress?.Invoke(message);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!IsRequestSceneReady(request))
                 {
-                    return Result(PlayStartStatus.Failed, "曲库状态已变化，请重新开始游玩。");
+                    return Result(PlayStartStatus.Failed, "当前界面已切换，请返回后重试。");
                 }
 
                 _surface.SubscribeSceneExit(ReleaseStartLock);
@@ -259,7 +259,7 @@ namespace OpenSekai.App.Playback
             SongPackage entry = cached ?? SongPackageStorage.LoadEntry(request.PackageDirectory);
             if (entry == null) throw new InvalidDataException("无法加载曲包信息。");
             if (temporary == null && !File.Exists(entry.ScorePath)) throw new InvalidDataException("找不到谱面文件。");
-            if (temporary == null && !File.Exists(entry.AudioPath)) throw new InvalidDataException("找不到音频文件。");
+            if (temporary == null && !File.Exists(entry.AudioPath)) throw new InvalidDataException("找不到音乐文件。");
             token.ThrowIfCancellationRequested();
             var chart = temporary == null
                 ? RuntimeChartLoader.Load(entry, config, settings.ShowSimultaneousLine, settings.IsMirror)
@@ -270,7 +270,7 @@ namespace OpenSekai.App.Playback
 
         private static async UniTask RegisterTemporaryAudio(TemporarySongPackage package, CancellationToken token)
         {
-            if (package.Audio == null) throw new InvalidDataException("临时音频已释放，请返回服务器重新游玩。");
+            if (package.Audio == null) throw new InvalidDataException("临时游玩的音乐已释放，请返回服务器再点「临时游玩」。");
             var sound = SoundManager.Instance;
             sound.IngameBgmGain = 1f;
             PackageAudio.RegisterClip(package.Metadata, package.Audio, ownsClip: false);

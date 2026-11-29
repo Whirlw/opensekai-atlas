@@ -292,12 +292,12 @@ namespace OpenSekai.App.UI
                 if (medalSlot.HasValue) _medals.Open(Medals, Snapshot.WornMedals, medalSlot.Value);
                 else OpenBadges();
                 DataChanged?.Invoke(false);
-                ShowToast(medalSlot.HasValue ? "已按存档刷新奖牌" : "已按 Best 30 重算评级");
+                ShowToast(medalSlot.HasValue ? "已刷新奖牌" : "已按 Best 30 重算个人评级");
             }
             catch (Exception exception)
             {
                 Debug.LogWarning("[Profile] Could not refresh rewards: " + exception.Message);
-                ShowToast("刷新失败，请重试");
+                ShowToast(medalSlot.HasValue ? "奖牌刷新失败，请重试" : "个人评级刷新失败，请重试");
             }
         }
 
@@ -316,9 +316,9 @@ namespace OpenSekai.App.UI
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
-                Debug.LogWarning("[Profile] Could not wear the medal: " + exception.Message);
+                Debug.LogWarning("[Profile] Could not save medal selection: " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                ShowToast("保存失败：文件无法写入");
+                ShowToast("奖牌佩戴设置保存失败，请重试");
                 return false;
             }
 
@@ -584,7 +584,7 @@ namespace OpenSekai.App.UI
             {
                 Debug.LogWarning("[Profile] Could not save the profile: " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                ShowToast("保存失败：文件无法写入");
+                ShowToast("个人资料保存失败，请重试");
                 return false;
             }
 
@@ -651,7 +651,7 @@ namespace OpenSekai.App.UI
         {
             var cancellation = new CancellationTokenSource();
             _operation = cancellation;
-            _busy.Show("正在导出…", "打包头像、昵称与全部游玩记录", "准备完成后会打开系统的保存位置", () => cancellation.Cancel());
+            _busy.Show("正在导出备份…", "打包头像、昵称与全部游玩记录", "准备完成后会打开系统的保存位置", () => cancellation.Cancel());
             try
             {
                 bool saved = await ProfileBackupPicker.ExportAsync(cancellation.Token, Store);
@@ -661,7 +661,7 @@ namespace OpenSekai.App.UI
                 {
                     Reload(true);
                     UiSound.Play(UiCue.Success);
-                    ShowToast("个人档案已导出");
+                    ShowToast("备份已导出");
                     if (thenClear && _presented && HistoryBackedUp && HistoryCount > 0)
                     {
                         _deletion.ShowClear(HistoryCount, true, () => ApplyDeletion(null), ExportThenClear);
@@ -669,12 +669,12 @@ namespace OpenSekai.App.UI
                 }
                 else
                 {
-                    ShowToast("已取消导出");
+                    ShowToast("已取消导出备份");
                 }
             }
             catch (OperationCanceledException)
             {
-                if (this != null) ShowToast("已取消导出");
+                if (this != null) ShowToast("已取消导出备份");
             }
             catch (Exception exception)
             {
@@ -785,7 +785,7 @@ namespace OpenSekai.App.UI
             ShowToast(preview.Added > 0
                 ? "已合并 " + ProfileCopy.Number(preview.Added) + " 局" + (dan > 0 ? "与段位记录" : string.Empty) + score
                 : dan > 0 ? "已合并备份中的段位与挑战记录"
-                : preview.PurchasesAdded > 0 ? "已合并 " + preview.PurchasesAdded + " 笔消费记录"
+                : preview.PurchasesAdded > 0 ? "已合并 " + preview.PurchasesAdded + " 笔兑换记录"
                 : preview.RestoresAppearance ? "已恢复备份中的头像与昵称" : "已合并备份中解锁的成就");
             // One card for every goal the merged history reaches; a backup merged twice reaches nothing new.
             if (_unlock.Bind(preview.ReachedAchievementIds, "合并备份后可解锁")) _unlock.Play();

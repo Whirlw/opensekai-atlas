@@ -88,7 +88,7 @@ namespace OpenSekai.App.UI
                         steps.Add(PracticeStep.Play(Speed(value)));
                         break;
                     case 's':
-                        throw new FormatException("剪辑不再有休息段：每一遍开始前会自动倒计时，去掉以 s 结尾的步骤即可。");
+                        throw new FormatException("每遍练习前会自动倒计时，请从练习序列移除以 s 结尾的休息步骤。");
                     default:
                         throw new FormatException("每一遍写成倍速并以 x 结尾，例如 0.7x。");
                 }

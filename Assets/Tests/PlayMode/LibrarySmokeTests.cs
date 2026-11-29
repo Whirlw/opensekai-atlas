@@ -380,7 +380,7 @@ namespace OpenSekai.Tests.PlayMode
                 var song = page.Find("ClipsPage/Body/Right/Editor/Surface/Body/Song").GetComponent<Button>();
                 Click(song);
                 yield return WaitFor(() => picker.gameObject.activeInHierarchy, BOOT_TIMEOUT_SECONDS, "opening the chart picker");
-                Assert.That(picker.Find("Frame/Card/Title").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("选择练习谱面"));
+                Assert.That(picker.Find("Frame/Card/Title").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("选择剪辑的谱面"));
                 Assert.That(picker.GetComponentInChildren<TMP_InputField>().IsInteractable(), Is.True);
             }
             finally
@@ -512,7 +512,7 @@ namespace OpenSekai.Tests.PlayMode
                 string fixture = Path.GetFullPath(Path.Combine(Application.dataPath, "../Tools/fixtures/baseline_tap"));
                 packages.ImportFolder(fixture);
                 var missing = packages.CreateNewEntry();
-                missing.Manifest.title = "ZZZ 缺少音频";
+                missing.Manifest.title = "ZZZ 缺少音乐文件";
                 packages.SaveManifest(missing, missing.Manifest);
 
                 // The fixture replaces the current page, including its camera and audio listener.
@@ -1283,7 +1283,7 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(refreshRect.offsetMin.y, Is.EqualTo(rulesRect.offsetMin.y));
                 Assert.That(refreshRect.rect.size, Is.EqualTo(new Vector2(196f, 56f)));
                 var refreshLabel = refresh.GetComponentInChildren<TextMeshProUGUI>();
-                Assert.That(refreshLabel.text, Is.EqualTo("刷新Ranked状态"));
+                Assert.That(refreshLabel.text, Is.EqualTo("刷新 Ranked 状态"));
                 Assert.That(checks, Is.Zero, "opening details must only read the local verdict");
                 Assert.That(verdict.text, Is.EqualTo(LibraryChartInfoPanel.RANKED_BANNER));
 
@@ -1296,7 +1296,7 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(refresh.interactable, Is.True);
                 Assert.That(verdict.text, Is.EqualTo(LibraryChartInfoPanel.RANKED_BANNER));
                 Assert.That(note.text, Is.EqualTo("连接失败"));
-                Assert.That(refreshLabel.text, Is.EqualTo("刷新Ranked状态"));
+                Assert.That(refreshLabel.text, Is.EqualTo("刷新 Ranked 状态"));
 
                 request = new UniTaskCompletionSource<RankCheck>();
                 refresh.onClick.Invoke();

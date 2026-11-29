@@ -42,7 +42,7 @@ namespace OpenSekai.EditorTools
             // Fixed labels and common title characters. Imported song metadata can still grow the atlas.
             const string LABELS = "…·、，。：（）「」ー☆★♪×–—♥" +
                 "曲库首页服务器资源包导入设置返回刷新搜索曲名作者歌手封面占位演唱作曲谱面试听中" +
-                "最佳成绩最大连击自动演奏开始缺少音频文件无法上次游玩还没有记录不完整" +
+                "最佳成绩最大连击自动演奏开始缺少音乐文件无法上次游玩还没有记录不完整" +
                 "完成一次后这里会显示判定分布和重新的即可首按标题等级最近制谱人难度分组排序" +
                 "综合评价达成情况未通关全连完美游玩时间新到旧低高中止失败成绩暂无分类未知" +
                 "音量预览详情操作删除取消收藏只看已全部更多精选单人模式";

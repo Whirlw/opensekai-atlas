@@ -565,9 +565,9 @@ namespace OpenSekai.App.UI
                 InstalledMaterialPack installed = State?.FindPack(pack.PackId, pack.Digest);
                 string name = PackWidgets.PackName(installed ?? pack);
                 bool sibling = !duplicate && State != null && State.Installed.Count(p => p.PackId == pack.PackId) > 1;
-                ShowToast(duplicate ? "已安装过相同内容：" + name
-                    : sibling ? "已导入 " + name + " 的新修订，当前选择仍使用原修订"
-                    : "已导入 " + name + "，可在下方选用");
+                ShowToast(duplicate ? "已安装相同的资源包「" + name + "」"
+                    : sibling ? "已安装资源包「" + name + "」的新修订，当前选择仍使用原修订"
+                    : "已安装资源包「" + name + "」，可在下方选用");
                 if (installed != null && Top is PackOverviewPage) OpenPack(installed);
             }
             catch (Exception e) when (e is OperationCanceledException || IsWriteFailure(e) || e is ArgumentException)

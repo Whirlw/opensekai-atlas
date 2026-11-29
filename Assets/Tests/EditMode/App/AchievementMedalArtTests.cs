@@ -92,7 +92,7 @@ namespace OpenSekai.Tests.EditMode
             }
 
             Assert.That(AchievementCopy.For("EAR-05").Goal, Does.Contain("15 局").And.Contain("99.5%"));
-            Assert.That(AchievementCopy.For("FC-04").Goal, Is.EqualTo("在 10 张 Lv.30+、1,000 键以上的谱面取得 FULL COMBO"));
+            Assert.That(AchievementCopy.For("FC-04").Goal, Is.EqualTo("在 10 张 Lv.30+、1,000 键以上的谱面取得全连"));
             Assert.That(AchievementCopy.Count(new AchievementProgress(AchievementGoals.Find("DAY-03"), 4)), Is.EqualTo("4 / 30 天"));
         }
 

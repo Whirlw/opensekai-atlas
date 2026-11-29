@@ -63,7 +63,7 @@ namespace OpenSekai.App.Playback
                     throw Error($"songs[{links.Count}]");
                 links.Add(server.LevelPage(level));
             }
-            if (links.Count < 2) throw new DanFieldException("songs", "段位至少需要两首谱面。");
+            if (links.Count < 2) throw new DanFieldException("songs", "段位至少需要两首曲目。");
             Songs = links.AsReadOnly();
             AllowPause = allowPause;
             FailOnZero = failOnZero;

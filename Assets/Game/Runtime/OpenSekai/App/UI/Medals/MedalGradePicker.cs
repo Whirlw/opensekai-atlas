@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace OpenSekai.App.UI
 {
-    /// <summary>选择等级: 无, I to X and α to ω as tiles. A tap picks the grade and closes the card.</summary>
+    /// <summary>选择段位牌等级: 无, I to X and α to ω as tiles. A tap picks the grade and closes the card.</summary>
     internal sealed class MedalGradePicker : IDisposable
     {
         private const float CARD_WIDTH = 1040f;
@@ -27,7 +27,7 @@ namespace OpenSekai.App.UI
             _onChoose = onChoose;
             RectTransform root = LibraryUi.CreateRect("MedalGradePicker", layer);
             LibraryUi.Stretch(root);
-            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "选择等级", Close);
+            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "选择段位牌等级", Close);
             RectTransform body = _modal.Body;
             float width = CARD_WIDTH - LibraryTheme.Layout.MODAL_PADDING * 2f;
             AddTile(body, null, "不显示", 0f, 0f, NONE_WIDTH);

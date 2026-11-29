@@ -155,7 +155,7 @@ namespace OpenSekai.App.UI
 
             for (int i = 0; i < SPARKS; i++) _sparkImages[i].color = i % 3 == 0 ? DanCopy.Pass : (Color32)light;
             _title.text = "取得「" + model.Definition.Label + "」";
-            _note.text = model.NewlyAwarded ? "首次通过，段位牌已收入个人信息，可以随时佩戴展示" : "再次通过这个段位，段位牌已在你的收藏中";
+            _note.text = model.NewlyAwarded ? "首次通过段位，已取得段位牌。可在个人信息中佩戴。" : "再次通过段位。已拥有对应的段位牌。";
             _equipped = model.Equipped;
             BindEquip();
             _root.gameObject.SetActive(true);

@@ -267,7 +267,7 @@ namespace OpenSekai.App.UI
         {
             UiSound.Play(UiCue.Warning);
             _quitArmedUntil = Time.unscaledTime + QUIT_WINDOW;
-            ServerWidgets.SetLabelledButton(_quit, "再点一次放弃", LibraryIcon.Close, LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
+            ServerWidgets.SetLabelledButton(_quit, "再点一次放弃挑战", LibraryIcon.Close, LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
         }
 
         private void DisarmQuit()
@@ -302,7 +302,7 @@ namespace OpenSekai.App.UI
             bool hasDifficulty = next?.Difficulty != null;
             _difficulty.gameObject.SetActive(hasDifficulty);
             if (hasDifficulty) PackWidgets.SetTag(_difficulty, next.Difficulty, LibraryTheme.Colors.Difficulty(next.DifficultyType));
-            _meta.text = next?.Charter != null ? "谱师  " + next.Charter : next?.Host ?? string.Empty;
+            _meta.text = next?.Charter != null ? "谱面作者  " + next.Charter : next?.Host ?? string.Empty;
             _meta.rectTransform.anchoredPosition = new Vector2(hasDifficulty ? _difficulty.sizeDelta.x + 16f : 0f, _meta.rectTransform.anchoredPosition.y);
             _jacketMark.text = songNumber.ToString(CultureInfo.InvariantCulture);
             _jacket.sprite = null;
@@ -332,7 +332,7 @@ namespace OpenSekai.App.UI
             if (last != null)
             {
                 int lost = last.StartingLife - last.Score.life;
-                _lastSong.text = "上一首「" + last.Title + "」" + (lost > 0 ? "  −" + DanCopy.Number(lost) : "  未扣血")
+                _lastSong.text = "上一首「" + last.Title + "」" + (lost > 0 ? "  −" + DanCopy.Number(lost) : "  未损失生命值")
                     + "  ·  " + DanCopy.Number(last.Score.totalScore) + " 分  ·  MISS " + DanCopy.Number(last.Score.missCount);
             }
             else
@@ -558,7 +558,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Outline(lifeCard, 30f);
             LibraryWidgets.Place(lifeCard.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(580f, 300f));
             Transform life = lifeCard.transform;
-            TextMeshProUGUI lifeCaption = LibraryWidgets.Label("Caption", life, "剩余生命", 20f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
+            TextMeshProUGUI lifeCaption = LibraryWidgets.Label("Caption", life, "剩余生命值", 20f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
             LibraryWidgets.TopStrip(lifeCaption.rectTransform, 36f, 36f, 30f, 30f);
             _life = LibraryWidgets.Label("Life", life, "0", 104f, LibraryTheme.Colors.TextPrimary);
             LibraryUi.UseCondensedFont(_life);

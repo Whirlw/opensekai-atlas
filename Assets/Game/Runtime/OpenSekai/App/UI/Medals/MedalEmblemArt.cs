@@ -360,7 +360,7 @@ namespace OpenSekai.App.UI
             }
         }
 
-        /// <summary>把断点接上: a break in the line, joined.</summary>
+        /// <summary>断点续接: a break in the line, joined.</summary>
         private static void Mended(VectorMesh m, Ink ink)
         {
             m.Line(-0.48f, 0f, -0.2f, 0f, 0.085f, ink);

@@ -299,7 +299,7 @@ namespace OpenSekai.App.UI
                 () => _settings.LongNoteBodyOpacity,
                 value => { _settings.LongNoteBodyOpacity = value; SaveSettings(); },
                 0f, 1f, 0.1f, "0.0", Percent);
-            _rows.AddSwitch(notes, "同时押线",
+            _rows.AddSwitch(notes, "同时线",
                 () => _settings.UseSimultaneousPushingLine,
                 value => { _settings.UseSimultaneousPushingLine = value; SaveSettings(); });
 
@@ -314,7 +314,7 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(feedback, "显示 FAST / LATE",
                 () => _settings.ShowFastLate,
                 value => { _settings.ShowFastLate = value; SaveSettings(); });
-            _rows.AddSwitch(feedback, "显示滑反提示",
+            _rows.AddSwitch(feedback, "显示划键方向提示",
                 () => _settings.ShowFlickMiss,
                 value => { _settings.ShowFlickMiss = value; SaveSettings(); });
             _rows.AddSwitch(feedback, "减法分数",
@@ -336,7 +336,7 @@ namespace OpenSekai.App.UI
                 () => _settings.VisualLatencyMs,
                 value => { _settings.VisualLatencyMs = TimingCompensation.ClampVisualLatency(value); SaveSettings(); });
             AddTimingRow(latency, "判定延迟",
-                "调整手动游玩时的判定窗口。如果打在节拍上却经常显示 LATE，可以增大这个值；经常显示 FAST 则可以减小。\n\n+30 ms 会让判定中心推迟 30 毫秒，−30 ms 会让它提前 30 毫秒。自动游玩忽略此项。",
+                "移动手动演奏的判定窗口。如果打在节拍上却经常显示 LATE，可以增大这个值；经常显示 FAST 则可以减小。\n\n+30 ms 会让判定中心推迟 30 毫秒，−30 ms 会让它提前 30 毫秒。此设置对自动演奏无效。",
                 () => _settings.JudgeOffsetMs,
                 value => { _settings.JudgeOffsetMs = TimingCompensation.ClampJudgeOffset(value); SaveSettings(); });
 

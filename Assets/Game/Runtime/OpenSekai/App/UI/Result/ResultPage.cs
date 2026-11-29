@@ -80,7 +80,7 @@ namespace OpenSekai.App.UI
         internal float Duration => _end;
 
         /// <param name="parent">The owner's full-screen layer; the page stretches over it.</param>
-        /// <param name="onRetry">再玩一次: start the same chart in the same mode.</param>
+        /// <param name="onRetry">重试: start the same chart in the same mode.</param>
         /// <param name="backLabel">Names where the back button leads.</param>
         internal static ResultPage Create(Transform parent, Action<PlayResult> onRetry, string backLabel)
         {
@@ -94,7 +94,7 @@ namespace OpenSekai.App.UI
         }
 
         /// <param name="cover">The package's jacket, when one is already decoded.</param>
-        /// <param name="accent">Follows the jacket: rank, glow and 再玩一次.</param>
+        /// <param name="accent">Follows the jacket: rank, glow and 重试.</param>
         internal void Show(PlayResult result, Sprite cover, Color32 accent)
         {
             if (result == null)

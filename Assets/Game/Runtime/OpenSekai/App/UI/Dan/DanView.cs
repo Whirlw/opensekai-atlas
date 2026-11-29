@@ -73,7 +73,7 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_root);
 
             RectTransform bar = ServerWidgets.TopBar(_root, "段位", screen.Back, screen.OpenSettings, out _, out _subtitle, out float rightInset);
-            _subtitle.text = "多首谱面连续挑战，生命延续到最后一首。通过即可取得段位牌";
+            _subtitle.text = "连续挑战多首曲目，生命值延续到最后一首。首次通过可取得段位牌";
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
             const float BUTTON_WIDTH = 212f;
             Button paste = ServerWidgets.LabelledButton(bar, "Paste", "粘贴段位", LibraryIcon.Download, () => screen.OpenPaste(), BUTTON_WIDTH, height,
@@ -109,7 +109,7 @@ namespace OpenSekai.App.UI
             RectTransform listArea = LibraryUi.CreateRect("ListArea", listCard);
             LibraryWidgets.Inset(listArea, 16f, 16f, 16f, 84f);
             _listContent = PackWidgets.Scroll(listArea, out _);
-            _listEmpty = PackWidgets.Paragraph(listArea, "Empty", "还没有段位。\n新建一个，或粘贴好友分享的段位文本。", 20f, LibraryTheme.Colors.TextMuted);
+            _listEmpty = PackWidgets.Paragraph(listArea, "Empty", "还没有段位。\n新建一套，或粘贴好友分享的段位文本。", 20f, LibraryTheme.Colors.TextMuted);
             _listEmpty.alignment = TextAlignmentOptions.Center;
             LibraryWidgets.Inset(_listEmpty.rectTransform, 24f, 0f, 24f, 120f);
 
@@ -129,7 +129,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_statusTag, topLeft, topLeft, new Vector2(statsLeft, -PAD), _statusTag.sizeDelta);
             _wornTag = PackWidgets.Tag(_detail, "佩戴中", HomeTheme.Colors.Violet, out _, 34f, true);
             LibraryWidgets.Place(_wornTag, topLeft, topLeft, new Vector2(statsLeft, -PAD), _wornTag.sizeDelta);
-            string[] captions = { "曲目数", "初始生命", "挑战次数" };
+            string[] captions = { "曲目数", "初始生命值", "挑战次数" };
             for (int i = 0; i < 3; i++)
             {
                 RectTransform stat = LibraryUi.CreateRect("Stat" + i, _detail);
@@ -151,7 +151,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Inset(scrollArea, PAD - 8f, FOOTER, PAD - 8f, PAD + 178f);
             _scrollContent = PackWidgets.Scroll(scrollArea, out _scroll);
             _songsCaption = DanWidgets.Caption(_scrollContent, "曲目顺序", 8f, 0f);
-            _damageCaption = DanWidgets.Caption(_scrollContent, "每个判定的扣血", 8f, 0f);
+            _damageCaption = DanWidgets.Caption(_scrollContent, "每个判定扣除的生命值", 8f, 0f);
             _damage = new DanJudgeTable(_scrollContent, "Damage", 28f);
             _attemptsCaption = DanWidgets.Caption(_scrollContent, "最近挑战", 8f, 0f);
             _attemptsEmpty = LibraryWidgets.Label("AttemptsEmpty", _scrollContent, "还没有挑战记录", 18f, LibraryTheme.Colors.TextMuted);
@@ -178,8 +178,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_welcomePlate.Root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), _welcomePlate.Root.sizeDelta);
             _welcomePlate.SetLook(new MedalLook("你的第一块段位牌", "star", null, DanStyles.ParseColor("#B692FF"), 0, null, true));
             _welcomeText = PackWidgets.Paragraph(_welcome, "Text",
-                "段位把几首谱面连成一场挑战：生命只在开始时给一次，每个判定按扣血表扣除，打完最后一首仍有生命就算通过。\n"
-                + "挑选谱面、设定生命与扣血、设计段位牌，再把分享文本发给好友，大家挑战的就是同一个段位。",
+                "一套段位由多首曲目组成。按顺序演奏，生命值在曲目之间延续，完成最后一首时生命值大于 0 即为通过。\n"
+                + "选择各首曲目的谱面，设定初始生命值与扣减规则，再设计通过后取得的段位牌。",
                 21f, LibraryTheme.Colors.TextSecondary);
             _welcomeText.alignment = TextAlignmentOptions.Top;
             LibraryWidgets.Place(_welcomeText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(0f, 50f), new Vector2(820f, 160f));
@@ -206,7 +206,7 @@ namespace OpenSekai.App.UI
                 if (record.Earned) earned++;
             }
 
-            _listCount.text = records.Count == 0 ? string.Empty : records.Count + " 个  ·  已通过 " + earned + " 个";
+            _listCount.text = records.Count == 0 ? string.Empty : records.Count + " 套  ·  已通过 " + earned + " 套";
             while (_rows.Count < records.Count)
             {
                 var row = new ListRow(_listContent, _rows.Count, _screen);
@@ -230,7 +230,7 @@ namespace OpenSekai.App.UI
             }
             else
             {
-                _listEmpty.text = "还没有段位。\n新建一个，或粘贴好友分享的段位文本。";
+                _listEmpty.text = "还没有段位。\n新建一套，或粘贴好友分享的段位文本。";
             }
 
             BindSelection();
@@ -293,7 +293,7 @@ namespace OpenSekai.App.UI
             _statValues[1].text = DanCopy.Number(definition.InitialLife);
             _statValues[2].text = record.Attempts.Count.ToString(CultureInfo.InvariantCulture);
             _best.text = record.Earned
-                ? "通过 " + record.Passes + " 次  ·  最多剩余生命 " + DanCopy.Number(record.BestLife) + " / " + DanCopy.Number(definition.InitialLife)
+                ? "通过 " + record.Passes + " 次  ·  " + DanCopy.BEST_REMAINING_LIFE + " " + DanCopy.Number(record.BestLife) + " / " + DanCopy.Number(definition.InitialLife)
                 : record.Attempts.Count > 0 ? "最远完成 " + record.FurthestCleared + " / " + definition.Songs.Count + " 首" : "开打前检查所有曲目是否就绪";
 
             float top = 0f;
@@ -340,7 +340,7 @@ namespace OpenSekai.App.UI
                 Color32 color = DanCopy.OutcomeColor(attempt.Outcome);
                 _attemptLines[i].Bind(record.Attempts.Count - i, DanCopy.Attempt(attempt, definition), DanCopy.When(attempt.StartedUtc),
                     DanCopy.Outcome(attempt.Outcome), color, HomeTheme.Colors.Chip,
-                    DanCopy.Number(attempt.RemainingLife(definition)) + "<size=60%><color=#9AA6B5> 生命</color></size>");
+                    DanCopy.Number(attempt.RemainingLife(definition)) + "<size=60%><color=#9AA6B5> 生命值</color></size>");
                 _attemptLines[i].Root.anchoredPosition = new Vector2(0f, -top);
                 top += ATTEMPT_HEIGHT + GAP;
             }

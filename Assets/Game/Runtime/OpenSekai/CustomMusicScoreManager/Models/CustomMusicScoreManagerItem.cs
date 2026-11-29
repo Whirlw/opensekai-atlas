@@ -32,7 +32,7 @@ namespace Sekai.CustomMusicScoreManager
 				}
 				if (!HasAudio)
 				{
-					return "缺少音频";
+					return "缺少音乐文件";
 				}
 				if (!HasJacket)
 				{

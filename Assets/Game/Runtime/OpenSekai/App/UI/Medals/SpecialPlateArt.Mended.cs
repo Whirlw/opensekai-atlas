@@ -7,11 +7,11 @@ namespace OpenSekai.App.UI
 {
     internal abstract partial class SpecialPlateArt
     {
-        /// <summary>把断点接上 (FIX): a crack across a steel plate, stitched shut, I to III.</summary>
+        /// <summary>断点续接 (FIX): a crack across a steel plate, stitched shut, I to III.</summary>
         private static SpecialPlateArt Mended(in MedalStep step) => new MendedArt(step.Level);
 
         /// <summary>
-        /// 把断点接上: a break mended. A steel-cyan plate, whole, with a crack running across it from its top edge
+        /// 断点续接: a break mended. A steel-cyan plate, whole, with a crack running across it from its top edge
         /// to its bottom edge; the crack stands as the grade's divider and is stitched shut, one stitch more at
         /// each level: two at I, three at II, four at III.
         /// Every level uses the same steel cyan at the same hue and saturation; only the light and dark range widens.

@@ -85,7 +85,7 @@ namespace OpenSekai.Tests.EditMode
                 Is.EqualTo("2M"));
 
             var charts = new AchievementProgress("fc_lv30_5", AchievementMetric.FullComboCharts, 30, 5);
-            Assert.That(AchievementCopy.For(charts).Goal, Is.EqualTo("在 5 张 Lv.30 及以上的谱面取得 FULL COMBO"));
+            Assert.That(AchievementCopy.For(charts).Goal, Is.EqualTo("在 5 张 Lv.30 及以上的谱面取得全连"));
             Assert.That(AchievementCopy.For("someday").Title, Is.EqualTo("新成就"), "an unknown id without its progress still has a name");
         }
 

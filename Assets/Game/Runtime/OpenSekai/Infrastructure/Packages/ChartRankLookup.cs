@@ -57,7 +57,7 @@ namespace OpenSekai.Infrastructure.Packages
             return ChartRankCache.Read(key);
         }
 
-        // The library calls this only when the player chooses 检查 or 刷新Ranked状态.
+        // The library calls this only when the player chooses 检查 Ranked 状态.
         internal static UniTask<RankCheck> CheckAsync(SongPackageSource source, SongPackage package, string hash)
         {
             string key = ChartRankCache.Key(source);
@@ -127,7 +127,7 @@ namespace OpenSekai.Infrastructure.Packages
                 }
 
                 if (!SonolusServerAddress.TryParse(source.SonolusLevelUrl, out var address, out var name, out _))
-                    throw new InvalidDataException("无法识别 Sonolus 关卡地址");
+                    throw new InvalidDataException("无法识别 Sonolus 谱面链接");
                 var client = new SonolusClient(address);
                 var details = await client.ReadLevelDetailsAsync(name, CancellationToken.None);
                 readingDetails = false;
@@ -177,7 +177,7 @@ namespace OpenSekai.Infrastructure.Packages
                 throw SonolusException.ConnectionFailure(error);
             if (!redirect || !SongPackageSource.TryHttps(location, out var uri) || !uri.IsDefaultPort
                 || uri.Host != "chartview.unipjsk.com" || uri.AbsolutePath != "/preview")
-                throw new InvalidDataException("未取得谱面预览");
+                throw new InvalidDataException("无法获取用于核验的谱面数据");
             return uri;
         }
 

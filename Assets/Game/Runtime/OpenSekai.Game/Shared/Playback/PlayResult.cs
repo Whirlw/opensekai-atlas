@@ -56,7 +56,7 @@ namespace OpenSekai.Shared.Playback
             {
                 switch (Kind)
                 {
-                    case PlayResultKind.Completed: return "完成";
+                    case PlayResultKind.Completed: return !IsAuto && Life > 0 ? "通关" : "完成";
                     case PlayResultKind.Retired: return "中途退出";
                     case PlayResultKind.LoadError: return "加载失败";
                     default: return "失败";

@@ -113,14 +113,14 @@ namespace OpenSekai.App.UI
         {
             if (exception == null)
             {
-                return "导入失败。";
+                return "曲包导入失败。";
             }
 
             Debug.LogWarning("[LibraryImport] " + exception);
 
             if (exception is InvalidDataException)
             {
-                return "不是有效的曲包文件：请选择 .zip 或 .oskp（两者都是曲包压缩包）。";
+                return "无法导入该曲包，请检查谱面、音乐和清单是否完整。";
             }
 
             if (exception is IOException)
@@ -128,7 +128,7 @@ namespace OpenSekai.App.UI
                 return "无法读写曲包文件，请检查文件是否被占用。";
             }
 
-            return "导入失败：" + exception.Message;
+            return "曲包导入失败：" + exception.Message;
         }
     }
 }

@@ -183,7 +183,7 @@ namespace OpenSekai.Tests.EditMode
                 Assert.That(Find(layer.gameObject, "OnSale", "Tilestar_crown").activeSelf, Is.True);
 
                 Find(layer.gameObject, "Hit", "Tilestar_crown").GetComponent<Button>().onClick.Invoke();
-                Assert.That(Text(layer.gameObject, "LockNote"), Is.EqualTo("在商店用 10,000 金币兑换后可用"));
+                Assert.That(Text(layer.gameObject, "LockNote"), Is.EqualTo("需在商店用 10,000 金币兑换"));
                 Find(layer.gameObject, "Hit", "Tileorbit").GetComponent<Button>().onClick.Invoke();
                 Assert.That(Text(layer.gameObject, "LockNote"), Is.Empty);
                 Find(layer.gameObject, "Save").GetComponent<Button>().onClick.Invoke();

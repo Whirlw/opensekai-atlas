@@ -48,7 +48,7 @@ namespace Sekai.CustomMusicScoreManager
 					UnityEngine.Debug.Log($"[BackupService] Found {total} scores to export");
 					for (int i = 0; i < total; i++)
 					{
-						string progress = $"正在导出谱面... ({i + 1}/{total})";
+						string progress = $"正在导出曲包… ({i + 1}/{total})";
 						UnityEngine.Debug.Log($"[BackupService] Sending progress: {progress}");
 						_progressCallback?.Invoke(progress);
 
@@ -156,7 +156,7 @@ namespace Sekai.CustomMusicScoreManager
 							int total = zipFiles.Length;
 							for (int i = 0; i < total; i++)
 							{
-								string progress = $"正在恢复谱面... ({i + 1}/{total})";
+								string progress = $"正在恢复曲包… ({i + 1}/{total})";
 								_progressCallback?.Invoke(progress);
 
 								try

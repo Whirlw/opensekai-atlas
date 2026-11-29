@@ -81,7 +81,7 @@ namespace OpenSekai.App.UI
             try
             {
                 byte[] bytes = await new SonolusClient(server).DownloadAsync(resource, MAX_BYTES, null, cancellationToken);
-                string extension = SonolusLevelInstaller.AudioExtension(bytes) ?? throw new SonolusException("试听音频格式无法识别。");
+                string extension = SonolusLevelInstaller.AudioExtension(bytes) ?? throw new SonolusException("无法试听，音乐格式无法识别。");
                 AudioType type = extension == ".ogg" ? AudioType.OGGVORBIS : extension == ".wav" ? AudioType.WAV : AudioType.MPEG;
                 string directory = Path.Combine(Application.temporaryCachePath, "SonolusPreview");
                 Directory.CreateDirectory(directory);
@@ -98,7 +98,7 @@ namespace OpenSekai.App.UI
 
                     if (request.result != UnityWebRequest.Result.Success)
                     {
-                        throw new SonolusException("试听音频无法播放。");
+                        throw new SonolusException("无法播放试听音乐。");
                     }
 
                     AudioClip clip = DownloadHandlerAudioClip.GetContent(request);

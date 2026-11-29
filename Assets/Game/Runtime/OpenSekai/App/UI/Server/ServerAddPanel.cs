@@ -132,8 +132,10 @@ namespace OpenSekai.App.UI
             Paint(_webKind, _webLabel, !sonolus);
             ((TextMeshProUGUI)_address.placeholder).text = "请输入服务器地址";
             _hint.text = sonolus
-                ? "可以输入服务器地址，或直接粘贴谱面分享链接、sonolus:// 链接"
-                : "默认以 https:// 开头；在网页里下载的 ZIP / OSKP 曲包会自动导入曲库";
+                ? "可以输入服务器地址，或粘贴谱面分享链接、sonolus:// 链接"
+                : Application.platform == RuntimePlatform.Android
+                    ? "地址默认用 HTTPS。下载 ZIP / OSKP 曲包后自动导入曲库"
+                    : "地址默认用 HTTPS。下载 ZIP / OSKP 曲包后到曲库点「导入」";
             _error.text = string.Empty;
         }
 

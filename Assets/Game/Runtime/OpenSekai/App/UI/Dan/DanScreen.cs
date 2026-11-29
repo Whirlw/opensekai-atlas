@@ -390,7 +390,7 @@ namespace OpenSekai.App.UI
             if (Selected == null) return;
             GUIUtility.systemCopyBuffer = Selected.Definition.ShareText;
             UiSound.Play(UiCue.Success);
-            ShowToast("已复制分享文本。好友在「段位 → 粘贴段位」里打开，就能挑战同一个段位");
+            ShowToast("已复制分享文本。好友可在「段位 → 粘贴段位」打开并挑战同一套段位");
         }
 
         private bool SaveEdited(DanDefinition original, DanDefinition definition)
@@ -431,7 +431,7 @@ namespace OpenSekai.App.UI
             {
                 Debug.LogWarning("[Dan] Could not save a course: " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                ShowToast("保存失败：文件无法写入");
+                ShowToast("段位保存失败，请重试");
                 return false;
             }
 
@@ -550,7 +550,7 @@ namespace OpenSekai.App.UI
             {
                 Debug.LogWarning("[Dan] Could not wear the medal: " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                ShowToast("保存失败：文件无法写入");
+                ShowToast("段位牌佩戴设置保存失败，请重试");
                 return false;
             }
 

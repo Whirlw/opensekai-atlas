@@ -45,7 +45,7 @@ namespace OpenSekai.App.UI
             _content = ServerWidgets.VerticalList(body, out _scroll, 0f, stack: false);
 
             TextMeshProUGUI hint = LibraryWidgets.Label("Hint", Root,
-                "Sonolus 服务器在游戏内浏览、搜索和下载；网页服务器在内置浏览器中打开，下载的曲包自动导入曲库。",
+                "Sonolus 服务器支持试听、临时游玩和下载。网页服务器提供曲包下载。",
                 LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted, FontStyles.Normal, TextAlignmentOptions.Center);
             LibraryWidgets.BottomStrip(hint.rectTransform, margin, margin, 18f, 28f);
 
@@ -133,7 +133,7 @@ namespace OpenSekai.App.UI
                 FontStyles.Bold, TextAlignmentOptions.Center);
             LibraryWidgets.Place(title.rectTransform, center, center, new Vector2(0f, 46f), new Vector2(1200f, 56f));
             TextMeshProUGUI hint = LibraryWidgets.Label("Hint", empty,
-                "添加一个 Sonolus 服务器在游戏内浏览和下载谱面，或添加一个谱面网站在内置浏览器中打开。",
+                "添加 Sonolus 服务器可在游戏内浏览谱面，也可添加提供曲包下载的网页服务器。",
                 LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted, FontStyles.Normal, TextAlignmentOptions.Center);
             LibraryWidgets.Place(hint.rectTransform, center, center, new Vector2(0f, -8f), new Vector2(1300f, 34f));
             const float WIDTH = 260f;
@@ -212,7 +212,8 @@ namespace OpenSekai.App.UI
                 TextMeshProUGUI address = LibraryWidgets.Label("Address", content, entry.DisplayAddress, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
                 LibraryWidgets.TopStrip(address.rectTransform, pad, pad + 100f, pad + 94f, 30f);
 
-                string what = sonolus ? "游戏内浏览 · 高级搜索 · 下载" : "内置网页 · 下载后自动导入";
+                string what = sonolus ? "游戏内浏览 · 高级搜索 · 下载"
+                    : Application.platform == RuntimePlatform.Android ? "曲包下载后自动导入" : "网页浏览 · 曲包下载";
                 RectTransform chip = ServerWidgets.Chip(content, what, sonolus ? LibraryIcon.Search : LibraryIcon.Download,
                     HomeTheme.Colors.Chip, LibraryTheme.Colors.TextSecondary, out float chipWidth, 44f);
                 LibraryWidgets.Place(chip, Vector2.zero, Vector2.zero, new Vector2(pad, pad - 6f), new Vector2(chipWidth, 44f));

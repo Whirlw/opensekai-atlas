@@ -298,7 +298,7 @@ namespace OpenSekai.App.UI
             }
             Render();
             _view.SetStatus(_items.Count == 0
-                ? "还没有曲包。点“导入”添加，或把曲包文件夹放到 CustomMusicScores 目录后点“刷新”。"
+                ? "还没有曲包。点「导入」添加，或把曲包文件夹放到 CustomMusicScores 目录后点「刷新」。"
                 : string.Empty);
             if (!_isStartingPlayback)
             {
@@ -338,7 +338,7 @@ namespace OpenSekai.App.UI
         {
             if (result == null || string.IsNullOrEmpty(result.PackageDirectory))
             {
-                _view.SetStatus("找不到该曲包的目录，无法重开。");
+                _view.SetStatus("找不到曲包文件夹，无法重试。");
                 return;
             }
 
@@ -398,7 +398,7 @@ namespace OpenSekai.App.UI
             catch (Exception exception)
             {
                 Debug.LogException(exception);
-                _view.SetStatus("删除失败：" + exception.Message);
+                _view.SetStatus("曲包删除失败：" + exception.Message);
                 UiSound.Play(UiCue.Error);
             }
         }
@@ -471,7 +471,7 @@ namespace OpenSekai.App.UI
 
         internal void StartImport(string path, bool isFolder)
         {
-            _view.SetStatus("正在导入…");
+            _view.SetStatus("正在导入曲包…");
             try
             {
                 SongPackage package = isFolder
@@ -479,15 +479,15 @@ namespace OpenSekai.App.UI
                     : _packages.ImportZip(path);
                 if (package == null)
                 {
-                    _view.SetStatus("导入失败：无法读取曲包，请检查文件以及是否包含有效的 manifest.json。");
+                    _view.SetStatus("无法导入曲包，请检查文件是否完整，以及是否包含有效的 manifest.json。");
                     UiSound.Play(UiCue.Error);
                     return;
                 }
 
                 string name = package.Manifest != null && !string.IsNullOrWhiteSpace(package.Manifest.title)
                     ? package.Manifest.title
-                    : "曲包";
-                _view.SetStatus("导入成功：" + name);
+                    : "未命名曲包";
+                _view.SetStatus("已导入曲包：" + name);
                 Refresh();
                 UiSound.Play(UiCue.Success);
             }
@@ -508,7 +508,7 @@ namespace OpenSekai.App.UI
             StartPlayback(item.Entry.RootDirectory, LibraryModel.BuildTitle(item), isAuto);
         }
 
-        /// <summary>Starts a session for a package directory; used by rows and by 再玩一次.</summary>
+        /// <summary>Starts a session for a package directory; used by rows and by 重试.</summary>
         private void StartPlayback(string packageDirectory, string title, bool isAuto, RankingSettlement retryFrom = null)
         {
             _playbackCts?.Cancel();
@@ -531,7 +531,7 @@ namespace OpenSekai.App.UI
             bool started = false;
             try
             {
-                _view.SetStatus((isAuto ? "自动" : "手动") + "：" + title + " — 准备中…");
+                _view.SetStatus((isAuto ? LibraryModes.AUTO_TITLE : LibraryModes.MANUAL_TITLE) + "：" + title + " — 准备中…");
                 _view.ShowLoading(title, packageDirectory);
                 PlayStartResult result = await _startPlay(
                     new PlayRequest(packageDirectory, isAuto, SceneManager.Scene.Library) {

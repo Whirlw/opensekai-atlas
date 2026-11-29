@@ -10,7 +10,7 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// Chooses a clip's range on the chart itself. The live is held from the start and shows the
     /// frame under whichever anchor was touched last; the track between the two anchors is the
-    /// clip. The steps at the bar's ends move that same anchor. 保存片段 hands the range back and
+    /// clip. The steps at the bar's ends move that same anchor. 保存剪辑 hands the range back and
     /// leaves, 退出 leaves without it. Like the practice controls, everything stays off the lane.
     /// </summary>
     internal sealed class ClipRangePicker : MonoBehaviour, IPracticeInputArea, ICancelHandler
@@ -95,7 +95,7 @@ namespace OpenSekai.App.UI
 
             RectTransform actions = Column(menu, "Actions", 1f, 2f * PADDING + 2f * ROW + GAP);
             top = PADDING;
-            Row(PracticeWidgets.IconButton(actions, "Save", LibraryIcon.Check, "保存片段", Save,
+            Row(PracticeWidgets.IconButton(actions, "Save", LibraryIcon.Check, "保存剪辑", Save,
                 LibraryTheme.Colors.DefaultAccent, LibraryTheme.Colors.TextOnAccent, bold: true).transform, ref top, ROW);
             Row(PracticeWidgets.IconButton(actions, "Quit", LibraryIcon.Close, "退出", Leave,
                 LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger).transform, ref top, ROW);

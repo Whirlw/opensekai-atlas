@@ -14,6 +14,9 @@ namespace OpenSekai.App.UI
 
     internal static class LibraryModes
     {
+        internal const string AUTO_TITLE = "自动演奏";
+        internal const string MANUAL_TITLE = "手动演奏";
+
         /// <summary>
         /// The mode slots, in the order the mode card and the 模式 button show them. 完美 has no slot
         /// of its own: it is the second step of 死亡's, see <see cref="Shown"/>.
@@ -49,7 +52,7 @@ namespace OpenSekai.App.UI
 
         internal static string Title(LibraryMode mode) => mode switch
         {
-            LibraryMode.Auto => "自动演奏",
+            LibraryMode.Auto => AUTO_TITLE,
             LibraryMode.Practice => "练习",
             LibraryMode.ConstantScroll => "无变速",
             LibraryMode.Perfect => "完美",
@@ -59,15 +62,15 @@ namespace OpenSekai.App.UI
         internal static string Description(LibraryMode mode) => mode switch
         {
             LibraryMode.Auto => "由系统完成整首演奏，用来观看谱面",
-            LibraryMode.Practice => "带练习控制的全曲演奏",
+            LibraryMode.Practice => "全曲练习，可调整倍速和进度",
             LibraryMode.ConstantScroll => "忽略谱面里的变速，音符匀速下落",
-            LibraryMode.Perfect => "出现非 PERFECT 判定就立刻重开 · 再点一次关闭",
-            _ => Enabled(LibraryMode.Death) ? "COMBO 一断，演奏立即失败 · 再点一次切到「完美」" : "COMBO 一断，演奏立即失败"
+            LibraryMode.Perfect => "出现非 Perfect 判定就立即重试 · 再点一次关闭",
+            _ => Enabled(LibraryMode.Death) ? "断连时立即失败 · 再点一次切到「完美」" : "断连时立即失败"
         };
 
         /// <summary>Why a <see cref="Locked"/> mode cannot be switched on.</summary>
         internal static string LockReason(LibraryMode mode) => (mode & STRICT) != 0
-            ? "不能与「自动演奏」或「练习」同时开启"
+            ? "不能与「" + AUTO_TITLE + "」或「练习」同时开启"
             : "不能与「死亡」或「完美」同时开启";
 
         internal static Color32 Tint(LibraryMode mode) => mode switch

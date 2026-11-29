@@ -356,7 +356,7 @@ namespace OpenSekai.Infrastructure.Packages
                 foreach (var group in pack.Groups)
                 {
                     if (group?.Slots == null || string.IsNullOrEmpty(group.Id) || !ids.Add(group.Id))
-                        throw new InvalidDataException("资源包组索引无效。");
+                        throw new InvalidDataException("资源组索引无效。");
                     if (group.Category is not ("audio" or "combo" or "judgment" or "hitFx" or "notes" or "lane" or "hud" or "resultFx" or "background") || group.Sprites == null
                         || (group.Category == "background" ? group.Background?.IsValid() != true || group.Sprites.Count != 0 : group.Background != null)
                         || group.Layout != null && (group.Category != "combo" || !group.Layout.IsValid())

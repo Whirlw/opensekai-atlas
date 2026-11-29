@@ -323,7 +323,7 @@ namespace OpenSekai.App.UI
             string coverage = group.Category == MaterialCategories.BACKGROUND
                 ? group.Background.Layers.Length + " 个图层，整组替换"
                 : "提供 " + provided + " / " + total + " 个槽位";
-            if (group.Layout != null) coverage += "  ·  含 COMBO 布局";
+            if (group.Layout != null) coverage += "  ·  含 连击布局";
             if (group.Sprites.Values.Any(s => s.TemplateSet.HasValue)) coverage += "  ·  模板套装 " + group.Sprites.Values.First(s => s.TemplateSet.HasValue).TemplateSet;
             return coverage;
         }
@@ -378,7 +378,8 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.Place(tag, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-300f, 0f), tag.sizeDelta);
             }
 
-            Button preview = ServerWidgets.LabelledButton(row, "Preview", "预览", LibraryIcon.Search, () =>
+            string previewLabel = category == MaterialCategories.AUDIO ? "试听" : "预览";
+            Button preview = ServerWidgets.LabelledButton(row, "Preview", previewLabel, LibraryIcon.Search, () =>
             {
                 UiSound.Play(UiCue.Open);
                 previewGroup();

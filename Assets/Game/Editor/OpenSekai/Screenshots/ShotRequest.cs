@@ -202,7 +202,7 @@ namespace OpenSekai.EditorTools.Screenshots
         public int bad = 4;
         public int miss = 3;
         public int life = 820;
-        public string message = "找不到音频文件。";
+        public string message = "找不到音乐文件。";
 
         /// <summary>
         /// A named preset: default (first clear) | fc | ap (new chart, tier up) | outside | auto |

@@ -96,7 +96,7 @@ namespace OpenSekai.App.UI
         private string DemoFooter(MaterialPackState state, MaterialGroupSelection selection)
         {
             string current = selection.Groups.Count == 0
-                ? "本类未启用资源包，使用" + BuiltinText(state)
+                ? "本类未启用资源组，使用" + BuiltinText(state)
                 : "最上方 " + Screen.DescribeGroup(selection.Groups[0])
                     + (selection.Groups.Count > 1 ? "，共启用 " + selection.Groups.Count + " 个" : string.Empty);
             string note = state.IsPresetMode ? "现在用的是预设：这里的改动保存后切换到混搭。" : "演示播放混搭的全部九类，改动保存后重新演示。";
@@ -116,7 +116,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(enabled.rectTransform, 0f, 0f, top, enabledRows * GROUP_ROW);
             _leftItems.Add(enabled.gameObject);
             if (selection.Groups.Count == 0)
-                AddEmptyRow(enabled.rectTransform, "未启用资源包，本类全部使用" + BuiltinText(state) + "。");
+                AddEmptyRow(enabled.rectTransform, "未启用资源组，本类全部使用" + BuiltinText(state) + "。");
             for (int i = 0; i < selection.Groups.Count; i++) AddEnabledRow(enabled.rectTransform, state, selection, i);
             top += enabledRows * GROUP_ROW + 10f;
 
@@ -136,7 +136,7 @@ namespace OpenSekai.App.UI
             _leftItems.Add(disabled.gameObject);
             if (others.Count == 0)
                 AddEmptyRow(disabled.rectTransform, selection.Groups.Count == 0
-                    ? "没有提供" + _info.Title + "的资源包。导入含此类别资源组的 ZIP 后会出现在这里。"
+                    ? "尚未安装提供「" + _info.Title + "」的资源包。"
                     : "已安装的" + _info.Title + "资源组都已启用。");
             for (int i = 0; i < others.Count; i++) AddDisabledRow(disabled.rectTransform, others[i], i);
             top += otherRows * GROUP_ROW + 24f;
@@ -265,8 +265,8 @@ namespace OpenSekai.App.UI
             {
                 string layout = MaterialPackResolver.ComboLayoutSource(state.Installed, selection);
                 notes.Add(layout != null
-                    ? "COMBO 布局来自 " + Screen.DescribeGroup(layout) + "（启用的组中第一个提供布局的组）。"
-                    : "COMBO 布局使用内置：启用的组都没有提供布局。");
+                    ? "连击布局来自 " + Screen.DescribeGroup(layout) + "（启用的组中第一个提供布局的组）。"
+                    : "连击布局使用内置：启用的组都没有提供布局。");
             }
 
             if (_category == MaterialCategories.AUDIO)

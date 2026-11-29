@@ -74,10 +74,10 @@ namespace OpenSekai.App.UI
 
         internal static string Slot(int slot) => _slots[slot];
 
-        internal static string Kind(MedalKind kind) => kind == MedalKind.Dan ? "段位" : "成就";
+        internal static string Kind(MedalKind kind) => kind == MedalKind.Dan ? "段位牌" : "成就奖牌";
 
         /// <summary>
-        /// "段位 · 高阶" or "成就 · 稀有" under a medal in a list: a 段位 medal names the frame it was
+        /// "段位牌 · 高阶" or "成就奖牌 · 稀有" under a medal in a list: a 段位 medal names the frame it was
         /// made with; an achievement's has no tier, only its rarity.
         /// </summary>
         internal static string Describe(Medal medal) => medal.Kind == MedalKind.Dan

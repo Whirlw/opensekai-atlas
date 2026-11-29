@@ -134,13 +134,13 @@ namespace OpenSekai.MaterialPacks
                 }
                 if (group.TryGetValue("layout", out var layout))
                 {
-                    if (result.Category != "combo" || layout is not JObject obj) throw Error(layout, "需要 COMBO 布局对象");
+                    if (result.Category != "combo" || layout is not JObject obj) throw Error(layout, "需要 连击布局对象");
                     Fields(obj, "position", "scale", "digitsPosition", "burstPosition", "glowPosition");
                     result.Layout = new MaterialComboLayout { Position = Pair(obj, "position"), Scale = Pair(obj, "scale"),
                         DigitsPosition = Pair(obj, "digitsPosition"), BurstPosition = Pair(obj, "burstPosition"), GlowPosition = Pair(obj, "glowPosition") };
-                    if (!result.Layout.IsValid()) throw Error(layout, "COMBO 布局数值越界");
+                    if (!result.Layout.IsValid()) throw Error(layout, "连击布局数值越界");
                 }
-                if (group["slots"] is not JObject slots || !slots.HasValues && result.Layout == null) throw Error(group, "需要槽位或 COMBO 布局");
+                if (group["slots"] is not JObject slots || !slots.HasValues && result.Layout == null) throw Error(group, "需要槽位或 连击布局");
                 foreach (var property in slots.Properties())
                 {
                     if (result.Category != "audio")

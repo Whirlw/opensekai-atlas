@@ -173,7 +173,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             if (current != null)
             {
                 await ObserveRankAsync(server, level, cancellationToken);
-                progress?.Invoke(1f, "已在曲库中");
+                progress?.Invoke(1f, "曲包已在曲库中");
                 return current;
             }
 
@@ -254,7 +254,7 @@ namespace OpenSekai.Infrastructure.Sonolus
         {
             string audioExtension = AudioExtension(audio);
             string coverExtension = cover == null ? null : ImageExtension(cover);
-            progress?.Invoke(0.95f, "正在保存谱面…");
+            progress?.Invoke(0.95f, "正在保存曲包…");
             string manifestJson = BuildManifest(details, audioExtension, coverExtension);
             string sourceJson = BuildSource(server, details);
             var installed = await StageAndPublishAsync(server, details.Level, staging =>
@@ -319,14 +319,14 @@ namespace OpenSekai.Infrastructure.Sonolus
                 return cached;
             }
 
-            progress?.Invoke(0f, "正在读取临时谱面…");
+            progress?.Invoke(0f, "正在加载谱面…");
             byte[] data = await client.DownloadAsync(level.Data, MAX_DATA_BYTES,
-                value => progress?.Invoke(0.2f * Known(value), "正在读取临时谱面…"), token);
+                value => progress?.Invoke(0.2f * Known(value), "正在加载谱面…"), token);
             var chart = await ReadDownloadedChartAsync(data, level, token);
 
-            progress?.Invoke(0.2f, "正在读取临时音乐…");
+            progress?.Invoke(0.2f, "正在加载音乐…");
             var audio = await client.DownloadAudioAsync(level.Bgm, MAX_AUDIO_BYTES,
-                value => progress?.Invoke(0.2f + 0.65f * Known(value), "正在读取临时音乐…"), token);
+                value => progress?.Invoke(0.2f + 0.65f * Known(value), "正在加载音乐…"), token);
             try
             {
                 await VerifyAsync(audio.Data, level.Bgm.Hash, "音乐", token);
@@ -411,10 +411,10 @@ namespace OpenSekai.Infrastructure.Sonolus
                     throw new SonolusException("谱面数据无效：" + exception.Message);
                 }
                 cancellationToken.ThrowIfCancellationRequested();
-                progress?.Invoke(0.98f, "正在加入曲库…");
+                progress?.Invoke(0.98f, "正在将曲包加入曲库…");
                 cancellationToken.ThrowIfCancellationRequested();
                 SongPackage installed = FindCurrentPackage(server, level) ?? PublishPackage(staging, server, level, ownsDownloadStage: true);
-                progress?.Invoke(1f, "已加入曲库");
+                progress?.Invoke(1f, "曲包已加入曲库");
                 return installed;
             }
             finally

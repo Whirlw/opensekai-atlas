@@ -32,7 +32,7 @@ namespace OpenSekai.App.UI
         /// <summary>How long a replay runs on once the tier shows: the reveal, then the flare dying away.</summary>
         private const float REPLAY_TAIL = RankingBadge.UPGRADE_BURST + 0.2f;
 
-        private const string HINT = "点按徽章可以重播它的升级特效";
+        private const string HINT = "点按徽章重播评级升级特效";
 
         private readonly LibraryModal _modal;
         private readonly Tile[] _tiles;

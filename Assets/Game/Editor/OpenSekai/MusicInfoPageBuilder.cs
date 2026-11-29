@@ -41,6 +41,7 @@ namespace OpenSekai.EditorTools
 		private const float COLUMN_X = -180f;
 		private const float COLUMN_WIDTH = 1000f;
 		private const float CAPTION_WIDTH = 76f;
+		private const float CHART_CAPTION_WIDTH = 112f;
 		private const float CHIP_HEIGHT = 42f;
 
 		/// <summary>Softness of the ground's mask; the edge fades over half of it.</summary>
@@ -400,9 +401,9 @@ namespace OpenSekai.EditorTools
 			ValueLine(singer.rectTransform, -22f, 40f);
 
 			RectTransform scoreInfo = Row("ScoreInfo", column, -112f, 44f);
-			GameObject scoreCaption = Caption(scoreInfo, "谱面", 0f);
+			GameObject scoreCaption = Caption(scoreInfo, "谱面作者", 0f, CHART_CAPTION_WIDTH);
 			CustomTextMesh scoreCreator = AddText(Node("ScoreCreator", scoreInfo), _medium, 26f, _textSecondary, TextAlignmentOptions.Left, 0f);
-			ValueLine(scoreCreator.rectTransform, 0f, 40f);
+			ValueLine(scoreCreator.rectTransform, 0f, 40f, CHART_CAPTION_WIDTH);
 
 			SetField(view, "viewGroup", viewGroup);
 			SetField(view, "band", groundMask);
@@ -500,24 +501,24 @@ namespace OpenSekai.EditorTools
 		}
 
 		/// <summary>A muted caption at the start of a credit line, centred on <paramref name="y"/>.</summary>
-		private static GameObject Caption(RectTransform row, string text, float y)
+		private static GameObject Caption(RectTransform row, string text, float y, float width = CAPTION_WIDTH)
 		{
 			CustomTextMesh caption = AddText(Node("Caption", row), _medium, 22f, _textMuted, TextAlignmentOptions.Left, 0f);
 			caption.enableAutoSizing = false;
 			caption.text = text;
-			LeftAt(caption.rectTransform, 0f, new Vector2(CAPTION_WIDTH, 40f));
+			LeftAt(caption.rectTransform, 0f, new Vector2(width, 40f));
 			caption.rectTransform.anchoredPosition = new Vector2(0f, y);
 			return caption.gameObject;
 		}
 
 		/// <summary>A credit value after its caption, centred on <paramref name="y"/>.</summary>
-		private static void ValueLine(RectTransform rect, float y, float height)
+		private static void ValueLine(RectTransform rect, float y, float height, float captionWidth = CAPTION_WIDTH)
 		{
 			rect.anchorMin = new Vector2(0f, 0.5f);
 			rect.anchorMax = new Vector2(1f, 0.5f);
 			rect.pivot = new Vector2(0f, 0.5f);
-			rect.anchoredPosition = new Vector2(CAPTION_WIDTH, y);
-			rect.sizeDelta = new Vector2(-CAPTION_WIDTH, height);
+			rect.anchoredPosition = new Vector2(captionWidth, y);
+			rect.sizeDelta = new Vector2(-captionWidth, height);
 		}
 
 		private static Image AddImage(RectTransform rect, Sprite sprite, UiColorToken token, float alpha = 1f, bool follow = true)

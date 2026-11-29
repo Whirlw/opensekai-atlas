@@ -89,7 +89,7 @@ namespace OpenSekai.App.UI
             PlaceLedger(3);
             _price = new Line(_ledger, "PriceLine", "价格", 0);
             _balance = new Line(_ledger, "BalanceLine", ShopCopy.BALANCE, 1);
-            _after = new Line(_ledger, "AfterLine", "兑换后", 2);
+            _after = new Line(_ledger, "AfterLine", "兑换后余额", 2);
             _priceCoin = LibraryWidgets.CoinIcon(_price.Root, 26f);
 
             float height = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
@@ -134,7 +134,8 @@ namespace OpenSekai.App.UI
             long after = balance - item.Price;
             bool affordable = after >= 0;
             _modal.Title.text = item.Title;
-            _modal.Subtitle.text = ShopCopy.Name(item.Category) + "  ·  " + ShopCopy.Usage(item.Category);
+            string usage = ShopCopy.Usage(item.Category, owned);
+            _modal.Subtitle.text = usage == null ? ShopCopy.Name(item.Category) : ShopCopy.Name(item.Category) + "  ·  " + usage;
             Arrange(item.StageId != null ? StageWidth() : PICTURE);
             _preview.Bind(item);
             RefreshLive();

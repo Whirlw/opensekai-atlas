@@ -48,7 +48,7 @@ namespace OpenSekai.Infrastructure.Packages
                     throw new InvalidDataException("资源包文件超过大小限制 " + name);
                 if (!directory) files.Add(name);
             }
-            if (!files.Contains("pack.json")) throw new InvalidDataException("包根缺少 pack.json。");
+            if (!files.Contains("pack.json")) throw new InvalidDataException("资源包根目录缺少 pack.json。");
             SafeZipExtractor.Extract(zip, stage, _ => token.ThrowIfCancellationRequested(), available);
             return Inspect(stage, files, token);
         }

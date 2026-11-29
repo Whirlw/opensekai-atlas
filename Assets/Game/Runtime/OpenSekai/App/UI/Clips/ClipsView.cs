@@ -91,7 +91,7 @@ namespace OpenSekai.App.UI
 
             RectTransform bar = ServerWidgets.TopBar(_root, "剪辑", screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle,
                 out float rightInset);
-            subtitle.text = "把一首歌的一段存下来，按练习序列一遍遍放慢再提速，每一遍开始前都有倒计时。练习不计成绩";
+            subtitle.text = "剪辑保存谱面片段和练习序列。开始练习后按序列逐遍演奏，成绩不写入游玩历史。";
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
             const float CREATE_WIDTH = 212f;
             Button create = ServerWidgets.LabelledButton(bar, "NewClip", "新建剪辑", LibraryIcon.Add, screen.NewClip, CREATE_WIDTH, height,
@@ -181,14 +181,14 @@ namespace OpenSekai.App.UI
             _lengthUnit = LibraryWidgets.Label("Unit", range, "秒", 18f, LibraryTheme.Colors.TextMuted);
             _lengthUnit.alignment = TextAlignmentOptions.Left;
             Strip(_lengthUnit.rectTransform, 0.84f, 1f, CAPTION, FIELD_HEIGHT);
-            TextMeshProUGUI rangeHint = LibraryWidgets.Label("Hint", range, "写 62.5 或 1:02.5，留空即从头到谱尾；也可以点下方「选取片段」在谱面上拖两个锚点", 17f,
+            TextMeshProUGUI rangeHint = LibraryWidgets.Label("Hint", range, "输入 62.5 或 1:02.5，或点「选取片段」设定起止时间", 17f,
                 LibraryTheme.Colors.TextMuted);
             Strip(rangeHint.rectTransform, 0f, 1f, CAPTION + FIELD_HEIGHT + 8f, 26f);
             _from.onValueChanged.AddListener(_ => OnRangeEdited());
             _to.onValueChanged.AddListener(_ => OnRangeEdited());
 
             RectTransform options = Section(editor, "Options", 0.62f, 1f, top, CAPTION + FIELD_HEIGHT + 34f);
-            Caption(options, "练习时", 0f, 1f);
+            Caption(options, "练习设置", 0f, 1f);
             AddSwitch(options, "SpeedFollows", "下落速度跟随倍速", 0, () => LibraryModes.SpeedFollows, value => LibraryModes.SpeedFollows = value);
             AddSwitch(options, "JudgmentFollows", "判定窗口跟随倍速", 1, () => LibraryModes.JudgmentFollows,
                 value => LibraryModes.JudgmentFollows = value);
@@ -219,7 +219,7 @@ namespace OpenSekai.App.UI
 
             // The saved templates, and saving the sequence as one.
             RectTransform templates = Section(editor, "Templates", 0f, 1f, top, CAPTION + CHIP_HEIGHT);
-            Caption(templates, "模板 · 点一下套用，点 × 删除", 0f, 0.5f);
+            Caption(templates, "练习模板 · 点按套用，点 × 删除", 0f, 0.5f);
             const float NAME_WIDTH = 280f;
             const float SAVE_WIDTH = 160f;
             RectTransform chips = LibraryUi.CreateRect("Chips", templates);
@@ -229,7 +229,7 @@ namespace OpenSekai.App.UI
             chips.offsetMin = new Vector2(0f, -CAPTION - CHIP_HEIGHT);
             chips.offsetMax = new Vector2(-(NAME_WIDTH + SAVE_WIDTH + 28f), -CAPTION);
             _templateContent = HorizontalScroll(chips, out _templateScroll);
-            _templatesEmpty = LibraryWidgets.Label("Empty", chips, "还没有模板：写好序列，起个名字，存为模板", 18f, LibraryTheme.Colors.TextMuted);
+            _templatesEmpty = LibraryWidgets.Label("Empty", chips, "还没有练习模板。可将当前序列存为模板。", 18f, LibraryTheme.Colors.TextMuted);
             LibraryUi.Stretch(_templatesEmpty.rectTransform);
             _templateName = LibraryWidgets.TextField("TemplateName", templates, CHIP_HEIGHT, "模板名称", LibraryIcon.Tag, 20f);
             _templateName.textComponent.richText = false;
@@ -280,7 +280,7 @@ namespace OpenSekai.App.UI
             foreach (Switch toggle in _switches) toggle.Apply(false);
             bool saved = _screen.Selected != null;
             PackWidgets.SetTag(_stateTag, saved ? "已保存" : "新剪辑", saved ? LibraryTheme.Colors.TextSecondary : HomeTheme.Colors.Periwinkle);
-            ServerWidgets.SetLabelledButton(_save, saved ? "保存修改" : "保存剪辑", LibraryIcon.Check, LibraryTheme.Colors.Control,
+            ServerWidgets.SetLabelledButton(_save, saved ? "更新剪辑" : "保存剪辑", LibraryIcon.Check, LibraryTheme.Colors.Control,
                 LibraryTheme.Colors.TextPrimary);
             _delete.gameObject.SetActive(saved);
         }
@@ -418,7 +418,6 @@ namespace OpenSekai.App.UI
         private void BindList()
         {
             IReadOnlyList<PracticeClip> clips = _screen.Records;
-            int songs = 0;
             float top = 0f;
             int header = 0;
             int row = 0;
@@ -433,7 +432,6 @@ namespace OpenSekai.App.UI
                     while (_headers.Count <= header) _headers.Add(new GroupHeader(_listContent, _headers.Count));
                     _headers[header].Bind(clip.Song, count, top);
                     header++;
-                    songs++;
                     top += HEADER_HEIGHT;
                 }
 
@@ -452,7 +450,7 @@ namespace OpenSekai.App.UI
             }
 
             _listContent.sizeDelta = new Vector2(0f, Mathf.Max(0f, top - ROW_GAP));
-            _listCount.text = clips.Count == 0 ? string.Empty : clips.Count + " 段  ·  " + songs + " 首";
+            _listCount.text = clips.Count == 0 ? string.Empty : clips.Count + " 段  ·  " + header + " 张谱面";
             _listEmpty.gameObject.SetActive(clips.Count == 0 || _screen.LoadError != null);
             _listEmpty.text = _screen.LoadError ?? "还没有剪辑。\n在右边选好谱面、设定起止时间，\n保存后就会出现在这里。";
         }
@@ -468,7 +466,7 @@ namespace OpenSekai.App.UI
                 int level = LibraryModel.PlayLevelOf(song);
                 string charter = song.Entry?.Manifest?.userName;
                 _songMeta.text = LibraryModel.DifficultyLabel(song) + (level > 0 ? " Lv." + level : string.Empty)
-                    + (string.IsNullOrWhiteSpace(charter) ? string.Empty : "  ·  谱师 " + charter);
+                    + (string.IsNullOrWhiteSpace(charter) ? string.Empty : "  ·  谱面作者 " + charter);
                 _songMeta.color = LibraryTheme.Colors.Difficulty(song.Entry?.Manifest?.musicDifficultyType);
                 _songAction.text = "更换谱面";
                 _songDisc.color = HomeTheme.Colors.WithAlpha(Tint, 46);
@@ -478,7 +476,7 @@ namespace OpenSekai.App.UI
             {
                 _songTitle.text = clip.Song;
                 _songTitle.color = LibraryTheme.Colors.TextSecondary;
-                _songMeta.text = "曲库里找不到这张谱面；重新选择后再练习";
+                _songMeta.text = "曲库里找不到这张谱面，请重新选择";
                 _songMeta.color = LibraryTheme.Colors.Danger;
                 _songAction.text = "重新选择";
                 _songDisc.color = LibraryTheme.Colors.DangerSurface;
@@ -486,9 +484,9 @@ namespace OpenSekai.App.UI
             }
             else
             {
-                _songTitle.text = "选择要练习的谱面";
+                _songTitle.text = "为剪辑选择谱面";
                 _songTitle.color = LibraryTheme.Colors.TextSecondary;
-                _songMeta.text = "只列出谱面和音频都齐全的曲包";
+                _songMeta.text = "只列出谱面和音乐齐全的曲包";
                 _songMeta.color = LibraryTheme.Colors.TextMuted;
                 _songAction.text = "选择谱面";
                 _songDisc.color = HomeTheme.Colors.Chip;
@@ -939,7 +937,7 @@ namespace OpenSekai.App.UI
             _modal.Subtitle.richText = false;
             RectTransform body = _modal.Body;
             body.offsetMax = new Vector2(body.offsetMax.x, -header - 8f);
-            _delete = new LibraryActionRow(body, 0, "Delete", LibraryIcon.Trash, "删除这段剪辑", "只删除剪辑；谱面、模板和成绩都不受影响",
+            _delete = new LibraryActionRow(body, 0, "Delete", LibraryIcon.Trash, "删除这段剪辑", "删除已保存的谱面片段和练习序列配置",
                 "再点一次确认删除", "此操作无法撤销", LibraryTheme.Colors.Danger, LibraryTheme.Colors.Danger, OnDeleteClicked);
             root.gameObject.SetActive(false);
         }
