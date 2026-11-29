@@ -1,5 +1,6 @@
 using System.Collections;
 using NUnit.Framework;
+using OpenSekai.App.UI;
 using Sekai;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -10,6 +11,13 @@ namespace OpenSekai.Tests.PlayMode
 {
     public sealed class DialogBackInputTests : InputTestFixture
     {
+        [TearDown]
+        public void LeaveLibrary()
+        {
+            // Leaving the page also cancels any pending preview load before the next test.
+            HomeScreen.Current?.ShowHomeImmediately();
+        }
+
         [UnityTest]
         public IEnumerator EscapeClosesDialogAndKeepsTheUnderlyingPage()
         {
