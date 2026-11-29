@@ -24,8 +24,8 @@ namespace OpenSekai.App.UI
         private sealed class LongJourneyArt : SpecialPlateArt
         {
             // The orange series: the orange is the middle of its ramp, the deep its dark end, the pale and the white its lights.
-            private static readonly Ink _seriesOrange = Ink.Of(255, 170, 104);
-            private static readonly Ink _seriesDeep = Ink.Of(222, 124, 56);
+            private static readonly Ink _seriesOrange = Ink.Of(254, 183, 129);
+            private static readonly Ink _seriesDeep = Ink.Of(254, 162, 103);
             private static readonly Ink _seriesPale = Ink.Of(255, 214, 176);
             private static readonly Ink _seriesLight = Ink.Of(255, 247, 238);
 
@@ -71,8 +71,8 @@ namespace OpenSekai.App.UI
                 _light = Ink.Lerp(_seriesOrange, _seriesLight, glint);
                 // The darks are lifted below III at the same hue and saturation: the face lighter and flatter.
                 _rim = Ink.Lerp(Ink.Of(104, 64, 34), Ink.Of(46, 27, 13), tone);
-                _groundTop = Ink.Lerp(Ink.Of(112, 70, 37), Ink.Of(74, 45, 24), tone);
-                _groundBottom = Ink.Lerp(Ink.Of(68, 42, 22), Ink.Of(30, 18, 10), tone);
+                _groundTop = Ink.Lerp(Ink.Of(159, 94, 36), Ink.Of(138, 78, 29), tone);
+                _groundBottom = Ink.Lerp(Ink.Of(112, 64, 22), Ink.Of(88, 47, 15), tone);
             }
 
             internal override Ink TextTop => _textTop;

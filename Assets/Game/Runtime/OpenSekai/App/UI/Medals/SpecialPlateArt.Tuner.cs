@@ -28,8 +28,8 @@ namespace OpenSekai.App.UI
         private sealed class TunerArt : SpecialPlateArt
         {
             // The cyan series: the cyan is the middle of its ramp, the teal its deep end, the pale and the white its lights.
-            private static readonly Ink _seriesCyan = Ink.Of(126, 222, 226);
-            private static readonly Ink _seriesTeal = Ink.Of(42, 152, 160);
+            private static readonly Ink _seriesCyan = Ink.Of(129, 225, 229);
+            private static readonly Ink _seriesTeal = Ink.Of(58, 164, 172);
             private static readonly Ink _seriesPale = Ink.Of(198, 244, 246);
             private static readonly Ink _seriesLight = Ink.Of(244, 255, 255);
 
@@ -67,8 +67,8 @@ namespace OpenSekai.App.UI
                 _light = Ink.Lerp(_seriesCyan, _seriesLight, glint);
                 // The darks are lifted below III at the same hue and saturation: the face lighter and flatter.
                 _deep = Ink.Lerp(Ink.Of(22, 88, 96), Ink.Of(10, 52, 60), tone);
-                _groundTop = Ink.Lerp(Ink.Of(36, 96, 104), Ink.Of(22, 62, 68), tone);
-                _groundBottom = Ink.Lerp(Ink.Of(24, 72, 80), Ink.Of(8, 26, 30), tone);
+                _groundTop = Ink.Lerp(Ink.Of(36, 111, 121), Ink.Of(29, 94, 104), tone);
+                _groundBottom = Ink.Lerp(Ink.Of(26, 86, 96), Ink.Of(13, 54, 64), tone);
             }
 
             internal override Ink TextTop => _textTop;

@@ -1,3 +1,4 @@
+using OpenSekai.App.Library;
 using TMPro;
 using UnityEngine;
 
@@ -88,6 +89,24 @@ namespace OpenSekai.App.UI
             Color bottom = ToColor(Art.TextBottom);
             label.color = Color.white;
             label.colorGradient = new VertexGradient(top, top, bottom, bottom);
+        }
+
+        /// <summary>
+        /// Writes <paramref name="grade"/> into <paramref name="roman"/> or <paramref name="greek"/> as the art
+        /// wants it: nothing when it draws the grade itself, letters that keep changing when it asks for
+        /// that (held still when <paramref name="muted"/>), else the grade as it is. Gives back the label
+        /// that shows it.
+        /// </summary>
+        internal TextMeshProUGUI ShowGrade(string grade, TextMeshProUGUI roman, TextMeshProUGUI greek, bool muted)
+        {
+            SpecialPlateArt art = grade != null ? Art : null;
+            string changing = art?.GradeAt(0f);
+            bool drawn = art != null && art.DrawsGrade;
+            bool isRoman = changing == null && !drawn && MedalGrades.IsRoman(grade);
+            roman.text = isRoman ? grade : string.Empty;
+            greek.text = isRoman || drawn || grade == null ? string.Empty : changing ?? grade;
+            MedalGradeTicker.Run(greek, changing != null && !muted && art.Animated ? art.GradeAt : null);
+            return isRoman ? roman : greek;
         }
 
         internal static Color ToColor(VectorMesh.Ink ink) => new Color(ink.R, ink.G, ink.B, ink.A);

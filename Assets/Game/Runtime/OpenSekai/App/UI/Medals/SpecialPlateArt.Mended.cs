@@ -24,8 +24,8 @@ namespace OpenSekai.App.UI
         private sealed class MendedArt : SpecialPlateArt
         {
             // The steel series: the cyan is the middle of its ramp, the deep its dark end, the pale and the white its lights.
-            private static readonly Ink _seriesSteel = Ink.Of(120, 196, 214);
-            private static readonly Ink _seriesDeep = Ink.Of(46, 124, 148);
+            private static readonly Ink _seriesSteel = Ink.Of(133, 209, 227);
+            private static readonly Ink _seriesDeep = Ink.Of(79, 154, 179);
             private static readonly Ink _seriesPale = Ink.Of(200, 238, 248);
             private static readonly Ink _seriesLight = Ink.Of(242, 252, 255);
 
@@ -63,8 +63,8 @@ namespace OpenSekai.App.UI
                 _light = Ink.Lerp(_seriesSteel, _seriesLight, glint);
                 // The darks are lifted below III at the same hue and saturation: the face lighter and flatter.
                 _shadow = Ink.Lerp(Ink.Of(18, 58, 72), Ink.Of(6, 20, 26), tone);
-                _groundTop = Ink.Lerp(Ink.Of(40, 92, 110), Ink.Of(26, 60, 72), tone);
-                _groundBottom = Ink.Lerp(Ink.Of(22, 62, 76), Ink.Of(8, 24, 30), tone);
+                _groundTop = Ink.Lerp(Ink.Of(37, 112, 136), Ink.Of(30, 95, 117), tone);
+                _groundBottom = Ink.Lerp(Ink.Of(24, 79, 100), Ink.Of(14, 55, 71), tone);
             }
 
             internal override Ink TextTop => _textTop;

@@ -29,8 +29,8 @@ namespace OpenSekai.App.UI
             private const float CLIMB_PERIOD = 4f;
 
             // The indigo series: the indigo is the middle of its ramp, the deep its dark end, the pale and the white its lights.
-            private static readonly Ink _seriesIndigo = Ink.Of(142, 150, 255);
-            private static readonly Ink _seriesDeep = Ink.Of(70, 78, 214);
+            private static readonly Ink _seriesIndigo = Ink.Of(156, 165, 253);
+            private static readonly Ink _seriesDeep = Ink.Of(95, 111, 249);
             private static readonly Ink _seriesPale = Ink.Of(206, 210, 255);
             private static readonly Ink _seriesLight = Ink.Of(246, 247, 255);
 
@@ -67,8 +67,8 @@ namespace OpenSekai.App.UI
                 _pale = Ink.Lerp(_seriesIndigo, _seriesPale, tone);
                 _light = Ink.Lerp(_seriesIndigo, _seriesLight, glint);
                 // The face is lifted below IV at the same hue and saturation: lighter and flatter, most at I.
-                _groundTop = Ink.Lerp(Ink.Of(45, 47, 129), Ink.Of(30, 32, 86), tone);
-                _groundBottom = Ink.Lerp(Ink.Of(25, 26, 90), Ink.Of(10, 10, 36), tone);
+                _groundTop = Ink.Lerp(Ink.Of(69, 73, 189), Ink.Of(56, 58, 143), tone);
+                _groundBottom = Ink.Lerp(Ink.Of(48, 49, 148), Ink.Of(34, 34, 86), tone);
             }
 
             internal override Ink TextTop => _textTop;

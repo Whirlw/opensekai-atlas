@@ -29,8 +29,8 @@ namespace OpenSekai.App.UI
             private const float ROUTE_WAVE = 2.6f;
 
             // The teal series: the teal is the middle of its ramp, the deep its dark end, the pale and the light its lights.
-            private static readonly Ink _seriesTeal = Ink.Of(96, 212, 188);
-            private static readonly Ink _seriesDeep = Ink.Of(34, 148, 124);
+            private static readonly Ink _seriesTeal = Ink.Of(107, 222, 198);
+            private static readonly Ink _seriesDeep = Ink.Of(67, 173, 148);
             private static readonly Ink _seriesPale = Ink.Of(182, 240, 228);
             private static readonly Ink _seriesLight = Ink.Of(240, 255, 252);
 
@@ -70,8 +70,8 @@ namespace OpenSekai.App.UI
                 // The darks are lifted below III at the same hue and saturation: the face lighter and flatter.
                 _rim = Ink.Lerp(Ink.Of(20, 86, 74), Ink.Of(12, 50, 43), _tone);
                 _shadow = Ink.Lerp(Ink.Of(18, 70, 60), Ink.Of(4, 18, 15), _tone);
-                _groundTop = Ink.Lerp(Ink.Of(36, 102, 88), Ink.Of(22, 66, 57), _tone);
-                _groundBottom = Ink.Lerp(Ink.Of(22, 72, 62), Ink.Of(8, 28, 24), _tone);
+                _groundTop = Ink.Lerp(Ink.Of(38, 119, 102), Ink.Of(30, 98, 86), _tone);
+                _groundBottom = Ink.Lerp(Ink.Of(26, 87, 75), Ink.Of(14, 57, 50), _tone);
             }
 
             internal override Ink TextTop => _textTop;

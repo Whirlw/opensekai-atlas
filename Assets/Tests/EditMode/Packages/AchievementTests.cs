@@ -304,6 +304,9 @@ namespace OpenSekai.Tests.EditMode.Packages
             Assert.That(AchievementGoals.Find("FCLVL-11").MedalFrameTier, Is.EqualTo(MedalTiers.SPECIAL));
             Assert.That(AchievementGoals.Find("CODA-01").MedalFrameTier, Is.EqualTo(MedalTiers.TOP));
             Assert.That(AchievementGoals.Find("CODA-01").MedalDisplayName, Is.EqualTo("终乐章 ω"));
+            Assert.That(AchievementGoals.Find("FCLVL-13").MedalDisplayName, Is.EqualTo("皆传 ☼"), "the sun stands in for its letter");
+            Assert.That(AchievementGoals.Find("APLVL-13").MedalDisplayName, Is.EqualTo("真·皆传 ֎"), "the galaxy, from the Armenian fallback font");
+            Assert.That(AchievementGoals.Find("APLVL-14").MedalDisplayName, Is.EqualTo("真·皆传 ▓▒"));
         }
 
         private static CustomMusicScorePlayHistoryRecord With(CustomMusicScorePlayHistoryRecord play,

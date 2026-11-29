@@ -66,8 +66,8 @@ namespace OpenSekai.App.UI
                 _light = Ink.Lerp(_seriesMint, _seriesLight, glint);
                 // The darks are lifted below III at the same hue and saturation: the face a little lighter and flatter.
                 _deep = Ink.Lerp(Ink.Of(22, 90, 70), Ink.Of(16, 64, 50), tone);
-                _groundTop = Ink.Lerp(Ink.Of(48, 108, 92), Ink.Of(30, 68, 58), tone);
-                _groundBottom = Ink.Lerp(Ink.Of(28, 76, 73), Ink.Of(10, 27, 26), tone);
+                _groundTop = Ink.Lerp(Ink.Of(38, 118, 99), Ink.Of(28, 94, 79), tone);
+                _groundBottom = Ink.Lerp(Ink.Of(25, 84, 81), Ink.Of(11, 49, 48), tone);
             }
 
             internal override Ink TextTop => _textTop;

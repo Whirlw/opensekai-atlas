@@ -37,6 +37,7 @@
 | 文档截图 | `docs/images/ui-style` | 81 | 6.2 MB | 自制界面与示例封面的截图，不含第三方素材，见[截图工具](screenshot-tools.md#示例工作区) | 现行 |
 | 应用图标 | `Assets/Graphics/Icons` | 3 | 0.95 MB | 程序生成（`BrandArt`，菜单 `OpenSekai/Brand/Export App Icons`；原 398 B 占位图已删） | 现行 |
 | 字体 | `Assets/Game/Resources/Fonts` | 5 | 32.07 MB | OFL（思源黑体 SC；Barlow Condensed SemiBold，许可见 `BarlowCondensed-OFL.txt`） | 保留 |
+| 补字字体 | `Assets/Graphics/Fonts` | 3 | 0.06 MB | OFL（Noto Sans Armenian Bold，取自 notofonts，许可见 `NotoSansArmenian-OFL.txt`）。只把 ֎ 烘进 128×128 的静态 SDF 图集，挂在 TMP Settings 的全局后备字体上，用作真·皆传第 13 级的文字等级；静态图集不引用 ttf，ttf 不进安装包 | 现行 |
 | 代码 | `Assets/Game/Runtime` | 796 | 2.12 MB | MIT | 保留 |
 
 字体 33 MB 与代码 2 MB 按许可保留；其余素材均为自制或 CC0。

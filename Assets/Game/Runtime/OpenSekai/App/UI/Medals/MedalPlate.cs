@@ -276,17 +276,14 @@ namespace OpenSekai.App.UI
         {
             string grade = _look.Grade;
             bool graded = grade != null;
-            bool roman = graded && MedalGrades.IsRoman(grade);
             _gradeGround.enabled = graded && !special;
             _gradeLine.enabled = graded && !(special && _special.Art.DividesGrade);
-            _roman.text = roman ? grade : string.Empty;
-            _greek.text = graded && !roman ? grade : string.Empty;
+            TextMeshProUGUI label = _special.ShowGrade(grade, _roman, _greek, _locked);
             float height = FaceHeight;
             LibraryWidgets.Inset(_label.rectTransform, height * (BAND + 0.26f), 0f, height * (graded ? GRADE + 0.14f : 0.3f), 0f);
             if (!graded) return;
             _gradeGround.color = Color.Lerp(face, tint, _locked ? 0.1f : 0.24f);
             _gradeLine.color = HomeTheme.Colors.WithAlpha(light, (byte)(_locked ? 70 : 120));
-            TextMeshProUGUI label = roman ? _roman : _greek;
             if (special && !_locked)
             {
                 _gradeLine.color = HomeTheme.Colors.WithAlpha(SpecialMedalView.ToColor(_special.Art.TextBottom), 110);

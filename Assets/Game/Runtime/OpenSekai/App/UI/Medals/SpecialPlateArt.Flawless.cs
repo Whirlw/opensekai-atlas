@@ -7,145 +7,93 @@ namespace OpenSekai.App.UI
 {
     internal abstract partial class SpecialPlateArt
     {
-        /// <summary>完美无缺 (AP): pearls set in the frame, I to V.</summary>
+        /// <summary>完美无缺 (AP): a pair of wings over the plate with not a feather out of place, I to V.</summary>
         private static SpecialPlateArt Flawless(in MedalStep step) => new FlawlessArt(step.Level);
 
         /// <summary>
-        /// 完美无缺: not one flaw, like a perfect pearl. The frame swells into a round seat at the plate's
-        /// right end with a pearl set in it, and the string of pearls grows along the frame level by level.
-        /// Every level uses the same pink at the same hue and saturation; only the light and dark range widens.
-        /// I is flat: one frame line and one pearl, both in one mid-tone of the pink, the face lifted and evenly lit.
-        /// II sets a second pearl in a seat at the left end and gives the pearls a deeper rim and a paler crown.
-        /// III strings a seed pearl at each corner, so each end holds three.
-        /// IV strings one more seed pearl along each long side past the corners, five to an end.
-        /// V has the full ramp and the white glints, a fine inner line along each long side between the strings
-        /// and a stone at the middle of each long side as a clasp; as the rare level a sheen crosses the left
-        /// end's pearls and then the right end's every four seconds.
+        /// 完美无缺: ALL PERFECT as a pair of wings without a feather out of place. The wings rise out of the
+        /// middle of the plate's top edge and spread over it, and everything runs through ALL PERFECT's own
+        /// gradient from left to right: the left wing and the plate's left end pink, the right ones sky blue.
+        /// Every level uses that same gradient; only the range of light and dark widens with the level.
+        /// I is flat: one frame line and three feathers a wing, on a lifted, evenly lit face.
+        /// II has four feathers a wing and a fine inner line.
+        /// III has five, a stone between the wings, an outer line and a diamond out of each end.
+        /// IV has six under a row of short coverts, white hearts in its diamonds, a second diamond at each
+        /// end and a loose feather lying on the face before the grade.
+        /// V has eight feathers with a white quill each, a taller stone, a second outer line, diamonds in the
+        /// corners and under the plate, and a second loose feather; as the rare level a light runs round the
+        /// frame, and as it passes between the wings the feathers catch it one after another, outward.
         /// </summary>
         private sealed class FlawlessArt : SpecialPlateArt
         {
-            private const int MAX_PEARLS = 12;
-            private const float SHEEN_PERIOD = 4f;
+            private const float LAP = 4.5f;
 
-            // Where in each period the sheen crosses the left end's pearls, starts on the right end's and is done.
-            private const float SHEEN_LEFT = 0.35f;
-            private const float SHEEN_RIGHT = 0.4f;
-            private const float SHEEN_END = 0.75f;
+            /// <summary>How far round the outline the middle of the top edge is.</summary>
+            private const float TOP = 0.25f;
 
-            // The pink series: the pink is the middle of its ramp, the rose its deep end, the pale and the white its lights.
-            private static readonly Ink _seriesPink = Ink.Of(255, 150, 210);
-            private static readonly Ink _seriesRose = Ink.Of(210, 70, 149);
-            private static readonly Ink _seriesPale = Ink.Of(255, 208, 235);
-            private static readonly Ink _seriesLight = Ink.Of(255, 246, 251);
+            private static readonly int[] _feathers = { 3, 4, 5, 6, 8 };
+            private static readonly int[] _coverts = { 0, 0, 0, 3, 4 };
+            private static readonly float[] _spans = { 0.6f, 0.74f, 0.88f, 1.02f, 1.2f };
+            private static readonly float[] _heights = { 0.25f, 0.3f, 0.35f, 0.39f, 0.43f };
 
-            // The light text, the same at every level.
-            private static readonly Ink _textTop = Ink.Of(255, 240, 248);
-            private static readonly Ink _textBottom = Ink.Of(255, 196, 229);
+            private static readonly Ink _white = Ink.Of(255, 252, 255);
+
+            // The face from pink dusk on the left to blue on the right: at V, and lifted at the same hues at I.
+            private static readonly Ink _topLeftTop = Ink.Of(112, 58, 132);
+            private static readonly Ink _topLeftBottom = Ink.Of(66, 34, 96);
+            private static readonly Ink _topRightTop = Ink.Of(44, 84, 150);
+            private static readonly Ink _topRightBottom = Ink.Of(24, 46, 102);
+            private static readonly Ink _baseLeftTop = Ink.Of(142, 80, 162);
+            private static readonly Ink _baseLeftBottom = Ink.Of(112, 62, 140);
+            private static readonly Ink _baseRightTop = Ink.Of(64, 112, 182);
+            private static readonly Ink _baseRightBottom = Ink.Of(48, 88, 156);
+
+            private static readonly Ink _textTop = Ink.Of(255, 240, 249);
+            private static readonly Ink _textBottom = Ink.Of(208, 236, 255);
 
             private readonly int _level;
-            private readonly Ink _pink;
-            private readonly Ink _rose;
-            private readonly Ink _pale;
 
-            /// <summary>The brightest touch: white only at V.</summary>
-            private readonly Ink _light;
+            /// <summary>How far the range of light and dark is opened: 0 at I, 1 at V.</summary>
+            private readonly float _tone;
 
-            private readonly Ink _deep;
-            private readonly Ink _groundTop;
-            private readonly Ink _groundBottom;
+            private readonly Path _upper = new Path();
+            private readonly Path _lower = new Path();
+            private readonly Path _quill = new Path();
 
-            // The pearls on the frame, set in Arrange: the two set pearls first, then the seed pearls.
-            private readonly float[] _pearlX = new float[MAX_PEARLS];
-            private readonly float[] _pearlY = new float[MAX_PEARLS];
-            private readonly float[] _pearlR = new float[MAX_PEARLS];
-            private int _pearls;
+            /// <summary>The wings' size against the plate's height, smaller where the plate is short or narrow.</summary>
+            private float _zoom;
 
             public FlawlessArt(int level)
             {
                 _level = Math.Max(1, Math.Min(5, level));
-                // How far the pink's range is spread: flat at I, the full ramp at V.
-                float tone = (_level - 1) / 4f;
-                // The highlights lag behind, so white only comes in at the top.
-                float glint = tone * tone;
-                _pink = _seriesPink;
-                _rose = Ink.Lerp(_seriesPink, _seriesRose, tone);
-                _pale = Ink.Lerp(_seriesPink, _seriesPale, tone);
-                _light = Ink.Lerp(_seriesPink, _seriesLight, glint);
-                // The darks are lifted below V at the same hue and saturation: the face lighter and flatter.
-                _deep = Ink.Lerp(Ink.Of(120, 44, 88), Ink.Of(72, 20, 50), tone);
-                _groundTop = Ink.Lerp(Ink.Of(108, 40, 78), Ink.Of(70, 24, 50), tone);
-                _groundBottom = Ink.Lerp(Ink.Of(70, 26, 51), Ink.Of(26, 8, 18), tone);
+                _tone = (_level - 1) / 4f;
             }
 
             internal override Ink TextTop => _textTop;
 
             internal override Ink TextBottom => _textBottom;
 
-            private bool HasGrade => Space.Grade < Space.HalfWidth - 0.01f;
+            private int Feathers => _feathers[_level - 1];
 
-            private float LineWidth => Space.Compact ? 0.056f : 0.034f;
+            private int Coverts => _coverts[_level - 1];
 
-            /// <summary>The radius of the round seat a pearl is set in, centered on the plate's end.</summary>
-            private float SeatRadius => Space.Compact ? 0.17f : 0.15f;
+            private float Span => _spans[_level - 1];
 
-            private float PearlRadius => SeatRadius - (Space.Compact ? 0.05f : 0.038f);
+            private float Height => _heights[_level - 1];
 
-            private float SeedRadius => Space.Compact ? 0.062f : 0.046f;
+            private float Outer => Space.Compact ? 0.09f : 0.062f;
 
-            /// <summary>How far past the plate's end a seat's center stands, so the pearl clears the grade.</summary>
-            private float SeatShift => Space.Compact ? 0.04f : 0.06f;
+            /// <summary>Where the wings stand: on the top edge.</summary>
+            private float Perch => Space.HalfHeight + 0.012f;
 
-            /// <summary>The dark seat under every pearl, keeping it off the line it sits on.</summary>
-            private float Rim => Space.Compact ? 0.022f : 0.014f;
+            private Ink Heart => _level >= 4 ? _white : default;
 
-            /// <summary>The plate with a round seat swelling out of its right end, and from II out of its left end.</summary>
-            protected override void Outline(Path path, float grow)
-            {
-                float w = Space.HalfWidth + grow;
-                float x = Space.HalfWidth + SeatShift;
-                float h = Space.HalfHeight + grow;
-                float r = Math.Max(0.004f, Space.Radius + grow);
-                float seat = SeatRadius + grow;
-                // Where a seat meets the plate's end, as an angle from the seat's center.
-                float meet = (float)Math.Acos(Math.Max(-1f, Math.Min(1f, (w - x) / seat)));
-                bool left = _level >= 2;
-                if (left) path.Arc(-x, 0f, seat, seat, PI, PI - meet, 5);
-                else path.Add(-w, 0f);
-                path.Arc(-w + r, h - r, r, r, PI, PI * 0.5f, 4);
-                path.Arc(w - r, h - r, r, r, PI * 0.5f, 0f, 4);
-                path.Arc(x, 0f, seat, seat, meet, -meet, 10);
-                path.Arc(w - r, -h + r, r, r, 0f, -PI * 0.5f, 4);
-                path.Arc(-w + r, -h + r, r, r, -PI * 0.5f, -PI, 4);
-                if (!left) return;
-                for (int i = 0; i < 5; i++)
-                {
-                    float a = PI + meet * (1f - i / 5f);
-                    path.Add(-x + seat * (float)Math.Cos(a), seat * (float)Math.Sin(a));
-                }
-            }
+            protected override void Outline(Path path, float grow) => PlateOutline(path, grow, Corner.Round, 0f);
 
             protected override void Arrange()
             {
-                float w = Space.HalfWidth;
-                float h = Space.HalfHeight;
-                float r = Space.Radius;
-                _pearls = 0;
-                AddPearl(w + SeatShift, 0f, PearlRadius);
-                if (_level >= 2) AddPearl(-w - SeatShift, 0f, PearlRadius);
-                if (_level < 3) return;
-                // A seed pearl on each corner's curve, then from IV one more along each long side.
-                float cornerX = w - r + r * 0.7071f;
-                float cornerY = h - r + r * 0.7071f;
-                float seed = SeedRadius;
-                float along = cornerX - Math.Max(0.17f, 2f * (seed + Rim) + 0.06f);
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    for (int end = -1; end <= 1; end += 2)
-                    {
-                        AddPearl(end * cornerX, side * cornerY, seed);
-                        if (_level >= 4) AddPearl(end * along, side * h, seed);
-                    }
-                }
+                _zoom = Space.Compact ? 0.82f : 1f;
+                _zoom = Math.Min(_zoom, Space.HalfWidth * 0.8f / Span);
             }
 
             internal override void Ground(VectorMesh m)
@@ -154,12 +102,17 @@ namespace OpenSekai.App.UI
                 float h = Space.HalfHeight;
                 Path face = m.NewPath();
                 Outline(face, 0f);
-                m.Fill(face, new Point(0f, 0f), new VectorMesh.Rise(_groundBottom, _groundTop, -h, h));
+                face.Subdivide(0.6f, true);
+                m.Fill(face, default, new Dusk(Ink.Lerp(_baseLeftBottom, _topLeftBottom, _tone), Ink.Lerp(_baseLeftTop, _topLeftTop, _tone),
+                    Ink.Lerp(_baseRightBottom, _topRightBottom, _tone), Ink.Lerp(_baseRightTop, _topRightTop, _tone), w, h));
                 if (Space.Compact) return;
                 Path band = m.NewPath();
                 LeftPart(band, Space.Band, Corner.Round, 0f);
-                m.Fill(band, new Point((Space.Band - w) * 0.5f, 0f), new VectorMesh.Rise(_rose.With(0.14f), _pink.With(0.3f), -h, h));
-                m.Line(Space.Band, h, Space.Band, -h, 0.018f, _pale.With(0.6f), _rose.With(0.5f));
+                Ink pink = Ink.Prism(0f);
+                m.Fill(band, new Point((Space.Band - w) * 0.5f, 0f),
+                    new VectorMesh.Rise(pink.With(0.2f - 0.06f * _tone), pink.With(0.2f + 0.16f * _tone), -h, h));
+                m.Line(Space.Band, h, Space.Band, -h, 0.024f, Tint(0f, 0.6f * _tone).With(0.95f), Shade(0f, 0.4f * _tone).With(0.9f));
+                if (_level >= 4) LooseFeathers(m);
             }
 
             internal override void Frame(VectorMesh m)
@@ -167,110 +120,262 @@ namespace OpenSekai.App.UI
                 bool compact = Space.Compact;
                 float w = Space.HalfWidth;
                 float h = Space.HalfHeight;
-                var line = new VectorMesh.Rise(_rose, _pale, -h, h);
-                m.Stroke(OutlinePath, true, LineWidth, line);
-                if (_level >= 5)
+                float outer = Outer;
+                if (_level >= 2 && !compact) FrameLine(m, -0.085f, 0.011f, 0.5f);
+                if (_level >= 3) FrameLine(m, outer, compact ? 0.032f : 0.018f, 0.85f);
+                if (_level >= 5 && !compact) FrameLine(m, outer + 0.042f, 0.01f, 0.55f);
+                FrameLine(m, compact ? -0.02f : -0.016f, compact ? 0.062f : 0.04f, 1f);
+
+                Ink pink = Tint(0f, 0.25f * _tone);
+                Ink blue = Tint(0.5f, 0.25f * _tone);
+                Ink violet = Tint(0.25f, 0.25f * _tone);
+                if (_level >= 3)
                 {
-                    // A fine inner line along each long side, between the strings.
-                    float reach = w - (compact ? 0.42f : 0.5f);
-                    float start = compact ? -reach : Math.Max(-reach, Space.Band + 0.08f);
-                    for (int side = -1; side <= 1; side += 2)
-                    {
-                        float y = side * (h - (compact ? 0.075f : 0.06f));
-                        m.Line(start, y, reach, y, compact ? 0.026f : 0.012f, _pale.With(0.7f));
-                    }
+                    int count = compact ? 1 : _level - 2;
+                    EndDiamonds(m, -w - outer, -1f, pink, Heart, count);
+                    EndDiamonds(m, w + outer, 1f, blue, Heart, count);
                 }
 
-                // Each set pearl's seat closes into a ring on the face; its outer side is the frame line itself.
-                for (int i = 0; i < Math.Min(_pearls, 2); i++) Seat(m, _pearlX[i], line);
-                for (int i = 0; i < _pearls; i++) Pearl(m, _pearlX[i], _pearlY[i], _pearlR[i], Rim, i >= 2);
-                if (_level >= 5)
+                if (_level >= 5 && !compact)
                 {
-                    // A stone at the middle of each long side, as a string's clasp.
-                    for (int side = -1; side <= 1; side += 2) m.Diamond(0f, side * h, compact ? 0.075f : 0.056f, _pink, _light);
+                    float turn = (Space.Radius + outer) * (1f - 0.7071f);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        bool right = i % 2 == 0;
+                        m.Diamond((right ? 1f : -1f) * (w + outer - turn), (i < 2 ? 1f : -1f) * (h + outer - turn), 0.058f, right ? blue : pink, _white);
+                    }
+
+                    m.Diamond(0f, -h - outer, 0.08f, violet, _white);
+                    SideDiamonds(m, 0.16f, -h - outer, violet, _white);
+                    SideDiamonds(m, Span + 0.2f, h + outer, violet, _white);
                 }
+
+                m.Place(0f, Perch, 0f, _zoom);
+                Wing(m, -1f, Span, Height, Feathers, Coverts, _level >= 5, compact ? 6 : 8);
+                Wing(m, 1f, Span, Height, Feathers, Coverts, _level >= 5, compact ? 6 : 8);
+                if (_level >= 3) Stone(m, violet);
+                m.Place(0f, 0f);
             }
 
             internal override void FrameMotion(VectorMesh m, float time)
             {
-                // The sheen: light crossing the pearls left to right, first the left end's, then the right end's,
-                // sliding a glint over each pearl it passes; the plain middle between them is skipped.
-                double turns = time / SHEEN_PERIOD;
-                float phase = (float)(turns - Math.Floor(turns));
-                float inner = Space.HalfWidth - (Space.Compact ? 0.45f : 0.7f);
-                float outer = Space.HalfWidth + SeatShift + SeatRadius + 0.3f;
-                float sheen;
-                if (phase < SHEEN_LEFT) sheen = VectorMesh.Mix(-outer, -inner, phase / SHEEN_LEFT);
-                else if (phase >= SHEEN_RIGHT && phase < SHEEN_END) sheen = VectorMesh.Mix(inner, outer, (phase - SHEEN_RIGHT) / (SHEEN_END - SHEEN_RIGHT));
-                else return;
-                float spread = Space.Compact ? 0.22f : 0.26f;
-                for (int i = 0; i < _pearls; i++)
+                bool compact = Space.Compact;
+                float at = VectorMesh.Cycle(time, LAP);
+                RunAround(m, _white, Tint(0.25f, 0.5f), compact ? 0.075f : 0.05f, at, 0.2f);
+                // The feathers catch the light as it passes between the wings, the innermost first.
+                int count = Feathers;
+                m.Place(0f, Perch, 0f, _zoom);
+                for (int k = 0; k < count; k++)
                 {
-                    float off = (sheen - _pearlX[i]) / spread;
-                    float lit = (float)Math.Exp(-off * off);
-                    if (lit < 0.03f) continue;
-                    float r = _pearlR[i];
-                    float slide = Math.Max(-1f, Math.Min(1f, off));
-                    float x = _pearlX[i];
-                    float y = _pearlY[i];
-                    m.Dot(x, y, r * 0.96f, _light.With(0.5f * lit));
-                    m.Ellipse(x + slide * r * 0.4f, y + r * 0.3f, r * 0.5f, r * 0.28f, -slide * 0.45f, _light.With(lit));
+                    float flash = Passed(at, TOP + 0.014f * (count - 1 - k), 0.17f);
+                    if (flash <= 0f) continue;
+                    Quill(count > 1 ? k / (count - 1f) : 0f, Span, Height, out Point root, out Point tip, out float sag, out float width);
+                    Ink ink = _white.With(0.8f * flash);
+                    Feather(m, -1f, root, tip, sag, width, ink, ink, compact ? 6 : 8);
+                    Feather(m, 1f, root, tip, sag, width, ink, ink, compact ? 6 : 8);
                 }
+
+                m.Place(0f, 0f);
             }
 
             internal override void Emblem(VectorMesh m)
             {
-                // The series' emblem: a pearl in its seat, a strand of seed pearls curving under it, two more for each level.
-                float y = 0.08f;
-                var seat = new Path();
-                seat.Arc(0f, y, 0.3f, 0.3f, 0f, TAU, 28);
-                m.Stroke(seat, true, 0.05f, new VectorMesh.Rise(_rose, _pale, y - 0.3f, y + 0.3f));
-                Pearl(m, 0f, y, 0.22f, 0.03f, false);
-                int seeds = 2 * (_level - 1);
-                for (int i = 0; i < seeds; i++)
+                // The series' emblem: the same wings, raised higher to fill the square.
+                float height = 0.36f + 0.05f * _level;
+                m.Place(0f, -0.24f);
+                Wing(m, -1f, 0.47f, height, Feathers, Coverts, _level >= 5, 8);
+                Wing(m, 1f, 0.47f, height, Feathers, Coverts, _level >= 5, 8);
+                if (_level >= 3) m.Diamond(0f, -0.02f, 0.06f, Tint(0.25f, 0.25f * _tone), Heart);
+                m.Place(0f, 0f);
+                m.Line(-0.3f, -0.34f, 0.3f, -0.34f, 0.04f, Ink.Prism(0f, 0.85f), Ink.Prism(0.5f, 0.85f));
+            }
+
+            /// <summary>The gradient at <paramref name="position"/>, lightened toward white.</summary>
+            private static Ink Tint(float position, float light) => Ink.Lerp(Ink.Prism(position), _white, light);
+
+            /// <summary>The gradient at <paramref name="position"/>, deepened toward its full strength.</summary>
+            private static Ink Shade(float position, float deep) => Ink.Lerp(Ink.Prism(position), Ink.DeepPrism(position), deep);
+
+            /// <summary>One line round the plate, pink at the left end and blue at the right.</summary>
+            private void FrameLine(VectorMesh m, float grow, float width, float alpha)
+            {
+                Path path = m.NewPath();
+                Outline(path, grow);
+                path.Subdivide(0.45f, true);
+                m.Stroke(path, true, width, new Sweep(Space.HalfWidth, Space.HalfHeight, _tone, alpha));
+            }
+
+            /// <summary>The stone between the wings' roots; taller at V.</summary>
+            private void Stone(VectorMesh m, Ink ink)
+            {
+                if (_level < 5)
                 {
-                    float a = -PI * 0.5f + (i - (seeds - 1) * 0.5f) * 0.36f;
-                    Pearl(m, 0.41f * (float)Math.Cos(a), y + 0.41f * (float)Math.Sin(a), 0.06f, 0.016f, true);
-                }
-            }
-
-            private void AddPearl(float x, float y, float r)
-            {
-                if (_pearls >= MAX_PEARLS) return;
-                _pearlX[_pearls] = x;
-                _pearlY[_pearls] = y;
-                _pearlR[_pearls] = r;
-                _pearls++;
-            }
-
-            /// <summary>The inner side of the round seat a pearl is set in at one end of the plate.</summary>
-            private void Seat(VectorMesh m, float x, in VectorMesh.Rise line)
-            {
-                Path ring = m.NewPath();
-                float r = SeatRadius;
-                float meet = (float)Math.Acos(Math.Max(-1f, Math.Min(1f, -SeatShift / r)));
-                if (x > 0f) ring.Arc(x, 0f, r, r, meet, TAU - meet, 10);
-                else ring.Arc(x, 0f, r, r, meet - PI, PI - meet, 10);
-                m.Stroke(ring, false, LineWidth, line);
-            }
-
-            /// <summary>
-            /// One pearl on a dark seat: a flat disc of the pink at I; from II a deeper lower rim and a paler crown
-            /// lit from the upper left, and a glint that turns white toward V. A small seed pearl skips the middle tone.
-            /// </summary>
-            private void Pearl(VectorMesh m, float x, float y, float r, float rim, bool seed)
-            {
-                m.Dot(x, y, r + rim, _deep);
-                if (_level == 1)
-                {
-                    m.Dot(x, y, r, _pink);
+                    m.Diamond(0f, 0.04f, 0.07f, ink, Heart);
                     return;
                 }
 
-                m.Dot(x, y, r, _rose);
-                if (!seed) m.Dot(x - 0.1f * r, y + 0.1f * r, r * 0.84f, _pink);
-                m.Dot(x - 0.2f * r, y + 0.22f * r, r * (seed ? 0.66f : 0.56f), seed ? Ink.Lerp(_pink, _pale, 0.5f) : _pale);
-                m.Dot(x - 0.3f * r, y + 0.36f * r, r * 0.24f, _light);
+                m.Kite(0f, 0.05f, 0.075f, 0.17f, 0.1f, ink);
+                m.Kite(0f, 0.05f, 0.032f, 0.075f, 0.045f, _white);
+            }
+
+            /// <summary>
+            /// One wing from the origin, the right one or (<paramref name="side"/> -1) the left: its long feathers
+            /// from the lowest up, so that the highest and longest lies on top, then the short coverts at its root.
+            /// </summary>
+            private void Wing(VectorMesh m, float side, float span, float height, int count, int coverts, bool quills, int steps)
+            {
+                for (int k = count - 1; k >= 0; k--)
+                {
+                    float inward = count > 1 ? k / (count - 1f) : 0f;
+                    float position = 0.25f + side * 0.25f * (1f - 0.55f * inward);
+                    Quill(inward, span, height, out Point root, out Point tip, out float sag, out float width);
+                    Feather(m, side, root, tip, sag, width, Tint(position, 0.5f * _tone), Shade(position, 0.75f * _tone), steps);
+                    if (!quills) continue;
+                    // A white quill down the middle of the feather.
+                    _quill.Clear();
+                    for (int i = 1; i < steps; i++)
+                    {
+                        Point p = Along(root, tip, sag, (float)i / steps, out _);
+                        _quill.Add(side * p.X, p.Y);
+                    }
+
+                    m.Stroke(_quill, false, 0.012f, new VectorMesh.Ramp(_white.With(0f), _white.With(0.9f)));
+                }
+
+                // The coverts: a row of short pale feathers over the long ones' roots, leaning the same way.
+                for (int j = coverts - 1; j >= 0; j--)
+                {
+                    float inward = (j + 0.5f) / coverts;
+                    float position = 0.25f + side * 0.25f * (1f - 0.55f * inward);
+                    Quill(inward, span, height, out Point root, out Point tip, out float sag, out float width);
+                    Feather(m, side, root, Point.Lerp(root, tip, 0.4f), sag, width * 0.8f, Tint(position, 0.45f + 0.4f * _tone),
+                        Tint(position, 0.15f + 0.2f * _tone), steps);
+                }
+            }
+
+            /// <summary>
+            /// Where a long feather of a right wing runs, from the outermost (<paramref name="inward"/> 0), which
+            /// leans furthest out and ends highest, to the innermost (1), short and upright by the root.
+            /// </summary>
+            private static void Quill(float inward, float span, float height, out Point root, out Point tip, out float sag, out float width)
+            {
+                root = new Point(span * VectorMesh.Mix(0.3f, 0.03f, inward), 0f);
+                tip = new Point(span * VectorMesh.Mix(1f, 0.2f, inward), height * VectorMesh.Mix(1f, 0.68f, inward));
+                sag = VectorMesh.Mix(0.13f, 0.05f, inward);
+                width = (tip - root).Length * 0.058f + 0.014f;
+            }
+
+            /// <summary>
+            /// One feather of a right wing (mirrored for <paramref name="side"/> -1): a blade from its root to a
+            /// pointed tip, sagging by <paramref name="sag"/> of its length so that the tip turns up, lit along its
+            /// upper edge.
+            /// </summary>
+            private void Feather(VectorMesh m, float side, Point root, Point tip, float sag, float width, Ink up, Ink down, int steps)
+            {
+                _upper.Clear();
+                _lower.Clear();
+                for (int i = 0; i <= steps; i++)
+                {
+                    float u = (float)i / steps;
+                    Point p = Along(root, tip, sag, u, out Point normal);
+                    float half = width * (0.3f + 0.7f * (float)Math.Sin(PI * Math.Pow(u, 0.8d))) * (1f - u * u * u);
+                    _upper.Add(side * (p.X + normal.X * half), p.Y + normal.Y * half);
+                    _lower.Add(side * (p.X - normal.X * half), p.Y - normal.Y * half);
+                }
+
+                m.Strip(_upper, _lower, up, down);
+            }
+
+            /// <summary>The point <paramref name="u"/> along a feather's middle, and which way is up from it.</summary>
+            private static Point Along(Point root, Point tip, float sag, float u, out Point normal)
+            {
+                Point chord = tip - root;
+                Point bend = (root + tip) * 0.5f - new Point(-chord.Y, chord.X) * sag;
+                float v = 1f - u;
+                Point heading = (bend - root) * (2f * v) + (tip - bend) * (2f * u);
+                float length = Math.Max(1e-5f, heading.Length);
+                normal = new Point(-heading.Y / length, heading.X / length);
+                return root * (v * v) + bend * (2f * v * u) + tip * (u * u);
+            }
+
+            /// <summary>A loose feather lying on the face before the grade; at V a second, smaller one across it.</summary>
+            private void LooseFeathers(VectorMesh m)
+            {
+                float right = Space.Grade - 0.16f;
+                float room = right - Space.TextEnd - 0.2f;
+                if (room < 0.5f) return;
+                float length = Math.Min(1.15f, room);
+                float x = right - length * 0.5f;
+                float position = 0.25f + 0.25f * VectorMesh.Clamp01(x / Space.HalfWidth);
+                float strength = _level >= 5 ? 1f : 0.7f;
+                var root = new Point(-length * 0.5f, 0f);
+                var tip = new Point(length * 0.5f, 0f);
+                if (_level >= 5)
+                {
+                    m.Place(x - length * 0.12f, -0.06f, -0.32f, 0.7f);
+                    Feather(m, 1f, root, tip, 0.1f, 0.1f, Tint(position, 0.3f).With(0.3f), Shade(position, 0.5f).With(0.08f), 8);
+                    m.Line(root.X, root.Y - 0.01f, tip.X * 0.7f, tip.Y - 0.03f, 0.012f, _white.With(0.1f), _white.With(0.45f));
+                }
+
+                m.Place(x, -0.02f, 0.14f);
+                Feather(m, 1f, root, tip, 0.1f, 0.1f, Tint(position, 0.3f).With(0.5f * strength), Shade(position, 0.5f).With(0.12f * strength), 8);
+                m.Line(root.X - 0.08f, root.Y + 0.01f, tip.X * 0.7f, tip.Y - 0.03f, 0.014f, _white.With(0.15f * strength), _white.With(0.6f * strength));
+                m.Place(0f, 0f);
+            }
+
+            /// <summary>
+            /// The frame's colour: ALL PERFECT's gradient from the left end to the right, and with the level lighter
+            /// toward the top and deeper toward the bottom.
+            /// </summary>
+            private readonly struct Sweep : VectorMesh.IShade
+            {
+                private readonly float _halfWidth;
+                private readonly float _halfHeight;
+                private readonly float _tone;
+                private readonly float _alpha;
+
+                internal Sweep(float halfWidth, float halfHeight, float tone, float alpha)
+                {
+                    _halfWidth = halfWidth;
+                    _halfHeight = halfHeight;
+                    _tone = tone;
+                    _alpha = alpha;
+                }
+
+                public Ink At(Point point, float along)
+                {
+                    float position = 0.5f * VectorMesh.Clamp01((point.X + _halfWidth) / (2f * _halfWidth));
+                    float up = VectorMesh.Clamp01((point.Y + _halfHeight) / (2f * _halfHeight));
+                    return Ink.Lerp(Shade(position, 0.7f * _tone), Tint(position, 0.55f * _tone), up).With(_alpha);
+                }
+            }
+
+            /// <summary>The face's colour: one pair of colours up the left end, another up the right.</summary>
+            private readonly struct Dusk : VectorMesh.IShade
+            {
+                private readonly Ink _leftBottom;
+                private readonly Ink _leftTop;
+                private readonly Ink _rightBottom;
+                private readonly Ink _rightTop;
+                private readonly float _halfWidth;
+                private readonly float _halfHeight;
+
+                internal Dusk(Ink leftBottom, Ink leftTop, Ink rightBottom, Ink rightTop, float halfWidth, float halfHeight)
+                {
+                    _leftBottom = leftBottom;
+                    _leftTop = leftTop;
+                    _rightBottom = rightBottom;
+                    _rightTop = rightTop;
+                    _halfWidth = halfWidth;
+                    _halfHeight = halfHeight;
+                }
+
+                public Ink At(Point point, float along)
+                {
+                    float across = VectorMesh.Clamp01((point.X + _halfWidth) / (2f * _halfWidth));
+                    float up = VectorMesh.Clamp01((point.Y + _halfHeight) / (2f * _halfHeight));
+                    return Ink.Lerp(Ink.Lerp(_leftBottom, _rightBottom, across), Ink.Lerp(_leftTop, _rightTop, across), up);
+                }
             }
         }
     }

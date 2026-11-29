@@ -25,7 +25,7 @@ namespace OpenSekai.App.UI
         {
             // The yellow series: the mid-tone is the series colour, the deep its dark end, the pale and the white its lights.
             private static readonly Ink _seriesMid = Ink.Of(224, 214, 120);
-            private static readonly Ink _seriesDeep = Ink.Of(172, 156, 60);
+            private static readonly Ink _seriesDeep = Ink.Of(197, 181, 87);
             private static readonly Ink _seriesPale = Ink.Of(246, 240, 184);
             private static readonly Ink _seriesLight = Ink.Of(255, 253, 236);
 
@@ -62,8 +62,8 @@ namespace OpenSekai.App.UI
                 _light = Ink.Lerp(_seriesMid, _seriesLight, tone);
                 // The darks are lifted at I at the same hue and saturation: the face lighter and flatter.
                 _rim = Ink.Lerp(Ink.Of(96, 88, 36), Ink.Of(44, 40, 16), tone);
-                _groundTop = Ink.Lerp(Ink.Of(108, 98, 42), Ink.Of(72, 65, 28), tone);
-                _groundBottom = Ink.Lerp(Ink.Of(84, 76, 31), Ink.Of(34, 31, 13), tone);
+                _groundTop = Ink.Lerp(Ink.Of(126, 113, 37), Ink.Of(116, 103, 33), tone);
+                _groundBottom = Ink.Lerp(Ink.Of(101, 90, 28), Ink.Of(74, 66, 18), tone);
             }
 
             internal override Ink TextTop => _textTop;

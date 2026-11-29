@@ -29,8 +29,8 @@ namespace OpenSekai.App.UI
             private const int TOP_LEVEL = 4;
 
             // The blue series: the blue is the middle of its ramp, the deep blue its dark end, the pale and the white its lights.
-            private static readonly Ink _seriesBlue = Ink.Of(122, 170, 255);
-            private static readonly Ink _seriesDeep = Ink.Of(58, 110, 216);
+            private static readonly Ink _seriesBlue = Ink.Of(141, 182, 253);
+            private static readonly Ink _seriesDeep = Ink.Of(78, 132, 240);
             private static readonly Ink _seriesPale = Ink.Of(198, 220, 255);
             private static readonly Ink _seriesLight = Ink.Of(242, 247, 255);
 
@@ -63,8 +63,8 @@ namespace OpenSekai.App.UI
                 _light = Ink.Lerp(_seriesBlue, _seriesLight, glint);
                 // The darks are lifted below IV at the same hue and saturation: the face lighter and flatter.
                 _rim = Ink.Lerp(Ink.Of(40, 72, 146), Ink.Of(14, 27, 60), tone);
-                _groundTop = Ink.Lerp(Ink.Of(43, 74, 140), Ink.Of(28, 48, 90), tone);
-                _groundBottom = Ink.Lerp(Ink.Of(26, 47, 94), Ink.Of(10, 18, 36), tone);
+                _groundTop = Ink.Lerp(Ink.Of(44, 84, 172), Ink.Of(36, 65, 128), tone);
+                _groundBottom = Ink.Lerp(Ink.Of(28, 56, 121), Ink.Of(20, 34, 66), tone);
             }
 
             internal override Ink TextTop => _textTop;

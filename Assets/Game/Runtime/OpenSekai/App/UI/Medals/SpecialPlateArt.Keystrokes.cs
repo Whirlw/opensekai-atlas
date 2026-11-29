@@ -30,7 +30,7 @@ namespace OpenSekai.App.UI
             private const float PRESS_SWEEP = 0.7f;
 
             // The sky series: the sky is the middle of its ramp, the deep its dark end, the pale and the white its lights.
-            private static readonly Ink _seriesSky = Ink.Of(110, 200, 255);
+            private static readonly Ink _seriesSky = Ink.Of(135, 208, 254);
             private static readonly Ink _seriesDeep = Ink.Of(40, 130, 212);
             private static readonly Ink _seriesPale = Ink.Of(196, 236, 255);
             private static readonly Ink _seriesLight = Ink.Of(246, 252, 255);
@@ -65,8 +65,8 @@ namespace OpenSekai.App.UI
                 _pale = Ink.Lerp(_seriesSky, _seriesPale, tone);
                 _light = Ink.Lerp(_seriesSky, _seriesLight, glint);
                 // The darks are lifted below IV at the same hue and saturation: the face lighter and flatter.
-                _groundTop = Ink.Lerp(Ink.Of(36, 100, 152), Ink.Of(22, 64, 102), tone);
-                _groundBottom = Ink.Lerp(Ink.Of(26, 76, 124), Ink.Of(8, 28, 50), tone);
+                _groundTop = Ink.Lerp(Ink.Of(39, 106, 161), Ink.Of(30, 82, 128), tone);
+                _groundBottom = Ink.Lerp(Ink.Of(28, 82, 132), Ink.Of(13, 43, 76), tone);
             }
 
             internal override Ink TextTop => _textTop;

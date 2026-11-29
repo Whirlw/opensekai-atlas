@@ -40,10 +40,10 @@ namespace OpenSekai.App.UI
             private static readonly Ink _flatDeep = Ink.Of(204, 142, 252);
 
             // The face, the same violet on every level: deep with a steep fall on IV, lifted and flatter on I.
-            private static readonly Ink _groundTopFull = Ink.Of(50, 30, 76);
-            private static readonly Ink _groundBottomFull = Ink.Of(17, 11, 30);
-            private static readonly Ink _groundTopFlat = Ink.Of(88, 54, 130);
-            private static readonly Ink _groundBottomFlat = Ink.Of(64, 40, 98);
+            private static readonly Ink _groundTopFull = Ink.Of(80, 50, 117);
+            private static readonly Ink _groundBottomFull = Ink.Of(42, 31, 65);
+            private static readonly Ink _groundTopFlat = Ink.Of(102, 63, 150);
+            private static readonly Ink _groundBottomFlat = Ink.Of(77, 49, 117);
 
             private readonly float _rise;
             private readonly Ink _inkDeep;

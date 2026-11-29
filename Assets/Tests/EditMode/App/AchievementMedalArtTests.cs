@@ -181,10 +181,11 @@ namespace OpenSekai.Tests.EditMode
         [Test]
         public void EachMasteryLevelAddsToTheOneBelowItsSequence()
         {
-            // I to VI, VII to X and α to δ are three drawings; within each, a level only adds.
+            // I to VI and VII to X are a drawing each, and within each a level only adds. 11 to 14 (α,
+            // ω, the star or galaxy, the garble) are four drawings of their own.
             foreach (string series in new[] { "FCLVL", "APLVL" })
             {
-                foreach ((int first, int last) in new[] { (1, 6), (7, 10), (11, 14) })
+                foreach ((int first, int last) in new[] { (1, 6), (7, 10) })
                 {
                     int before = 0;
                     for (int level = first; level <= last; level++)

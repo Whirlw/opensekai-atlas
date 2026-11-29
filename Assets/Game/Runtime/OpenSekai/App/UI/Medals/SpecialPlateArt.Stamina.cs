@@ -30,8 +30,8 @@ namespace OpenSekai.App.UI
             private const float COMPACT_GAP = 0.075f;
 
             // The pink series: the hot pink is the middle of its ramp, the rose its deep end, the pale and the white its lights.
-            private static readonly Ink _seriesPink = Ink.Of(255, 112, 156);
-            private static readonly Ink _seriesRose = Ink.Of(210, 44, 96);
+            private static readonly Ink _seriesPink = Ink.Of(255, 132, 167);
+            private static readonly Ink _seriesRose = Ink.Of(255, 114, 145);
             private static readonly Ink _seriesPale = Ink.Of(255, 188, 210);
             private static readonly Ink _seriesLight = Ink.Of(255, 242, 247);
 
@@ -66,8 +66,8 @@ namespace OpenSekai.App.UI
                 _pale = Ink.Lerp(_seriesPink, _seriesPale, _tone);
                 _light = Ink.Lerp(_seriesPink, _seriesLight, glint);
                 // The darks are lifted below IV at the same hue and saturation: the face lighter and flatter.
-                _groundTop = Ink.Lerp(Ink.Of(122, 36, 62), Ink.Of(80, 22, 40), _tone);
-                _groundBottom = Ink.Lerp(Ink.Of(76, 22, 38), Ink.Of(26, 8, 14), _tone);
+                _groundTop = Ink.Lerp(Ink.Of(181, 45, 90), Ink.Of(157, 42, 81), _tone);
+                _groundBottom = Ink.Lerp(Ink.Of(129, 35, 65), Ink.Of(86, 37, 55), _tone);
             }
 
             internal override Ink TextTop => _textTop;

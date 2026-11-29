@@ -98,12 +98,10 @@ namespace OpenSekai.App.UI
             _frame.enabled = framed;
             _frame.color = prism ? Color.white : Color.Lerp(tint, Color.white, 0.3f);
 
-            bool roman = MedalGrades.IsRoman(look.Grade);
             _graded = look.Grade != null;
             _gradeLine.enabled = _graded && !(special && _special.Art.DividesGrade);
             _gradeLine.color = HomeTheme.Colors.WithAlpha(special ? (Color32)SpecialMedalView.ToColor(_special.Art.TextBottom) : light, 110);
-            _roman.text = roman ? look.Grade : string.Empty;
-            _greek.text = roman ? string.Empty : look.Grade ?? string.Empty;
+            _special.ShowGrade(look.Grade, _roman, _greek, false);
             Color32 ink = Color.Lerp(tint, Color.white, 0.72f);
             _roman.color = ink;
             _greek.color = ink;
@@ -126,8 +124,7 @@ namespace OpenSekai.App.UI
             _rim.color = LibraryTheme.Colors.Hairline;
             _frame.enabled = false;
             _gradeLine.enabled = false;
-            _roman.text = string.Empty;
-            _greek.text = string.Empty;
+            _special.ShowGrade(null, _roman, _greek, false);
             SetText(text, LibraryTheme.Colors.TextMuted);
             _special.Paint(_label, false);
         }

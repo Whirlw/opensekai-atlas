@@ -56,6 +56,24 @@ namespace OpenSekai.App.UI
             /// <summary>The night under the prism: a violet deep enough to carry its pale colours.</summary>
             private static readonly Ink _prismNight = Ink.Of(150, 120, 255);
 
+            /// <summary>
+            /// Each level's night, darkened and lifted below: its tier colour made purer (新星) or taken deeper where
+            /// the hue holds more colour (流星, 银河), as the plain tier colour turns grey when darkened; 天穹's an amber
+            /// a little warmer than its gold, which turns olive; VI the prism's.
+            /// </summary>
+            private static readonly Ink[] _nights =
+            {
+                Ink.Of(63, 220, 192),
+                Ink.Of(85, 155, 237),
+                Ink.Of(160, 119, 236),
+                Ink.Of(255, 132, 200),
+                Ink.Of(255, 166, 40),
+                _prismNight,
+            };
+
+            /// <summary>How far each level's night is lifted, so none sinks into black; VI stays deep.</summary>
+            private static readonly float[] _nightLift = { 1.36f, 1.66f, 1.72f, 1.65f, 2.1f, 1f };
+
             // The stars going left from the pole: their height (a share of the face's half height), the gap before them and their size.
             private static readonly float[] _starRise = { 0f, 0.6f, -0.4f, 0.48f, -0.66f, 0.12f, -0.3f, 0.66f };
             private static readonly float[] _starGap = { 0f, 1f, 0.9f, 1.05f, 0.9f, 1.05f, 0.92f, 1f };
@@ -91,13 +109,14 @@ namespace OpenSekai.App.UI
                 // The highlights lag behind, so white only comes in near the top.
                 float glint = tone * tone;
                 _mid = _tiers[_level - 1];
-                _deep = Ink.Lerp(_mid, Ink.Lerp(_black, _mid, 0.55f), tone);
+                _deep = Ink.Lerp(_mid, Ink.Lerp(_black, _mid, 0.78f), tone);
                 _pale = Ink.Lerp(_mid, Ink.Lerp(_mid, Ink.White(1f), 0.55f), tone);
                 _light = Ink.Lerp(_mid, Ink.Lerp(_mid, Ink.White(1f), 0.92f), glint);
-                // The night is the tier colour darkened, lifted and flattened at the low levels.
-                Ink night = _prism ? _prismNight : _mid;
-                _groundTop = Ink.Lerp(_black, night, VectorMesh.Mix(0.4f, 0.25f, tone));
-                _groundBottom = Ink.Lerp(_black, night, VectorMesh.Mix(0.27f, 0.09f, tone));
+                // The night is darkened, lifted and flattened at the low levels.
+                Ink night = _nights[_level - 1];
+                float lift = _nightLift[_level - 1];
+                _groundTop = Ink.Lerp(_black, night, VectorMesh.Mix(0.4f, 0.25f, tone) * lift);
+                _groundBottom = Ink.Lerp(_black, night, VectorMesh.Mix(0.27f, 0.09f, tone) * lift);
                 _textTop = Ink.Lerp(_mid, Ink.White(1f), 0.86f);
                 _textBottom = Ink.Lerp(_mid, Ink.White(1f), 0.4f);
             }

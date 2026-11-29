@@ -133,8 +133,40 @@ namespace OpenSekai.App.UI
                 Check(mesh, 0.85f, 0.85f, "disc", issues);
             }
 
+            (float lightness, float chroma) = Tone(row.Goal.Id, false);
+            float lines = Tone(row.Goal.Id, true).Item1;
+            report.Append("  face L ").Append(lightness.ToString("F2")).Append(" C ").Append(chroma.ToString("F3"))
+                .Append("  frame L ").Append(lines.ToString("F2")).Append(" (+").Append((lines - lightness).ToString("F2")).Append(')');
             report.AppendLine();
             foreach (string issue in issues.Distinct().Take(12)) report.Append("    ! ").AppendLine(issue);
+        }
+
+        /// <summary>
+        /// The mean OKLab lightness and chroma of the face (the ground layer), or of the frame's lines, where they
+        /// cover the profile's plate.
+        /// </summary>
+        private static (float, float) Tone(string id, bool frame)
+        {
+            const float scale = 2f;
+            const float h = 62f;
+            PlateSpace space = TestSpaces().First().Item2;
+            int width = (int)((space.HalfWidth + 0.5f) * 2f * h * scale);
+            int height = (int)(2f * h * scale);
+            // Drawn over black and over white: where the two agree, the layer covers the pixel.
+            var dark = new Canvas(width, height, Rgba.Of(0, 0, 0));
+            var light = new Canvas(width, height, Rgba.Of(255, 255, 255));
+            foreach (Canvas canvas in new[] { dark, light })
+            {
+                SpecialPlateArt art = SpecialPlateArt.Create(id);
+                art.SetSpace(space);
+                Layer(canvas, new VectorMesh(), h, width * 0.5f, height * 0.5f, scale, false, m =>
+                {
+                    if (frame) art.Frame(m);
+                    else art.Ground(m);
+                });
+            }
+
+            return dark.Tone(light);
         }
 
         /// <summary>The spaces AchievementMedalArtTests checks: the profile's plate, the picker's, a home chip and a reward thumbnail.</summary>
@@ -283,11 +315,12 @@ namespace OpenSekai.App.UI
             float band = faceHeight * BAND;
             Layer(c, mesh, emblem, cx + (-w * 0.5f + h * INSET + band * 0.5f) * scale, cy, scale, locked, m => art.Emblem(m));
             TextBar(c, art, locked, cx + start * h * scale, cx + space.TextEnd * h * scale, cy, faceHeight * 0.5f * scale);
-            if (graded)
+            if (graded && !art.DrawsGrade)
             {
                 float right = half - face * GRADE_END;
                 float mid = (grade + right) * 0.5f * h;
-                float gw = Math.Min((right - grade) * h * 0.8f, faceHeight * 0.3f * row.Medal.Grade.Length + faceHeight * 0.1f);
+                string letters = art.GradeAt(t) ?? row.Medal.Grade;
+                float gw = Math.Min((right - grade) * h * 0.8f, faceHeight * 0.3f * letters.Length + faceHeight * 0.1f);
                 TextBar(c, art, locked, cx + (mid - gw * 0.5f) * scale, cx + (mid + gw * 0.5f) * scale, cy, faceHeight * 0.56f * scale);
             }
 
@@ -310,7 +343,7 @@ namespace OpenSekai.App.UI
             float text = Math.Min(TextWidth(row.Medal.Label, 18f), right - left);
             float mid = (left + right) * 0.5f;
             TextBar(c, art, false, cx + (mid - text * 0.5f) * scale, cx + (mid + text * 0.5f) * scale, cy, 18f * scale);
-            if (graded)
+            if (graded && !art.DrawsGrade)
             {
                 float gx = w * 0.5f - CHIP_GRADE * 0.5f;
                 TextBar(c, art, false, cx + (gx - 9f) * scale, cx + (gx + 9f) * scale, cy, 20f * scale);
@@ -516,6 +549,46 @@ namespace OpenSekai.App.UI
                 _pixels[i] += (r - _pixels[i]) * a;
                 _pixels[i + 1] += (g - _pixels[i + 1]) * a;
                 _pixels[i + 2] += (b - _pixels[i + 2]) * a;
+            }
+
+            /// <summary>
+            /// The mean OKLab lightness (0 black, 1 white) and chroma (0 grey) of the pixels this canvas shares with
+            /// <paramref name="other"/>, the same drawing over another ground: those the drawing covers.
+            /// </summary>
+            internal (float Lightness, float Chroma) Tone(Canvas other)
+            {
+                double sum = 0;
+                double chroma = 0;
+                int count = 0;
+                for (int y = 0; y < Height; y++)
+                {
+                    for (int x = 0; x < Width; x++)
+                    {
+                        int i = (y * Width + x) * 3;
+                        float apart = Math.Max(Math.Abs(_pixels[i] - other._pixels[i]),
+                            Math.Max(Math.Abs(_pixels[i + 1] - other._pixels[i + 1]), Math.Abs(_pixels[i + 2] - other._pixels[i + 2])));
+                        if (apart > 0.02f) continue;
+                        double r = Linear(_pixels[i]);
+                        double g = Linear(_pixels[i + 1]);
+                        double b = Linear(_pixels[i + 2]);
+                        double l = Math.Cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+                        double m = Math.Cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+                        double s = Math.Cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+                        sum += 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+                        double a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+                        double bb = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+                        chroma += Math.Sqrt(a * a + bb * bb);
+                        count++;
+                    }
+                }
+
+                return count == 0 ? (0f, 0f) : ((float)(sum / count), (float)(chroma / count));
+            }
+
+            private static double Linear(float c)
+            {
+                c = Math.Clamp(c, 0f, 1f);
+                return c <= 0.04045f ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
             }
 
             internal void SavePng(string path)

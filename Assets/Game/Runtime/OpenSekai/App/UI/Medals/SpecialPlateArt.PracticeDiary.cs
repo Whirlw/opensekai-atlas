@@ -27,8 +27,8 @@ namespace OpenSekai.App.UI
         private sealed class PracticeDiaryArt : SpecialPlateArt
         {
             // The periwinkle series: the periwinkle is the middle of its ramp, the deep its dark end, the pale and the light its lights.
-            private static readonly Ink _seriesPeriwinkle = Ink.Of(160, 172, 255);
-            private static readonly Ink _seriesDeep = Ink.Of(98, 110, 224);
+            private static readonly Ink _seriesPeriwinkle = Ink.Of(168, 180, 253);
+            private static readonly Ink _seriesDeep = Ink.Of(117, 132, 248);
             private static readonly Ink _seriesPale = Ink.Of(212, 218, 255);
             private static readonly Ink _seriesLight = Ink.Of(246, 247, 255);
 
@@ -70,8 +70,8 @@ namespace OpenSekai.App.UI
                 _light = Ink.Lerp(_seriesPeriwinkle, _seriesLight, glint);
                 // The darks are lifted below III at the same hue and saturation: the face lighter and flatter.
                 _rim = Ink.Lerp(Ink.Of(38, 42, 100), Ink.Of(18, 20, 54), tone);
-                _groundTop = Ink.Lerp(Ink.Of(54, 60, 132), Ink.Of(34, 38, 86), tone);
-                _groundBottom = Ink.Lerp(Ink.Of(34, 38, 96), Ink.Of(13, 14, 40), tone);
+                _groundTop = Ink.Lerp(Ink.Of(67, 74, 160), Ink.Of(54, 60, 129), tone);
+                _groundBottom = Ink.Lerp(Ink.Of(45, 51, 122), Ink.Of(32, 33, 78), tone);
             }
 
             internal override Ink TextTop => _textTop;

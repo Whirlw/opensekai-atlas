@@ -22,8 +22,8 @@ namespace OpenSekai.App.UI
         private sealed class HaloArt : SpecialPlateArt
         {
             // The gold series: the gold is the middle of its ramp, the deep its dark end, the pale and the white its lights.
-            private static readonly Ink _seriesGold = Ink.Of(255, 220, 140);
-            private static readonly Ink _seriesDeep = Ink.Of(204, 152, 58);
+            private static readonly Ink _seriesGold = Ink.Of(254, 225, 160);
+            private static readonly Ink _seriesDeep = Ink.Of(254, 200, 109);
             private static readonly Ink _seriesPale = Ink.Of(255, 238, 196);
             private static readonly Ink _seriesLight = Ink.Of(255, 252, 240);
 
@@ -53,8 +53,8 @@ namespace OpenSekai.App.UI
                 _pale = Ink.Lerp(_seriesGold, _seriesPale, tone);
                 _light = Ink.Lerp(_seriesGold, _seriesLight, glint);
                 // The face is lifted below III at the same hue: lighter and flatter.
-                _groundTop = Ink.Lerp(Ink.Of(105, 78, 36), Ink.Of(70, 52, 24), tone);
-                _groundBottom = Ink.Lerp(Ink.Of(62, 46, 22), Ink.Of(26, 19, 9), tone);
+                _groundTop = Ink.Lerp(Ink.Of(173, 123, 36), Ink.Of(154, 109, 30), tone);
+                _groundBottom = Ink.Lerp(Ink.Of(126, 89, 23), Ink.Of(102, 71, 17), tone);
             }
 
             internal override Ink TextTop => _textTop;

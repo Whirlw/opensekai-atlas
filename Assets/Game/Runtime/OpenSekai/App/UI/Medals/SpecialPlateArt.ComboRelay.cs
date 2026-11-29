@@ -31,8 +31,8 @@ namespace OpenSekai.App.UI
             private const float TRAVEL = 0.72f;
 
             // The orange series: the orange is the middle of its ramp, the deep its dark end, the pale and the white its lights.
-            private static readonly Ink _seriesOrange = Ink.Of(255, 176, 88);
-            private static readonly Ink _seriesDeep = Ink.Of(214, 122, 40);
+            private static readonly Ink _seriesOrange = Ink.Of(254, 188, 118);
+            private static readonly Ink _seriesDeep = Ink.Of(253, 161, 88);
             private static readonly Ink _seriesPale = Ink.Of(255, 222, 172);
             private static readonly Ink _seriesLight = Ink.Of(255, 249, 238);
 
@@ -76,8 +76,8 @@ namespace OpenSekai.App.UI
                 _light = Ink.Lerp(_seriesOrange, _seriesLight, glint);
                 // The darks are lifted below IV at the same hue and saturation: the face lighter and flatter.
                 _edge = Ink.Lerp(Ink.Of(82, 46, 20), Ink.Of(42, 22, 8), tone);
-                _groundTop = Ink.Lerp(Ink.Of(112, 66, 33), Ink.Of(72, 42, 20), tone);
-                _groundBottom = Ink.Lerp(Ink.Of(82, 47, 23), Ink.Of(28, 15, 7), tone);
+                _groundTop = Ink.Lerp(Ink.Of(156, 87, 34), Ink.Of(141, 80, 30), tone);
+                _groundBottom = Ink.Lerp(Ink.Of(125, 67, 25), Ink.Of(92, 47, 16), tone);
             }
 
             internal override Ink TextTop => _textTop;

@@ -27,8 +27,8 @@ namespace OpenSekai.App.UI
         private sealed class AnotherSongArt : SpecialPlateArt
         {
             // The coral series: the coral is the middle of its ramp, the deep its dark end, the pale and the white its lights.
-            private static readonly Ink _seriesCoral = Ink.Of(255, 158, 138);
-            private static readonly Ink _seriesDeep = Ink.Of(214, 92, 78);
+            private static readonly Ink _seriesCoral = Ink.Of(254, 172, 155);
+            private static readonly Ink _seriesDeep = Ink.Of(254, 145, 130);
             private static readonly Ink _seriesPale = Ink.Of(255, 210, 198);
             private static readonly Ink _seriesLight = Ink.Of(255, 247, 243);
 
@@ -68,8 +68,8 @@ namespace OpenSekai.App.UI
                 _light = Ink.Lerp(_seriesCoral, _seriesLight, glint);
                 // The darks are lifted below IV at the same hue and saturation: the face lighter and flatter.
                 _shadow = Ink.Lerp(Ink.Of(108, 40, 44), Ink.Of(50, 17, 22), tone);
-                _groundTop = Ink.Lerp(Ink.Of(144, 57, 60), Ink.Of(96, 38, 40), tone);
-                _groundBottom = Ink.Lerp(Ink.Of(83, 30, 40), Ink.Of(36, 13, 18), tone);
+                _groundTop = Ink.Lerp(Ink.Of(183, 66, 71), Ink.Of(154, 59, 62), tone);
+                _groundBottom = Ink.Lerp(Ink.Of(117, 40, 56), Ink.Of(84, 35, 46), tone);
             }
 
             internal override Ink TextTop => _textTop;

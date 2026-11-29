@@ -7,38 +7,61 @@ namespace OpenSekai.App.UI
 {
     internal abstract partial class SpecialPlateArt
     {
-        /// <summary>皆传 α to δ (FCLVL 11 to 14): the line at the limit, one great summit.</summary>
-        private static SpecialPlateArt LimitFullCombo(in MedalStep step) =>
-            new LimitFullComboArt(Math.Max(1, Math.Min(4, step.Number - 10)));
-
-        /// <summary>真·皆传 α to δ (APLVL 11 to 14): the crystal at the limit, one great stone.</summary>
-        private static SpecialPlateArt LimitAllPerfect(in MedalStep step) =>
-            new LimitAllPerfectArt(Math.Max(1, Math.Min(4, step.Number - 10)));
+        /// <summary>The largest of the four builds the limit plates were first drawn with; α uses it.</summary>
+        private const int LIMIT_BUILD = 4;
 
         /// <summary>
-        /// 皆传 α to δ: what the unbroken golden line becomes at the limit of play. The peaks of VII to
-        /// X gather into one great summit that stands far out of the top with a star on its tip, and
-        /// the line itself is doubled by a white-hot core. α is the summit between two shoulders, with a
-        /// point leaving each end of the plate; β adds a summit hanging under the plate and a second
-        /// line under the text; γ adds two more peaks above, a third outer line and a second range
-        /// behind the one on the face; δ adds two more peaks below and longer end points. Two lights leave the foot of the plate, climb both sides
-        /// and meet on the summit, which bursts; embers rise beside it, and a light crosses the range
-        /// on the face. Pairs with <see cref="LimitAllPerfectArt"/>, which has the same build in crystal.
+        /// 皆传 FCLVL 11 to 14, four drawings of their own: α the line at the limit, one great summit;
+        /// ω past the limit (<see cref="OverlimitFullCombo"/>); then a star (<see cref="StarFullCombo"/>)
+        /// and a tear in the screen (<see cref="CorruptFullCombo"/>).
         /// </summary>
-        private sealed class LimitFullComboArt : SpecialPlateArt
+        private static SpecialPlateArt LimitFullCombo(in MedalStep step) => step.Number switch
+        {
+            12 => OverlimitFullCombo(step),
+            13 => StarFullCombo(step),
+            14 => CorruptFullCombo(step),
+            _ => new LimitFullComboArt(LIMIT_BUILD),
+        };
+
+        /// <summary>
+        /// 真·皆传 APLVL 11 to 14, four drawings of their own: α the crystal at the limit, one great
+        /// stone; ω past the limit (<see cref="OverlimitAllPerfect"/>); then a galaxy
+        /// (<see cref="GalaxyAllPerfect"/>) and a tear in the screen (<see cref="CorruptAllPerfect"/>).
+        /// </summary>
+        private static SpecialPlateArt LimitAllPerfect(in MedalStep step) => step.Number switch
+        {
+            12 => OverlimitAllPerfect(step),
+            13 => GalaxyAllPerfect(step),
+            14 => CorruptAllPerfect(step),
+            _ => new LimitAllPerfectArt(LIMIT_BUILD),
+        };
+
+        /// <summary>
+        /// 皆传 α: what the unbroken golden line becomes at the limit of play. The peaks of VII to X
+        /// gather into one great summit that stands far out of the top with a star on its tip, and the
+        /// line itself is doubled by a white-hot core. The summit stands among shoulders and two more
+        /// peaks, with a summit and peaks hanging under the plate, long points leaving both ends, three
+        /// outer lines, and a second range behind the one on the face. Two lights leave the foot of the
+        /// plate, climb both sides and meet on the summit, which bursts; embers rise beside it, and a
+        /// light crosses the range on the face. Builds 1 to 3 are smaller steps from when the plate
+        /// spanned α to δ; α draws build <see cref="LIMIT_BUILD"/>. Pairs with
+        /// <see cref="LimitAllPerfectArt"/>, which has the same build in crystal.
+        /// </summary>
+        private class LimitFullComboArt : SpecialPlateArt
         {
             private const float LAP = 5.2f;
             private const float EMBER = 2.8f;
             private const float BASE = -0.25f;
             private const int DISC_STEPS = 144;
 
-            private static readonly Ink _top = Ink.Of(255, 244, 200);
-            private static readonly Ink _deep = Ink.Of(255, 160, 70);
-            private static readonly Ink _gold = Ink.Of(255, 208, 124);
-            private static readonly Ink _white = Ink.Of(255, 253, 242);
-            private static readonly Ink _ember = Ink.Of(255, 122, 72);
-            private static readonly Ink _groundTop = Ink.Of(56, 46, 84);
-            private static readonly Ink _groundBottom = Ink.Of(19, 15, 34);
+            private readonly Ink _top;
+            private readonly Ink _deep;
+            private readonly Ink _gold;
+            private readonly Ink _white;
+            private readonly Ink _ember;
+            private readonly Ink _groundTop;
+            private readonly Ink _groundBottom;
+            private readonly Ink _textBottom;
 
             private readonly int _rank;
             private readonly Path _trace = new Path();
@@ -50,20 +73,43 @@ namespace OpenSekai.App.UI
             private Peak[] _range = Array.Empty<Peak>();
 
             internal LimitFullComboArt(int rank)
+                : this(rank, Ink.Of(255, 244, 200), Ink.Of(255, 160, 70), Ink.Of(255, 208, 124), Ink.Of(255, 253, 242),
+                    Ink.Of(255, 122, 72), Ink.Of(56, 46, 84), Ink.Of(19, 15, 34), Ink.Of(255, 204, 122))
+            {
+            }
+
+            /// <summary>The same plate in other colors, for a drawing that builds on it (ω).</summary>
+            protected LimitFullComboArt(int rank, Ink top, Ink deep, Ink gold, Ink white, Ink ember, Ink groundTop, Ink groundBottom,
+                Ink textBottom)
             {
                 _rank = rank;
+                _top = top;
+                _deep = deep;
+                _gold = gold;
+                _white = white;
+                _ember = ember;
+                _groundTop = groundTop;
+                _groundBottom = groundBottom;
+                _textBottom = textBottom;
                 _discPeaks = DiscPeaks();
             }
 
             internal override Ink TextTop => _top;
 
-            internal override Ink TextBottom => Ink.Of(255, 204, 122);
+            internal override Ink TextBottom => _textBottom;
 
             internal override bool HasDisc => true;
 
             internal override bool Animated => true;
 
-            private float Outer => Space.Compact ? 0.09f : 0.062f;
+            /// <summary>How far outside the plate its first outer line runs.</summary>
+            protected float Outer => Space.Compact ? 0.09f : 0.062f;
+
+            /// <summary>The peaks along the top, the summit in the middle.</summary>
+            protected Peak[] Crown => _peaks;
+
+            /// <summary>The peaks under the plate.</summary>
+            protected Peak[] Pendants => _under;
 
             private float Lap => 4f * (Space.HalfWidth + Space.HalfHeight);
 
@@ -563,7 +609,7 @@ namespace OpenSekai.App.UI
             }
 
             /// <summary>A circle that rises into the peaks, from the bottom round by the left.</summary>
-            private void DiscLine(Path path, float grow, bool backwards)
+            protected void DiscLine(Path path, float grow, bool backwards)
             {
                 for (int i = 0; i < DISC_STEPS; i++)
                 {
@@ -583,28 +629,28 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
-        /// 真·皆传 α to δ: what the flawless crystal becomes at the limit of play. The crystals of VII
-        /// to X gather into one great stone that stands far out of the top with a star on its tip, and
-        /// the prism stroke of the cut plate is doubled by a white core. α is the great stone between two
-        /// shards, with a crystal pointing out of each end; β adds a stone hanging under the plate and
-        /// a second line under the cluster; γ adds two more shards above, a third outer line and ghost
-        /// crystals behind the ones on the face; δ adds two more stones below and longer end crystals. The prism drifts along the frame
+        /// 真·皆传 α: what the flawless crystal becomes at the limit of play. The crystals of VII to X
+        /// gather into one great stone that stands far out of the top with a star on its tip, and the
+        /// prism stroke of the cut plate is doubled by a white core. The great stone stands among four
+        /// shards, with stones hanging under the plate, long crystals pointing out of both ends, three
+        /// outer lines, and ghost crystals behind the ones on the face. The prism drifts along the frame
         /// while two white lights leave the foot of the plate, climb both sides and meet on the great
         /// stone, every crystal glinting as they pass. Pairs with <see cref="LimitFullComboArt"/>.
         /// </summary>
-        private sealed class LimitAllPerfectArt : SpecialPlateArt
+        private class LimitAllPerfectArt : SpecialPlateArt
         {
             private const float CUT = 0.19f;
             private const float DRIFT = 6f;
             private const float LAP = 5.2f;
             private const float GLINT = 3.4f;
 
-            private static readonly Ink _white = Ink.White(1f);
-            private static readonly Ink _pale = Ink.Of(236, 226, 255);
-            private static readonly Ink _mid = Ink.Of(188, 166, 250);
-            private static readonly Ink _shade = Ink.Of(118, 100, 208);
-            private static readonly Ink _groundTop = Ink.Of(70, 52, 112);
-            private static readonly Ink _groundBottom = Ink.Of(22, 16, 44);
+            private readonly Ink _white;
+            private readonly Ink _pale;
+            private readonly Ink _mid;
+            private readonly Ink _shade;
+            private readonly Ink _groundTop;
+            private readonly Ink _groundBottom;
+            private readonly Ink _textBottom;
 
             private readonly int _rank;
             private readonly Path _back = new Path();
@@ -613,11 +659,28 @@ namespace OpenSekai.App.UI
             private Crystal[] _ends = Array.Empty<Crystal>();
             private Crystal[] _cluster = Array.Empty<Crystal>();
 
-            internal LimitAllPerfectArt(int rank) => _rank = rank;
+            internal LimitAllPerfectArt(int rank)
+                : this(rank, Ink.White(1f), Ink.Of(236, 226, 255), Ink.Of(188, 166, 250), Ink.Of(118, 100, 208), Ink.Of(70, 52, 112),
+                    Ink.Of(22, 16, 44), Ink.Of(218, 200, 255))
+            {
+            }
+
+            /// <summary>The same plate in other colors, for a drawing that builds on it (ω); see <see cref="Hue"/>.</summary>
+            protected LimitAllPerfectArt(int rank, Ink white, Ink pale, Ink mid, Ink shade, Ink groundTop, Ink groundBottom, Ink textBottom)
+            {
+                _rank = rank;
+                _white = white;
+                _pale = pale;
+                _mid = mid;
+                _shade = shade;
+                _groundTop = groundTop;
+                _groundBottom = groundBottom;
+                _textBottom = textBottom;
+            }
 
             internal override Ink TextTop => _white;
 
-            internal override Ink TextBottom => Ink.Of(218, 200, 255);
+            internal override Ink TextBottom => _textBottom;
 
             internal override bool HasDisc => true;
 
@@ -625,7 +688,21 @@ namespace OpenSekai.App.UI
 
             private float Turns => 0.5f / (Space.HalfWidth * 2f);
 
-            private float Outer => Space.Compact ? 0.09f : 0.062f;
+            /// <summary>How far outside the plate its first outer line runs.</summary>
+            protected float Outer => Space.Compact ? 0.09f : 0.062f;
+
+            /// <summary>The middle of the great stone on the top edge.</summary>
+            protected Point GreatStone
+            {
+                get
+                {
+                    Crystal great = _crown[_crown.Length - 1];
+                    return new Point(great.X, great.Y + (great.Up - great.Down) * 0.5f * great.Zoom);
+                }
+            }
+
+            /// <summary>The colors the frame runs through, 1 a whole turn: the prism, unless a drawing changes it.</summary>
+            protected virtual Ink Hue(float position, float a) => Ink.Prism(position, a);
 
             private float Lap => 4f * (Space.HalfWidth + Space.HalfHeight);
 
@@ -717,7 +794,7 @@ namespace OpenSekai.App.UI
                 Path band = m.NewPath();
                 LeftPart(band, Space.Band, Corner.Cut, CUT);
                 m.Fill(band, new Point((Space.Band - w) * 0.5f, 0f), new VectorMesh.Rise(_shade.With(0.24f), _pale.With(0.4f), -h, h));
-                m.Line(Space.Band, h, Space.Band, -h, 0.03f, Ink.Prism(0f, 0.95f), Ink.Prism(0.5f, 0.95f));
+                m.Line(Space.Band, h, Space.Band, -h, 0.03f, Hue(0f, 0.95f), Hue(0.5f, 0.95f));
                 m.Line(Space.Band, h, Space.Band, -h, 0.009f, _white.With(0.8f));
                 if (_cluster.Length == 0) return;
                 Crystal great = _cluster[_cluster.Length - 1];
@@ -763,7 +840,7 @@ namespace OpenSekai.App.UI
                 {
                     path = m.NewPath();
                     PlateOutline(path, -0.085f, Corner.Cut, CUT);
-                    m.Stroke(path, true, 0.011f, new VectorMesh.Spectrum(Turns, 0.5f, 0.4f, 0.5f));
+                    m.Stroke(path, true, 0.011f, new Sheen(this, Turns, 0.5f, 0.4f, 0.5f));
                 }
 
                 Line(m, outer, compact ? 0.032f : 0.018f, 0.9f);
@@ -774,16 +851,16 @@ namespace OpenSekai.App.UI
                 path = m.NewPath();
                 Outline(path, compact ? -0.02f : -0.016f);
                 path.Subdivide(0.2f, true);
-                m.Stroke(path, true, compact ? 0.066f : 0.046f, new VectorMesh.Spectrum(Turns, 0.5f, 0.2f, 1f));
+                m.Stroke(path, true, compact ? 0.066f : 0.046f, new Sheen(this, Turns, 0.5f, 0.2f, 1f));
                 m.Stroke(path, true, compact ? 0.018f : 0.012f, _white.With(0.75f));
 
                 int ends = compact ? 1 : _rank >= 3 ? 3 : 2;
-                EndDiamonds(m, -w - outer, -1f, Ink.Prism(0f), _white, ends);
-                EndDiamonds(m, w + outer, 1f, Ink.Prism(0.5f), _white, ends);
+                EndDiamonds(m, -w - outer, -1f, Hue(0f, 1f), _white, ends);
+                EndDiamonds(m, w + outer, 1f, Hue(0.5f, 1f), _white, ends);
                 foreach (Crystal crystal in _ends) Draw(m, crystal, 1f);
                 if (!compact)
                 {
-                    Ink violet = Ink.Prism(0.25f);
+                    Ink violet = Hue(0.25f, 1f);
                     SideDiamonds(m, _rank < 3 ? 0.56f : 0.8f, h + outer, violet, _white);
                     SideDiamonds(m, _rank < 2 ? 0.2f : _rank < 4 ? 0.26f : 0.46f, -h - outer, violet, _white);
                     // Small stones set in the cut corners.
@@ -793,7 +870,7 @@ namespace OpenSekai.App.UI
                     for (int i = 0; i < 4; i++)
                     {
                         bool right = i % 2 == 0;
-                        m.Diamond(right ? x : -x, i < 2 ? y : -y, 0.06f, Ink.Prism(right ? 0.5f : 0f), _white);
+                        m.Diamond(right ? x : -x, i < 2 ? y : -y, 0.06f, Hue(right ? 0.5f : 0f, 1f), _white);
                     }
 
                     if (_pendants.Length == 0) Draw(m, new Crystal(0f, -h - outer, 0.055f, 0.08f, 0.11f, 0f, 1f), 1f);
@@ -810,7 +887,7 @@ namespace OpenSekai.App.UI
                 bool compact = Space.Compact;
                 // The prism moves on along the whole outline, over the one that stands still.
                 m.Stroke(OutlinePath, true, compact ? 0.05f : 0.032f,
-                    new VectorMesh.Spectrum(Turns * 2f, 0.5f - VectorMesh.Cycle(time, DRIFT), 0.35f, 0.9f));
+                    new Sheen(this, Turns * 2f, 0.5f - VectorMesh.Cycle(time, DRIFT), 0.35f, 0.9f));
 
                 // Two lights leave the foot of the plate, climb both sides and meet on the great stone.
                 float turn = VectorMesh.Cycle(time, LAP);
@@ -844,7 +921,7 @@ namespace OpenSekai.App.UI
                 Draw(m, new Crystal(0.24f, -0.14f, 0.13f, 0.3f, 0.22f, -0.36f, 1f), 1f);
                 Draw(m, new Crystal(0f, -0.04f, 0.2f, 0.44f, 0.36f, 0f, 1f), 1f);
                 m.Sparkle(0f, 0.4f, 0.2f, 0.08f, _white);
-                m.Line(-0.36f, -0.46f, 0.36f, -0.46f, 0.045f, Ink.Prism(0f, 0.85f), Ink.Prism(0.5f, 0.85f));
+                m.Line(-0.36f, -0.46f, 0.36f, -0.46f, 0.045f, Hue(0f, 0.85f), Hue(0.5f, 0.85f));
                 if (_rank >= 2) m.Kite(0f, -0.46f, 0.07f, 0.05f, 0.05f, _white);
             }
 
@@ -867,7 +944,7 @@ namespace OpenSekai.App.UI
                 if (_rank >= 3) Table(m, 0.33f, 0.009f, 0.4f);
                 path = m.NewPath();
                 path.Arc(0f, 0f, 0.482f, 0.482f, 0f, TAU, 64, false);
-                m.Stroke(path, true, 0.046f, new VectorMesh.Spectrum(0.5f, 0.75f, 0.2f, 1f));
+                m.Stroke(path, true, 0.046f, new Sheen(this, 0.5f, 0.75f, 0.2f, 1f));
                 m.Stroke(path, true, 0.012f, _white.With(0.75f));
                 Crystal[] crystals = DiscCrystals();
                 foreach (Crystal crystal in crystals) Draw(m, crystal, 1f);
@@ -879,7 +956,7 @@ namespace OpenSekai.App.UI
             {
                 Path path = m.NewPath();
                 path.Arc(0f, 0f, 0.482f, 0.482f, -PI * 0.5f, -PI * 2.5f, 64, false);
-                m.Stroke(path, true, 0.032f, new VectorMesh.Spectrum(1f, 0.5f - VectorMesh.Cycle(time, DRIFT), 0.35f, 0.9f));
+                m.Stroke(path, true, 0.032f, new Sheen(this, 1f, 0.5f - VectorMesh.Cycle(time, DRIFT), 0.35f, 0.9f));
                 float head = Wrap(0.5f + VectorMesh.Cycle(time, LAP));
                 m.Stroke(path, true, 0.044f, new VectorMesh.Comet(_white, _pale, head, 0.2f, true));
                 path = m.NewPath();
@@ -915,17 +992,17 @@ namespace OpenSekai.App.UI
                 Path path = m.NewPath();
                 Outline(path, grow);
                 path.Subdivide(0.2f, true);
-                m.Stroke(path, true, width, new VectorMesh.Spectrum(Turns, 0.5f, 0.3f, alpha));
+                m.Stroke(path, true, width, new Sheen(this, Turns, 0.5f, 0.3f, alpha));
             }
 
             /// <summary>The eight-sided table of the disc's stone.</summary>
-            private static void Table(VectorMesh m, float radius, float width, float alpha)
+            private void Table(VectorMesh m, float radius, float width, float alpha)
             {
                 const int SIDES = 8;
                 Path path = m.NewPath();
                 path.Arc(0f, 0f, radius, radius, PI / SIDES, PI / SIDES + TAU, SIDES, false);
                 path.Subdivide(0.1f, true);
-                m.Stroke(path, true, width, new VectorMesh.Spectrum(0.5f, 0.75f, 0.4f, alpha));
+                m.Stroke(path, true, width, new Sheen(this, 0.5f, 0.75f, 0.4f, alpha));
             }
 
             /// <summary>The crystals round the disc, each pointing away from its middle, the great one last.</summary>
@@ -977,7 +1054,7 @@ namespace OpenSekai.App.UI
             }
 
             /// <summary>One crystal: four flat panes, the light one upper left, a thin white edge.</summary>
-            private static void Draw(VectorMesh m, in Crystal c, float alpha)
+            private void Draw(VectorMesh m, in Crystal c, float alpha)
             {
                 m.Place(c.X, c.Y, c.Tilt, c.Zoom);
                 var top = new Point(0f, c.Up);
@@ -1004,7 +1081,7 @@ namespace OpenSekai.App.UI
             }
 
             /// <summary>The same crystal as the light crosses it.</summary>
-            private static void Glint(VectorMesh m, in Crystal c, float flash, float reach)
+            private void Glint(VectorMesh m, in Crystal c, float flash, float reach)
             {
                 if (flash <= 0f) return;
                 float size = Math.Max(c.Up, c.Down) * c.Zoom;
@@ -1013,6 +1090,28 @@ namespace OpenSekai.App.UI
                 m.Kite(0f, 0f, c.Half, c.Up, c.Down, _white.With(0.7f * flash));
                 m.Sparkle(0f, (c.Up - c.Down) * 0.4f, size * reach * flash, size * reach * flash, _white.With(flash));
                 m.Place(0f, 0f);
+            }
+
+            /// <summary><see cref="VectorMesh.Spectrum"/> through this plate's <see cref="Hue"/>.</summary>
+            private readonly struct Sheen : VectorMesh.IShade
+            {
+                private readonly LimitAllPerfectArt _art;
+                private readonly float _turns;
+                private readonly float _phase;
+                private readonly float _white;
+                private readonly float _alpha;
+
+                internal Sheen(LimitAllPerfectArt art, float turns, float phase, float white, float alpha)
+                {
+                    _art = art;
+                    _turns = turns;
+                    _phase = phase;
+                    _white = white;
+                    _alpha = alpha;
+                }
+
+                public Ink At(Point point, float along) =>
+                    Ink.Lerp(_art.Hue(point.X * _turns + point.Y * 0.06f + _phase, 1f), Ink.White(1f), _white).With(_alpha);
             }
 
             private readonly struct Crystal

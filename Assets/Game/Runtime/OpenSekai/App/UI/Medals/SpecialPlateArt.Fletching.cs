@@ -25,8 +25,8 @@ namespace OpenSekai.App.UI
         private sealed class FletchingArt : SpecialPlateArt
         {
             // The pink series: the pink is the middle of its ramp, the deep its dark end, the pale and the light its lights.
-            private static readonly Ink _seriesPink = Ink.Of(255, 132, 176);
-            private static readonly Ink _seriesDeep = Ink.Of(214, 70, 122);
+            private static readonly Ink _seriesPink = Ink.Of(253, 150, 185);
+            private static readonly Ink _seriesDeep = Ink.Of(250, 103, 152);
             private static readonly Ink _seriesPale = Ink.Of(255, 198, 220);
             private static readonly Ink _seriesLight = Ink.Of(255, 244, 248);
 
@@ -58,8 +58,8 @@ namespace OpenSekai.App.UI
                 _pale = Ink.Lerp(_seriesPink, _seriesPale, tone);
                 _light = Ink.Lerp(_seriesPink, _seriesLight, glint);
                 // The darks are lifted below III at the same hue and saturation: the face lighter and flatter.
-                _groundTop = Ink.Lerp(Ink.Of(129, 39, 71), Ink.Of(86, 26, 47), tone);
-                _groundBottom = Ink.Lerp(Ink.Of(88, 24, 46), Ink.Of(34, 9, 18), tone);
+                _groundTop = Ink.Lerp(Ink.Of(178, 46, 96), Ink.Of(155, 44, 86), tone);
+                _groundBottom = Ink.Lerp(Ink.Of(132, 33, 70), Ink.Of(92, 32, 55), tone);
             }
 
             internal override Ink TextTop => _textTop;

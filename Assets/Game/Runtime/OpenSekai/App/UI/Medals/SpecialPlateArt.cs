@@ -100,15 +100,19 @@ namespace OpenSekai.App.UI
     /// <item>Practice: 万键之路 a road of keycaps, 再来一曲 repeat signs and first and second endings,
     /// 谱面地图 a folded map with pins, 练习日记 a ring-bound diary with a ribbon, 再试一次 a loop
     /// round the grade.</item>
-    /// <item>Technique: 腱鞘炎 bandaged ends, 全连达人 a bronze medallion whose ring closes round the
-    /// plate, 完美无缺 a string of pearls, 校音师 a tuning fork's ends and a settling wave, 毫厘之间 cut
-    /// before the grade into two pieces whose points stop a hair apart, 长途旅行 milestones and a road
-    /// to the horizon, 耐力惊人 lanes of falling notes, 箭羽 an arrow's shaft and fletching, 牵丝 a jade
-    /// scroll with a hold strung between two notes.</item>
-    /// <item>皆传 and 真·皆传, in three sequences: I to VI string gold beads and violet cabochons;
+    /// <item>Technique: 腱鞘炎 bandaged ends, 全连达人 a laurel wreath growing round the plate, 完美无缺
+    /// a pair of wings in the pink-to-blue ALL PERFECT gradient, 校音师 a tuning fork's ends and a
+    /// settling wave, 毫厘之间 cut before the grade into two pieces whose points stop a hair apart,
+    /// 长途旅行 milestones and a road to the horizon, 耐力惊人 lanes of falling notes, 箭羽 an arrow's
+    /// shaft and fletching, 牵丝 a jade scroll with a hold strung between two notes.</item>
+    /// <item>皆传 and 真·皆传, in three sequences: I to VI string gold diamonds and violet crystal stones;
     /// VII to X are one golden line that rises into a peak per letter, and a plate cut like a crystal
-    /// with a crystal per letter; α to δ gather X's row into one great summit and one great stone with
-    /// a star on the tip, points leaving the plate's ends and hanging under it.</item>
+    /// with a crystal per letter, their colors stepping from VIII on toward α's; α gathers X's row into
+    /// one great summit and one great stone with a star on the tip, points leaving the plate's ends
+    /// and hanging under it; ω is α in moving danger colors with a broken limiter ring; then a sun and
+    /// the Milky Way that stand in for the grade; last, an easter egg more than a reward: no plate at
+    /// all, only a tear in the screen where the medal would be, black inside for 皆传 and white light
+    /// for 真·皆传, pulling debris in, its grade a garble that never settles.</item>
     /// <item>Consistency: 今日歌单 a checklist taped at its corners, 全连接力 interlocking links, 复习
     /// index tabs and a bookmark, 半音阶 a stepped top edge, 断点续接 a crack stitched shut, the
     /// Ranking Score medals a constellation in their tier's color.</item>
@@ -239,6 +243,21 @@ namespace OpenSekai.App.UI
         /// <see cref="SetSpace"/>, so it must not depend on the space.
         /// </summary>
         internal virtual bool DividesGrade => false;
+
+        /// <summary>
+        /// True when the art draws the grade itself, between <see cref="PlateSpace.Grade"/> and the right
+        /// end (皆传 γ's star): the plates leave its letters out but keep its room. Read before
+        /// <see cref="SetSpace"/>, so it must not depend on the space.
+        /// </summary>
+        internal virtual bool DrawsGrade => false;
+
+        /// <summary>
+        /// For a grade whose letters keep changing (ω's letter on its heartbeat, the last level's garble): the letters at <paramref name="time"/>,
+        /// in seconds; null keeps the medal's own grade. A plate asks every frame while the medal moves and
+        /// shows the letters at 0 while it stands still, so keep it cheap and give back the same string
+        /// while it does not change. Must not depend on the space.
+        /// </summary>
+        internal virtual string GradeAt(float time) => null;
 
         /// <summary>True when it draws the achievement list's disc (<see cref="Disc"/>); the others keep the plain one.</summary>
         internal virtual bool HasDisc => false;

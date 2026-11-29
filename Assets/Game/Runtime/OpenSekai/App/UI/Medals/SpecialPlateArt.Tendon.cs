@@ -25,8 +25,8 @@ namespace OpenSekai.App.UI
         private sealed class TendonArt : SpecialPlateArt
         {
             // The red-pink series: the pink is the middle of its ramp, the deep its dark end, the pale and the white its lights.
-            private static readonly Ink _seriesPink = Ink.Of(255, 122, 134);
-            private static readonly Ink _seriesDeep = Ink.Of(214, 64, 78);
+            private static readonly Ink _seriesPink = Ink.Of(254, 142, 150);
+            private static readonly Ink _seriesDeep = Ink.Of(254, 101, 110);
             private static readonly Ink _seriesPale = Ink.Of(255, 198, 204);
             private static readonly Ink _seriesLight = Ink.Of(255, 246, 247);
 
@@ -68,8 +68,8 @@ namespace OpenSekai.App.UI
                 _pale = Ink.Lerp(_seriesPink, _seriesPale, tone);
                 _light = Ink.Lerp(_seriesPink, _seriesLight, glint);
                 // The darks are lifted below III at the same hue and saturation: the face lighter and flatter.
-                _groundTop = Ink.Lerp(Ink.Of(111, 36, 48), Ink.Of(74, 24, 32), tone);
-                _groundBottom = Ink.Lerp(Ink.Of(66, 20, 29), Ink.Of(30, 9, 13), tone);
+                _groundTop = Ink.Lerp(Ink.Of(180, 54, 77), Ink.Of(147, 48, 66), tone);
+                _groundBottom = Ink.Lerp(Ink.Of(128, 40, 59), Ink.Of(91, 38, 47), tone);
             }
 
             internal override Ink TextTop => _textTop;

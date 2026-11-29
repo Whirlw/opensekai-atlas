@@ -8,7 +8,8 @@ Compiles the App's runtime code (Assets/Game/Runtime/OpenSekai) together with To
 with the Roslyn that ships in PowerShell, then draws each medal of the series the way the pages place it:
 the reward panel's large plate, the profile's, the picker's (also locked), the home chip, the reward
 thumbnail, the band's emblem and the disc. Rare levels add their motions at each -Times. The report lists
-each level's vertices per layer and anything past the bounds AchievementMedalArtTests checks.
+each level's vertices per layer, its face's mean OKLab lightness and chroma (face L, C), its frame's
+lightness (frame L) and anything past the bounds AchievementMedalArtTests checks.
 
 It reads the references and defines from OpenSekai.App.csproj, which the open editor generates, and the
 compiled OpenSekai.Core/Game from Library/ScriptAssemblies. It never touches the editor, so several can

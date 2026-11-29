@@ -1,5 +1,5 @@
 using System;
-using OpenSekai.App.Library;
+using System.Collections.Generic;
 using Ink = OpenSekai.App.UI.VectorMesh.Ink;
 using Path = OpenSekai.App.UI.VectorMesh.Path;
 using Point = OpenSekai.App.UI.VectorMesh.Point;
@@ -8,64 +8,72 @@ namespace OpenSekai.App.UI
 {
     internal abstract partial class SpecialPlateArt
     {
-        private static SpecialPlateArt FullComboCount(in MedalStep step) => new ComboRingArt(step.Rise);
+        private static SpecialPlateArt FullComboCount(in MedalStep step) => new LaurelArt(step.Rise);
 
         /// <summary>
-        /// 全连达人: FULL COMBO as a ring that closes without a gap. The band is a round medallion that
-        /// breaks out of the plate's top and bottom, one line runs round the medallion and the plate
-        /// alike, the medallion carries a mark per chart the medal asks for, and before the grade stands
-        /// a closed ring per level; a chip is a loop with a small ring on its left end. Grade I is just
-        /// that, in one flat mid-tone of the series' bronze on a lifted, flatter brown face, with no ramp
-        /// and no highlights. Each grade opens the metal's ramp a step toward deep bronze below and bright
-        /// brass and champagne above, and adds one thing: a second, outer line (II), a diamond at either
-        /// end and on the emblem (III), a diamond over and under the medallion with the first pale hearts
-        /// (IV), and paired end diamonds with white hearts (V). On the rare one a light runs round the
-        /// medallion, and nothing else moves.
+        /// 全连达人: the laurels of a master. A branch of amber-gold laurel is tied at the middle of each
+        /// end of the plate and grows both ways round the corners and inward along the long edges, its
+        /// leaves standing out of the frame, so the plate lies in an opened wreath; the band and the face
+        /// before the grade carry the same wreath closed round a diamond. The face is warm amber honey.
+        /// Grade I has three flat leaves a branch, in one mid-tone of the series' gold on a lifted,
+        /// flatter face, round a single frame line. II grows a leaf and runs the stem on as a thin line
+        /// round the whole plate, with a thin inner line. III grows the branches past the corners, splits
+        /// every leaf into a lit and a shaded half, ties the ends with a large diamond and sets a small
+        /// wreath on the face. IV adds a leaflet between every two leaves, pale hearts, a diamond row at
+        /// the middle of each long edge and a diamond in the wreath. V, the rare one, has the longest
+        /// branches with a white vein on every leaf, a crest at the top where two sprays cradle a star, a
+        /// white edge on the frame and a full wreath round a star on the face. On V a light climbs the
+        /// branches leaf by leaf from the ties to the crest, where the star flashes once; nothing else
+        /// moves.
         /// </summary>
-        private sealed class ComboRingArt : SpecialPlateArt
+        private sealed class LaurelArt : SpecialPlateArt
         {
-            private const float RING = 0.54f;
-            private const float KNOB = 0.25f;
-            private const float GAP = 0.1f;
-            private const float LAP = 4f;
+            private const float MAIN = -0.016f;
+            private const float INNER = -0.078f;
+            private const float STEM = 0.1f;
+            private const float COMPACT_STEM = 0.07f;
+            private const float LEAF = 0.25f;
+            private const float LEAN = 0.66f;
+            private const float STEP = 0.17f;
+            private const float FIRST = 0.12f;
+            private const float LAP = 4.5f;
+            private const float SWEEP = 1.7f;
+            private const float AFTERGLOW = 0.3f;
 
-            private static readonly Ink _white = Ink.Of(255, 250, 236);
+            private static readonly Ink _white = Ink.Of(255, 251, 238);
 
-            /// <summary>The rings' radii, from the one next to the grade outward.</summary>
-            private static readonly float[] _sizes = { 0.135f, 0.105f, 0.09f, 0.08f, 0.072f };
-
-            private readonly float[] _seals = new float[5];
+            private readonly List<Leaf> _leaves = new List<Leaf>();
             private readonly Ink _light;
             private readonly Ink _metal;
             private readonly Ink _deep;
-            private readonly Ink _groundTop;
-            private readonly Ink _groundBottom;
-            private readonly Ink _discTop;
-            private readonly Ink _discBottom;
+            private readonly Ink _faceTop;
+            private readonly Ink _faceBottom;
+            private readonly Ink _bandTop;
+            private readonly Ink _bandBottom;
             private readonly Ink _textTop;
             private readonly Ink _textBottom;
-            private int _sealCount;
-            private float _sealZoom;
-            private int _marks;
+            private float _stem;
+            private float _reach;
+            private float _wreathX;
+            private bool _wreath;
+            private bool _crest;
 
             /// <summary>
-            /// Every grade uses the same bronze, brass and brown. Grade I flattens the metal to one mid-tone of
-            /// grade V's ramp and lifts the face's dark end; each grade opens the deep-to-light ramp a step, the
-            /// pale end last, until grade V's full contrast.
+            /// Every grade uses the same amber gold. Grade I flattens it to the series' own mid-tone and lifts the
+            /// face; each grade opens the deep-to-pale ramp a step, the pale end last, down to V's full contrast.
             /// </summary>
-            internal ComboRingArt(float rise)
+            internal LaurelArt(float rise)
             {
                 float shine = rise * rise;
-                var flat = Ink.Of(228, 178, 104);
-                _light = Ink.Lerp(flat, Ink.Of(255, 234, 192), shine);
-                _metal = Ink.Lerp(flat, Ink.Of(238, 188, 110), rise);
-                _deep = Ink.Lerp(flat, Ink.Of(190, 122, 52), rise);
-                _groundTop = Ink.Lerp(Ink.Of(96, 70, 48), Ink.Of(62, 45, 31), rise);
-                _groundBottom = Ink.Lerp(Ink.Of(72, 52, 35), Ink.Of(22, 15, 10), rise);
-                _discTop = Ink.Lerp(Ink.Of(114, 79, 46), Ink.Of(96, 66, 38), rise);
-                _discBottom = Ink.Lerp(Ink.Of(80, 56, 33), Ink.Of(30, 21, 13), rise);
-                _textTop = Ink.Of(255, 244, 218);
-                _textBottom = Ink.Of(250, 202, 128);
+                _metal = Ink.Of(255, 198, 112);
+                _light = Ink.Lerp(_metal, Ink.Of(255, 240, 204), shine);
+                _deep = Ink.Lerp(_metal, Ink.Of(232, 158, 66), rise);
+                _faceTop = Ink.Lerp(Ink.Of(195, 129, 48), Ink.Of(183, 116, 36), rise);
+                _faceBottom = Ink.Lerp(Ink.Of(165, 102, 31), Ink.Of(136, 80, 21), rise);
+                _bandTop = Ink.Lerp(Ink.Of(179, 115, 38), Ink.Of(161, 99, 27), rise);
+                _bandBottom = Ink.Lerp(Ink.Of(150, 92, 25), Ink.Of(118, 67, 17), rise);
+                _textTop = Ink.Of(255, 249, 230);
+                _textBottom = Ink.Of(255, 220, 160);
             }
 
             internal override Ink TextTop => _textTop;
@@ -77,51 +85,69 @@ namespace OpenSekai.App.UI
             /// <summary>Diamond hearts: none below IV, pale on IV, white on V.</summary>
             private Ink Heart => Level >= 5 ? _white : Level == 4 ? _light : default;
 
-            /// <summary>The medallion's middle, in the band; on a chip, the small ring's, on its left end.</summary>
-            private float HubX => Space.Compact ? -Space.HalfWidth - 0.02f : (Space.Band - Space.HalfWidth) * 0.5f;
-
-            private float Ring => Space.Compact ? KNOB : RING;
+            /// <summary>A leaf's lit half and its shaded half; the same flat gold on the low grades.</summary>
+            private Ink Lit => Ink.Lerp(_metal, _light, 0.75f);
 
             private VectorMesh.Rise Metal => new VectorMesh.Rise(_deep, _light, -Space.HalfHeight - 0.1f, Space.HalfHeight + 0.16f);
 
-            protected override void Outline(Path path, float grow)
-            {
-                if (Space.Compact)
-                {
-                    ChipOutline(path, grow);
-                    return;
-                }
-
-                float w = Space.HalfWidth + grow;
-                float h = Space.HalfHeight + grow;
-                float r = Space.Radius + grow;
-                float ring = RING + grow;
-                float meet = Meet(grow);
-                path.Arc(HubX, 0f, ring, ring, PI, meet, 18);
-                path.Arc(w - r, h - r, r, r, PI * 0.5f, 0f, 8);
-                path.Arc(w - r, -h + r, r, r, 0f, -PI * 0.5f, 8);
-                path.Arc(HubX, 0f, ring, ring, -meet, -PI, 18, false);
-            }
+            protected override void Outline(Path path, float grow) => PlateOutline(path, grow, Corner.Round, 0f);
 
             protected override void Arrange()
             {
-                // One mark per chart, as many as the ring has room for.
-                _marks = Math.Clamp(AchievementGoals.Find(FaceId)?.Target ?? Level, 1, 60);
-                // The rings before the grade, closer together and smaller when the room is short.
-                _sealCount = 0;
-                if (Space.Compact) return;
-                int count = Math.Min(Level, _sizes.Length);
-                float needed = (count - 1) * GAP;
-                for (int i = 0; i < count; i++) needed += _sizes[i] * 2f;
-                float right = Space.Grade - 0.12f;
-                _sealZoom = Math.Min(1.15f, (right - Space.TextEnd - 0.18f) / needed);
-                if (_sealZoom < 0.45f) return;
-                _sealCount = count;
-                float x = right;
-                for (int i = 0; i < count; i++)
+                bool compact = Space.Compact;
+                float w = Space.HalfWidth;
+                float h = Space.HalfHeight;
+                _stem = compact ? COMPACT_STEM : STEM;
+                _leaves.Clear();
+
+                // The crest needs room at the top's middle; a small plate has it only when wide enough.
+                _crest = Level >= 5 && (!compact || w > 1.5f);
+                float gap = Space.Grade - Space.TextEnd;
+                _wreath = !compact && Level >= 3 && gap > 0.75f;
+                _wreathX = (Space.TextEnd + Space.Grade) * 0.5f;
+
+                // Four branches, each from an end's middle round a corner and inward along a long edge.
+                float zoom = compact ? 1.05f : 1f;
+                float step = STEP * zoom;
+                int wanted = compact ? (Level >= 5 ? 4 : Level >= 3 ? 3 : 2) : Level >= 5 ? 10 : Level == 4 ? 7 : Level + 2;
+                float r = Space.Radius + _stem;
+                float keep = _crest ? (compact ? 0.5f : 1f) : Level >= 3 ? 0.42f : 0.2f;
+                float room = h + _stem - r + r * PI * 0.5f + w - Space.Radius - keep;
+                int count = Math.Max(1, Math.Min(wanted, 1 + (int)((room - FIRST) / step)));
+                _reach = FIRST + (count - 1) * step;
+                for (int quarter = 0; quarter < 4; quarter++)
                 {
-                    _seals[i] = x - _sizes[i] * _sealZoom;
-                    x -= (_sizes[i] * 2f + GAP) * _sealZoom;
+                    float mx = quarter % 2 == 0 ? 1f : -1f;
+                    float my = quarter < 2 ? 1f : -1f;
+                    for (int i = 0; i < count; i++)
+                    {
+                        float s = FIRST + i * step;
+                        float taper = count > 1 ? (float)i / (count - 1) : 0f;
+                        float size = zoom * (1f - 0.34f * taper);
+                        float order = 0.72f * s / Math.Max(_reach, 0.01f);
+                        AddLeaf(s, LEAN, LEAF * size, order, mx, my);
+                        // IV: a leaflet between two leaves, lying close along the stem on its inner side.
+                        if (Level >= 4 && i < count - 1) AddLeaf(s + step * 0.5f, -0.3f, LEAF * 0.52f * size, order + 0.02f, mx, my);
+                    }
+
+                    // The branch ends in a leaf along the stem.
+                    if (Level >= 3) AddLeaf(_reach + step * 0.55f, 0.12f, LEAF * 0.6f * zoom, 0.74f, mx, my);
+                }
+
+                if (!_crest) return;
+                // V: two sprays on the top edge rise toward the star between them, the nearest leaf the largest.
+                int sprays = compact ? 2 : 4;
+                float edge = h + _stem;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    for (int k = 0; k < sprays; k++)
+                    {
+                        float x = 0.3f + k * 0.165f;
+                        float size = 1.06f - 0.17f * k;
+                        float lean = 0.82f - 0.07f * k;
+                        var dir = new Point(-side * (float)Math.Cos(lean), (float)Math.Sin(lean));
+                        _leaves.Add(new Leaf(new Point(side * x, edge), dir, LEAF * size, 0.96f - 0.05f * k));
+                    }
                 }
             }
 
@@ -129,158 +155,305 @@ namespace OpenSekai.App.UI
             {
                 float w = Space.HalfWidth;
                 float h = Space.HalfHeight;
-                var sky = new VectorMesh.Rise(_groundBottom, _groundTop, -h, h);
-                var disc = new VectorMesh.Rise(_discBottom, _discTop, -Ring, Ring);
-                // A soft sheen in the medallion only on the polished grades.
-                float sheen = Level >= 5 ? 0.16f : Level == 4 ? 0.08f : 0f;
-                if (Space.Compact)
-                {
-                    m.Box(0f, 0f, w, h, h, sky);
-                    m.Box(HubX, 0f, KNOB, KNOB, KNOB, disc);
-                    return;
-                }
+                var face = new VectorMesh.Rise(_faceBottom, _faceTop, -h, h);
+                m.Box(0f, 0f, w, h, Space.Radius, face);
+                if (Space.Compact) return;
 
-                m.Box(0f, 0f, w, h, Space.Radius, sky);
-                for (int i = 0; i < _sealCount; i++) Seal(m, _seals[i], _sizes[i] * _sealZoom, i == 0);
-                m.Box(HubX, 0f, RING, RING, RING, disc);
-                if (sheen > 0f) m.Glow(HubX, 0.05f, RING * 0.9f, RING * 0.9f, _metal.With(sheen));
+                // The band, a deeper amber, and its edge.
+                Path path = m.NewPath();
+                LeftPart(path, Space.Band, Corner.Round, 0f);
+                m.Fill(path, new Point((Space.Band - w) * 0.5f, 0f), new VectorMesh.Rise(_bandBottom, _bandTop, -h, h));
+                m.Line(Space.Band, -h, Space.Band, h, 0.014f, _deep.With(0.7f), _light.With(0.7f));
+                if (!_wreath) return;
+
+                // III: a small wreath before the grade; IV closes it further round a diamond, V round a star.
+                int side = Level >= 5 ? 7 : Level == 4 ? 5 : 3;
+                float show = Level >= 5 ? 0.9f : Level == 4 ? 0.72f : 0.55f;
+                if (Level >= 5) m.Glow(_wreathX, 0f, 0.5f, 0.36f, _light.With(0.14f));
+                Wreath(m, _wreathX, -0.01f, 0.2f, 0.115f, side, 0.36f, show, 0.012f);
+                if (Level >= 5)
+                {
+                    m.Sparkle(_wreathX, 0f, 0.13f, 0.13f, _light.With(0.95f));
+                    m.Diamond(_wreathX, 0f, 0.036f, _white, default);
+                }
+                else if (Level == 4)
+                {
+                    m.Diamond(_wreathX, 0f, 0.055f, _metal.With(0.85f), _light);
+                }
             }
 
             internal override void Frame(VectorMesh m)
             {
                 bool compact = Space.Compact;
-                float outer = compact ? 0.09f : 0.062f;
-                float main = compact ? -0.02f : -0.016f;
-                float width = compact ? 0.05f : 0.04f;
+                float w = Space.HalfWidth;
+                float h = Space.HalfHeight;
                 Ink heart = Heart;
                 Path path;
-                if (!compact) Marks(m);
 
-                // II: a second line outside the first.
+                // II: a thin line inside, on the face.
                 if (Level >= 2)
                 {
                     path = m.NewPath();
-                    Outline(path, outer);
-                    m.Stroke(path, true, compact ? 0.024f : 0.016f, _metal.With(0.8f));
+                    Outline(path, compact ? -0.085f : INNER);
+                    m.Stroke(path, true, compact ? 0.016f : 0.012f, _light.With(0.5f));
                 }
 
-                // The line itself, round the plate and the medallion as one; the medallion closes across the face.
-                path = m.NewPath();
-                Outline(path, main);
-                m.Stroke(path, true, compact ? 0.062f : width, Metal);
-                float ring = Ring + main;
-                float meet = Meet(main);
-                path = m.NewPath();
-                path.Arc(HubX, 0f, ring, ring, meet, -meet, 14);
-                m.Stroke(path, false, width, Metal);
+                // The stems: I has only the branches' own; from II they run on round the whole plate.
+                float stemWidth = compact ? 0.024f : 0.018f;
+                if (Level >= 2)
+                {
+                    path = m.NewPath();
+                    Outline(path, _stem);
+                    m.Stroke(path, true, stemWidth, _metal.With(0.9f));
+                }
+                else
+                {
+                    for (int quarter = 0; quarter < 4; quarter++)
+                    {
+                        float mx = quarter % 2 == 0 ? 1f : -1f;
+                        float my = quarter < 2 ? 1f : -1f;
+                        path = m.NewPath();
+                        float end = _reach + 0.06f;
+                        for (int i = 0; i <= 10; i++)
+                        {
+                            Point at = StemAt(end * i / 10f, out _);
+                            path.Add(at.X * mx, at.Y * my);
+                        }
 
-                float spread = Level >= 2 ? outer : 0f;
-                float reach = Ring + spread;
-                if (compact) m.Diamond(HubX, 0f, 0.08f, _light, heart);
+                        m.Stroke(path, false, stemWidth, _metal.With(0.9f));
+                    }
+                }
 
-                // III: a diamond at either end, a pair on V; a chip has room on its right end only.
+                // The frame's own line.
+                path = m.NewPath();
+                Outline(path, compact ? -0.03f : MAIN);
+                m.Stroke(path, true, compact ? 0.06f : 0.04f, Metal);
+                if (Level >= 5)
+                {
+                    // V: a white edge along the top of the line.
+                    path = m.NewPath();
+                    Outline(path, compact ? -0.018f : -0.006f);
+                    m.Stroke(path, true, compact ? 0.016f : 0.011f, new VectorMesh.Rise(_white.With(0f), _white.With(0.85f), -h * 0.2f, h));
+                }
+
+                // The laurel.
+                bool split = Level >= 3;
+                Ink lit = split ? Lit : _metal;
+                Ink shaded = split ? _deep : _metal;
+                foreach (Leaf leaf in _leaves) DrawLeaf(m, leaf, lit, shaded, split, Level >= 5);
+
+                // The ties: a small diamond on I and II, a large one from III, a row out of the end on IV and V.
+                float tie = w + _stem;
                 if (Level >= 3)
                 {
-                    int ends = Level >= 5 ? 2 : 1;
-                    EndDiamonds(m, Space.HalfWidth + spread, 1f, _metal, heart, ends);
-                    if (!compact) EndDiamonds(m, HubX - reach, -1f, _metal, heart, ends);
+                    int ends = compact ? 1 : Level >= 5 ? 3 : Level == 4 ? 2 : 1;
+                    EndDiamonds(m, tie, 1f, _metal, heart, ends);
+                    EndDiamonds(m, -tie, -1f, _metal, heart, ends);
+                }
+                else
+                {
+                    float size = compact ? 0.085f : 0.07f;
+                    m.Diamond(tie, 0f, size, _metal, default);
+                    m.Diamond(-tie, 0f, size, _metal, default);
                 }
 
-                // IV: a diamond over and under the medallion.
-                if (Level >= 4)
+                float top = h + _stem;
+                if (_crest)
                 {
-                    m.Diamond(HubX, reach, compact ? 0.09f : 0.075f, _light, heart);
-                    m.Diamond(HubX, -reach, compact ? 0.075f : 0.06f, _metal, heart);
+                    // V: the star the two sprays cradle.
+                    float y = top + (compact ? 0.05f : 0.07f);
+                    m.Sparkle(0f, y, 0.2f, compact ? 0.2f : 0.24f, _light);
+                    m.Diamond(0f, y, 0.075f, _metal, _white);
+                    if (!compact)
+                    {
+                        m.Diamond(-0.17f, top, 0.036f, _light, default);
+                        m.Diamond(0.17f, top, 0.036f, _light, default);
+                    }
                 }
+                else if (Level >= 4)
+                {
+                    m.Diamond(0f, top, compact ? 0.085f : 0.075f, _metal, heart);
+                    if (!compact) SideDiamonds(m, 0.15f, top, _metal, default);
+                }
+                else if (Level == 3)
+                {
+                    m.Diamond(0f, top, compact ? 0.075f : 0.06f, _metal, default);
+                }
+
+                if (Level < 4) return;
+                // IV: a diamond under the middle; V makes it a row.
+                m.Diamond(0f, -top, compact ? 0.08f : 0.07f, _metal, heart);
+                if (Level >= 5 && !compact) SideDiamonds(m, 0.16f, -top, _metal, heart);
             }
 
             internal override void FrameMotion(VectorMesh m, float time)
             {
-                // One light round the medallion, clockwise from the top, a lap every few seconds.
-                bool compact = Space.Compact;
-                float at = VectorMesh.Cycle(time, LAP);
-                float ring = Ring + (compact ? -0.02f : -0.016f);
-                Path path = m.NewPath();
-                path.Arc(HubX, 0f, ring, ring, PI * 0.5f, PI * 0.5f - TAU, compact ? 32 : 64, false);
-                m.Stroke(path, true, compact ? 0.07f : 0.056f, new VectorMesh.Comet(_white, _light, at, 0.32f, true));
+                // A light climbs the branches leaf by leaf, from the ties to the crest, and the star flashes once.
+                float head = VectorMesh.Cycle(time, LAP) * SWEEP;
+                foreach (Leaf leaf in _leaves)
+                {
+                    float since = head - leaf.Order;
+                    if (since < 0f || since > AFTERGLOW) continue;
+                    float glow = 1f - since / AFTERGLOW;
+                    Ink ink = _white.With(0.92f * glow * glow);
+                    DrawLeaf(m, leaf, ink, ink, false, false);
+                }
+
+                if (!_crest) return;
+                float after = head - 1.02f;
+                if (after < 0f || after > 0.5f) return;
+                float flash = (1f - after / 0.5f) * (1f - after / 0.5f);
+                float y = Space.HalfHeight + _stem + (Space.Compact ? 0.05f : 0.07f);
+                float reach = 0.2f + 0.08f * flash;
+                m.Sparkle(0f, y, reach, reach, _white.With(flash));
             }
 
             internal override void Emblem(VectorMesh m)
             {
-                Ink heart = Heart;
-                Path path = m.NewPath();
-                path.Arc(0f, 0f, 0.34f, 0.34f, 0f, TAU, 48, false);
-                m.Stroke(path, true, 0.08f, new VectorMesh.Rise(_deep, _light, -0.42f, 0.42f));
-                if (Level >= 3)
+                // The wreath closes a leaf further with each grade, round a diamond; V's holds a star.
+                Wreath(m, 0f, -0.02f, 0.33f, 0.2f, Level + 2, 0.37f, 1f, 0.03f);
+                if (Level >= 5)
                 {
-                    for (int i = 0; i < 4; i++)
+                    m.Sparkle(0f, 0f, 0.23f, 0.23f, _light);
+                    m.Diamond(0f, 0f, 0.06f, _white, default);
+                }
+                else
+                {
+                    m.Diamond(0f, 0f, Level >= 3 ? 0.13f : 0.11f, Lerped(0.5f), Heart);
+                }
+            }
+
+            private Ink Lerped(float share) => Ink.Lerp(_deep, _light, share);
+
+            /// <summary>
+            /// A point on the upper left branch's stem, <paramref name="s"/> along it from the middle of the left
+            /// end: up the end, round the corner, then right along the top edge.
+            /// </summary>
+            private Point StemAt(float s, out Point tangent)
+            {
+                float width = Space.HalfWidth + _stem;
+                float height = Space.HalfHeight + _stem;
+                float r = Space.Radius + _stem;
+                float up = height - r;
+                float turn = r * PI * 0.5f;
+                if (s < up)
+                {
+                    tangent = new Point(0f, 1f);
+                    return new Point(-width, s);
+                }
+
+                if (s < up + turn)
+                {
+                    float angle = PI - (s - up) / r;
+                    float cos = (float)Math.Cos(angle);
+                    float sin = (float)Math.Sin(angle);
+                    tangent = new Point(sin, -cos);
+                    return new Point(-width + r + r * cos, height - r + r * sin);
+                }
+
+                tangent = new Point(1f, 0f);
+                return new Point(-width + r + s - up - turn, height);
+            }
+
+            /// <summary>
+            /// A leaf on a branch, <paramref name="s"/> along its stem and leaning <paramref name="lean"/> out of
+            /// it (inward when negative); <paramref name="mx"/> and <paramref name="my"/> mirror the upper left
+            /// branch into the other three.
+            /// </summary>
+            private void AddLeaf(float s, float lean, float length, float order, float mx, float my)
+            {
+                Point at = StemAt(s, out Point along);
+                var outward = new Point(-along.Y, along.X);
+                Point dir = along * (float)Math.Cos(lean) + outward * (float)Math.Sin(lean);
+                _leaves.Add(new Leaf(new Point(at.X * mx, at.Y * my), new Point(dir.X * mx, dir.Y * my), length, order));
+            }
+
+            /// <summary>
+            /// One laurel leaf, pointed at both ends and widest a third along. When <paramref name="split"/> its
+            /// upper half takes <paramref name="lit"/> and its lower <paramref name="shaded"/>;
+            /// <paramref name="vein"/> adds a white midrib.
+            /// </summary>
+            private static void DrawLeaf(VectorMesh m, in Leaf leaf, Ink lit, Ink shaded, bool split, bool vein)
+            {
+                Point dir = leaf.Dir;
+                var side = new Point(-dir.Y, dir.X);
+                if (side.Y < 0f) side = side * -1f;
+                float half = leaf.Length * 0.25f;
+                Point root = leaf.Base;
+                Point tip = root + dir * leaf.Length;
+                Point belly = root + dir * (leaf.Length * 0.3f);
+                Point shoulder = root + dir * (leaf.Length * 0.66f);
+                Point upperBelly = belly + side * half;
+                Point upperShoulder = shoulder + side * (half * 0.74f);
+                Point lowerBelly = belly - side * half;
+                Point lowerShoulder = shoulder - side * (half * 0.74f);
+                if (split)
+                {
+                    m.Quad(root, upperBelly, upperShoulder, tip, lit);
+                    m.Quad(root, tip, lowerShoulder, lowerBelly, shaded);
+                }
+                else
+                {
+                    Path path = m.NewPath();
+                    path.Add(root);
+                    path.Add(upperBelly);
+                    path.Add(upperShoulder);
+                    path.Add(tip);
+                    path.Add(lowerShoulder);
+                    path.Add(lowerBelly);
+                    m.Fill(path, root + dir * (leaf.Length * 0.45f), lit);
+                }
+
+                if (!vein) return;
+                Point from = root + dir * (leaf.Length * 0.12f);
+                Point to = root + dir * (leaf.Length * 0.86f);
+                m.Line(from.X, from.Y, to.X, to.Y, leaf.Length * 0.045f, _white.With(0.35f), _white.With(0.95f));
+            }
+
+            /// <summary>
+            /// Two branches tied at the bottom of a circle and bent up round it, <paramref name="perSide"/> leaves
+            /// each, open at the top.
+            /// </summary>
+            private void Wreath(VectorMesh m, float x, float y, float radius, float length, int perSide, float step, float show, float stem)
+            {
+                const float START = 0.3f;
+                float end = START + (perSide - 1) * step + 0.12f;
+                m.ArcLine(x, y, radius, -PI * 0.5f - end, -PI * 0.5f + end, stem, Lerped(0.4f).With(show));
+                bool split = Level >= 3;
+                Ink lit = (split ? Lit : _metal).With(show);
+                Ink shaded = (split ? _deep : _metal).With(show);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    for (int i = 0; i < perSide; i++)
                     {
-                        Point node = Point.Polar(i * PI * 0.5f, 0.34f);
-                        m.Diamond(node.X, node.Y, 0.12f, i == 1 ? _light : _metal, heart);
+                        float angle = -PI * 0.5f + side * (START + i * step);
+                        var radial = new Point((float)Math.Cos(angle), (float)Math.Sin(angle));
+                        Point along = new Point(-radial.Y, radial.X) * side;
+                        Point dir = along * (float)Math.Cos(0.6f) + radial * (float)Math.Sin(0.6f);
+                        float size = 1f - 0.28f * i / Math.Max(1, perSide - 1);
+                        var leaf = new Leaf(new Point(x, y) + radial * radius, dir, length * size, 0f);
+                        DrawLeaf(m, leaf, lit, shaded, split, false);
                     }
                 }
 
-                m.Diamond(0f, 0f, 0.13f, _light, default);
+                m.Diamond(x, y - radius, length * 0.3f, Lerped(0.6f).With(show), default);
             }
 
-            /// <summary>Where the medallion's line grown by <paramref name="grow"/> meets the plate's long sides, or the chip's round end.</summary>
-            private float Meet(float grow)
+            /// <summary>A leaf: where it leaves the stem, which way it points, and when the light reaches it.</summary>
+            private readonly struct Leaf
             {
-                if (!Space.Compact) return (float)Math.Asin(Math.Min(1f, (Space.HalfHeight + grow) / (RING + grow)));
-                ChipJoin(grow, out float onKnob, out _);
-                return onKnob;
-            }
+                internal readonly Point Base;
+                internal readonly Point Dir;
+                internal readonly float Length;
+                internal readonly float Order;
 
-            /// <summary>A loop with round ends, and a small ring on its left end that the line runs round.</summary>
-            private void ChipOutline(Path path, float grow)
-            {
-                float h = Space.HalfHeight;
-                float end = h + grow;
-                float knob = KNOB + grow;
-                float left = -Space.HalfWidth + h;
-                ChipJoin(grow, out float onKnob, out float onEnd);
-                path.Arc(HubX, 0f, knob, knob, PI, onKnob, 10, false);
-                path.Arc(left, 0f, end, end, onEnd, PI * 0.5f, 6);
-                path.Arc(Space.HalfWidth - h, 0f, end, end, PI * 0.5f, -PI * 0.5f, 16);
-                path.Arc(left, 0f, end, end, -PI * 0.5f, -onEnd, 6, false);
-                path.Arc(HubX, 0f, knob, knob, -onKnob, -PI, 10, false);
-            }
-
-            /// <summary>Where a chip's small ring and its round left end cross, as an angle round each.</summary>
-            private void ChipJoin(float grow, out float onKnob, out float onEnd)
-            {
-                float end = Space.HalfHeight + grow;
-                float knob = KNOB + grow;
-                float apart = -Space.HalfWidth + Space.HalfHeight - HubX;
-                float along = (apart * apart + knob * knob - end * end) / (2f * apart);
-                float up = (float)Math.Sqrt(Math.Max(0f, knob * knob - along * along));
-                onKnob = (float)Math.Atan2(up, along);
-                onEnd = (float)Math.Atan2(up, along - apart);
-            }
-
-            /// <summary>One closed ring before the grade; the one next to the grade holds a dot, a diamond from IV.</summary>
-            private void Seal(VectorMesh m, float x, float radius, bool nearest)
-            {
-                Path path = m.NewPath();
-                path.Arc(x, 0f, radius, radius, 0f, TAU, 24, false);
-                m.Stroke(path, true, 0.026f * _sealZoom, new VectorMesh.Rise(_deep, _light, -radius, radius));
-                if (!nearest) return;
-                if (Level >= 4) m.Diamond(x, 0f, radius * 0.4f, _light, Heart);
-                else m.Dot(x, 0f, radius * 0.22f, _metal);
-            }
-
-            /// <summary>Inside the medallion's line, a mark per chart, the first at the top.</summary>
-            private void Marks(VectorMesh m)
-            {
-                for (int i = 0; i < _marks; i++)
+                internal Leaf(Point root, Point dir, float length, float order)
                 {
-                    float angle = PI * 0.5f - i * TAU / _marks;
-                    Point at = Point.Polar(angle, RING - 0.058f);
-                    m.Place(HubX + at.X, at.Y, angle - PI * 0.5f);
-                    m.Kite(0f, 0f, 0.011f, 0.02f, 0.02f, i == 0 ? _light : _metal.With(0.85f));
+                    Base = root;
+                    Dir = dir;
+                    Length = length;
+                    Order = order;
                 }
-
-                m.Place(0f, 0f);
             }
         }
     }

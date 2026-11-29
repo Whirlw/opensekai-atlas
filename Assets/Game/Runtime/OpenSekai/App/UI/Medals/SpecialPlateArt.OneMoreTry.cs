@@ -27,7 +27,7 @@ namespace OpenSekai.App.UI
         {
             // The green series: the series green is the middle of its ramp, the deep its dark end, the pale and the white its lights.
             private static readonly Ink _seriesGreen = Ink.Of(152, 220, 124);
-            private static readonly Ink _seriesDeep = Ink.Of(86, 160, 58);
+            private static readonly Ink _seriesDeep = Ink.Of(142, 218, 116);
             private static readonly Ink _seriesPale = Ink.Of(206, 246, 188);
             private static readonly Ink _seriesLight = Ink.Of(246, 255, 240);
 
@@ -67,8 +67,8 @@ namespace OpenSekai.App.UI
                 _light = top ? _seriesLight : _seriesGreen;
                 // The darks are lifted at I at the same hue and saturation: the face lighter and flatter.
                 _rim = top ? Ink.Of(10, 22, 8) : Ink.Of(40, 73, 26);
-                _groundTop = top ? Ink.Of(42, 72, 30) : Ink.Of(66, 112, 47);
-                _groundBottom = top ? Ink.Of(15, 28, 10) : Ink.Of(40, 73, 26);
+                _groundTop = top ? Ink.Of(55, 103, 34) : Ink.Of(68, 125, 43);
+                _groundBottom = top ? Ink.Of(27, 55, 14) : Ink.Of(44, 84, 26);
             }
 
             internal override Ink TextTop => _textTop;

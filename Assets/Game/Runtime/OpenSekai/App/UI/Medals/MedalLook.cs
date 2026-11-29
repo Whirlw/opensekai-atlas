@@ -90,6 +90,7 @@ namespace OpenSekai.App.UI
         /// <summary>The medal's text with its grade, as a toast names it.</summary>
         internal static string Name(Medal medal)
         {
+            if (medal.Kind == MedalKind.Achievement) return medal.Achievement.Goal.MedalDisplayName;
             MedalLook look = MedalLook.Of(medal);
             return look.Grade != null ? look.Label + " " + look.Grade : look.Label;
         }

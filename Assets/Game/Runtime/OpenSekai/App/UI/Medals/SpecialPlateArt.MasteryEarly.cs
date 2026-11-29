@@ -7,21 +7,22 @@ namespace OpenSekai.App.UI
 {
     internal abstract partial class SpecialPlateArt
     {
-        /// <summary>皆传 I to VI (FCLVL 1 to 6): the golden line laid flat, one note strung on it per level.</summary>
+        /// <summary>皆传 I to VI (FCLVL 1 to 6): the golden line laid flat, one diamond note strung on it per level.</summary>
         private static SpecialPlateArt EarlyFullCombo(in MedalStep step) => new EarlyFullComboArt(step.Number);
 
-        /// <summary>真·皆传 I to VI (APLVL 1 to 6): the violet stone before it is cut, one pebble per level.</summary>
+        /// <summary>真·皆传 I to VI (APLVL 1 to 6): the violet stone before it is cut, one unpolished crystal per level.</summary>
         private static SpecialPlateArt EarlyAllPerfect(in MedalStep step) => new EarlyAllPerfectArt(step.Number);
 
         /// <summary>
         /// 皆传 I to VI: the golden line before it rises. A single gold line runs round the round-cornered
         /// plate and lies flat across the face from the band to the grade; the notes of the combo are
-        /// strung on it as beads, one per level, along the top of the frame and before the grade. From
-        /// VII the line rises into a peak under them.
+        /// strung on it as VII's small gold diamonds, one per level, along the top of the frame and before
+        /// the grade, about half the size of the stones at the ends. From VII the line rises into a peak
+        /// under them.
         /// Every level uses the same gold at the same hue and saturation; only the light and dark range widens.
-        /// I is flat: one mid gold line, one bead, the face lifted and evenly lit.
-        /// II adds a stone at each end; III a pale glint on each bead; IV a fine outer line; V a stone
-        /// under the middle of the bottom edge; VI two stones at each end and a white heart in each bead.
+        /// I is flat: one mid gold line, one plain diamond, the face lifted and evenly lit.
+        /// II adds a stone at each end; III a pale heart in each note; IV a fine outer line; V a stone
+        /// under the middle of the bottom edge; VI two stones at each end and a white heart in each note.
         /// </summary>
         private sealed class EarlyFullComboArt : SpecialPlateArt
         {
@@ -65,8 +66,8 @@ namespace OpenSekai.App.UI
                 _pale = Ink.Lerp(_seriesGold, _seriesPale, tone);
                 _light = Ink.Lerp(_seriesGold, _seriesLight, glint);
                 // The night-blue face of the whole series, lifted below VI at the same hue and saturation.
-                _groundTop = Ink.Lerp(Ink.Of(66, 71, 111), Ink.Of(44, 47, 74), tone);
-                _groundBottom = Ink.Lerp(Ink.Of(41, 46, 86), Ink.Of(17, 19, 36), tone);
+                _groundTop = Ink.Lerp(Ink.Of(76, 83, 143), Ink.Of(56, 60, 104), tone);
+                _groundBottom = Ink.Lerp(Ink.Of(51, 55, 120), Ink.Of(29, 31, 62), tone);
             }
 
             internal override Ink TextTop => _textTop;
@@ -85,7 +86,7 @@ namespace OpenSekai.App.UI
             {
                 _rowStep = 0f;
                 if (Space.Compact) return;
-                // The beads on the face sit before the grade, clear of the text.
+                // The notes on the face sit before the grade, clear of the text.
                 float right = (HasGrade ? Space.Grade : Space.HalfWidth) - 0.16f;
                 float left = Math.Max(Space.TextEnd + 0.22f, right - 0.24f * _number);
                 float step = (right - left) / _number;
@@ -111,7 +112,7 @@ namespace OpenSekai.App.UI
                 // The line across the face, laid flat: faint under the text, full past it.
                 float end = HasGrade ? Space.Grade : w;
                 m.Line(Space.Band, BASE, end, BASE, 0.024f, _gold.With(0.25f), _gold.With(0.9f));
-                for (int i = 0; _rowStep > 0f && i < _number; i++) Bead(m, _rowLeft + _rowStep * (i + 0.5f), BASE, 0.052f);
+                for (int i = 0; _rowStep > 0f && i < _number; i++) Note(m, _rowLeft + _rowStep * (i + 0.5f), BASE, 0.05f);
             }
 
             internal override void Frame(VectorMesh m)
@@ -135,7 +136,7 @@ namespace OpenSekai.App.UI
 
                 // The notes strung along the top of the line, one per level.
                 float spacing = Math.Min(compact ? 0.34f : 0.25f, (w - Space.Radius - 0.12f) * 2f / _number);
-                for (int i = 0; i < _number; i++) Bead(m, (i - (_number - 1) * 0.5f) * spacing, h + Inset, compact ? 0.1f : 0.06f);
+                for (int i = 0; i < _number; i++) Note(m, (i - (_number - 1) * 0.5f) * spacing, h + Inset, compact ? 0.09f : 0.062f);
 
                 if (_number < 2) return;
                 // A stone at each end from II, two at VI; a stone under the bottom edge from V.
@@ -149,39 +150,39 @@ namespace OpenSekai.App.UI
 
             internal override void Emblem(VectorMesh m)
             {
-                // The line laid flat, a bead on it for each level.
+                // The line laid flat, a diamond note on it for each level.
                 const float Y = -0.06f;
                 m.Line(-0.46f, Y, 0.46f, Y, 0.07f, _deep, _pale);
                 float spacing = Math.Min(0.22f, 0.76f / _number);
-                float r = _number <= 3 ? 0.085f : 0.056f;
-                for (int i = 0; i < _number; i++) Bead(m, (i - (_number - 1) * 0.5f) * spacing, Y, r);
+                float size = Math.Min(0.09f, spacing * 0.4f);
+                for (int i = 0; i < _number; i++) Note(m, (i - (_number - 1) * 0.5f) * spacing, Y, size);
             }
 
-            /// <summary>A note strung on the line: a plain gold bead, with a pale glint from III and a white heart at VI.</summary>
-            private void Bead(VectorMesh m, float x, float y, float r)
-            {
-                m.Dot(x, y, r, _gold);
-                if (_number < 3) return;
-                m.Dot(x - r * 0.25f, y + r * 0.25f, r * 0.45f, _pale);
-                if (_number >= 6) m.Dot(x - r * 0.3f, y + r * 0.3f, r * 0.2f, _light);
-            }
+            /// <summary>
+            /// A note strung on the line: one of VII's small gold diamonds, about half the size of the stones
+            /// at the ends. Plain gold at I and II, a pale heart from III, and VII's white heart at VI.
+            /// </summary>
+            private void Note(VectorMesh m, float x, float y, float size) =>
+                m.Diamond(x, y, size, _gold, _number >= 6 ? _light : _number >= 3 ? _pale : default);
         }
 
         /// <summary>
         /// 真·皆传 I to VI: the stone before it is cut. The plate is rounder than the cut plate of VII, a
-        /// single violet line runs round it, and smooth uncut stones are set along the top of the line,
-        /// one per level, with a row of the same pebbles resting on a ledge before the grade. From VII
-        /// the corners are cut and the stones become crystals in the prism.
+        /// single violet line runs round it, and VII's upright kite crystals, smaller and not yet polished,
+        /// are set along the top of the line, one per level, with a row of the same crystals standing on a
+        /// ledge before the grade. From VII the corners are cut and the crystals grow, gain a white facet
+        /// and a white edge, and stand in the prism.
         /// Every level uses the same violet at the same hue and saturation; only the light and dark range widens.
-        /// I is flat: one mid violet line, one stone, the face lifted and evenly lit.
-        /// II adds a stone at each end; III a pale sheen on each pebble; IV a fine outer line; V a stone
-        /// under the middle of the bottom edge; VI two stones at each end and a white glint on each pebble.
+        /// I is flat: one mid violet line, one flat violet crystal, the face lifted and evenly lit.
+        /// II adds a stone at each end and a shaded right half on each crystal; III a pale facet; IV a fine
+        /// outer line; V a stone under the middle of the bottom edge; VI two stones at each end and a small
+        /// white chip at each crystal's tip.
         /// </summary>
         private sealed class EarlyAllPerfectArt : SpecialPlateArt
         {
             private const int TOP = 6;
 
-            /// <summary>Where the pebbles on the face rest, as VII's crystals.</summary>
+            /// <summary>Where the stones on the face rest, as VII's crystals.</summary>
             private const float LEDGE = -0.31f;
 
             // The violet series: the violet is the middle of its ramp, the shade its dark end, the pale and the white its lights.
@@ -253,7 +254,7 @@ namespace OpenSekai.App.UI
             {
                 _rowStep = 0f;
                 if (Space.Compact) return;
-                // The pebbles on the face rest before the grade, clear of the text.
+                // The stones on the face rest before the grade, clear of the text.
                 float right = (HasGrade ? Space.Grade : Space.HalfWidth) - 0.12f;
                 float left = Math.Max(Space.TextEnd + 0.2f, right - 0.28f * _number);
                 float step = (right - left) / _number;
@@ -280,16 +281,17 @@ namespace OpenSekai.App.UI
                 m.Fill(band, new Point((Space.Band - w) * 0.5f, 0f), new VectorMesh.Rise(_shade.With(0.18f), _violet.With(0.36f), -h, h));
                 m.Line(Space.Band, h, Space.Band, -h, 0.024f, _pale.With(0.9f), _shade.With(0.85f));
 
-                // The ledge the pebbles rest on: faint under the text, full past it.
+                // The ledge the stones rest on: faint under the text, full past it.
                 float end = HasGrade ? Space.Grade : w;
                 m.Line(Space.Band, LEDGE, end, LEDGE, 0.016f, _violet.With(0.2f), _violet.With(0.75f));
                 for (int i = 0; _rowStep > 0f && i < _number; i++)
                 {
-                    // Pebbles lying on the ledge, the largest last but one, where VII's tallest crystal will stand.
-                    float size = _number == 1 || i == _number - 2 ? 1f : i == _number - 1 ? 0.86f : 0.7f + 0.05f * i;
-                    float rx = Math.Min(0.15f, _rowStep * 0.47f) * size;
-                    float up = 0.115f * size;
-                    Stone(m, _rowLeft + _rowStep * (i + 0.5f), LEDGE + up * 0.74f, rx, up, up * 0.74f, false);
+                    // Smaller crystals than VII's standing on the ledge, the tallest last but one, fanned a little as VII's.
+                    float tall = _number == 1 || i == _number - 2 ? 1f : i == _number - 1 ? 0.82f : 0.62f + 0.08f * i;
+                    float half = Math.Min(0.11f, _rowStep * 0.4f);
+                    float up = Math.Min(0.27f, half * 2.5f) * tall;
+                    float down = half * 1.2f;
+                    Stone(m, _rowLeft + _rowStep * (i + 0.5f), LEDGE + down, half, up, down, (i - (_number - 1) * 0.5f) * -0.08f, false);
                 }
             }
 
@@ -312,11 +314,14 @@ namespace OpenSekai.App.UI
                 Outline(path, Inset);
                 m.Stroke(path, true, compact ? 0.062f : 0.042f, new VectorMesh.Rise(_shade, _pale, -h, h));
 
-                // The uncut stones set along the top of the line as smooth domes, one per level.
+                // The rough crystals set upright along the top of the line, one per level, the outer ones leaning out a little.
                 float spacing = Math.Min(compact ? 0.36f : 0.27f, (w - Round - 0.12f) * 2f / _number);
-                float rx = Math.Min(compact ? 0.12f : 0.08f, spacing * 0.36f);
-                float up = compact ? 0.085f : 0.058f;
-                for (int i = 0; i < _number; i++) Stone(m, (i - (_number - 1) * 0.5f) * spacing, h + Inset, rx, up, up * 0.86f, true);
+                float half = Math.Min(compact ? 0.085f : 0.06f, spacing * 0.3f);
+                for (int i = 0; i < _number; i++)
+                {
+                    float offset = i - (_number - 1) * 0.5f;
+                    Stone(m, offset * spacing, h + Inset, half, half * 2f, half * 1.35f, offset * -0.07f, true);
+                }
 
                 if (_number < 2) return;
                 // A stone at each end from II, two at VI; a stone under the bottom edge from V.
@@ -330,53 +335,56 @@ namespace OpenSekai.App.UI
 
             internal override void Emblem(VectorMesh m)
             {
-                // A heap of uncut stones, one per level, on a flat ledge.
-                int[] rows = _number switch
+                // A cluster of crystals, one per level, standing on a flat ledge: the outer ones shorter and leaning out, as VII's.
+                float half = Math.Min(0.2f, 0.02f + 0.4f / _number);
+                float step = _number == 1 ? 0f : Math.Min(0.32f, (0.84f - 2f * half) / (_number - 1));
+                float down = half * 1.4f;
+                float up = half * 2.3f;
+                float floor = -0.5f * (0.03f + down + up);
+                m.Line(-0.44f, floor, 0.44f, floor, 0.045f, _shade, _pale);
+                float spread = Math.Max(1f, (_number - 1) * 0.5f);
+                for (int j = 0; j < _number; j++)
                 {
-                    1 => new[] { 1 },
-                    2 => new[] { 2 },
-                    3 => new[] { 2, 1 },
-                    4 => new[] { 3, 1 },
-                    5 => new[] { 3, 2 },
-                    _ => new[] { 3, 2, 1 }
-                };
-                float rx = rows[0] == 1 ? 0.32f : rows[0] == 2 ? 0.22f : 0.155f;
-                float up = rx * 0.78f;
-                float down = up * 0.74f;
-                float rise = (up + down) * 0.82f;
-                float floor = -0.5f * (up + down + rise * (rows.Length - 1)) + 0.02f;
-                m.Line(-0.44f, floor - 0.035f, 0.44f, floor - 0.035f, 0.045f, _shade, _pale);
-                float y = floor + down;
-                foreach (int count in rows)
-                {
-                    for (int i = 0; i < count; i++) Stone(m, (i - (count - 1) * 0.5f) * rx * 2.06f, y, rx, up, down, false);
-                    y += rise;
+                    // The outer crystals first, so the middle ones stand in front.
+                    int i = j % 2 == 0 ? j / 2 : _number - 1 - j / 2;
+                    float offset = i - (_number - 1) * 0.5f;
+                    Stone(m, offset * step, floor + 0.03f + down, half, up * (1f - 0.3f * Math.Abs(offset) / spread), down, -0.4f * offset / spread, false);
                 }
             }
 
             /// <summary>
-            /// One smooth uncut stone, rounder above than below: one flat violet at I, shaded from II, a pale
-            /// sheen from III and a white glint at VI. A set stone sits in a dark collar on the frame.
+            /// One crystal, VII's upright kite not yet polished: one flat violet at I, light against a shaded
+            /// right half from II, a pale facet upper left from III and a small white chip at the tip at VI.
+            /// It never has VII's white facet or white outline. A set stone sits in a dark collar on the frame.
             /// </summary>
-            private void Stone(VectorMesh m, float x, float y, float rx, float up, float down, bool set)
+            private void Stone(VectorMesh m, float x, float y, float half, float up, float down, float tilt, bool set)
             {
+                m.Place(x, y, tilt);
                 if (set)
                 {
+                    // The collar follows the kite's edges, a rim out all round.
                     float rim = Space.Compact ? 0.016f : 0.012f;
-                    Path collar = m.NewPath();
-                    collar.Arc(x, y, rx + rim, up + rim, 0f, PI, 10, false);
-                    collar.Arc(x, y, rx + rim, down + rim, PI, TAU, 10, false);
-                    m.Fill(collar, new Point(x, y), _groundBottom);
+                    m.Kite(0f, 0f, half + rim * Reach(half, up), up + rim * Reach(up, half), down + rim * Reach(down, half), _groundBottom);
                 }
 
-                Path path = m.NewPath();
-                path.Arc(x, y, rx, up, 0f, PI, 10, false);
-                path.Arc(x, y, rx, down, PI, TAU, 10, false);
-                m.Fill(path, new Point(x, y), new VectorMesh.Rise(_shade, _pale, y - down, y + up));
-                if (_number < 3) return;
-                m.Ellipse(x - rx * 0.3f, y + up * 0.4f, rx * 0.38f, up * 0.2f, 0.4f, _pale.With(0.8f));
-                if (_number >= 6) m.Dot(x - rx * 0.38f, y + up * 0.46f, rx * 0.16f, _light);
+                m.Kite(0f, 0f, half, up, down, _violet);
+                var top = new Point(0f, up);
+                if (_number >= 2) m.Triangle(top, new Point(half, 0f), new Point(0f, -down), _shade);
+                if (_number >= 3)
+                {
+                    var left = new Point(-half, 0f);
+                    var heart = new Point(-half * 0.16f, up * 0.04f);
+                    m.Triangle(top, heart, left, _pale);
+                    if (_number >= 6) m.Triangle(top, Mix(top, left, 0.45f), Mix(top, heart, 0.45f), _light);
+                }
+
+                m.Place(0f, 0f);
             }
+
+            /// <summary>How far a kite's point moves out when the edges beside it move out by one.</summary>
+            private static float Reach(float along, float across) => (float)Math.Sqrt(1f + along * along / (across * across));
+
+            private static Point Mix(Point a, Point b, float t) => new Point(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t);
         }
     }
 }

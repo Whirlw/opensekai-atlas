@@ -33,7 +33,7 @@ namespace OpenSekai.App.Library
 
         internal AchievementGoal(string id, AchievementMetric metric, int target, string title, string description, int coinReward,
             int minimumLevel = 0, int minimumKeys = 0, int threshold = 0, string medalName = null, int tier = 0,
-            string grade = null, string avatarId = null, string avatarName = null)
+            string grade = null, string avatarId = null, string avatarName = null, string gradeName = null)
             : this(id, metric, minimumLevel, target, id.Split('-')[0], avatarId, medalName != null)
         {
             Title = title;
@@ -44,6 +44,7 @@ namespace OpenSekai.App.Library
             MedalName = medalName;
             MedalTier = tier;
             MedalGrade = grade;
+            MedalGradeName = gradeName;
             AvatarName = avatarName;
         }
 
@@ -54,12 +55,18 @@ namespace OpenSekai.App.Library
         public string MedalName { get; }
         public int MedalTier { get; }
         public string MedalGrade { get; }
+
+        /// <summary>
+        /// The grade in plain text, where the plate shows something other than its letter (皆传's sun,
+        /// a garble); null when the letter is the name.
+        /// </summary>
+        public string MedalGradeName { get; }
         public int MedalFrameTier => Id == "CODA-01" ? MedalTiers.TOP : MedalTier;
 
         /// <summary>A medal rare enough to move: 虹阶 and 特殊 ones. Only these are drawn again every frame.</summary>
         public bool MedalRare => MedalName != null && MedalTier >= MedalTiers.TOP;
         public string MedalFaceId => MedalName == null ? null : Id;
-        public string MedalDisplayName => MedalGrade == null ? MedalName : MedalName + " " + MedalGrade;
+        public string MedalDisplayName => MedalGrade == null ? MedalName : MedalName + " " + (MedalGradeName ?? MedalGrade);
         public string AvatarName { get; }
         public AchievementCategoryGroup Category => Series switch
         {
@@ -190,9 +197,9 @@ namespace OpenSekai.App.Library
             new("FCLVL-09", AchievementMetric.FullComboLevel, 1, "皆传 · 9", "在 1 张至少 Lv.34 的 Ranked 谱面上取得全连。", 2100, minimumLevel: 34, medalName: "皆传", tier: 4, grade: "IX"),
             new("FCLVL-10", AchievementMetric.FullComboLevel, 1, "皆传 · 10", "在 1 张至少 Lv.35 的 Ranked 谱面上取得全连。", 3000, minimumLevel: 35, medalName: "皆传", tier: 4, grade: "X"),
             new("FCLVL-11", AchievementMetric.FullComboLevel, 1, "皆传 · 11", "在 1 张至少 Lv.36 的 Ranked 谱面上取得全连。", 4500, minimumLevel: 36, medalName: "皆传", tier: 5, grade: "α"),
-            new("FCLVL-12", AchievementMetric.FullComboLevel, 1, "皆传 · 12", "在 1 张至少 Lv.37 的 Ranked 谱面上取得全连。", 6500, minimumLevel: 37, medalName: "皆传", tier: 5, grade: "β"),
-            new("FCLVL-13", AchievementMetric.FullComboLevel, 1, "皆传 · 13", "在 1 张至少 Lv.38 的 Ranked 谱面上取得全连。", 9000, minimumLevel: 38, medalName: "皆传", tier: 5, grade: "γ"),
-            new("FCLVL-14", AchievementMetric.FullComboLevel, 1, "皆传 · 14", "在 1 张至少 Lv.39 的 Ranked 谱面上取得全连。", 12000, minimumLevel: 39, medalName: "皆传", tier: 5, grade: "δ"),
+            new("FCLVL-12", AchievementMetric.FullComboLevel, 1, "皆传 · 12", "在 1 张至少 Lv.37 的 Ranked 谱面上取得全连。", 6500, minimumLevel: 37, medalName: "皆传", tier: 5, grade: "ω"),
+            new("FCLVL-13", AchievementMetric.FullComboLevel, 1, "皆传 · 13", "在 1 张至少 Lv.38 的 Ranked 谱面上取得全连。", 9000, minimumLevel: 38, medalName: "皆传", tier: 5, grade: "γ", gradeName: "☼"),
+            new("FCLVL-14", AchievementMetric.FullComboLevel, 1, "皆传 · 14", "在 1 张至少 Lv.39 的 Ranked 谱面上取得全连。", 12000, minimumLevel: 39, medalName: "皆传", tier: 5, grade: "δ", gradeName: "▓▒"),
             new("APLVL-01", AchievementMetric.AllPerfectLevel, 1, "真·皆传 · 1", "在 1 张至少 Lv.26 的 Ranked 谱面上取得全 Perfect。", 450, minimumLevel: 26, medalName: "真·皆传", tier: 0, grade: "I"),
             new("APLVL-02", AchievementMetric.AllPerfectLevel, 1, "真·皆传 · 2", "在 1 张至少 Lv.27 的 Ranked 谱面上取得全 Perfect。", 600, minimumLevel: 27, medalName: "真·皆传", tier: 0, grade: "II"),
             new("APLVL-03", AchievementMetric.AllPerfectLevel, 1, "真·皆传 · 3", "在 1 张至少 Lv.28 的 Ranked 谱面上取得全 Perfect。", 800, minimumLevel: 28, medalName: "真·皆传", tier: 1, grade: "III"),
@@ -204,9 +211,9 @@ namespace OpenSekai.App.Library
             new("APLVL-09", AchievementMetric.AllPerfectLevel, 1, "真·皆传 · 9", "在 1 张至少 Lv.34 的 Ranked 谱面上取得全 Perfect。", 5000, minimumLevel: 34, medalName: "真·皆传", tier: 4, grade: "IX"),
             new("APLVL-10", AchievementMetric.AllPerfectLevel, 1, "真·皆传 · 10", "在 1 张至少 Lv.35 的 Ranked 谱面上取得全 Perfect。", 6500, minimumLevel: 35, medalName: "真·皆传", tier: 4, grade: "X"),
             new("APLVL-11", AchievementMetric.AllPerfectLevel, 1, "真·皆传 · 11", "在 1 张至少 Lv.36 的 Ranked 谱面上取得全 Perfect。", 8500, minimumLevel: 36, medalName: "真·皆传", tier: 5, grade: "α"),
-            new("APLVL-12", AchievementMetric.AllPerfectLevel, 1, "真·皆传 · 12", "在 1 张至少 Lv.37 的 Ranked 谱面上取得全 Perfect。", 11000, minimumLevel: 37, medalName: "真·皆传", tier: 5, grade: "β"),
-            new("APLVL-13", AchievementMetric.AllPerfectLevel, 1, "真·皆传 · 13", "在 1 张至少 Lv.38 的 Ranked 谱面上取得全 Perfect。", 14000, minimumLevel: 38, medalName: "真·皆传", tier: 5, grade: "γ"),
-            new("APLVL-14", AchievementMetric.AllPerfectLevel, 1, "真·皆传 · 14", "在 1 张至少 Lv.39 的 Ranked 谱面上取得全 Perfect。", 18000, minimumLevel: 39, medalName: "真·皆传", tier: 5, grade: "δ"),
+            new("APLVL-12", AchievementMetric.AllPerfectLevel, 1, "真·皆传 · 12", "在 1 张至少 Lv.37 的 Ranked 谱面上取得全 Perfect。", 11000, minimumLevel: 37, medalName: "真·皆传", tier: 5, grade: "ω"),
+            new("APLVL-13", AchievementMetric.AllPerfectLevel, 1, "真·皆传 · 13", "在 1 张至少 Lv.38 的 Ranked 谱面上取得全 Perfect。", 14000, minimumLevel: 38, medalName: "真·皆传", tier: 5, grade: "γ", gradeName: "֎"),
+            new("APLVL-14", AchievementMetric.AllPerfectLevel, 1, "真·皆传 · 14", "在 1 张至少 Lv.39 的 Ranked 谱面上取得全 Perfect。", 18000, minimumLevel: 39, medalName: "真·皆传", tier: 5, grade: "δ", gradeName: "▓▒"),
             new("SETLIST-01", AchievementMetric.DailySetlist, 5, "今日歌单 · 1", "在同一个游戏日通关 5 张不同的 Ranked 谱面，每张达到 A 级或以上。", 80),
             new("SETLIST-02", AchievementMetric.DailySetlist, 10, "今日歌单 · 2", "在同一个游戏日通关 10 张不同的 Ranked 谱面，每张达到 A 级或以上。", 180),
             new("SETLIST-03", AchievementMetric.DailySetlist, 20, "今日歌单 · 3", "在同一个游戏日通关 20 张不同的 Ranked 谱面，每张达到 A 级或以上。", 400, medalName: "今日歌单", tier: 1, grade: "I"),
