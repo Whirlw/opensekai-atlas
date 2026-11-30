@@ -1226,6 +1226,8 @@ namespace OpenSekai.App.UI
             _camera.enabled = false;
         }
 
+        private bool _libraryGlyphsWarmed;
+
         private void Update()
         {
             if (_showHomeWhenReady)
@@ -1427,6 +1429,21 @@ namespace OpenSekai.App.UI
         /// Counts packages and plays, finds the last song played, and loads the jackets for the
         /// library card independently of the library page.
         /// </summary>
+        /// <summary>Every word the library shows about its songs, for warming the fonts in one go.</summary>
+        private static string LibraryText(IReadOnlyList<SongPackageItem> items)
+        {
+            var text = new System.Text.StringBuilder();
+            for (int i = 0; i < items.Count; i++)
+            {
+                var manifest = items[i]?.Entry?.Manifest;
+                if (manifest == null) continue;
+                text.Append(manifest.title).Append(manifest.scoreTitle).Append(manifest.composer).Append(manifest.lyricist)
+                    .Append(manifest.arranger).Append(manifest.singer).Append(manifest.description).Append(manifest.userName);
+            }
+
+            return text.ToString();
+        }
+
         private void RefreshLibrarySummary()
         {
             RefreshProfileSummary();
@@ -1445,6 +1462,13 @@ namespace OpenSekai.App.UI
                 _view.SetSummary(HomeLibrarySummary.Empty);
                 _homeJacketsReady = true;
                 return;
+            }
+
+            if (!_libraryGlyphsWarmed)
+            {
+                // First called before the home is drawn, where one long frame goes unseen.
+                _libraryGlyphsWarmed = true;
+                LibraryUi.WarmGlyphs(LibraryText(items));
             }
 
             var played = new List<(SongPackageItem Item, DateTimeOffset When)>();

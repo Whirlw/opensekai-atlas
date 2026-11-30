@@ -23,7 +23,26 @@ namespace OpenSekai.App.UI
         private static TMP_FontAsset _bakedCondensed;
         private static bool _cjkFontResolved;
 
+        private const string CONDENSED_WARM_CHARACTERS =
+            " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
+
+        /// <summary>
+        /// Signs the pages build into their numbers and captions (4 × 2, −12 ms, 1–3, A → B). None
+        /// is in the baked atlases, and a glyph added after start-up costs a long frame each time.
+        /// </summary>
+        private const string SYMBOL_WARM_CHARACTERS = "×−–—→←↑↓·…•±°";
+
         internal static void UseCondensedFont(TextMeshProUGUI label)
+        {
+            TMP_FontAsset condensed = ResolveCondensedFont();
+            if (condensed != null)
+            {
+                label.font = condensed;
+                label.fontStyle &= ~FontStyles.Bold;
+            }
+        }
+
+        private static TMP_FontAsset ResolveCondensedFont()
         {
             if (_condensedFontAsset == null)
             {
@@ -39,11 +58,7 @@ namespace OpenSekai.App.UI
                 }
             }
 
-            if (_condensedFontAsset != null)
-            {
-                label.font = _condensedFontAsset;
-                label.fontStyle &= ~FontStyles.Bold;
-            }
+            return _condensedFontAsset;
         }
 
         internal static void UseSpacedCondensedFont(TextMeshProUGUI label, float spacing, bool bakedLetters = false)
@@ -215,6 +230,27 @@ namespace OpenSekai.App.UI
         /// normal path; it still covers the bundled-TTF and OS-font fallbacks, whose assets start with an
         /// empty character table.
         /// </summary>
+        /// <summary>
+        /// Adds the glyphs of <paramref name="text"/> to the page fonts ahead of the labels that
+        /// will show it. Added in one batch they cost a fraction of what the same glyphs cost when
+        /// each label adds its own in the frame it first draws.
+        /// </summary>
+        internal static void WarmGlyphs(string text)
+        {
+            TMP_FontAsset medium = ResolveCjkFont();
+            if (_boldCjkFontAsset == null)
+            {
+                _boldCjkFontAsset = EnsureRequiredGlyphs(ResourceCatalog.BoldDynamicFont.Load());
+            }
+
+            string cjk = SYMBOL_WARM_CHARACTERS + text;
+            medium?.TryAddCharacters(cjk);
+            _boldCjkFontAsset?.TryAddCharacters(cjk);
+
+            // Numbers and Latin captions use the condensed face, built at run time with an empty atlas.
+            ResolveCondensedFont()?.TryAddCharacters(CONDENSED_WARM_CHARACTERS + SYMBOL_WARM_CHARACTERS);
+        }
+
         internal static TMP_FontAsset EnsureRequiredGlyphs(TMP_FontAsset asset)
         {
             if (asset == null)
