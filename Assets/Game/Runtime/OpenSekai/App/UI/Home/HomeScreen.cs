@@ -1650,8 +1650,15 @@ namespace OpenSekai.App.UI
             return camera;
         }
 
+        private void OnApplicationPause(bool paused)
+        {
+            // Android may never run OnDestroy, so the pause is where a session's glyphs are kept.
+            if (paused) LibraryUi.SaveGlyphCache();
+        }
+
         private void OnDestroy()
         {
+            LibraryUi.SaveGlyphCache();
             if (ServerChartDownloads.Current != null)
             {
                 ServerChartDownloads.Current.StatusChanged -= ShowServerStatus;

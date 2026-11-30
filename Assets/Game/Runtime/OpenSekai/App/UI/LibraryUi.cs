@@ -220,6 +220,93 @@ namespace OpenSekai.App.UI
             return EnsureRequiredGlyphs(_cjkFontAsset);
         }
 
+        private static readonly HashSet<uint>[] _bakedGlyphs = new HashSet<uint>[GlyphWarmCache.FONT_COUNT];
+        private static string[] _keptGlyphs;
+
+        /// <summary>
+        /// Where the glyph cache lives. Null leaves it to the player's data folder, and to nothing
+        /// in the editor, where the fonts already keep what they add and tests must not write there.
+        /// </summary>
+        internal static string GlyphCachePath { get; set; }
+
+        /// <summary>
+        /// Adds the glyphs of <paramref name="text"/>, and those earlier sessions had to add, to the
+        /// page fonts ahead of the labels that will show them. Added in one batch they cost a
+        /// fraction of what the same glyphs cost when each label adds its own in the frame it
+        /// first draws.
+        /// </summary>
+        internal static void WarmGlyphs(string text)
+        {
+            TMP_FontAsset[] fonts = PageFonts();
+            for (int i = 0; i < fonts.Length; i++)
+            {
+                if (_bakedGlyphs[i] != null || fonts[i] == null) continue;
+                // What the font holds before anything is warmed is not worth keeping in the cache.
+                _bakedGlyphs[i] = new HashSet<uint>();
+                foreach (TMP_Character character in fonts[i].characterTable) _bakedGlyphs[i].Add(character.unicode);
+            }
+
+            _keptGlyphs ??= GlyphWarmCache.Read(ResolveGlyphCachePath());
+            string cjk = SYMBOL_WARM_CHARACTERS + text;
+            fonts[0]?.TryAddCharacters(cjk + _keptGlyphs[0]);
+            fonts[1]?.TryAddCharacters(cjk + _keptGlyphs[1]);
+            // Numbers and Latin captions use the condensed face, built at run time with an empty atlas.
+            fonts[2]?.TryAddCharacters(CONDENSED_WARM_CHARACTERS + SYMBOL_WARM_CHARACTERS + _keptGlyphs[2]);
+        }
+
+        /// <summary>Writes down what the fonts added since <see cref="WarmGlyphs"/>, if anything is new.</summary>
+        internal static void SaveGlyphCache()
+        {
+            string path = ResolveGlyphCachePath();
+            if (_keptGlyphs == null || path == null) return;
+
+            TMP_FontAsset[] fonts = PageFonts();
+            var glyphs = new string[GlyphWarmCache.FONT_COUNT];
+            bool changed = false;
+            for (int i = 0; i < glyphs.Length; i++)
+            {
+                var added = new System.Text.StringBuilder();
+                if (fonts[i] != null && _bakedGlyphs[i] != null)
+                {
+                    foreach (TMP_Character character in fonts[i].characterTable)
+                    {
+                        if (!_bakedGlyphs[i].Contains(character.unicode)) added.Append(char.ConvertFromUtf32((int)character.unicode));
+                    }
+                }
+
+                glyphs[i] = GlyphWarmCache.Merge(_keptGlyphs[i], added.ToString(), GlyphWarmCache.MAX_GLYPHS);
+                changed |= glyphs[i] != _keptGlyphs[i];
+            }
+
+            if (!changed) return;
+            try
+            {
+                GlyphWarmCache.Write(path, glyphs);
+                _keptGlyphs = glyphs;
+            }
+            catch (Exception exception) when (exception is System.IO.IOException || exception is UnauthorizedAccessException)
+            {
+                Debug.LogWarning("[LibraryUi] Could not save the glyph cache: " + exception.Message);
+            }
+        }
+
+        private static TMP_FontAsset[] PageFonts()
+        {
+            TMP_FontAsset medium = ResolveCjkFont();
+            if (_boldCjkFontAsset == null)
+            {
+                _boldCjkFontAsset = EnsureRequiredGlyphs(ResourceCatalog.BoldDynamicFont.Load());
+            }
+
+            return new[] { medium, _boldCjkFontAsset, ResolveCondensedFont() };
+        }
+
+        private static string ResolveGlyphCachePath()
+        {
+            if (GlyphCachePath != null) return GlyphCachePath;
+            return Application.isEditor ? null : System.IO.Path.Combine(Application.persistentDataPath, "glyph-cache.txt");
+        }
+
         /// <summary>Horizontal ellipsis, the only character TMP asks for that no label spells out.</summary>
         private const char ELLIPSIS_CHARACTER = '\u2026';
 
@@ -230,27 +317,6 @@ namespace OpenSekai.App.UI
         /// normal path; it still covers the bundled-TTF and OS-font fallbacks, whose assets start with an
         /// empty character table.
         /// </summary>
-        /// <summary>
-        /// Adds the glyphs of <paramref name="text"/> to the page fonts ahead of the labels that
-        /// will show it. Added in one batch they cost a fraction of what the same glyphs cost when
-        /// each label adds its own in the frame it first draws.
-        /// </summary>
-        internal static void WarmGlyphs(string text)
-        {
-            TMP_FontAsset medium = ResolveCjkFont();
-            if (_boldCjkFontAsset == null)
-            {
-                _boldCjkFontAsset = EnsureRequiredGlyphs(ResourceCatalog.BoldDynamicFont.Load());
-            }
-
-            string cjk = SYMBOL_WARM_CHARACTERS + text;
-            medium?.TryAddCharacters(cjk);
-            _boldCjkFontAsset?.TryAddCharacters(cjk);
-
-            // Numbers and Latin captions use the condensed face, built at run time with an empty atlas.
-            ResolveCondensedFont()?.TryAddCharacters(CONDENSED_WARM_CHARACTERS + SYMBOL_WARM_CHARACTERS);
-        }
-
         internal static TMP_FontAsset EnsureRequiredGlyphs(TMP_FontAsset asset)
         {
             if (asset == null)
