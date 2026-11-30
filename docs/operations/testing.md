@@ -17,6 +17,13 @@
 pwsh -NoProfile -File Tools/verify-editor-scripts.ps1 -Repair && unity command test run --mode editor --timeout 560 --project-path .
 ```
 
+只想看简短报告时用 `Tools/run-tests-in-editor.ps1`。它先编译，编译失败就只列出错误，不跑测试。测试跑完只输出总数和失败用例，完整 JSON 写到 `TestResults/editor-<mode>.json`。两种模式都走异步运行，脚本只读这一轮写入的状态文件（`Temp/pipeline_test_status.json`），所以不会把上一轮的结果当成这一轮的，长时间的运行也不会撞上 CLI 自身的请求超时。
+
+```powershell
+pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Filter PressOwnershipTests
+pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Mode all
+```
+
 Unity 命令行（`unity test`）会另起一个编辑器实例，**与本机已打开的编辑器互斥**，所以日常用工程内的桥接菜单：
 
 1. 编辑器里 `OpenSekai/Dev/Run EditMode Tests`（或 `Run PlayMode Tests`）。
