@@ -54,6 +54,18 @@ namespace OpenSekai.Tests.EditMode.Live
 		}
 
 		[Test]
+		public void BaselineTapHas209JudgedNotes()
+		{
+			// The device gate quotes this as the result page's 总键数: 173 chart notes plus 65 automatic
+			// hold points, less the 29 that are never judged (hidden points, guide bars, FrictionHide
+			// heads and ends). It was 221 until automatic points stopped landing on positions the bar's
+			// own notes hold (2026-11-13).
+			MusicScore score = LoadFixture("baseline_tap");
+			Assert.That(Sekai.LiveUtility.CalculateTotalComboCount(score), Is.EqualTo(209),
+				"update CLAUDE.md, docs/operations/android-build.md and Tools/push-device-test-chart.ps1 with it");
+		}
+
+		[Test]
 		public void AnAutoPlayedBarStaysLitAfterItCrossesTheLine()
 		{
 			// Autoplay has no finger, so the bar used to grey out the moment it crossed the line and stay

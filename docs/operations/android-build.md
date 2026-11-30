@@ -55,7 +55,12 @@
 ### 真机门禁（约 1 分半）
 
 用仓库里固定的测试曲包代替动辄两分半的正式曲：`Tools/fixtures/baseline_tap`（manifest 标题 `Test`，
-221 个音符，9 秒前奏 + 约 40 秒谱面，一局约 55 秒）。
+总键数 209，9 秒前奏 + 约 40 秒谱面，一局约 55 秒）。
+
+总键数是计分判定点的个数：谱面 173 个音符，加上转换器生成的 65 个长条自动中间点，减去 29 个不判定的音符
+（隐藏中间点、Guide 条、FrictionHide 头和尾）。2026-11-13 起自动中间点不再落在本条自己音符的位置上
+（见[中间点的四种形态](../architecture/interior-point-kinds.md)），这个数从 221 变成 209。旧记录里的 221 指的是改动前。
+`AutoplayCompletionTests.BaselineTapHas209JudgedNotes` 固定这个数，它变了要同时改这里、`CLAUDE.md` 和推包脚本的提示。
 
 这份谱面是按类别手写的，覆盖运行时全部音符类别（Normal / Long / Connection / Flick / Friction /
 FrictionHide / FrictionLong / FrictionHideLong / FrictionFlick / Hidden / Guide 等），所以一局就能看出
@@ -75,7 +80,7 @@ adb shell screencap -p /sdcard/gate.png
 adb pull /sdcard/gate.png gate.png
 ```
 
-判定：结算面板出现 `Baseline Tap 64 Notes · 自动 · Lv.1 · 完成`、`1,000,000`、`S`、`总音符 221`，
+判定：结算面板出现 `Baseline Tap 64 Notes · 自动 · Lv.1 · 完成`、`1,000,000`、`S`、`总键数 209`、`自动判定 209`，
 并且 `adb logcat -d -s Unity:E` 里没有本次运行的新错误。
 
 已知良性 E 级日志：每次冷启动会有一条 `java.lang.ClassNotFoundException: Didn't find class "com.google.android.play.core.assetpacks.AssetPackManager"`。
