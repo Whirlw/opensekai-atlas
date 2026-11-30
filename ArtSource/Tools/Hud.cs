@@ -193,6 +193,10 @@ namespace ArtV2
 
         private const float ComboCap = 126f, ComboWide = 1.15f, ComboThin = 1.1f, ComboY = 1f;
 
+        // How much violet the normal COMBO word and its digits both wear, so the two read as one colour. The digits
+        // run ComboShade lighter to darker around it to keep their shape.
+        private const float ComboViolet = 0.2f, ComboShade = 0.1f;
+
         private static void ComboDigit(Canvas c, Slot s, string digit, bool prism)
         {
             Lettering text = Digit(s, digit, ComboCap, ComboWide, ComboThin, ComboY);
@@ -200,7 +204,9 @@ namespace ArtV2
             Seat(c, text.Field, 3.6f, 0.55f, 1.5f);
             c.Glow(text.Field, 4.5f, prism ? 0.22f : 0.14f, 1f, prism ? Theme.PrismGlow : Theme.Violet);
             if (prism) text.Fill(c, PrismRun(top, ComboCap));
-            else text.Fill(c, Theme.Vertical(top, Theme.White, bottom, Ink.Mix(Theme.TextPrimary, Theme.Violet, 0.16f)));
+            else
+                text.Fill(c, Theme.Vertical(top, Ink.Mix(Theme.TextPrimary, Theme.Violet, ComboViolet - ComboShade),
+                    bottom, Ink.Mix(Theme.TextPrimary, Theme.Violet, ComboViolet + ComboShade)));
         }
 
         // Light behind a digit or the word, flashed over it on ALL PERFECT. It is nearly white with the prism's violet in
@@ -227,7 +233,7 @@ namespace ArtV2
                 Seat(c, text.Field, 2.8f, 0.5f, 1f);
                 c.Glow(text.Field, 3.2f, prism ? 0.3f : 0.12f, 1f, prism ? Theme.PrismGlow : Theme.Violet);
                 if (prism) text.Fill(c, Theme.Horizontal(s.PivotX - 62f, s.PivotX + 62f, Theme.Prism));
-                else text.Fill(c, Ink.Mix(Theme.TextPrimary, Theme.Violet, 0.4f));
+                else text.Fill(c, Ink.Mix(Theme.TextPrimary, Theme.Violet, ComboViolet));
             }
         }
 
