@@ -6,6 +6,7 @@ using Cysharp.Threading.Tasks;
 using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
+using OpenSekai.Shared.Diagnostics;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Infrastructure.Packages;
 using Sekai;
@@ -688,12 +689,18 @@ namespace OpenSekai.App.UI
             if (_openingDestination is HomeDestination selected)
             {
                 if (Time.frameCount == _openingFrame) return;
-                HomePageScreen screen = EnsureDestination(selected);
-                bool ready = screen.PrepareSelectedEntry(size, Time.realtimeSinceStartupAsDouble + SELECTED_PAGE_BUILD_SECONDS);
+                HomePageScreen screen;
+                using (FrameSpans.Measure("createPage")) screen = EnsureDestination(selected);
+                bool ready;
+                using (FrameSpans.Measure("prepare", screen.GetType().Name))
+                {
+                    ready = screen.PrepareSelectedEntry(size, Time.realtimeSinceStartupAsDouble + SELECTED_PAGE_BUILD_SECONDS);
+                }
+
                 if (_cardCovered && ready)
                 {
                     HideHome();
-                    screen.SetPresented(true, true);
+                    using (FrameSpans.Measure("present", screen.GetType().Name)) screen.SetPresented(true, true);
                     _navigating = false;
                 }
                 return;
@@ -710,7 +717,8 @@ namespace OpenSekai.App.UI
             {
                 int index = _nextPrepareSlot;
                 _nextPrepareSlot = (index + 1) % HomeView.CARDS_PER_PAGE;
-                HomePageScreen screen = EnsureDestination((HomeDestination)(first + index));
+                HomePageScreen screen;
+                using (FrameSpans.Measure("createPage")) screen = EnsureDestination((HomeDestination)(first + index));
                 if (screen != null && !screen.PrepareEntry(size, 0d)) break;
             }
         }
@@ -1207,7 +1215,11 @@ namespace OpenSekai.App.UI
             _canvasRoot.SetActive(true);
             _camera.enabled = true;
             _quitArmedUntil = -1f;
-            if (refreshSummary) RefreshLibrarySummary();
+            if (refreshSummary)
+            {
+                using (FrameSpans.Measure("home.summary")) RefreshLibrarySummary();
+            }
+
             StartIdle();
         }
 
@@ -1446,15 +1458,15 @@ namespace OpenSekai.App.UI
 
         private void RefreshLibrarySummary()
         {
-            RefreshProfileSummary();
+            using (FrameSpans.Measure("home.profile")) RefreshProfileSummary();
             _homeJacketsReady = false;
             CancelJacketLoad();
             IReadOnlyList<SongPackageItem> items;
             IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history;
             try
             {
-                items = _context.Packages.LoadItems();
-                history = CustomMusicScorePlayHistoryStorage.LoadSummaries();
+                using (FrameSpans.Measure("home.readPackages")) items = _context.Packages.LoadItems();
+                using (FrameSpans.Measure("home.readHistory")) history = CustomMusicScorePlayHistoryStorage.LoadSummaries();
             }
             catch (Exception exception)
             {

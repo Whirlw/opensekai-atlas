@@ -148,6 +148,32 @@ namespace OpenSekai.Tests.EditMode.Packages
             finally { Directory.Delete(root, true); }
         }
 
+        [Test]
+        public void ARememberedAudioHashFollowsTheFileAndCanBeWarmedOffThread()
+        {
+            string root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Dan-" + Guid.NewGuid().ToString("N"))).FullName;
+            try
+            {
+                var manager = new SongPackageManager(Path.Combine(root, "library"));
+                var entry = manager.CreateNewEntry();
+                File.WriteAllText(entry.AudioPath, "first audio");
+                string reference = DanLibrarySong.ReferenceFor(manager.RescanItems().Single());
+
+                Assert.That(DanLibrarySong.WarmAudioHashes(new[] { reference, _songs[1], null }, manager).Wait(5000), Is.True);
+                Assert.That(DanLibrarySong.AudioHashOf(entry.AudioPath), Is.EqualTo(SongPackageHash.Compute(entry.AudioPath)));
+
+                // The same size, so only the write time says the file is another one.
+                File.WriteAllText(entry.AudioPath, "other audio");
+                File.SetLastWriteTimeUtc(entry.AudioPath, DateTime.UtcNow.AddSeconds(5));
+                Assert.That(DanLibrarySong.AudioHashOf(entry.AudioPath), Is.EqualTo(SongPackageHash.Compute(entry.AudioPath)));
+                Assert.That(DanLibrarySong.TryParse(reference, out var song) && song.MatchesAudio(entry.AudioPath), Is.False);
+
+                File.Delete(entry.AudioPath);
+                Assert.That(DanLibrarySong.AudioHashOf(entry.AudioPath), Is.Empty);
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
         [TestCase("initialLife", "0")]
         [TestCase("damage.great", "-1")]
         [TestCase("damage.miss", "null")]

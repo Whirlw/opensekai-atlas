@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using LitMotion;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Diagnostics;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -177,6 +178,7 @@ namespace OpenSekai.App.UI
 
         private void Reload(bool recalculate)
         {
+            FrameSpans.Scope reading = FrameSpans.Measure("shop.read");
             try
             {
                 ReadWallet(recalculate);
@@ -198,7 +200,8 @@ namespace OpenSekai.App.UI
                 LoadError = ShopCopy.LoadError(exception);
             }
 
-            View.Bind();
+            reading.Dispose();
+            using (FrameSpans.Measure("shop.bind")) View.Bind();
         }
 
         /// <summary>Shows only the goods of <paramref name="category"/>; <see cref="ShopCategory.All"/> shows every one.</summary>

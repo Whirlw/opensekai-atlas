@@ -88,7 +88,27 @@
 
 不在曲包清单里的文字（资源包名、剪辑名、服务器条目、玩家名）由字形缓存接住：`LibraryUi.SaveGlyphCache` 在应用切到后台和首页销毁时，把三套字库在运行中补进来的字符写到存档目录的 `glyph-cache.txt`，`WarmGlyphs` 下次启动时一起加回去。文件格式和裁剪规则在 `GlyphWarmCache`，每套字库最多留最新的 512 个字符，`GlyphWarmCacheTests` 覆盖。缓存在编辑器里默认关闭，测试可以用 `LibraryUi.GlyphCachePath` 指到临时目录。出 `Builds/ui-glyph-cache/OpenSekai.apk`（SHA-256 `91BBE074…131CEA09`），天玑手机上第二次会话起资源包界面出现不再有超过 25 ms 的帧。
 
-缓存只对见过的字有效：新装、清数据后的第一次会话，以及第一次见到的文字，仍然会当场补字。新增固定符号时加进 `LibraryUi` 的预热常量，或者直接烘进图集。段位首次（91–99 ms）和商店首次（50–58 ms）的长帧期间字库没有变化，是下一步要拆的。
+缓存只对见过的字有效：新装、清数据后的第一次会话，以及第一次见到的文字，仍然会当场补字。新增固定符号时加进 `LibraryUi` 的预热常量，或者直接烘进图集。段位首次（91–99 ms）和商店首次（50–58 ms）的长帧期间字库没有变化，下一节用长帧日志拆开。
+
+### 长帧归因日志
+
+以前每次查长帧都要加临时日志、出包、再删掉。现在测试模式加「性能 HUD」打开后，`LongFrameLog` 给每个不短于 25 ms 的帧写一行，菜单里和局内都写，正式包也能用，格式见 [Android 日志采集](android-logs.md#长帧日志)。引擎各阶段的耗时来自插在主循环里的时间戳，页面步骤来自 `FrameSpans.Measure`。`HomePageScreen.AdvanceBuild` 已经给每个分步构建报「页面:stepN」，`HomeScreen.PrepareHomePage` 报创建、准备和呈现；怀疑哪段代码时再包一层 `using (FrameSpans.Measure("名字"))`，开关关着时不计时也不分配。`LongFrameLogTests` 覆盖。
+
+`TestResults/ui-long-frame-tour.ps1` 冷启动后把六个入口各进出两次并列出日志，`TestResults/enable-long-frame-log.sh` 用 root 打开两个开关。天玑 8100、同一份存档、`Builds/ui-long-frame-log/OpenSekai.apk`（SHA-256 `16A97A6C…0D4A9F27`，比提交的代码多三个段位细分计时）跑出来的结论：
+
+| 现象 | 那一帧（ms） | 日志指到哪里 |
+| --- | ---: | --- |
+| 段位首次 | 102–112 | `dan.songs` 51–53：每首曲库曲目都对音频文件算一次 SHA-256 |
+| 段位再次 | 73–80 | 同上，每次进入都重算 |
+| 商店首次 / 再次 | 66–70 / 49–57 | `present:ShopScreen` 30–34 / 17–23，另有 `preLate` 12–16，还没拆 |
+| 任何页面返回首页 | 41–74 | `update` 21–31 加 `canvases` 16–39；读曲库和档案只占 2–3，其余是整棵首页界面重新激活和重建 |
+| 翻到练习页后 | 26–56 三帧 | `DanScreen:step2`–`step4` 各 20–50：后台分步构建单步过大 |
+| 进首页后约 5 秒 | 83 | `render` 74，脚本和界面重建都不在里面，原因未查 |
+| 启动第二帧 | 320–345 | `home.profile` 127–152，其余是字形预热；这一帧在启动画面后面 |
+
+段位已修：`DanLibrarySong.AudioHashOf` 按文件大小和修改时间记住音频哈希，首页预建段位页时 `DanScreen.WarmSongLookups` 在后台线程先算好。同一台手机上段位首次降到 69 ms，再次进入降到 31 ms，`dan.songs` 首次还剩 10 ms。`DanChallengeTests` 覆盖哈希跟随文件变化。
+
+返回首页和商店是下一步。两处的共同部分是页面用 `SetActive` 整棵隐藏和显示，每次都要重新启用全部组件并重建画布。单步过大的分步构建目前没有统一约束，日志里出现「页面:stepN」超过十几毫秒时把那一步再切开。
 
 同一轮修了设置标签首次进入时整行闪白：开关行和链接行的按钮在弹窗已显示时创建，颜色过渡会从不透明白色渐隐 0.15 秒。`LibrarySettingRows.MakeRowButton` 和 `PackWidgets.RowButton` 现在创建后立即落到常态颜色，`SettingsPanelTests` 覆盖。真机上还没有肉眼确认。
 

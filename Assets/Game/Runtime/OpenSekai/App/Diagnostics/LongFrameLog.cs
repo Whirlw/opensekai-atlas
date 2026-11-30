@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+using OpenSekai.App.UI;
+using OpenSekai.Shared.Diagnostics;
+using UnityEngine.LowLevel;
+using UnityEngine.PlayerLoop;
+
+namespace OpenSekai.Diagnostics
+{
+    /// <summary>
+    /// Says where each long frame went, one line per frame, while the performance HUD is on. A
+    /// release player has no profiler, so the engine's share comes from time stamps planted in
+    /// the player loop, the game's own share from <see cref="FrameSpans"/>, and glyph additions
+    /// from the growth of the page fonts.
+    /// </summary>
+    internal static class LongFrameLog
+    {
+        /// <summary>Three frames at 120 Hz; the figure the device measurements count from.</summary>
+        internal const double THRESHOLD_MS = 25d;
+
+        private const double MINIMUM_PART_MS = 1d;
+
+        // Each stamp opens the stretch named here; the next stamp, or the next frame, closes it.
+        private static readonly string[] _phases =
+        {
+            "init", "early", "fixed", "preUpdate", "update", "preLate", "postLate",
+            "canvases", "afterCanvases", "render", "afterRender",
+        };
+
+        private static readonly long[] _stamps = new long[_phases.Length];
+        private static readonly StringBuilder _text = new StringBuilder(256);
+        private static bool _installed;
+        private static bool _frameOpen;
+        private static int _glyphs;
+        private static int _collections;
+
+        internal static void Install()
+        {
+            if (_installed) return;
+            _installed = true;
+            _frameOpen = false;
+            _glyphs = LibraryUi.LoadedGlyphCount;
+            _collections = GC.CollectionCount(0);
+            FrameSpans.Drain(null, 0d);
+            FrameSpans.Active = true;
+
+            PlayerLoopSystem loop = PlayerLoop.GetCurrentPlayerLoop();
+            PlayerLoopSystem[] systems = loop.subSystemList;
+            for (int i = 0; i < systems.Length; i++)
+            {
+                Type type = systems[i].type;
+                if (type == typeof(Initialization)) systems[i] = WithStampAtStart(systems[i], 0);
+                else if (type == typeof(EarlyUpdate)) systems[i] = WithStampAtStart(systems[i], 1);
+                else if (type == typeof(FixedUpdate)) systems[i] = WithStampAtStart(systems[i], 2);
+                else if (type == typeof(PreUpdate)) systems[i] = WithStampAtStart(systems[i], 3);
+                else if (type == typeof(Update)) systems[i] = WithStampAtStart(systems[i], 4);
+                else if (type == typeof(PreLateUpdate)) systems[i] = WithStampAtStart(systems[i], 5);
+                else if (type == typeof(PostLateUpdate))
+                {
+                    PlayerLoopSystem late = WithStampAtStart(systems[i], 6);
+                    late = WithStampsAround(late, typeof(PostLateUpdate.PlayerUpdateCanvases), 7);
+                    systems[i] = WithStampsAround(late, typeof(PostLateUpdate.FinishFrameRendering), 9);
+                }
+            }
+
+            loop.subSystemList = systems;
+            PlayerLoop.SetPlayerLoop(loop);
+        }
+
+        internal static void Remove()
+        {
+            if (!_installed) return;
+            _installed = false;
+            FrameSpans.Active = false;
+            FrameSpans.Drain(null, 0d);
+
+            PlayerLoopSystem loop = PlayerLoop.GetCurrentPlayerLoop();
+            PlayerLoopSystem[] systems = loop.subSystemList;
+            for (int i = 0; i < systems.Length; i++)
+            {
+                if (systems[i].subSystemList == null) continue;
+                var kept = new List<PlayerLoopSystem>(systems[i].subSystemList);
+                kept.RemoveAll(system => system.type == typeof(LongFrameLog));
+                systems[i].subSystemList = kept.ToArray();
+            }
+
+            loop.subSystemList = systems;
+            PlayerLoop.SetPlayerLoop(loop);
+        }
+
+        /// <summary>
+        /// The line for one frame: its length, each stretch and span of a millisecond or more, how
+        /// many glyphs the fonts gained and how many collections ran. A stamp of zero is a stretch
+        /// the player loop did not have.
+        /// </summary>
+        internal static string Describe(long[] stamps, long end, int glyphsAdded, int collections, StringBuilder text)
+        {
+            double perTick = 1000d / Stopwatch.Frequency;
+            text.Clear();
+            text.Append("[LongFrame] ms=").Append(((end - stamps[0]) * perTick).ToString("F1", CultureInfo.InvariantCulture));
+            if (glyphsAdded > 0) text.Append(" glyphs=+").Append(glyphsAdded);
+            if (collections > 0) text.Append(" gc=").Append(collections);
+            text.Append(" |");
+            for (int i = 0; i < stamps.Length; i++)
+            {
+                if (stamps[i] == 0L) continue;
+                long next = end;
+                for (int n = i + 1; n < stamps.Length; n++)
+                {
+                    if (stamps[n] == 0L) continue;
+                    next = stamps[n];
+                    break;
+                }
+
+                double ms = (next - stamps[i]) * perTick;
+                if (ms >= MINIMUM_PART_MS) text.Append(' ').Append(_phases[i]).Append('=').Append(ms.ToString("F1", CultureInfo.InvariantCulture));
+            }
+
+            text.Append(" |");
+            FrameSpans.Drain(text, MINIMUM_PART_MS);
+            return text.ToString();
+        }
+
+        private static void Stamp(int index)
+        {
+            long now = Stopwatch.GetTimestamp();
+            if (index == 0)
+            {
+                CloseFrame(now);
+                Array.Clear(_stamps, 0, _stamps.Length);
+                _frameOpen = true;
+            }
+
+            _stamps[index] = now;
+        }
+
+        private static void CloseFrame(long now)
+        {
+            int glyphs = LibraryUi.LoadedGlyphCount;
+            int collections = GC.CollectionCount(0);
+            if (_frameOpen && (now - _stamps[0]) * 1000d / Stopwatch.Frequency >= THRESHOLD_MS)
+            {
+                LiveTrace.WritePerformance(Describe(_stamps, now, glyphs - _glyphs, collections - _collections, _text));
+            }
+            else
+            {
+                FrameSpans.Drain(null, 0d);
+            }
+
+            _glyphs = glyphs;
+            _collections = collections;
+        }
+
+        private static PlayerLoopSystem WithStampAtStart(PlayerLoopSystem parent, int index)
+        {
+            var children = new List<PlayerLoopSystem>(parent.subSystemList ?? Array.Empty<PlayerLoopSystem>());
+            children.Insert(0, StampSystem(index));
+            parent.subSystemList = children.ToArray();
+            return parent;
+        }
+
+        private static PlayerLoopSystem WithStampsAround(PlayerLoopSystem parent, Type target, int index)
+        {
+            var children = new List<PlayerLoopSystem>(parent.subSystemList);
+            int at = children.FindIndex(system => system.type == target);
+            if (at < 0) return parent;
+            children.Insert(at + 1, StampSystem(index + 1));
+            children.Insert(at, StampSystem(index));
+            parent.subSystemList = children.ToArray();
+            return parent;
+        }
+
+        private static PlayerLoopSystem StampSystem(int index) => new PlayerLoopSystem
+        {
+            type = typeof(LongFrameLog),
+            updateDelegate = () => Stamp(index),
+        };
+    }
+}

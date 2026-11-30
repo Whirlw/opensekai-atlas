@@ -290,6 +290,14 @@ namespace OpenSekai.App.UI
             }
         }
 
+        /// <summary>
+        /// How many characters the page fonts hold now. It only grows, and a frame in which it
+        /// grew spent time adding glyphs. Loads nothing, so it is cheap enough to ask every frame.
+        /// </summary>
+        internal static int LoadedGlyphCount => CountOf(_cjkFontAsset) + CountOf(_boldCjkFontAsset) + CountOf(_condensedFontAsset);
+
+        private static int CountOf(TMP_FontAsset font) => font != null ? font.characterTable.Count : 0;
+
         private static TMP_FontAsset[] PageFonts()
         {
             TMP_FontAsset medium = ResolveCjkFont();

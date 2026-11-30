@@ -7,6 +7,8 @@ using Cysharp.Threading.Tasks;
 using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
+using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Diagnostics;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -68,6 +70,7 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _starting;
         private DanDefinition _startingDefinition;
         private bool _presented;
+        private bool _songsWarmed;
 
         /// <summary>The back button (and back with nothing open): leave the part.</summary>
         internal event Action BackRequested;
@@ -112,6 +115,38 @@ namespace OpenSekai.App.UI
             screen.BeginLayout(screen.Build(), deferBuild);
             if (ServerChartDownloads.Current != null) ServerChartDownloads.Current.Imported += screen.OnWebChartImported;
             return screen;
+        }
+
+        internal override bool PrepareContent(Vector2 canvasSize, double deadline)
+        {
+            bool built = base.PrepareContent(canvasSize, deadline);
+            if (built && !_songsWarmed)
+            {
+                _songsWarmed = true;
+                WarmSongLookups();
+            }
+
+            return built;
+        }
+
+        /// <summary>
+        /// Telling whether a course's library songs are installed means hashing their audio. The
+        /// home prepares this page before it is opened, which is when that is done, in the
+        /// background, so that opening it does not wait for the files.
+        /// </summary>
+        private void WarmSongLookups()
+        {
+            try
+            {
+                var links = new List<string>();
+                foreach (DanDefinition definition in Store.ReadDanDefinitions()) links.AddRange(definition.Songs);
+                DanLibrarySong.WarmAudioHashes(links, SongPackageManager.Shared);
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException
+                || exception is InvalidDataException || exception is FormatException)
+            {
+                // Opening the page reads the same files and is where a failure is reported.
+            }
         }
 
         // ---------------------------------------------------------------- presentation
@@ -263,6 +298,7 @@ namespace OpenSekai.App.UI
             string selected = Selected?.Definition.Id;
             _records.Clear();
             _songs.Clear();
+            FrameSpans.Scope reading = FrameSpans.Measure("dan.read");
             try
             {
                 IReadOnlyList<DanDefinition> definitions = Store.ReadDanDefinitions();
@@ -298,6 +334,7 @@ namespace OpenSekai.App.UI
                 LoadError = exception is InvalidDataException ? "段位数据无法识别，请检查运行日志" : "段位读取失败，请稍后重试";
             }
 
+            reading.Dispose();
             Selected = Find(selected) ?? (_records.Count > 0 ? _records[0] : null);
             UpdateGlow();
             View.Bind();

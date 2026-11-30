@@ -4,6 +4,7 @@ using System.Globalization;
 using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
+using OpenSekai.Shared.Diagnostics;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -244,7 +245,7 @@ namespace OpenSekai.App.UI
             _detail.gameObject.SetActive(selected != null);
             _welcome.gameObject.SetActive(selected == null);
             if (selected == null) return;
-            BindDetail(selected);
+            using (FrameSpans.Measure("dan.detail")) BindDetail(selected);
         }
 
         internal void PlayEnter()
@@ -300,7 +301,8 @@ namespace OpenSekai.App.UI
             _songsCaption.text = "曲目顺序  ·  " + DanCopy.Rules(definition);
             _songsCaption.rectTransform.anchoredPosition = new Vector2(_songsCaption.rectTransform.anchoredPosition.x, -top);
             top += 34f;
-            IReadOnlyList<DanSongInfo> songs = _screen.SongsOf(record);
+            IReadOnlyList<DanSongInfo> songs;
+            using (FrameSpans.Measure("dan.songs")) songs = _screen.SongsOf(record);
             const float GAP = 8f;
             while (_songLines.Count < songs.Count) _songLines.Add(NewLine(_scrollContent, "Song" + _songLines.Count, LINE_HEIGHT, 180f,
                 manualDownload: true));
