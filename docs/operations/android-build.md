@@ -95,8 +95,10 @@ adb pull /sdcard/gate.png gate.png
 
 1. `adb shell input tap` 会报 `java.lang.SecurityException: Injecting input events requires ... INJECT_EVENTS permission`。
    需要在该机开发者选项里打开 **USB 调试（安全设置）**（MIUI/HyperOS 的额外开关），否则只能人工点屏幕。
-2. `adb push` 写 `Android/data/io.github.opensekai/files/` 会返回 `failed to read copy response: EOF` 并留下空目录。
-   改用 `Tools/push-device-test-chart.ps1` 里「先 mkdir、逐文件 push」的顺序，或把曲包打成 .oskp 放进 `/sdcard/Download` 再用应用内「导入 ZIP」。
+2. `adb push` 不能直接写 `Android/data/io.github.opensekai/files/`。早先返回 `failed to read copy response: EOF` 并留下空目录，
+   2026-11-30 起（HyperOS，Android 14）返回 `remote fchown failed: Operation not permitted`：应用目录带 setgid 位，adbd 写完后的 fchown 被拒。
+   `Tools/push-device-test-chart.ps1` 先推到 `/data/local/tmp`，再在手机上用 `cp` 复制过去并核对文件大小。手动推其它曲包时照此操作，
+   或把曲包打成 .oskp 放进 `/sdcard/Download` 再用应用内「导入 ZIP」。
 
 ### 三个必踩的坑
 

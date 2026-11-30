@@ -32,17 +32,40 @@ try {
     $target = @('-s', (Select-AdbDevice -Device $Device).Serial)
     $destination = "/sdcard/Android/data/$Package/files/CustomMusicScores/$PackageDirectoryName"
 
-    $mkdir = Invoke-Adb ($target + @('shell', 'mkdir', '-p', $destination))
+    # adb push cannot write into Android/data/<package> on every device. That directory is setgid, and on
+    # HyperOS (Android 14) adbd's fchown after the write is refused: "remote fchown failed: Operation not
+    # permitted". Push to /data/local/tmp instead and copy on the device, where no chown happens.
+    $stage = "/data/local/tmp/opensekai-push-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
+    $mkdir = Invoke-Adb ($target + @('shell', "mkdir -p '$destination' '$stage'"))
     if (-not $mkdir.Ok) {
         throw "adb shell mkdir failed. $($mkdir.ErrorText)"
     }
 
-    foreach ($file in $files) {
-        # Wi-Fi is slower than USB, so give each file room.
-        $push = Invoke-Adb ($target + @('push', $file.FullName, "$destination/$($file.Name)")) -TimeoutSeconds 300
-        if (-not $push.Ok) {
-            throw "adb push failed for $($file.Name). $($push.ErrorText)"
+    try {
+        foreach ($file in $files) {
+            # Wi-Fi is slower than USB, so give each file room.
+            $push = Invoke-Adb ($target + @('push', $file.FullName, "$stage/$($file.Name)")) -TimeoutSeconds 300
+            if (-not $push.Ok) {
+                throw "adb push failed for $($file.Name). $($push.ErrorText)"
+            }
         }
+        $copy = Invoke-Adb ($target + @('shell', "cp '$stage'/* '$destination/'")) -TimeoutSeconds 60
+        if (-not $copy.Ok) {
+            throw "Copying from $stage to $destination failed. $($copy.ErrorText) $($copy.Output)".Trim()
+        }
+    }
+    finally {
+        $null = Invoke-Adb ($target + @('shell', 'rm', '-rf', $stage))
+    }
+
+    $listing = Invoke-Adb ($target + @('shell', "stat -c '%s %n' '$destination'/*"))
+    $remoteSizes = @{}
+    foreach ($line in ($listing.Output -split '\r?\n')) {
+        if ($line -match '^(\d+) .*/([^/]+)$') { $remoteSizes[$Matches[2]] = [long]$Matches[1] }
+    }
+    $mismatched = @($files | Where-Object { $remoteSizes[$_.Name] -ne $_.Length })
+    if ($mismatched.Count) {
+        throw "Files on the device do not match the fixture: $($mismatched.Name -join ', ')"
     }
 
     # Release builds are not debuggable, so when the app has never run there is no app-owned
