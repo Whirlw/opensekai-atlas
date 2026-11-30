@@ -86,6 +86,8 @@ namespace OpenSekai.App.UI
             colors.colorMultiplier = 1f;
             colors.fadeDuration = LibraryTheme.Motion.FAST;
             button.colors = colors;
+            // On a row built while it is showing, the overlay would fade here from opaque white.
+            hit.CrossFadeColor(colors.normalColor, 0f, true, true);
             if (onClick != null) button.onClick.AddListener(onClick);
             UiSound.Bind(button, sound);
             if (pressTarget != null) LibraryPressFeedback.Attach(hit.gameObject, pressTarget, 0.985f);

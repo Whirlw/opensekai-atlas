@@ -619,6 +619,8 @@ namespace OpenSekai.App.UI
             colors.colorMultiplier = 1f;
             colors.fadeDuration = LibraryTheme.Motion.FAST;
             button.colors = colors;
+            // On a page built while it is showing, the button would fade here from opaque white.
+            hit.CrossFadeColor(colors.normalColor, 0f, true, true);
             hit.color = Color.white;
             return button;
         }
