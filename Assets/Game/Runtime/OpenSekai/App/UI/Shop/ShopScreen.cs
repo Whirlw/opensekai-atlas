@@ -25,6 +25,8 @@ namespace OpenSekai.App.UI
         private ShopCatalog _catalog;
         private Camera _camera;
         private GameObject _canvasRoot;
+        private Canvas _canvas;
+        private bool _boundAhead;
         private GraphicRaycaster _raycaster;
         private Image _curtain;
         private MotionHandle _curtainMotion;
@@ -96,10 +98,11 @@ namespace OpenSekai.App.UI
                 _settings?.Hide();
                 _purchase.Close();
                 _toast.Hide();
-                View.Stop();
+                using (FrameSpans.Measure("shop.stop")) View.Stop();
             }
 
-            _canvasRoot.SetActive(presented);
+            // The canvas, not the objects: switching the tree off and on cost a rebuild of every tile each way.
+            _canvas.enabled = presented;
             if (!presented) return;
             Reload();
             if (!animate)
@@ -115,7 +118,7 @@ namespace OpenSekai.App.UI
                 .WithScheduler(HomeMotion.Scheduler)
                 .WithOnComplete(() => _curtain.gameObject.SetActive(false))
                 .Bind(alpha => _curtain.color = WithAlpha(LibraryTheme.Colors.Ground, alpha));
-            View.PlayEnter();
+            using (FrameSpans.Measure("shop.enter")) View.PlayEnter();
         }
 
         internal void PlayExit(Action onCovered)
@@ -493,9 +496,38 @@ namespace OpenSekai.App.UI
             if (Filter != ShopCategory.All) return true;
             do
             {
-                if (View.PrepareNextTile(Catalog.Items)) return true;
+                if (!View.PrepareNextTile(Catalog.Items)) continue;
+                BindAhead();
+                return true;
             } while (Time.realtimeSinceStartupAsDouble < deadline);
             return false;
+        }
+
+        /// <summary>
+        /// Draws the wallet and the goods once while the page is still hidden, so that opening it
+        /// finds them as they are and has little left to lay out. It leaves the theme alone:
+        /// taking one back is for the moment the page is opened.
+        /// </summary>
+        private void BindAhead()
+        {
+            if (_boundAhead) return;
+            _boundAhead = true;
+            try
+            {
+                ReadWallet();
+                LoadError = null;
+                StageInUse = (ReadStage ?? ReadSavedStage)();
+                ThemeInUse = (ReadTheme ?? ReadSavedTheme)();
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException
+                || exception is InvalidDataException || exception is FormatException)
+            {
+                // Opening the page reads the same files and is where a failure is reported.
+                ClearWallet();
+                return;
+            }
+
+            using (FrameSpans.Measure("shop.bindAhead")) View.Bind();
         }
 
         private IEnumerator<object> Build()
@@ -504,9 +536,11 @@ namespace OpenSekai.App.UI
             _camera.enabled = false;
             _camera.transform.SetParent(transform, false);
             _canvasRoot = new GameObject("ShopCanvas", typeof(RectTransform));
-            _canvasRoot.SetActive(false);
             _canvasRoot.transform.SetParent(transform, false);
             Canvas canvas = _canvasRoot.AddComponent<Canvas>();
+            // Built switched off but active, so each piece pays for its first layout in the step that makes it.
+            canvas.enabled = false;
+            _canvas = canvas;
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = _camera;
             canvas.planeDistance = 1f;

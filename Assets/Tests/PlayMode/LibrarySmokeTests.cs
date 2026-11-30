@@ -295,6 +295,10 @@ namespace OpenSekai.Tests.PlayMode
                 shop.Back();
                 yield return WaitFor(() => !home.IsShopShown && home.IsHomeShown && home.HomePage == 1, BOOT_TIMEOUT_SECONDS, "back from the shop");
                 Assert.That(homeCanvas.enabled && homeCanvas.GetComponent<GraphicRaycaster>().enabled, Is.True);
+                // The shop goes away the same way: its tiles stay built and only the canvas is switched off.
+                var shopCanvas = shop.transform.Find("ShopCanvas").GetComponent<Canvas>();
+                Assert.That(shopCanvas.gameObject.activeSelf, Is.True);
+                Assert.That(shopCanvas.enabled || shopCanvas.GetComponent<GraphicRaycaster>().enabled, Is.False);
                 // The 商店 card is still shrinking back into its page; settle it.
                 home.ShowHomeImmediately();
 
