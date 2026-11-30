@@ -49,6 +49,17 @@ namespace OpenSekai.App.UI
         private readonly Image _flash;
         private Color32 _tint;
 
+        internal static void PrepareShapes(LibraryShapes.RoundPreload shapes, float size, bool withRing)
+        {
+            float disc = DiscSize(size, withRing);
+            shapes.Add(size * 0.5f, size * RING_STROKE);
+            shapes.Add(disc * 0.5f);
+            shapes.Add(disc * 0.5f, Mathf.Max(1.5f, disc * 0.035f));
+            shapes.Add(disc * 0.39f, Mathf.Max(1f, disc * 0.014f));
+        }
+
+        private static float DiscSize(float size, bool withRing) => withRing ? size * (1f - 2f * (RING_STROKE + RING_GAP)) : size;
+
         /// <param name="withRing">Draws the progress ring around the disc; the disc shrinks to make room.</param>
         internal AchievementMedal(Transform parent, string name, float size, bool withRing = true)
         {
@@ -68,7 +79,7 @@ namespace OpenSekai.App.UI
             _track.gameObject.SetActive(withRing);
             _arc.gameObject.SetActive(withRing);
 
-            float disc = withRing ? size * (1f - 2f * (RING_STROKE + RING_GAP)) : size;
+            float disc = DiscSize(size, withRing);
             _body = LibraryUi.CreateRect("MedalBody", Root);
             _body.sizeDelta = new Vector2(disc, disc);
             _special = VectorGraphic.Create("MedalSpecial", _body);

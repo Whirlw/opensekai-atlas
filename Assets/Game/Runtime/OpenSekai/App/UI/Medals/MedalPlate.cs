@@ -37,6 +37,7 @@ namespace OpenSekai.App.UI
         private const float LABEL = 0.38f;
 
         private readonly Vector2 _size;
+        private int _frameRequest;
         private readonly RectTransform _body;
         private readonly Image _face;
         private readonly Mask _faceMask;
@@ -187,7 +188,11 @@ namespace OpenSekai.App.UI
                 .Bind(x => _shine.anchoredPosition = new Vector2(x, 0f));
         }
 
-        public void Dispose() => _shineMotion.TryCancel();
+        public void Dispose()
+        {
+            _frameRequest++;
+            _shineMotion.TryCancel();
+        }
 
         // ---------------------------------------------------------------- drawing
 
@@ -256,13 +261,12 @@ namespace OpenSekai.App.UI
             bool special = _special.Art != null;
             bool framed = _look.Tier > MedalTiers.LOWEST && (!special || _special.Art.KeepsTierFrame);
             _rim.enabled = !framed && !special;
-            _frame.enabled = framed;
-            _frameLights.enabled = framed;
+            int request = ++_frameRequest;
+            _frame.enabled = false;
+            _frameLights.enabled = false;
             _rim.color = HomeTheme.Colors.WithAlpha(tint, (byte)(_locked ? 90 : 190));
             if (!framed) return;
-            MedalFrames.Frame frame = MedalFrames.Get(_look.Tier, _size);
-            _frame.sprite = frame.Strokes;
-            _frameLights.sprite = frame.Lights;
+            ShowFrameAsync(_look.Tier, request);
             bool prism = MedalArt.IsPrismatic(_look.Tier);
             // The prism is in the sprite; a locked one is dulled by the grey over it.
             Color32 stroke = prism && !_locked ? new Color32(255, 255, 255, 255) : tint;
@@ -270,6 +274,21 @@ namespace OpenSekai.App.UI
             _frameLights.color = prism && !_locked
                 ? Color.white
                 : (Color)HomeTheme.Colors.WithAlpha(Color.Lerp(tint, Color.white, 0.65f), (byte)(_locked ? 90 : 255));
+        }
+
+        private async void ShowFrameAsync(int tier, int request)
+        {
+            try
+            {
+                var frame = await MedalFrames.GetAsync(tier, _size);
+                if (_frame == null || request != _frameRequest) return;
+                _frame.sprite = frame.Strokes;
+                _frameLights.sprite = frame.Lights;
+                _frame.enabled = true;
+                _frameLights.enabled = true;
+            }
+            catch (OperationCanceledException) { } // Play mode ended during rasterization.
+            catch (Exception exception) { Debug.LogException(exception); }
         }
 
         private void ApplyGrade(Color32 tint, Color32 light, Color face, bool special)

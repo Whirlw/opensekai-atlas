@@ -1,4 +1,6 @@
 using NUnit.Framework;
+using System.Linq;
+using OpenSekai.App.Library;
 using OpenSekai.App.UI;
 using Sekai;
 using TMPro;
@@ -21,6 +23,24 @@ namespace OpenSekai.Tests.EditMode.ResourceLoading
             if (entry.FallbackPath != null)
             {
                 Assert.That(entry.Load(), Is.Not.Null, description + ": fallback path is only a rescue");
+            }
+        }
+
+        [Test]
+        public void ShippedFontsContainAchievementTextWithoutRuntimeRasterization()
+        {
+            string text = string.Concat(AchievementGoals.All.Select(goal =>
+            {
+                var look = AchievementCopy.For(goal.Id);
+                return look.Title + look.Goal + look.Rule + goal.MedalName + goal.AvatarName;
+            }));
+            foreach (var font in new[] { ResourceCatalog.MediumDynamicFont.Load(), ResourceCatalog.BoldDynamicFont.Load() })
+            {
+                font.ReadFontAssetDefinition();
+                var glyphs = font.glyphTable.Select(glyph => glyph.index).ToHashSet();
+                var missing = text.Distinct().Where(c => !font.characterLookupTable.TryGetValue(c, out var character)
+                    || !glyphs.Contains(character.glyphIndex));
+                Assert.That(string.Concat(missing), Is.Empty, font.name);
             }
         }
 

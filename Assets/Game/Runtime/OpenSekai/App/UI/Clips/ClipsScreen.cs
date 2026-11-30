@@ -60,7 +60,7 @@ namespace OpenSekai.App.UI
     /// its sequence; the page opens again on the same clip when the practice ends. Like the other
     /// parts it builds its own camera and canvas in the Library scene.
     /// </summary>
-    public sealed class ClipsScreen : MonoBehaviour
+    public sealed class ClipsScreen : HomePageScreen
     {
         private const string DEFAULT_SEQUENCE = "1x";
 
@@ -124,20 +124,21 @@ namespace OpenSekai.App.UI
 
         internal DanLibraryPicker Picker => _picker;
 
-        internal static ClipsScreen Create(PlayService playback, Func<IReadOnlyList<SongPackageItem>> loadItems)
+        internal static ClipsScreen Create(PlayService playback, Func<IReadOnlyList<SongPackageItem>> loadItems, bool deferBuild = false)
         {
             var host = new GameObject("ClipsScreen");
             ClipsScreen screen = host.AddComponent<ClipsScreen>();
             screen._playback = playback;
             screen._loadItems = loadItems;
-            screen.Build();
+            screen.BeginLayout(screen.Build(), deferBuild);
             return screen;
         }
 
         // ---------------------------------------------------------------- presentation
 
-        internal void SetPresented(bool presented, bool animate)
+        internal override void SetPresented(bool presented, bool animate)
         {
+            FinishBuild();
             _presented = presented;
             _curtainMotion.TryCancel();
             _curtainMotion = default;
@@ -608,11 +609,13 @@ namespace OpenSekai.App.UI
         private static bool StorageError(Exception exception) => exception is IOException or UnauthorizedAccessException
             or InvalidDataException or JsonException or FormatException or ArgumentException;
 
-        private void Build()
+        private IEnumerator<object> Build()
         {
             _camera = CreateCamera();
+            _camera.enabled = false;
             _camera.transform.SetParent(transform, false);
             _canvasRoot = new GameObject("ClipsCanvas", typeof(RectTransform));
+            _canvasRoot.SetActive(false);
             _canvasRoot.transform.SetParent(transform, false);
             Canvas canvas = _canvasRoot.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -625,6 +628,7 @@ namespace OpenSekai.App.UI
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             _raycaster = _canvasRoot.AddComponent<GraphicRaycaster>();
+            _raycaster.enabled = false;
 
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);
@@ -633,10 +637,13 @@ namespace OpenSekai.App.UI
             AddGlow(root, "GlowPeriwinkle", HomeTheme.Colors.Periwinkle, 0.08f, new Vector2(0f, 0f), new Vector2(300f, 120f), 1500f);
             AddGlow(root, "GlowRose", HomeTheme.Colors.Rose, 0.04f, new Vector2(0.4f, 1f), new Vector2(0f, 60f), 1100f);
 
+            yield return null;
             View = new ClipsView(root, this);
             ModalLayer = LibraryUi.CreateRect("Modals", root);
             LibraryUi.Stretch(ModalLayer);
+            yield return null;
             _picker = new DanLibraryPicker(ModalLayer, Pick, IsCandidate, "选择剪辑的谱面");
+            yield return null;
             _delete = new ClipDeletePanel(ModalLayer);
             _toast = new UiToast(root, 48f, HomeTheme.Colors.Violet);
 
@@ -644,14 +651,11 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_curtain.rectTransform);
             _curtain.raycastTarget = true;
             _curtain.gameObject.SetActive(false);
-
-            _camera.enabled = false;
-            _raycaster.enabled = false;
-            _canvasRoot.SetActive(false);
         }
 
-        private void OnDestroy()
+        protected override void OnDestroy()
         {
+            base.OnDestroy();
             _starting?.Cancel();
             _curtainMotion.TryCancel();
             View?.Dispose();

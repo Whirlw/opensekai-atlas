@@ -140,6 +140,8 @@ namespace OpenSekai.App.UI
         private readonly List<LibraryModeRow> _rows = new List<LibraryModeRow>();
         private readonly List<LibraryModeOption> _options = new List<LibraryModeOption>();
 
+        private LibraryMode? _shownModes;
+
         /// <param name="changed">Runs after a tap changes the selected modes.</param>
         internal LibraryModePanel(RectTransform parent, Action changed)
         {
@@ -163,7 +165,8 @@ namespace OpenSekai.App.UI
 
         internal void Open()
         {
-            Refresh();
+            if (_shownModes != LibraryModes.Selected) Refresh();
+            else foreach (var option in _options) option.RefreshValue();
             _modal.Open();
         }
 
@@ -172,6 +175,7 @@ namespace OpenSekai.App.UI
         /// <summary>Lays the rows out again and recolors them from <see cref="LibraryModes.Selected"/>.</summary>
         internal void Refresh()
         {
+            _shownModes = LibraryModes.Selected;
             bool practice = LibraryModes.Enabled(LibraryMode.Practice);
             float top = 0f;
             foreach (LibraryModeRow row in _rows)
@@ -378,6 +382,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(_line, indent, 0f, top, HEIGHT);
             Apply(false);
         }
+
+        internal void RefreshValue() => Apply(false);
 
         private void Apply(bool animate)
         {

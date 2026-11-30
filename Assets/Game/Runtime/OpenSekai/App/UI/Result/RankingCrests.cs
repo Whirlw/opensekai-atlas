@@ -27,6 +27,9 @@ namespace OpenSekai.App.UI
         private static readonly Dictionary<int, Sprites> _sets = new Dictionary<int, Sprites>();
         private static readonly Dictionary<int, Task<Layer[]>> _jobs = new Dictionary<int, Task<Layer[]>>();
         private static Sprite _sparkle;
+        // Leave time between crest uploads even on high refresh rate displays.
+        private const double UPLOAD_INTERVAL_SECONDS = 1.0 / 60.0;
+        private static double _lastUploadTime = double.NegativeInfinity;
 
         /// <summary>True while a crest is still being drawn; screenshots wait for it.</summary>
         internal static bool IsBusy
@@ -81,6 +84,13 @@ namespace OpenSekai.App.UI
                 return false;
             }
 
+            // Several gallery crests can finish together. Spread their texture uploads across frames.
+            if (Application.isPlaying)
+            {
+                double now = Time.unscaledTimeAsDouble;
+                if (now >= _lastUploadTime && now - _lastUploadTime < UPLOAD_INTERVAL_SECONDS) return false;
+                _lastUploadTime = now;
+            }
             _jobs.Remove(key);
             if (job.IsFaulted)
             {

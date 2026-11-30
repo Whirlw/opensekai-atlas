@@ -26,13 +26,18 @@ namespace OpenSekai.App.UI
     {
         private const string THUMBNAIL_DIRECTORY = "JacketThumbnails";
         private const int MARQUEE_JACKETS = 8;
+        private const double SELECTED_PAGE_BUILD_SECONDS = 0.002;
 
         // The hidden server page stack is carried only for a server-started live.
         private static ServerScreen _serverReturningFromLive;
 
         private AppContext _context;
         private LibraryScreen _library;
-        private bool _libraryCovered;
+        private HomeDestination? _openingDestination;
+        private bool _cardCovered;
+        private int _openingFrame;
+        private int _nextPrepareSlot;
+        private int _preparingPage = -1;
         private int _homeShownFrame;
         private bool _introSummaryPending;
         private bool _showHomeWhenReady;
@@ -589,23 +594,7 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>The 剪辑 card grows over the 更多 page, then the part rises out of it.</summary>
-        private void OpenClips()
-        {
-            if (_navigating || !_homeShown)
-            {
-                return;
-            }
-
-            _navigating = true;
-            UiSound.Play(UiCue.Forward);
-            ClipsScreen clips = EnsureClips();
-            _view.PlayExpand(HomeDestination.Clips, () =>
-            {
-                HideHome();
-                clips.SetPresented(true, true);
-                _navigating = false;
-            });
-        }
+        private void OpenClips() => OpenDestination(HomeDestination.Clips);
 
         /// <summary>The 剪辑 card returns to its slot on the 更多 page.</summary>
         private void ReturnFromClips()
@@ -632,7 +621,7 @@ namespace OpenSekai.App.UI
                 return _clips;
             }
 
-            _clips = ClipsScreen.Create(_context.Playback, _context.Packages.LoadItems);
+            _clips = ClipsScreen.Create(_context.Playback, _context.Packages.LoadItems, deferBuild: true);
             _clips.transform.SetParent(transform, false);
             _clips.ClipStore = _clipStore;
             _clips.TemplateStore = _templateStore;
@@ -659,22 +648,71 @@ namespace OpenSekai.App.UI
             return true;
         }
 
-        private void OpenLibrary()
+        private void OpenLibrary() => OpenDestination(HomeDestination.Library);
+
+        private void OpenDestination(HomeDestination destination)
         {
-            if (_navigating || !_homeShown)
-            {
-                return;
-            }
+            if (_navigating || !_homeShown) return;
 
             _navigating = true;
+            _openingDestination = destination;
+            _openingFrame = Time.frameCount;
             if (_splash.IsPlaying)
             {
-                // The card accepts taps during the last moments of the home entrance.
                 _splash.Stop();
                 _splash.Evaluate(HomeSplash.Length);
             }
             UiSound.Play(UiCue.Forward);
-            _view.PlayExpand(() => _libraryCovered = true);
+            _view.PlayExpand(destination, () => _cardCovered = true);
+        }
+
+        private HomePageScreen EnsureDestination(HomeDestination destination)
+        {
+            switch (destination)
+            {
+                case HomeDestination.Library: return EnsureLibrary();
+                case HomeDestination.Server: return EnsureServer();
+                case HomeDestination.Packs: return EnsurePacks();
+                case HomeDestination.Profile: return EnsureProfile();
+                case HomeDestination.Shop: return EnsureShop();
+                case HomeDestination.Achievements: return EnsureAchievements();
+                case HomeDestination.Clips: return EnsureClips();
+                case HomeDestination.Dan: return EnsureDan();
+                default: return null;
+            }
+        }
+
+        private void PrepareHomePage()
+        {
+            Vector2 size = ((RectTransform)_canvasRoot.transform).rect.size;
+            if (_openingDestination is HomeDestination selected)
+            {
+                if (Time.frameCount == _openingFrame) return;
+                HomePageScreen screen = EnsureDestination(selected);
+                bool ready = screen.PrepareEntry(size, Time.realtimeSinceStartupAsDouble + SELECTED_PAGE_BUILD_SECONDS);
+                if (_cardCovered && ready)
+                {
+                    HideHome();
+                    screen.SetPresented(true, true);
+                    _navigating = false;
+                }
+                return;
+            }
+
+            if (_navigating || !_view.IsPageSettled || _about.IsOpen || _settings?.IsOpen == true) return;
+            if (_preparingPage != _view.Page)
+            {
+                _preparingPage = _view.Page;
+                _nextPrepareSlot = 0;
+            }
+            int first = _view.Page * HomeView.CARDS_PER_PAGE;
+            for (int slot = 0; slot < HomeView.CARDS_PER_PAGE; slot++)
+            {
+                int index = _nextPrepareSlot;
+                _nextPrepareSlot = (index + 1) % HomeView.CARDS_PER_PAGE;
+                HomePageScreen screen = EnsureDestination((HomeDestination)(first + index));
+                if (screen != null && !screen.PrepareEntry(size, 0d)) break;
+            }
         }
 
         private void GoHome()
@@ -695,23 +733,7 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>The server card grows over the page, then the server list rises out of it.</summary>
-        private void OpenServer()
-        {
-            if (_navigating || !_homeShown)
-            {
-                return;
-            }
-
-            _navigating = true;
-            UiSound.Play(UiCue.Forward);
-            ServerScreen server = EnsureServer();
-            _view.PlayExpand(HomeDestination.Server, () =>
-            {
-                HideHome();
-                server.SetPresented(true, true);
-                _navigating = false;
-            });
-        }
+        private void OpenServer() => OpenDestination(HomeDestination.Server);
 
         /// <summary>The server part falls into the ground, then its card shrinks back into the page.</summary>
         private void ReturnFromServer()
@@ -732,23 +754,7 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>The 资源包 card grows over the page, then the resource pack part rises out of it.</summary>
-        private void OpenPacks()
-        {
-            if (_navigating || !_homeShown)
-            {
-                return;
-            }
-
-            _navigating = true;
-            UiSound.Play(UiCue.Forward);
-            PackScreen packs = EnsurePacks();
-            _view.PlayExpand(HomeDestination.Packs, () =>
-            {
-                HideHome();
-                packs.SetPresented(true, true);
-                _navigating = false;
-            });
-        }
+        private void OpenPacks() => OpenDestination(HomeDestination.Packs);
 
         /// <summary>The resource pack part falls into the ground, then the home page returns.</summary>
         private void ReturnFromPacks()
@@ -775,7 +781,7 @@ namespace OpenSekai.App.UI
                 return _packs;
             }
 
-            _packs = PackScreen.Create();
+            _packs = PackScreen.Create(deferBuild: true);
             _packs.transform.SetParent(transform, false);
             _packs.BackRequested += ReturnFromPacks;
             return _packs;
@@ -790,23 +796,7 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>The 个人信息 card grows over the second page, then the part rises out of it.</summary>
-        private void OpenProfile()
-        {
-            if (_navigating || !_homeShown)
-            {
-                return;
-            }
-
-            _navigating = true;
-            UiSound.Play(UiCue.Forward);
-            ProfileScreen profile = EnsureProfile();
-            _view.PlayExpand(HomeDestination.Profile, () =>
-            {
-                HideHome();
-                profile.SetPresented(true, true);
-                _navigating = false;
-            });
-        }
+        private void OpenProfile() => OpenDestination(HomeDestination.Profile);
 
         /// <summary>The 个人信息 part falls into the ground, then its card shrinks back into the second page.</summary>
         private void ReturnFromProfile()
@@ -833,7 +823,7 @@ namespace OpenSekai.App.UI
                 return _profile;
             }
 
-            _profile = ProfileScreen.Create(() => _context.Packages.LoadItems());
+            _profile = ProfileScreen.Create(() => _context.Packages.LoadItems(), deferBuild: true);
             _profile.transform.SetParent(transform, false);
             _profile.Store = _profileStore;
             _profile.BackRequested += ReturnFromProfile;
@@ -850,23 +840,7 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>The 段位 card grows over the practice page, then the part rises out of it.</summary>
-        private void OpenDan()
-        {
-            if (_navigating || !_homeShown)
-            {
-                return;
-            }
-
-            _navigating = true;
-            UiSound.Play(UiCue.Forward);
-            DanScreen dan = EnsureDan();
-            _view.PlayExpand(HomeDestination.Dan, () =>
-            {
-                HideHome();
-                dan.SetPresented(true, true);
-                _navigating = false;
-            });
-        }
+        private void OpenDan() => OpenDestination(HomeDestination.Dan);
 
         /// <summary>The 段位 card returns to its slot below 剪辑.</summary>
         private void ReturnFromDan()
@@ -893,7 +867,7 @@ namespace OpenSekai.App.UI
                 return _dan;
             }
 
-            _dan = DanScreen.Create();
+            _dan = DanScreen.Create(deferBuild: true);
             _dan.transform.SetParent(transform, false);
             _dan.Store = _profileStore;
             _dan.BackRequested += ReturnFromDan;
@@ -909,23 +883,7 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>The 成就 card grows over the second page, then the part rises out of it.</summary>
-        private void OpenAchievements()
-        {
-            if (_navigating || !_homeShown)
-            {
-                return;
-            }
-
-            _navigating = true;
-            UiSound.Play(UiCue.Forward);
-            AchievementScreen achievements = EnsureAchievements();
-            _view.PlayExpand(HomeDestination.Achievements, () =>
-            {
-                HideHome();
-                achievements.SetPresented(true, true);
-                _navigating = false;
-            });
-        }
+        private void OpenAchievements() => OpenDestination(HomeDestination.Achievements);
 
         /// <summary>The 成就 part falls into the ground, then its card shrinks back into the second page.</summary>
         private void ReturnFromAchievements()
@@ -952,7 +910,7 @@ namespace OpenSekai.App.UI
                 return _achievements;
             }
 
-            _achievements = AchievementScreen.Create();
+            _achievements = AchievementScreen.Create(deferBuild: true);
             _achievements.transform.SetParent(transform, false);
             _achievements.Store = _profileStore;
             _achievements.BackRequested += ReturnFromAchievements;
@@ -1092,7 +1050,7 @@ namespace OpenSekai.App.UI
                 return _server;
             }
 
-            _server = ServerScreen.Create();
+            _server = ServerScreen.Create(deferBuild: true);
             _server.transform.SetParent(transform, false);
             BindServer();
             return _server;
@@ -1114,23 +1072,7 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>The 商店 card grows over the second page, then the part rises out of it.</summary>
-        private void OpenShop()
-        {
-            if (_navigating || !_homeShown)
-            {
-                return;
-            }
-
-            _navigating = true;
-            UiSound.Play(UiCue.Forward);
-            ShopScreen shop = EnsureShop();
-            _view.PlayExpand(HomeDestination.Shop, () =>
-            {
-                HideHome();
-                shop.SetPresented(true, true);
-                _navigating = false;
-            });
-        }
+        private void OpenShop() => OpenDestination(HomeDestination.Shop);
 
         /// <summary>The 商店 part falls into the ground, then its card shrinks back into the second page.</summary>
         private void ReturnFromShop()
@@ -1157,7 +1099,7 @@ namespace OpenSekai.App.UI
                 return _shop;
             }
 
-            _shop = ShopScreen.Create();
+            _shop = ShopScreen.Create(deferBuild: true);
             _shop.transform.SetParent(transform, false);
             _shop.Store = _profileStore;
             _shop.BackRequested += ReturnFromShop;
@@ -1260,7 +1202,8 @@ namespace OpenSekai.App.UI
             _homeShown = true;
             _homeShownFrame = Time.frameCount;
             _introSummaryPending = false;
-            _libraryCovered = false;
+            _openingDestination = null;
+            _cardCovered = false;
             _canvasRoot.SetActive(true);
             _camera.enabled = true;
             _quitArmedUntil = -1f;
@@ -1272,7 +1215,8 @@ namespace OpenSekai.App.UI
         {
             _showHomeWhenReady = false;
             _homeShown = false;
-            _libraryCovered = false;
+            _openingDestination = null;
+            _cardCovered = false;
             _splash.Stop();
             _idle.TryCancel();
             _idle = default;
@@ -1296,7 +1240,7 @@ namespace OpenSekai.App.UI
                     _introSummaryPending = false;
                     RefreshLibrarySummary();
                 }
-                if (_splash.IsPlaying && !_libraryCovered)
+                if (_splash.IsPlaying)
                 {
                     if (Application.isFocused)
                     {
@@ -1305,15 +1249,7 @@ namespace OpenSekai.App.UI
                 }
                 else if (_homeShownFrame < Time.frameCount)
                 {
-                    // Let the settled home page render before spending frames on the hidden library.
-                    var library = EnsureLibrary();
-                    library.AdvanceBuild();
-                    if (_libraryCovered && library.IsReady)
-                    {
-                        HideHome();
-                        library.SetPresented(true, true);
-                        _navigating = false;
-                    }
+                    PrepareHomePage();
                 }
             }
 
@@ -1569,7 +1505,9 @@ namespace OpenSekai.App.UI
                 int goals = 0;
                 int unlocked = 0;
                 int claimable = 0;
-                foreach (AchievementSeries series in AchievementSeries.Group(store.ReadAchievements()))
+                var progress = store.ReadAchievements();
+                _achievements?.InvalidatePreparedProgress(progress);
+                foreach (AchievementSeries series in AchievementSeries.Group(progress))
                 {
                     goals += series.Steps.Count;
                     unlocked += series.UnlockedCount;

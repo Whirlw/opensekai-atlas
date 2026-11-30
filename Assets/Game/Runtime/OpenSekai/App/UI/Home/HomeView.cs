@@ -30,7 +30,7 @@ namespace OpenSekai.App.UI
     internal sealed class HomeView : IDisposable, IHomeSwipeTarget
     {
         internal const int PAGE_COUNT = 3;
-        private const int CARDS_PER_PAGE = 3;
+        internal const int CARDS_PER_PAGE = 3;
         private const int NO_POINTER = int.MinValue;
         private const float RUBBER = 0.3f;
         private static readonly string[] _pageNames = { "更多", "游玩", "个人" };
@@ -196,6 +196,7 @@ namespace OpenSekai.App.UI
 
         /// <summary>The physical page index after the home pager settles.</summary>
         internal int Page => _page;
+        internal bool IsPageSettled => !_swiping && !_pageMotion.IsActive && Mathf.Approximately(_pageProgress, _page);
 
         /// <summary>Seconds from the start of the entrance until everything has settled.</summary>
         internal static float EnterDuration =>
@@ -448,8 +449,7 @@ namespace OpenSekai.App.UI
 
         private void ApplyInteractable()
         {
-            bool settled = !_swiping && !_pageMotion.IsActive && Mathf.Approximately(_pageProgress, _page);
-            bool usable = settled && !(_expansion > 0f);
+            bool usable = IsPageSettled && !(_expansion > 0f);
             for (int i = 0; i < _slots.Length; i++)
             {
                 if (_slots[i] != null) _slots[i].Card.Interactable = usable && i / CARDS_PER_PAGE == _page;

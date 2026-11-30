@@ -419,7 +419,9 @@ namespace OpenSekai.Tests.EditMode
                     Assert.That((int)panel.CurrentTab, Is.EqualTo(i));
                     for (int other = 0; other < rows.Length; other++)
                     {
-                        Assert.That(Find(panel.gameObject, rows[other]).activeInHierarchy, Is.EqualTo(other == i), tabs[i] + " / " + rows[other]);
+                        var row = panel.GetComponentsInChildren<RectTransform>(true).FirstOrDefault(rect => rect.name == rows[other]);
+                        if (other > i) Assert.That(row, Is.Null, "unvisited settings tab " + tabs[other]);
+                        else Assert.That(row.gameObject.activeInHierarchy, Is.EqualTo(other == i), tabs[i] + " / " + rows[other]);
                     }
                 }
 

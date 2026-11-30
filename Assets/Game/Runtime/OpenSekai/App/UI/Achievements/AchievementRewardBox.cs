@@ -21,6 +21,7 @@ namespace OpenSekai.App.UI
         private readonly Image _trophy;
         private readonly MedalEmblemView _art;
         private readonly SpecialMedalView _special;
+        private readonly MedalFrames.CompactFrame _compact = new();
 
         internal MedalThumb(Transform parent, string name, Vector2 size)
         {
@@ -63,8 +64,7 @@ namespace OpenSekai.App.UI
             bool framed = look.Tier > MedalTiers.LOWEST && (!special || _special.Art.KeepsTierFrame);
             _rim.enabled = !framed && !special;
             _rim.color = HomeTheme.Colors.WithAlpha(light, 190);
-            _frame.enabled = framed;
-            if (framed) _frame.sprite = MedalFrames.Compact(look.Tier, _size);
+            _compact.Show(_frame, framed, look.Tier, _size);
             _frame.color = MedalArt.IsPrismatic(look.Tier) ? Color.white : Color.Lerp(look.Color, Color.white, 0.3f);
             bool drawn = look.Art != null;
             _art.Show(look.Art, light, _size.y * 0.74f);
@@ -76,6 +76,7 @@ namespace OpenSekai.App.UI
             float half = _size.x / _size.y * 0.5f;
             _special.Draw(_size, new PlateSpace(half * 2f, true, -half, half, half));
         }
+
     }
 
     /// <summary>

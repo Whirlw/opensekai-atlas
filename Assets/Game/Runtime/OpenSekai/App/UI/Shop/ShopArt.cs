@@ -53,6 +53,17 @@ namespace OpenSekai.App.UI
         private readonly Image _glint;
         private readonly Image _glintStar;
 
+        internal static void PrepareShapes(LibraryShapes.RoundPreload shapes, float size)
+        {
+            shapes.Add(size * 0.5f);
+            shapes.Add(size * 0.445f, Mathf.Max(1f, size * 0.012f));
+            shapes.Add(size * 0.35f);
+            shapes.Add(size * 0.45f);
+            if (size < DETAILED) return;
+            shapes.Add((size - 2f) * 0.5f, Mathf.Max(1f, Mathf.Max(1.5f, size * 0.055f) - 1f));
+            shapes.Add(size * 0.35f, Mathf.Max(1f, size * 0.03f));
+        }
+
         internal ShopCoin(RectTransform parent, string name, float size, bool glow = true)
         {
             _size = size;

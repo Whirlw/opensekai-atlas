@@ -64,6 +64,9 @@ namespace OpenSekai.App.UI
             _root.gameObject.SetActive(false);
         }
 
+        // Prepare the first visible row before a tap. Larger inventories grow the pool on demand.
+        internal void PrepareTile() => _tiles.Add(new Tile(_content, _tiles.Count, this));
+
         internal bool IsOpen => _modal.IsOpen;
 
         /// <param name="worn">The medal in each slot, null where none is worn.</param>
@@ -128,7 +131,7 @@ namespace OpenSekai.App.UI
                     continue;
                 }
 
-                while (_tiles.Count <= place) _tiles.Add(new Tile(_content, _tiles.Count, this));
+                while (_tiles.Count <= place) PrepareTile();
                 Medal medal = index == 0 ? null : _medals[index - 1];
                 _tiles[place].Show(row, medal, SlotOf(medal), _slot, empty);
             }

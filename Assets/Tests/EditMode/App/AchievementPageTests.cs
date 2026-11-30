@@ -226,7 +226,11 @@ namespace OpenSekai.Tests.EditMode
             PlayerProfileStore store = FourFullCombos();
             store.UnlockAchievement("FC-01");
             AchievementScreen screen = Open(store);
-            Assert.That(Rows(screen), Is.EqualTo(screen.Series.Count));
+            int visible = Rows(screen);
+            Assert.That(visible, Is.InRange(1, screen.Series.Count - 1));
+            var last = screen.Filtered().Last();
+            Assert.That(screen.View.FindRow(last.Steps[0].Id).Series, Is.SameAs(last));
+            Assert.That(Rows(screen), Is.LessThanOrEqualTo(visible + 1), "scrolling reuses offscreen rows");
             Assert.That(screen.Series.Count, Is.LessThan(screen.Items.Count), "levels share a row");
             Assert.That(Text(screen.gameObject, "Count"), Is.EqualTo("1"), "高阶全连 is unlocked");
             Assert.That(Text(screen.gameObject, "Total"), Is.EqualTo("/ " + screen.Items.Count));
@@ -235,7 +239,7 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(Text(screen.gameObject, "StatValue1"), Is.EqualTo("4"));
 
             screen.SetFilter(AchievementCategory.Technique);
-            Assert.That(Rows(screen), Is.EqualTo(screen.Series.Count(item => AchievementCopy.For(item.Steps[0]).Category == AchievementCategory.Technique)));
+            Assert.That(Rows(screen), Is.EqualTo(Math.Min(visible, screen.Filtered().Count)));
             int chartGoals = screen.Items.Count(item => AchievementCopy.For(item).Category == AchievementCategory.Technique);
             Assert.That(Text(screen.gameObject, "FilterCount"), Is.EqualTo("已解锁 1 / " + chartGoals));
 

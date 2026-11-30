@@ -454,9 +454,98 @@ namespace OpenSekai.Tests.PlayMode
                 BOOT_TIMEOUT_SECONDS, "preloading the hidden library");
             var library = Object.FindFirstObjectByType<LibraryScreen>();
             Assert.That(library.IsPresented, Is.False);
+            Assert.That(library.transform.Find("LibraryChartInfo").gameObject.activeSelf, Is.False);
+            Assert.That(library.transform.Find("Overlay/ModeSelection").gameObject.activeSelf, Is.False);
             home.EnterLibrary();
             yield return WaitFor(() => library.IsPresented, BOOT_TIMEOUT_SECONDS, "revealing the preloaded library");
             Assert.That(Object.FindObjectsByType<LibraryScreen>(FindObjectsSortMode.None), Has.Length.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator HomeWarmsOnlyItsSettledPageAndPrioritizesATappedCard()
+        {
+            yield return LoadColdHome();
+            var home = HomeScreen.Current;
+            home.ShowHomeImmediately();
+            home.SeekHomePage(1f);
+            yield return WaitFor(() => home.GetComponentInChildren<ProfileScreen>() != null,
+                BOOT_TIMEOUT_SECONDS, "starting the personal page");
+            var profile = home.GetComponentInChildren<ProfileScreen>();
+            Assert.That(profile.IsBuilt, Is.False);
+            home.SeekHomePage(-1f);
+            yield return WaitFor(() => home.GetComponentInChildren<DanScreen>()?.IsBuilt == true,
+                BOOT_TIMEOUT_SECONDS, "warming the practice page");
+            Assert.That(profile.IsBuilt, Is.False, "the other page's build is paused");
+            Assert.That(home.GetComponentInChildren<ShopScreen>(), Is.Null);
+            Assert.That(home.GetComponentInChildren<ServerScreen>(), Is.Null);
+            Assert.That(home.GetComponentInChildren<DanScreen>().IsPresented, Is.False);
+
+            home.SeekHomePage(1f);
+            home.EnterShop();
+            Assert.That(home.GetComponentInChildren<ShopScreen>(), Is.Null, "the tap only starts the handover");
+            yield return WaitFor(() => home.IsShopShown, BOOT_TIMEOUT_SECONDS, "revealing the cold shop");
+            var shop = home.GetComponentInChildren<ShopScreen>();
+            Assert.That(profile.IsBuilt, Is.False, "the selected shop was built first");
+            home.ShowHomeImmediately();
+            yield return WaitFor(() => profile.IsBuilt, BOOT_TIMEOUT_SECONDS, "resuming the same profile");
+            home.EnterShop();
+            yield return WaitFor(() => home.IsShopShown, BOOT_TIMEOUT_SECONDS, "reopening the warm shop");
+            Assert.That(home.GetComponentInChildren<ShopScreen>(), Is.SameAs(shop));
+        }
+
+        [UnityTest]
+        public IEnumerator PersonalPagePreparesAchievementRowsAndReusesThemOnEntry()
+        {
+            yield return LoadColdHome();
+            var home = HomeScreen.Current;
+            home.ShowHomeImmediately();
+            yield return MeasureEntryFrames(() => home.TurnHomePage(1),
+                () => home.GetComponentInChildren<AchievementScreen>()?.IsEntryPrepared == true,
+                "Personal page preparation");
+            var screen = home.GetComponentInChildren<AchievementScreen>();
+            var series = screen.Series;
+            Assert.That(screen.IsPresented, Is.False);
+            Assert.That(screen.GetComponentInChildren<Camera>(true).enabled, Is.False);
+            int rows = screen.GetComponentsInChildren<AchievementSwipe>(true).Length;
+            Assert.That(rows, Is.GreaterThan(1), "the hidden canvas must have the real viewport size");
+            yield return MeasureEntryFrames(home.EnterAchievements, () => home.IsAchievementsShown, "Prepared achievement entry");
+            Assert.That(screen.Series, Is.SameAs(series), "presentation must consume the prepared snapshot");
+            Assert.That(screen.GetComponentsInChildren<AchievementSwipe>(true).Length, Is.EqualTo(rows));
+        }
+
+        [UnityTest]
+        public IEnumerator ImmediateAchievementTapFinishesPreparationDuringTheHandover()
+        {
+            yield return LoadColdHome();
+            var home = HomeScreen.Current;
+            home.ShowHomeImmediately();
+            home.SeekHomePage(1f);
+            yield return MeasureEntryFrames(home.EnterAchievements, () => home.IsAchievementsShown, "Immediate achievement entry");
+            var screen = home.GetComponentInChildren<AchievementScreen>();
+            Assert.That(screen.Items.Count, Is.EqualTo(AchievementGoals.All.Count));
+            Assert.That(screen.View.FindRow("HIT-01"), Is.Not.Null);
+        }
+
+        private static IEnumerator MeasureEntryFrames(System.Action start, System.Func<bool> ready, string phase)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            double previous = 0d;
+            double longest = 0d;
+            int frames = 0;
+            start();
+            do
+            {
+                yield return null;
+                double elapsed = watch.Elapsed.TotalMilliseconds;
+                longest = System.Math.Max(longest, elapsed - previous);
+                previous = elapsed;
+                frames++;
+                Assert.That(elapsed, Is.LessThan(BOOT_TIMEOUT_SECONDS * 1000d), phase);
+            } while (!ready());
+            // Include the first render after the presenter enables the canvas.
+            yield return null;
+            longest = System.Math.Max(longest, watch.Elapsed.TotalMilliseconds - previous);
+            TestContext.WriteLine($"{phase}: {frames} frames to ready, {previous:F1} ms elapsed, longest frame interval {longest:F1} ms");
         }
 
         [UnityTest]

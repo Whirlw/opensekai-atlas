@@ -33,7 +33,7 @@ namespace OpenSekai.App.UI
         private const float COLUMN_GAP = 28f;
         private static float CARD_RADIUS => LibraryTheme.Radius.CARD;
         private const float PAD = 36f;
-        private const float AVATAR_SIZE = 128f;
+        internal const float AVATAR_SIZE = 128f;
         private const float BADGE_SIZE = 118f;
         private const float MEDAL_HEIGHT = 62f;
 
@@ -53,26 +53,26 @@ namespace OpenSekai.App.UI
 
         private readonly ProfileScreen _screen;
         private readonly RectTransform _root;
-        private readonly CanvasGroup _leftGroup;
-        private readonly RectTransform _leftCard;
-        private readonly CanvasGroup _rightGroup;
-        private readonly RectTransform _rightCard;
-        private readonly TextMeshProUGUI _subtitle;
-        private readonly ProfileAvatarView _avatar;
-        private readonly TextMeshProUGUI _nickname;
-        private readonly TextMeshProUGUI _meta;
-        private readonly RankingBadge _badge;
-        private readonly TextMeshProUGUI _total;
-        private readonly TextMeshProUGUI _tier;
-        private readonly TextMeshProUGUI _nextTier;
-        private readonly TextMeshProUGUI _coverage;
+        private CanvasGroup _leftGroup;
+        private RectTransform _leftCard;
+        private CanvasGroup _rightGroup;
+        private RectTransform _rightCard;
+        private TextMeshProUGUI _subtitle;
+        private ProfileAvatarView _avatar;
+        private TextMeshProUGUI _nickname;
+        private TextMeshProUGUI _meta;
+        private RankingBadge _badge;
+        private TextMeshProUGUI _total;
+        private TextMeshProUGUI _tier;
+        private TextMeshProUGUI _nextTier;
+        private TextMeshProUGUI _coverage;
         private readonly MedalPlate[] _medals = new MedalPlate[Medal.SLOTS];
-        private readonly TextMeshProUGUI _medalNote;
-        private readonly HomePageTabs _tabs;
-        private readonly TextMeshProUGUI _summary;
-        private readonly Button _clearHistory;
-        private readonly VirtualListView _list;
-        private readonly ServerStatusView _status;
+        private TextMeshProUGUI _medalNote;
+        private HomePageTabs _tabs;
+        private TextMeshProUGUI _summary;
+        private Button _clearHistory;
+        private VirtualListView _list;
+        private ServerStatusView _status;
         private readonly Dictionary<RectTransform, ProfileRow> _rows = new Dictionary<RectTransform, ProfileRow>();
         private MotionHandle _enter;
         private ProfileTab _tab;
@@ -82,6 +82,11 @@ namespace OpenSekai.App.UI
             _screen = screen;
             _root = LibraryUi.CreateRect("ProfilePage", parent);
             LibraryUi.Stretch(_root);
+        }
+
+        internal IEnumerable<object> Build()
+        {
+            var screen = _screen;
 
             RectTransform bar = ServerWidgets.TopBar(_root, "个人信息", screen.Back, screen.OpenSettings, out _, out _subtitle,
                 out float rightInset);
@@ -101,6 +106,7 @@ namespace OpenSekai.App.UI
             RectTransform body = LibraryUi.CreateRect("Body", _root);
             LibraryWidgets.Inset(body, margin, 48f, margin, LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
 
+            yield return null;
             // ---------------------------------------------------------------- the player's card
             RectTransform left = LibraryUi.CreateRect("Left", body);
             left.anchorMin = Vector2.zero;
@@ -137,6 +143,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place((RectTransform)edit.transform, topLeft, topLeft, new Vector2(nameLeft, -(PAD + 96f)),
                 new Vector2(EDIT_WIDTH, EDIT_HEIGHT));
 
+            yield return null;
             float rankTop = PAD + AVATAR_SIZE + 34f;
             Divider(card, rankTop - 16f, true);
             TextMeshProUGUI rankCaption = LibraryWidgets.Label("RankingCaption", card, "RANKING SCORE", 20f,
@@ -170,12 +177,14 @@ namespace OpenSekai.App.UI
             _coverage = LibraryWidgets.Label("Coverage", card, string.Empty, 18f, LibraryTheme.Colors.TextMuted);
             Strip(_coverage.rectTransform, PAD, PAD, nextTierTop + 34f, 26f);
 
+            yield return null;
             // The worn medals, from the bottom up: note, second slot, first slot, caption.
             _medalNote = LibraryWidgets.Label("MedalNote", card, string.Empty, 17f, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.BottomStrip(_medalNote.rectTransform, PAD, PAD, PAD - 10f, 26f);
             float medalTop = PAD + 28f;
             for (int i = Medal.SLOTS - 1; i >= 0; i--)
             {
+                yield return null;
                 _medals[i] = MedalSlot(card, i, medalTop);
                 medalTop += MEDAL_HEIGHT + MEDAL_GAP;
             }
@@ -184,6 +193,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.BottomStrip(medalCaption.rectTransform, PAD, PAD, medalTop - 2f, 26f);
             Divider(card, medalTop + 38f, false);
 
+            yield return null;
             // ---------------------------------------------------------------- the lists
             RectTransform right = LibraryUi.CreateRect("Right", body);
             LibraryWidgets.Inset(right, LEFT_WIDTH + COLUMN_GAP, 0f, 0f, 0f);
@@ -335,8 +345,8 @@ namespace OpenSekai.App.UI
         public void Dispose()
         {
             _enter.TryCancel();
-            _status.Dispose();
-            foreach (MedalPlate medal in _medals) medal.Dispose();
+            _status?.Dispose();
+            foreach (MedalPlate medal in _medals) medal?.Dispose();
         }
 
         private void ApplyEnter(float time)

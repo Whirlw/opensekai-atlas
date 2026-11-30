@@ -18,7 +18,25 @@ namespace OpenSekai.App.Library
             ? AchievementClaims.Decode(File.ReadAllText(ClaimsPath)) : new AchievementClaims();
 
         /// <summary>Every goal with its progress, and which of the reached ones the player has unlocked.</summary>
-        public IReadOnlyList<AchievementProgress> ReadAchievements() => ReadClaims().Apply(History);
+        public IReadOnlyList<AchievementProgress> ReadAchievements()
+        {
+            var history = History;
+            var claims = ReadClaims();
+            long revision = history.AchievementRevision;
+            if (_progress != null && _progressHistory == history && _progressRevision == revision && _progressClaims == claims)
+                return _progress;
+
+            _progress = claims.Apply(history);
+            _progressHistory = history;
+            _progressRevision = revision;
+            _progressClaims = claims;
+            return _progress;
+        }
+
+        private RankingHistory _progressHistory;
+        private long _progressRevision;
+        private AchievementClaims _progressClaims;
+        private IReadOnlyList<AchievementProgress> _progress;
 
         /// <summary>
         /// Unlocks a reached goal, which hands over its medal and avatar. Levels are unlocked in
@@ -55,7 +73,10 @@ namespace OpenSekai.App.Library
             return goal == null || rewards().Any(item => item.Goal.AvatarId == avatarId && item.State == AchievementState.Unlocked);
         }
 
-        private IReadOnlyList<AchievementProgress> RewardAchievements() => ReadClaims().Rewards(History);
+        internal bool OwnsAvatarFromRewards(string avatarId, IReadOnlyList<AchievementProgress> rewards) =>
+            OwnsAvatar(avatarId, () => rewards, Spending);
+
+        internal IReadOnlyList<AchievementProgress> RewardAchievements() => ReadClaims().Rewards(History);
 
         internal void RecordRetryStart(string id, string scoreKey, string sourceId, string source)
         {

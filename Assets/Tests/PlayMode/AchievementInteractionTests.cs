@@ -68,6 +68,24 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ScrollingAnUnlockOffscreenKeepsItsRewardAndRefreshesTheSummary()
+        {
+            AchievementRow row = _screen.View.FindRow("HIT-01");
+            ScrollRect list = row.Root.GetComponentInParent<ScrollRect>();
+            Press(Center(row.Root));
+            Assert.That(row.IsUnlocking, Is.True);
+            list.verticalNormalizedPosition = 0f;
+            yield return null;
+            Assert.That(row.IsUnlocking, Is.True);
+            yield return Until(() => !row.IsUnlocking, 5f);
+            Assert.That(Text("Count"), Is.EqualTo("1"));
+            Assert.That(_store.ReadMedals().Count, Is.EqualTo(1));
+            AchievementRow rebound = _screen.View.FindRow("HIT-01");
+            Assert.That(rebound.Series.UnlockedCount, Is.EqualTo(1));
+            Assert.That(rebound.Step, Is.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator ASwipeTurnsToAnUnlockedLevelAndAVerticalDragScrolls()
         {
             _store.UnlockAchievement("HIT-01");
@@ -87,10 +105,53 @@ namespace OpenSekai.Tests.PlayMode
             ScrollRect list = row.Root.GetComponentInParent<ScrollRect>();
             PointerEventData drag = Begin(center, out GameObject target);
             Move(drag, target, center + new Vector2(1f, 20f));
-            Move(drag, target, center + new Vector2(4f, Screen.height * 0.2f));
+            Assert.That(drag.pointerDrag, Is.SameAs(list.gameObject));
+            Move(drag, drag.pointerDrag, center + new Vector2(4f, Screen.height * 0.2f));
             Assert.That(Mathf.Abs(list.content.anchoredPosition.y), Is.GreaterThan(10f));
-            End(drag, target);
+            End(drag, drag.pointerDrag);
             Assert.That(row.Step, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator MedalFrameCompletionKeepsTheLatestSelection()
+        {
+            // Use a distinct size so this frame starts cold even after another test visits the picker.
+            var size = new Vector2(641f, 137f);
+            using var plate = new MedalPlate(_screen.ModalLayer, "ReusedPlate", size);
+            var frame = plate.Root.Find("Frame").GetComponent<Image>();
+            var look = new MedalLook("Tier four", "halo", null, Color.white, 4, null, false);
+            var start = System.Diagnostics.Stopwatch.StartNew();
+            plate.SetLook(look);
+            start.Stop();
+            TestContext.WriteLine($"Cold medal SetLook on main thread: {start.Elapsed.TotalMilliseconds:F2} ms");
+            var pending = MedalFrames.GetAsync(look.Tier, size);
+            plate.SetEmpty("Empty");
+            yield return Until(() => pending.IsCompleted, 20f);
+            yield return null;
+            Assert.That(pending.IsCompletedSuccessfully, Is.True);
+            Assert.That(frame.enabled, Is.False, "a result for the prior medal cannot replace the empty slot");
+            plate.SetLook(look);
+            Assert.That(frame.enabled, Is.True);
+            Assert.That(frame.sprite, Is.SameAs(pending.Result.Strokes));
+
+            // Same raster operation that used to run inside SetLook. Report timings without a machine-specific limit.
+            start.Restart();
+            MedalArt.RenderFrame(look.Tier, size.x / size.y, size.y * 1.5f, out _, out _, out _, out _);
+            start.Stop();
+            TestContext.WriteLine($"Same medal frame rasterized synchronously: {start.Elapsed.TotalMilliseconds:F2} ms");
+        }
+
+        [UnityTest]
+        public IEnumerator AClaimAfterPreloadingIsVisibleAtHandoff()
+        {
+            Vector2 size = _screen.View.Root.rect.size;
+            _screen.SetPresented(false, false);
+            yield return Until(() => _screen.PrepareEntry(size, 0d), 10f);
+            var before = _screen.Series;
+            _store.UnlockAchievement("HIT-01");
+            _screen.SetPresented(true, false);
+            Assert.That(_screen.Series, Is.Not.SameAs(before));
+            Assert.That(_screen.View.FindRow("HIT-01").Series.UnlockedCount, Is.EqualTo(1));
         }
 
         [UnityTest]

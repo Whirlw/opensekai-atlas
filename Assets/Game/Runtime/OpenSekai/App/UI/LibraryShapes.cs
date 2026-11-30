@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -40,7 +41,7 @@ namespace OpenSekai.App.UI
         private static readonly Dictionary<long, Sprite> _shadows = new Dictionary<long, Sprite>();
         private static readonly Dictionary<LibraryIcon, Sprite> _icons = new Dictionary<LibraryIcon, Sprite>();
         private static readonly Dictionary<(bool, int, int, int), Sprite> _awardChips = new Dictionary<(bool, int, int, int), Sprite>();
-        private static readonly Dictionary<byte, Sprite> _ditheredBands = new Dictionary<byte, Sprite>();
+        private static readonly Dictionary<byte, Task<Sprite>> _ditheredBands = new();
         private static Sprite _glow;
         private static Sprite _band;
         private static Sprite _chevron;
@@ -64,9 +65,9 @@ namespace OpenSekai.App.UI
             {
                 sprite = CreateSliced(corner + "Rect" + pixels, pixels, 0f, corner);
                 _roundedRects[key] = sprite;
-                _frameRadii[sprite] = asked;
             }
 
+            _frameRadii.TryAdd(sprite, asked);
             return sprite;
         }
 
@@ -110,6 +111,61 @@ namespace OpenSekai.App.UI
             return sprite;
         }
 
+        // Each home destination describes the large discs and rings its widgets will request.
+        // Render the misses in one worker job. Idle pages upload one at a time. A tapped
+        // page can use the remaining frame budget to upload more.
+        internal sealed class RoundPreload
+        {
+            private readonly List<(int Radius, int Stroke)> _shapes = new();
+            private Task<Color32[][]> _draw;
+            private int _next;
+
+            internal void Add(float radius, float thickness = 0)
+            {
+                int r = Mathf.Max(1, Mathf.RoundToInt(radius * SCALE));
+                int s = thickness > 0 ? Mathf.Max(1, Mathf.RoundToInt(thickness * SCALE)) : 0;
+                if (!Cached(r, s) && !_shapes.Contains((r, s))) _shapes.Add((r, s));
+            }
+
+            private static long RingKey(int r, int s) => ((long)UiCorner.Round << 56) | ((long)r << 32) | (uint)s;
+
+            private static bool Cached(int r, int s) => s == 0
+                ? _roundedRects.TryGetValue(r * CORNER_KINDS + (int)UiCorner.Round, out var disc) && disc != null
+                : _rings.TryGetValue(RingKey(r, s), out var ring) && ring != null;
+
+            internal bool Advance(double deadline)
+            {
+                if (_next >= _shapes.Count) return true;
+                if (_draw == null)
+                {
+                    _draw = Task.Run(() =>
+                    {
+                        var buffers = new Color32[_shapes.Count][];
+                        for (int i = 0; i < buffers.Length; i++)
+                            buffers[i] = DrawRoundPixels(_shapes[i].Radius, _shapes[i].Stroke);
+                        return buffers;
+                    });
+                }
+                if (!_draw.IsCompleted) return false;
+                var data = _draw.GetAwaiter().GetResult();
+                while (_next < _shapes.Count)
+                {
+                    int index = _next++;
+                    var (r, s) = _shapes[index];
+                    if (Cached(r, s)) continue;
+                    if (s == 0)
+                    {
+                        var sprite = UploadRound("RoundRect" + r, r, data[index]);
+                        _roundedRects[r * CORNER_KINDS + (int)UiCorner.Round] = sprite;
+                    }
+                    else _rings[RingKey(r, s)] = UploadRound("RoundRing" + r + "x" + s, r, data[index]);
+                    data[index] = null;
+                    if (Time.realtimeSinceStartupAsDouble >= deadline) break;
+                }
+                return _next == _shapes.Count;
+            }
+        }
+
         /// <summary>A soft shadow; always round, whatever the skin cuts the panel above it to.</summary>
         internal static Sprite Shadow(float radius, float blur)
         {
@@ -124,16 +180,18 @@ namespace OpenSekai.App.UI
             int border = corner + spread;
             int size = border * 2 + 2;
             var pixels = new Color32[size * size];
-            for (int y = 0; y < size; y++)
+            for (int y = 0; y < size / 2; y++)
             {
-                for (int x = 0; x < size; x++)
+                for (int x = 0; x < size / 2; x++)
                 {
                     float dx = x + 0.5f - Mathf.Clamp(x + 0.5f, border, size - border);
                     float dy = y + 0.5f - Mathf.Clamp(y + 0.5f, border, size - border);
                     float distance = Mathf.Max(0f, Mathf.Sqrt(dx * dx + dy * dy) - corner);
                     float fade = 1f - Mathf.Clamp01(distance / spread);
-                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255f * fade * fade));
+                    var color = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255f * fade * fade));
+                    pixels[y * size + x] = pixels[y * size + size - 1 - x] = color;
                 }
+                System.Array.Copy(pixels, y * size, pixels, (size - 1 - y) * size, size);
             }
 
             Texture2D texture = CreateTexture("Shadow" + corner + "x" + spread, size, size, pixels);
@@ -184,35 +242,45 @@ namespace OpenSekai.App.UI
         /// <see cref="Band"/> with <paramref name="opacity"/> baked in and the ramp dithered: a faint
         /// band tinted by alpha alone shows each 8-bit step as a stripe. Tint it with an opaque color.
         /// </summary>
-        internal static Sprite DitheredBand(byte opacity)
+        internal static Task<Sprite> DitheredBandAsync(byte opacity)
         {
-            if (_ditheredBands.TryGetValue(opacity, out Sprite sprite) && sprite != null)
-            {
-                return sprite;
-            }
+            if (_ditheredBands.TryGetValue(opacity, out var job) &&
+                (!job.IsCompleted || (job.IsCompletedSuccessfully && job.Result != null))) return job;
+            return _ditheredBands[opacity] = CreateBandAsync(opacity);
+        }
 
+        private static async Task<Sprite> CreateBandAsync(byte opacity)
+        {
             const int WIDTH = 1024;
             const int HEIGHT = 48;
+            var lifetime = Application.isPlaying ? Application.exitCancellationToken : default;
+            var pixels = Application.isPlaying
+                ? await Task.Run(() => DrawBand(WIDTH, HEIGHT, opacity), lifetime)
+                : DrawBand(WIDTH, HEIGHT, opacity);
+            lifetime.ThrowIfCancellationRequested();
+            Texture2D texture = CreateTexture("Band" + opacity, WIDTH, HEIGHT, pixels);
+            return Sprite.Create(texture, new Rect(0f, 0f, WIDTH, HEIGHT), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Color32[] DrawBand(int width, int height, byte opacity)
+        {
             const float FADE = 0.3f;
-            var pixels = new Color32[WIDTH * HEIGHT];
+            var pixels = new Color32[width * height];
             // A fixed seed keeps the dither identical between runs, so screenshots stay comparable.
             var random = new System.Random(20261123 + opacity);
-            for (int x = 0; x < WIDTH; x++)
+            for (int x = 0; x < width; x++)
             {
-                float t = (x + 0.5f) / WIDTH;
+                float t = (x + 0.5f) / width;
                 float edge = Mathf.Clamp01(Mathf.Min(t, 1f - t) / FADE);
                 float alpha = edge * edge * (3f - 2f * edge) * opacity;
-                for (int y = 0; y < HEIGHT; y++)
+                for (int y = 0; y < height; y++)
                 {
                     float dithered = alpha + (float)random.NextDouble() - 0.5f;
-                    pixels[y * WIDTH + x] = new Color32(255, 255, 255, (byte)Mathf.Clamp(Mathf.RoundToInt(dithered), 0, opacity));
+                    pixels[y * width + x] = new Color32(255, 255, 255, (byte)Mathf.Clamp(Mathf.RoundToInt(dithered), 0, opacity));
                 }
             }
 
-            Texture2D texture = CreateTexture("Band" + opacity, WIDTH, HEIGHT, pixels);
-            sprite = Sprite.Create(texture, new Rect(0f, 0f, WIDTH, HEIGHT), new Vector2(0.5f, 0.5f), 100f);
-            _ditheredBands[opacity] = sprite;
-            return sprite;
+            return pixels;
         }
 
         /// <summary>
@@ -565,12 +633,17 @@ namespace OpenSekai.App.UI
             }
 
 
+            return UploadRound(name, radius, DrawRoundPixels(radius, stroke));
+        }
+
+        private static Color32[] DrawRoundPixels(int radius, float stroke)
+        {
             // Two extra pixels in the middle give the 9-slice a center to stretch.
             int size = radius * 2 + 2;
             var pixels = new Color32[size * size];
-            for (int y = 0; y < size; y++)
+            for (int y = 0; y < size / 2; y++)
             {
-                for (int x = 0; x < size; x++)
+                for (int x = 0; x < size / 2; x++)
                 {
                     float px = x + 0.5f;
                     float py = y + 0.5f;
@@ -583,10 +656,18 @@ namespace OpenSekai.App.UI
                         alpha *= Mathf.Clamp01(distance - (radius - stroke) + 0.5f);
                     }
 
-                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+                    var color = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+                    pixels[y * size + x] = pixels[y * size + size - 1 - x] = color;
                 }
+                System.Array.Copy(pixels, y * size, pixels, (size - 1 - y) * size, size);
             }
 
+            return pixels;
+        }
+
+        private static Sprite UploadRound(string name, int radius, Color32[] pixels)
+        {
+            int size = radius * 2 + 2;
             Texture2D texture = CreateTexture(name, size, size, pixels);
             return Sprite.Create(
                 texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), PIXELS_PER_UNIT, 0,

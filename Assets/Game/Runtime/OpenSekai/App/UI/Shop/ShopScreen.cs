@@ -16,7 +16,7 @@ namespace OpenSekai.App.UI
     /// Tapping an item opens its exchange card. Like the other parts it builds its own camera and
     /// canvas in the Library scene.
     /// </summary>
-    public sealed class ShopScreen : MonoBehaviour
+    public sealed class ShopScreen : HomePageScreen
     {
         private readonly List<CoinPurchase> _purchases = new List<CoinPurchase>();
         private readonly Dictionary<string, CoinPurchase> _owned = new Dictionary<string, CoinPurchase>(StringComparer.Ordinal);
@@ -71,18 +71,19 @@ namespace OpenSekai.App.UI
         /// <summary>Why the coins could not be read; null when they were.</summary>
         internal string LoadError { get; private set; }
 
-        internal static ShopScreen Create()
+        internal static ShopScreen Create(bool deferBuild = false)
         {
             var host = new GameObject("ShopScreen");
             ShopScreen screen = host.AddComponent<ShopScreen>();
-            screen.Build();
+            screen.BeginLayout(screen.Build(), deferBuild);
             return screen;
         }
 
         // ---------------------------------------------------------------- presentation
 
-        internal void SetPresented(bool presented, bool animate)
+        internal override void SetPresented(bool presented, bool animate)
         {
+            FinishBuild();
             _presented = presented;
             _curtainMotion.TryCancel();
             _curtainMotion = default;
@@ -476,11 +477,20 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- building
 
-        private void Build()
+        internal override LibraryShapes.RoundPreload ShapesForEntry()
+        {
+            var shapes = new LibraryShapes.RoundPreload();
+            ShopCoin.PrepareShapes(shapes, ShopView.COIN);
+            return shapes;
+        }
+
+        private IEnumerator<object> Build()
         {
             _camera = CreateCamera();
+            _camera.enabled = false;
             _camera.transform.SetParent(transform, false);
             _canvasRoot = new GameObject("ShopCanvas", typeof(RectTransform));
+            _canvasRoot.SetActive(false);
             _canvasRoot.transform.SetParent(transform, false);
             Canvas canvas = _canvasRoot.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -493,6 +503,7 @@ namespace OpenSekai.App.UI
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             _raycaster = _canvasRoot.AddComponent<GraphicRaycaster>();
+            _raycaster.enabled = false;
 
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);
@@ -502,9 +513,12 @@ namespace OpenSekai.App.UI
             AddGlow(root, "GlowViolet", HomeTheme.Colors.Violet, 0.1f, new Vector2(1f, 0f), new Vector2(-300f, 140f), 1600f);
             AddGlow(root, "GlowRose", HomeTheme.Colors.Rose, 0.06f, new Vector2(0.7f, 1f), new Vector2(0f, 60f), 1100f);
 
+            yield return null;
             View = new ShopView(root, this);
+            foreach (var step in View.Build()) yield return step;
             ModalLayer = LibraryUi.CreateRect("Modals", root);
             LibraryUi.Stretch(ModalLayer);
+            yield return null;
             _purchase = new ShopPurchasePanel(ModalLayer, this);
             _toast = new UiToast(root, 48f, HomeTheme.Colors.Gold);
 
@@ -512,10 +526,6 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_curtain.rectTransform);
             _curtain.raycastTarget = true;
             _curtain.gameObject.SetActive(false);
-
-            _camera.enabled = false;
-            _raycaster.enabled = false;
-            _canvasRoot.SetActive(false);
         }
 
         private static void AddGlow(RectTransform root, string name, Color32 tint, float alpha, Vector2 anchor, Vector2 position, float size)
@@ -550,8 +560,9 @@ namespace OpenSekai.App.UI
             return camera;
         }
 
-        private void OnDestroy()
+        protected override void OnDestroy()
         {
+            base.OnDestroy();
             _curtainMotion.TryCancel();
             _purchase?.Dispose();
             _toast?.Dispose();

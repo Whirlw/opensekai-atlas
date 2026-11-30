@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using LitMotion;
 using OpenSekai.Shared.Playback;
@@ -39,19 +40,27 @@ namespace OpenSekai.App.UI
         private MotionHandle _replay;
         private Tile _replaying;
 
-        internal RankingBadgeGallery(RectTransform layer, Action refresh = null)
+        internal RankingBadgeGallery(RectTransform layer, Action refresh = null, bool deferTiles = false)
         {
             RectTransform root = LibraryUi.CreateRect("RankingBadges", layer);
             LibraryUi.Stretch(root);
             _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "评级徽章", Close, withSubtitle: true);
             if (refresh != null) _modal.AddRefreshButton(refresh);
             _tiles = new Tile[RankingTiers.Count];
+            root.gameObject.SetActive(false);
+            if (!deferTiles)
+                foreach (var step in BuildTiles()) { }
+        }
+
+        internal IEnumerable<object> BuildTiles()
+        {
             for (int tier = 0; tier < _tiles.Length; tier++)
             {
-                _tiles[tier] = new Tile(_modal.Body, tier, _tiles.Length, this);
+                var tile = new Tile(_modal.Body, tier, _tiles.Length, this);
+                _tiles[tier] = tile;
+                tile.Rest();
+                yield return null;
             }
-
-            root.gameObject.SetActive(false);
         }
 
         internal bool IsOpen => _modal.IsOpen;

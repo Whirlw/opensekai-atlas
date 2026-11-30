@@ -87,7 +87,7 @@ namespace OpenSekai.App.UI
 
         private void Update()
         {
-            if (_animated && !canvasRenderer.cull) SetVerticesDirty();
+            if (_animated && !canvasRenderer.cull && canvasRenderer.GetInheritedAlpha() > 0f) SetVerticesDirty();
         }
     }
 }

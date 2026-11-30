@@ -43,11 +43,22 @@ namespace OpenSekai.App.Library
             return Achievements.LegacySnapshot();
         }
 
-        internal void InvalidateAchievements() => _achievements = null;
+        private long _achievementRevision;
+        internal long AchievementRevision
+        {
+            get { EnsureLoaded(); return _achievementRevision; }
+        }
+
+        internal void InvalidateAchievements()
+        {
+            _achievements = null;
+            _achievementRevision++;
+        }
 
         internal void AppendAchievement(AchievementEvent contribution)
         {
-            if (_achievements != null && !_achievements.TryAppend(contribution)) InvalidateAchievements();
+            _achievementRevision++;
+            if (_achievements != null && !_achievements.TryAppend(contribution)) _achievements = null;
         }
 
         private RankingSettlement WithReached(RankingSettlement receipt)

@@ -46,7 +46,7 @@ namespace OpenSekai.App.UI
     /// canvas in the Library scene. Every read and write goes through <see cref="PlayerProfileStore"/>
     /// and <see cref="DanChallengeService"/> on the main thread.
     /// </summary>
-    public sealed class DanScreen : MonoBehaviour
+    public sealed class DanScreen : HomePageScreen
     {
         private readonly List<DanRecord> _records = new List<DanRecord>();
         private readonly Dictionary<string, DanSongInfo> _songs = new Dictionary<string, DanSongInfo>(StringComparer.Ordinal);
@@ -104,19 +104,20 @@ namespace OpenSekai.App.UI
 
         internal DanPreparePanel Prepare => _prepare;
 
-        internal static DanScreen Create()
+        internal static DanScreen Create(bool deferBuild = false)
         {
             var host = new GameObject("DanScreen");
             DanScreen screen = host.AddComponent<DanScreen>();
-            screen.Build();
+            screen.BeginLayout(screen.Build(), deferBuild);
             if (ServerChartDownloads.Current != null) ServerChartDownloads.Current.Imported += screen.OnWebChartImported;
             return screen;
         }
 
         // ---------------------------------------------------------------- presentation
 
-        internal void SetPresented(bool presented, bool animate)
+        internal override void SetPresented(bool presented, bool animate)
         {
+            FinishBuild();
             _presented = presented;
             _curtainMotion.TryCancel();
             _curtainMotion = default;
@@ -677,11 +678,13 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- building
 
-        private void Build()
+        private IEnumerator<object> Build()
         {
             _camera = CreateCamera();
+            _camera.enabled = false;
             _camera.transform.SetParent(transform, false);
             _canvasRoot = new GameObject("DanCanvas", typeof(RectTransform));
+            _canvasRoot.SetActive(false);
             _canvasRoot.transform.SetParent(transform, false);
             Canvas canvas = _canvasRoot.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -694,6 +697,7 @@ namespace OpenSekai.App.UI
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             _raycaster = _canvasRoot.AddComponent<GraphicRaycaster>();
+            _raycaster.enabled = false;
 
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);
@@ -702,13 +706,19 @@ namespace OpenSekai.App.UI
             AddGlow(root, "GlowViolet", HomeTheme.Colors.Violet, 0.1f, new Vector2(1f, 0f), new Vector2(-320f, 160f), 1600f);
             AddGlow(root, "GlowRose", HomeTheme.Colors.Rose, 0.05f, new Vector2(0.65f, 1f), new Vector2(0f, 60f), 1100f);
 
+            yield return null;
             View = new DanView(root, this);
+            yield return null;
             _result = new DanResultPage(root, CloseResult, StartChallenge, EquipFromResult);
             ModalLayer = LibraryUi.CreateRect("Modals", root);
             LibraryUi.Stretch(ModalLayer);
+            yield return null;
             _editor = new DanEditorPanel(ModalLayer, SaveEdited, ShowToast);
+            yield return null;
             _share = new DanSharePanel(ModalLayer, IsSaved, SaveShared, ShowShared);
+            yield return null;
             _delete = new DanDeletePanel(ModalLayer);
+            yield return null;
             _prepare = new DanPreparePanel(ModalLayer, CancelStart, RetryStart, () =>
             {
                 _prepare.Hide();
@@ -720,10 +730,6 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_curtain.rectTransform);
             _curtain.raycastTarget = true;
             _curtain.gameObject.SetActive(false);
-
-            _camera.enabled = false;
-            _raycaster.enabled = false;
-            _canvasRoot.SetActive(false);
         }
 
         private static Image AddGlow(RectTransform root, string name, Color32 tint, float alpha, Vector2 anchor, Vector2 position, float size)
@@ -759,8 +765,9 @@ namespace OpenSekai.App.UI
             return camera;
         }
 
-        private void OnDestroy()
+        protected override void OnDestroy()
         {
+            base.OnDestroy();
             _curtainMotion.TryCancel();
             if (ServerChartDownloads.Current != null) ServerChartDownloads.Current.Imported -= OnWebChartImported;
             // A start that already handed the first song over keeps running; only a pending one is cancelled.

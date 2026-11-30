@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
 using LitMotion;
 using OpenSekai.App.Library;
 using UnityEngine;
@@ -11,16 +13,40 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// The 成就 part: how many levels are unlocked and the latest ones on the left, every achievement
     /// with its medal and progress on the right, filtered by the backend's groups. Progress comes
-    /// from <see cref="PlayerProfileStore.ReadAchievements"/> on the main thread each time the part
-    /// opens; a tap on a reached one unlocks it, which hands over its medal and avatar. Like the
+    /// from an immutable progress snapshot. A tap on a reached one unlocks it and hands over its medal and avatar. Like the
     /// other parts it builds its own camera and canvas in the Library scene.
     /// </summary>
-    public sealed class AchievementScreen : MonoBehaviour
+    public sealed class AchievementScreen : HomePageScreen
     {
-        private readonly List<AchievementProgress> _items = new List<AchievementProgress>();
+        private sealed class EntryData
+        {
+            internal readonly IReadOnlyList<AchievementProgress> Items;
+            internal readonly IReadOnlyList<AchievementSeries> Series;
+            internal readonly IReadOnlyList<AchievementSeries> Sorted;
+            internal readonly IReadOnlyList<AchievementProgress> Recent;
+
+            internal EntryData(IReadOnlyList<AchievementProgress> items)
+            {
+                Items = items;
+                Series = AchievementSeries.Group(items);
+                Sorted = AchievementSeries.Sort(Series);
+                Recent = items.Where(item => item.UnlockedAtUtc.HasValue)
+                    .OrderByDescending(item => item.UnlockedAtUtc.Value).ToArray();
+            }
+        }
+
+        private static readonly EntryData Empty = new(Array.Empty<AchievementProgress>());
+        private EntryData _data = Empty;
+        private Task<EntryData> _preparation;
+        private IEnumerator<object> _binding;
+        private IReadOnlyList<AchievementProgress> _source;
+        private Vector2 _preparedSize;
+        private bool _prepared;
+        private bool _prepareFailed;
         private PlayerProfileStore _store;
         private Camera _camera;
         private GameObject _canvasRoot;
+        private CanvasGroup _visibility;
         private GraphicRaycaster _raycaster;
         private Image _curtain;
         private MotionHandle _curtainMotion;
@@ -28,19 +54,23 @@ namespace OpenSekai.App.UI
         private AchievementUnlockPopup _preview;
         private AchievementRewardPanel _rewards;
         private UiToast _toast;
-        private IReadOnlyList<AchievementSeries> _series = Array.Empty<AchievementSeries>();
         private bool _presented;
 
         /// <summary>The back button (and back with nothing open): leave the part.</summary>
         internal event Action BackRequested;
 
         internal bool IsPresented => _presented;
+        internal bool IsEntryPrepared => _prepared;
 
         /// <summary>The store the page reads; the local profile unless a tool swapped in another.</summary>
         internal PlayerProfileStore Store
         {
             get => _store ?? PlayerProfileStore.Local;
-            set => _store = value;
+            set
+            {
+                if (_store != value) ResetPreparation();
+                _store = value;
+            }
         }
 
         internal AchievementView View { get; private set; }
@@ -48,10 +78,11 @@ namespace OpenSekai.App.UI
         internal RectTransform ModalLayer { get; private set; }
 
         /// <summary>Every goal, in the backend's order.</summary>
-        internal IReadOnlyList<AchievementProgress> Items => _items;
+        internal IReadOnlyList<AchievementProgress> Items => _data.Items;
+        internal IReadOnlyList<AchievementProgress> Recent => _data.Recent;
 
         /// <summary>The goals as achievements with their levels, in the backend's order.</summary>
-        internal IReadOnlyList<AchievementSeries> Series => _series;
+        internal IReadOnlyList<AchievementSeries> Series => _data.Series;
 
         /// <summary>Plays on record; null when they could not be read.</summary>
         internal int? PlayCount { get; private set; }
@@ -61,28 +92,30 @@ namespace OpenSekai.App.UI
         /// <summary>Why the goals could not be read; null when they were.</summary>
         internal string LoadError { get; private set; }
 
-        internal static AchievementScreen Create()
+        internal static AchievementScreen Create(bool deferBuild = false)
         {
             var host = new GameObject("AchievementScreen");
             AchievementScreen screen = host.AddComponent<AchievementScreen>();
-            screen.Build();
+            screen.BeginLayout(screen.Build(), deferBuild);
             return screen;
         }
 
         // ---------------------------------------------------------------- presentation
 
-        internal void SetPresented(bool presented, bool animate)
+        internal override void SetPresented(bool presented, bool animate)
         {
+            FinishBuild();
             _presented = presented;
             _curtainMotion.TryCancel();
             _curtainMotion = default;
             _curtain.gameObject.SetActive(false);
             _camera.enabled = presented;
             _raycaster.enabled = presented;
+            _visibility.alpha = presented ? 1f : 0f;
             if (!presented)
             {
                 _settings?.Hide();
-                _preview.Hide();
+                _preview?.Hide();
                 _rewards.Close();
                 _toast.Hide();
                 View.Stop();
@@ -90,7 +123,14 @@ namespace OpenSekai.App.UI
 
             _canvasRoot.SetActive(presented);
             if (!presented) return;
-            Reload();
+            bool reuse = _prepared && _preparedSize == ((RectTransform)_canvasRoot.transform).rect.size;
+            if (reuse)
+            {
+                try { reuse = ReferenceEquals(_source, Store.ReadAchievements()); }
+                catch (Exception) { reuse = false; } // Reload displays the storage error.
+            }
+            if (reuse) ResetPreparation();
+            else Reload();
             if (!animate)
             {
                 View.SkipEnter();
@@ -161,10 +201,73 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- data
 
+        internal override LibraryShapes.RoundPreload ShapesForEntry()
+        {
+            var shapes = new LibraryShapes.RoundPreload();
+            AchievementView.PrepareShapes(shapes);
+            AchievementRewardPanel.PrepareShapes(shapes);
+            return shapes;
+        }
+
+        internal override bool PrepareContent(Vector2 canvasSize, double deadline)
+        {
+            if (_preparedSize != canvasSize && (_prepared || _binding != null)) ResetPreparation();
+            if (_prepared) return true;
+            if (_preparation == null && !_prepareFailed)
+            {
+                try
+                {
+                    var source = Store.ReadAchievements();
+                    PlayCount = Store.ReadHistory(0, 1).TotalCount;
+                    _source = source;
+                    _preparation = Task.Run(() => new EntryData(source));
+                }
+                catch (Exception) { _prepareFailed = true; } // Normal presentation handles unreadable saves.
+            }
+            if (!IsBuilt)
+            {
+                AdvanceBuild();
+                // Enable each new graphic as it is constructed, so TMP and uGUI can process
+                // layout across frames. The camera and raycaster stay disabled until handoff.
+                if (_canvasRoot != null && !_canvasRoot.activeSelf) _canvasRoot.SetActive(true);
+                return false;
+            }
+            if (_prepareFailed) return true;
+            if (!_preparation.IsCompleted) return false;
+            if (_binding == null)
+            {
+                _data = _preparation.GetAwaiter().GetResult();
+                LoadError = null;
+                _preparedSize = canvasSize;
+                if (!_canvasRoot.activeSelf) _canvasRoot.SetActive(true);
+                _binding = View.BindSteps();
+            }
+            if (_binding.MoveNext()) return false;
+            _binding.Dispose();
+            _binding = null;
+            _prepared = true;
+            return true;
+        }
+
+        internal void InvalidatePreparedProgress(IReadOnlyList<AchievementProgress> current)
+        {
+            if (_prepareFailed || !ReferenceEquals(_source, current)) ResetPreparation();
+        }
+
+        private void ResetPreparation()
+        {
+            _binding?.Dispose();
+            _binding = null;
+            _prepared = false;
+            _prepareFailed = false;
+            _source = null;
+            _preparation = null;
+        }
+
         internal void Reload()
         {
-            _items.Clear();
-            _series = Array.Empty<AchievementSeries>();
+            ResetPreparation();
+            _data = Empty;
             PlayCount = null;
             try
             {
@@ -193,13 +296,14 @@ namespace OpenSekai.App.UI
         /// <summary>The achievements the current filter lets through, what can be unlocked first.</summary>
         internal IReadOnlyList<AchievementSeries> Filtered()
         {
+            if (Filter == AchievementCategory.All) return _data.Sorted;
             var filtered = new List<AchievementSeries>();
-            foreach (AchievementSeries series in _series)
+            foreach (AchievementSeries series in _data.Sorted)
             {
                 if (Filter == AchievementCategory.All || AchievementCopy.For(series.Steps[0]).Category == Filter) filtered.Add(series);
             }
 
-            return AchievementSeries.Sort(filtered);
+            return filtered;
         }
 
         /// <summary>
@@ -211,7 +315,6 @@ namespace OpenSekai.App.UI
             try
             {
                 Store.UnlockAchievement(id);
-                _items.Clear();
                 ReadItems();
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException ||
@@ -223,7 +326,7 @@ namespace OpenSekai.App.UI
                 return null;
             }
 
-            foreach (AchievementSeries series in _series)
+            foreach (AchievementSeries series in Series)
             {
                 if (series.IndexOf(id) >= 0) return series;
             }
@@ -245,26 +348,30 @@ namespace OpenSekai.App.UI
 
         private void ReadItems()
         {
-            _items.AddRange(Store.ReadAchievements());
-            _series = AchievementSeries.Group(_items);
+            _data = new EntryData(Store.ReadAchievements());
         }
 
         /// <summary>The unlock card for <paramref name="ids"/>, held at <paramref name="seconds"/> in, for screenshots.</summary>
         internal void PreviewUnlock(IReadOnlyList<string> ids, string context, float seconds)
         {
+            _preview ??= new AchievementUnlockPopup((RectTransform)_canvasRoot.transform, 18f);
             if (_preview.Bind(ids, context)) _preview.Seek(seconds);
         }
 
-        internal void EndPreview() => _preview.Hide();
+        internal void EndPreview() => _preview?.Hide();
 
         // ---------------------------------------------------------------- building
 
-        private void Build()
+        private IEnumerator<object> Build()
         {
             _camera = CreateCamera();
+            _camera.enabled = false;
             _camera.transform.SetParent(transform, false);
             _canvasRoot = new GameObject("AchievementCanvas", typeof(RectTransform));
+            _canvasRoot.SetActive(false);
             _canvasRoot.transform.SetParent(transform, false);
+            _visibility = _canvasRoot.AddComponent<CanvasGroup>();
+            _visibility.alpha = 0f;
             Canvas canvas = _canvasRoot.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = _camera;
@@ -276,6 +383,7 @@ namespace OpenSekai.App.UI
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             _raycaster = _canvasRoot.AddComponent<GraphicRaycaster>();
+            _raycaster.enabled = false;
 
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);
@@ -285,21 +393,20 @@ namespace OpenSekai.App.UI
             AddGlow(root, "GlowViolet", HomeTheme.Colors.Violet, 0.1f, new Vector2(1f, 0f), new Vector2(-320f, 160f), 1600f);
             AddGlow(root, "GlowRose", HomeTheme.Colors.Rose, 0.05f, new Vector2(0.65f, 1f), new Vector2(0f, 60f), 1100f);
 
+            yield return null;
             View = new AchievementView(root, this);
             ModalLayer = LibraryUi.CreateRect("Modals", root);
             LibraryUi.Stretch(ModalLayer);
+            yield return null;
             _rewards = new AchievementRewardPanel(ModalLayer);
+            yield return null;
+            foreach (var step in _rewards.Build()) yield return step;
             _toast = new UiToast(root, 48f, HomeTheme.Colors.Gold);
-            _preview = new AchievementUnlockPopup(root, 18f);
-
+            yield return null;
             _curtain = LibraryUi.CreateImage("Curtain", root, LibraryTheme.Colors.Ground);
             LibraryUi.Stretch(_curtain.rectTransform);
             _curtain.raycastTarget = true;
             _curtain.gameObject.SetActive(false);
-
-            _camera.enabled = false;
-            _raycaster.enabled = false;
-            _canvasRoot.SetActive(false);
         }
 
         private static void AddGlow(RectTransform root, string name, Color32 tint, float alpha, Vector2 anchor, Vector2 position, float size)
@@ -334,8 +441,10 @@ namespace OpenSekai.App.UI
             return camera;
         }
 
-        private void OnDestroy()
+        protected override void OnDestroy()
         {
+            base.OnDestroy();
+            ResetPreparation();
             _curtainMotion.TryCancel();
             _preview?.Dispose();
             _rewards?.Dispose();

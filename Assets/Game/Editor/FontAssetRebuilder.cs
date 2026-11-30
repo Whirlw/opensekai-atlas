@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
+using OpenSekai.App.Library;
+using OpenSekai.App.UI;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
@@ -45,17 +48,37 @@ namespace OpenSekai.EditorTools
                 "最佳成绩最大连击自动演奏开始缺少音乐文件无法上次游玩还没有记录不完整" +
                 "完成一次后这里会显示判定分布和重新的即可首按标题等级最近制谱人难度分组排序" +
                 "综合评价达成情况未通关全连完美游玩时间新到旧低高中止失败成绩暂无分类未知" +
-                "音量预览详情操作删除取消收藏只看已全部更多精选单人模式";
+                "音量预览详情操作删除取消收藏只看已全部更多精选单人模式" +
+                "游玩模式可以同时开启多个模式当前模式的成绩按记录自动演奏手动演奏练习无变速死亡完美" +
+                "由系统完成整首演奏用来观看谱面全曲练习可调整倍速和进度忽略谱面里的变速音符匀速下落" +
+                "出现非判定就立即重试再点一次关闭断连时立即失败再点一次切到不能与或同时开启已开启互斥" +
+                "下落速度跟随倍速判定窗口跟随倍速" +
+                "达成目标后在这里点击解锁奖牌和头像随之领取解锁进度累计击打游戏次数最近解锁奖励" +
+                "还没有解锁的成就打一局或挑战一个段位进度就会累计起来尚未达成专属头像在编辑资料里选用" +
+                "金币稀有奖牌可以佩戴在个人信息页和首页保存选择头像与昵称保存在本机导出备份时一并带走输入不能为空" +
+                "部分成就授予成就奖牌首次通过段位取得段位牌可佩戴两块奖牌展示左右槽位不佩戴" +
+                "评级徽章点按徽章重播评级升级特效当前评级分起还差档案暂时无法读取" +
+                "来源网页曲包下载链接已复制检查刷新中规则尚未核验暂按发布方返回的数据无法解析" +
+                "已与发布版本核对成绩可计入此来源不提供谱面内容或等级与发布版本不一致发布方未将此谱面列为";
             var glyphs = new System.Text.StringBuilder(LABELS);
+            foreach (string name in AchievementCopy.CategoryNames) glyphs.Append(name);
+            for (int tier = 0; tier < RankingTiers.Count; tier++) glyphs.Append(RankingTiers.Name(tier));
+            foreach (var goal in AchievementGoals.All)
+            {
+                var look = AchievementCopy.For(goal.Id);
+                glyphs.Append(look.Title).Append(look.Goal).Append(look.Rule).Append(look.Latin).Append(look.SubMark);
+                glyphs.Append(goal.MedalDisplayName).Append(goal.AvatarName);
+            }
             for (char c = ' '; c <= '~'; c++) glyphs.Append(c);
             for (char c = 'ぁ'; c <= 'ゖ'; c++) glyphs.Append(c);
             for (char c = 'ァ'; c <= 'ヺ'; c++) glyphs.Append(c);
+            string characters = new string(glyphs.ToString().Distinct().ToArray());
             using (GeneratedAssetSaveGuard.AllowSaves())
             {
                 foreach (string path in new[] { NEW_MEDIUM_DYNAMIC, NEW_BOLD_DYNAMIC })
                 {
                     var asset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
-                    if (!asset.TryAddCharacters(glyphs.ToString(), out string missing))
+                    if (!asset.TryAddCharacters(characters, out string missing))
                         Debug.LogWarning("[FontRebuild] Missing library glyphs in " + path + ": " + missing);
                     var serialized = new SerializedObject(asset);
                     serialized.FindProperty("m_ClearDynamicDataOnBuild").boolValue = false;

@@ -137,6 +137,12 @@ namespace OpenSekai.App.UI
 
         private string _id;
 
+        internal static void PrepareShapes(LibraryShapes.RoundPreload shapes, float size)
+        {
+            shapes.Add(size * 0.5f);
+            shapes.Add(size * 0.5f, Mathf.Max(2f, size * 0.025f));
+        }
+
         internal ProfileAvatarView(Transform parent, string name, float size, bool glow = true)
         {
             _size = size;

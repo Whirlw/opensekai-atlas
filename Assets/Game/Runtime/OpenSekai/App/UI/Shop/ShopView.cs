@@ -22,7 +22,7 @@ namespace OpenSekai.App.UI
         private const float COLUMN_GAP = 28f;
         private static float CARD_RADIUS => LibraryTheme.Radius.CARD;
         private const float PAD = 32f;
-        private const float COIN = 132f;
+        internal const float COIN = 132f;
         private const float HERO_TOP = 84f;
         private const float HERO_HEIGHT = 156f;
         private const float STAT_TOP = HERO_TOP + HERO_HEIGHT + 24f;
@@ -42,28 +42,28 @@ namespace OpenSekai.App.UI
 
         private readonly ShopScreen _screen;
         private readonly RectTransform _root;
-        private readonly CanvasGroup _leftGroup;
-        private readonly RectTransform _leftCard;
-        private readonly CanvasGroup _rightGroup;
-        private readonly RectTransform _rightCard;
+        private CanvasGroup _leftGroup;
+        private RectTransform _leftCard;
+        private CanvasGroup _rightGroup;
+        private RectTransform _rightCard;
 
-        private readonly ShopCoin _coin;
-        private readonly TextMeshProUGUI _balance;
+        private ShopCoin _coin;
+        private TextMeshProUGUI _balance;
         private readonly Stat[] _stats = new Stat[2];
-        private readonly RectTransform _historyContent;
-        private readonly ScrollRect _historyScroll;
+        private RectTransform _historyContent;
+        private ScrollRect _historyScroll;
         private readonly List<PurchaseRow> _historyRows = new List<PurchaseRow>();
-        private readonly TextMeshProUGUI _historyEmpty;
+        private TextMeshProUGUI _historyEmpty;
 
-        private readonly HomePageTabs _tabs;
-        private readonly TextMeshProUGUI _ownedCount;
-        private readonly RectTransform _gridContent;
-        private readonly ScrollRect _gridScroll;
+        private HomePageTabs _tabs;
+        private TextMeshProUGUI _ownedCount;
+        private RectTransform _gridContent;
+        private ScrollRect _gridScroll;
         private readonly List<ShopTile> _tiles = new List<ShopTile>();
-        private readonly RectTransform _shelves;
+        private RectTransform _shelves;
         private readonly ShopShelf[] _shelfCards = new ShopShelf[3];
-        private readonly TextMeshProUGUI _shelfTitle;
-        private readonly TextMeshProUGUI _goodsError;
+        private TextMeshProUGUI _shelfTitle;
+        private TextMeshProUGUI _goodsError;
 
         private long _target;
         private long _shownCount = long.MinValue;
@@ -80,6 +80,11 @@ namespace OpenSekai.App.UI
             _screen = screen;
             _root = LibraryUi.CreateRect("ShopPage", parent);
             LibraryUi.Stretch(_root);
+        }
+
+        internal IEnumerable<object> Build()
+        {
+            var screen = _screen;
 
             RectTransform bar = ServerWidgets.TopBar(_root, ShopCopy.TITLE, screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle, out float rightInset);
             LibraryView.AddBarButton(bar, "Refresh", LibraryIcon.Refresh, screen.RefreshCoins, rightInset);
@@ -90,6 +95,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Inset(body, margin, 48f, margin, LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
             Vector2 topLeft = new Vector2(0f, 1f);
 
+            yield return null;
             // ---------------------------------------------------------------- the wallet
             RectTransform left = LibraryUi.CreateRect("Left", body);
             left.anchorMin = Vector2.zero;
@@ -103,6 +109,7 @@ namespace OpenSekai.App.UI
             TextMeshProUGUI walletTitle = LibraryWidgets.Label("Title", wallet, ShopCopy.WALLET, 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(walletTitle.rectTransform, PAD, PAD, 26f, 40f);
 
+            yield return null;
             _coin = new ShopCoin(wallet, "WalletCoin", COIN);
             LibraryWidgets.Place(_coin.Root, topLeft, new Vector2(0.5f, 0.5f), new Vector2(PAD + 8f + COIN * 0.5f, -(HERO_TOP + HERO_HEIGHT * 0.5f)),
                 new Vector2(COIN, COIN));
@@ -115,6 +122,7 @@ namespace OpenSekai.App.UI
             _balance.alignment = TextAlignmentOptions.Left;
             LibraryWidgets.TopStrip(_balance.rectTransform, textLeft, PAD, HERO_TOP + 44f, 92f);
 
+            yield return null;
             float statWidth = (LEFT_WIDTH - PAD * 2f - 16f) * 0.5f;
             for (int i = 0; i < _stats.Length; i++)
             {
@@ -130,6 +138,7 @@ namespace OpenSekai.App.UI
             _historyEmpty.alignment = TextAlignmentOptions.Top;
             LibraryWidgets.Inset(_historyEmpty.rectTransform, 24f, 0f, 24f, 18f);
 
+            yield return null;
             // ---------------------------------------------------------------- the goods
             RectTransform right = LibraryUi.CreateRect("Right", body);
             LibraryWidgets.Inset(right, LEFT_WIDTH + COLUMN_GAP, 0f, 0f, 0f);
@@ -157,6 +166,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(_shelfTitle.rectTransform, 0f, 0f, 10f, 30f);
             for (int i = 0; i < _shelfCards.Length; i++)
             {
+                yield return null;
                 _shelfCards[i] = new ShopShelf(_shelves, (ShopCategory)(i + 1));
             }
 

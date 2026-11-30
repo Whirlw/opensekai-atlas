@@ -1,5 +1,8 @@
+using System.Threading.Tasks;
 using System.Collections.Generic;
+using System;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace OpenSekai.App.UI
 {
@@ -13,48 +16,86 @@ namespace OpenSekai.App.UI
         /// <summary>Device pixels per canvas unit on the largest phone screens, as for the Ranking Score crests.</summary>
         private const float DEVICE_SCALE = 1.5f;
 
-        private static readonly Dictionary<(int Tier, int Width, int Height), Frame> _frames =
-            new Dictionary<(int, int, int), Frame>();
+        private static readonly Dictionary<(int Tier, int Width, int Height), Task<Frame>> _frames = new();
 
-        private static readonly Dictionary<(int Tier, int Width, int Height), Sprite> _compact =
-            new Dictionary<(int, int, int), Sprite>();
+        private static readonly Dictionary<(int Tier, int Width, int Height), Task<Sprite>> _compact = new();
 
         private static readonly Dictionary<int, Sprite> _patterns = new Dictionary<int, Sprite>();
 
         /// <summary>The frame of <paramref name="tier"/> for a plate of <paramref name="size"/> canvas units.</summary>
-        internal static Frame Get(int tier, Vector2 size)
+        internal static Task<Frame> GetAsync(int tier, Vector2 size)
         {
             var key = (tier, Mathf.RoundToInt(size.x), Mathf.RoundToInt(size.y));
-            // Leaving play mode in the editor destroys the textures.
-            if (_frames.TryGetValue(key, out Frame frame) && frame.Strokes != null && frame.Lights != null)
-            {
-                return frame;
-            }
+            if (_frames.TryGetValue(key, out Task<Frame> existing) &&
+                (!existing.IsCompleted || (existing.IsCompletedSuccessfully && existing.Result.Strokes != null)))
+                return existing;
 
-            MedalArt.RenderFrame(tier, size.x / size.y, size.y * DEVICE_SCALE, out byte[] strokes, out byte[] lights, out int width,
-                out int height);
-            string name = "Medal" + tier + "-" + key.Item2 + "x" + key.Item3;
-            frame = new Frame(
-                CreateSprite(CreateTexture(name, width, height, strokes, TextureWrapMode.Clamp), 100f),
-                CreateSprite(CreateTexture(name + "Lights", width, height, lights, TextureWrapMode.Clamp), 100f));
+            var frame = DrawFrameAsync(tier, size);
             _frames[key] = frame;
             return frame;
         }
 
-        /// <summary>The frame of <paramref name="tier"/> for a medal drawn small, <paramref name="size"/> canvas units large.</summary>
-        internal static Sprite Compact(int tier, Vector2 size)
+        private static async Task<Frame> DrawFrameAsync(int tier, Vector2 size)
         {
-            var key = (tier, Mathf.RoundToInt(size.x), Mathf.RoundToInt(size.y));
-            if (_compact.TryGetValue(key, out Sprite frame) && frame != null && frame.texture != null)
+            (byte[] strokes, byte[] lights, int width, int height) Render()
             {
-                return frame;
+                MedalArt.RenderFrame(tier, size.x / size.y, size.y * DEVICE_SCALE, out var strokes, out var lights,
+                    out int width, out int height);
+                return (strokes, lights, width, height);
             }
 
-            byte[] pixels = MedalArt.RenderCompactFrame(tier, size.x / size.y, size.y * DEVICE_SCALE, out int width, out int height);
-            frame = CreateSprite(CreateTexture("MedalChip" + tier + "-" + key.Item2 + "x" + key.Item3, width, height, pixels,
-                TextureWrapMode.Clamp), 100f);
-            _compact[key] = frame;
-            return frame;
+            var lifetime = Application.isPlaying ? Application.exitCancellationToken : default;
+            var pixels = Application.isPlaying ? await Task.Run(Render, lifetime) : Render();
+            lifetime.ThrowIfCancellationRequested();
+            string name = "Medal" + tier + "-" + Mathf.RoundToInt(size.x) + "x" + Mathf.RoundToInt(size.y);
+            return new Frame(
+                CreateSprite(CreateTexture(name, pixels.width, pixels.height, pixels.strokes, TextureWrapMode.Clamp), 100f),
+                CreateSprite(CreateTexture(name + "Lights", pixels.width, pixels.height, pixels.lights, TextureWrapMode.Clamp), 100f));
+        }
+
+        /// <summary>The frame of <paramref name="tier"/> for a medal drawn small, <paramref name="size"/> canvas units large.</summary>
+        private static Task<Sprite> CompactAsync(int tier, Vector2 size)
+        {
+            var key = (tier, Mathf.RoundToInt(size.x), Mathf.RoundToInt(size.y));
+            if (_compact.TryGetValue(key, out var job) &&
+                (!job.IsCompleted || (job.IsCompletedSuccessfully && job.Result != null))) return job;
+            return _compact[key] = DrawCompactAsync(tier, size);
+        }
+
+        private static async Task<Sprite> DrawCompactAsync(int tier, Vector2 size)
+        {
+            (byte[] pixels, int width, int height) Render()
+            {
+                var bytes = MedalArt.RenderCompactFrame(tier, size.x / size.y, size.y * DEVICE_SCALE, out int w, out int h);
+                return (bytes, w, h);
+            }
+            var lifetime = Application.isPlaying ? Application.exitCancellationToken : default;
+            var data = Application.isPlaying ? await Task.Run(Render, lifetime) : Render();
+            lifetime.ThrowIfCancellationRequested();
+            string name = "MedalChip" + tier + "-" + Mathf.RoundToInt(size.x) + "x" + Mathf.RoundToInt(size.y);
+            return CreateSprite(CreateTexture(name, data.width, data.height, data.pixels, TextureWrapMode.Clamp), 100f);
+        }
+
+        internal sealed class CompactFrame
+        {
+            private Task<Sprite> _current;
+
+            internal async void Show(Image image, bool visible, int tier, Vector2 size)
+            {
+                var job = visible ? CompactAsync(tier, size) : null;
+                _current = job;
+                image.enabled = job != null && job.IsCompletedSuccessfully;
+                if (job == null) return;
+                try
+                {
+                    Sprite sprite = await job;
+                    if (_current != job || image == null) return;
+                    image.sprite = sprite;
+                    image.enabled = true;
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception error) { Debug.LogException(error); }
+            }
         }
 
         /// <summary>One tile of the 段位 pattern for a plate face <paramref name="faceHeight"/> units high; draw it tiled.</summary>

@@ -158,7 +158,10 @@ namespace OpenSekai.App.UI
             detailRoot.offsetMin = Vector2.zero;
             detailRoot.offsetMax = Vector2.zero;
             _detail = new LibraryDetailPanel(detailRoot, LIST_PADDING_TOP, PlaySelected, presenter.OpenActionsForSelected, OnDetailsButton, OpenModes);
+            yield return null;
             BuildModes(overlay);
+            yield return null;
+            _chartInfo = new LibraryChartInfoPanel(_page.transform, CheckChartRankAsync);
             _preview = _page.AddComponent<LibraryPreview>();
             _preview.Initialize(_detail);
 
@@ -565,7 +568,7 @@ namespace OpenSekai.App.UI
         /// </summary>
         private LibraryModePanel _modes;
 
-        private void OpenModes() { RefreshModes(); _modes.Open(); }
+        private void OpenModes() => _modes.Open();
 
         private void BuildModes(RectTransform parent)
         {
@@ -705,7 +708,6 @@ namespace OpenSekai.App.UI
             {
                 case ChartInfoAccess.Open:
                     UiSound.Play(UiCue.Press);
-                    _chartInfo ??= new LibraryChartInfoPanel(_page.transform, CheckChartRankAsync);
                     _chartInfo.Show(item);
                     break;
                 case ChartInfoAccess.Check:

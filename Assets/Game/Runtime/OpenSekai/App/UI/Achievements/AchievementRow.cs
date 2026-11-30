@@ -134,11 +134,11 @@ namespace OpenSekai.App.UI
         private float UnlockLength => HasNext ? NEXT_SLIDE + NEXT_SLIDE_LENGTH : SETTLED;
 
         /// <summary>Shows <paramref name="series"/> at the level to work on, and drops any motion.</summary>
-        internal void Bind(AchievementSeries series)
+        internal void Bind(AchievementSeries series, int? step = null)
         {
             Stop();
             Series = series;
-            _position = series.CurrentStep;
+            _position = Mathf.Clamp(step ?? series.CurrentStep, 0, series.OpenCount - 1);
             _starCount = series.OpenCount;
             _blink = 1f;
             BindStars(series);

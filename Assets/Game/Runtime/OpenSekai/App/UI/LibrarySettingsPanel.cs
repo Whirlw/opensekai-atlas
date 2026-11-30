@@ -80,8 +80,9 @@ namespace OpenSekai.App.UI
         private RectTransform _developerControls;
         private GameObject _traceLink;
         private GameObject _tracePanel;
-        private readonly List<GameObject> _pages = new List<GameObject>();
-        private readonly List<ScrollRect> _scrolls = new List<ScrollRect>();
+        private readonly GameObject[] _pages = new GameObject[_tabLabels.Length];
+        private RectTransform _overlay;
+        private readonly ScrollRect[] _scrolls = new ScrollRect[_tabLabels.Length];
         private readonly List<TextMeshProUGUI> _tabTexts = new List<TextMeshProUGUI>();
         private RectTransform _tabHighlight;
         private MotionHandle _tabMotion;
@@ -102,8 +103,8 @@ namespace OpenSekai.App.UI
 
         public void Show()
         {
-            _debugCode.SetTextWithoutNotify(string.Empty);
-            _debugToast.Hide();
+            _debugCode?.SetTextWithoutNotify(string.Empty);
+            _debugToast?.Hide();
             _settings = LiveSettingsStore.Shared.Load();
             _localSettings = ApplicationLocalSettings.LoadFromStorage();
             if (_localSettings.LiveVolume == null)
@@ -111,8 +112,6 @@ namespace OpenSekai.App.UI
                 _localSettings.LiveVolume = _localSettings.SetupLiveVolume();
             }
 
-            RefreshTraceLink();
-            _rows.Refresh();
             if (_tracePanel != null) _tracePanel.SetActive(false);
             SelectTab(_lastTab);
             _modal.Open();
@@ -121,7 +120,7 @@ namespace OpenSekai.App.UI
         public void Hide()
         {
             if (_tracePanel != null) _tracePanel.SetActive(false);
-            _timingHelp.Close();
+            _timingHelp?.Close();
             _modal.Close();
         }
 
@@ -135,17 +134,23 @@ namespace OpenSekai.App.UI
             _tab = tab;
             _lastTab = tab;
             int index = (int)tab;
-            for (int i = 0; i < _pages.Count; i++)
+            if (_pages[index] == null) BuildPage(tab);
+            for (int i = 0; i < _pages.Length; i++)
             {
                 bool current = i == index;
-                _pages[i].SetActive(current);
+                _pages[i]?.SetActive(current);
                 _tabTexts[i].color = current ? LibraryTheme.Colors.TextOnAccent : LibraryTheme.Colors.TextSecondary;
                 LibraryUi.ApplyCjkTextStyle(_tabTexts[i], current ? FontStyles.Bold : FontStyles.Normal);
             }
 
             _scrolls[index].verticalNormalizedPosition = 1f;
             // Sizes on disk change behind the card's back, so the page reads them each time it is shown.
-            if (tab == SettingsTab.Developer) _logs.Refresh();
+            if (tab == SettingsTab.Developer)
+            {
+                RefreshTraceLink();
+                _logs.Refresh();
+            }
+            if (_settings != null) _rows.Refresh();
             float x = 4f + TAB_WIDTH * index;
             _tabMotion.TryCancel();
             if (animate)
@@ -163,7 +168,7 @@ namespace OpenSekai.App.UI
         /// <summary>The Android back key: leaves the trace page first, then closes the panel.</summary>
         internal void Back()
         {
-            if (_timingHelp.IsOpen)
+            if (_timingHelp?.IsOpen == true)
             {
                 _timingHelp.Close();
                 UiSound.Play(UiCue.Back);
@@ -200,18 +205,26 @@ namespace OpenSekai.App.UI
             BuildTabs(_modal.Card);
 
             // Dropdown lists draw above the card, so they get their own layer on top of it.
-            RectTransform overlay = LibraryUi.CreateRect("Overlay", root);
-            LibraryUi.Stretch(overlay);
+            _overlay = LibraryUi.CreateRect("Overlay", root);
+            LibraryUi.Stretch(_overlay);
+        }
 
-            BuildGameplayPage(AddPage(SettingsTab.Gameplay));
-            BuildTimingPage(AddPage(SettingsTab.Timing));
-            BuildDisplayPage(AddPage(SettingsTab.Display), overlay);
-            BuildSoundPage(AddPage(SettingsTab.Sound));
-            BuildDeveloperPage(AddPage(SettingsTab.Developer), root);
+        private void BuildPage(SettingsTab tab)
+        {
+            RectTransform content = AddPage(tab);
+            switch (tab)
+            {
+                case SettingsTab.Gameplay: BuildGameplayPage(content); break;
+                case SettingsTab.Timing: BuildTimingPage(content); break;
+                case SettingsTab.Display: BuildDisplayPage(content, _overlay); break;
+                case SettingsTab.Sound: BuildSoundPage(content); break;
+                case SettingsTab.Developer: BuildDeveloperPage(content, (RectTransform)transform); break;
+            }
+        }
 
-            BuildTracePanel(_modal.Card);
-            overlay.SetAsLastSibling();
-
+        private void BuildTimingHelp()
+        {
+            var root = (RectTransform)transform;
             RectTransform helpRoot = LibraryUi.CreateRect("TimingHelp", root);
             LibraryUi.Stretch(helpRoot);
             _timingHelp = new LibraryModal(helpRoot, new Vector2(760f, 420f), string.Empty, () => _timingHelp.Close());
@@ -220,10 +233,6 @@ namespace OpenSekai.App.UI
             _timingDescription.textWrappingMode = TextWrappingModes.Normal;
             LibraryUi.Stretch(_timingDescription.rectTransform);
             _timingHelp.Close();
-
-            // Every page is built active (text fields and labels measure themselves then); from
-            // here on only the current tab's page is.
-            SelectTab(_lastTab);
         }
 
         /// <summary>The tab strip, centered in the card's header between the title and the close button.</summary>
@@ -275,8 +284,8 @@ namespace OpenSekai.App.UI
             RectTransform page = LibraryUi.CreateRect("Page-" + tab, _modal.Body);
             LibraryUi.Stretch(page);
             RectTransform content = ScrollBody(page, out ScrollRect scroll);
-            _pages.Add(page.gameObject);
-            _scrolls.Add(scroll);
+            _pages[(int)tab] = page.gameObject;
+            _scrolls[(int)tab] = scroll;
             return content;
         }
 
@@ -456,6 +465,7 @@ namespace OpenSekai.App.UI
         {
             _rows.AddMilliseconds(section, title, get, set, () =>
             {
+                if (_timingHelp == null) BuildTimingHelp();
                 _timingHelp.Title.text = title;
                 _timingDescription.text = description + "\n\n设为 0 可取消此项调整。修改从下次开局生效。";
                 _timingHelp.Open();
@@ -597,6 +607,7 @@ namespace OpenSekai.App.UI
         {
             if (!LiveTrace.Enabled) return;
 
+            if (_tracePanel == null) BuildTracePanel(_modal.Card);
             _rows.Refresh();
             _tracePanel.SetActive(true);
             _tracePanel.transform.SetAsLastSibling();

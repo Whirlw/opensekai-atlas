@@ -19,7 +19,7 @@ namespace OpenSekai.App.UI
     /// write goes through <see cref="PlayerProfileStore"/> on the main thread; the page only shows
     /// what the store returns.
     /// </summary>
-    public sealed class ProfileScreen : MonoBehaviour
+    public sealed class ProfileScreen : HomePageScreen
     {
         private const int HISTORY_PAGE = 50;
         private const string THUMBNAIL_DIRECTORY = "JacketThumbnails";
@@ -94,12 +94,12 @@ namespace OpenSekai.App.UI
         internal bool IsImportPreviewOpen => _import.IsOpen;
 
         /// <param name="loadPackages">The installed packages, for jackets; called each time the page comes up.</param>
-        internal static ProfileScreen Create(Func<IReadOnlyList<SongPackageItem>> loadPackages)
+        internal static ProfileScreen Create(Func<IReadOnlyList<SongPackageItem>> loadPackages, bool deferBuild = false)
         {
             var host = new GameObject("ProfileScreen");
             ProfileScreen screen = host.AddComponent<ProfileScreen>();
             screen._loadPackages = loadPackages;
-            screen.Build();
+            screen.BeginLayout(screen.Build(), deferBuild);
             return screen;
         }
 
@@ -107,8 +107,9 @@ namespace OpenSekai.App.UI
 
         /// <summary>Brings the part on screen (reading the profile again) or takes it off.</summary>
         /// <param name="animate">Coming on: rise out of the ground-colored curtain.</param>
-        internal void SetPresented(bool presented, bool animate)
+        internal override void SetPresented(bool presented, bool animate)
         {
+            FinishBuild();
             _presented = presented;
             _curtainMotion.TryCancel();
             _curtainMotion = default;
@@ -553,7 +554,8 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            _editor.Open(Snapshot.Appearance, Store.ReadAchievements(), Store.OwnsAvatar);
+            var goals = Store.RewardAchievements();
+            _editor.Open(Snapshot.Appearance, goals, id => Store.OwnsAvatarFromRewards(id, goals));
         }
 
         private bool SaveAppearance(string nickname, string avatarId)
@@ -829,11 +831,21 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- building
 
-        private void Build()
+        internal override LibraryShapes.RoundPreload ShapesForEntry()
+        {
+            var shapes = new LibraryShapes.RoundPreload();
+            ProfileAvatarView.PrepareShapes(shapes, ProfileView.AVATAR_SIZE);
+            ProfileEditPanel.PrepareShapes(shapes);
+            return shapes;
+        }
+
+        private IEnumerator<object> Build()
         {
             _camera = CreateCamera();
+            _camera.enabled = false;
             _camera.transform.SetParent(transform, false);
             _canvasRoot = new GameObject("ProfileCanvas", typeof(RectTransform));
+            _canvasRoot.SetActive(false);
             _canvasRoot.transform.SetParent(transform, false);
             Canvas canvas = _canvasRoot.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -846,6 +858,7 @@ namespace OpenSekai.App.UI
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             _raycaster = _canvasRoot.AddComponent<GraphicRaycaster>();
+            _raycaster.enabled = false;
 
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);
@@ -855,16 +868,30 @@ namespace OpenSekai.App.UI
             AddGlow(root, "GlowViolet", HomeTheme.Colors.Violet, 0.12f, new Vector2(1f, 0f), new Vector2(-320f, 160f), 1600f);
             AddGlow(root, "GlowRose", HomeTheme.Colors.Rose, 0.06f, new Vector2(0.65f, 1f), new Vector2(0f, 60f), 1100f);
 
+            yield return null;
             View = new ProfileView(root, this);
+            foreach (var step in View.Build()) yield return step;
             ModalLayer = LibraryUi.CreateRect("Modals", root);
             LibraryUi.Stretch(ModalLayer);
-            _editor = new ProfileEditPanel(ModalLayer, SaveAppearance);
+            yield return null;
+            _editor = new ProfileEditPanel(ModalLayer, SaveAppearance, deferTiles: true);
+            foreach (var step in _editor.BuildTiles()) yield return step;
             _busy = new ProfileBusyPanel(ModalLayer);
+            yield return null;
             _import = new ProfileImportPanel(ModalLayer);
+            yield return null;
             _deletion = new ProfileDeletePanel(ModalLayer);
+            yield return null;
             _medals = new MedalPicker(ModalLayer, WearMedal, slot => RefreshRewards(slot));
-            _badges = new RankingBadgeGallery(ModalLayer, () => RefreshRewards());
+            yield return null;
+            _medals.PrepareTile();
+            yield return null;
+            _medals.PrepareTile();
+            yield return null;
+            _badges = new RankingBadgeGallery(ModalLayer, () => RefreshRewards(), deferTiles: true);
+            foreach (var step in _badges.BuildTiles()) yield return step;
             _toast = new UiToast(root, 48f, HomeTheme.Colors.Violet);
+            yield return null;
             _unlock = new AchievementUnlockPopup(root, 18f);
             _thumbnails = new JacketThumbnails(Path.Combine(Application.temporaryCachePath, THUMBNAIL_DIRECTORY));
 
@@ -872,10 +899,6 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_curtain.rectTransform);
             _curtain.raycastTarget = true;
             _curtain.gameObject.SetActive(false);
-
-            _camera.enabled = false;
-            _raycaster.enabled = false;
-            _canvasRoot.SetActive(false);
         }
 
         private static Image AddGlow(RectTransform root, string name, Color32 tint, float alpha, Vector2 anchor, Vector2 position, float size)
@@ -911,8 +934,9 @@ namespace OpenSekai.App.UI
             return camera;
         }
 
-        private void OnDestroy()
+        protected override void OnDestroy()
         {
+            base.OnDestroy();
             ObserveHistory(null);
             _curtainMotion.TryCancel();
             _operation?.Cancel();

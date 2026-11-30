@@ -28,7 +28,12 @@ namespace OpenSekai.App.UI
         {
             Vector2 moved = eventData.position - eventData.pressPosition;
             _sideways = Mathf.Abs(moved.x) > Mathf.Abs(moved.y) && _row.BeginSwipe(eventData);
-            if (!_sideways) _list.OnBeginDrag(eventData);
+            if (!_sideways)
+            {
+                // Keep the drag alive if the row under the initial press is recycled.
+                eventData.pointerDrag = _list.gameObject;
+                _list.OnBeginDrag(eventData);
+            }
         }
 
         public void OnDrag(PointerEventData eventData)

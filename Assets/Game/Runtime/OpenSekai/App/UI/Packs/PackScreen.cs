@@ -21,7 +21,7 @@ namespace OpenSekai.App.UI
     /// scene, the home page decides when it comes and goes, and inside it pages stack and slide.
     /// Every confirmed choice is saved at once and applies from the next new live.
     /// </summary>
-    public sealed class PackScreen : MonoBehaviour
+    public sealed class PackScreen : HomePageScreen
     {
         private const float PUSH_OFFSET = 64f;
 
@@ -71,12 +71,12 @@ namespace OpenSekai.App.UI
 
         internal PackPage Top => _pages.Count > 0 ? _pages[_pages.Count - 1] : null;
 
-        internal static PackScreen Create(MaterialPackStore store = null)
+        internal static PackScreen Create(MaterialPackStore store = null, bool deferBuild = false)
         {
             var host = new GameObject("PackScreen");
             PackScreen screen = host.AddComponent<PackScreen>();
             screen.Store = store;
-            screen.Build();
+            screen.BeginLayout(screen.Build(), deferBuild);
             return screen;
         }
 
@@ -84,8 +84,9 @@ namespace OpenSekai.App.UI
 
         /// <summary>Brings the part on screen (reading the current configuration) or takes it off.</summary>
         /// <param name="animate">Coming on: rise out of the ground-colored curtain.</param>
-        internal void SetPresented(bool presented, bool animate)
+        internal override void SetPresented(bool presented, bool animate)
         {
+            FinishBuild();
             _presented = presented;
             _curtainMotion.TryCancel();
             _curtainMotion = default;
@@ -632,12 +633,14 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- building
 
-        private void Build()
+        private IEnumerator<object> Build()
         {
             Media = new PackMedia(gameObject);
             _camera = CreateCamera();
+            _camera.enabled = false;
             _camera.transform.SetParent(transform, false);
             _canvasRoot = new GameObject("PackCanvas", typeof(RectTransform));
+            _canvasRoot.SetActive(false);
             _canvasRoot.transform.SetParent(transform, false);
             Canvas canvas = _canvasRoot.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -650,7 +653,9 @@ namespace OpenSekai.App.UI
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             _raycaster = _canvasRoot.AddComponent<GraphicRaycaster>();
+            _raycaster.enabled = false;
 
+            yield return null;
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);
             LibraryUi.Stretch(background.rectTransform);
@@ -664,7 +669,9 @@ namespace OpenSekai.App.UI
             _pagesGroup = PageHost.gameObject.AddComponent<CanvasGroup>();
             ModalLayer = LibraryUi.CreateRect("Modals", root);
             LibraryUi.Stretch(ModalLayer);
+            yield return null;
             Preview = new PackPreviewPanel(this);
+            yield return null;
             Demo = new PackDemo(transform, () => Store);
             _importPanel = new PackImportPanel(ModalLayer);
             _toast = new UiToast(root, 48f, HomeTheme.Colors.Rose);
@@ -673,10 +680,6 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_curtain.rectTransform);
             _curtain.raycastTarget = true;
             _curtain.gameObject.SetActive(false);
-
-            _camera.enabled = false;
-            _raycaster.enabled = false;
-            _canvasRoot.SetActive(false);
         }
 
         private static void AddGlow(RectTransform root, string name, Color32 tint, float alpha, Vector2 anchor, Vector2 position, float size)
@@ -751,8 +754,9 @@ namespace OpenSekai.App.UI
             return camera;
         }
 
-        private void OnDestroy()
+        protected override void OnDestroy()
         {
+            base.OnDestroy();
             _curtainMotion.TryCancel();
             _pushMotion.TryCancel();
             _importCancel?.Cancel();

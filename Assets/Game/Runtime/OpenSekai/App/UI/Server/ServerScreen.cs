@@ -19,7 +19,7 @@ namespace OpenSekai.App.UI
     /// The home page decides when it comes and goes (<see cref="SetPresented"/>,
     /// <see cref="PlayExit"/>); inside, pages stack and slide.
     /// </summary>
-    public sealed class ServerScreen : MonoBehaviour
+    public sealed class ServerScreen : HomePageScreen
     {
         private const float PUSH_OFFSET = 64f;
 
@@ -91,11 +91,11 @@ namespace OpenSekai.App.UI
 
         internal Sprite CurrentCover => (Top as SonolusLevelPage)?.Cover;
 
-        internal static ServerScreen Create()
+        internal static ServerScreen Create(bool deferBuild = false)
         {
             var host = new GameObject("ServerScreen");
             ServerScreen screen = host.AddComponent<ServerScreen>();
-            screen.Build();
+            screen.BeginLayout(screen.Build(), deferBuild);
             return screen;
         }
 
@@ -103,8 +103,9 @@ namespace OpenSekai.App.UI
 
         /// <summary>Brings the server part on screen (on the list page) or takes it off.</summary>
         /// <param name="animate">Coming on: rise out of the ground-colored curtain.</param>
-        internal void SetPresented(bool presented, bool animate)
+        internal override void SetPresented(bool presented, bool animate)
         {
+            FinishBuild();
             _presented = presented;
             _curtainMotion.TryCancel();
             _curtainMotion = default;
@@ -354,7 +355,7 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- building
 
-        private void Build()
+        private IEnumerator<object> Build()
         {
             Registry = ServerRegistry.Shared;
             Installer = SonolusLevelInstaller.Shared;
@@ -362,8 +363,10 @@ namespace OpenSekai.App.UI
             Preview = gameObject.AddComponent<SonolusPreviewPlayer>();
 
             _camera = CreateCamera();
+            _camera.enabled = false;
             _camera.transform.SetParent(transform, false);
             _canvasRoot = new GameObject("ServerCanvas", typeof(RectTransform));
+            _canvasRoot.SetActive(false);
             _canvasRoot.transform.SetParent(transform, false);
             Canvas canvas = _canvasRoot.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -376,7 +379,9 @@ namespace OpenSekai.App.UI
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             _raycaster = _canvasRoot.AddComponent<GraphicRaycaster>();
+            _raycaster.enabled = false;
 
+            yield return null;
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);
             LibraryUi.Stretch(background.rectTransform);
@@ -396,6 +401,7 @@ namespace OpenSekai.App.UI
             _accent = (Color)palette.Accent;
             ApplyGlow();
 
+            yield return null;
             PageHost = LibraryUi.CreateRect("Pages", root);
             LibraryUi.Stretch(PageHost);
             _pagesGroup = PageHost.gameObject.AddComponent<CanvasGroup>();
@@ -414,10 +420,6 @@ namespace OpenSekai.App.UI
             {
                 ServerChartDownloads.Current.StatusChanged += OnWebDownloadStatus;
             }
-
-            _camera.enabled = false;
-            _raycaster.enabled = false;
-            _canvasRoot.SetActive(false);
         }
 
         private void OnWebDownloadStatus(string message)
@@ -493,8 +495,9 @@ namespace OpenSekai.App.UI
             return camera;
         }
 
-        private void OnDestroy()
+        protected override void OnDestroy()
         {
+            base.OnDestroy();
             if (ServerChartDownloads.Current != null)
             {
                 ServerChartDownloads.Current.StatusChanged -= OnWebDownloadStatus;

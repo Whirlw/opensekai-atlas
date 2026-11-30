@@ -53,6 +53,8 @@ namespace OpenSekai.App.UI
         private LibraryRankRulesPanel _rules;
         private MotionHandle _bannerMotion;
         private bool? _shownRanked;
+        private Sprite _rankedBand;
+        private Sprite _unrankedBand;
 
         internal LibraryChartInfoPanel(Transform parent, Func<SongPackageItem, UniTask<RankCheck>> checkRank)
         {
@@ -111,6 +113,26 @@ namespace OpenSekai.App.UI
                 new Vector2(RULES_WIDTH, FOOTER_HEIGHT));
 
             root.gameObject.SetActive(false);
+            PrepareBandsAsync().Forget();
+        }
+
+        private async UniTask PrepareBandsAsync()
+        {
+            try
+            {
+                _unrankedBand = await LibraryShapes.DitheredBandAsync(UNRANKED_BAND_OPACITY);
+                if (_band == null) return;
+                if (_shownRanked == false) SetBand(_unrankedBand);
+                _rankedBand = await LibraryShapes.DitheredBandAsync(RANKED_BAND_OPACITY);
+                if (_band != null && _shownRanked == true) SetBand(_rankedBand);
+            }
+            catch (OperationCanceledException) { }
+        }
+
+        private void SetBand(Sprite sprite)
+        {
+            _band.sprite = sprite;
+            _band.enabled = sprite != null;
         }
 
         internal bool IsOpen => _modal.IsOpen;
@@ -190,7 +212,7 @@ namespace OpenSekai.App.UI
             }
 
             Color32 tint = ranked ? LibraryTheme.Colors.Ranked : new Color32(255, 255, 255, 255);
-            _band.sprite = LibraryShapes.DitheredBand(ranked ? RANKED_BAND_OPACITY : UNRANKED_BAND_OPACITY);
+            SetBand(ranked ? _rankedBand : _unrankedBand);
             _band.color = tint;
             _topLine.color = _bottomLine.color = WithAlpha(tint, ranked ? (byte)210 : (byte)40);
             _glow.enabled = ranked;

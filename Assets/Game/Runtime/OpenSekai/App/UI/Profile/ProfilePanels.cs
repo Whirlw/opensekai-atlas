@@ -19,6 +19,7 @@ namespace OpenSekai.App.UI
     internal sealed class ProfileEditPanel : IDisposable
     {
         private const float TILE = 112f;
+        private const float PREVIEW_SIZE = 188f;
         private const int COLUMNS = 6;
         private const float LEFT_WIDTH = 300f;
         private const float BUTTON_WIDTH = 200f;
@@ -36,8 +37,14 @@ namespace OpenSekai.App.UI
         private readonly Func<string, string, bool> _onSave;
         private string _avatarId;
 
+        internal static void PrepareShapes(LibraryShapes.RoundPreload shapes)
+        {
+            ProfileAvatarView.PrepareShapes(shapes, TILE);
+            ProfileAvatarView.PrepareShapes(shapes, PREVIEW_SIZE);
+        }
+
         /// <param name="onSave">Saves nickname and avatar id; true closes the card.</param>
-        internal ProfileEditPanel(RectTransform layer, Func<string, string, bool> onSave)
+        internal ProfileEditPanel(RectTransform layer, Func<string, string, bool> onSave, bool deferTiles = false)
         {
             _onSave = onSave;
             _root = LibraryUi.CreateRect("ProfileEdit", layer);
@@ -53,8 +60,8 @@ namespace OpenSekai.App.UI
             left.pivot = new Vector2(0f, 0.5f);
             left.offsetMin = new Vector2(0f, LibraryTheme.Layout.MODAL_BUTTON_HEIGHT + 24f);
             left.offsetMax = new Vector2(LEFT_WIDTH, 0f);
-            _preview = new ProfileAvatarView(left, "Preview", 188f);
-            LibraryWidgets.Place(_preview.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(188f, 188f));
+            _preview = new ProfileAvatarView(left, "Preview", PREVIEW_SIZE);
+            LibraryWidgets.Place(_preview.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(PREVIEW_SIZE, PREVIEW_SIZE));
             TextMeshProUGUI nameCaption = LibraryWidgets.Label("NameCaption", left, "昵称", 18f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
             LibraryWidgets.TopStrip(nameCaption.rectTransform, 6f, 0f, 228f, 26f);
             _nickname = LibraryWidgets.TextField("Nickname", left, 64f, "输入昵称", LibraryIcon.User, 22f);
@@ -73,7 +80,29 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(gridCaption.rectTransform, 4f, 0f, 0f, 26f);
             RectTransform area = LibraryUi.CreateRect("Grid", right);
             LibraryWidgets.Inset(area, 0f, 0f, 0f, 32f);
-            RectTransform grid = PackWidgets.Scroll(area, out _scroll);
+            PackWidgets.Scroll(area, out _scroll);
+            _scroll.onValueChanged.AddListener(_ => UpdateVisibleAvatars());
+            _lockNote = LibraryWidgets.Label("LockNote", body, string.Empty, 18f, LibraryTheme.Colors.TextMuted);
+            LibraryWidgets.BottomStrip(_lockNote.rectTransform, 4f, (BUTTON_WIDTH + 16f) * 2f + 16f, 0f, LibraryTheme.Layout.MODAL_BUTTON_HEIGHT);
+
+            float height = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
+            _save = ServerWidgets.LabelledButton(body, "Save", "保存", LibraryIcon.Check, Save, BUTTON_WIDTH, height,
+                LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
+            LibraryWidgets.Place((RectTransform)_save.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero,
+                new Vector2(BUTTON_WIDTH, height));
+            Button cancel = LibraryWidgets.PillButton("Cancel", body, "取消", Close, BUTTON_WIDTH, height,
+                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Close);
+            LibraryWidgets.Outline((Image)cancel.targetGraphic, height * 0.5f);
+            LibraryWidgets.Place((RectTransform)cancel.transform, new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-(BUTTON_WIDTH + 16f), 0f), new Vector2(BUTTON_WIDTH, height));
+            _root.gameObject.SetActive(false);
+            if (!deferTiles)
+                foreach (var step in BuildTiles()) { }
+        }
+
+        internal IEnumerable<object> BuildTiles()
+        {
+            RectTransform grid = _scroll.content;
             IReadOnlyList<ProfileAvatars.Avatar> avatars = ProfileAvatars.All;
             grid.sizeDelta = new Vector2(0f, (avatars.Count + COLUMNS - 1) / COLUMNS * ROW_STEP);
             for (int i = 0; i < avatars.Count; i++)
@@ -101,25 +130,12 @@ namespace OpenSekai.App.UI
                 button.targetGraphic = hit;
                 button.transition = Selectable.Transition.None;
                 var entry = new Tile(id, ring, view.Root);
+                tile.gameObject.SetActive(false);
                 button.onClick.AddListener(() => Tap(entry));
                 LibraryPressFeedback.Attach(hit.gameObject, view.Root);
                 _tiles.Add(entry);
+                if ((i + 1) % COLUMNS == 0) yield return null;
             }
-
-            _lockNote = LibraryWidgets.Label("LockNote", body, string.Empty, 18f, LibraryTheme.Colors.TextMuted);
-            LibraryWidgets.BottomStrip(_lockNote.rectTransform, 4f, (BUTTON_WIDTH + 16f) * 2f + 16f, 0f, LibraryTheme.Layout.MODAL_BUTTON_HEIGHT);
-
-            float height = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
-            _save = ServerWidgets.LabelledButton(body, "Save", "保存", LibraryIcon.Check, Save, BUTTON_WIDTH, height,
-                LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
-            LibraryWidgets.Place((RectTransform)_save.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero,
-                new Vector2(BUTTON_WIDTH, height));
-            Button cancel = LibraryWidgets.PillButton("Cancel", body, "取消", Close, BUTTON_WIDTH, height,
-                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Close);
-            LibraryWidgets.Outline((Image)cancel.targetGraphic, height * 0.5f);
-            LibraryWidgets.Place((RectTransform)cancel.transform, new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-(BUTTON_WIDTH + 16f), 0f), new Vector2(BUTTON_WIDTH, height));
-            _root.gameObject.SetActive(false);
         }
 
         internal bool IsOpen => _modal.IsOpen;
@@ -135,6 +151,7 @@ namespace OpenSekai.App.UI
             Validate();
             _modal.Open();
             ShowChosen();
+            UpdateVisibleAvatars();
         }
 
         /// <summary>Scrolls to the row with the avatar in use.</summary>
@@ -145,6 +162,19 @@ namespace OpenSekai.App.UI
             float top = index / COLUMNS * ROW_STEP - ROW_STEP;
             _scroll.StopMovement();
             _scroll.content.anchoredPosition = new Vector2(0f, Mathf.Clamp(top, 0f, hidden));
+        }
+
+        private void UpdateVisibleAvatars()
+        {
+            float top = _scroll.content.anchoredPosition.y;
+            int first = Mathf.Max(0, Mathf.FloorToInt(top / ROW_STEP) - 1) * COLUMNS;
+            int end = (Mathf.CeilToInt((top + _scroll.viewport.rect.height) / ROW_STEP) + 1) * COLUMNS;
+            for (int i = 0; i < _tiles.Count; i++)
+            {
+                GameObject tile = _tiles[i].Root;
+                bool visible = i >= first && i < end;
+                if (tile.activeSelf != visible) tile.SetActive(visible);
+            }
         }
 
         internal void Close()
@@ -226,6 +256,7 @@ namespace OpenSekai.App.UI
             internal Tile(string id, Image ring, RectTransform avatar)
             {
                 Id = id;
+                Root = avatar.parent.gameObject;
                 Ring = ring;
                 _group = avatar.gameObject.AddComponent<CanvasGroup>();
                 _group.blocksRaycasts = false;
@@ -240,6 +271,7 @@ namespace OpenSekai.App.UI
 
             internal string Id { get; }
 
+            internal GameObject Root { get; }
             internal Image Ring { get; }
 
             /// <summary>The achievement that gives it, while that is not unlocked; null for an avatar to choose freely.</summary>
