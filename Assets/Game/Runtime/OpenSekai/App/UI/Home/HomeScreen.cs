@@ -55,6 +55,8 @@ namespace OpenSekai.App.UI
         private LibraryLoadingOverlay _serverLoading;
         private Camera _camera;
         private GameObject _canvasRoot;
+        private Canvas _canvas;
+        private GraphicRaycaster _raycaster;
         private HomeBackdrop _backdrop;
         private HomeView _view;
         private HomeSplash _splash;
@@ -533,7 +535,8 @@ namespace OpenSekai.App.UI
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
-            _canvasRoot.AddComponent<GraphicRaycaster>();
+            _raycaster = _canvasRoot.AddComponent<GraphicRaycaster>();
+            _canvas = canvas;
 
             var root = (RectTransform)_canvasRoot.transform;
             _backdrop = new HomeBackdrop(root);
@@ -564,7 +567,7 @@ namespace OpenSekai.App.UI
 
         private void StartWithoutIntro()
         {
-            _canvasRoot.SetActive(false);
+            SetCanvasShown(false);
             _showHomeWhenReady = true;
             RefreshLibrarySummary();
         }
@@ -608,7 +611,7 @@ namespace OpenSekai.App.UI
             _navigating = true;
             _clips.PlayExit(() =>
             {
-                _clips.SetPresented(false, false);
+                using (FrameSpans.Measure("hidePage")) _clips.SetPresented(false, false);
                 ShowHome();
                 _splash.Evaluate(HomeSplash.Length);
                 _view.PlayCollapse(HomeDestination.Clips, () => _navigating = false);
@@ -733,7 +736,7 @@ namespace OpenSekai.App.UI
             _navigating = true;
             _library.PlayExit(() =>
             {
-                _library.SetPresented(false, false);
+                using (FrameSpans.Measure("hidePage")) _library.SetPresented(false, false);
                 ShowHome();
                 _splash.Evaluate(HomeSplash.Length);
                 _view.PlayCollapse(() => _navigating = false);
@@ -754,7 +757,7 @@ namespace OpenSekai.App.UI
             _navigating = true;
             _server.PlayExit(() =>
             {
-                _server.SetPresented(false, false);
+                using (FrameSpans.Measure("hidePage")) _server.SetPresented(false, false);
                 ShowHome();
                 _splash.Evaluate(HomeSplash.Length);
                 _view.PlayCollapse(HomeDestination.Server, () => _navigating = false);
@@ -775,7 +778,7 @@ namespace OpenSekai.App.UI
             _navigating = true;
             _packs.PlayExit(() =>
             {
-                _packs.SetPresented(false, false);
+                using (FrameSpans.Measure("hidePage")) _packs.SetPresented(false, false);
                 ShowHome();
                 _splash.Evaluate(HomeSplash.Length);
                 _view.PlayCollapse(HomeDestination.Packs, () => _navigating = false);
@@ -817,7 +820,7 @@ namespace OpenSekai.App.UI
             _navigating = true;
             _profile.PlayExit(() =>
             {
-                _profile.SetPresented(false, false);
+                using (FrameSpans.Measure("hidePage")) _profile.SetPresented(false, false);
                 ShowHome();
                 _splash.Evaluate(HomeSplash.Length);
                 _view.PlayCollapse(HomeDestination.Profile, () => _navigating = false);
@@ -861,7 +864,7 @@ namespace OpenSekai.App.UI
             _navigating = true;
             _dan.PlayExit(() =>
             {
-                _dan.SetPresented(false, false);
+                using (FrameSpans.Measure("hidePage")) _dan.SetPresented(false, false);
                 ShowHome();
                 _splash.Evaluate(HomeSplash.Length);
                 _view.PlayCollapse(HomeDestination.Dan, () => _navigating = false);
@@ -904,7 +907,7 @@ namespace OpenSekai.App.UI
             _navigating = true;
             _achievements.PlayExit(() =>
             {
-                _achievements.SetPresented(false, false);
+                using (FrameSpans.Measure("hidePage")) _achievements.SetPresented(false, false);
                 ShowHome();
                 _splash.Evaluate(HomeSplash.Length);
                 _view.PlayCollapse(HomeDestination.Achievements, () => _navigating = false);
@@ -1093,7 +1096,7 @@ namespace OpenSekai.App.UI
             _navigating = true;
             _shop.PlayExit(() =>
             {
-                _shop.SetPresented(false, false);
+                using (FrameSpans.Measure("hidePage")) _shop.SetPresented(false, false);
                 ShowHome();
                 _splash.Evaluate(HomeSplash.Length);
                 _view.PlayCollapse(HomeDestination.Shop, () => _navigating = false);
@@ -1212,7 +1215,7 @@ namespace OpenSekai.App.UI
             _introSummaryPending = false;
             _openingDestination = null;
             _cardCovered = false;
-            _canvasRoot.SetActive(true);
+            using (FrameSpans.Measure("home.show")) SetCanvasShown(true);
             _camera.enabled = true;
             _quitArmedUntil = -1f;
             if (refreshSummary)
@@ -1221,6 +1224,17 @@ namespace OpenSekai.App.UI
             }
 
             StartIdle();
+        }
+
+        /// <summary>
+        /// Hides the home by switching its canvas off, not its objects. Deactivating the tree made
+        /// every return to the home re-enable each graphic and rebuild the whole canvas, tens of
+        /// milliseconds in one frame; a disabled canvas keeps its meshes and comes back as it was.
+        /// </summary>
+        private void SetCanvasShown(bool shown)
+        {
+            _canvas.enabled = shown;
+            _raycaster.enabled = shown;
         }
 
         private void HideHome()
@@ -1234,7 +1248,7 @@ namespace OpenSekai.App.UI
             _idle = default;
             _about.Hide();
             _settings?.Hide();
-            _canvasRoot.SetActive(false);
+            using (FrameSpans.Measure("home.hide")) SetCanvasShown(false);
             _camera.enabled = false;
         }
 

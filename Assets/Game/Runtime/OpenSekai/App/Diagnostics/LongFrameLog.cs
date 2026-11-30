@@ -26,7 +26,7 @@ namespace OpenSekai.Diagnostics
         // Each stamp opens the stretch named here; the next stamp, or the next frame, closes it.
         private static readonly string[] _phases =
         {
-            "init", "early", "fixed", "preUpdate", "update", "preLate", "postLate",
+            "init", "early", "fixed", "preUpdate", "update", "preLate", "lateUpdate", "afterLateUpdate", "postLate",
             "canvases", "afterCanvases", "render", "afterRender",
         };
 
@@ -57,12 +57,15 @@ namespace OpenSekai.Diagnostics
                 else if (type == typeof(FixedUpdate)) systems[i] = WithStampAtStart(systems[i], 2);
                 else if (type == typeof(PreUpdate)) systems[i] = WithStampAtStart(systems[i], 3);
                 else if (type == typeof(Update)) systems[i] = WithStampAtStart(systems[i], 4);
-                else if (type == typeof(PreLateUpdate)) systems[i] = WithStampAtStart(systems[i], 5);
+                else if (type == typeof(PreLateUpdate))
+                {
+                    systems[i] = WithStampsAround(WithStampAtStart(systems[i], 5), typeof(PreLateUpdate.ScriptRunBehaviourLateUpdate), 6);
+                }
                 else if (type == typeof(PostLateUpdate))
                 {
-                    PlayerLoopSystem late = WithStampAtStart(systems[i], 6);
-                    late = WithStampsAround(late, typeof(PostLateUpdate.PlayerUpdateCanvases), 7);
-                    systems[i] = WithStampsAround(late, typeof(PostLateUpdate.FinishFrameRendering), 9);
+                    PlayerLoopSystem late = WithStampAtStart(systems[i], 8);
+                    late = WithStampsAround(late, typeof(PostLateUpdate.PlayerUpdateCanvases), 9);
+                    systems[i] = WithStampsAround(late, typeof(PostLateUpdate.FinishFrameRendering), 11);
                 }
             }
 

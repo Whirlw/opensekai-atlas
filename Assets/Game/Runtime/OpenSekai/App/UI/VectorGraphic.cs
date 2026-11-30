@@ -87,7 +87,9 @@ namespace OpenSekai.App.UI
 
         private void Update()
         {
-            if (_animated && !canvasRenderer.cull && canvasRenderer.GetInheritedAlpha() > 0f) SetVerticesDirty();
+            // A page hidden by switching its canvas off still runs this; nothing would be drawn.
+            if (_animated && !canvasRenderer.cull && canvasRenderer.GetInheritedAlpha() > 0f && canvas != null
+                && canvas.rootCanvas.enabled) SetVerticesDirty();
         }
     }
 }

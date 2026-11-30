@@ -280,6 +280,10 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(button.IsInteractable(), Is.True);
                 button.onClick.Invoke();
                 yield return WaitFor(() => home.IsShopShown, BOOT_TIMEOUT_SECONDS, "opening the shop");
+                // The hidden home keeps its objects, so coming back does not rebuild it; only its canvas is off.
+                var homeCanvas = home.transform.Find("HomeCanvas").GetComponent<Canvas>();
+                Assert.That(homeCanvas.gameObject.activeSelf, Is.True);
+                Assert.That(homeCanvas.enabled || homeCanvas.GetComponent<GraphicRaycaster>().enabled, Is.False);
                 var shop = home.GetComponentInChildren<ShopScreen>();
                 var labels = shop.GetComponentsInChildren<TextMeshProUGUI>();
                 var balance = labels.Single(label => label.name == "Balance");
@@ -290,6 +294,7 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(shop.View.FindTile("avatar-phoenix_feather"), Is.Not.Null, "the avatars are on sale");
                 shop.Back();
                 yield return WaitFor(() => !home.IsShopShown && home.IsHomeShown && home.HomePage == 1, BOOT_TIMEOUT_SECONDS, "back from the shop");
+                Assert.That(homeCanvas.enabled && homeCanvas.GetComponent<GraphicRaycaster>().enabled, Is.True);
                 // The 商店 card is still shrinking back into its page; settle it.
                 home.ShowHomeImmediately();
 
@@ -373,7 +378,7 @@ namespace OpenSekai.Tests.PlayMode
                 yield return new WaitForSecondsRealtime(0.5f);
 
                 var page = clips.transform.Find("ClipsCanvas");
-                Assert.That(canvas.gameObject.activeInHierarchy, Is.False, "the home page is hidden under the part");
+                Assert.That(canvas.enabled, Is.False, "the home page is hidden under the part");
                 Assert.That(page.Find("ClipsPage/TopBar/Title").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("剪辑"));
                 var picker = page.Find("Modals/DanLibraryPicker");
                 Assert.That(picker.gameObject.activeInHierarchy, Is.False);

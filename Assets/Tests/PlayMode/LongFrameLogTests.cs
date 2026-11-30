@@ -46,11 +46,11 @@ namespace OpenSekai.Tests.PlayMode
         public void ALineNamesTheStretchesTheSpansAndTheGlyphs()
         {
             long tick = Stopwatch.Frequency / 1000;
-            var stamps = new long[11];
+            var stamps = new long[13];
             stamps[0] = 1000 * tick;
             stamps[4] = 1002 * tick;
-            stamps[7] = 1042 * tick;
-            stamps[8] = 1092 * tick;
+            stamps[9] = 1042 * tick;
+            stamps[10] = 1092 * tick;
             FrameSpans.Active = true;
             using (FrameSpans.Measure("ShopScreen", "step2")) Thread.Sleep(2);
 
@@ -67,7 +67,7 @@ namespace OpenSekai.Tests.PlayMode
             int before = CountSystems(PlayerLoop.GetCurrentPlayerLoop());
             LongFrameLog.Install();
             LongFrameLog.Install();
-            Assert.That(CountSystems(PlayerLoop.GetCurrentPlayerLoop()), Is.EqualTo(before + 11));
+            Assert.That(CountSystems(PlayerLoop.GetCurrentPlayerLoop()), Is.EqualTo(before + 13));
             Assert.That(FrameSpans.Active, Is.True);
             yield return null;
             yield return null;

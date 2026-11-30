@@ -108,7 +108,16 @@
 
 段位已修：`DanLibrarySong.AudioHashOf` 按文件大小和修改时间记住音频哈希，首页预建段位页时 `DanScreen.WarmSongLookups` 在后台线程先算好。同一台手机上段位首次降到 69 ms，再次进入降到 31 ms，`dan.songs` 首次还剩 10 ms。`DanChallengeTests` 覆盖哈希跟随文件变化。
 
-返回首页和商店是下一步。两处的共同部分是页面用 `SetActive` 整棵隐藏和显示，每次都要重新启用全部组件并重建画布。单步过大的分步构建目前没有统一约束，日志里出现「页面:stepN」超过十几毫秒时把那一步再切开。
+返回首页已改：`HomeScreen.SetCanvasShown` 隐藏首页时只关画布和射线检测，不再停用整棵对象，回来时不用重新启用每个组件、重建整张画布。同一台手机上的返回帧：
+
+| 从哪里返回 | 改前（ms） | 改后（ms） | 改后还剩什么 |
+| --- | ---: | ---: | --- |
+| 资源包、服务器、剪辑、段位 | 41–49 | 26–32，资源包两次里有一次低于 25 | `canvases` 8–11（首页文字重新生成），`hidePage` 2–8，`home.show` 4–5 |
+| 商店 | 55–74 | 46–47 | `hidePage` 13–18，`canvases` 17–23 |
+
+进入页面的那一帧总长没有变（段位首次 69 → 72，再次 31 → 31，商店 70 → 72），但内部挪了位置：原来停用首页的开销在 `update`，现在首页隐藏时被弄脏的元素由页面滚动列表的 LateUpdate 一并重建，记在 `lateUpdate` 里，9–12 ms，商店和段位首次 20–26 ms。首页隐藏后对象仍然激活，所以靠每帧 Update 重绘的 `VectorGraphic` 加了画布是否开着的判断；以后在首页里新加带 Update 的组件要自己做同样的判断。往返前后的首页截图一致，`HomeOpensShopWithRecordedBalanceAndDanBelowClips` 断言隐藏时对象仍激活、画布关闭。
+
+商店是下一步：进入 53–72 ms，返回 46–47 ms，都明显高于其他页面。其他页面也还在用 `SetActive` 整棵隐藏和显示，它们靠 `OnDisable` 停预览、收下拉框，改成关画布前要逐页确认。单步过大的分步构建目前没有统一约束，日志里出现「页面:stepN」超过十几毫秒时把那一步再切开。
 
 同一轮修了设置标签首次进入时整行闪白：开关行和链接行的按钮在弹窗已显示时创建，颜色过渡会从不透明白色渐隐 0.15 秒。`LibrarySettingRows.MakeRowButton` 和 `PackWidgets.RowButton` 现在创建后立即落到常态颜色，`SettingsPanelTests` 覆盖。真机上还没有肉眼确认。
 
