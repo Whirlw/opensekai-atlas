@@ -113,6 +113,7 @@ namespace Sekai.Live
 		private TapEffectView _tapEffect;
 		private LongTapEffectView _longTapEffectView;
 		private bool _demoEffectsPrepared;
+		private bool _musicInfoOff;
 		private MusicInfoView _resolvedMusicInfo;
 		private MotionHandle _musicStartMotion;
 		private MotionHandle _backgroundMotion;
@@ -169,7 +170,7 @@ namespace Sekai.Live
 			_hitFxSkin = boot?.HitFxSkin;
 			screenEffectView?.Setup(_hitFxSkin);
 			cutinManager?.Setup(controller?.BootData);
-			musicInfo?.Setup(controller?.BootData);
+			if (!_musicInfoOff) musicInfo?.Setup(controller?.BootData);
 			noteShowRateView?.Setup(controller?.Settings);
 			consecutiveAutoLiveView?.Setup(OnConsecutiveAutoLivePause, OnConsecutiveAutoLiveResume, OnConsecutiveAutoLiveFinish, frontViewCamera);
 			laneView?.Setup(controller?.Settings, boot?.LaneSkin);
@@ -823,6 +824,14 @@ namespace Sekai.Live
 			await Prepare(_tapEffect.BuildEffects(demo, boot.HitFxSkin, bundle));
 			await Prepare(_longTapEffectView.BuildEffects(boot.HitFxSkin, boot.IsAuto, bundle));
 			_demoEffectsPrepared = true;
+			// The demo never shows the music-info page. Switched off before the staged view first becomes
+			// active, its texts are never laid out and Setup leaves it alone: both would hold a frame.
+			MusicInfoView info = ResolveMusicInfo();
+			if (info != null)
+			{
+				info.gameObject.SetActive(false);
+				_musicInfoOff = true;
+			}
 
 			async Awaitable Prepare(IEnumerable<object> steps)
 			{
@@ -836,6 +845,7 @@ namespace Sekai.Live
 				token.ThrowIfCancellationRequested();
 			}
 		}
+
 
 		private void SetupTapEffect()
 		{

@@ -260,9 +260,30 @@ namespace OpenSekai.Infrastructure.Packages
 
     public sealed class MaterialPackStore
     {
+        private static readonly object _sharedGate = new();
         private static MaterialPackStore _shared;
-        public static MaterialPackStore Shared => _shared ??= new MaterialPackStore(
-            Path.Combine(Application.persistentDataPath, "material-packs"), ReadLegacyBuiltin);
+
+        public static MaterialPackStore Shared => OpenShared(Path.Combine(Application.persistentDataPath, "material-packs"));
+
+        /// <summary>
+        /// Opens the shared store away from Unity's thread, where reading and checking the index
+        /// would hold a frame. Call on Unity's thread: the paths are read here.
+        /// </summary>
+        internal static Task<MaterialPackStore> OpenSharedAsync()
+        {
+            if (_shared != null) return Task.FromResult(_shared);
+            string root = Path.Combine(Application.persistentDataPath, "material-packs");
+            // The legacy read below goes through the settings store, whose path is Unity's too.
+            _ = LiveSettingsStore.Shared;
+            return Task.Run(() => OpenShared(root));
+        }
+
+        // One store per process: a second one would clear the first one's staging directory.
+        private static MaterialPackStore OpenShared(string root)
+        {
+            lock (_sharedGate) return _shared ??= new MaterialPackStore(root, ReadLegacyBuiltin);
+        }
+
         private readonly string _root;
         private readonly object _gate = new();
         private MaterialPackState _state;

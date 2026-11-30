@@ -225,6 +225,10 @@ namespace Sekai.Live
 			}
 		}
 
+		/// <summary>Reads the default background's bundle ahead of <see cref="OnLoad"/>, which then finds it loaded.</summary>
+		internal static void WarmDefaultBackground() =>
+			AssetBundleUtility.LoadAsset<Sprite>(DEFAULT_BACKGROUND_BUNDLE_NAME, DEFAULT_BACKGROUND_ASSET_NAME);
+
 		private void LoadDefaultBackground()
 		{
 			if (backgroundRenderer != null)

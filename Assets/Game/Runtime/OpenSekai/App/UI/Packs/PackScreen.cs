@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using LitMotion;
 using Newtonsoft.Json;
@@ -40,6 +41,7 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _backfill;
         private bool _picking;
         private bool _presented;
+        private Task<(MaterialPackStore Store, MaterialPackState State)> _entryRead;
 
         /// <summary>The overview's back button (and back from it): leave the part.</summary>
         internal event Action BackRequested;
@@ -82,11 +84,32 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- presentation
 
+        /// <summary>
+        /// While the home card expands, the index is read on a worker thread, so the frame the part
+        /// appears in does not wait for it.
+        /// </summary>
+        internal override bool PrepareSelectedEntry(Vector2 canvasSize, double deadline)
+        {
+            _entryRead ??= ReadEntryAsync();
+            return base.PrepareSelectedEntry(canvasSize, deadline) && _entryRead.IsCompleted;
+        }
+        private Task<(MaterialPackStore Store, MaterialPackState State)> ReadEntryAsync()
+        {
+            Task<MaterialPackStore> open = Store != null ? Task.FromResult(Store) : MaterialPackStore.OpenSharedAsync();
+            return Task.Run(async () =>
+            {
+                MaterialPackStore store = await open.ConfigureAwait(false);
+                return (store, store.List());
+            });
+        }
+
         /// <summary>Brings the part on screen (reading the current configuration) or takes it off.</summary>
         /// <param name="animate">Coming on: rise out of the ground-colored curtain.</param>
         internal override void SetPresented(bool presented, bool animate)
         {
             FinishBuild();
+            Task<(MaterialPackStore Store, MaterialPackState State)> read = _entryRead;
+            _entryRead = null;
             _presented = presented;
             _curtainMotion.TryCancel();
             _curtainMotion = default;
@@ -110,7 +133,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            Reload(notify: false);
+            Reload(notify: false, read != null && read.IsCompleted ? read : null);
             foreach (PackPage page in _pages)
                 if (page != Top) page.OnStateChanged();
             Top.OnShown();
@@ -305,15 +328,24 @@ namespace OpenSekai.App.UI
         // ---------------------------------------------------------------- state
 
         /// <summary>Reads the configuration and the installed packs again and redraws every page.</summary>
-        internal void Reload(bool notify = true)
+        /// <param name="read">The index as <see cref="PrepareSelectedEntry"/> already read it, instead of reading here.</param>
+        internal void Reload(bool notify = true, Task<(MaterialPackStore Store, MaterialPackState State)> read = null)
         {
             try
             {
-                Store ??= MaterialPackStore.Shared;
-                State = Store.List();
+                if (read != null)
+                {
+                    (Store, State) = read.GetAwaiter().GetResult();
+                }
+                else
+                {
+                    Store ??= MaterialPackStore.Shared;
+                    State = Store.List();
+                }
+
                 LoadError = null;
             }
-            catch (Exception e) when (e is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+            catch (Exception e) when (IsReadFailure(e))
             {
                 Debug.LogWarning("[PackScreen] " + e);
                 State = null;
@@ -501,6 +533,9 @@ namespace OpenSekai.App.UI
 
             return true;
         }
+
+        private static bool IsReadFailure(Exception e) =>
+            e is IOException or InvalidDataException or JsonException or UnauthorizedAccessException;
 
         private static bool IsWriteFailure(Exception e) =>
             e is InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException or JsonException;

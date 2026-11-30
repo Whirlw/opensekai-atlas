@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Threading;
 using OpenSekai.Shared.Live.Simulation;
 using OpenSekai.Shared.Settings;
@@ -52,6 +53,7 @@ namespace Sekai.Core.Live
 		private bool _roundOver;
 		private bool _stageOnly;
 		private bool _audible;
+		private bool _held;
 		private double _clockRemainderMs;
 
 		/// <summary>
@@ -79,10 +81,14 @@ namespace Sekai.Core.Live
 			return demo;
 		}
 
-		/// <summary>Builds the pack preview under an inactive parent so its cameras stay off until the views are ready.</summary>
+		/// <summary>
+		/// Builds the pack preview under an inactive parent so its cameras stay off until the views are
+		/// ready, then sets the views up over a few frames (<see cref="BeginAsync"/>).
+		/// </summary>
 		public static async Awaitable<LiveDemoController> CreateAsync(Transform parent, Vector3 position,
 			FreeLiveBootData boot, RenderTexture target, CancellationToken token)
 		{
+			LiveDemoController previous = Current;
 			var demo = CreateRoot(parent, position, boot);
 			try
 			{
@@ -93,14 +99,21 @@ namespace Sekai.Core.Live
 				foreach (var view in views)
 					if (view is LiveFrontView front) await front.PrepareDemoEffectsAsync(demo, boot, token);
 				token.ThrowIfCancellationRequested();
-				foreach (var view in views) view.transform.SetParent(demo.transform, false);
-				Destroy(staging);
-				demo.Begin(boot, target, views);
+				// The sprite comes from a bundle read in one piece; give that its own frame.
+				Background2DView.WarmDefaultBackground();
+				await Awaitable.NextFrameAsync(token);
+				await demo.BeginAsync(boot, target, views, staging, token);
 				return demo;
 			}
 			catch
 			{
 				if (demo != null) Destroy(demo.gameObject);
+				// The demo that was playing took a pause for this one; it plays on.
+				if (previous != null && previous != demo)
+				{
+					previous._held = false;
+					if (Current == null || Current == demo) Current = previous;
+				}
 				throw;
 			}
 		}
@@ -137,7 +150,63 @@ namespace Sekai.Core.Live
 			// Begin does the work: the boot data arrives right after AddComponent.
 		}
 
-		private void Begin(FreeLiveBootData boot, RenderTexture target, LiveViewBase[] preparedViews = null)
+		private void Begin(FreeLiveBootData boot, RenderTexture target)
+		{
+			Configure(target);
+			_views = LiveViewFactory.Create(boot, transform);
+			LiveViewExt.Setup(_views, this);
+			LiveViewExt.OnLoad(_views);
+			RouteCameras();
+			StartRound();
+		}
+
+		/// <summary>
+		/// <see cref="Begin"/> for views made ahead, a frame for each of its three heavy steps (switching
+		/// the views on and setting them up, loading the background, starting the round) so the page
+		/// under the demo keeps moving. Until the last step the cameras draw into a spare texture
+		/// instead of the screen, and a demo that is already playing waits: both read the same
+		/// static live configuration.
+		/// </summary>
+		private async Awaitable BeginAsync(FreeLiveBootData boot, RenderTexture target, LiveViewBase[] views, GameObject staging,
+			CancellationToken token)
+		{
+			LiveDemoController previous = Current;
+			if (previous != null) previous._held = true;
+			Configure(target);
+			RenderTexture spare = RenderTexture.GetTemporary(target.width, target.height, 24);
+			var parked = new List<Camera>();
+			try
+			{
+				foreach (var view in views) view.transform.SetParent(transform, false);
+				Destroy(staging);
+				_views = views;
+				foreach (var view in views)
+				{
+					foreach (Camera camera in view.GetComponentsInChildren<Camera>(true))
+					{
+						if (camera.targetTexture != null) continue;
+						camera.targetTexture = spare;
+						parked.Add(camera);
+					}
+				}
+				MuteListeners();
+				LiveViewExt.Setup(_views, this);
+				await Awaitable.NextFrameAsync(token);
+				LiveViewExt.OnLoad(_views);
+				await Awaitable.NextFrameAsync(token);
+			}
+			finally
+			{
+				foreach (Camera camera in parked)
+					if (camera != null && camera.targetTexture == spare) camera.targetTexture = null;
+				RenderTexture.ReleaseTemporary(spare);
+			}
+
+			RouteCameras();
+			StartRound();
+		}
+
+		private void Configure(RenderTexture target)
 		{
 			_target = target;
 			Current = this;
@@ -149,15 +218,8 @@ namespace Sekai.Core.Live
 			timingCompensation = new TimingCompensation(0f, 0f, 0f);
 			LiveConfig.HasVisualLatency = false;
 			LiveConfig.ViewLeadSeconds = 0f;
-
 			EnsureBackgroundTextureSizeForCurrentScreen();
-			_views = preparedViews ?? LiveViewFactory.Create(boot, transform);
-			LiveViewExt.Setup(_views, this);
-			LiveViewExt.OnLoad(_views);
-			RouteCameras();
-			StartRound();
 		}
-
 		private void LoadSounds()
 		{
 			SoundManager.Instance.LoadSoundBundle(LiveConfig.LIVE_COMMON_SOUND_BUNDLE, true);
@@ -177,6 +239,11 @@ namespace Sekai.Core.Live
 				BaseCamera.forceIntoRenderTexture = true;
 			}
 
+			MuteListeners();
+		}
+
+		private void MuteListeners()
+		{
 			foreach (AudioListener listener in GetComponentsInChildren<AudioListener>(true))
 			{
 				listener.enabled = false;
@@ -218,7 +285,7 @@ namespace Sekai.Core.Live
 		protected override void OnUpdate()
 		{
 			currentGameTime = Time.realtimeSinceStartupAsDouble;
-			if (state != LiveControllerState.Playing || _logic == null)
+			if (_held || state != LiveControllerState.Playing || _logic == null)
 			{
 				return;
 			}

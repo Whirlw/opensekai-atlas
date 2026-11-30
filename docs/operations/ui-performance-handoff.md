@@ -4,13 +4,13 @@
 
 ## 接手时的状态
 
-**本轮已按玩家要求停止真机复测。** 手机 PLQ110 保留第一版优化包和原存档。最终版多了两处改动，资源包演示分帧准备打击特效，剪辑在练习首页预建列表和步骤控件。这两处已经过编辑器功能回归，尚无最终版手机帧时间。
+**最终版已在真机复测，之后又做了一轮资源包进场优化。** 手机 PLQ110 现在装的是进场版 `Builds/ui-pack-entry/OpenSekai.apk`（SHA-256 `1A67A7F4…46D88CD9`，工作区未提交改动的构建），原存档保留（27 个曲包、43 次游玩）。最终版比第一版多两处改动，资源包演示分帧准备打击特效，剪辑在练习首页预建列表和步骤控件。两处在手机上都有改善，数据见下一节的「最终版复测」；进场版的数据见「资源包进场版」。
 
 | 构建 | 本机 APK（相对于仓库根目录） | 验证范围 |
 | --- | --- | --- |
 | 本轮基线 | `Builds/ui-verified/OpenSekai.apk` | 上一轮弹窗优化已上机验收。本轮用它测五个入口和设置标签 |
 | 第一版 | `Builds/ui-pages/OpenSekai.apk` | 已保留存档安装，测了全部入口、设置、首页空闲和资源包演示中断 |
-| 最终版 | `Builds/ui-pages-final/OpenSekai.apk` | 编辑器确认演示载入中退出、重进播放、声音开关、打击与长按特效，以及剪辑进出 |
+| 最终版 | `Builds/ui-pages-final/OpenSekai.apk` | 编辑器确认演示载入中退出、重进播放、声音开关、打击与长按特效，以及剪辑进出。已保留存档安装，测了资源包、演示中断、剪辑、首页空闲和自动演奏 |
 
 最终版 Android 构建成功，0 个错误。三个 APK 均已核对 SHA-256。
 
@@ -41,14 +41,51 @@
 
 首页也做了对照。冷启动后约 6.5 秒无人点击时，对应的三个长帧从 127、66、121 ms 变为 127、48、109 ms。翻到个人页并停留，最长帧从 42–66 ms 降到 12–18 ms。SurfaceFlinger 能说明长帧在什么时候发生，具体是哪段代码耗时还需要分段计时。[采样方式与完整数据](android-performance.md)
 
+### 最终版复测
+
+安装最终版之前，先在同一场次重测了手机上的第一版。括号内是该帧在点击后多少毫秒结束。
+
+| 路径 | 第一版同场（ms） | 最终版（ms，两次） | 判断 |
+| --- | ---: | ---: | --- |
+| 资源包首次 · 界面出现 | 145（706） | 145（700）、145（700） | 没有变化，是资源包剩下的固定长帧 |
+| 资源包首次 · 演示开始 | 320（1280） | 205（1262）、284（1346） | 有改善但两次相差大，仍是全部入口里最长的一帧 |
+| 资源包再次 | 91（929） | 54（580）、54（592） | 演示开始处的长帧消失 |
+| 剪辑首次 | 139（670） | 85（622）、85（622） | 翻页后约 0.65 秒立刻点击也是 85 |
+| 剪辑再次 | 12 | 12、12 | 没有变化 |
+
+准备中返回可回到首页，重进后 7 秒内只有一个 54 ms 长帧，演示正常显示判定和连击。冷启动不点击时，长帧从第一版的 121、115 ms 变为 103、109 和 121、103 ms；翻到练习页最长 18–24 ms。预建控件没有把停顿挪到首页。本地谱面自动演奏的打击与长按特效正常。
+
+还剩两个长帧，都在资源包首次进入：约 0.70 秒处的 145 ms 和约 1.3 秒处的 205–284 ms。下一节是针对它们的分段计时和修改。
+
+### 资源包进场版
+
+同日用临时计时日志把这两帧拆开，改完后出 `Builds/ui-pack-entry/OpenSekai.apk`（未提交的工作区构建），手机现在装的是这一版。
+
+| 长帧 | 分段计时（首次，ms） | 改法 |
+| --- | --- | --- |
+| 界面出现，145 | 打开并读取资源包索引 70–86；首次排版 47–65，其中一个文字独占 54–74 | 索引改在首页卡片展开期间由工作线程打开和读取。排版没有动 |
+| 演示开始，205–284 | 激活视图 37–40；曲目信息页初始化 38；背景载入 105–139，其中内置背景图所在的包 36–52，其余是曲目信息页文字的首次生成；开局 25–35 | 准备好的视图分三帧执行设置、背景载入和开局。内置背景图的包提前一帧读取。演示不显示曲目信息页，在视图首次激活前就关掉它，不做初始化 |
+
+| 路径 | 最终版（ms） | 进场版（ms，两次） |
+| --- | ---: | ---: |
+| 资源包首次 · 界面出现 | 145 | 103、85 |
+| 资源包首次 · 演示开始 | 205–284 | 最长 42、42，分成三到四帧，每帧 24–42 |
+| 资源包再次 | 54 | 18、18 |
+| 首次离开资源包 | 30 | 30 |
+| 准备中返回后重进，7 秒 | 54 | 36 |
+| 剪辑首次 / 再次 | 85 / 12 | 73 / 12 |
+| 冷启动不点击 | 103–121、103–109 | 127、109 |
+
+剩下的最长帧是界面出现的 85–103 ms，几乎全在一个文字上：整合包名称用到固定字形表以外的字，TextMeshPro 要为它载入字体文件并补字形。把这一步提前到卡片展开期间试过，最长帧相近，所以没有保留。要继续压，方向是减少动态补字，或者把补字放到看不见的时候做。
+
 ## 代码从哪里读
 
 | 入口 | 实现与维护要点 |
 | --- | --- |
 | 首页调度 | `HomeScreen.PrepareHomePage`、`HomePageScreen.PrepareEntry`。首页滑动停稳后只轮转当前页的卡片。选中入口后，数据准备与入场动画并行，主线程每帧约 2 ms 的预算在步骤之间检查。单个过大的构建步骤仍然会超时 |
 | 字体与形状 | `FontAssetRebuilder.BakeLibraryGlyphs` 从固定 UI 文案收集中文字形。中黑、粗体各新增 360 个，分别在原 2048² 图集上持久化到 1,094 个，无需新图集页。更新生成资产时同步 `Tools/generated-assets.txt`。玩家自定义文案仍走动态字库。`LibraryShapes.RoundPreload` 提供工作线程绘制、主线程上传的现成范例 |
-| 资源包界面 | `PackScreen.Build`、`PackOverviewPage.Build` 提前分步构建总览。入场淡入允许点击，返回、导入、模式选择和列表具有优先级。保留自动演示和存档中选择的资源包 |
-| 资源包演示 | `PackDemo.StartAsync` 在后台解析配置绑定。`LiveViewFactory.CreateDemoViewsAsync` 异步载入并实例化视图，摄像机在准备期间停用。`LiveFrontView.PrepareDemoEffectsAsync` 在开始播放前分帧建立相同的打击与长按特效池。静音预览在开启声音时才加载音效包。正式打歌继续使用原同步入口 |
+| 资源包界面 | `PackScreen.Build`、`PackOverviewPage.Build` 提前分步构建总览。`PackScreen.PrepareSelectedEntry` 在卡片展开期间用工作线程打开共享存储（`MaterialPackStore.OpenSharedAsync`）并读取索引，`SetPresented` 直接使用读到的结果；其他入口仍同步读取。入场淡入允许点击，返回、导入、模式选择和列表具有优先级。保留自动演示和存档中选择的资源包 |
+| 资源包演示 | `PackDemo.StartAsync` 在后台解析配置绑定。`LiveViewFactory.CreateDemoViewsAsync` 异步载入并实例化视图，摄像机在准备期间停用。`LiveFrontView.PrepareDemoEffectsAsync` 在开始播放前分帧建立相同的打击与长按特效池，并关掉曲目信息页。`LiveDemoController.BeginAsync` 把视图设置、背景载入和开局各放一帧，期间摄像机画进一张备用纹理，正在播放的旧演示暂停。静音预览在开启声音时才加载音效包。正式打歌和商店舞台预览继续使用原同步入口 |
 | 服务器 / 商店 | `ServerListPage.Build` 分步建列表，服务注册表变更时刷新。`ShopScreen.PrepareContent`、`ShopView.PrepareNextTile` 分步准备商品卡和静态文字；余额、拥有和使用状态在进入时更新 |
 | 剪辑 / 段位 | `ClipsScreen.PrepareSelectedEntry` 在工作线程读取并排序已保存的剪辑、模板。最终版的 `ClipsView.PrepareEntryWidgets` 按实际存档数量预建控件，点击时仍读取最新数据。`DanScreen.Reload` 只读段位相关奖牌数据，避免打开段位时读取完整玩家档案 |
 | 设置标签 | `LibrarySettingsPanel.SelectTab` 按标签延迟构建，每个标签独立持有 `LibrarySettingRows`，切换时只刷新当前控件。开发页的 `LocalLogPanel.Refresh` 仍会读取日志文件；如果重现明显停顿，记录当时日志数量和耗时 |
@@ -58,6 +95,7 @@
 ## 两个容易重新引入的回归
 
 - **演示取消。** Unity 正在把异步实例接入层级时，直接取消原生实例化曾触发 103 条相同的 `AssetChangedNotifier: Cannot unsubscribe an invalid EntityId.` 断言。当前实现立即撤销展示请求，让已发起的实例化完成，再检查请求是否仍有效并清理隐藏对象。复现必须等到 `LiveDemo/PreparingViews` 已创建再退出。只在 280 ms 防抖窗口内返回会漏测。
+- **演示里的曲目信息页。** 它必须在视图首次激活之前关掉。先激活再关时，演示启动确实变快，但首次回到首页那一帧从约 30 ms 变成约 100 ms：首页第一个文字多花了约 73 ms。每次改演示启动顺序后，都要另测首次离开资源包的那一帧，进场采样窗口覆盖不到它。
 - **隐藏页面的文字。** 上一轮提前创建控件时曾出现按钮标签宽度为零。核对个人页和实际按钮文字的截图，保留 `LibraryUi.CreateText` 的文本初始化顺序，以及 `ProfileHistoryInteractionTests` 的相关断言。
 
 ## 下次恢复真机验证
@@ -85,6 +123,9 @@
 | `ui-entry-extra-pages-baseline.txt`、`ui-entry-extra-hotspots-baseline-repeat.txt` | 基线页面与热点复测。设置初测另见 `ui-entry-extra-settings-baseline.txt` |
 | `ui-entry-extra-pages-pagesv1.txt`、`ui-entry-extra-hotspots-pagesv1-repeat.txt`、`ui-entry-extra-practice-pagesv1-repeat.txt` | 第一版页面、热点、剪辑与段位复测。设置详见 `ui-entry-extra-settings-pagesv1.txt` |
 | `ui-entry-extra-resources-interrupt-pagesv1.txt`、`ui-entry-device-extraPagesV1ResourcesInterrupt*` | 第一版准备中返回、回到首页、重进播放的 7 秒窗口和截图 |
+| `ui-first-display-extraV1b*.txt`、`ui-first-display-extraFinalA*.txt`、`ui-first-display-extraFinalB*.txt`、`ui-entry-extra-extra*HomeIdle.txt`、`ui-entry-device-extraFinalA*` | 最终版复测与同场第一版对照的原始帧和截图，含演示中断、立刻点击剪辑和自动演奏 |
+| `ui-timing-Timing*.txt`、`ui-timing-Fix*.txt` | 分段计时日志。Timing 是改动前，Fix1–Fix9 是各轮尝试；Fix1–Fix6 记录了首次回首页的回归，Fix9 是定稿做法 |
+| `ui-first-display-extraEntry*.txt`、`ui-entry-extra-extraEntryAHomeIdle.txt`、`ui-entry-device-extraEntryA*` | 进场版的原始帧和截图，含首次与再次离开、演示中断、剪辑、首页空闲和自动演奏 |
 | `ui-entry-home-menu-Edit.xml`、`ui-entry-home-menu-Play.xml` | 62 项 EditMode 和 10 项 PlayMode 专项回归通过。涉及字体、设置、商店、演示谱面、首页、服务器、剪辑和段位 |
 | `ui-entry-pack-demo-cancellation-red.xml`、`ui-entry-pack-demo-regression.xml` | 精确取消时机的失败记录与修复后的 12/12 通过记录，包含演示播放、退出、重进、声音开关和共用特效 |
 | `ui-entry-clips-regression.xml` | 最终版追加剪辑预建后，首页进入剪辑并打开选谱、剪辑播放与从暂停退出两项通过 |
