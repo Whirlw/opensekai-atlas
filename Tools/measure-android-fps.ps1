@@ -8,7 +8,7 @@ param(
 )
 
 # Measures on-device frame pacing through SurfaceFlinger. The Unity surface reports
-# (desiredPresentTime, actualPresentTime, frameReadyTime) in nanoseconds, newest first.
+# (desiredPresentTime, actualPresentTime, frameReadyTime) in nanoseconds, one row per frame.
 # The timestamps come from the device, so measuring over USB or Wi-Fi does not change them.
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'lib/AndroidAdb.psm1') -Force
@@ -40,8 +40,8 @@ function Get-Stats([string]$label) {
     $times = @($times | Where-Object { $_ -gt 0 })
     if ($times.Count -lt 2) { return "$label : no frames" }
 
-    # SurfaceFlinger prints newest first, so ascending order is the reverse.
-    [array]::Reverse($times)
+    # Row order differs between devices (newest first on some, oldest first on others), so sort.
+    $times = @($times | Sort-Object)
     $n = $times.Count
     $span = ($times[$n - 1] - $times[0]) / 1e9
     $fps = ($n - 1) / $span
