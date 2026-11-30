@@ -2,6 +2,7 @@
 
 - [Android 构建](android-build.md) · [发布](release.md) · [测试](testing.md) · [真机验收](device-acceptance-checklist.md)
 - [Android 性能](android-performance.md) · [延迟基线采集](android-latency-p0.md) · [日志采集](android-logs.md)
+- [界面首次打开卡顿 · 性能优化交接](ui-performance-handoff.md)
 - [编辑器菜单](editor-menus.md) · [截图工具](screenshot-tools.md) · [故障排查](troubleshooting.md)
 - [素材来源](asset-provenance.md) · [发布前素材审计](pre-release-asset-audit.md) · [素材包导入](material-pack-import.md)
 - [音符皮肤制作](note-skin-authoring.md) · [音符图集规格](notes-atlas-spec.md)

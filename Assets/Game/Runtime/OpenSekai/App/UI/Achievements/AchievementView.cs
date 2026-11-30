@@ -44,26 +44,26 @@ namespace OpenSekai.App.UI
 
         private readonly AchievementScreen _screen;
         private readonly RectTransform _root;
-        private readonly CanvasGroup _leftGroup;
-        private readonly RectTransform _leftCard;
-        private readonly CanvasGroup _rightGroup;
-        private readonly RectTransform _rightCard;
+        private CanvasGroup _leftGroup;
+        private RectTransform _leftCard;
+        private CanvasGroup _rightGroup;
+        private RectTransform _rightCard;
 
-        private readonly Image _ringGlow;
-        private readonly Image _ringArc;
-        private readonly TextMeshProUGUI _count;
-        private readonly TextMeshProUGUI _countTotal;
-        private readonly TextMeshProUGUI _countCaption;
+        private Image _ringGlow;
+        private Image _ringArc;
+        private TextMeshProUGUI _count;
+        private TextMeshProUGUI _countTotal;
+        private TextMeshProUGUI _countCaption;
         private readonly Stat[] _stats = new Stat[2];
-        private readonly VirtualListView _recentList;
+        private VirtualListView _recentList;
         private readonly Dictionary<RectTransform, RecentRow> _recentRows = new();
         private IReadOnlyList<AchievementProgress> _recent = Array.Empty<AchievementProgress>();
-        private readonly TextMeshProUGUI _recentEmpty;
+        private TextMeshProUGUI _recentEmpty;
 
-        private readonly HomePageTabs _tabs;
-        private readonly TextMeshProUGUI _filterCount;
-        private readonly RectTransform _listContent;
-        private readonly ScrollRect _listScroll;
+        private HomePageTabs _tabs;
+        private TextMeshProUGUI _filterCount;
+        private RectTransform _listContent;
+        private ScrollRect _listScroll;
         private readonly List<AchievementRow> _rows = new List<AchievementRow>();
         private static readonly VirtualListLayout _layout = VirtualListLayout.Rows(0f, AchievementRow.HEIGHT, ROW_GAP);
         private IReadOnlyList<AchievementSeries> _items = Array.Empty<AchievementSeries>();
@@ -72,7 +72,7 @@ namespace OpenSekai.App.UI
         private int _first;
         private int _end;
         private bool _bindingRows;
-        private readonly TextMeshProUGUI _listEmpty;
+        private TextMeshProUGUI _listEmpty;
 
         private int _unlocked;
         private int _total;
@@ -89,7 +89,11 @@ namespace OpenSekai.App.UI
             _screen = screen;
             _root = LibraryUi.CreateRect("AchievementPage", parent);
             LibraryUi.Stretch(_root);
+        }
 
+        internal IEnumerable<object> Build()
+        {
+            var screen = _screen;
             ServerWidgets.TopBar(_root, "成就", screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle, out _);
             subtitle.text = "达成目标后在这里点击解锁，奖牌和头像随之领取";
 
@@ -99,6 +103,7 @@ namespace OpenSekai.App.UI
             Vector2 topLeft = new Vector2(0f, 1f);
             Vector2 top = new Vector2(0.5f, 1f);
 
+            yield return null;
             // ---------------------------------------------------------------- the summary
             RectTransform left = LibraryUi.CreateRect("Left", body);
             left.anchorMin = Vector2.zero;
@@ -112,6 +117,7 @@ namespace OpenSekai.App.UI
             TextMeshProUGUI summaryTitle = LibraryWidgets.Label("Title", summary, "解锁进度", 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(summaryTitle.rectTransform, PAD, PAD, 26f, 40f);
 
+            yield return null;
             RectTransform ring = LibraryUi.CreateRect("Ring", summary);
             LibraryWidgets.Place(ring, top, top, new Vector2(0f, -RING_TOP), new Vector2(RING, RING));
             _ringGlow = LibraryUi.CreateImage("Glow", ring, HomeTheme.Colors.WithAlpha(HomeTheme.Colors.Gold, 50));
@@ -140,6 +146,7 @@ namespace OpenSekai.App.UI
                 TextAlignmentOptions.Center);
             LibraryWidgets.Place(_countCaption.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(0f, -34f), new Vector2(RING, 26f));
 
+            yield return null;
             float statWidth = (LEFT_WIDTH - PAD * 2f - 16f) * 0.5f;
             for (int i = 0; i < _stats.Length; i++)
             {
@@ -169,6 +176,7 @@ namespace OpenSekai.App.UI
             _rightGroup = right.gameObject.AddComponent<CanvasGroup>();
             _rightCard = right;
             RectTransform list = Card(right, "ListCard");
+            yield return null;
             var names = new string[AchievementCopy.CategoryNames.Length];
             Array.Copy(AchievementCopy.CategoryNames, names, names.Length);
             _tabs = new HomePageTabs(list, names, index => screen.SetFilter((AchievementCategory)index), TAB_WIDTH, TAB_HEIGHT, 20f);
@@ -176,6 +184,7 @@ namespace OpenSekai.App.UI
             _filterCount = LibraryWidgets.Label("FilterCount", list, string.Empty, 18f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                 TextAlignmentOptions.Right);
             LibraryWidgets.TopStrip(_filterCount.rectTransform, 28f + _tabs.Root.sizeDelta.x + 20f, PAD, 40f, 30f);
+            yield return null;
             RectTransform listArea = LibraryUi.CreateRect("ListArea", list);
             LibraryWidgets.Inset(listArea, 16f, 16f, 16f, LIST_TOP);
             _listContent = PackWidgets.Scroll(listArea, out _listScroll);
@@ -398,7 +407,7 @@ namespace OpenSekai.App.UI
 
         public void Dispose()
         {
-            _listScroll.onValueChanged.RemoveListener(OnScroll);
+            if (_listScroll != null) _listScroll.onValueChanged.RemoveListener(OnScroll);
             Stop();
         }
 

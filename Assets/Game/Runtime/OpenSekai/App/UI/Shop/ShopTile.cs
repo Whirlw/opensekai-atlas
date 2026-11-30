@@ -120,19 +120,28 @@ namespace OpenSekai.App.UI
             Root.offsetMax = new Vector2(-GAP * 0.5f, -row * STEP);
         }
 
+        internal void Prepare(ShopItem item)
+        {
+            if (ReferenceEquals(Item, item)) return;
+            Item = item;
+            _preview.Bind(item);
+            _title.text = item.Title;
+            PackWidgets.SetTag(_tag, ShopCopy.Name(item.Category), ShopCopy.Tint(item.Category));
+            string price = ShopCopy.Price(item.Price);
+            _priceText.text = price;
+            float width = Mathf.Ceil(_priceText.GetPreferredValues(price).x);
+            LibraryWidgets.Place(_coin, new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-width - 8f - 13f, 0f), new Vector2(26f, 26f));
+        }
+
         /// <param name="affordable">Whether the balance covers the price; when it does not, the price is muted.</param>
         /// <param name="inUse">An owned background that is the one behind the lane: the tile wears 使用中.</param>
         internal void Bind(ShopItem item, bool owned, bool affordable, bool inUse = false)
         {
             Stop();
-            Item = item;
+            Prepare(item);
             IsOwned = owned;
             IsInUse = owned && inUse;
             _inUse.gameObject.SetActive(IsInUse);
-            _preview.Bind(item);
-            _title.text = item.Title;
-            Color32 kind = ShopCopy.Tint(item.Category);
-            PackWidgets.SetTag(_tag, ShopCopy.Name(item.Category), kind);
             _background.color = owned ? HomeTheme.Colors.WithAlpha(item.Tint, 26) : LibraryTheme.Colors.Control;
             _outline.sprite = LibraryShapes.Ring(RADIUS, owned ? 2f : 1f);
             _outline.color = owned ? HomeTheme.Colors.WithAlpha(item.Tint, 150) : LibraryTheme.Colors.Hairline;
@@ -141,11 +150,7 @@ namespace OpenSekai.App.UI
             _owned.gameObject.SetActive(owned);
             if (!owned)
             {
-                string price = ShopCopy.Price(item.Price);
-                _priceText.text = price;
                 _priceText.color = affordable ? (Color)HomeTheme.Colors.Gold : LibraryTheme.Colors.TextMuted;
-                float width = Mathf.Ceil(_priceText.GetPreferredValues(price).x);
-                LibraryWidgets.Place(_coin, new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-width - 8f - 13f, 0f), new Vector2(26f, 26f));
                 _coin.GetComponent<Image>().color = affordable ? HomeTheme.Colors.Gold : Color.Lerp(HomeTheme.Colors.Gold, LibraryTheme.Colors.TextMuted, 0.6f);
             }
         }

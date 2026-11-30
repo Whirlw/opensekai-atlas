@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using OpenSekai.App.Playback;
 using OpenSekai.Charts;
@@ -136,7 +137,9 @@ namespace OpenSekai.App.UI
             {
                 await UniTask.Delay(SETTLE_MILLISECONDS, DelayType.UnscaledDeltaTime, PlayerLoopTiming.Update, token);
                 MaterialPackStore store = _store() ?? throw new InvalidDataException("资源包尚未就绪。");
-                material = new MaterialAudioPreparation(store.Bind(configuration), null);
+                var bindings = await Task.Run(() => store.Bind(configuration), token);
+                token.ThrowIfCancellationRequested();
+                material = new MaterialAudioPreparation(bindings, null);
                 var diagnostics = new List<string>();
                 await material.PrepareAsync(diagnostics, token);
                 token.ThrowIfCancellationRequested();
@@ -149,7 +152,7 @@ namespace OpenSekai.App.UI
                 FreeLiveBootData owned = boot;
                 // The demo owns the boot from here on, and releases it even when it fails to start.
                 boot = null;
-                LiveDemoController next = LiveDemoController.Create(_parent, _stagePosition, owned, _texture);
+                LiveDemoController next = await LiveDemoController.CreateAsync(_parent, _stagePosition, owned, _texture, token);
                 next.Audible = _audible;
                 if (_current != null) UnityEngine.Object.Destroy(_current.gameObject);
                 _current = next;

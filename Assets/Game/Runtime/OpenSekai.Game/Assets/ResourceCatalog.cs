@@ -85,6 +85,9 @@ namespace Sekai
 		public static readonly ResourceEntry<Font> CondensedTtfFont =
 			new ResourceEntry<Font>("Fonts/BarlowCondensed-SemiBold");
 
+		public static readonly ResourceEntry<TMP_FontAsset> CondensedLatinFont =
+			new ResourceEntry<TMP_FontAsset>("font/BarlowCondensed-SemiBold SDF");
+
 		/// <summary>The individual layers of the home page emblem.</summary>
 		public static Sprite[] LoadHomeEmblemLayers() => Resources.LoadAll<Sprite>("HomeEmblem");
 

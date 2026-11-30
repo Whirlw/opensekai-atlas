@@ -70,12 +70,17 @@ namespace OpenSekai.App.UI
 
         internal int Count => _tiles.Length;
 
-        /// <summary>Starts drawing every tier's crest, so the card opens with them already in.</summary>
-        internal void Warm()
+        /// <summary>Pick up completed worker drawings while the gallery is hidden, one crest per frame.</summary>
+        internal System.Collections.IEnumerator Warm()
         {
             foreach (Tile tile in _tiles)
             {
-                tile.Badge.Warm(tile.Tier);
+                while (!tile.Badge.IsSettled)
+                {
+                    yield return null;
+                    if (IsOpen) continue; // Visible badges have their own animation clocks.
+                    tile.Badge.Advance(1f);
+                }
             }
         }
 
@@ -194,7 +199,7 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.TopStrip(name.rectTransform, 8f, 8f, 252f, 42f);
                 TextMeshProUGUI latin = LibraryWidgets.Label("Latin", Root, RankingTiers.LatinName(tier), 16f, LibraryTheme.Colors.TextMuted,
                     alignment: TextAlignmentOptions.Center);
-                LibraryUi.UseSpacedCondensedFont(latin, 3f);
+                LibraryUi.UseSpacedCondensedFont(latin, 3f, bakedLetters: true);
                 LibraryWidgets.TopStrip(latin.rectTransform, 8f, 8f, 296f, 22f);
                 TextMeshProUGUI start = LibraryWidgets.Label("Start", Root, ProfileCopy.Number(RankingTiers.Start(tier)) + " 分起", 19f,
                     LibraryTheme.Colors.TextSecondary, alignment: TextAlignmentOptions.Center);

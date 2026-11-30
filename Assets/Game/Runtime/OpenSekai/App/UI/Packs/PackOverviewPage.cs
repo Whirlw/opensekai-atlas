@@ -25,25 +25,28 @@ namespace OpenSekai.App.UI
         private const float ROW_HEIGHT = 116f;
         private const float GRID_GAP = 22f;
 
-        private readonly TextMeshProUGUI _subtitle;
-        private readonly ModeCard _mode;
-        private readonly TextMeshProUGUI _listCaption;
-        private readonly TextMeshProUGUI _listCount;
-        private readonly RectTransform _list;
-        private readonly ScrollRect _listScroll;
+        private TextMeshProUGUI _subtitle;
+        private ModeCard _mode;
+        private TextMeshProUGUI _listCaption;
+        private TextMeshProUGUI _listCount;
+        private RectTransform _list;
+        private ScrollRect _listScroll;
         private readonly List<GameObject> _rows = new List<GameObject>();
         private readonly List<CategoryTile> _tiles = new List<CategoryTile>();
-        private readonly RectTransform _grid;
-        private readonly PackDemoView _demo;
-        private readonly TextMeshProUGUI _hint;
-        private readonly RectTransform _body;
-        private readonly ServerStatusView _status;
+        private RectTransform _grid;
+        private PackDemoView _demo;
+        private TextMeshProUGUI _hint;
+        private RectTransform _body;
+        private ServerStatusView _status;
         private readonly CancellationTokenSource _icons = new CancellationTokenSource();
         private MotionHandle _enter;
         private bool? _listedPresets;
 
-        internal PackOverviewPage(PackScreen screen) : base(screen, "PackOverview")
+        internal PackOverviewPage(PackScreen screen) : base(screen, "PackOverview") { }
+
+        internal IEnumerable<object> Build()
         {
+            var screen = Screen;
             RectTransform bar = ServerWidgets.TopBar(Root, "资源包", screen.Back, screen.OpenSettings, out _, out _subtitle, out float rightInset);
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
             const float IMPORT_WIDTH = 220f;
@@ -63,6 +66,7 @@ namespace OpenSekai.App.UI
             left.pivot = new Vector2(0f, 0.5f);
             left.offsetMin = Vector2.zero;
             left.offsetMax = new Vector2(LEFT_WIDTH, 0f);
+            yield return null;
             _mode = new ModeCard(left, screen);
             LibraryWidgets.TopStrip(_mode.Root, 0f, 0f, 0f, MODE_HEIGHT);
 
@@ -83,6 +87,7 @@ namespace OpenSekai.App.UI
             IReadOnlyList<string> categories = MaterialCategories.All;
             for (int i = 0; i < categories.Count; i++)
             {
+                yield return null;
                 var tile = new CategoryTile(_grid, categories[i], screen.OpenCategory);
                 int row = i / 3;
                 int column = i % 3;
@@ -94,6 +99,7 @@ namespace OpenSekai.App.UI
                 _tiles.Add(tile);
             }
 
+            yield return null;
             _demo = new PackDemoView(right, screen.Demo, HomeTheme.Colors.Rose);
             LibraryUi.Stretch(_demo.Root);
 
@@ -104,7 +110,6 @@ namespace OpenSekai.App.UI
             RectTransform statusArea = LibraryUi.CreateRect("Status", Root);
             LibraryWidgets.Inset(statusArea, margin, 76f, margin, LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
             _status = new ServerStatusView(statusArea);
-            Refresh();
         }
 
         /// <summary>预设 plays the chosen preset; 混搭 shows its categories instead.</summary>
@@ -147,8 +152,8 @@ namespace OpenSekai.App.UI
             _enter.TryCancel();
             _icons.Cancel();
             _icons.Dispose();
-            _status.Dispose();
-            _demo.Dispose();
+            _status?.Dispose();
+            _demo?.Dispose();
         }
 
         private static void Rise(HomeCardFrame card, float progress)

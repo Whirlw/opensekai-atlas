@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using LitMotion;
@@ -266,8 +267,8 @@ namespace OpenSekai.App.UI
             {
                 IReadOnlyList<DanDefinition> definitions = Store.ReadDanDefinitions();
                 IReadOnlyList<DanAttempt> history = Store.ReadDanHistory();
-                PlayerProfileSnapshot snapshot = Store.Read();
-                var earned = new HashSet<string>(snapshot.EarnedDanIds, StringComparer.Ordinal);
+                var medals = Store.ReadDanMedalKeys();
+                var earned = new HashSet<string>(medals.Earned, StringComparer.Ordinal);
                 var attempts = new Dictionary<string, List<DanAttempt>>(StringComparer.Ordinal);
                 foreach (DanAttempt attempt in history)
                 {
@@ -284,8 +285,9 @@ namespace OpenSekai.App.UI
                 {
                     DanDefinition definition = definitions[i];
                     attempts.TryGetValue(definition.Id, out List<DanAttempt> list);
+                    bool passed = earned.Contains(definition.Id);
                     _records.Add(new DanRecord(definition, (IReadOnlyList<DanAttempt>)list ?? Array.Empty<DanAttempt>(),
-                        earned.Contains(definition.Id), snapshot.IsWorn(Medal.DanKey(definition.Id))));
+                        passed, passed && medals.Worn.Contains(Medal.DanKey(definition.Id))));
                 }
 
                 LoadError = null;

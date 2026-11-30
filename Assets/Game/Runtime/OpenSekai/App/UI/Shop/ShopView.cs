@@ -177,6 +177,18 @@ namespace OpenSekai.App.UI
 
         internal RectTransform Root => _root;
 
+        /// <summary>Prepares one product tile while the home page is visible.</summary>
+        internal bool PrepareNextTile(IReadOnlyList<ShopItem> items)
+        {
+            int index = _tiles.Count;
+            if (index >= items.Count) return true;
+            var tile = new ShopTile(_gridContent, index, _screen.OpenItem);
+            tile.Place(index);
+            tile.Prepare(items[index]);
+            _tiles.Add(tile);
+            return _tiles.Count == items.Count;
+        }
+
         /// <summary>Redraws the wallet and the goods from the screen's coins.</summary>
         internal void Bind()
         {

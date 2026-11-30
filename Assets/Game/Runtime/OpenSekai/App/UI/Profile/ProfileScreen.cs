@@ -49,6 +49,7 @@ namespace OpenSekai.App.UI
         private ProfileDeletePanel _deletion;
         private MedalPicker _medals;
         private RankingBadgeGallery _badges;
+        private Coroutine _warmBadges;
         private ProfileImportPreview _preview;
         private PlayerProfileStore _previewStore;
         private CancellationTokenSource _operation;
@@ -111,6 +112,11 @@ namespace OpenSekai.App.UI
         {
             FinishBuild();
             _presented = presented;
+            if (_warmBadges != null)
+            {
+                StopCoroutine(_warmBadges);
+                _warmBadges = null;
+            }
             _curtainMotion.TryCancel();
             _curtainMotion = default;
             _curtain.gameObject.SetActive(false);
@@ -139,7 +145,7 @@ namespace OpenSekai.App.UI
 
             LoadPackages();
             Reload();
-            _badges.Warm();
+            if (Application.isPlaying && isActiveAndEnabled) _warmBadges = StartCoroutine(_badges.Warm());
             if (!animate)
             {
                 return;
@@ -875,6 +881,7 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(ModalLayer);
             yield return null;
             _editor = new ProfileEditPanel(ModalLayer, SaveAppearance, deferTiles: true);
+            yield return null;
             foreach (var step in _editor.BuildTiles()) yield return step;
             _busy = new ProfileBusyPanel(ModalLayer);
             yield return null;
@@ -889,6 +896,7 @@ namespace OpenSekai.App.UI
             _medals.PrepareTile();
             yield return null;
             _badges = new RankingBadgeGallery(ModalLayer, () => RefreshRewards(), deferTiles: true);
+            yield return null;
             foreach (var step in _badges.BuildTiles()) yield return step;
             _toast = new UiToast(root, 48f, HomeTheme.Colors.Violet);
             yield return null;

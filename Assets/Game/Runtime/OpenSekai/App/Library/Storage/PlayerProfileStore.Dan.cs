@@ -101,6 +101,12 @@ namespace OpenSekai.App.Library
         private string DanPath => Path.Combine(_directory, DAN_FILE);
         private DanArchive _cachedDan;
         private DanArchive ReadDanArchive() => _cachedDan ??= LoadDanArchive();
+
+        internal (IReadOnlyList<string> Earned, IReadOnlyList<string> Worn) ReadDanMedalKeys()
+        {
+            var archive = ReadDanArchive();
+            return (archive.Earned(), Array.AsReadOnly(archive.Worn));
+        }
         private DanArchive LoadDanArchive() => File.Exists(DanPath) ? DanArchive.Decode(File.ReadAllText(DanPath)) : new DanArchive();
 
         public IReadOnlyList<DanDefinition> ReadDanDefinitions() =>

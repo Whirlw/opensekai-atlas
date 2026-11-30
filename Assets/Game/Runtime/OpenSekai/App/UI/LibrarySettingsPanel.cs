@@ -74,7 +74,9 @@ namespace OpenSekai.App.UI
         private LibraryModal _timingHelp;
         private LocalLogPanel _logs;
         private TextMeshProUGUI _timingDescription;
-        private readonly LibrarySettingRows _rows = new LibrarySettingRows();
+        private readonly LibrarySettingRows[] _tabRows = new LibrarySettingRows[_tabLabels.Length];
+        private LibrarySettingRows _rows => _tabRows[(int)_tab];
+        private Color32 _accent = LibraryTheme.Colors.DefaultAccent;
         private LibrarySettingRows.Section _developerSection;
         private RectTransform _developerContent;
         private RectTransform _developerControls;
@@ -134,7 +136,12 @@ namespace OpenSekai.App.UI
             _tab = tab;
             _lastTab = tab;
             int index = (int)tab;
-            if (_pages[index] == null) BuildPage(tab);
+            if (_pages[index] == null)
+            {
+                _tabRows[index] = new LibrarySettingRows();
+                _rows.SetAccent(_accent);
+                BuildPage(tab);
+            }
             for (int i = 0; i < _pages.Length; i++)
             {
                 bool current = i == index;
@@ -187,7 +194,11 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>Color of switches and the current choice; follows the selected jacket.</summary>
-        internal void SetAccent(Color32 accent) => _rows.SetAccent(accent);
+        internal void SetAccent(Color32 accent)
+        {
+            _accent = accent;
+            foreach (var rows in _tabRows) rows?.SetAccent(accent);
+        }
 
         private void OnDestroy()
         {
@@ -195,7 +206,7 @@ namespace OpenSekai.App.UI
             _debugToast?.Dispose();
             _timingHelp?.Dispose();
             _modal?.Dispose();
-            _rows.Dispose();
+            foreach (var rows in _tabRows) rows?.Dispose();
         }
 
         private void Build()

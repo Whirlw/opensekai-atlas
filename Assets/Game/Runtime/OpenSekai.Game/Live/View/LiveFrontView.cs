@@ -112,6 +112,7 @@ namespace Sekai.Live
 		private LiveHitEffectSkin _hitFxSkin;
 		private TapEffectView _tapEffect;
 		private LongTapEffectView _longTapEffectView;
+		private bool _demoEffectsPrepared;
 		private MusicInfoView _resolvedMusicInfo;
 		private MotionHandle _musicStartMotion;
 		private MotionHandle _backgroundMotion;
@@ -809,6 +810,33 @@ namespace Sekai.Live
 			_notesViewManager.Setup(parent);
 		}
 
+		// Prepare the same pools a live uses, away from the page cameras. The staged view stays inactive.
+		internal async Awaitable PrepareDemoEffectsAsync(LiveDemoController demo, FreeLiveBootData boot, System.Threading.CancellationToken token)
+		{
+			var tapRoot = new GameObject("DemoTapEffects");
+			tapRoot.transform.SetParent(demo.transform, false);
+			_tapEffect = tapRoot.AddComponent<TapEffectView>();
+			var holdRoot = new GameObject("LongTapEffectView");
+			holdRoot.transform.SetParent(tapRoot.transform, false);
+			_longTapEffectView = holdRoot.AddComponent<LongTapEffectView>();
+			string bundle = LiveConfig.GetEffectBundleName(Mathf.Clamp(boot.LiveSettingData.NoteEffect, 0, 1));
+			await Prepare(_tapEffect.BuildEffects(demo, boot.HitFxSkin, bundle));
+			await Prepare(_longTapEffectView.BuildEffects(boot.HitFxSkin, boot.IsAuto, bundle));
+			_demoEffectsPrepared = true;
+
+			async Awaitable Prepare(IEnumerable<object> steps)
+			{
+				double deadline = Time.realtimeSinceStartupAsDouble + 0.002;
+				foreach (var step in steps)
+				{
+					if (Time.realtimeSinceStartupAsDouble < deadline) continue;
+					await Awaitable.NextFrameAsync(token);
+					deadline = Time.realtimeSinceStartupAsDouble + 0.002;
+				}
+				token.ThrowIfCancellationRequested();
+			}
+		}
+
 		private void SetupTapEffect()
 		{
 			Transform parent = effectRoot != null ? effectRoot : transform;
@@ -820,7 +848,8 @@ namespace Sekai.Live
 					_tapEffect = parent.gameObject.AddComponent<TapEffectView>();
 				}
 			}
-			_tapEffect.Setup(_baseController, _hitFxSkin);
+			if (_demoEffectsPrepared) _tapEffect.transform.SetParent(parent, false);
+			else _tapEffect.Setup(_baseController, _hitFxSkin);
 
 			if (_longTapEffectView == null)
 			{
@@ -828,7 +857,8 @@ namespace Sekai.Live
 				longTapObject.transform.SetParent(parent, false);
 				_longTapEffectView = longTapObject.GetComponent<LongTapEffectView>();
 			}
-			_longTapEffectView.Setup(_hitFxSkin, _isAuto);
+			if (!_demoEffectsPrepared) _longTapEffectView.Setup(_hitFxSkin, _isAuto);
+			_demoEffectsPrepared = false;
 
 			parent.position = transform.position;
 			if (effectCamera != null)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using LitMotion;
 using Newtonsoft.Json;
@@ -71,6 +72,10 @@ namespace OpenSekai.App.UI
         private Func<IReadOnlyList<SongPackageItem>> _loadItems;
         private PracticeClipStore _clipStore;
         private PracticeTemplateStore _templateStore;
+        private Task<SavedClips> _entryRead;
+        private Task<SavedClips> _layoutRead;
+        private IEnumerator<object> _entryWidgets;
+        private bool _entryWidgetsReady;
         private Camera _camera;
         private GameObject _canvasRoot;
         private GraphicRaycaster _raycaster;
@@ -136,6 +141,39 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- presentation
 
+        internal override bool PrepareSelectedEntry(Vector2 canvasSize, double deadline)
+        {
+            _entryRead ??= ReadEntryAsync();
+            return base.PrepareSelectedEntry(canvasSize, deadline) && _entryRead.IsCompleted;
+        }
+
+        private Task<SavedClips> ReadEntryAsync()
+        {
+            var clips = ClipStore;
+            var templates = TemplateStore;
+            return Task.Run(() => ReadSavedClips(clips, templates));
+        }
+
+        internal override bool PrepareContent(Vector2 canvasSize, double deadline)
+        {
+            if (!_entryWidgetsReady) _layoutRead ??= _entryRead ?? ReadEntryAsync();
+            if (!base.PrepareContent(canvasSize, deadline)) return false;
+            if (_entryWidgetsReady) return true;
+            if (!_layoutRead.IsCompleted) return false;
+            var saved = _layoutRead.GetAwaiter().GetResult();
+            _entryWidgets ??= View.PrepareEntryWidgets(saved.Records).GetEnumerator();
+            do
+            {
+                if (_entryWidgets.MoveNext()) continue;
+                _entryWidgets.Dispose();
+                _entryWidgets = null;
+                _layoutRead = null;
+                _entryWidgetsReady = true;
+                break;
+            } while (Time.realtimeSinceStartupAsDouble < deadline);
+            return _entryWidgetsReady;
+        }
+
         internal override void SetPresented(bool presented, bool animate)
         {
             FinishBuild();
@@ -156,7 +194,9 @@ namespace OpenSekai.App.UI
 
             _canvasRoot.SetActive(presented);
             if (!presented) return;
-            Reload();
+            var saved = _entryRead?.GetAwaiter().GetResult();
+            _entryRead = null;
+            Reload(saved ?? ReadSavedClips(ClipStore, TemplateStore));
             if (!animate) return;
             _curtain.gameObject.SetActive(true);
             _curtain.transform.SetAsLastSibling();
@@ -238,23 +278,43 @@ namespace OpenSekai.App.UI
         // ---------------------------------------------------------------- data
 
         /// <summary>Reads the clips, the templates and the library again, keeping what the editor holds.</summary>
-        internal void Reload()
+        internal void Reload() => Reload(ReadSavedClips(ClipStore, TemplateStore));
+
+        private sealed class SavedClips
         {
-            _records.Clear();
+            internal PracticeClip[] Records = Array.Empty<PracticeClip>();
+            internal IReadOnlyList<PracticeTemplate> Templates = Array.Empty<PracticeTemplate>();
+            internal Exception Error;
+        }
+
+        private static SavedClips ReadSavedClips(PracticeClipStore clips, PracticeTemplateStore templates)
+        {
+            var saved = new SavedClips();
             try
             {
-                _records.AddRange(ClipStore.Load()
+                saved.Records = clips.Load()
                     .OrderBy(clip => clip.Song, StringComparer.CurrentCulture)
                     .ThenBy(clip => clip.ChartKey, StringComparer.Ordinal)
-                    .ThenBy(clip => clip.From));
-                _templates = TemplateStore.Load();
-                LoadError = null;
+                    .ThenBy(clip => clip.From).ToArray();
+                saved.Templates = templates.Load();
             }
             catch (Exception exception) when (StorageError(exception))
             {
-                Debug.LogWarning("[Clips] Could not read the clips: " + exception);
-                _templates = Array.Empty<PracticeTemplate>();
-                LoadError = exception is IOException or UnauthorizedAccessException ? "剪辑读取失败，请稍后重试" : "剪辑数据无法识别，请检查运行日志";
+                saved.Error = exception;
+            }
+            return saved;
+        }
+
+        private void Reload(SavedClips saved)
+        {
+            _records.Clear();
+            _records.AddRange(saved.Records);
+            _templates = saved.Templates;
+            LoadError = null;
+            if (saved.Error != null)
+            {
+                Debug.LogWarning("[Clips] Could not read the clips: " + saved.Error);
+                LoadError = saved.Error is IOException or UnauthorizedAccessException ? "剪辑读取失败，请稍后重试" : "剪辑数据无法识别，请检查运行日志";
             }
 
             try { _items = _loadItems?.Invoke() ?? Array.Empty<SongPackageItem>(); }

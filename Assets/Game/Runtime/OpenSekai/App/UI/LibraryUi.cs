@@ -20,6 +20,7 @@ namespace OpenSekai.App.UI
         private static TMP_FontAsset _cjkFontAsset;
         private static TMP_FontAsset _boldCjkFontAsset;
         private static TMP_FontAsset _condensedFontAsset;
+        private static TMP_FontAsset _bakedCondensed;
         private static bool _cjkFontResolved;
 
         internal static void UseCondensedFont(TextMeshProUGUI label)
@@ -45,9 +46,15 @@ namespace OpenSekai.App.UI
             }
         }
 
-        internal static void UseSpacedCondensedFont(TextMeshProUGUI label, float spacing)
+        internal static void UseSpacedCondensedFont(TextMeshProUGUI label, float spacing, bool bakedLetters = false)
         {
-            UseCondensedFont(label);
+            // The shipped atlas already contains the full Latin alphabet used by fixed captions.
+            if (bakedLetters && (_bakedCondensed != null || ResourceCatalog.CondensedLatinFont.TryLoad(out _bakedCondensed)))
+            {
+                label.font = _bakedCondensed;
+                label.fontStyle &= ~FontStyles.Bold;
+            }
+            else UseCondensedFont(label);
             SetLetterSpacing(label, spacing);
         }
 
@@ -311,6 +318,7 @@ namespace OpenSekai.App.UI
         internal static TextMeshProUGUI CreateText(
             string name, Transform parent, string value, float fontSize, FontStyles style, TextAlignmentOptions alignment)
         {
+            // Initialize TMP before parenting: hidden panels measure their labels during construction.
             GameObject go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
             go.transform.SetParent(parent, false);
             TextMeshProUGUI text = go.GetComponent<TextMeshProUGUI>();

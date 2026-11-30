@@ -415,6 +415,29 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- binding
 
+        // Prepare concrete rows on the practice home page. BindList still reads the fresh snapshot when opened.
+        internal IEnumerable<object> PrepareEntryWidgets(IReadOnlyList<PracticeClip> clips)
+        {
+            int header = 0;
+            for (int i = 0; i < clips.Count; i++)
+            {
+                if (i == 0 || clips[i - 1].ChartKey != clips[i].ChartKey)
+                {
+                    if (header >= _headers.Count) _headers.Add(new GroupHeader(_listContent, header));
+                    header++;
+                    yield return null;
+                }
+                if (i >= _rows.Count) _rows.Add(new ClipRow(_listContent, i, _screen));
+                yield return null;
+            }
+            int steps = clips.Count == 0 ? 1 : clips[0].Template.Steps.Count;
+            while (_stepChips.Count < steps)
+            {
+                _stepChips.Add(StepChip(_steps, _stepChips.Count));
+                yield return null;
+            }
+        }
+
         private void BindList()
         {
             IReadOnlyList<PracticeClip> clips = _screen.Records;

@@ -64,10 +64,17 @@ namespace Sekai
 		private int[] _lastTapLanes;
 
 		private LiveHitEffectSkin _skin;
+		private string _effectBundle;
 		private bool _isEnableVibration;
 
 		public void Setup(BaseLiveController liveBaseController, LiveHitEffectSkin skin = null)
 		{
+			foreach (var step in BuildEffects(liveBaseController, skin, LiveConfig.EffectBundleName)) { }
+		}
+
+		internal IEnumerable<object> BuildEffects(BaseLiveController liveBaseController, LiveHitEffectSkin skin, string effectBundle)
+		{
+			_effectBundle = effectBundle;
 			_skin = skin;
 			_isEnableVibration = liveBaseController?.Settings?.UseVibration ?? true;
 			_tapLaneEffectList = new ParticleSystemController[_laneCOUNT];
@@ -84,22 +91,37 @@ namespace Sekai
 				_criticalLaneEffectList[i] = LoadTapEffect(LivePrefabDefine.FX_LANE_CRITICAL);
 				_flickLaneEffectList[i] = LoadTapEffect(LivePrefabDefine.FX_LANE_DEFAULT_FLICK);
 				_criticalFlickLaneEffectList[i] = LoadTapEffect(LivePrefabDefine.FX_LANE_CRITICAL_FLICK);
+				yield return null;
 			}
 
 			CreateTapEffect(LivePrefabDefine.FX_NORMAL_PERFECT_AURA, LivePrefabDefine.FX_NORMAL_PERFECT_GEN, NoteCategory.Normal, NoteType.Default, NoteResult.Perfect);
+			yield return null;
 			CreateTapEffect(LivePrefabDefine.FX_NORMAL_GREAT_AURA, LivePrefabDefine.FX_NORMAL_GREAT_GEN, NoteCategory.Normal, NoteType.Default, NoteResult.Great);
+			yield return null;
 			CreateTapEffect(LivePrefabDefine.FX_NORMAL_GOOD_AURA, LivePrefabDefine.FX_NORMAL_GOOD_GEN, NoteCategory.Normal, NoteType.Default, NoteResult.Good);
+			yield return null;
 			CreateTapEffect(LivePrefabDefine.FX_CRITICAL_AURA, LivePrefabDefine.FX_CRITICAL_GEN, NoteCategory.Normal, NoteType.Critical, NoteResult.Perfect);
+			yield return null;
 			CreateFrictionEffect(LivePrefabDefine.FX_FRICITION_AURA, NoteType.Default);
+			yield return null;
 			CreateFrictionEffect(LivePrefabDefine.FX_CRITICAL_FRICITION_AURA, NoteType.Critical);
+			yield return null;
 			CreateTapEffect(LivePrefabDefine.FX_FLICK_AURA, LivePrefabDefine.FX_FLICK_GEN, NoteCategory.Flick, NoteType.Default, NoteResult.Perfect);
+			yield return null;
 			_flashPoolDict[NoteType.Default] = CreateEffectPool(LivePrefabDefine.FX_FLICK_FLASH, 5);
+			yield return null;
 			CreateTapEffect(LivePrefabDefine.FX_CRITICAL_FLICK_AURA, LivePrefabDefine.FX_CRITICAL_FLICK_GEN, NoteCategory.Flick, NoteType.Critical, NoteResult.Perfect);
+			yield return null;
 			_flashPoolDict[NoteType.Critical] = CreateEffectPool(LivePrefabDefine.FX_CRITICAL_FLICK_FLASH, 5);
+			yield return null;
 			CreateTapEffect(LivePrefabDefine.FX_LONG_AURA, LivePrefabDefine.FX_LONG_GEN, NoteCategory.Long, NoteType.Default, NoteResult.Perfect);
+			yield return null;
 			CreateTapEffect(LivePrefabDefine.FX_CRITICAL_LONG_AURA, LivePrefabDefine.FX_CRITICAL_LONG_GEN, NoteCategory.Long, NoteType.Critical, NoteResult.Perfect);
+			yield return null;
 			_connectionPoolDict[NoteType.Default] = CreateEffectPool(LivePrefabDefine.FX_CONNECT_AURA, 5);
+			yield return null;
 			_connectionPoolDict[NoteType.Critical] = CreateEffectPool(LivePrefabDefine.FX_CRITICAL_CONNECT_AURA, 5);
+			yield return null;
 			SetupSEDict();
 		}
 
@@ -462,7 +484,7 @@ namespace Sekai
 
 		private ParticleSystemController LoadTapEffect(string name)
 		{
-			GameObject prefab = LiveHitEffectSkin.LoadPrefab(LiveConfig.EffectBundleName, name, _skin);
+			GameObject prefab = LiveHitEffectSkin.LoadPrefab(_effectBundle, name, _skin);
 			if (prefab == null)
 			{
 				return null;
@@ -503,7 +525,7 @@ namespace Sekai
 			GameObject holder = new GameObject(effectName, typeof(EffectPool));
 			EffectPool pool = holder.GetComponent<EffectPool>();
 			holder.transform.SetParent(transform, false);
-			GameObject prefab = LiveHitEffectSkin.LoadPrefab(LiveConfig.EffectBundleName, effectName, _skin);
+			GameObject prefab = LiveHitEffectSkin.LoadPrefab(_effectBundle, effectName, _skin);
 			pool.Setup(prefab, poolCount, _skin);
 			return pool;
 		}

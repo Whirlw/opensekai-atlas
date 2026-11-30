@@ -41,6 +41,7 @@ namespace OpenSekai.App.UI
         {
             ProfileAvatarView.PrepareShapes(shapes, TILE);
             ProfileAvatarView.PrepareShapes(shapes, PREVIEW_SIZE);
+            shapes.Add((TILE + 12f) * 0.5f, 3f);
         }
 
         /// <param name="onSave">Saves nickname and avatar id; true closes the card.</param>
@@ -134,7 +135,7 @@ namespace OpenSekai.App.UI
                 button.onClick.AddListener(() => Tap(entry));
                 LibraryPressFeedback.Attach(hit.gameObject, view.Root);
                 _tiles.Add(entry);
-                if ((i + 1) % COLUMNS == 0) yield return null;
+                yield return null;
             }
         }
 

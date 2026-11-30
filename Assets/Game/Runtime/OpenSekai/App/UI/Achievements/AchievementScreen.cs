@@ -395,6 +395,7 @@ namespace OpenSekai.App.UI
 
             yield return null;
             View = new AchievementView(root, this);
+            foreach (var step in View.Build()) yield return step;
             ModalLayer = LibraryUi.CreateRect("Modals", root);
             LibraryUi.Stretch(ModalLayer);
             yield return null;

@@ -20,17 +20,20 @@ namespace OpenSekai.App.UI
         private const float GAP = 28f;
         private const float ART_SIZE = 150f;
 
-        private readonly RectTransform _content;
-        private readonly ScrollRect _scroll;
-        private readonly TextMeshProUGUI _count;
-        private readonly RectTransform _empty;
+        private RectTransform _content;
+        private ScrollRect _scroll;
+        private TextMeshProUGUI _count;
+        private RectTransform _empty;
         private readonly List<Card> _cards = new List<Card>();
-        private readonly ServerAddPanel _addPanel;
-        private readonly ServerActionsPanel _actions;
+        private ServerAddPanel _addPanel;
+        private ServerActionsPanel _actions;
         private MotionHandle _enter;
 
-        internal ServerListPage(ServerScreen screen) : base(screen, "ServerList")
+        internal ServerListPage(ServerScreen screen) : base(screen, "ServerList") { }
+
+        internal IEnumerable<object> Build()
         {
+            var screen = Screen;
             RectTransform bar = ServerWidgets.TopBar(Root, "服务器", screen.Back, screen.OpenSettings, out _, out _count, out float rightInset);
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
 
@@ -49,15 +52,14 @@ namespace OpenSekai.App.UI
                 LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted, FontStyles.Normal, TextAlignmentOptions.Center);
             LibraryWidgets.BottomStrip(hint.rectTransform, margin, margin, 18f, 28f);
 
+            yield return null;
             _empty = BuildEmptyState(body);
+            yield return null;
             _addPanel = new ServerAddPanel(screen, OnAdded);
+            yield return null;
             _actions = new ServerActionsPanel(screen);
+            yield return null;
             screen.Registry.Changed += OnRegistryChanged;
-            Rebuild();
-        }
-
-        internal override void OnShown()
-        {
             Rebuild();
         }
 
@@ -101,8 +103,8 @@ namespace OpenSekai.App.UI
         {
             _enter.TryCancel();
             Screen.Registry.Changed -= OnRegistryChanged;
-            _addPanel.Dispose();
-            _actions.Dispose();
+            _addPanel?.Dispose();
+            _actions?.Dispose();
         }
 
         private void OpenAdd() => _addPanel.Open();
@@ -114,7 +116,6 @@ namespace OpenSekai.App.UI
 
         private void OnAdded(ServerEntry entry)
         {
-            Rebuild();
             Screen.ShowToast("已添加 " + entry.Name);
         }
 

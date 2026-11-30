@@ -1,5 +1,5 @@
 using Sekai.Core.Live;
-using System.Collections.Generic;
+using System.Threading;
 using UnityEngine;
 using Sekai;
 
@@ -7,24 +7,51 @@ namespace Sekai.Live
 {
 	public static class LiveViewFactory
 	{
+		private static readonly string[] _paths = { "Live/View/FrontUIView", "Live/View/Background2DView" };
+
 		public static LiveViewBase[] Create(LiveBootDataBase bootData, Transform root)
 		{
-			List<LiveViewBase> views = new List<LiveViewBase>();
-			views.Add(LoadLiveView("Live/View/FrontUIView", root));
-			views.Add(LoadLiveView("Live/View/Background2DView", root));
-			return views.ToArray();
+			var views = new LiveViewBase[_paths.Length];
+			for (int i = 0; i < views.Length; i++)
+			{
+				string path = _paths[i];
+				GameObject prefab = Resources.Load<GameObject>(path);
+				views[i] = GetView(path, prefab == null ? null : Object.Instantiate(prefab, root, false), root);
+			}
+			return views;
 		}
 
-		private static LiveViewBase LoadLiveView(string path, Transform root)
+		internal static async Awaitable<LiveViewBase[]> CreateDemoViewsAsync(Transform staging, CancellationToken token)
 		{
-			GameObject prefab = Resources.Load<GameObject>(path);
-			if (prefab == null)
+			var views = new LiveViewBase[_paths.Length];
+			for (int i = 0; i < views.Length; i++)
+			{
+				string path = _paths[i];
+				var request = Resources.LoadAsync<GameObject>(path);
+				await request;
+				token.ThrowIfCancellationRequested();
+				GameObject instance = null;
+				if (request.asset is GameObject prefab)
+				{
+					// Let Unity finish integrating its objects before the hidden hierarchy is destroyed.
+					var operation = Object.InstantiateAsync(prefab, new InstantiateParameters { parent = staging, worldSpace = false });
+					await operation;
+					token.ThrowIfCancellationRequested();
+					instance = operation.Result[0];
+				}
+				views[i] = GetView(path, instance, staging);
+			}
+			return views;
+		}
+
+		private static LiveViewBase GetView(string path, GameObject instance, Transform root)
+		{
+			if (instance == null)
 			{
 				Debug.LogWarning($"Live view prefab was not found. path: {path}");
 				return CreateFallbackView(path, root);
 			}
 
-			GameObject instance = Object.Instantiate(prefab, root, false);
 			LiveViewBase view = instance.GetComponent<LiveViewBase>();
 			if (view != null)
 			{

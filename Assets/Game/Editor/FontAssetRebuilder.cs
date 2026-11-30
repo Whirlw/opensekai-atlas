@@ -61,6 +61,8 @@ namespace OpenSekai.EditorTools
                 "来源网页曲包下载链接已复制检查刷新中规则尚未核验暂按发布方返回的数据无法解析" +
                 "已与发布版本核对成绩可计入此来源不提供谱面内容或等级与发布版本不一致发布方未将此谱面列为";
             var glyphs = new System.Text.StringBuilder(LABELS);
+            glyphs.Append(LibraryChartInfoPanel.REFRESH_LABEL).Append("目标已达成，点击这项成就解锁后领取");
+            glyphs.Append(HomeMenuCharacters());
             foreach (string name in AchievementCopy.CategoryNames) glyphs.Append(name);
             for (int tier = 0; tier < RankingTiers.Count; tier++) glyphs.Append(RankingTiers.Name(tier));
             foreach (var goal in AchievementGoals.All)
@@ -88,6 +90,32 @@ namespace OpenSekai.EditorTools
                     AssetDatabase.SaveAssetIfDirty(asset);
                 }
             }
+        }
+
+        // These pages build their controls from C# strings. Collect their fixed Chinese copy at bake
+        // time so a new setting, shop item or translated caption does not trigger SDF generation on tap.
+        private static string HomeMenuCharacters()
+        {
+            const string UI = "Assets/Game/Runtime/OpenSekai/App/UI";
+            var files = new List<string>();
+            foreach (string folder in new[] { "Packs", "Server", "Shop", "Clips", "Dan" })
+                files.AddRange(Directory.GetFiles(Path.Combine(UI, folder), "*.cs", SearchOption.AllDirectories));
+            foreach (string file in new[] { "LibrarySettingsPanel.cs", "LibrarySettingRows.cs", "LocalLogPanel.cs" })
+                files.Add(Path.Combine(UI, file));
+
+            var characters = new SortedSet<char>();
+            var literals = new Regex("\"(?:[^\"\\\\]|\\\\.)*\"");
+            foreach (string file in files)
+            {
+                foreach (string line in File.ReadLines(file))
+                {
+                    if (line.TrimStart().StartsWith("//", StringComparison.Ordinal)) continue;
+                    foreach (Match literal in literals.Matches(line))
+                        foreach (char c in literal.Value)
+                            if (c >= '\u3400' && c <= '\u9fff') characters.Add(c);
+                }
+            }
+            return new string(characters.ToArray());
         }
 
         [MenuItem("OpenSekai/Dev/Fonts/Build Source Han Sans Assets")]

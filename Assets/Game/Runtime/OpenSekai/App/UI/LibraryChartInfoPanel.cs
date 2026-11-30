@@ -87,7 +87,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.BottomStrip(_bottomLine.rectTransform, 0f, 0f, 8f, 2f);
             _bannerText = LibraryWidgets.Label(
                 "Verdict", _banner, string.Empty, BANNER_FONT_SIZE, Color.white, FontStyles.Bold, TextAlignmentOptions.Center);
-            LibraryUi.UseSpacedCondensedFont(_bannerText, 6f * 100f / BANNER_FONT_SIZE);
+            LibraryUi.UseSpacedCondensedFont(_bannerText, 6f * 100f / BANNER_FONT_SIZE, bakedLetters: true);
             _bannerText.overflowMode = TextOverflowModes.Overflow;
             LibraryUi.Stretch(_bannerText.rectTransform);
 

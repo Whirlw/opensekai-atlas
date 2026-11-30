@@ -102,13 +102,19 @@ namespace Sekai
 
 		public void Setup(LiveHitEffectSkin skin = null, bool autoplay = false)
 		{
+			foreach (var step in BuildEffects(skin, autoplay, LiveConfig.EffectBundleName)) { }
+		}
+
+		internal IEnumerable<object> BuildEffects(LiveHitEffectSkin skin, bool autoplay, string effectBundle)
+		{
 			_autoplay = autoplay;
 			_tapKeeps = new EffectPair[10];
 			_criticalTapKeeps = new EffectPair[10];
 			for (int i = 0; i < _tapKeeps.Length; i++)
 			{
-				_tapKeeps[i] = new EffectPair(LiveConfig.EffectBundleName, LivePrefabDefine.FX_LONG_HOLD_GEN, LivePrefabDefine.FX_LONG_HOLD_AURA, transform, skin);
-				_criticalTapKeeps[i] = new EffectPair(LiveConfig.EffectBundleName, LivePrefabDefine.FX_CRITICAL_LONG_HOLD_GEN, LivePrefabDefine.FX_CRITICAL_LONG_HOLD_AURA, transform, skin);
+				_tapKeeps[i] = new EffectPair(effectBundle, LivePrefabDefine.FX_LONG_HOLD_GEN, LivePrefabDefine.FX_LONG_HOLD_AURA, transform, skin);
+				_criticalTapKeeps[i] = new EffectPair(effectBundle, LivePrefabDefine.FX_CRITICAL_LONG_HOLD_GEN, LivePrefabDefine.FX_CRITICAL_LONG_HOLD_AURA, transform, skin);
+				yield return null;
 			}
 
 			Warmup(_tapKeeps);

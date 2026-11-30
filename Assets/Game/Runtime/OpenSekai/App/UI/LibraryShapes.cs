@@ -349,9 +349,10 @@ namespace OpenSekai.App.UI
             float inradius = (center - 1.5f) * 0.8660254f - ROUNDING;
             float strokePixels = stroke * SIZE;
             var pixels = new Color32[SIZE * SIZE];
-            for (int y = 0; y < SIZE; y++)
+            // The signed distance is symmetric about both axes.
+            for (int y = 0; y < SIZE / 2; y++)
             {
-                for (int x = 0; x < SIZE; x++)
+                for (int x = 0; x < SIZE / 2; x++)
                 {
                     float distance = HexagonDistance(x + 0.5f - center, y + 0.5f - center, inradius) - ROUNDING;
                     float alpha = Mathf.Clamp01(0.5f - distance);
@@ -360,12 +361,14 @@ namespace OpenSekai.App.UI
                         alpha -= Mathf.Clamp01(0.5f - (distance + strokePixels));
                     }
 
-                    pixels[y * SIZE + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha) * 255f));
+                    var color = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha) * 255f));
+                    pixels[y * SIZE + x] = pixels[(y + 1) * SIZE - 1 - x] = color;
                 }
+                System.Array.Copy(pixels, y * SIZE, pixels, (SIZE - 1 - y) * SIZE, SIZE);
             }
 
             Texture2D texture = CreateTexture("Hexagon" + key, SIZE, SIZE, pixels);
-            sprite = Sprite.Create(texture, new Rect(0f, 0f, SIZE, SIZE), new Vector2(0.5f, 0.5f), PIXELS_PER_UNIT);
+            sprite = Sprite.Create(texture, new Rect(0f, 0f, SIZE, SIZE), new Vector2(0.5f, 0.5f), PIXELS_PER_UNIT, 0, SpriteMeshType.FullRect);
             _hexagons[key] = sprite;
             return sprite;
         }
@@ -798,7 +801,7 @@ namespace OpenSekai.App.UI
                 filterMode = mipmaps ? FilterMode.Trilinear : FilterMode.Bilinear,
                 hideFlags = HideFlags.HideAndDontSave
             };
-            texture.SetPixels32(pixels);
+            texture.SetPixelData(pixels, 0);
             texture.Apply(mipmaps, true);
             return texture;
         }

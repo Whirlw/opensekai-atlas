@@ -484,6 +484,17 @@ namespace OpenSekai.App.UI
             return shapes;
         }
 
+        internal override bool PrepareContent(Vector2 canvasSize, double deadline)
+        {
+            if (!base.PrepareContent(canvasSize, deadline)) return false;
+            if (Filter != ShopCategory.All) return true;
+            do
+            {
+                if (View.PrepareNextTile(Catalog.Items)) return true;
+            } while (Time.realtimeSinceStartupAsDouble < deadline);
+            return false;
+        }
+
         private IEnumerator<object> Build()
         {
             _camera = CreateCamera();

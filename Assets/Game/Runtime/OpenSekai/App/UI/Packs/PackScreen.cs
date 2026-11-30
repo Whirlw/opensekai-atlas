@@ -111,15 +111,9 @@ namespace OpenSekai.App.UI
             }
 
             Reload(notify: false);
-            if (_pages.Count == 0)
-            {
-                Push(new PackOverviewPage(this), false);
-            }
-            else
-            {
-                foreach (PackPage page in _pages) page.OnStateChanged();
-                Top.OnShown();
-            }
+            foreach (PackPage page in _pages)
+                if (page != Top) page.OnStateChanged();
+            Top.OnShown();
 
             RefreshDemo();
             BackfillAsync().Forget();
@@ -129,6 +123,7 @@ namespace OpenSekai.App.UI
             }
 
             _curtain.gameObject.SetActive(true);
+            _curtain.raycastTarget = false;
             _curtain.transform.SetAsLastSibling();
             _curtainMotion = LMotion.Create(1f, 0f, LibraryTheme.Motion.SLOW)
                 .WithEase(LibraryTheme.Motion.FADE_EASE)
@@ -170,7 +165,7 @@ namespace OpenSekai.App.UI
         /// </summary>
         internal bool TryHandleBack()
         {
-            if (_curtainMotion.IsActive() || _pushMotion.IsActive())
+            if ((_curtainMotion.IsActive() && _curtain.raycastTarget) || _pushMotion.IsActive())
             {
                 return true;
             }
@@ -675,6 +670,10 @@ namespace OpenSekai.App.UI
             Demo = new PackDemo(transform, () => Store);
             _importPanel = new PackImportPanel(ModalLayer);
             _toast = new UiToast(root, 48f, HomeTheme.Colors.Rose);
+            yield return null;
+            var overview = new PackOverviewPage(this);
+            _pages.Add(overview);
+            foreach (var step in overview.Build()) yield return step;
 
             _curtain = LibraryUi.CreateImage("Curtain", root, LibraryTheme.Colors.Ground);
             LibraryUi.Stretch(_curtain.rectTransform);

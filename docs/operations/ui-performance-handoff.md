@@ -1,0 +1,90 @@
+# 界面首次打开卡顿 · 性能优化交接
+
+更新于 2026-11-30。项目位于 `E:\Projects\OpenSekai`，工作分支为 `dev`。Unity 版本为 6000.6.7f1，目标平台为 Android ARM64 / IL2CPP。首页按页预加载的起点是提交 `ca1abcb5`。在原工作区还可读根目录的 `CLAUDE.md`；其他检出可从 [Android 构建](android-build.md) 和 [测试](testing.md) 入手。
+
+## 接手时的状态
+
+**本轮已按玩家要求停止真机复测。** 手机 PLQ110 保留第一版优化包和原存档。最终版多了两处改动，资源包演示分帧准备打击特效，剪辑在练习首页预建列表和步骤控件。这两处已经过编辑器功能回归，尚无最终版手机帧时间。
+
+| 构建 | 本机 APK（相对于仓库根目录） | 验证范围 |
+| --- | --- | --- |
+| 本轮基线 | `Builds/ui-verified/OpenSekai.apk` | 上一轮弹窗优化已上机验收。本轮用它测五个入口和设置标签 |
+| 第一版 | `Builds/ui-pages/OpenSekai.apk` | 已保留存档安装，测了全部入口、设置、首页空闲和资源包演示中断 |
+| 最终版 | `Builds/ui-pages-final/OpenSekai.apk` | 编辑器确认演示载入中退出、重进播放、声音开关、打击与长按特效，以及剪辑进出 |
+
+最终版 Android 构建成功，0 个错误。三个 APK 均已核对 SHA-256。
+
+```text
+基线     110EE8695CCD342755CF02DC4095090483DFCD6684F51D73C6547914E2BCED1F
+第一版   3C8A775CA45C52AA15C366FA44B5DB34C6A59EACF4303DE2819069539153FBF8
+最终版   A73432DB9C016CE8A6E259D9A7D0F1DB1E698B9E6AEA44305D5D534D89CF8065
+```
+
+原工作区的 `ProjectSettings/ProjectSettings.asset` 在本轮开始前已有 `runInBackground: 0 → 1` 的本地差异；构建上述验证包时使用了该工作区设置。
+
+玩家已反馈模式、奖牌、评级徽章、头像、成就奖励预览和谱面详情没有明显卡顿，暂缓后续优化。那一轮遗留的个人页翻页、快速进入成就和奖牌选择器也已留档。[逐轮真机数据](android-performance.md)
+
+## 手机上实际改善了什么
+
+以下是相同 PLQ110、相同存档，点击入口后约 1.3–2.3 秒内**相邻实际呈现帧的最大间隔**。区间表示两次测量的范围。较小的数值代表画面停顿较短。设置标签是在弹窗已经打开后逐个点击。
+
+| 路径 | 基线首次（ms） | 第一版首次（ms） | 接手判断 |
+| --- | ---: | ---: | --- |
+| 资源包，含演示启动 | 326–507 | 332–368 | 约 0.60 秒已显示返回、列表、模式选择及「正在准备演示…」。此时可返回，重进能播放。演示开始前后仍有长帧，最终版针对这一段 |
+| 服务器列表 | 175–181 | 66 | 四个已保存的服务器条目。复开 12 ms；未测远程服务器响应 |
+| 商店 | 约 242 | 48 | 首次明显改善；第一版复开两次均为 36 ms，基线为 24–30 ms |
+| 剪辑 | 145 | 121、181 | 首次改善不稳定，复开两轮都是 18 ms。手机存档有两段剪辑，最终版进一步预建控件 |
+| 段位 | 193 | 97 | 复开从 85 降至 73 ms，仍高于首页正常帧间隔 |
+| 设置弹窗 | 127–133 | 73–91 | 复开约 12 ms。入口和标签应分别采样 |
+| 设置 · 判定 / 声音 | 236–562 / 115–187 | 12–18 / 12–18 | 两个标签的冷切换都明显改善 |
+| 设置 · 画面 / 开发 | 18 / 223–495 | 18 / 24–30 | 玩法是默认页，再次切回约 6 ms |
+
+首页也做了对照。冷启动后约 6.5 秒无人点击时，对应的三个长帧从 127、66、121 ms 变为 127、48、109 ms。翻到个人页并停留，最长帧从 42–66 ms 降到 12–18 ms。SurfaceFlinger 能说明长帧在什么时候发生，具体是哪段代码耗时还需要分段计时。[采样方式与完整数据](android-performance.md)
+
+## 代码从哪里读
+
+| 入口 | 实现与维护要点 |
+| --- | --- |
+| 首页调度 | `HomeScreen.PrepareHomePage`、`HomePageScreen.PrepareEntry`。首页滑动停稳后只轮转当前页的卡片。选中入口后，数据准备与入场动画并行，主线程每帧约 2 ms 的预算在步骤之间检查。单个过大的构建步骤仍然会超时 |
+| 字体与形状 | `FontAssetRebuilder.BakeLibraryGlyphs` 从固定 UI 文案收集中文字形。中黑、粗体各新增 360 个，分别在原 2048² 图集上持久化到 1,094 个，无需新图集页。更新生成资产时同步 `Tools/generated-assets.txt`。玩家自定义文案仍走动态字库。`LibraryShapes.RoundPreload` 提供工作线程绘制、主线程上传的现成范例 |
+| 资源包界面 | `PackScreen.Build`、`PackOverviewPage.Build` 提前分步构建总览。入场淡入允许点击，返回、导入、模式选择和列表具有优先级。保留自动演示和存档中选择的资源包 |
+| 资源包演示 | `PackDemo.StartAsync` 在后台解析配置绑定。`LiveViewFactory.CreateDemoViewsAsync` 异步载入并实例化视图，摄像机在准备期间停用。`LiveFrontView.PrepareDemoEffectsAsync` 在开始播放前分帧建立相同的打击与长按特效池。静音预览在开启声音时才加载音效包。正式打歌继续使用原同步入口 |
+| 服务器 / 商店 | `ServerListPage.Build` 分步建列表，服务注册表变更时刷新。`ShopScreen.PrepareContent`、`ShopView.PrepareNextTile` 分步准备商品卡和静态文字；余额、拥有和使用状态在进入时更新 |
+| 剪辑 / 段位 | `ClipsScreen.PrepareSelectedEntry` 在工作线程读取并排序已保存的剪辑、模板。最终版的 `ClipsView.PrepareEntryWidgets` 按实际存档数量预建控件，点击时仍读取最新数据。`DanScreen.Reload` 只读段位相关奖牌数据，避免打开段位时读取完整玩家档案 |
+| 设置标签 | `LibrarySettingsPanel.SelectTab` 按标签延迟构建，每个标签独立持有 `LibrarySettingRows`，切换时只刷新当前控件。开发页的 `LocalLogPanel.Refresh` 仍会读取日志文件；如果重现明显停顿，记录当时日志数量和耗时 |
+
+这些首页入口和弹窗在 Library 场景内创建。已有曲库预加载可以继续复用。可移到工作线程的有文件读取、解析、排序和像素计算；UI 对象创建、TMP 绑定、纹理上传则通过分步执行或 Unity 的异步 API 准备。首次比再次慢时，先确认首次承担了哪些工作，再选预加载时机。
+
+## 两个容易重新引入的回归
+
+- **演示取消。** Unity 正在把异步实例接入层级时，直接取消原生实例化曾触发 103 条相同的 `AssetChangedNotifier: Cannot unsubscribe an invalid EntityId.` 断言。当前实现立即撤销展示请求，让已发起的实例化完成，再检查请求是否仍有效并清理隐藏对象。复现必须等到 `LiveDemo/PreparingViews` 已创建再退出。只在 280 ms 防抖窗口内返回会漏测。
+- **隐藏页面的文字。** 上一轮提前创建控件时曾出现按钮标签宽度为零。核对个人页和实际按钮文字的截图，保留 `LibraryUi.CreateText` 的文本初始化顺序，以及 `ProfileHistoryInteractionTests` 的相关断言。
+
+## 下次恢复真机验证
+
+1. 先确认要测的包。用 `Get-FileHash -Algorithm SHA256` 核对本地 APK。保留原存档覆盖安装，手机解锁后记录刷新率、首页页码和当前资源包预设。旧版与新版均用同一路径、同一存档，重启进程测首次，同进程返回再进入测复开。
+2. 优先测资源包。分别记录点击至界面可操作、演示准备期间提前返回是否生效，以及演示首帧前后的最长间隔。重进保留至少 7 秒采样，并截图确认判定与连击在播放。另走一遍本地谱面自动演奏，观察普通打击及长按特效。
+3. 然后测剪辑。翻到练习首页后，一轮尽快点击，一轮停留到预加载完成再点。记录翻页及停留期间的峰值、剪辑首开和复开，核对列表、第一段剪辑的步骤与时长。这样可以发现卡顿有没有被挪到首页。
+4. 如仍有长帧，再分别给数据读取、UI 绑定、TMP 首次绘制、特效池建立和演示第一帧加计时。资源包第一版曾在点击后约 0.54–0.68 秒和 0.91–1.24 秒分别出现长帧，分段采样比只取总耗时更容易确定下一步。
+
+本工作区保留了下列 PowerShell 脚本。在独占已解锁的 PLQ110、覆盖安装完成后，从仓库根目录运行，传入新的标签可保留历史样本。脚本内有本机设备标识和横屏触点，换手机前需核对。构建、脚本、原始帧、截图和 XML 均在 Git 忽略目录；换机器时可复制 `TestResults` 和所需 APK。
+
+```powershell
+./TestResults/ui-entry-extra.ps1 -Version NextA -Section Resources
+./TestResults/ui-entry-extra-resources-interrupt.ps1 -Version NextA
+./TestResults/ui-entry-extra.ps1 -Version NextA -Section Clips
+./TestResults/ui-entry-extra-home-idle.ps1 -Version NextA
+```
+
+只有干净检出时也可手工重建同一指标。用 `adb shell dumpsys SurfaceFlinger --list` 找到游戏的 `SurfaceView[io.github.opensekai/…](BLAST)#…` 层。点击前后每约 0.28 秒读取该层的 `--latency` 环形缓冲，取每行第二列实际呈现时间，剔除 0 和最大整数哨兵，汇总去重排序，相邻差值除以 1,000,000 得到毫秒。同一次呈现可能出现在多次读取中。截图放在帧时间窗口之外，结束时核实点击到达了预期页面。稳态打歌另有 [FPS 采集工具](../../Tools/measure-android-fps.ps1)。
+
+## 验证证据
+
+| 本机文件（均在 `TestResults/`） | 内容 |
+| --- | --- |
+| `ui-entry-extra-pages-baseline.txt`、`ui-entry-extra-hotspots-baseline-repeat.txt` | 基线页面与热点复测。设置初测另见 `ui-entry-extra-settings-baseline.txt` |
+| `ui-entry-extra-pages-pagesv1.txt`、`ui-entry-extra-hotspots-pagesv1-repeat.txt`、`ui-entry-extra-practice-pagesv1-repeat.txt` | 第一版页面、热点、剪辑与段位复测。设置详见 `ui-entry-extra-settings-pagesv1.txt` |
+| `ui-entry-extra-resources-interrupt-pagesv1.txt`、`ui-entry-device-extraPagesV1ResourcesInterrupt*` | 第一版准备中返回、回到首页、重进播放的 7 秒窗口和截图 |
+| `ui-entry-home-menu-Edit.xml`、`ui-entry-home-menu-Play.xml` | 62 项 EditMode 和 10 项 PlayMode 专项回归通过。涉及字体、设置、商店、演示谱面、首页、服务器、剪辑和段位 |
+| `ui-entry-pack-demo-cancellation-red.xml`、`ui-entry-pack-demo-regression.xml` | 精确取消时机的失败记录与修复后的 12/12 通过记录，包含演示播放、退出、重进、声音开关和共用特效 |
+| `ui-entry-clips-regression.xml` | 最终版追加剪辑预建后，首页进入剪辑并打开选谱、剪辑播放与从暂停退出两项通过 |

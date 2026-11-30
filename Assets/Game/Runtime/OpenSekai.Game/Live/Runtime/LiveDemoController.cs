@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Threading;
 using OpenSekai.Shared.Live.Simulation;
 using OpenSekai.Shared.Settings;
 using Sekai.Live;
@@ -62,10 +63,7 @@ namespace Sekai.Core.Live
 		public static LiveDemoController Create(Transform parent, Vector3 position, FreeLiveBootData boot, RenderTexture target,
 			bool stageOnly = false)
 		{
-			var root = new GameObject("LiveDemo");
-			root.transform.SetParent(parent, false);
-			root.transform.position = position;
-			LiveDemoController demo = root.AddComponent<LiveDemoController>();
+			var demo = CreateRoot(parent, position, boot);
 			demo._stageOnly = stageOnly;
 			try
 			{
@@ -74,10 +72,47 @@ namespace Sekai.Core.Live
 			catch
 			{
 				// Destroying it runs OnExit, which releases what it took over.
-				Destroy(root);
+				Destroy(demo.gameObject);
 				throw;
 			}
 
+			return demo;
+		}
+
+		/// <summary>Builds the pack preview under an inactive parent so its cameras stay off until the views are ready.</summary>
+		public static async Awaitable<LiveDemoController> CreateAsync(Transform parent, Vector3 position,
+			FreeLiveBootData boot, RenderTexture target, CancellationToken token)
+		{
+			var demo = CreateRoot(parent, position, boot);
+			try
+			{
+				var staging = new GameObject("PreparingViews");
+				staging.SetActive(false);
+				staging.transform.SetParent(demo.transform, false);
+				var views = await LiveViewFactory.CreateDemoViewsAsync(staging.transform, token);
+				foreach (var view in views)
+					if (view is LiveFrontView front) await front.PrepareDemoEffectsAsync(demo, boot, token);
+				token.ThrowIfCancellationRequested();
+				foreach (var view in views) view.transform.SetParent(demo.transform, false);
+				Destroy(staging);
+				demo.Begin(boot, target, views);
+				return demo;
+			}
+			catch
+			{
+				if (demo != null) Destroy(demo.gameObject);
+				throw;
+			}
+		}
+
+		private static LiveDemoController CreateRoot(Transform parent, Vector3 position, FreeLiveBootData boot)
+		{
+			var root = new GameObject("LiveDemo");
+			root.transform.SetParent(parent, false);
+			root.transform.position = position;
+			var demo = root.AddComponent<LiveDemoController>();
+			demo.BootData = boot;
+			demo.Settings = boot.LiveSettingData;
 			return demo;
 		}
 
@@ -88,6 +123,7 @@ namespace Sekai.Core.Live
 			set
 			{
 				if (_audible == value) return;
+				if (value) LoadSounds();
 				_audible = value;
 				if (!value) Silence();
 			}
@@ -101,10 +137,8 @@ namespace Sekai.Core.Live
 			// Begin does the work: the boot data arrives right after AddComponent.
 		}
 
-		private void Begin(FreeLiveBootData boot, RenderTexture target)
+		private void Begin(FreeLiveBootData boot, RenderTexture target, LiveViewBase[] preparedViews = null)
 		{
-			BootData = boot;
-			Settings = boot.LiveSettingData;
 			_target = target;
 			Current = this;
 			liveBundleBuildData = ResourceCatalog.LiveBundleConfig.Load();
@@ -115,10 +149,9 @@ namespace Sekai.Core.Live
 			timingCompensation = new TimingCompensation(0f, 0f, 0f);
 			LiveConfig.HasVisualLatency = false;
 			LiveConfig.ViewLeadSeconds = 0f;
-			LoadSounds();
 
 			EnsureBackgroundTextureSizeForCurrentScreen();
-			_views = LiveViewFactory.Create(boot, transform);
+			_views = preparedViews ?? LiveViewFactory.Create(boot, transform);
 			LiveViewExt.Setup(_views, this);
 			LiveViewExt.OnLoad(_views);
 			RouteCameras();

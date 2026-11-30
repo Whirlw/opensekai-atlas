@@ -126,14 +126,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            if (_pages.Count == 0)
-            {
-                Push(new ServerListPage(this), false);
-            }
-            else
-            {
-                Top.OnShown();
-            }
+            Top.OnShown();
 
             if (!animate)
             {
@@ -420,6 +413,10 @@ namespace OpenSekai.App.UI
             {
                 ServerChartDownloads.Current.StatusChanged += OnWebDownloadStatus;
             }
+            yield return null;
+            var list = new ServerListPage(this);
+            _pages.Add(list);
+            foreach (var step in list.Build()) yield return step;
         }
 
         private void OnWebDownloadStatus(string message)

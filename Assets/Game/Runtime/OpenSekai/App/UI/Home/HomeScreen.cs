@@ -689,7 +689,7 @@ namespace OpenSekai.App.UI
             {
                 if (Time.frameCount == _openingFrame) return;
                 HomePageScreen screen = EnsureDestination(selected);
-                bool ready = screen.PrepareEntry(size, Time.realtimeSinceStartupAsDouble + SELECTED_PAGE_BUILD_SECONDS);
+                bool ready = screen.PrepareSelectedEntry(size, Time.realtimeSinceStartupAsDouble + SELECTED_PAGE_BUILD_SECONDS);
                 if (_cardCovered && ready)
                 {
                     HideHome();

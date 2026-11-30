@@ -13,6 +13,8 @@ namespace OpenSekai.App.UI
         internal bool IsBuilt => _build == null;
         internal abstract void SetPresented(bool presented, bool animate);
 
+        internal virtual bool PrepareSelectedEntry(Vector2 canvasSize, double deadline) => PrepareEntry(canvasSize, deadline);
+
         internal bool PrepareEntry(Vector2 canvasSize, double deadline)
         {
             if (!_shapesReady && !IsBuilt)

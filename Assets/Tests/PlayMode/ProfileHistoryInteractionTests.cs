@@ -5,6 +5,7 @@ using System.Linq;
 using NUnit.Framework;
 using OpenSekai.App.Library;
 using OpenSekai.App.UI;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
@@ -14,6 +15,50 @@ namespace OpenSekai.Tests.PlayMode
 {
     public sealed class ProfileHistoryInteractionTests
     {
+        [UnityTest]
+        public IEnumerator PrebuiltProfileIconButtonLabelsStayVisibleOnPresentation()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "OpenSekai-ProfileLabels-" + Guid.NewGuid().ToString("N"));
+            var screen = ProfileScreen.Create(null, deferBuild: true);
+            try
+            {
+                screen.Store = new PlayerProfileStore(root);
+                screen.FinishBuild();
+                screen.SetPresented(true, false);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+
+                void AssertVisibleLabel(Button button, string caption)
+                {
+                    var label = button.GetComponentInChildren<TextMeshProUGUI>(true);
+                    Assert.That(label.text, Is.EqualTo(caption), button.name);
+                    Assert.That(label.isActiveAndEnabled, Is.True, button.name);
+                    Assert.That(label.rectTransform.rect.width, Is.GreaterThan(4f), button.name);
+                    Assert.That(label.textInfo.characterInfo.Take(label.textInfo.characterCount)
+                        .Count(character => character.isVisible), Is.EqualTo(caption.Length), button.name);
+                }
+
+                var page = screen.transform.Find("ProfileCanvas/ProfilePage");
+                Button Find(string name) => page.GetComponentsInChildren<Button>(true)
+                    .Single(button => button.name == name);
+                AssertVisibleLabel(Find("Import"), "导入备份");
+                AssertVisibleLabel(Find("Export"), "导出备份");
+                AssertVisibleLabel(Find("Edit"), "编辑资料");
+
+                Find("Edit").onClick.Invoke();
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var editor = screen.ModalLayer.Find("ProfileEdit");
+                AssertVisibleLabel(editor.GetComponentsInChildren<Button>(true)
+                    .Single(button => button.name == "Save"), "保存");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
         [UnityTest]
         public IEnumerator RefreshButtonsRebuildOnlyTheRewardsOnTheirOwnPage()
         {
