@@ -2,7 +2,7 @@
 
 游戏内打开「设置」的「日志」标签页，可分别查看两类日志的占用空间、调整保留量或清空。系统日志默认保留最近 2000 行，保存在 `persistentDataPath/logs/system.log`，多行消息和异常堆栈按实际行数计算。游玩测试日志默认保留最近 10 局，测试模式开启后，每次开局及重试创建新的 `live-*.log`；暂停和恢复属于同一局，该局的 `latency-*.tsv` 采样随追踪文件一起清理。旧版文件缺少局标识，每个旧文件按一局计入。同一页右侧按局列出游玩日志，显示歌曲名和开局时间；旧版日志没有记录歌曲名，显示「未记录歌曲」。「导出系统日志」和每局的「导出」会把文件打成 zip（`OpenSekai-system-log-<时间>.zip`、`OpenSekai-play-log-<开局时间>.zip`，后者包含该局的 `live-*.log` 和全部 `latency-*.tsv`），再交给系统的保存对话框，不需要连接电脑。上述设置只管理游戏自身保存的文件。Android 的 Logcat 和 Unity 的 Editor.log、Player.log 由平台管理。
 
-在仓库根目录用 PowerShell 7 运行。连接手机，开启 USB 调试并授权。工具会查找 Android SDK 或 Unity 自带的 ADB，也可以用 `-Adb` 指定路径。多台设备连接时，用 `-Device` 指定序列号。
+在仓库根目录用 PowerShell 7 运行。用 USB 连接手机，开启 USB 调试并授权；也可以先按[无线 adb](android-wireless-adb.md)连上，用法不变。工具优先使用 Unity 自带的 ADB，也可以用 `-Adb` 或 `$env:ADB` 指定路径。多台设备连接时，用 `-Device` 或 `$env:ANDROID_SERIAL` 指定序列号；同一台手机同时插线又连着无线时，工具选无线那条。
 
 ```powershell
 # 看到 Recording 提示后，在手机上复现

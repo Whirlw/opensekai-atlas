@@ -43,6 +43,7 @@
 - [Android 构建](operations/android-build.md)
 - [Android 延迟基线采集](operations/android-latency-p0.md)
 - [Android 日志采集](operations/android-logs.md)
+- [无线 adb](operations/android-wireless-adb.md)
 - [真机性能](operations/android-performance.md)
 - [界面首次打开卡顿 · 性能优化交接](operations/ui-performance-handoff.md)
 - [素材来源清单](operations/asset-provenance.md)

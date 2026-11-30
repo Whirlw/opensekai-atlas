@@ -63,8 +63,8 @@ FrictionHide / FrictionLong / FrictionHideLong / FrictionFlick / Hidden / Guide 
 需要纯自动生成时用它覆盖 `score.json`。
 
 ```powershell
-# 1. 推包（Windows 自带 PowerShell 用 -File；装了 pwsh 可直接 pwsh -File）
-powershell -NoProfile -ExecutionPolicy Bypass -File Tools/push-device-test-chart.ps1
+# 1. 推包（需要 PowerShell 7；USB 或无线 adb 都可以，多台设备时加 -Device）
+pwsh -NoProfile -File Tools/push-device-test-chart.ps1
 
 # 2. 冷启动并确认曲库里有 Test
 adb shell am force-stop io.github.opensekai
@@ -184,5 +184,6 @@ $adb = "C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Data\PlaybackEngines
 ## 相关文档
 
 - [真机性能](android-performance.md)
+- [无线 adb](android-wireless-adb.md)
 - [AssetBundle 与清单](../architecture/asset-bundles.md)
 - [故障排查](troubleshooting.md)

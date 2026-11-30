@@ -1,25 +1,24 @@
+#Requires -Version 7.0
 # Pushes the short baseline chart to a connected Android device so the on-device gate
-# takes ~35 s instead of a full song.
+# takes ~35 s instead of a full song. Works over USB or Wi-Fi (Tools/connect-android-wifi.ps1).
 #
 # Usage:
 #   pwsh Tools/push-device-test-chart.ps1
-#   pwsh Tools/push-device-test-chart.ps1 -Adb "C:\...\adb.exe" -Package io.github.opensekai
+#   pwsh Tools/push-device-test-chart.ps1 -Device 192.168.31.120:5555 -Package io.github.opensekai
 param(
-    [string]$Adb = "C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools\adb.exe",
+    [string]$Adb,
     [string]$Package = "io.github.opensekai",
     [string]$Fixture = "Tools/fixtures/baseline_tap",
-    [string]$PackageDirectoryName = "Baseline_Tap_120_BPM_codexbaseline20261101tap"
+    [string]$PackageDirectoryName = "Baseline_Tap_120_BPM_codexbaseline20261101tap",
+    [string]$Device
 )
 
 $ErrorActionPreference = "Stop"
+Import-Module (Join-Path $PSScriptRoot 'lib/AndroidAdb.psm1') -Force
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
 try {
-    if (-not (Test-Path $Adb)) {
-        throw "adb not found at '$Adb'. Pass -Adb with the path to your SDK's adb.exe."
-    }
-
     if (-not (Test-Path $Fixture)) {
         throw "Fixture not found at '$Fixture'. It ships with the repository under Tools/fixtures/."
     }
@@ -29,26 +28,29 @@ try {
         throw "Fixture '$Fixture' has no files to push."
     }
 
+    $null = Resolve-AdbPath -Adb $Adb
+    $target = @('-s', (Select-AdbDevice -Device $Device).Serial)
     $destination = "/sdcard/Android/data/$Package/files/CustomMusicScores/$PackageDirectoryName"
 
-    & $Adb shell mkdir -p $destination | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        throw "adb shell mkdir failed. Is the device connected and visible to 'adb devices'?"
+    $mkdir = Invoke-Adb ($target + @('shell', 'mkdir', '-p', $destination))
+    if (-not $mkdir.Ok) {
+        throw "adb shell mkdir failed. $($mkdir.ErrorText)"
     }
 
     foreach ($file in $files) {
-        & $Adb push $file.FullName "$destination/$($file.Name)" | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            throw "adb push failed for $($file.Name)."
+        # Wi-Fi is slower than USB, so give each file room.
+        $push = Invoke-Adb ($target + @('push', $file.FullName, "$destination/$($file.Name)")) -TimeoutSeconds 300
+        if (-not $push.Ok) {
+            throw "adb push failed for $($file.Name). $($push.ErrorText)"
         }
     }
 
     # Release builds are not debuggable, so when the app has never run there is no app-owned
     # CustomMusicScores folder yet and the one adb just created belongs to shell. The player then
     # fails with "Access to the path ... is denied" until the folder is world readable.
-    & $Adb shell chmod -R 777 "/sdcard/Android/data/$Package/files/CustomMusicScores" 2>&1 | Out-Null
+    $null = Invoke-Adb ($target + @('shell', 'chmod', '-R', '777', "/sdcard/Android/data/$Package/files/CustomMusicScores"))
 
-    Write-Host "Pushed $($files.Count) files to $destination"
+    Write-Host "Pushed $($files.Count) files to $destination on $($target[1])"
     Write-Host "Restart the app, press refresh, then play the 'Test' row (221 notes)."
 }
 finally {

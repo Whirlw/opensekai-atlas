@@ -34,59 +34,11 @@ if ($filterByBarTime) {
     $BarTime = [decimal]::Parse($BarTime.Replace(',', '.'), [Globalization.CultureInfo]::InvariantCulture)
 }
 
-if (-not $Adb) {
-    $editorVersion = (Get-Content "$PSScriptRoot/../ProjectSettings/ProjectVersion.txt" -TotalCount 1) -replace '^m_EditorVersion:\s*'
-    $sdkPaths = @(
-        if ($env:ANDROID_HOME) { Join-Path $env:ANDROID_HOME 'platform-tools/adb.exe' }
-        if ($env:ANDROID_SDK_ROOT) { Join-Path $env:ANDROID_SDK_ROOT 'platform-tools/adb.exe' }
-        if ($env:ProgramFiles) {
-            Join-Path $env:ProgramFiles "Unity/Hub/Editor/$editorVersion/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe"
-        }
-    )
-    $Adb = $sdkPaths | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
-    if (-not $Adb) { $Adb = (Get-Command adb -CommandType Application -ErrorAction SilentlyContinue).Source }
-}
-if (-not $Adb) { throw 'ADB not found. Specify -Adb with the path to adb.exe.' }
-$Adb = (Resolve-Path -LiteralPath $Adb).ProviderPath
-
-function Start-AdbProcess([string[]]$Arguments) {
-    $startInfo = [System.Diagnostics.ProcessStartInfo]::new($Adb)
-    $startInfo.UseShellExecute = $false
-    $startInfo.CreateNoWindow = $true
-    $startInfo.RedirectStandardOutput = $true
-    $startInfo.RedirectStandardError = $true
-    $startInfo.StandardErrorEncoding = [Text.Encoding]::UTF8
-    $startInfo.StandardOutputEncoding = [Text.Encoding]::UTF8
-    foreach ($argument in $Arguments) { $startInfo.ArgumentList.Add($argument) }
-    [System.Diagnostics.Process]::Start($startInfo)
-}
-
-function Invoke-Adb([string[]]$Arguments, [int]$TimeoutSeconds = 15) {
-    $process = Start-AdbProcess $Arguments
-    try {
-        $stdout = $process.StandardOutput.ReadToEndAsync()
-        $stderr = $process.StandardError.ReadToEndAsync()
-        $timedOut = -not $process.WaitForExit($TimeoutSeconds * 1000)
-        if ($timedOut) { $process.Kill(); $process.WaitForExit() }
-        [pscustomobject]@{
-            Ok = -not $timedOut -and $process.ExitCode -eq 0
-            Output = $stdout.GetAwaiter().GetResult()
-            ErrorText = if ($timedOut) { "ADB timed out after $TimeoutSeconds seconds." } else { $stderr.GetAwaiter().GetResult().Trim() }
-        }
-    }
-    finally { $process.Dispose() }
-}
-
-$devices = Invoke-Adb @('devices', '-l')
-if (-not $devices.Ok) { throw "Could not list Android devices. $($devices.ErrorText)" }
-$ready = @($devices.Output -split '\r?\n' | ForEach-Object {
-    if ($_ -match '^(\S+)\s+device(?:\s|$)') { $Matches[1] }
-})
-if ($Device) {
-    if ($Device -cnotin $ready) { throw "Device '$Device' is unavailable. Check USB debugging and device authorization.`n$($devices.Output)" }
-}
-elseif ($ready.Count -eq 1) { $Device = $ready[0] }
-else { throw "Expected one authorized Android device. Connect a device or select one with -Device.`n$($devices.Output)" }
+Import-Module (Join-Path $PSScriptRoot 'lib/AndroidAdb.psm1') -Force
+$Adb = Resolve-AdbPath -Adb $Adb
+$selected = Select-AdbDevice -Device $Device
+$Device = $selected.Serial
+$connection = switch ($selected.Transport) { 'wifi' { 'Wi-Fi' } 'usb' { 'USB' } default { $_ } }
 
 $target = @('-s', $Device)
 $runDirectory = Join-Path $OutputDirectory ("{0:yyyyMMdd-HHmmss}-{1}" -f [DateTime]::Now, [Guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -148,6 +100,9 @@ try {
     if (($Snapshot -and (-not $exited -or $process.ExitCode -ne 0)) -or (-not $Snapshot -and $exited)) {
         $status = 'incomplete'
         $notes.Add("Logcat ended before capture completed (exit $($process.ExitCode)). $logError")
+        if ($selected.Transport -eq 'wifi') {
+            $notes.Add("The device was on Wi-Fi. If the link dropped, reconnect with Tools/connect-android-wifi.ps1 -Connect $Device.")
+        }
     }
     elseif ($logError) {
         $status = 'incomplete'
@@ -317,7 +272,7 @@ $report = [ordered]@{
     startedUtc = $started.ToString('o')
     endedUtc = $ended.ToString('o')
     logcatSinceDeviceTime = if (-not $Snapshot) { "$since.000" }
-    device = [ordered]@{ serial = $Device; model = $deviceModel.Output.Trim() }
+    device = [ordered]@{ serial = $Device; model = $deviceModel.Output.Trim(); transport = $selected.Transport }
     package = $Package
     versionName = $versionName
     versionCode = $versionCode
@@ -338,7 +293,7 @@ $summary = @(
     ''
     "- Capture: $($report.mode), $status, $($report.startedUtc) to $($report.endedUtc) (UTC)"
     "- Scenario: $Scenario"
-    "- Device: $($report.device.model) ($Device)"
+    "- Device: $($report.device.model) ($Device, $connection)"
     "- App: $Package $versionName ($versionCode)"
     "- Logcat entries: $parsedEntries"
     if ($Snapshot) { '- Snapshot entries may come from earlier runs and other apps.' }
