@@ -1953,8 +1953,10 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(CountdownVisible(), Is.False);
                 Assert.That(overlay.GetComponentInChildren<TextMeshProUGUI>().text, Is.Empty);
                 yield return WaitFor(() => cover.alpha == 0f && CountdownVisible(), 4f, "counting in after the opening reveal");
-                yield return WaitFor(() => cover.alpha == 1f, BOOT_TIMEOUT_SECONDS, "covering the change of pass");
-                Assert.That(overlay.GetComponentInChildren<TextMeshProUGUI>().text, Is.EqualTo("0.5x"));
+                var rateLabel = overlay.transform.Find("Rate").GetComponent<TextMeshProUGUI>();
+                yield return WaitFor(() => cover.alpha > 0f && cover.alpha < 1f, BOOT_TIMEOUT_SECONDS, "covering the end of the pass");
+                Assert.That(rateLabel.text, Is.EqualTo("1x"), "the cover comes in on the rate just played");
+                yield return WaitFor(() => cover.alpha == 1f && rateLabel.text == "0.5x", 2f, "taking the next rate under the cover");
                 Assert.That(CountdownVisible(), Is.False);
                 yield return WaitFor(() => cover.alpha > 0f && cover.alpha < 1f, 2f, "revealing the next pass");
                 Assert.That(CountdownVisible(), Is.False);

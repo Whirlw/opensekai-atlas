@@ -17,12 +17,20 @@ namespace Sekai.Core.Live
         private readonly Action _countIn;
         private readonly double _countInSeconds;
         private double _countInLeft;
-        // A clip counts in before every pass. Between two passes the old one is held for a
-        // moment first, so the view can cover the jump back to the start.
-        internal const double SWITCH_SECONDS = 1.35d;
-        private const double SWITCH_HALF_SECONDS = SWITCH_SECONDS / 2d;
+        // A clip counts in before every pass. Between two passes the cover eases in over the
+        // held old pass, stays opaque while the transport cuts to the start and takes the next
+        // rate, then eases out onto the new pass. The first pass starts already covered.
+        internal const double COVER_SECONDS = 0.45d;
+        internal const double HOLD_SECONDS = 0.3d;
+        internal const double REVEAL_SECONDS = 0.6d;
+        internal const double SWITCH_SECONDS = COVER_SECONDS + HOLD_SECONDS + REVEAL_SECONDS;
+        // A long frame (the cut rebinds every note) must not skip most of a fade.
+        internal const double MAX_SWITCH_STEP_SECONDS = 0.1d;
         private readonly bool _countInPasses;
-        private double _switchLeft;
+        private bool _transitioning;
+        private bool _cut;
+        private double _switchElapsed;
+        private double _nextRate = 1;
         private double _passStart;
         private bool _firstPass;
         private PracticeSequence _sequence;
@@ -58,9 +66,18 @@ namespace Sekai.Core.Live
         public bool Resting => !_free && _sequence?.Phase == PracticePhase.Resting;
         /// <summary>Leaving a pause counts in before the take runs; nothing is judged meanwhile.</summary>
         public bool CountingIn => _countInLeft > 0d;
-        private bool Transitioning => _switchLeft > 0d;
+        private bool Transitioning => _transitioning;
         public bool Switching => Transitioning && !_firstPass;
-        public float SwitchOpacity => (float)(Math.Min(_switchLeft, SWITCH_SECONDS - _switchLeft) / SWITCH_HALF_SECONDS);
+        public float SwitchOpacity
+        {
+            get
+            {
+                if (!_transitioning) return 0f;
+                if (_switchElapsed < COVER_SECONDS) return Ease(_switchElapsed / COVER_SECONDS);
+                double reveal = _switchElapsed - COVER_SECONDS - HOLD_SECONDS;
+                return reveal <= 0d ? 1f : Ease(1d - reveal / REVEAL_SECONDS);
+            }
+        }
         public bool IsPlaying => !_closed && !Paused && !Resting && !Completed && !CountingIn && !Transitioning;
         internal bool AtSegmentEnd => IsPlaying && _position() >= (_free ? MaximumSeconds : _sequence.EndSeconds);
         public double Rate => _rate;
@@ -70,7 +87,7 @@ namespace Sekai.Core.Live
             if (_closed) return;
             Paused = false;
             _countInLeft = 0d;
-            _switchLeft = 0d;
+            _transitioning = false;
             _firstPass = true;
             _free = false;
             _nextPassStart = null;
@@ -98,17 +115,35 @@ namespace Sekai.Core.Live
                 return;
             }
 
-            SetRate(_sequence.Speed);
             _passStart = _nextPassStart ?? _sequence.StartSeconds;
             _nextPassStart = null;
             if (!_countInPasses)
             {
+                SetRate(_sequence.Speed);
                 _jump(_passStart, true);
                 return;
             }
 
+            // The finished pass keeps its rate and picture until the cover hides them.
+            _nextRate = _sequence.Speed;
             _hold();
-            _switchLeft = _firstPass ? SWITCH_HALF_SECONDS : SWITCH_SECONDS;
+            _transitioning = true;
+            _cut = false;
+            _switchElapsed = _firstPass ? COVER_SECONDS : 0d;
+        }
+
+        private void Cut()
+        {
+            _cut = true;
+            _rate = _nextRate;
+            _setRate(_rate);
+            _jump(_passStart, false);
+        }
+
+        private static float Ease(double t)
+        {
+            t = Math.Clamp(t, 0d, 1d);
+            return (float)(t * t * (3d - 2d * t));
         }
 
         private void BeginCountIn()
@@ -137,8 +172,8 @@ namespace Sekai.Core.Live
                 // two passes lands on the next one's start, where the resume counts in.
                 if (Transitioning)
                 {
-                    if (_switchLeft >= SWITCH_HALF_SECONDS) _jump(_passStart, false);
-                    _switchLeft = 0d;
+                    if (!_cut) Cut();
+                    _transitioning = false;
                 }
                 _countInLeft = 0d;
                 _hold();
@@ -174,15 +209,23 @@ namespace Sekai.Core.Live
             if (Transitioning)
             {
                 if (deltaSeconds <= 0d) return false;
-                if (_switchLeft > SWITCH_HALF_SECONDS)
+                double step = Math.Min(deltaSeconds, MAX_SWITCH_STEP_SECONDS);
+                if (_switchElapsed < COVER_SECONDS)
                 {
-                    // Render one fully covered frame before seeking and revealing the new pass.
-                    _switchLeft = Math.Max(SWITCH_HALF_SECONDS, _switchLeft - deltaSeconds);
+                    // Render one fully covered frame before cutting to the new pass.
+                    _switchElapsed = Math.Min(COVER_SECONDS, _switchElapsed + step);
                     return false;
                 }
-                if (_switchLeft == SWITCH_HALF_SECONDS) _jump(_passStart, false);
-                _switchLeft = Math.Max(0d, _switchLeft - deltaSeconds);
-                if (!Transitioning) BeginCountIn();
+                if (!_cut)
+                {
+                    // The hold starts after the cut's frame, so its cost stays under the cover.
+                    Cut();
+                    return false;
+                }
+                _switchElapsed += step;
+                if (_switchElapsed < SWITCH_SECONDS) return false;
+                _transitioning = false;
+                BeginCountIn();
                 return false;
             }
             if (CountingIn)

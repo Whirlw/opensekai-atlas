@@ -234,12 +234,15 @@ namespace OpenSekai.Tests.EditMode.Live
                 rate => _rate = rate, _ => { }, () => _audioPlaying = false, () => _audioPlaying = true, () => _exits++,
                 3d, () => countIns++);
             player.Restart();
-            double quarter = PracticePlayback.SWITCH_SECONDS / 4d;
-            Assert.That((player.SwitchOpacity, player.Switching, countIns), Is.EqualTo((1f, false, 0)));
-            player.Tick(quarter);
-            Assert.That((player.SwitchOpacity, _position, _audioPlaying, countIns), Is.EqualTo((0.5f, 10d, false, 0)));
-            player.Tick(quarter);
-            Assert.That((_position, _audioPlaying, player.CountingIn, countIns), Is.EqualTo((10d, false, true, 1)));
+            Assert.That((player.SwitchOpacity, player.Switching, countIns), Is.EqualTo((1f, false, 0)),
+                "the first pass opens on the covered info page");
+            player.Tick(0.02);
+            Assert.That((player.SwitchOpacity, _position, _rate, _audioPlaying), Is.EqualTo((1f, 10d, 0.5d, false)));
+            Run(player, PracticePlayback.HOLD_SECONDS + PracticePlayback.REVEAL_SECONDS / 2d);
+            Assert.That(player.SwitchOpacity, Is.EqualTo(0.5f).Within(1e-4f));
+            Assert.That(countIns, Is.Zero);
+            Run(player, PracticePlayback.REVEAL_SECONDS / 2d + 0.01d);
+            Assert.That((player.SwitchOpacity, player.CountingIn, _audioPlaying, countIns), Is.EqualTo((0f, true, false, 1)));
             player.Tick(2.9);
             Assert.That(_audioPlaying, Is.False);
             player.Tick(0.2);
@@ -247,17 +250,23 @@ namespace OpenSekai.Tests.EditMode.Live
 
             _position = 15;
             Assert.That(player.Tick(0.02), Is.True);
-            Assert.That((player.Switching, _audioPlaying, _position, _rate), Is.EqualTo((true, false, 15d, 1d)),
-                "the finished pass stays on screen while the view covers the jump");
-            player.Tick(quarter);
-            Assert.That((player.SwitchOpacity, _position, countIns), Is.EqualTo((0.5f, 15d, 1)));
-            player.Tick(quarter + 0.01); // A frame that crosses the peak still renders the opaque cover.
-            Assert.That((player.SwitchOpacity, _position, countIns), Is.EqualTo((1f, 15d, 1)));
-            player.Tick(quarter);
-            Assert.That((player.SwitchOpacity, _position, countIns), Is.EqualTo((0.5f, 10d, 1)));
-            player.Tick(quarter);
-            Assert.That(player.SwitchOpacity, Is.Zero);
-            Assert.That((player.Switching, player.CountingIn, _position, countIns), Is.EqualTo((false, true, 10d, 2)));
+            Assert.That((player.Switching, _audioPlaying, _position, _rate, player.Rate, player.SwitchOpacity),
+                Is.EqualTo((true, false, 15d, 0.5d, 0.5d, 0f)),
+                "the finished pass keeps its picture and rate while the cover comes in");
+            Run(player, PracticePlayback.COVER_SECONDS / 2d);
+            Assert.That(player.SwitchOpacity, Is.EqualTo(0.5f).Within(1e-4f));
+            while (player.SwitchOpacity < 1f) player.Tick(0.05);
+            Assert.That((_position, _rate), Is.EqualTo((15d, 0.5d)), "one fully covered frame is drawn before the cut");
+            player.Tick(0.05);
+            Assert.That((_position, _rate, player.Rate, player.SwitchOpacity), Is.EqualTo((10d, 1d, 1d, 1f)));
+            player.Tick(0.5); // The frame after the cut pays for it; the cover stays and only a short step counts.
+            Assert.That(player.SwitchOpacity, Is.EqualTo(1f));
+            Run(player, PracticePlayback.HOLD_SECONDS - PracticePlayback.MAX_SWITCH_STEP_SECONDS + PracticePlayback.REVEAL_SECONDS / 2d);
+            Assert.That(player.SwitchOpacity, Is.EqualTo(0.5f).Within(1e-4f));
+            Assert.That(countIns, Is.EqualTo(1));
+            Run(player, PracticePlayback.REVEAL_SECONDS / 2d + 0.01d);
+            Assert.That((player.SwitchOpacity, player.Switching, player.CountingIn, _position, countIns),
+                Is.EqualTo((0f, false, true, 10d, 2)));
             player.Tick(3);
             Assert.That(_audioPlaying, Is.True);
             _position = 15;
@@ -268,22 +277,29 @@ namespace OpenSekai.Tests.EditMode.Live
         [Test]
         public void PausingAClipBetweenTwoPassesWaitsOnTheNextOnesStart()
         {
-            var template = new PracticeTemplate("clip", new[] { PracticeStep.Play(1f), PracticeStep.Play(1f) });
+            var template = new PracticeTemplate("clip", new[] { PracticeStep.Play(1f), PracticeStep.Play(0.75f) });
             var plan = new PracticePlan(10, 15, template, (_, __) => { }, kind: PracticePlanKind.Clip);
             var player = new PracticePlayback(plan, -2, 40, () => _position,
                 (position, playing) => { _position = position; _audioPlaying = playing; },
-                _ => { }, _ => { }, () => _audioPlaying = false, () => _audioPlaying = true, () => { }, 3d);
+                rate => _rate = rate, _ => { }, () => _audioPlaying = false, () => _audioPlaying = true, () => { }, 3d);
             player.Restart();
-            player.Tick(PracticePlayback.SWITCH_SECONDS / 2d);
+            while (!player.CountingIn) player.Tick(0.05);
             player.Tick(3);
             _position = 15;
             player.Tick(0.02);
+            player.Tick(0.05);
             player.TogglePause();
-            Assert.That((player.Switching, player.Paused, _position), Is.EqualTo((false, true, 10d)));
+            Assert.That((player.Switching, player.Paused, _position, _rate, player.SwitchOpacity),
+                Is.EqualTo((false, true, 10d, 0.75d, 0f)), "a pause mid-cover still cuts to the next pass and its rate");
             player.TogglePause();
             Assert.That((player.CountingIn, _audioPlaying), Is.EqualTo((true, false)));
             player.Tick(3);
             Assert.That(_audioPlaying, Is.True);
+        }
+
+        private static void Run(PracticePlayback player, double seconds)
+        {
+            for (double left = seconds; left > 1e-9; left -= 0.05d) player.Tick(Math.Min(0.05d, left));
         }
     }
 }

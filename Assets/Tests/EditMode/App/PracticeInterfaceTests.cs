@@ -512,7 +512,21 @@ namespace OpenSekai.Tests.EditMode
                     overlay.Refresh();
                     Assert.That(group.alpha, Is.EqualTo(opacity));
                 }
-                Assert.That(overlay.transform.Find("Rate").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("0.7x"));
+                var rate = overlay.transform.Find("Rate").GetComponent<TextMeshProUGUI>();
+                var previous = overlay.transform.Find("PreviousRate").GetComponent<TextMeshProUGUI>();
+                Assert.That((rate.text, rate.alpha, previous.alpha), Is.EqualTo(("0.7x", 1f, 0f)),
+                    "the cover opens on the rate just played");
+
+                controls.SetRate(1.25d);
+                overlay.Refresh(0.02f);
+                Assert.That((rate.text, rate.alpha, previous.text, previous.alpha), Is.EqualTo(("1.25x", 0f, "0.7x", 1f)),
+                    "taking the next rate rolls the old figure away");
+                overlay.Refresh(ClipPassOverlay.ROLL_SECONDS / 2f);
+                Assert.That(rate.alpha, Is.EqualTo(0.5f).Within(1e-4f));
+                Assert.That(previous.rectTransform.anchoredPosition.y, Is.GreaterThan(0f));
+                Assert.That(rate.rectTransform.anchoredPosition.y, Is.LessThan(0f));
+                overlay.Refresh(ClipPassOverlay.ROLL_SECONDS);
+                Assert.That((rate.alpha, previous.alpha, rate.rectTransform.anchoredPosition.y), Is.EqualTo((1f, 0f, 0f)));
                 controls.Switching = false;
                 controls.SwitchOpacity = 0f;
                 overlay.Refresh();

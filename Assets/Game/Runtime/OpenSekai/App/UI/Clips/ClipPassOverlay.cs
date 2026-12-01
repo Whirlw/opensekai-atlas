@@ -7,15 +7,21 @@ using UnityEngine.UI;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// Covers the seek between clip passes with the song info page's ground and the next rate.
-    /// The next pass is revealed before its count-in.
+    /// Covers the seek between clip passes with the song info page's ground. The finished pass's
+    /// rate fades in with the cover; once it is opaque and the next rate is taken, the old figure
+    /// rolls up and away as the new one rolls in. The next pass is revealed before its count-in.
     /// </summary>
     internal sealed class ClipPassOverlay : MonoBehaviour
     {
+        internal const float ROLL_SECONDS = 0.28f;
+        private const float ROLL_DISTANCE = 72f;
+
         private IPracticeControls _controls;
         private CanvasGroup _group;
         private TextMeshProUGUI _rate;
+        private TextMeshProUGUI _previous;
         private double _shownRate = double.NaN;
+        private float _roll = 1f;
 
         internal static void Create(Transform parent, IPracticeControls controls)
         {
@@ -42,25 +48,52 @@ namespace OpenSekai.App.UI
             Image dim = LibraryUi.CreateImage("Dim", transform, LibraryTheme.Colors.Ground);
             dim.raycastTarget = false;
             LibraryUi.Stretch(dim.rectTransform);
-            _rate = LibraryWidgets.Label("Rate", transform, string.Empty, 96f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold,
-                TextAlignmentOptions.Center);
-            _rate.raycastTarget = false;
-            LibraryUi.Stretch(_rate.rectTransform);
+            _rate = RateLabel("Rate");
+            _previous = RateLabel("PreviousRate");
             Refresh();
         }
 
-        private void LateUpdate() => Refresh();
+        private TextMeshProUGUI RateLabel(string name)
+        {
+            TextMeshProUGUI label = LibraryWidgets.Label(name, transform, string.Empty, 96f, LibraryTheme.Colors.TextPrimary,
+                FontStyles.Bold, TextAlignmentOptions.Center);
+            label.raycastTarget = false;
+            LibraryUi.Stretch(label.rectTransform);
+            return label;
+        }
 
-        internal void Refresh()
+        private void LateUpdate() => Refresh(Time.unscaledDeltaTime);
+
+        internal void Refresh(float seconds = 0f)
         {
             if (_controls == null) return;
-            bool switching = _controls.Switching;
-            if (switching && _shownRate != _controls.Rate)
+            if (!_controls.Switching) _shownRate = double.NaN;
+            else if (double.IsNaN(_shownRate))
+            {
+                // A switch opens on the rate just played, already in place.
+                _shownRate = _controls.Rate;
+                _rate.text = Format(_shownRate);
+                _previous.text = string.Empty;
+                _roll = 1f;
+            }
+            else if (_controls.Rate != _shownRate)
             {
                 _shownRate = _controls.Rate;
-                _rate.text = ((float)_shownRate).ToString("0.###", CultureInfo.InvariantCulture) + "x";
+                _previous.text = _rate.text;
+                _rate.text = Format(_shownRate);
+                _roll = 0f;
             }
+            else _roll = Mathf.Min(1f, _roll + seconds / ROLL_SECONDS);
+
+            float t = _roll * _roll * (3f - 2f * _roll);
+            _previous.rectTransform.anchoredPosition = new Vector2(0f, ROLL_DISTANCE * t);
+            _previous.alpha = 1f - t;
+            _rate.rectTransform.anchoredPosition = new Vector2(0f, -ROLL_DISTANCE * (1f - t));
+            _rate.alpha = t;
             _group.alpha = _controls.SwitchOpacity;
         }
+
+        private static string Format(double rate) =>
+            ((float)rate).ToString("0.###", CultureInfo.InvariantCulture) + "x";
     }
 }
