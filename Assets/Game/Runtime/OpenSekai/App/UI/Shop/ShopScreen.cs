@@ -103,8 +103,10 @@ namespace OpenSekai.App.UI
                 using (FrameSpans.Measure("shop.stop")) View.Stop();
             }
 
-            // The canvas, not the objects: switching the tree off and on cost a rebuild of every tile each way.
-            _canvas.enabled = presented;
+            // The camera, not the canvas: switching the canvas back on rebatched the whole page in the frame it
+            // opened, and switching the objects off and on rebuilt every tile. The canvas stays on once shown
+            // (or once drawn ahead); hidden, it is still, so it costs nothing while its camera is off.
+            if (presented) _canvas.enabled = true;
             if (!presented) return;
             Reload();
             if (!animate)
@@ -512,8 +514,9 @@ namespace OpenSekai.App.UI
 
         /// <summary>
         /// Draws the wallet and then the goods once while the page is still hidden, a step each, so
-        /// that opening it finds them as they are and has little left to lay out. It leaves the theme
-        /// alone: taking one back is for the moment the page is opened. True once both are drawn.
+        /// that opening it finds them as they are and has little left to lay out, then switches its
+        /// canvas on behind the switched-off camera, so the page is batched in a frame of its own. It
+        /// leaves the theme alone: taking one back is for the moment the page is opened. True once done.
         /// </summary>
         private bool BindAhead()
         {
@@ -542,6 +545,10 @@ namespace OpenSekai.App.UI
                 case 1:
                     _boundAhead = 2;
                     using (FrameSpans.Measure("shop.bindGoods")) View.BindGoods(false);
+                    return false;
+                case 2:
+                    _boundAhead = 3;
+                    using (FrameSpans.Measure("shop.canvasOn")) _canvas.enabled = true;
                     return true;
                 default:
                     return true;

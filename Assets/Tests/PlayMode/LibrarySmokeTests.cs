@@ -295,10 +295,12 @@ namespace OpenSekai.Tests.PlayMode
                 shop.Back();
                 yield return WaitFor(() => !home.IsShopShown && home.IsHomeShown && home.HomePage == 1, BOOT_TIMEOUT_SECONDS, "back from the shop");
                 Assert.That(homeCanvas.enabled && homeCanvas.GetComponent<GraphicRaycaster>().enabled, Is.True);
-                // The shop goes away the same way: its tiles stay built and only the canvas is switched off.
+                // The shop goes away with its tiles built and its canvas on and batched: only its camera and
+                // raycaster are switched off, so it neither draws nor takes touches.
                 var shopCanvas = shop.transform.Find("ShopCanvas").GetComponent<Canvas>();
                 Assert.That(shopCanvas.gameObject.activeSelf, Is.True);
-                Assert.That(shopCanvas.enabled || shopCanvas.GetComponent<GraphicRaycaster>().enabled, Is.False);
+                Assert.That(shopCanvas.enabled, Is.True);
+                Assert.That(shopCanvas.worldCamera.enabled || shopCanvas.GetComponent<GraphicRaycaster>().enabled, Is.False);
                 // Switched off, it keeps the screen's size, so what it laid out while hidden still fits.
                 Assert.That(Vector2.Distance(((RectTransform)shopCanvas.transform).rect.size,
                     ((RectTransform)homeCanvas.transform).rect.size), Is.LessThan(0.5f));
