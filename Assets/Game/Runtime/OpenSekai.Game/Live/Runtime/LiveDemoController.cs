@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
+using OpenSekai.Shared.Diagnostics;
 using OpenSekai.Shared.Live.Simulation;
 using OpenSekai.Shared.Settings;
 using Sekai.Live;
@@ -100,7 +101,7 @@ namespace Sekai.Core.Live
 					if (view is LiveFrontView front) await front.PrepareDemoEffectsAsync(demo, boot, token);
 				token.ThrowIfCancellationRequested();
 				// The sprite comes from a bundle read in one piece; give that its own frame.
-				Background2DView.WarmDefaultBackground();
+				using (FrameSpans.Measure("demo.background")) Background2DView.WarmDefaultBackground();
 				await Awaitable.NextFrameAsync(token);
 				await demo.BeginAsync(boot, target, views, staging, token);
 				return demo;
@@ -172,6 +173,7 @@ namespace Sekai.Core.Live
 		{
 			LiveDemoController previous = Current;
 			if (previous != null) previous._held = true;
+			FrameSpans.Scope setup = FrameSpans.Measure("demo.setup");
 			Configure(target);
 			RenderTexture spare = RenderTexture.GetTemporary(target.width, target.height, 24);
 			var parked = new List<Camera>();
@@ -191,8 +193,9 @@ namespace Sekai.Core.Live
 				}
 				MuteListeners();
 				LiveViewExt.Setup(_views, this);
+				setup.Dispose();
 				await Awaitable.NextFrameAsync(token);
-				LiveViewExt.OnLoad(_views);
+				using (FrameSpans.Measure("demo.load")) LiveViewExt.OnLoad(_views);
 				await Awaitable.NextFrameAsync(token);
 			}
 			finally
@@ -202,8 +205,11 @@ namespace Sekai.Core.Live
 				RenderTexture.ReleaseTemporary(spare);
 			}
 
-			RouteCameras();
-			StartRound();
+			using (FrameSpans.Measure("demo.start"))
+			{
+				RouteCameras();
+				StartRound();
+			}
 		}
 
 		private void Configure(RenderTexture target)

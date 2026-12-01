@@ -214,6 +214,22 @@
 
 下一步要定位，需要开发版构建接 Profiler 抓到这一帧，看是在等渲染线程、等工作线程上的合批，还是在创建图形管线状态。
 
+### 资源包首次打开后的几帧
+
+第一次进资源包时，呈现那一帧之后还有一串长帧，第二次进入都没有。演示启动的各步现在都报片段（`demo.boot`、`demo.effects`、`demo.background`、`demo.setup`、`demo.load`、`demo.start`），一次冷机采样（35 °C）：
+
+| 帧 | 耗时（ms） | 落在哪里 |
+| --- | --- | --- |
+| 呈现 | 39.5 | `present:PackScreen` 13.9，`canvases` 14.4 |
+| 下一帧 | 29.9 | `demo.boot` 10.7（演示谱面转换和开局数据），`update` 其余约 16 没有片段 |
+| 特效池 | 29.2 | `demo.effects` 19.8，落在 `early`：建特效池的迭代器单步就有约 20 ms，2 ms 的切片管不住 |
+| 开局 | 59.2 | `demo.start` 50.5（`RouteCameras` 加 `StartRound`） |
+| 演示第一次显示 | 81.4 | `camera:PackScreenCamera` 71.9 |
+
+最后一帧和首页那次停顿是同一个样子：演示的 `FrontCamera` 上一帧第一次画进纹理，下一帧停在界面相机里。推测是渲染线程在为第一次用到的着色器建图形管线状态，主线程在下一个同步点等它。Unity 6 的 `GraphicsStateCollection` 可以录下用到的管线状态、在启动画面期间预热，正好用来验证这个推测，也可能就是修法。验证用的临时探针（`PsoProbe`）写好了：放一个 `pso-trace` 标记文件时录制，再次启动时预热录下的状态，还没在真机上跑。
+
+`demo.start` 的 50 ms 和 `demo.effects` 的单步 20 ms 是确定的主线程工作，可以按 [12.2](../coding-standards/12-ui-frame-budget.md#122-后台构建一步放得进一帧) 再拆。
+
 ## 代码从哪里读
 
 | 入口 | 实现与维护要点 |

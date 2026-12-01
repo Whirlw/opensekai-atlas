@@ -9,6 +9,7 @@ using OpenSekai.Charts;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Live.Conversion;
 using OpenSekai.MaterialPacks;
+using OpenSekai.Shared.Diagnostics;
 using OpenSekai.Shared.Settings;
 using Sekai;
 using Sekai.Core.Live;
@@ -143,12 +144,15 @@ namespace OpenSekai.App.UI
                 var diagnostics = new List<string>();
                 await material.PrepareAsync(diagnostics, token);
                 token.ThrowIfCancellationRequested();
-                LiveSettingData settings = LiveSettingsStore.Shared.CaptureSnapshot()
-                    .WithBuiltinSets(material.Builtin.Notes - 1, material.Builtin.HitFx - 1, material.Builtin.Audio - 1)
-                    .ToLegacyData();
-                boot = CreateBoot(settings, PackDemoChart.Build(), PackDemoChart.TITLE, material);
-                material = null;
-                EnsureTexture();
+                using (FrameSpans.Measure("demo.boot"))
+                {
+                    LiveSettingData settings = LiveSettingsStore.Shared.CaptureSnapshot()
+                        .WithBuiltinSets(material.Builtin.Notes - 1, material.Builtin.HitFx - 1, material.Builtin.Audio - 1)
+                        .ToLegacyData();
+                    boot = CreateBoot(settings, PackDemoChart.Build(), PackDemoChart.TITLE, material);
+                    material = null;
+                    EnsureTexture();
+                }
                 FreeLiveBootData owned = boot;
                 // The demo owns the boot from here on, and releases it even when it fails to start.
                 boot = null;

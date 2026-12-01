@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using OpenSekai.Shared.UI;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Settings;
@@ -836,8 +837,12 @@ namespace Sekai.Live
 			async Awaitable Prepare(IEnumerable<object> steps)
 			{
 				double deadline = Time.realtimeSinceStartupAsDouble + 0.002;
-				foreach (var step in steps)
+				using IEnumerator<object> walk = steps.GetEnumerator();
+				while (true)
 				{
+					bool more;
+					using (FrameSpans.Measure("demo.effects")) more = walk.MoveNext();
+					if (!more) break;
 					if (Time.realtimeSinceStartupAsDouble < deadline) continue;
 					await Awaitable.NextFrameAsync(token);
 					deadline = Time.realtimeSinceStartupAsDouble + 0.002;
