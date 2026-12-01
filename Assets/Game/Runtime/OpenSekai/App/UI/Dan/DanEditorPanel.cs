@@ -32,34 +32,34 @@ namespace OpenSekai.App.UI
         private const float SWATCH = 44f;
         private const float BUTTON_WIDTH = 200f;
 
-        private readonly RectTransform _root;
-        private readonly LibraryModal _modal;
-        private readonly DanLibraryPicker _libraryPicker;
-        private readonly RectTransform _songContent;
-        private readonly ScrollRect _songScroll;
-        private readonly TextMeshProUGUI _songCount;
+        private RectTransform _root;
+        private LibraryModal _modal;
+        private DanLibraryPicker _libraryPicker;
+        private RectTransform _songContent;
+        private ScrollRect _songScroll;
+        private TextMeshProUGUI _songCount;
         private readonly List<SongRow> _rows = new List<SongRow>();
         private readonly List<string> _links = new List<string>();
         private readonly List<string> _rates = new List<string>();
-        private readonly TMP_InputField _restSeconds;
-        private readonly Button _pauseToggle;
-        private readonly Button _failToggle;
-        private readonly Button _restToggle;
+        private TMP_InputField _restSeconds;
+        private Button _pauseToggle;
+        private Button _failToggle;
+        private Button _restToggle;
         private bool _allowPause;
         private bool _failOnZero;
         private bool _restEnabled;
-        private readonly MedalPlate _preview;
-        private readonly TMP_InputField _label;
-        private readonly TMP_InputField _color;
-        private readonly TMP_InputField _life;
+        private MedalPlate _preview;
+        private TMP_InputField _label;
+        private TMP_InputField _color;
+        private TMP_InputField _life;
         private readonly TMP_InputField[] _damage = new TMP_InputField[5];
         private readonly List<(string Id, Image Ring, RectTransform Art)> _emblems = new List<(string, Image, RectTransform)>();
         private readonly List<(string Hex, Image Ring)> _swatches = new List<(string, Image)>();
         private readonly List<(Image Chip, Image Ring, TextMeshProUGUI Label)> _tiers = new List<(Image, Image, TextMeshProUGUI)>();
-        private readonly TextMeshProUGUI _gradeLabel;
-        private readonly MedalGradePicker _gradePicker;
-        private readonly TextMeshProUGUI _message;
-        private readonly Button _save;
+        private TextMeshProUGUI _gradeLabel;
+        private MedalGradePicker _gradePicker;
+        private TextMeshProUGUI _message;
+        private Button _save;
         private readonly Func<DanDefinition, DanDefinition, bool> _onSave;
         private readonly Action<string> _toast;
         private DanDefinition _source;
@@ -69,10 +69,21 @@ namespace OpenSekai.App.UI
         private string _grade;
 
         /// <param name="onSave">Gets the definition being edited (null for a new one) and the new one; true closes the card.</param>
-        internal DanEditorPanel(RectTransform layer, Func<DanDefinition, DanDefinition, bool> onSave, Action<string> toast)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal DanEditorPanel(RectTransform layer, Func<DanDefinition, DanDefinition, bool> onSave, Action<string> toast,
+            bool stepwise = false)
         {
             _onSave = onSave;
             _toast = toast;
+            Steps = Build(layer);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the card is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(RectTransform layer)
+        {
             _root = LibraryUi.CreateRect("DanEditor", layer);
             LibraryUi.Stretch(_root);
             _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "新建段位", Close, withSubtitle: true);
@@ -105,6 +116,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place((RectTransform)library.transform, Vector2.one, Vector2.one, new Vector2(-360f, 0f),
                 new Vector2(176f, SMALL_HEIGHT));
             _libraryPicker = new DanLibraryPicker(layer, PickLibrarySong);
+            yield return null;
 
             RectTransform rules = LibraryUi.CreateRect("Rules", left);
             LibraryWidgets.TopStrip(rules, 0f, 0f, SMALL_HEIGHT + 12f, SMALL_HEIGHT);
@@ -127,6 +139,8 @@ namespace OpenSekai.App.UI
             RectTransform listArea = LibraryUi.CreateRect("ListArea", well.transform);
             LibraryWidgets.Inset(listArea, 12f, 12f, 12f, 12f);
             _songContent = PackWidgets.Scroll(listArea, out _songScroll);
+
+            yield return null;
 
             // ---------------------------------------------------------------- plate
             RectTransform right = LibraryUi.CreateRect("Style", body);
@@ -168,6 +182,7 @@ namespace OpenSekai.App.UI
                 _emblems.Add((id, ring, art));
             }
 
+            yield return null;
             top += 28f + TILE + 12f;
             DanWidgets.Caption(right, "颜色", 4f, top);
             RectTransform swatches = LibraryUi.CreateRect("Swatches", right);
@@ -235,7 +250,10 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Inset(_gradeLabel.rectTransform, 20f, 0f, 44f, 0f);
             Image gradeArrow = LibraryWidgets.Icon(grade.transform, LibraryIcon.ChevronRight, LibraryTheme.Colors.TextMuted, 20f);
             LibraryWidgets.Place(gradeArrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-20f, 0f), new Vector2(20f, 20f));
-            _gradePicker = new MedalGradePicker(layer, picked => ChooseGrade(picked));
+            yield return null;
+            _gradePicker = new MedalGradePicker(layer, picked => ChooseGrade(picked), stepwise: true);
+            while (_gradePicker.Steps.MoveNext()) yield return null;
+            yield return null;
 
             top += 28f + TIER_HEIGHT + 12f;
             DanWidgets.Caption(right, "初始生命值与各判定的扣减值", 4f, top);
@@ -263,6 +281,8 @@ namespace OpenSekai.App.UI
                     new Vector2(damageWidth, FIELD_HEIGHT));
                 _damage[i].onValueChanged.AddListener(_ => ClearMessage());
             }
+
+            yield return null;
 
             // ---------------------------------------------------------------- footer
             float height = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;

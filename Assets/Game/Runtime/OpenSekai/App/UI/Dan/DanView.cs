@@ -32,44 +32,54 @@ namespace OpenSekai.App.UI
         private const float FOOTER = 120f;
 
         private readonly DanScreen _screen;
-        private readonly RectTransform _root;
-        private readonly TextMeshProUGUI _subtitle;
-        private readonly CanvasGroup _leftGroup;
-        private readonly RectTransform _leftCard;
-        private readonly CanvasGroup _rightGroup;
-        private readonly RectTransform _rightCard;
-        private readonly TextMeshProUGUI _listCount;
-        private readonly RectTransform _listContent;
+        private RectTransform _root;
+        private TextMeshProUGUI _subtitle;
+        private CanvasGroup _leftGroup;
+        private RectTransform _leftCard;
+        private CanvasGroup _rightGroup;
+        private RectTransform _rightCard;
+        private TextMeshProUGUI _listCount;
+        private RectTransform _listContent;
         private readonly List<ListRow> _rows = new List<ListRow>();
-        private readonly TextMeshProUGUI _listEmpty;
+        private TextMeshProUGUI _listEmpty;
 
-        private readonly RectTransform _detail;
-        private readonly MedalPlate _plate;
-        private readonly RectTransform _statusTag;
-        private readonly RectTransform _wornTag;
+        private RectTransform _detail;
+        private MedalPlate _plate;
+        private RectTransform _statusTag;
+        private RectTransform _wornTag;
         private readonly TextMeshProUGUI[] _statValues = new TextMeshProUGUI[3];
         private readonly TextMeshProUGUI[] _statCaptions = new TextMeshProUGUI[3];
-        private readonly TextMeshProUGUI _best;
-        private readonly RectTransform _scrollContent;
-        private readonly ScrollRect _scroll;
-        private readonly TextMeshProUGUI _songsCaption;
+        private TextMeshProUGUI _best;
+        private RectTransform _scrollContent;
+        private ScrollRect _scroll;
+        private TextMeshProUGUI _songsCaption;
         private readonly List<DanSongLine> _songLines = new List<DanSongLine>();
-        private readonly TextMeshProUGUI _damageCaption;
-        private readonly DanJudgeTable _damage;
-        private readonly TextMeshProUGUI _attemptsCaption;
+        private TextMeshProUGUI _damageCaption;
+        private DanJudgeTable _damage;
+        private TextMeshProUGUI _attemptsCaption;
         private readonly List<DanSongLine> _attemptLines = new List<DanSongLine>();
-        private readonly TextMeshProUGUI _attemptsEmpty;
-        private readonly Button _start;
-        private readonly Button _equip;
+        private TextMeshProUGUI _attemptsEmpty;
+        private Button _start;
+        private Button _equip;
 
-        private readonly RectTransform _welcome;
-        private readonly MedalPlate _welcomePlate;
-        private readonly TextMeshProUGUI _welcomeText;
+        private RectTransform _welcome;
+        private MedalPlate _welcomePlate;
+        private TextMeshProUGUI _welcomeText;
         private MotionHandle _enter;
 
-        internal DanView(RectTransform parent, DanScreen screen)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal DanView(RectTransform parent, DanScreen screen, bool stepwise = false)
         {
             _screen = screen;
+            Steps = Build(parent, screen);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the page is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(RectTransform parent, DanScreen screen)
+        {
             _root = LibraryUi.CreateRect("DanPage", parent);
             LibraryUi.Stretch(_root);
 
@@ -92,6 +102,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Inset(body, margin, 48f, margin, LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
             Vector2 topLeft = new Vector2(0f, 1f);
 
+            yield return null;
             // ---------------------------------------------------------------- the list
             RectTransform left = LibraryUi.CreateRect("Left", body);
             left.anchorMin = Vector2.zero;
@@ -114,6 +125,7 @@ namespace OpenSekai.App.UI
             _listEmpty.alignment = TextAlignmentOptions.Center;
             LibraryWidgets.Inset(_listEmpty.rectTransform, 24f, 0f, 24f, 120f);
 
+            yield return null;
             // ---------------------------------------------------------------- the chosen course
             RectTransform right = LibraryUi.CreateRect("Right", body);
             LibraryWidgets.Inset(right, LEFT_WIDTH + COLUMN_GAP, 0f, 0f, 0f);
@@ -148,6 +160,7 @@ namespace OpenSekai.App.UI
             _best.richText = false;
             LibraryWidgets.TopStrip(_best.rectTransform, statsLeft, PAD, PAD + 134f, 28f);
 
+            yield return null;
             RectTransform scrollArea = LibraryUi.CreateRect("Scroll", _detail);
             LibraryWidgets.Inset(scrollArea, PAD - 8f, FOOTER, PAD - 8f, PAD + 178f);
             _scrollContent = PackWidgets.Scroll(scrollArea, out _scroll);
@@ -157,6 +170,7 @@ namespace OpenSekai.App.UI
             _attemptsCaption = DanWidgets.Caption(_scrollContent, "最近挑战", 8f, 0f);
             _attemptsEmpty = LibraryWidgets.Label("AttemptsEmpty", _scrollContent, "还没有挑战记录", 18f, LibraryTheme.Colors.TextMuted);
 
+            yield return null;
             Image footerLine = LibraryUi.CreateImage("FooterLine", _detail, LibraryTheme.Colors.Hairline);
             footerLine.raycastTarget = false;
             LibraryWidgets.BottomStrip(footerLine.rectTransform, PAD, PAD, FOOTER - 8f, 1f);
@@ -172,6 +186,7 @@ namespace OpenSekai.App.UI
             Button delete = FooterButton("Delete", "删除", LibraryIcon.Trash, screen.RequestDelete, 3, small);
             ServerWidgets.SetLabelledButton(delete, "删除", LibraryIcon.Trash, LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
 
+            yield return null;
             // ---------------------------------------------------------------- no course yet
             _welcome = LibraryUi.CreateRect("Welcome", detailCard);
             LibraryUi.Stretch(_welcome);
@@ -415,7 +430,7 @@ namespace OpenSekai.App.UI
         {
             private readonly Image _background;
             private readonly Image _accent;
-            private readonly MedalPlate _plate;
+            private MedalPlate _plate;
             private readonly TextMeshProUGUI _shape;
             private readonly TextMeshProUGUI _status;
             private readonly RectTransform _worn;

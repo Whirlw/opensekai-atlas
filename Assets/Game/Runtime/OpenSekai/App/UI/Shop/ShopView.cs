@@ -110,7 +110,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(walletTitle.rectTransform, PAD, PAD, 26f, 40f);
 
             yield return null;
-            _coin = new ShopCoin(wallet, "WalletCoin", COIN);
+            _coin = new ShopCoin(wallet, "WalletCoin", COIN, stepwise: true);
+            while (_coin.Steps.MoveNext()) yield return null;
             LibraryWidgets.Place(_coin.Root, topLeft, new Vector2(0.5f, 0.5f), new Vector2(PAD + 8f + COIN * 0.5f, -(HERO_TOP + HERO_HEIGHT * 0.5f)),
                 new Vector2(COIN, COIN));
             float textLeft = PAD + 8f + COIN + 36f;
@@ -192,11 +193,17 @@ namespace OpenSekai.App.UI
         /// <summary>Redraws the wallet and the goods from the screen's coins.</summary>
         internal void Bind()
         {
+            BindHeader();
+            BindGoods(false);
+        }
+
+        /// <summary>The wallet and the tabs, without the goods: the first half of <see cref="Bind"/>.</summary>
+        internal void BindHeader()
+        {
             BindTabs();
             BindWallet();
             _countMotion.TryCancel();
             ApplyBalance(_target);
-            BindGoods(false);
         }
 
         /// <summary>Redraws the goods for the screen's filter; <paramref name="animate"/> fades the tiles in one after another.</summary>

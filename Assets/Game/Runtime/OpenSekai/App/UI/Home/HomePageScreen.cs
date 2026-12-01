@@ -8,7 +8,7 @@ namespace OpenSekai.App.UI
     /// <summary>A page whose hidden layout can be prepared in steps before it is presented.</summary>
     public abstract class HomePageScreen : MonoBehaviour
     {
-        private static readonly string[] _stepNames = StepNames(48);
+        private static readonly string[] _stepNames = StepNames(160);
 
         private IEnumerator<object> _build;
         private int _buildStep;
@@ -25,7 +25,9 @@ namespace OpenSekai.App.UI
             if (!_shapesReady && !IsBuilt)
             {
                 _shapes ??= ShapesForEntry();
-                if (_shapes != null && !_shapes.Advance(deadline)) return false;
+                bool drawn;
+                using (FrameSpans.Measure(GetType().Name, "shapes")) drawn = _shapes == null || _shapes.Advance(deadline);
+                if (!drawn) return false;
                 _shapesReady = true;
                 _shapes = null;
             }

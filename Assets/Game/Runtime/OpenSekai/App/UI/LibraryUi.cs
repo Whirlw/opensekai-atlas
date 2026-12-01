@@ -48,6 +48,15 @@ namespace OpenSekai.App.UI
             return root;
         }
 
+        /// <summary>
+        /// Runs a part's build to the end. A part that can build in pieces takes <c>stepwise</c>: its
+        /// owner then advances <c>Steps</c> one piece per build step, and everyone else gets it whole.
+        /// </summary>
+        internal static void RunSteps(IEnumerator<object> steps)
+        {
+            while (steps.MoveNext()) { }
+        }
+
         /// <summary>False while the page holding <paramref name="component"/> is hidden (its outermost canvas is off).</summary>
         internal static bool IsOnShownCanvas(Component component)
         {

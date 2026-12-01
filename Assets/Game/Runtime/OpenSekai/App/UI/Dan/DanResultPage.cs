@@ -63,27 +63,27 @@ namespace OpenSekai.App.UI
         /// <summary>Attempts whose unlocked achievements have been announced in this run of the app.</summary>
         private static readonly HashSet<string> _announced = new HashSet<string>(StringComparer.Ordinal);
 
-        private readonly RectTransform _root;
-        private readonly Image _glow;
-        private readonly TextMeshProUGUI _subtitle;
-        private readonly CanvasGroup _leftGroup;
-        private readonly MedalPlate _plate;
-        private readonly RectTransform _verdictRoot;
-        private readonly CanvasGroup _verdictGroup;
-        private readonly TextMeshProUGUI _verdict;
-        private readonly TextMeshProUGUI _verdictLatin;
-        private readonly TextMeshProUGUI _reason;
-        private readonly TextMeshProUGUI _life;
-        private readonly TextMeshProUGUI _lifeMax;
-        private readonly Image _lifeFill;
-        private readonly TextMeshProUGUI _award;
-        private readonly Button _equip;
-        private readonly TextMeshProUGUI _error;
-        private readonly TextMeshProUGUI _listSummary;
-        private readonly RectTransform _rowContent;
+        private RectTransform _root;
+        private Image _glow;
+        private TextMeshProUGUI _subtitle;
+        private CanvasGroup _leftGroup;
+        private MedalPlate _plate;
+        private RectTransform _verdictRoot;
+        private CanvasGroup _verdictGroup;
+        private TextMeshProUGUI _verdict;
+        private TextMeshProUGUI _verdictLatin;
+        private TextMeshProUGUI _reason;
+        private TextMeshProUGUI _life;
+        private TextMeshProUGUI _lifeMax;
+        private Image _lifeFill;
+        private TextMeshProUGUI _award;
+        private Button _equip;
+        private TextMeshProUGUI _error;
+        private TextMeshProUGUI _listSummary;
+        private RectTransform _rowContent;
         private readonly List<Row> _rows = new List<Row>();
-        private readonly DanAwardCeremony _ceremony;
-        private readonly AchievementUnlockPopup _unlock;
+        private DanAwardCeremony _ceremony;
+        private AchievementUnlockPopup _unlock;
         private readonly Action _onBack;
         private readonly Action<DanDefinition> _onRetry;
         private readonly Func<DanDefinition, bool> _onEquip;
@@ -93,13 +93,27 @@ namespace OpenSekai.App.UI
         private bool _revealDone;
         private bool _unlockPending;
 
-        internal DanResultPage(RectTransform parent, Action onBack, Action<DanDefinition> onRetry, Func<DanDefinition, bool> onEquip)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal DanResultPage(RectTransform parent, Action onBack, Action<DanDefinition> onRetry, Func<DanDefinition, bool> onEquip,
+            bool stepwise = false)
         {
             _onBack = onBack;
             _onRetry = onRetry;
             _onEquip = onEquip;
+            Steps = Build(parent);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the page is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(RectTransform parent)
+        {
             _root = LibraryUi.CreateRect("DanResult", parent);
             LibraryUi.Stretch(_root);
+            // Built switched off: the page opens only after a course, on the way back from the live
+            // scene, so its parts wait until then to wake up instead of waking and sleeping again here.
+            _root.gameObject.SetActive(false);
             Image ground = LibraryUi.CreateImage("Ground", _root, LibraryTheme.Colors.Ground);
             ground.raycastTarget = true;
             LibraryUi.Stretch(ground.rectTransform);
@@ -124,6 +138,8 @@ namespace OpenSekai.App.UI
             RectTransform body = LibraryUi.CreateRect("Body", _root);
             LibraryWidgets.Inset(body, margin, 40f, margin, LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
 
+            yield return null;
+
             // ---------------------------------------------------------------- the verdict
             RectTransform left = LibraryUi.CreateRect("Left", body);
             left.anchorMin = Vector2.zero;
@@ -136,6 +152,7 @@ namespace OpenSekai.App.UI
             _plate = new MedalPlate(left, "Plate", new Vector2(LEFT_WIDTH - 40f, 108f), glow: true);
             LibraryWidgets.Place(_plate.Root, topLeft, topLeft, new Vector2(10f, -12f), _plate.Root.sizeDelta);
 
+            yield return null;
             _verdictRoot = LibraryUi.CreateRect("Verdict", left);
             LibraryWidgets.Place(_verdictRoot, topLeft, new Vector2(0f, 0.5f), new Vector2(10f, -210f), new Vector2(LEFT_WIDTH, 110f));
             _verdictGroup = _verdictRoot.gameObject.AddComponent<CanvasGroup>();
@@ -189,6 +206,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Outline((Image)leave.targetGraphic, height * 0.5f);
             LibraryWidgets.Place((RectTransform)leave.transform, Vector2.zero, Vector2.zero, new Vector2(326f, 0f), new Vector2(230f, height));
 
+            yield return null;
+
             // ---------------------------------------------------------------- the songs
             RectTransform right = LibraryUi.CreateRect("Right", body);
             LibraryWidgets.Inset(right, LEFT_WIDTH + 40f, 0f, 0f, 0f);
@@ -204,8 +223,12 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Inset(list, 18f, 18f, 18f, 84f);
             _rowContent = PackWidgets.Scroll(list, out _);
 
-            _ceremony = new DanAwardCeremony(_root, OnEquip, AnnounceUnlocks);
-            _unlock = new AchievementUnlockPopup(_root, 18f);
+            yield return null;
+            _ceremony = new DanAwardCeremony(_root, OnEquip, AnnounceUnlocks, stepwise: true);
+            while (_ceremony.Steps.MoveNext()) yield return null;
+            yield return null;
+            _unlock = new AchievementUnlockPopup(_root, 18f, stepwise: true);
+            while (_unlock.Steps.MoveNext()) yield return null;
             _root.gameObject.SetActive(false);
         }
 

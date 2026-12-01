@@ -754,13 +754,17 @@ namespace OpenSekai.App.UI
             AddGlow(root, "GlowRose", HomeTheme.Colors.Rose, 0.05f, new Vector2(0.65f, 1f), new Vector2(0f, 60f), 1100f);
 
             yield return null;
-            View = new DanView(root, this);
+            View = new DanView(root, this, stepwise: true);
+            while (View.Steps.MoveNext()) yield return null;
             yield return null;
-            _result = new DanResultPage(root, CloseResult, StartChallenge, EquipFromResult);
+            // The result page and the editor are each several frames' work: they build a piece per step.
+            _result = new DanResultPage(root, CloseResult, StartChallenge, EquipFromResult, stepwise: true);
+            while (_result.Steps.MoveNext()) yield return null;
             ModalLayer = LibraryUi.CreateRect("Modals", root);
             LibraryUi.Stretch(ModalLayer);
             yield return null;
-            _editor = new DanEditorPanel(ModalLayer, SaveEdited, ShowToast);
+            _editor = new DanEditorPanel(ModalLayer, SaveEdited, ShowToast, stepwise: true);
+            while (_editor.Steps.MoveNext()) yield return null;
             yield return null;
             _share = new DanSharePanel(ModalLayer, IsSaved, SaveShared, ShowShared);
             yield return null;

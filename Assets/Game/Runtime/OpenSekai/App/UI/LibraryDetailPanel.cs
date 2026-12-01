@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using LitMotion;
 using LitMotion.Extensions;
@@ -54,53 +55,53 @@ namespace OpenSekai.App.UI
         private static Color32 BlockedLabel => HomeTheme.Colors.WithAlpha(LibraryTheme.Colors.TextMuted, 140);
 
         private readonly Action<bool> _play;
-        private readonly RectTransform _content;
-        private readonly CanvasGroup _contentGroup;
-        private readonly RectTransform _coverFrame;
-        private readonly Image _cover;
-        private readonly GameObject _coverPlaceholder;
-        private readonly Image _details;
-        private readonly TextMeshProUGUI _detailsLabel;
-        private readonly RectTransform _hint;
-        private readonly CanvasGroup _hintGroup;
-        private readonly TextMeshProUGUI _hintText;
-        private readonly RectTransform _difficultyChip;
-        private readonly TextMeshProUGUI _difficulty;
-        private readonly TextMeshProUGUI _level;
-        private readonly TextMeshProUGUI _length;
-        private readonly TextMeshProUGUI _title;
-        private readonly RectTransform _info;
+        private RectTransform _content;
+        private CanvasGroup _contentGroup;
+        private RectTransform _coverFrame;
+        private Image _cover;
+        private GameObject _coverPlaceholder;
+        private Image _details;
+        private TextMeshProUGUI _detailsLabel;
+        private RectTransform _hint;
+        private CanvasGroup _hintGroup;
+        private TextMeshProUGUI _hintText;
+        private RectTransform _difficultyChip;
+        private TextMeshProUGUI _difficulty;
+        private TextMeshProUGUI _level;
+        private TextMeshProUGUI _length;
+        private TextMeshProUGUI _title;
+        private RectTransform _info;
         private readonly RectTransform[] _creditNames = new RectTransform[3];
         private readonly TextMeshProUGUI[] _credits = new TextMeshProUGUI[3];
-        private readonly RectTransform _previewRow;
-        private readonly Image _previewIcon;
-        private readonly Image _previewFill;
+        private RectTransform _previewRow;
+        private Image _previewIcon;
+        private Image _previewFill;
 
-        private readonly GameObject _record;
-        private readonly TextMeshProUGUI _rank;
-        private readonly TextMeshProUGUI _score;
-        private readonly TextMeshProUGUI _clear;
-        private readonly TextMeshProUGUI _played;
+        private GameObject _record;
+        private TextMeshProUGUI _rank;
+        private TextMeshProUGUI _score;
+        private TextMeshProUGUI _clear;
+        private TextMeshProUGUI _played;
         private readonly TextMeshProUGUI[] _judges = new TextMeshProUGUI[_judgeNames.Length];
-        private readonly TextMeshProUGUI _combo;
-        private readonly GameObject _noRecord;
-        private readonly TextMeshProUGUI _noRecordTitle;
-        private readonly TextMeshProUGUI _noRecordBody;
+        private TextMeshProUGUI _combo;
+        private GameObject _noRecord;
+        private TextMeshProUGUI _noRecordTitle;
+        private TextMeshProUGUI _noRecordBody;
 
         private const float MODE_TILE_SIZE = 36f;
         private const float MODE_TILE_GAP = 6f;
         private const float MODE_ICON_SIZE = 28f;
         private const float MODE_LABEL_GAP = 12f;
         private const float MODE_LABEL_WIDTH = 48f;
-        private readonly Image _modesIcon;
-        private readonly TextMeshProUGUI _modesLabel;
+        private Image _modesIcon;
+        private TextMeshProUGUI _modesLabel;
         private readonly Image[] _modeTiles = new Image[LibraryModes.All.Length];
         private readonly Image[] _modeTileIcons = new Image[LibraryModes.All.Length];
 
-        private readonly Button _startButton;
-        private readonly Image _startBackground;
-        private readonly TextMeshProUGUI _startLabel;
-        private readonly Image _startIcon;
+        private Button _startButton;
+        private Image _startBackground;
+        private TextMeshProUGUI _startLabel;
+        private Image _startIcon;
 
         private MotionHandle _showMotion;
         private MotionHandle _accentMotion;
@@ -113,9 +114,20 @@ namespace OpenSekai.App.UI
         /// <param name="play">Starts the selected package; the argument is the 自动演奏 switch.</param>
         /// <param name="more">Opens export and delete for the selected package.</param>
         /// <param name="details">The 详情 / 检查 button; the owner decides from <see cref="Access"/> what a tap does.</param>
-        internal LibraryDetailPanel(RectTransform root, float coverTop, Action<bool> play, Action more, Action details, Action openModes = null)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal LibraryDetailPanel(RectTransform root, float coverTop, Action<bool> play, Action more, Action details, Action openModes = null,
+            bool stepwise = false)
         {
             _play = play;
+            Steps = Build(root, coverTop, more, details, openModes);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the panel is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(RectTransform root, float coverTop, Action more, Action details, Action openModes)
+        {
             _content = LibraryUi.CreateRect("Detail", root);
             LibraryUi.Stretch(_content);
             _contentGroup = _content.gameObject.AddComponent<CanvasGroup>();
@@ -148,6 +160,7 @@ namespace OpenSekai.App.UI
             _cover.raycastTarget = false;
             _cover.enabled = false;
             LibraryUi.Stretch(_cover.rectTransform);
+            yield return null;
             // Title and credits, to the right of the jacket.
             RectTransform info = LibraryUi.CreateRect("Info", _content);
             _info = info;
@@ -224,6 +237,7 @@ namespace OpenSekai.App.UI
             _previewFill.rectTransform.offsetMax = Vector2.zero;
             SetPreviewProgress(null);
 
+            yield return null;
             // Best record, filling the space between the jacket and the action row.
             Image card = LibraryWidgets.Panel("Record", _content, LibraryTheme.Radius.PANEL, CardColor);
             LibraryWidgets.Inset(card.rectTransform, 0f, ACTION_HEIGHT + GAP, 0f, coverBottom + GAP);
@@ -311,6 +325,7 @@ namespace OpenSekai.App.UI
             _noRecordBody.rectTransform.offsetMin = new Vector2(0f, -64f);
             _noRecordBody.rectTransform.offsetMax = new Vector2(0f, -4f);
 
+            yield return null;
             // Action row.
             RectTransform actions = LibraryUi.CreateRect("Actions", _content);
             LibraryWidgets.BottomStrip(actions, 0f, 0f, 0f, ACTION_HEIGHT);

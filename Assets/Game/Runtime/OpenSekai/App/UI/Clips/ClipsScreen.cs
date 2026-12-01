@@ -706,7 +706,9 @@ namespace OpenSekai.App.UI
             AddGlow(root, "GlowRose", HomeTheme.Colors.Rose, 0.04f, new Vector2(0.4f, 1f), new Vector2(0f, 60f), 1100f);
 
             yield return null;
-            View = new ClipsView(root, this);
+            View = new ClipsView(root, this, stepwise: true);
+            while (View.Steps.MoveNext()) yield return null;
+            yield return null;
             ModalLayer = LibraryUi.CreateRect("Modals", root);
             LibraryUi.Stretch(ModalLayer);
             yield return null;

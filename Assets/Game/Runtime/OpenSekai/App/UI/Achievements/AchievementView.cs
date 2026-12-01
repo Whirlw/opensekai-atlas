@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using LitMotion;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Diagnostics;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -287,6 +288,7 @@ namespace OpenSekai.App.UI
             _layout.VisibleRange(_listContent.anchoredPosition.y, _listScroll.viewport.rect.height,
                 _items.Count, 1, out int first, out int end);
             if (!force && first == _first && end == _end) return true;
+            bool stepped = bindingBudget != int.MaxValue;
             _first = first;
             _end = end;
             _sortMotion.TryCancel();
@@ -309,13 +311,26 @@ namespace OpenSekai.App.UI
                 AchievementRow row = _rows.Find(candidate => !candidate.Root.gameObject.activeSelf);
                 if (row == null)
                 {
-                    row = new AchievementRow(_listContent, _rows.Count, _listScroll, Unlock, _screen.ShowReward);
+                    using (FrameSpans.Measure("achievement.newRow"))
+                    {
+                        row = new AchievementRow(_listContent, _rows.Count, _listScroll, Unlock, _screen.ShowReward);
+                    }
+
                     _rows.Add(row);
+                    if (stepped)
+                    {
+                        // Built a step at a time: a new row is one step and filling it in the next.
+                        row.Root.gameObject.SetActive(false);
+                        return false;
+                    }
                 }
-                row.SetTop(i * ROW_STEP);
-                row.Bind(series, _steps.TryGetValue(series.Steps[0].Id, out int step) ? step : series.CurrentStep);
-                row.Apply(1f);
-                row.Root.gameObject.SetActive(true);
+                using (FrameSpans.Measure("achievement.bindRow"))
+                {
+                    row.SetTop(i * ROW_STEP);
+                    row.Bind(series, _steps.TryGetValue(series.Steps[0].Id, out int step) ? step : series.CurrentStep);
+                    row.Apply(1f);
+                    row.Root.gameObject.SetActive(true);
+                }
             }
             return true;
         }

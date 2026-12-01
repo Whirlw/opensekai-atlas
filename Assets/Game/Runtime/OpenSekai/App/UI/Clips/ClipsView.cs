@@ -43,49 +43,59 @@ namespace OpenSekai.App.UI
         private static Color32 Tint => HomeTheme.Colors.Violet;
 
         private readonly ClipsScreen _screen;
-        private readonly RectTransform _root;
-        private readonly CanvasGroup _leftGroup;
-        private readonly RectTransform _leftCard;
-        private readonly CanvasGroup _rightGroup;
-        private readonly RectTransform _rightCard;
-        private readonly TextMeshProUGUI _listCount;
-        private readonly RectTransform _listContent;
-        private readonly ScrollRect _listScroll;
-        private readonly TextMeshProUGUI _listEmpty;
+        private RectTransform _root;
+        private CanvasGroup _leftGroup;
+        private RectTransform _leftCard;
+        private CanvasGroup _rightGroup;
+        private RectTransform _rightCard;
+        private TextMeshProUGUI _listCount;
+        private RectTransform _listContent;
+        private ScrollRect _listScroll;
+        private TextMeshProUGUI _listEmpty;
         private readonly List<GroupHeader> _headers = new List<GroupHeader>();
         private readonly List<ClipRow> _rows = new List<ClipRow>();
 
-        private readonly Image _songDisc;
-        private readonly Image _songGlyph;
-        private readonly TextMeshProUGUI _songTitle;
-        private readonly TextMeshProUGUI _songMeta;
-        private readonly RectTransform _stateTag;
-        private readonly TextMeshProUGUI _songAction;
-        private readonly TMP_InputField _from;
-        private readonly TMP_InputField _to;
-        private readonly TextMeshProUGUI _length;
-        private readonly TextMeshProUGUI _lengthUnit;
-        private readonly TMP_InputField _sequence;
-        private readonly RectTransform _steps;
+        private Image _songDisc;
+        private Image _songGlyph;
+        private TextMeshProUGUI _songTitle;
+        private TextMeshProUGUI _songMeta;
+        private RectTransform _stateTag;
+        private TextMeshProUGUI _songAction;
+        private TMP_InputField _from;
+        private TMP_InputField _to;
+        private TextMeshProUGUI _length;
+        private TextMeshProUGUI _lengthUnit;
+        private TMP_InputField _sequence;
+        private RectTransform _steps;
         private readonly List<RectTransform> _stepChips = new List<RectTransform>();
-        private readonly TextMeshProUGUI _sequenceError;
-        private readonly TextMeshProUGUI _summary;
+        private TextMeshProUGUI _sequenceError;
+        private TextMeshProUGUI _summary;
         private PracticeTemplate _shownSequence;
-        private readonly RectTransform _templateContent;
-        private readonly ScrollRect _templateScroll;
-        private readonly TextMeshProUGUI _templatesEmpty;
+        private RectTransform _templateContent;
+        private ScrollRect _templateScroll;
+        private TextMeshProUGUI _templatesEmpty;
         private readonly List<Button> _templateChips = new List<Button>();
-        private readonly TMP_InputField _templateName;
-        private readonly Button _delete;
-        private readonly Button _save;
-        private readonly Button _start;
-        private readonly Button _pick;
+        private TMP_InputField _templateName;
+        private Button _delete;
+        private Button _save;
+        private Button _start;
+        private Button _pick;
         private readonly List<Switch> _switches = new List<Switch>();
         private MotionHandle _enter;
 
-        internal ClipsView(RectTransform parent, ClipsScreen screen)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal ClipsView(RectTransform parent, ClipsScreen screen, bool stepwise = false)
         {
             _screen = screen;
+            Steps = Build(parent, screen);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the page is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(RectTransform parent, ClipsScreen screen)
+        {
             _root = LibraryUi.CreateRect("ClipsPage", parent);
             LibraryUi.Stretch(_root);
 
@@ -104,6 +114,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Inset(body, margin, 48f, margin, LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
             Vector2 topLeft = new Vector2(0f, 1f);
 
+            yield return null;
             // ---------------------------------------------------------------- the clips
             RectTransform left = LibraryUi.CreateRect("Left", body);
             left.anchorMin = Vector2.zero;
@@ -126,6 +137,7 @@ namespace OpenSekai.App.UI
             _listEmpty.alignment = TextAlignmentOptions.Center;
             LibraryWidgets.Inset(_listEmpty.rectTransform, 24f, 0f, 24f, 120f);
 
+            yield return null;
             // ---------------------------------------------------------------- the editor
             RectTransform right = LibraryUi.CreateRect("Right", body);
             LibraryWidgets.Inset(right, LEFT_WIDTH + COLUMN_GAP, 0f, 0f, 0f);
@@ -163,6 +175,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_stateTag, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-208f, 0f), new Vector2(tagWidth, 32f));
             top += SONG_HEIGHT + SECTION_GAP;
 
+            yield return null;
             // The range on the left, the practice's two options on the right.
             RectTransform range = Section(editor, "Range", 0f, 0.58f, top, CAPTION + FIELD_HEIGHT + 34f);
             Caption(range, "开始", 0f, 0.37f);
@@ -194,6 +207,7 @@ namespace OpenSekai.App.UI
                 value => LibraryModes.JudgmentFollows = value);
             top += CAPTION + FIELD_HEIGHT + 34f + SECTION_GAP + 10f;
 
+            yield return null;
             // The sequence, with its steps drawn out under it.
             RectTransform sequence = Section(editor, "SequenceSection", 0f, 1f, top, CAPTION + FIELD_HEIGHT + 12f + STEP_HEIGHT);
             Caption(sequence, "练习序列", 0f, 0.4f);
@@ -217,6 +231,7 @@ namespace OpenSekai.App.UI
             _summary.rectTransform.offsetMin = new Vector2(-SUMMARY_WIDTH, _summary.rectTransform.offsetMin.y);
             top += CAPTION + FIELD_HEIGHT + 12f + STEP_HEIGHT + SECTION_GAP;
 
+            yield return null;
             // The saved templates, and saving the sequence as one.
             RectTransform templates = Section(editor, "Templates", 0f, 1f, top, CAPTION + CHIP_HEIGHT);
             Caption(templates, "练习模板 · 点按套用，点 × 删除", 0f, 0.5f);
@@ -243,6 +258,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place((RectTransform)saveTemplate.transform, Vector2.one, Vector2.one, new Vector2(0f, -CAPTION),
                 new Vector2(SAVE_WIDTH, CHIP_HEIGHT));
 
+            yield return null;
             // Along the bottom: the clip's own buttons on the left, the practice on the right.
             Image footerLine = LibraryUi.CreateImage("FooterLine", editor, LibraryTheme.Colors.Hairline);
             footerLine.raycastTarget = false;
@@ -854,8 +870,8 @@ namespace OpenSekai.App.UI
             private readonly Image _background;
             private readonly Image _accent;
             private readonly TextMeshProUGUI _range;
-            private readonly TextMeshProUGUI _sequence;
-            private readonly RectTransform _length;
+            private TextMeshProUGUI _sequence;
+            private RectTransform _length;
 
             internal ClipRow(RectTransform content, int index, ClipsScreen screen)
             {
@@ -945,7 +961,7 @@ namespace OpenSekai.App.UI
     internal sealed class ClipDeletePanel : IDisposable
     {
         private readonly LibraryModal _modal;
-        private readonly LibraryActionRow _delete;
+        private LibraryActionRow _delete;
         private Action _onDelete;
 
         internal ClipDeletePanel(RectTransform layer)

@@ -18,13 +18,26 @@ namespace OpenSekai.App.UI
         /// <summary>The Greek letters take two rows of this many.</summary>
         private const int GREEK_COLUMNS = 12;
 
-        private readonly LibraryModal _modal;
+        /// <summary>Tiles made in one build step when the owner builds the card in pieces.</summary>
+        private const int TILES_PER_STEP = 8;
+
         private readonly List<(string Grade, Image Tile, Image Ring)> _tiles = new List<(string, Image, Image)>();
         private readonly Action<string> _onChoose;
+        private LibraryModal _modal;
 
-        internal MedalGradePicker(RectTransform layer, Action<string> onChoose)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal MedalGradePicker(RectTransform layer, Action<string> onChoose, bool stepwise = false)
         {
             _onChoose = onChoose;
+            Steps = Build(layer);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the card is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(RectTransform layer)
+        {
             RectTransform root = LibraryUi.CreateRect("MedalGradePicker", layer);
             LibraryUi.Stretch(root);
             _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "选择段位牌等级", Close);
@@ -38,6 +51,7 @@ namespace OpenSekai.App.UI
             float row = 72f + GAP;
             for (int i = 0; i < MedalGrades.All.Count; i++)
             {
+                if (i % TILES_PER_STEP == 0) yield return null;
                 string grade = MedalGrades.All[i];
                 if (i < ROMAN) AddTile(body, grade, grade, i * (roman + GAP), row, roman);
                 else

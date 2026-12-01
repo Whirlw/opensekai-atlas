@@ -136,6 +136,7 @@ namespace OpenSekai.App.UI
             _detailThumbnails = new JacketThumbnails(cacheDirectory, JacketThumbnails.DETAIL_SIZE, DETAIL_THUMBNAIL_CAPACITY);
 
             BuildBackground(root);
+            yield return null;
 
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
             RectTransform main = LibraryUi.CreateRect("Main", root);
@@ -157,11 +158,15 @@ namespace OpenSekai.App.UI
             detailRoot.anchorMax = new Vector2(1f, 1f);
             detailRoot.offsetMin = Vector2.zero;
             detailRoot.offsetMax = Vector2.zero;
-            _detail = new LibraryDetailPanel(detailRoot, LIST_PADDING_TOP, PlaySelected, presenter.OpenActionsForSelected, OnDetailsButton, OpenModes);
+            _detail = new LibraryDetailPanel(detailRoot, LIST_PADDING_TOP, PlaySelected, presenter.OpenActionsForSelected, OnDetailsButton, OpenModes,
+                stepwise: true);
+            while (_detail.Steps.MoveNext()) yield return null;
             yield return null;
             BuildModes(overlay);
             yield return null;
-            _chartInfo = new LibraryChartInfoPanel(_page.transform, CheckChartRankAsync);
+            _chartInfo = new LibraryChartInfoPanel(_page.transform, CheckChartRankAsync, stepwise: true);
+            while (_chartInfo.Steps.MoveNext()) yield return null;
+            yield return null;
             _preview = _page.AddComponent<LibraryPreview>();
             _preview.Initialize(_detail);
 

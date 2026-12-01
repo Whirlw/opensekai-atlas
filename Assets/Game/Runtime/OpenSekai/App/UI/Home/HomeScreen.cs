@@ -722,7 +722,10 @@ namespace OpenSekai.App.UI
                 _nextPrepareSlot = (index + 1) % HomeView.CARDS_PER_PAGE;
                 HomePageScreen screen;
                 using (FrameSpans.Measure("createPage")) screen = EnsureDestination((HomeDestination)(first + index));
-                if (screen != null && !screen.PrepareEntry(size, 0d)) break;
+                if (screen == null) continue;
+                bool prepared;
+                using (FrameSpans.Measure("prepare", screen.GetType().Name)) prepared = screen.PrepareEntry(size, 0d);
+                if (!prepared) break;
             }
         }
 

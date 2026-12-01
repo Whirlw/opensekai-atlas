@@ -34,37 +34,49 @@ namespace OpenSekai.App.UI
         private readonly Transform _parent;
         private readonly Func<SongPackageItem, UniTask<RankCheck>> _checkRank;
         private readonly HashSet<string> _refreshing = new(StringComparer.Ordinal);
-        private readonly LibraryModal _modal;
-        private readonly RectTransform _links;
-        private readonly ScrollRect _scroll;
-        private readonly RectTransform _content;
-        private readonly LinkRow _first;
-        private readonly LinkRow _second;
-        private readonly RectTransform _banner;
-        private readonly CanvasGroup _bannerGroup;
-        private readonly Image _glow;
-        private readonly Image _band;
-        private readonly Image _topLine;
-        private readonly Image _bottomLine;
-        private readonly TextMeshProUGUI _bannerText;
-        private readonly TextMeshProUGUI _note;
-        private readonly UnityEngine.UI.Button _refresh;
-        private readonly TextMeshProUGUI _refreshLabel;
+        private LibraryModal _modal;
+        private RectTransform _links;
+        private ScrollRect _scroll;
+        private RectTransform _content;
+        private LinkRow _first;
+        private LinkRow _second;
+        private RectTransform _banner;
+        private CanvasGroup _bannerGroup;
+        private Image _glow;
+        private Image _band;
+        private Image _topLine;
+        private Image _bottomLine;
+        private TextMeshProUGUI _bannerText;
+        private TextMeshProUGUI _note;
+        private UnityEngine.UI.Button _refresh;
+        private TextMeshProUGUI _refreshLabel;
         private LibraryRankRulesPanel _rules;
         private MotionHandle _bannerMotion;
         private bool? _shownRanked;
         private Sprite _rankedBand;
         private Sprite _unrankedBand;
 
-        internal LibraryChartInfoPanel(Transform parent, Func<SongPackageItem, UniTask<RankCheck>> checkRank)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal LibraryChartInfoPanel(Transform parent, Func<SongPackageItem, UniTask<RankCheck>> checkRank, bool stepwise = false)
         {
             _parent = parent;
             _checkRank = checkRank;
+            Steps = Build(parent);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the card is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(Transform parent)
+        {
             RectTransform root = LibraryUi.CreateRect("LibraryChartInfo", parent);
             LibraryUi.Stretch(root);
             _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, 0f), "谱面详情", Hide, withSubtitle: true);
             _modal.Subtitle.richText = false;
             RectTransform body = _modal.Body;
+
+            yield return null;
 
             // The banner: a band that fades out toward both sides, edged by two hairlines, the
             // verdict large in the middle.
@@ -93,6 +105,8 @@ namespace OpenSekai.App.UI
 
             _note = PackWidgets.UserLabel("Note", body, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
             _note.textWrappingMode = TextWrappingModes.Normal;
+
+            yield return null;
 
             _links = LibraryUi.CreateRect("Links", body);
             _content = PackWidgets.Scroll(_links, out _scroll);

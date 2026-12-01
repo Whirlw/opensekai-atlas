@@ -908,7 +908,9 @@ namespace OpenSekai.App.UI
             foreach (var step in _badges.BuildTiles()) yield return step;
             _toast = new UiToast(root, 48f, HomeTheme.Colors.Violet);
             yield return null;
-            _unlock = new AchievementUnlockPopup(root, 18f);
+            _unlock = new AchievementUnlockPopup(root, 18f, stepwise: true);
+            while (_unlock.Steps.MoveNext()) yield return null;
+            yield return null;
             _thumbnails = new JacketThumbnails(Path.Combine(Application.temporaryCachePath, THUMBNAIL_DIRECTORY));
 
             _curtain = LibraryUi.CreateImage("Curtain", root, LibraryTheme.Colors.Ground);

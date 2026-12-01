@@ -26,7 +26,9 @@ namespace OpenSekai.App.UI
         private Camera _camera;
         private GameObject _canvasRoot;
         private Canvas _canvas;
-        private bool _boundAhead;
+        private bool _tilesPrepared;
+        /// <summary>What <see cref="BindAhead"/> has drawn: 0 nothing, 1 the wallet, 2 the goods too (or gave up).</summary>
+        private int _boundAhead;
         private GraphicRaycaster _raycaster;
         private Image _curtain;
         private MotionHandle _curtainMotion;
@@ -494,40 +496,56 @@ namespace OpenSekai.App.UI
         {
             if (!base.PrepareContent(canvasSize, deadline)) return false;
             if (Filter != ShopCategory.All) return true;
-            do
+            if (!_tilesPrepared)
             {
-                if (!View.PrepareNextTile(Catalog.Items)) continue;
-                BindAhead();
-                return true;
-            } while (Time.realtimeSinceStartupAsDouble < deadline);
-            return false;
+                do
+                {
+                    if (!View.PrepareNextTile(Catalog.Items)) continue;
+                    _tilesPrepared = true;
+                    return false;
+                } while (Time.realtimeSinceStartupAsDouble < deadline);
+                return false;
+            }
+
+            return BindAhead();
         }
 
         /// <summary>
-        /// Draws the wallet and the goods once while the page is still hidden, so that opening it
-        /// finds them as they are and has little left to lay out. It leaves the theme alone:
-        /// taking one back is for the moment the page is opened.
+        /// Draws the wallet and then the goods once while the page is still hidden, a step each, so
+        /// that opening it finds them as they are and has little left to lay out. It leaves the theme
+        /// alone: taking one back is for the moment the page is opened. True once both are drawn.
         /// </summary>
-        private void BindAhead()
+        private bool BindAhead()
         {
-            if (_boundAhead) return;
-            _boundAhead = true;
-            try
+            switch (_boundAhead)
             {
-                ReadWallet();
-                LoadError = null;
-                StageInUse = (ReadStage ?? ReadSavedStage)();
-                ThemeInUse = (ReadTheme ?? ReadSavedTheme)();
-            }
-            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException
-                || exception is InvalidDataException || exception is FormatException)
-            {
-                // Opening the page reads the same files and is where a failure is reported.
-                ClearWallet();
-                return;
-            }
+                case 0:
+                    _boundAhead = 1;
+                    try
+                    {
+                        ReadWallet();
+                        LoadError = null;
+                        StageInUse = (ReadStage ?? ReadSavedStage)();
+                        ThemeInUse = (ReadTheme ?? ReadSavedTheme)();
+                    }
+                    catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException
+                        || exception is InvalidDataException || exception is FormatException)
+                    {
+                        // Opening the page reads the same files and is where a failure is reported.
+                        ClearWallet();
+                        _boundAhead = 2;
+                        return true;
+                    }
 
-            using (FrameSpans.Measure("shop.bindAhead")) View.Bind();
+                    using (FrameSpans.Measure("shop.bindWallet")) View.BindHeader();
+                    return false;
+                case 1:
+                    _boundAhead = 2;
+                    using (FrameSpans.Measure("shop.bindGoods")) View.BindGoods(false);
+                    return true;
+                default:
+                    return true;
+            }
         }
 
         private IEnumerator<object> Build()

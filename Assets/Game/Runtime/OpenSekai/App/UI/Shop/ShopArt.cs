@@ -44,14 +44,14 @@ namespace OpenSekai.App.UI
         internal static readonly Color32 EdgeShade = new Color32(146, 90, 34, 255);
 
         private readonly float _size;
-        private readonly Image _side;
-        private readonly RectTransform _face;
-        private readonly Image _disc;
-        private readonly Image _field;
-        private readonly RectTransform _shine;
-        private readonly Image _glow;
-        private readonly Image _glint;
-        private readonly Image _glintStar;
+        private Image _side;
+        private RectTransform _face;
+        private Image _disc;
+        private Image _field;
+        private RectTransform _shine;
+        private Image _glow;
+        private Image _glint;
+        private Image _glintStar;
 
         internal static void PrepareShapes(LibraryShapes.RoundPreload shapes, float size)
         {
@@ -64,9 +64,19 @@ namespace OpenSekai.App.UI
             shapes.Add(size * 0.35f, Mathf.Max(1f, size * 0.03f));
         }
 
-        internal ShopCoin(RectTransform parent, string name, float size, bool glow = true)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal ShopCoin(RectTransform parent, string name, float size, bool glow = true, bool stepwise = false)
         {
             _size = size;
+            Steps = Build(parent, name, size, glow);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the coin is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(RectTransform parent, string name, float size, bool glow)
+        {
             Color32 gold = HomeTheme.Colors.Gold;
             Vector2 center = new Vector2(0.5f, 0.5f);
             bool detailed = size >= DETAILED;
@@ -85,8 +95,12 @@ namespace OpenSekai.App.UI
             // the band on the side turning away.
             _side = LibraryWidgets.Panel("Side", Root, size * 0.5f, Edge);
             LibraryWidgets.Place(_side.rectTransform, center, center, Vector2.zero, new Vector2(size, size));
-            if (detailed) Reed(_side, size);
+            if (detailed)
+            {
+                foreach (object step in Reed(_side, size)) yield return step;
+            }
 
+            yield return null;
             _face = LibraryUi.CreateRect("Face", Root);
             LibraryUi.Stretch(_face);
             _disc = LibraryWidgets.Panel("Disc", _face, size * 0.5f, gold);
@@ -111,6 +125,7 @@ namespace OpenSekai.App.UI
             float lip = Mathf.Max(1f, size * 0.03f);
             if (detailed) Bevel(_face, "FieldLip", fieldSize, lip, HomeTheme.Colors.WithAlpha(Edge, 170), HomeTheme.Colors.WithAlpha(_light, 190));
 
+            yield return null;
             // A mask has a hard edge: this one ends under the rim, so that the disc keeps its smooth one.
             float inner = size * 0.9f;
             Image window = LibraryWidgets.Panel("Window", _face, inner * 0.5f, Color.white);
@@ -152,7 +167,7 @@ namespace OpenSekai.App.UI
             Apply(0f, -1f);
         }
 
-        internal RectTransform Root { get; }
+        internal RectTransform Root { get; private set; }
 
         /// <summary>Where the coin is at <paramref name="time"/> seconds: how far it has turned, and where the light is.</summary>
         internal static void Idle(double time, out float turn, out float sweep)
@@ -218,7 +233,8 @@ namespace OpenSekai.App.UI
         /// its outline, and the face covers what lies under it: whatever the turn, the grooves show
         /// only on the band in sight, and nothing has to move them.
         /// </summary>
-        private static void Reed(Image side, float size)
+        /// <summary>The grooved edge, a few grooves per build step.</summary>
+        private static IEnumerable<object> Reed(Image side, float size)
         {
             side.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             Image light = LibraryWidgets.Shape("Light", side.transform, HomeShapes.FadeUp(), HomeTheme.Colors.WithAlpha(_light, 80));
@@ -227,6 +243,7 @@ namespace OpenSekai.App.UI
             float groove = Mathf.Max(1f, size * 0.011f);
             for (int i = 0; i < GROOVES; i++)
             {
+                if (i % 16 == 0) yield return null;
                 float angle = ((i + 0.5f) / GROOVES - 0.5f) * Mathf.PI;
                 float y = size * 0.5f * Mathf.Sin(angle);
                 float facing = Mathf.Cos(angle);
