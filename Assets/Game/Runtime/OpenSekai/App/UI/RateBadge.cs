@@ -36,9 +36,9 @@ namespace OpenSekai.App.UI
     /// <summary>The live's playback-rate mark, in the lower right corner; it hides itself at 1x.</summary>
     internal sealed class LiveRateBadge : MonoBehaviour
     {
-        private const float HEIGHT = 44f;
-        private const float EDGE = 28f;
-        private const float PADDING_X = 16f;
+        private const float HEIGHT = 64f;
+        private const float EDGE = 32f;
+        private const float PADDING_X = 22f;
 
         private Func<double> _rate;
         private RectTransform _safe;
@@ -84,7 +84,7 @@ namespace OpenSekai.App.UI
             Image ring = LibraryWidgets.Panel("Ring", _back.transform, HEIGHT * 0.5f, new Color32(color.r, color.g, color.b, 40));
             ring.raycastTarget = false;
             LibraryUi.Stretch(ring.rectTransform);
-            _label = LibraryWidgets.Label("Rate", _back.transform, string.Empty, 28f, color, FontStyles.Bold, TextAlignmentOptions.Center);
+            _label = LibraryWidgets.Label("Rate", _back.transform, string.Empty, 42f, color, FontStyles.Bold, TextAlignmentOptions.Center);
             _label.raycastTarget = false;
             LibraryUi.UseCondensedFont(_label);
             LibraryWidgets.Inset(_label.rectTransform, PADDING_X, 0f, PADDING_X, 0f);
