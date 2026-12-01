@@ -29,8 +29,7 @@ namespace OpenSekai.App.UI
     /// </summary>
     internal sealed class ProfileView : IDisposable
     {
-        // Exactly a worn medal and the card's padding wide, so the medals sit in its middle.
-        private const float LEFT_WIDTH = MEDAL_WIDTH + PAD * 2f;
+        private const float LEFT_WIDTH = 520f;
         private const float COLUMN_GAP = 28f;
         private static float CARD_RADIUS => LibraryTheme.Radius.CARD;
         private const float PAD = 36f;
@@ -464,7 +463,9 @@ namespace OpenSekai.App.UI
         private MedalPlate MedalSlot(RectTransform card, int slot, float bottom)
         {
             var plate = new MedalPlate(card, "Medal" + slot, new Vector2(MEDAL_WIDTH, MEDAL_HEIGHT), shadow: false);
-            LibraryWidgets.Place(plate.Root, Vector2.zero, Vector2.zero, new Vector2(PAD, bottom), plate.Root.sizeDelta);
+            // Centered in the card, whatever its width.
+            Vector2 bottomCenter = new Vector2(0.5f, 0f);
+            LibraryWidgets.Place(plate.Root, bottomCenter, bottomCenter, new Vector2(0f, bottom), plate.Root.sizeDelta);
             Image hit = LibraryUi.CreateImage("Hit", plate.Root, Color.clear);
             hit.raycastTarget = true;
             LibraryUi.Stretch(hit.rectTransform);
