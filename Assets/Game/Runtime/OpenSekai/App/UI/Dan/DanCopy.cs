@@ -279,6 +279,13 @@ namespace OpenSekai.App.UI
             return (seconds / 60L).ToString(CultureInfo.InvariantCulture) + ":" + (seconds % 60L).ToString("00", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>
+        /// "3F2A9C": the head of the course's id, short enough to read out and compare. The id hashes the share text the course
+        /// writes back out, not what was pasted, so spacing, line breaks and field order never change
+        /// it; any change to the songs, rules or plate does.
+        /// </summary>
+        internal static string Fingerprint(DanDefinition definition) => definition.Id.Substring(0, 6).ToUpperInvariant();
+
         /// <summary>"3 首  ·  生命值 100".</summary>
         internal static string Shape(DanDefinition definition) =>
             definition.Songs.Count + " 首  ·  生命值 " + Number(definition.InitialLife);

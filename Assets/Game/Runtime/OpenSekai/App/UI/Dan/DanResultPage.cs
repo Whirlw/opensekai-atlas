@@ -66,6 +66,7 @@ namespace OpenSekai.App.UI
         private RectTransform _root;
         private Image _glow;
         private TextMeshProUGUI _subtitle;
+        private DanFingerprint _fingerprint;
         private CanvasGroup _leftGroup;
         private MedalPlate _plate;
         private RectTransform _verdictRoot;
@@ -134,6 +135,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(title.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(control + 20f, -6f), new Vector2(800f, 52f));
             _subtitle = LibraryWidgets.Label("Subtitle", bar, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.Place(_subtitle.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 1f), new Vector2(control + 22f, -8f), new Vector2(900f, 28f));
+            _fingerprint = new DanFingerprint(bar);
+            LibraryWidgets.Place(_fingerprint.Root, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, _fingerprint.Root.sizeDelta);
 
             RectTransform body = LibraryUi.CreateRect("Body", _root);
             LibraryWidgets.Inset(body, margin, 40f, margin, LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
@@ -376,6 +379,7 @@ namespace OpenSekai.App.UI
             Color32 tint = DanStyles.ParseColor(definition.Color);
             _glow.color = HomeTheme.Colors.WithAlpha(tint, 46);
             _subtitle.text = DanCopy.When(attempt.StartedUtc) + "  ·  " + DanCopy.Shape(definition);
+            _fingerprint.Bind(definition);
             _plate.SetLook(MedalLook.Of(definition));
             _plate.SetLocked(!model.Passed);
 

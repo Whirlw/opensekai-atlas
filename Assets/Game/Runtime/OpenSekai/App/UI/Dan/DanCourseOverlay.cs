@@ -41,6 +41,7 @@ namespace OpenSekai.App.UI
         private Image _restGlow;
         private Image _restAccent;
         private MedalPlate _plate;
+        private DanFingerprint _fingerprint;
         private TextMeshProUGUI _songCaption;
         private Image _jacketFrame;
         private Image _jacket;
@@ -294,6 +295,7 @@ namespace OpenSekai.App.UI
             _restGlow.color = HomeTheme.Colors.WithAlpha(tint, 54);
             _plate.SetLook(MedalLook.Of(definition));
             _plate.SetLocked(false);
+            _fingerprint.Bind(definition);
             int count = definition.Songs.Count;
             _songCaption.text = "下一首  ·  第 " + songNumber + " / " + count + " 首";
 
@@ -506,6 +508,10 @@ namespace OpenSekai.App.UI
             var eyebrow = LibraryWidgets.Label("Eyebrow", bar, "休息  ·  REST", 22f, LibraryTheme.Colors.TextSecondary);
             LibraryUi.UseSpacedCondensedFont(eyebrow, 18f);
             LibraryWidgets.Place(eyebrow.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(392f, 0f), new Vector2(520f, 36f));
+            _fingerprint = new DanFingerprint(bar);
+            float eyebrowWidth = Mathf.Ceil(eyebrow.GetPreferredValues(eyebrow.text).x);
+            LibraryWidgets.Place(_fingerprint.Root, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(392f + eyebrowWidth + 28f, 0f),
+                _fingerprint.Root.sizeDelta);
             float control = LibraryTheme.Layout.CONTROL_HEIGHT;
             _settingsButton = ServerWidgets.LabelledButton(bar, "Settings", "设置", LibraryIcon.Settings, OpenSettings, 168f, control,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Open);

@@ -91,6 +91,21 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
+        public void FingerprintIgnoresSpacingAndFieldOrderButNotContent()
+        {
+            var dan = Definition();
+            var body = JObject.Parse(dan.ShareText.Split('\n')[1]);
+            var shuffled = new JObject(body.Properties().Reverse());
+            ((JObject)shuffled["style"])["label"] = "  双曲  ";
+            shuffled["restSeconds"] = 50.0;
+            string spaced = "  " + DanDefinition.PREFIX + "  \r\n" + shuffled.ToString(Newtonsoft.Json.Formatting.Indented) + "\n\n";
+            var copy = DanDefinition.Parse(spaced);
+            Assert.That(OpenSekai.App.UI.DanCopy.Fingerprint(dan), Does.Match("^[0-9A-F]{6}$"));
+            Assert.That(OpenSekai.App.UI.DanCopy.Fingerprint(copy), Is.EqualTo(OpenSekai.App.UI.DanCopy.Fingerprint(dan)));
+            Assert.That(OpenSekai.App.UI.DanCopy.Fingerprint(Definition("三曲")), Is.Not.EqualTo(OpenSekai.App.UI.DanCopy.Fingerprint(dan)));
+        }
+
+        [Test]
         public void ShareRoundTripCanonicalizesWrappersButPreservesSongOrderAndStyle()
         {
             var dan = Definition();
