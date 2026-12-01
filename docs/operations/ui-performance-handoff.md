@@ -373,7 +373,9 @@
 | `ServerScreen:step8` | 26–27 | 14–15 ms，几乎每轮都有 |
 | 商店、剪辑的个别步骤 | 25–27 | 偶发 |
 
-可见的长帧里最大的是首页翻到「个人」页，下一步先查它。
+可见的长帧里最大的是首页翻到「个人」页，下一步先查它。之前一次首页渲染停顿查出来是 TextMeshPro 第一次查字距表（见[启动后的渲染停顿](#启动后的渲染停顿)），这次也先确认停顿是否在主线程，再看是哪个标记。
+
+为此在本地写了一个临时探针 `Assets/Game/Runtime/OpenSekai/App/Diagnostics/MarkerProbe.cs`，没有提交。它只在开发版构建（`DEVELOPMENT_BUILD`）里编译，正式包和编辑器都不受影响：录下主线程所有计时的 Profiler 标记，遇到 25 ms 以上的帧就写一行 `[Markers]`，列出最耗时的标记。开发版用 `unity command build run --options '["Development"]'` 出包，第一次尝试没有出包（结果 Unknown），还没查原因。查完要删掉这个文件和它的 `.meta`。
 
 ## 代码从哪里读
 
