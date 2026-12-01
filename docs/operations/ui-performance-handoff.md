@@ -273,6 +273,14 @@
 
 冷机两轮：特效池和 `early` 不再出现在长帧日志里，最长帧从 41.9 降到 29.3 ms。剩下的有三处：视图设置 `demo.viewSetup` 12.7 ms 加演示相机第一次渲染，合计 26.5–27.8 ms；判定逻辑 `demo.logic` 16.9 ms（其中 `logic.pool` 11.5 ms），一轮 25.2 ms；点击后两三帧 `render` 16–18 ms，没有对应的相机，原因待查。
 
+接着把视图设置和音符池也拆成分步：
+
+- `LiveViewBase.SetupSteps`、`CreateNotePoolSteps` 默认一步做完。`LiveFrontView` 把设置拆成七步：相机与子视图、HUD、判定类视图、信息类视图、轨道、音符视图、特效与布局。第一步记下屏幕尺寸，`Update` 在最后一步布局之前不会动。
+- `LiveLogic.SetupSteps` 先绑定谱面，音符池每种音符一步（`NotesViewManager.CreateNotePoolSteps`），三条连线视图各一步，最后做其余部分。原来的 `Setup`、`CreateNotePool` 一次跑完这些步骤，正式开局的顺序不变。
+- `LiveDemoController.BeginAsync` 每帧推进一步（`RunSteps`）。视图设置期间，停放的演示相机 `cullingMask` 设为 0，否则半成品的视图每帧都要画一遍，第一次画还发生在 `UpdateSpriteAlpha(0)` 之前，那一帧的 `FrontCamera` 有 17–20 ms。设置完成后恢复遮罩，让第一次完整绘制单独占一帧。
+
+冷机（34.7–34.8 °C）两轮：资源包第一次和第二次打开都没有 25 ms 以上的帧。第一轮里首页相机有一段时间每帧渲染 12–17 ms（平时约 1.5 ms），回服务器、商店首页的帧也因此超过 25 ms；第二轮没有出现，判断是那一轮机器的状态。
+
 ### 商店动态背景预览
 
 商店里点开动态背景的兑换卡片，原来用同步的 `LiveDemoController.Create` 在一帧里建完整个演示：真机上这一帧 660 ms，后面还有一帧 35 ms。现在 `ShopStageDemo` 和资源包演示一样走 `LiveDemoController.CreateAsync`（多了 `stageOnly` 参数），空谱面也在工作线程转换。改后连续打开两次，都没有 25 ms 以上的帧，截图核对过舞台照常在动。

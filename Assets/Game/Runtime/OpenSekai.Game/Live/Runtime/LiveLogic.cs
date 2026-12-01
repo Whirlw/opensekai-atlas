@@ -180,12 +180,33 @@ namespace Sekai.Core.Live
 
 		public void Setup(LiveBootDataBase _bootData, LiveViewBase[] _liveViews)
 		{
+			foreach (object _ in SetupSteps(_bootData, _liveViews)) { }
+		}
+
+		/// <summary>
+		/// <see cref="Setup"/> a piece per step, for the demo that prepares behind a page: binding the chart,
+		/// then the note pools a piece per step, then the rest. Nothing runs the logic until the last step.
+		/// </summary>
+		public IEnumerable<object> SetupSteps(LiveBootDataBase _bootData, LiveViewBase[] _liveViews)
+		{
 			MusicScore.CurrentFrameInfo.speedRatio = 1f;
 			ConnectorAudio.Reset();
 			using (FrameSpans.Measure("logic.bind")) Session.Bind(_bootData, _liveViews);
 			Scheduler.BindNoteCallbacks(Notes.Notes);
-			using (FrameSpans.Measure("logic.pool"))
-				_presentation.CreatePool(Session.Views, LiveUtility.CalculateMaxSimultaneousNotes(Session.MusicScore, Session.NoteDisplayTimeOffset));
+			yield return null;
+			Dictionary<(NoteCategory, NoteType), int> poolCounts =
+				LiveUtility.CalculateMaxSimultaneousNotes(Session.MusicScore, Session.NoteDisplayTimeOffset);
+			using (IEnumerator<object> pool = _presentation.CreatePoolSteps(Session.Views, poolCounts).GetEnumerator())
+			{
+				while (true)
+				{
+					bool more;
+					using (FrameSpans.Measure("logic.pool")) more = pool.MoveNext();
+					if (!more) break;
+					yield return null;
+				}
+			}
+
 			Camera camera = CameraUtility.GetFrontCamera();
 			if (camera == null)
 			{

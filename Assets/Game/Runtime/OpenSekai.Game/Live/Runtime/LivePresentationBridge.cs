@@ -156,6 +156,9 @@ namespace Sekai.Core.Live
 			LiveViewExt.CreateNotePool(views, notePoolCount);
 		}
 
+		public IEnumerable<object> CreatePoolSteps(LiveViewBase[] views, Dictionary<(NoteCategory, NoteType), int> notePoolCount) =>
+			LiveViewExt.CreateNotePoolSteps(views, notePoolCount);
+
 		/// <summary>The bar of the score bar and rank plate start empty.</summary>
 		public void SetupScore(LiveViewBase[] views, LiveScore score)
 		{
