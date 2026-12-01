@@ -162,6 +162,7 @@ namespace OpenSekai.App.Playback
                     return Result(PlayStartStatus.Failed, "练习片段超出谱面与歌曲的范围，请调整起止时间。");
                 boot.CustomMusicScoreKey = chartHash;
                 boot.Death = request.Death;
+                boot.ConstantScroll = request.ConstantScroll;
                 boot.Perfect = request.Perfect;
                 boot.CustomMusicScoreRanked = !request.ConstantScroll && !request.IsAuto && request.Practice == null && (request.DanRanked ?? temporary?.Ranked ??
                     ((await ChartRankLookup.ReadInstalledAsync(SongPackageSource.Read(entry), entry))?.Matches(chartHash, entry.Manifest.playLevel) == true));

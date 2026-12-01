@@ -41,6 +41,28 @@ namespace OpenSekai.Shared.Playback
         public int AutoCount { get; }
         public bool IsAllPerfect => Award == ClearAward.AllPerfect;
 
+        /// <summary>Played as 练习 (a full-song practice).</summary>
+        public bool IsPractice { get; private set; }
+
+        /// <summary>Played with 无变速: the chart's speed changes left out.</summary>
+        public bool ConstantScroll { get; private set; }
+
+        /// <summary>Played with 死亡: a broken combo fails the song.</summary>
+        public bool DeathMode { get; private set; }
+
+        /// <summary>Played with 完美: anything below PERFECT starts the song over.</summary>
+        public bool PerfectMode { get; private set; }
+
+        /// <summary>Records the 游玩模式 the run was played with, besides 自动.</summary>
+        public PlayResult WithModes(bool practice, bool constantScroll, bool death, bool perfect)
+        {
+            IsPractice = practice;
+            ConstantScroll = constantScroll;
+            DeathMode = death;
+            PerfectMode = perfect;
+            return this;
+        }
+
         /// <summary>The lowest playback rate the run went through; 1 for a run at normal speed.</summary>
         public double RateLow { get; private set; } = 1d;
 
@@ -141,7 +163,8 @@ namespace OpenSekai.Shared.Playback
                 boot.CustomMusicScorePath,
                 title,
                 boot.MusicData != null ? boot.MusicData.PlayLevel : 0,
-                score, settlement: settlement, difficulty: boot.MusicData?.DifficultyString);
+                score, settlement: settlement, difficulty: boot.MusicData?.DifficultyString)
+                .WithModes(boot.Practice != null, boot.ConstantScroll, boot.Death, boot.Perfect);
         }
     }
 

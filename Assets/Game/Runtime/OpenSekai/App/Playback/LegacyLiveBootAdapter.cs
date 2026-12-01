@@ -67,7 +67,7 @@ namespace OpenSekai.App.Playback
             boot.MusicData.StartMusicTimeMs = 0L;
             boot.MusicData.NativeBgmOffsetSeconds = session.Chart.NextRush?.BgmOffset;
             boot.MusicData.PlayStartEffectEnabled = !settings.SkipsCustomMusicScoreMusicInfo &&
-                (request.Practice == null || request.Practice.Kind == PracticePlanKind.Clip);
+                (request.Practice == null || request.Practice.Kind != PracticePlanKind.Pick);
             return boot;
         }
 

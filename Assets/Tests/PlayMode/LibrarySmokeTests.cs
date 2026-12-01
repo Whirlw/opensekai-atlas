@@ -712,11 +712,15 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(badge.Text, Is.EqualTo("2x"));
             Assert.That(badge.Color, Is.EqualTo(RateCopy.WindowsKept), "the windows do not follow this practice's rate");
             Assert.That(((FreeLiveBootData)live.BootData).CustomMusicScoreRanked, Is.False);
+            Assert.That(live.BootData.MusicData.PlayStartEffectEnabled, Is.True, "practice opens with the song info page");
             controls.Seek(controls.MaximumSeconds - 0.25d);
             controls.TogglePause();
             yield return WaitFor(() => !menu.gameObject.activeSelf, 5f, "clearing the lane on resume");
+            float resumed = Time.realtimeSinceStartup;
             yield return WaitFor(() => Object.FindFirstObjectByType<ResultPage>()?.Current != null, BOOT_TIMEOUT_SECONDS, "settling full song practice");
+            Assert.That(Time.realtimeSinceStartup - resumed, Is.GreaterThan(4f), "the result effect is held before the fade");
             var result = Object.FindFirstObjectByType<ResultPage>().Current;
+            Assert.That(result.IsPractice, Is.True);
             Assert.That(result.Settlement, Is.Not.Null);
             Assert.That(result.Settlement.Eligibility, Is.EqualTo(RankingEligibility.Unranked));
             Assert.That((result.RateLow, result.RateHigh, result.JudgmentFollowsRate), Is.EqualTo((1d, 2d, false)));

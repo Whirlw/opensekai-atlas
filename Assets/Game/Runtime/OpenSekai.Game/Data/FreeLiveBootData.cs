@@ -38,6 +38,9 @@ namespace Sekai
 
 		public bool Death { get; set; }
 
+		/// <summary>The chart's speed changes were left out (无变速); only recorded, for the result page.</summary>
+		public bool ConstantScroll { get; set; }
+
 		/// <summary>Any judgement below PERFECT starts the song over, without a failure.</summary>
 		public bool Perfect { get; set; }
 

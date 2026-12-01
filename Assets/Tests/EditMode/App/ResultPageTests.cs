@@ -190,6 +190,33 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void ThePlayModesAreMarkedAfterManualAndWrapWhenTheLineIsFull()
+        {
+            ResultPage page = Create();
+            page.Show(SettlementSamples.Create(SettlementExample.FirstClear), null, _accent);
+            page.Skip();
+            foreach (string mode in new[] { "Practice", "ConstantScroll", "Death", "Perfect" })
+                Assert.That(Find<RectTransform>(page, "Mode-" + mode).gameObject.activeSelf, Is.False, mode);
+
+            page.Show(SettlementSamples.Create(SettlementExample.FirstClear).WithModes(true, true, false, false).WithRate(0.7d, 1d, true),
+                null, _accent);
+            page.Skip();
+            Assert.That(ChipText(page, "Mode-Practice"), Is.EqualTo("练习"));
+            Assert.That(ChipText(page, "Mode-ConstantScroll"), Is.EqualTo("无变速"));
+            Assert.That(Find<RectTransform>(page, "Mode-Death").gameObject.activeSelf, Is.False);
+            var first = Find<RectTransform>(page, "Kind");
+            var rate = Find<RectTransform>(page, "Rate");
+            Assert.That(rate.gameObject.activeSelf, Is.True);
+            Assert.That(rate.anchoredPosition.y, Is.LessThan(first.anchoredPosition.y), "the fifth chip goes to a second line");
+            Assert.That(rate.anchoredPosition.x, Is.Zero);
+
+            page.Show(SettlementSamples.Create(SettlementExample.FirstClear).WithModes(false, false, true, false), null, _accent);
+            page.Skip();
+            Assert.That(ChipText(page, "Mode-Death"), Is.EqualTo("死亡"));
+            Assert.That(Find<RectTransform>(page, "Mode-Practice").gameObject.activeSelf, Is.False);
+        }
+
+        [Test]
         public void RatesAreWrittenShort()
         {
             Assert.That(RateCopy.Format(2d), Is.EqualTo("2x"));

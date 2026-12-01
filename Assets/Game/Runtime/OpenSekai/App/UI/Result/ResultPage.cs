@@ -533,11 +533,11 @@ namespace OpenSekai.App.UI
             internal void SetShown(bool shown) => _background.gameObject.SetActive(shown);
 
             /// <returns>The x where the chip ends.</returns>
-            internal float Layout(float x)
+            internal float Layout(float x, float below = 0f)
             {
                 float width = Mathf.Ceil(_label.GetPreferredValues(_label.text).x) + PADDING_X * 2f;
                 LibraryWidgets.Place(_background.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 0.5f),
-                    new Vector2(x, -_top - _height * 0.5f), new Vector2(width, _height));
+                    new Vector2(x, -_top - below - _height * 0.5f), new Vector2(width, _height));
                 return x + width;
             }
 

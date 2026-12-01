@@ -125,6 +125,10 @@ namespace Sekai.Core.Live
 			if (PracticePlan != null)
 			{
 				StartPractice();
+				// Played through without its panel, a full-song practice runs as an ordinary live: the
+				// same intro skip here and the same outro skip near the end (UpdatePracticeSkip).
+				if (PracticePlan.RecordResult && timelineSpan.HasIntroSkip)
+					ShowSkip(SkipPracticeIntro, IntroSkipTargetMs);
 				return;
 			}
 			if (timelineSpan.HasIntroSkip)
@@ -168,7 +172,51 @@ namespace Sekai.Core.Live
 			}
 
 			_skipShown = false;
+			_practiceOutroSkip = false;
 			LiveViewExt.HideSkip(_liveViews);
+		}
+
+		// True while the shown skip is a full-song practice's outro skip rather than an intro skip.
+		private bool _practiceOutroSkip;
+
+		/// <summary>The intro skip of a full-song practice: the practice's own jump, so its bar and audio follow.</summary>
+		private void SkipPracticeIntro()
+		{
+			HideSkip();
+			long targetMs = IntroSkipTargetMs;
+			if (state != LiveControllerState.Playing || _practice == null || !_practice.IsPlaying || currentMusicTimeMs >= targetMs)
+				return;
+			TraceTimeline("practice intro skip from=" + currentMusicTimeMs + " to=" + targetMs);
+			PracticeJump(BootData.MusicData.AudioToChartTime(targetMs / 1000d), true);
+		}
+
+		/// <summary>
+		/// Shows a full-song practice's outro skip over the same span as an ordinary live's (from just after
+		/// the last note to the result effect), and takes it away while the practice is held or moved out of it.
+		/// </summary>
+		private void UpdatePracticeSkip()
+		{
+			if (!PracticePlan.RecordResult) return;
+			long from = (long)System.Math.Ceiling(timelineSpan.OutroSkipAvailableSeconds * 1000d);
+			bool due = timelineSpan.HasOutroSkip && _practice.IsPlaying && currentMusicTimeMs >= from && currentMusicTimeMs < ResultEffectMs;
+			if (due && !_skipShown)
+			{
+				ShowSkip(SkipPracticeOutro, ResultEffectMs);
+				_practiceOutroSkip = _skipShown;
+			}
+			else if (!due && _practiceOutroSkip) HideSkip();
+		}
+
+		/// <summary>Ends a full-song practice at once with its result effect, as the outro skip ends an ordinary live.</summary>
+		private void SkipPracticeOutro()
+		{
+			HideSkip();
+			if (state != LiveControllerState.Playing || _practice == null || !_practice.IsPlaying) return;
+			TraceTimeline("practice outro skip at=" + currentMusicTimeMs);
+			SoundManager.Instance.StopIngame();
+			_retiredByPlayer = false;
+			result = 3;
+			PreExit(0f, RESULT_EFFECT_HOLD_SECONDS);
 		}
 
 		/// <summary>Jumps the music and the clock to the margin before the first note.</summary>
@@ -226,6 +274,8 @@ namespace Sekai.Core.Live
 			}
 			if (_practice != null && !_practice.IsPlaying)
 			{
+				// A held practice has its panel up; a skip would sit where its pause button is.
+				HideSkip();
 				_practice.Tick(Time.unscaledDeltaTime);
 				return;
 			}
@@ -262,10 +312,11 @@ namespace Sekai.Core.Live
 				_practice.Tick(Time.unscaledDeltaTime);
 				return;
 			}
-			if (_skipShown && currentMusicTimeMs >= IntroSkipTargetMs)
+			if (_skipShown && !_practiceOutroSkip && currentMusicTimeMs >= IntroSkipTargetMs)
 			{
 				HideSkip();
 			}
+			if (_practice != null) UpdatePracticeSkip();
 			LatencyCapture.RecordFrame(currentGameTime, currentMusicTimeMs / 1000d, musicPhase == MusicPhase.Playing);
 			float viewTime = CurrentViewTimeSeconds;
 			float viewChartTime = CurrentViewChartTime;

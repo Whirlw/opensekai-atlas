@@ -108,7 +108,8 @@ namespace Sekai.Core.Live
             {
                 _retiredByPlayer = !_practice.Completed;
                 result = _retiredByPlayer ? 1 : 3;
-                PreExit(0f, 0f);
+                // A finished take holds its result effect as an ordinary live does before the fade.
+                PreExit(0f, _retiredByPlayer ? 0f : RESULT_EFFECT_HOLD_SECONDS);
                 return;
             }
             state = LiveControllerState.Finish;

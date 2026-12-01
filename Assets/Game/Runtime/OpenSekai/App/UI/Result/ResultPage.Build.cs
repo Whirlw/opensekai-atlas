@@ -22,6 +22,11 @@ namespace OpenSekai.App.UI
         private const float COVER_SIZE = 420f;
         private const float RIGHT_LEFT = MARGIN + COVER_SIZE + 72f;
         private const float CHIP_HEIGHT = 36f;
+        private const float CHIP_GAP = 10f;
+
+        /// <summary>The 游玩模式 marked after 手动 / 自动, in the mode card's order.</summary>
+        private static readonly LibraryMode[] PLAY_MODES =
+            { LibraryMode.Practice, LibraryMode.ConstantScroll, LibraryMode.Death, LibraryMode.Perfect };
         private const float HERO_HEIGHT = 240f;
         private const float STRIP_HEIGHT = 120f;
         private const float CARD_HEIGHT = 280f;
@@ -51,6 +56,7 @@ namespace OpenSekai.App.UI
         private Chip _kindChip;
         private Chip _modeChip;
         private Chip _rateChip;
+        private Chip[] _playModeChips;
 
         private GameObject _scoreHero;
         private RectTransform _award;
@@ -176,6 +182,9 @@ namespace OpenSekai.App.UI
 
             _kindChip = new Chip(column, "Kind", infoTop + 156f, CHIP_HEIGHT);
             _modeChip = new Chip(column, "Mode", infoTop + 156f, CHIP_HEIGHT);
+            _playModeChips = new Chip[PLAY_MODES.Length];
+            for (int i = 0; i < PLAY_MODES.Length; i++)
+                _playModeChips[i] = new Chip(column, "Mode-" + PLAY_MODES[i], infoTop + 156f, CHIP_HEIGHT);
             _rateChip = new Chip(column, "Rate", infoTop + 156f, CHIP_HEIGHT);
         }
 
@@ -381,12 +390,39 @@ namespace OpenSekai.App.UI
             _level.text = result.PlayLevel > 0 ? "LV " + result.PlayLevel : string.Empty;
             _kindChip.Set(result.KindText, KindColor(result));
             _modeChip.Set(ResultCopy.Mode(result), LibraryTheme.Colors.TextSecondary);
-            float modeEnd = _modeChip.Layout(_kindChip.Layout(0f) + 10f);
+            // The chips run on in one line and wrap under the first when the column is full.
+            float x = _modeChip.Layout(_kindChip.Layout(0f) + 10f);
+            float row = 0f;
+            void Next(Chip chip)
+            {
+                float end = chip.Layout(x + CHIP_GAP, row);
+                if (end > COVER_SIZE && x > 0f)
+                {
+                    row += CHIP_HEIGHT + CHIP_GAP;
+                    end = chip.Layout(0f, row);
+                }
+                x = end;
+            }
+            for (int i = 0; i < PLAY_MODES.Length; i++)
+            {
+                LibraryMode mode = PLAY_MODES[i];
+                bool on = mode switch
+                {
+                    LibraryMode.Practice => result.IsPractice,
+                    LibraryMode.ConstantScroll => result.ConstantScroll,
+                    LibraryMode.Death => result.DeathMode,
+                    _ => result.PerfectMode
+                };
+                _playModeChips[i].SetShown(on);
+                if (!on) continue;
+                _playModeChips[i].Set(LibraryModes.Title(mode), LibraryModes.Tint(mode));
+                Next(_playModeChips[i]);
+            }
             _rateChip.SetShown(result.HasRate);
             if (result.HasRate)
             {
                 _rateChip.Set(RateCopy.Format(result.RateLow, result.RateHigh), RateCopy.Color(result.JudgmentFollowsRate));
-                _rateChip.Layout(modeEnd + 10f);
+                Next(_rateChip);
             }
 
             bool hasScore = result.HasScore;
