@@ -118,10 +118,15 @@ namespace Sekai
 
 			for (int i = 0; i < _laneCOUNT; i++)
 			{
+				// A prefab per step: the first lane makes each of them for the first time.
 				_tapLaneEffectList[i] = LoadTapEffect(LivePrefabDefine.FX_LANE_TAP);
+				yield return null;
 				_defaultLaneEffectList[i] = LoadTapEffect(LivePrefabDefine.FX_LANE_DEFAULT);
+				yield return null;
 				_criticalLaneEffectList[i] = LoadTapEffect(LivePrefabDefine.FX_LANE_CRITICAL);
+				yield return null;
 				_flickLaneEffectList[i] = LoadTapEffect(LivePrefabDefine.FX_LANE_DEFAULT_FLICK);
+				yield return null;
 				_criticalFlickLaneEffectList[i] = LoadTapEffect(LivePrefabDefine.FX_LANE_CRITICAL_FLICK);
 				yield return null;
 			}
@@ -516,13 +521,14 @@ namespace Sekai
 
 		private ParticleSystemController LoadTapEffect(string name)
 		{
-			GameObject prefab = LiveHitEffectSkin.LoadPrefab(_effectBundle, name, _skin);
+			GameObject prefab;
+			using (FrameSpans.Measure("fx.prefab")) prefab = LiveHitEffectSkin.LoadPrefab(_effectBundle, name, _skin);
 			if (prefab == null)
 			{
 				return null;
 			}
 
-			return ParticleSystemController.Create(prefab, transform, _skin);
+			using (FrameSpans.Measure("fx.create")) return ParticleSystemController.Create(prefab, transform, _skin);
 		}
 
 		public TapEffectView()

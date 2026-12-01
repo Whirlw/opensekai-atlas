@@ -94,6 +94,7 @@ namespace Sekai.Core.Live
 			LiveDemoController previous = Current;
 			var demo = CreateRoot(parent, position, boot);
 			demo._stageOnly = stageOnly;
+			CapLoadingTime();
 			try
 			{
 				var staging = new GameObject("PreparingViews");
@@ -123,6 +124,36 @@ namespace Sekai.Core.Live
 				}
 				throw;
 			}
+			finally
+			{
+				RestoreLoadingTime();
+			}
+		}
+
+		private static int _loadingCaps;
+		private static UnityEngine.ThreadPriority _loadingPriority;
+		private static float _instantiateMs;
+
+		/// <summary>
+		/// While a demo prepares, Unity finishes its asynchronous loads and instantiations on the main thread
+		/// at the start of a frame, up to a budget per frame; the page under the demo keeps moving, so the
+		/// budget is kept small (2 ms) until the demo is ready. Nested preparations share one cap.
+		/// </summary>
+		private static void CapLoadingTime()
+		{
+			if (_loadingCaps++ > 0) return;
+			_loadingPriority = Application.backgroundLoadingPriority;
+			_instantiateMs = AsyncInstantiateOperation.GetIntegrationTimeMS();
+			Application.backgroundLoadingPriority = UnityEngine.ThreadPriority.Low;
+			AsyncInstantiateOperation.SetIntegrationTimeMS(2f);
+		}
+
+		private static void RestoreLoadingTime()
+		{
+			if (--_loadingCaps > 0) return;
+			// A live that started meanwhile set its own priority; that one stands.
+			if (Application.backgroundLoadingPriority == UnityEngine.ThreadPriority.Low) Application.backgroundLoadingPriority = _loadingPriority;
+			AsyncInstantiateOperation.SetIntegrationTimeMS(_instantiateMs);
 		}
 
 		private static LiveDemoController CreateRoot(Transform parent, Vector3 position, FreeLiveBootData boot)
@@ -180,15 +211,16 @@ namespace Sekai.Core.Live
 		{
 			LiveDemoController previous = Current;
 			if (previous != null) previous._held = true;
-			FrameSpans.Scope setup = FrameSpans.Measure("demo.setup");
-			Configure(target);
+			// Resumed by a finished load, at the start of a frame that already integrates it: start afresh.
+			await Awaitable.NextFrameAsync(token);
+			using (FrameSpans.Measure("demo.configure")) Configure(target);
 			RenderTexture spare = RenderTexture.GetTemporary(target.width, target.height, 24);
 			var parked = new List<Camera>();
 			try
 			{
-				foreach (var view in views) view.transform.SetParent(transform, false);
-				Destroy(staging);
-				_views = views;
+				await Awaitable.NextFrameAsync(token);
+				FrameSpans.Scope setup = FrameSpans.Measure("demo.setup");
+				// Parked before they wake: a camera switched on here would draw this frame.
 				foreach (var view in views)
 				{
 					foreach (Camera camera in view.GetComponentsInChildren<Camera>(true))
@@ -198,8 +230,14 @@ namespace Sekai.Core.Live
 						parked.Add(camera);
 					}
 				}
+				using (FrameSpans.Measure("demo.attach"))
+				{
+					foreach (var view in views) view.transform.SetParent(transform, false);
+				}
+				Destroy(staging);
+				_views = views;
 				MuteListeners();
-				LiveViewExt.Setup(_views, this);
+				using (FrameSpans.Measure("demo.viewSetup")) LiveViewExt.Setup(_views, this);
 				setup.Dispose();
 				await Awaitable.NextFrameAsync(token);
 				using (FrameSpans.Measure("demo.load")) LiveViewExt.OnLoad(_views);

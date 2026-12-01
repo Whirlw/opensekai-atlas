@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using OpenSekai.Shared.Diagnostics;
 using Sekai.Live;
 using UnityEngine;
 
@@ -181,9 +182,10 @@ namespace Sekai.Core.Live
 		{
 			MusicScore.CurrentFrameInfo.speedRatio = 1f;
 			ConnectorAudio.Reset();
-			Session.Bind(_bootData, _liveViews);
+			using (FrameSpans.Measure("logic.bind")) Session.Bind(_bootData, _liveViews);
 			Scheduler.BindNoteCallbacks(Notes.Notes);
-			_presentation.CreatePool(Session.Views, LiveUtility.CalculateMaxSimultaneousNotes(Session.MusicScore, Session.NoteDisplayTimeOffset));
+			using (FrameSpans.Measure("logic.pool"))
+				_presentation.CreatePool(Session.Views, LiveUtility.CalculateMaxSimultaneousNotes(Session.MusicScore, Session.NoteDisplayTimeOffset));
 			Camera camera = CameraUtility.GetFrontCamera();
 			if (camera == null)
 			{
@@ -191,7 +193,7 @@ namespace Sekai.Core.Live
 			}
 			Input.SetCamera(camera);
 			Result = 0;
-			Session.Reset(_presentation);
+			using (FrameSpans.Measure("logic.reset")) Session.Reset(_presentation);
 			RefreshInput();
 		}
 

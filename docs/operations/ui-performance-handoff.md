@@ -265,6 +265,14 @@
 
 改后真机（31 °C）一次：资源包第一次打开只剩一帧 27.9 ms（`demo.setup` 14.2 ms，其中视图设置约 12 ms，加上演示相机第一次渲染 8.7 ms），第二次打开一帧 25.8 ms。截图核对过，音符、判定和打击特效都正常。
 
+**发布前复测又拆了一轮。** 冷机（34–35 °C）复测时，资源包第一次打开的最长帧是 41.9 ms：特效池单步 35.9 ms；`early` 里还有一帧 23.4 ms 没有片段，是异步加载和 `InstantiateAsync` 在帧首做收尾。改法：
+
+- `LiveDemoController.CreateAsync` 准备期间，把 `Application.backgroundLoadingPriority` 降到 `Low`，`AsyncInstantiateOperation.SetIntegrationTimeMS` 设为 2 ms，演示就绪后恢复。期间若有正式开局改了加载优先级，以它的为准。
+- `BeginAsync` 先让一帧再做 `Configure`。它是被加载完成唤醒的，原来和那一帧的收尾挤在一起。之后视图设置单独一帧，片段名 `demo.attach`、`demo.viewSetup`。
+- 打击特效池每个预制件一步，长按特效的两组预热分两步。临时片段 `fx.prefab`、`fx.create`、`fx.warmup`、`logic.bind`、`logic.pool`、`logic.reset` 留着，关着时不计时。
+
+冷机两轮：特效池和 `early` 不再出现在长帧日志里，最长帧从 41.9 降到 29.3 ms。剩下的有三处：视图设置 `demo.viewSetup` 12.7 ms 加演示相机第一次渲染，合计 26.5–27.8 ms；判定逻辑 `demo.logic` 16.9 ms（其中 `logic.pool` 11.5 ms），一轮 25.2 ms；点击后两三帧 `render` 16–18 ms，没有对应的相机，原因待查。
+
 ### 商店动态背景预览
 
 商店里点开动态背景的兑换卡片，原来用同步的 `LiveDemoController.Create` 在一帧里建完整个演示：真机上这一帧 660 ms，后面还有一帧 35 ms。现在 `ShopStageDemo` 和资源包演示一样走 `LiveDemoController.CreateAsync`（多了 `stageOnly` 参数），空谱面也在工作线程转换。改后连续打开两次，都没有 25 ms 以上的帧，截图核对过舞台照常在动。
