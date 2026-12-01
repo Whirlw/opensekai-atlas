@@ -135,42 +135,46 @@ namespace OpenSekai.Tests.EditMode
         public void TheSlotsMedalIsRingedAndTheOtherSlotsIsMarked()
         {
             IReadOnlyList<Medal> medals = Medals();
-            _store.WearMedal(0, medals[4].Key);
+            // A medal of another family than the first, so the two can be worn together.
+            int other = Enumerable.Range(0, medals.Count).First(i => medals[i].Family != medals[0].Family);
+            int place = other + 1;
+            Assert.That(place, Is.InRange(3, 7), "near the top, past place 2");
+            _store.WearMedal(0, medals[other].Key);
             _store.WearMedal(1, medals[0].Key);
             _picker.Open(medals, _store.Read().WornMedals, 0);
             List<Shown> shown = Show(medals);
-            Assert.That(State(shown, 5), Is.EqualTo("佩戴中"));
+            Assert.That(State(shown, place), Is.EqualTo("佩戴中"));
             Assert.That(State(shown, 1), Is.EqualTo(MedalCopy.Slot(1)), "worn in the other slot");
             Assert.That(State(shown, 2), Is.Empty);
-            Assert.That(Ringed(shown, 5), Is.True);
+            Assert.That(Ringed(shown, place), Is.True);
             Assert.That(Ringed(shown, 0) || Ringed(shown, 1), Is.False, "不佩戴 is only the slot's when it is empty");
 
             // The tabs switch slots on the open card.
             _canvas.GetComponentsInChildren<Button>(true).Single(button => button.name == "Tab1").onClick.Invoke();
             shown = Show(medals);
             Assert.That(State(shown, 1), Is.EqualTo("佩戴中"));
-            Assert.That(State(shown, 5), Is.EqualTo(MedalCopy.Slot(0)));
-            Assert.That(Ringed(shown, 1) && !Ringed(shown, 5), Is.True);
+            Assert.That(State(shown, place), Is.EqualTo(MedalCopy.Slot(0)));
+            Assert.That(Ringed(shown, 1) && !Ringed(shown, place), Is.True);
 
-            Tap(shown, 5);
-            Assert.That(_chosen, Is.EqualTo(new[] { (1, medals[4].Key) }), "worn in the second slot, trading places with the first");
+            Tap(shown, place);
+            Assert.That(_chosen, Is.EqualTo(new[] { (1, medals[other].Key) }), "worn in the second slot, trading places with the first");
             Assert.That(_picker.IsOpen, Is.True, "a refused choice keeps the card open");
-            Assert.That(Ringed(shown, 1) && !Ringed(shown, 5), Is.True, "and changes nothing on it");
+            Assert.That(Ringed(shown, 1) && !Ringed(shown, place), Is.True, "and changes nothing on it");
 
             _accept = true;
-            Tap(shown, 5);
+            Tap(shown, place);
             Assert.That(_picker.IsOpen, Is.True, "wearing a medal keeps the card open");
             shown = Show(medals);
-            Assert.That(State(shown, 5), Is.EqualTo("佩戴中"));
+            Assert.That(State(shown, place), Is.EqualTo("佩戴中"));
             Assert.That(State(shown, 1), Is.EqualTo(MedalCopy.Slot(0)), "traded into the first slot");
-            Assert.That(Ringed(shown, 5) && !Ringed(shown, 1), Is.True, "the ring moves on the open card");
+            Assert.That(Ringed(shown, place) && !Ringed(shown, 1), Is.True, "the ring moves on the open card");
 
             Tap(shown, 0);
             Assert.That(_chosen.Last(), Is.EqualTo((1, (string)null)), "不佩戴 empties the slot");
             Assert.That(_picker.IsOpen, Is.True, "and keeps the card open");
             shown = Show(medals);
-            Assert.That(Ringed(shown, 0) && !Ringed(shown, 5), Is.True);
-            Assert.That(State(shown, 5), Is.Empty);
+            Assert.That(Ringed(shown, 0) && !Ringed(shown, place), Is.True);
+            Assert.That(State(shown, place), Is.Empty);
         }
 
         [Test]

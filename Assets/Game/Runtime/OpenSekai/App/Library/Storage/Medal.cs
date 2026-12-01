@@ -70,6 +70,13 @@ namespace OpenSekai.App.Library
         /// <summary>The achievement that was unlocked; null for other kinds.</summary>
         public AchievementProgress Achievement { get; }
 
+        /// <summary>
+        /// Only one medal of a family is worn at a time. An achievement's medals are a family per
+        /// series, whatever their drawing: 皆传 I to 皆传 δ are one, 真·皆传's levels another. Each
+        /// 段位's plate is a family of its own.
+        /// </summary>
+        public string Family => Kind == MedalKind.Achievement ? ACHIEVEMENT_PREFIX + Achievement.Goal.Series : Key;
+
         public static string DanKey(string definitionId) => DAN_PREFIX + definitionId;
         public static string AchievementKey(string achievementId) => ACHIEVEMENT_PREFIX + achievementId;
 

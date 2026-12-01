@@ -153,6 +153,48 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
+        public void AMedalOfTheOtherSlotsFamilyTradesPlaces()
+        {
+            string hits = Grant("HIT-01");
+            string early = Grant("FCLVL-01");
+            string middle = Grant("FCLVL-09");
+            string limit = Grant("FCLVL-12");
+            string perfect = Grant("APLVL-01");
+            Assert.That(new[] { early, middle, limit }.Select(Family).Distinct().Count(), Is.EqualTo(1), "皆传's three drawings are one family");
+            Assert.That(Family(perfect), Is.Not.EqualTo(Family(early)), "真·皆传 is a family of its own");
+
+            _store.WearMedal(0, hits);
+            _store.WearMedal(1, early);
+            _store.WearMedal(0, middle);
+            AssertWorn(middle, hits);
+            _store.WearMedal(1, limit);
+            AssertWorn(hits, limit);
+            _store.WearMedal(0, perfect);
+            AssertWorn(perfect, limit);
+
+            // Without a slot: in place of the one of its family.
+            Assert.That(_store.WearMedal(early), Is.EqualTo(1));
+            AssertWorn(perfect, early);
+        }
+
+        [Test]
+        public void TwoOfOneFamilyWornBeforeTheRuleShowOnlyTheFirst()
+        {
+            string early = Grant("FCLVL-01");
+            string limit = Grant("FCLVL-12");
+            string hits = Grant("HIT-01");
+            File.WriteAllText(Path.Combine(_root, PlayerProfileStore.DAN_FILE),
+                new JObject { ["Definitions"] = new JArray(), ["Attempts"] = new JArray(), ["Worn"] = new JArray(limit, early) }.ToString());
+            _store = new PlayerProfileStore(_root);
+            AssertWorn(limit, null);
+
+            _store.WearMedal(0, early);
+            AssertWorn(early, null);
+            _store.WearMedal(1, hits);
+            AssertWorn(early, hits);
+        }
+
+        [Test]
         public void AMedalWornInTheOtherSlotTradesPlaces()
         {
             string first = Pass("一段");
@@ -287,6 +329,15 @@ namespace OpenSekai.Tests.EditMode.Packages
                 previous = strokes;
             }
         }
+
+        /// <summary>Grants the achievement's medal the way a debug code does; returns its key.</summary>
+        private string Grant(string id)
+        {
+            Assert.That(_store.RedeemDebugCode("DEBUG-MEDAL-" + id), Is.Not.Null, id);
+            return Medal.AchievementKey(id);
+        }
+
+        private string Family(string key) => _store.ReadMedals().Single(medal => medal.Key == key).Family;
 
         private void AssertWorn(string first, string second) =>
             Assert.That(_store.Read().WornMedals.Select(medal => medal?.Key), Is.EqualTo(new[] { first, second }));
