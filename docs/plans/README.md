@@ -8,6 +8,7 @@
 - [Android 延迟优化计划](android-latency-optimization-plan.md)：触控、音频与画面反馈的后续分析和验证。
 - [截图工具连续帧导出需求](screenshot-sequence-export.md)：把游戏动画导出成 PNG 序列，供宣传片使用。
 - [游戏内背景重做计划](live-backgrounds.md)：默认静态背景、封面框和商店动态背景的方案、几何数据和进度。
+- [多人模式计划](multiplayer-modes.md)：好友房间、AI 对战和大赛模式的方案与顺序，正式版发布后再做。
 - [OpenSekai 代码规范审查与整改计划](coding-standards-audit-2026-11-20.md)：审查证据、整改优先级和验收条件。
 
 已完成或已被后续工作取代的计划见[历史归档](../archive/README.md)。
