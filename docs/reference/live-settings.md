@@ -50,7 +50,7 @@
 | 准度条高度 | `AccuracyBarHeight` | 0–100%，每步 5%。100% 为默认位置，靠近判定线；0% 靠近屏幕安全区域底部 | 下次开局 |
 | 显示 FAST / LATE | `ShowFastLate` | 默认关。开启后，GREAT、GOOD、BAD 上方显示 FAST（偏早）或 LATE（偏晚） | 下次开局 |
 | 显示划键方向提示 | `ShowFlickMiss` | 默认关。有方向的划键划错方向时，在 GREAT 上方显示方向错误图标。旧存档的两个开关均继承原快慢提示设置 | 下次开局 |
-| 帧率 | `FrameRateLimit` | 跟随屏幕 / 120 / 144 / 165 / 185 / 240 | **立即**（`FramerateUtility.ApplyFrameRateLimit`） |
+| 帧率 | `FrameRateLimit` | 跟随屏幕 / 90 / 120 / 144 / 165 / 185 / 240。Android 选不超过该值、分辨率不变的最高刷新率模式；屏幕没有 90 Hz 模式时会落到更低档（常见为 60 Hz） | **立即**（`FramerateUtility.ApplyFrameRateLimit`） |
 | 音乐音量 | `ApplicationLocalSettings.LiveVolume` | 0–1 | **立即**（`SoundManager.SetupVolume`） |
 | 音效音量 | `ApplicationLocalSettings.LiveVolume.Se` | 0–100% | 立即 |
 | 界面音量 | `ApplicationLocalSettings.UiVolume` | 0–100% | 立即 |

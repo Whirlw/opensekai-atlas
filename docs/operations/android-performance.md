@@ -17,7 +17,7 @@
 
 `Assets/Game/Runtime/Platform/CP/FramerateUtility.cs`：
 
-- 可选档位：跟随屏幕 / 120 / 144 / 165 / 185 / 240
+- 可选档位：跟随屏幕 / 90 / 120 / 144 / 165 / 185 / 240
 - `ApplyFrameRateLimit(limit)`：`QualitySettings.vSyncCount = 0` → `RequestDisplayRefreshRate(limit)` →
   按实际显示模式夹 `Application.targetFrameRate`
 - 日志：`[FramerateUtility] targetFrameRate=165 limit=165 display=55Hz appliedMode=165Hz vSync=0`
