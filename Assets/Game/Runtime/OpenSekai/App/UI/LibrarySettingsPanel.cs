@@ -394,7 +394,7 @@ namespace OpenSekai.App.UI
                 () => _settings.LiveBackgroundMotion,
                 value => { _settings.LiveBackgroundMotion = value; SaveSettings(); });
 
-            LibrarySettingRows.Section system = _rows.AddSection(content, "帧率与启动", 2, RightColumn, 0f, 0f);
+            LibrarySettingRows.Section system = _rows.AddSection(content, "系统", 3, RightColumn, 0f, 0f);
             int[] limits = FramerateUtility.SupportedLimits;
             var limitLabels = new List<string>(limits.Length);
             foreach (int limit in limits)
@@ -412,7 +412,10 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(system, "播放开场动画",
                 () => _localSettings.PlayStartupAnimation,
                 value => { _localSettings.PlayStartupAnimation = value; SaveLocal(); });
-            SetContentRows(content, 4, 2);
+            _rows.AddSwitch(system, "识别剪贴板",
+                () => _localSettings.DetectClipboard,
+                value => { _localSettings.DetectClipboard = value; SaveLocal(); });
+            SetContentRows(content, 4, 3);
         }
 
         private void BuildSoundPage(RectTransform content)

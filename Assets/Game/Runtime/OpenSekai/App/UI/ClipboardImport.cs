@@ -13,7 +13,7 @@ namespace OpenSekai.App.UI
     /// Sonolus level link they do not have yet, a <see cref="ClipboardPrompt"/> says what was found
     /// and asks whether to go there; taking it, the owner opens 段位's 粘贴段位 card or the server's
     /// level page on it. Each clipboard text is offered once, and text the game copied itself
-    /// (<see cref="Copy"/>) is never offered.
+    /// (<see cref="Copy"/>) is never offered. The 识别剪贴板 setting turns it off.
     /// </summary>
     internal sealed class ClipboardImport : MonoBehaviour
     {
@@ -99,7 +99,8 @@ namespace OpenSekai.App.UI
             Place place = Where();
             if (place == Place.Waiting) return;
             _pending = false;
-            if (place != Place.Elsewhere) Look();
+            // Off in the settings, the clipboard is not read at all.
+            if (place != Place.Elsewhere && Sekai.ApplicationLocalSettings.LoadFromStorage().DetectClipboard) Look();
         }
 
         private void Look()

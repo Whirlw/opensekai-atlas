@@ -13,6 +13,9 @@ namespace Sekai
 
 		public bool PlayStartupAnimation { get; set; } = true;
 
+		/// <summary>识别剪贴板: on opening and on coming back, offer a copied 段位 or level link.</summary>
+		public bool DetectClipboard { get; set; } = true;
+
 		public class VolumeSettings
 		{
 						private float _bgm = 1f;

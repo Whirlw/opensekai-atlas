@@ -1490,6 +1490,17 @@ namespace OpenSekai.Tests.PlayMode
                 home.ShowHomeImmediately();
                 yield return null;
 
+                // With 识别剪贴板 off the clipboard is not read.
+                var local = ApplicationLocalSettings.LoadFromStorage();
+                local.DetectClipboard = false;
+                bool readIt = false;
+                ClipboardImport.Read = () => { readIt = true; return clipboard; };
+                yield return Offer("https://charts.test/levels/switched-off");
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.That(readIt || Asking(), Is.False, "识别剪贴板 off");
+                local.DetectClipboard = true;
+                ClipboardImport.Read = () => clipboard;
+
                 // Found on the clipboard, it is asked about first; 忽略 leaves the player where they are.
                 yield return Offer("https://charts.test/levels/ignored");
                 yield return WaitFor(Asking, BOOT_TIMEOUT_SECONDS, "the clipboard prompt");
@@ -1568,6 +1579,7 @@ namespace OpenSekai.Tests.PlayMode
             {
                 ClipboardImport.Read = read;
                 ClipboardImport.ResetForTests();
+                ApplicationLocalSettings.LoadFromStorage().DetectClipboard = true;
                 home.ProfileStore = original;
             }
         }
