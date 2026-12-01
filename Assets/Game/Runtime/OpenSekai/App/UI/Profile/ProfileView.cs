@@ -29,7 +29,8 @@ namespace OpenSekai.App.UI
     /// </summary>
     internal sealed class ProfileView : IDisposable
     {
-        private const float LEFT_WIDTH = 560f;
+        // Exactly a worn medal and the card's padding wide, so the medals sit in its middle.
+        private const float LEFT_WIDTH = MEDAL_WIDTH + PAD * 2f;
         private const float COLUMN_GAP = 28f;
         private static float CARD_RADIUS => LibraryTheme.Radius.CARD;
         private const float PAD = 36f;
@@ -134,6 +135,10 @@ namespace OpenSekai.App.UI
             float nameLeft = PAD + AVATAR_SIZE + 24f;
             _nickname = PackWidgets.UserLabel("Nickname", card, string.Empty, 42f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             Strip(_nickname.rectTransform, nameLeft, PAD, PAD + 2f, 56f);
+            // The narrow card leaves a long nickname little room; it shrinks before it is cut.
+            _nickname.enableAutoSizing = true;
+            _nickname.fontSizeMin = 28f;
+            _nickname.fontSizeMax = 42f;
             _meta = LibraryWidgets.Label("Meta", card, string.Empty, 19f, LibraryTheme.Colors.TextMuted);
             Strip(_meta.rectTransform, nameLeft, PAD, PAD + 60f, 28f);
             const float EDIT_WIDTH = 170f;
