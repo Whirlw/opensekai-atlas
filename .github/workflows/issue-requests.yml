@@ -1,0 +1,106 @@
+# 申请 Ranked and 段位特殊奖牌 issues (see CONTRIBUTING.md).
+#
+# - When such an issue is opened or edited, Tools/issues/issue_bot.py reads it, checks the chart or the
+#   段位, and keeps one reply on the issue up to date (adding needs-info when something is missing).
+# - When a maintainer adds the approved label to a 申请 Ranked issue, the bot adds the chart to
+#   Assets/Game/Resources/Ranked/community-ranked.json on a branch and opens a pull request into dev.
+#   Opening that pull request needs the repository setting "Allow GitHub Actions to create and approve
+#   pull requests" (Settings → Actions → General).
+# - When a maintainer approves a 段位特殊奖牌 issue, the bot replies with the row to add once its medal
+#   is drawn; the drawing itself is done by hand.
+name: issue-requests
+
+on:
+  issues:
+    types: [opened, edited, labeled]
+
+concurrency:
+  group: issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: >-
+      (github.event.action == 'opened' || github.event.action == 'edited') &&
+      (contains(github.event.issue.labels.*.name, 'rank-request') || contains(github.event.issue.labels.*.name, 'dan-plate'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          lfs: false
+          sparse-checkout: |
+            Tools/issues
+            Assets/Game/Resources/Ranked
+      - name: Check the request
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: python3 Tools/issues/issue_bot.py check
+
+  rank-add:
+    if: >-
+      github.event.action == 'labeled' && github.event.label.name == 'approved' &&
+      contains(github.event.issue.labels.*.name, 'rank-request')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          lfs: false
+          sparse-checkout: |
+            Tools/issues
+            Assets/Game/Resources/Ranked
+      - name: Add the chart to the community Ranked list
+        id: add
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: python3 Tools/issues/issue_bot.py rank-add
+      - name: Open a pull request into dev
+        if: steps.add.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NUMBER: ${{ github.event.issue.number }}
+          TITLE: ${{ steps.add.outputs.title }}
+        run: |
+          branch="ranked/issue-$NUMBER"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add Assets/Game/Resources/Ranked/community-ranked.json
+          git commit -m "Rank \"$TITLE\" (#$NUMBER)"
+          git push --force origin "$branch"
+          url=$(gh pr list --head "$branch" --base dev --json url --jq '.[0].url')
+          if [ -z "$url" ]; then
+            url=$(gh pr create --base dev --head "$branch" --title "Rank \"$TITLE\"" \
+              --body "把 #$NUMBER 申请的谱面加入社区 Ranked 收录名单，下一个版本起生效。")
+          fi
+          gh issue comment "$NUMBER" --body "✅ 审核通过，已开 PR：$url。合并后随下一个版本生效。"
+
+  dan-approved:
+    if: >-
+      github.event.action == 'labeled' && github.event.label.name == 'approved' &&
+      contains(github.event.issue.labels.*.name, 'dan-plate')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          lfs: false
+          sparse-checkout: Tools/issues
+      - name: Reply with the row to add
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: python3 Tools/issues/issue_bot.py dan-approved

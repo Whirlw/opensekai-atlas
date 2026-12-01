@@ -43,7 +43,7 @@ namespace OpenSekai.App.UI
         internal bool Patterned { get; }
 
         internal static MedalLook Of(Medal medal) =>
-            medal.Kind == MedalKind.Dan ? Of(medal.Dan) : Of(AchievementCopy.For(medal.Achievement));
+            medal.Kind == MedalKind.Dan ? Of(medal.Dan, true) : Of(AchievementCopy.For(medal.Achievement));
 
         /// <summary>The worn medals of <paramref name="slots"/>, in order, without the empty slots.</summary>
         internal static IReadOnlyList<MedalLook> Of(IReadOnlyList<Medal> slots)
@@ -57,8 +57,19 @@ namespace OpenSekai.App.UI
             return looks;
         }
 
-        internal static MedalLook Of(DanDefinition definition) => new MedalLook(definition.Label, definition.Emblem, null,
-            DanStyles.ParseColor(definition.Color), definition.Tier, definition.Grade, true);
+        /// <param name="earned">
+        /// The player has passed it, so the plate is theirs: a 段位 granted a special plate
+        /// (<see cref="DanSpecialPlates"/>) then wears it.
+        /// </param>
+        internal static MedalLook Of(DanDefinition definition, bool earned = false)
+        {
+            string special = earned ? DanSpecialPlates.FaceOf(definition) : null;
+            if (special != null && SpecialPlateArt.Has(special))
+                return new MedalLook(definition.Label, definition.Emblem, null, DanStyles.ParseColor(definition.Color), MedalTiers.SPECIAL,
+                    definition.Grade, false, special);
+            return new MedalLook(definition.Label, definition.Emblem, null, DanStyles.ParseColor(definition.Color), definition.Tier,
+                definition.Grade, true);
+        }
 
         internal static MedalLook Of(AchievementLook look) => new MedalLook(look.MedalName,
             "trophy", string.IsNullOrEmpty(look.Mark) ? null : look.Mark, look.Tint, look.MedalTier, look.Grade, false, look.Emblem);

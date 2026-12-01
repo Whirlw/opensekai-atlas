@@ -122,3 +122,12 @@ pwsh -NoProfile -File Tools/medal-lab.ps1 -Series <系列 id> -Out <png 路径>
 ```powershell
 pwsh -NoProfile -File Tools/verify-coding-standards.ps1 -Path <你的文件>
 ```
+
+## 段位特殊奖牌
+
+段位通过 issue 获批的特殊段位牌（流程见 [CONTRIBUTING.md](../../CONTRIBUTING.md#段位特殊奖牌)）也照这份简报画，有几处不同：
+
+- 写在 `SpecialPlateArt.Dan{Name}.cs`，类名 `{Name}DanArt`，在 `DanSpecialPlates.cs` 的 `_granted` 里登记一行；不进 `SpecialPlateArt.Of` 的 `switch`。
+- 它是只有一级的系列（`Step.Level` 与 `Step.Levels` 都是 1），按稀有奖牌处理，动效会播放。
+- 段位牌上的文字是段位名，等级是段位自己的等级（可能没有），按段位的配色去想，不必沿用成就的系列色。
+- `medal-lab` 目前只认成就系列，画不了段位特殊奖牌。先跑 `DanSpecialPlatesTests` 确认能画出来，再在 Unity 里看个人页和段位页的效果。

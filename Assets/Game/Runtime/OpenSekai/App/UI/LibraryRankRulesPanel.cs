@@ -15,13 +15,14 @@ namespace OpenSekai.App.UI
         private const float CARD_HEIGHT = 900f;
         private const float SCROLL_GUTTER = 16f;
 
-        /// <summary>Kept in step with RankingRules, Best30Index and ChartRankLookup.</summary>
+        /// <summary>Kept in step with RankingRules, Best30Index, ChartRankLookup and CommunityRanks.</summary>
         internal const string RULES =
             HEADING + "哪些谱面是 Ranked" + HEADING_END +
             "· sonolus.sbuga.com 上的全部谱面\n" +
             "· opensekai.com 标为「上架」的谱面\n" +
             "· UntitledCharts 带 Staff Pick 标签的谱面\n" +
             "· Next SEKAI 官方服务器已审核并发布的谱面\n" +
+            "· 玩家在项目仓库申请、经审核收录的谱面（名单随版本更新）\n" +
             "从文件导入、本地制作或来自其他服务器的谱面都是 Unranked。\n" +
             SECTION_GAP + HEADING + "本地曲包还要与发布版本一致" + HEADING_END +
             "· 谱面文件与发布方的版本完全相同，改动过的谱面会变成 Unranked\n" +

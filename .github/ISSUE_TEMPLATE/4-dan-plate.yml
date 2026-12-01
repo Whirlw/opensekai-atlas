@@ -1,0 +1,51 @@
+name: 段位特殊奖牌
+description: 为一个段位申请专属的特殊段位牌，通过后段位牌会换成特别绘制的样式
+title: "[段位奖牌] "
+labels: [dan-plate]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        获批的段位会得到一枚**专门绘制**的段位牌：玩家通过这个段位后，段位牌在个人页、选择奖牌、段位页和结算页都显示为特殊样式。
+        奖牌认的是段位内容：曲目、倍速、规则或牌面有任何改动，都会变成另一个段位，原来的特殊样式不会跟过去。所以请先把段位定稿再申请。
+
+        每枚特殊段位牌都要手工绘制，审核和制作需要时间，获批后**下一个版本**起生效。详细流程见 CONTRIBUTING.md 的「段位特殊奖牌」一节。
+  - type: textarea
+    id: share
+    attributes:
+      label: 段位分享文本
+      description: 在段位页点「分享」复制的整段文本，以 OpenSekai-Dan/1 开头。
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: code
+    attributes:
+      label: 识别码
+      description: 曲间休息页或段位结算页上显示的 6 位识别码，用来核对分享文本没有贴错。
+      placeholder: 3F2A9C
+    validations:
+      required: true
+  - type: textarea
+    id: about
+    attributes:
+      label: 段位介绍
+      description: 这个段位的主题、难度定位、谁在玩（比如某个社群的考级段位、某场比赛的指定段位）。
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: 奖牌构想
+      description: 希望奖牌是什么样子：主题元素、颜色、氛围、要不要动效。可以附上参考图。最终样式会按游戏的美术风格绘制，可能和构想有出入。
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认
+      options:
+        - label: 段位内容已经定稿，之后不会再改
+          required: true
+        - label: 我明白特殊段位牌只认这一版段位，改动后的段位不会继承
+          required: true

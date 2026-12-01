@@ -164,9 +164,21 @@ namespace OpenSekai.App.UI
 
         internal static bool Has(string faceId) => Create(faceId) != null;
 
+        /// <summary>The series of every special 段位 plate (<see cref="DanSpecialPlates"/>).</summary>
+        internal const string DAN_SERIES = "DANPLATE";
+
         /// <summary>The art of <paramref name="faceId"/>; null for an id that is no medal or whose series has no drawing yet.</summary>
         internal static SpecialPlateArt Create(string faceId)
         {
+            SpecialPlateArt dan = DanSpecialPlates.Create(faceId);
+            if (dan != null)
+            {
+                // A 段位's plate is a series of one, and moves if its drawing has motions.
+                dan._step = new MedalStep(DAN_SERIES, 1, 1, 1, true);
+                dan._faceId = faceId;
+                return dan;
+            }
+
             if (!MedalStep.TryOf(faceId, out MedalStep step)) return null;
             SpecialPlateArt art = Of(step);
             if (art == null) return null;

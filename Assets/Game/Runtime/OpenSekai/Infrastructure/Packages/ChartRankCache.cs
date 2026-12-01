@@ -77,16 +77,22 @@ namespace OpenSekai.Infrastructure.Packages
         internal static string SonolusKey(SonolusServerAddress server, string name)
         {
             if (server?.NextSekaiLevelId(name) != null) return name;
-            if (!IsSbuga(server)) return UntitledKey(server, name);
-            if (string.IsNullOrWhiteSpace(name)) return null;
+            if (!IsSbuga(server))
+                return UntitledKey(server, name) ?? (CommunityRanks.Find(server, name) != null ? Hashed("community-", server.Key, name) : null);
+            return string.IsNullOrWhiteSpace(name) ? null : Hashed("sbuga-", server.Prefix, name);
+        }
+
+        private static string Hashed(string tag, string server, string name)
+        {
             using var sha = SHA256.Create();
-            byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(server.Prefix + "/levels/" + Uri.EscapeDataString(name)));
-            return "sbuga-" + BitConverter.ToString(digest).Replace("-", "").ToLowerInvariant();
+            byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(server + "/levels/" + Uri.EscapeDataString(name)));
+            return tag + BitConverter.ToString(digest).Replace("-", "").ToLowerInvariant();
         }
 
         internal static bool IsRankedLevel(SonolusServerAddress server, SonolusLevel level) =>
             level != null && (IsSbuga(server) || (UntitledKey(server, level.Name) != null && IsStaffPick(level))
-                || (server?.NextSekaiLevelId(level.Name) != null && level.NextSekaiPublished == true));
+                || (server?.NextSekaiLevelId(level.Name) != null && level.NextSekaiPublished == true)
+                || CommunityRanks.Approves(server, level));
 
         internal static bool IsStaffPick(SonolusLevel level) => level?.Tags?.Any(tag =>
             tag.Icon == "trophy" && (string.IsNullOrEmpty(tag.Title)
