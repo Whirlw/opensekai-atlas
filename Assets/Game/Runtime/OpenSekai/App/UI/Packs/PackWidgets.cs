@@ -72,6 +72,7 @@ namespace OpenSekai.App.UI
         {
             Image hit = LibraryUi.CreateImage("Hit", row, Color.white);
             LibraryUi.Stretch(hit.rectTransform);
+            MatchShape(hit, RowShape(row));
             hit.transform.SetAsFirstSibling();
             hit.raycastTarget = true;
             Button button = hit.gameObject.AddComponent<Button>();
@@ -92,6 +93,35 @@ namespace OpenSekai.App.UI
             UiSound.Bind(button, sound);
             if (pressTarget != null) LibraryPressFeedback.Attach(hit.gameObject, pressTarget, 0.985f);
             return button;
+        }
+
+        /// <summary>
+        /// The rounded panel a row button lights: the rect's own graphic, or else the panel stretched
+        /// right over it as its background. Null for a row with neither, which lights square.
+        /// </summary>
+        internal static Image RowShape(RectTransform row)
+        {
+            if (row.TryGetComponent(out Image own) && own.sprite != null) return own;
+            foreach (Transform child in row)
+            {
+                if (child is RectTransform rect && rect.anchorMin == Vector2.zero && rect.anchorMax == Vector2.one
+                    && rect.offsetMin == Vector2.zero && rect.offsetMax == Vector2.zero
+                    && child.TryGetComponent(out Image image) && image.sprite != null && image.type == Image.Type.Sliced)
+                {
+                    return image;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Gives <paramref name="target"/> the outline of <paramref name="shape"/>, corners and all.</summary>
+        internal static void MatchShape(Image target, Image shape)
+        {
+            if (shape == null) return;
+            target.sprite = shape.sprite;
+            target.type = shape.type;
+            target.pixelsPerUnitMultiplier = shape.pixelsPerUnitMultiplier;
+            target.fillCenter = true;
         }
 
         /// <summary>A small square-ish icon button in the control color.</summary>
