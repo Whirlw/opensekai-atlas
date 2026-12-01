@@ -567,7 +567,9 @@ namespace OpenSekai.App.UI
 
         private void StartWithoutIntro()
         {
-            SetCanvasShown(false);
+            // Not shown yet: the canvas waits off until the first ShowHome.
+            _canvas.enabled = false;
+            _raycaster.enabled = false;
             _showHomeWhenReady = true;
             RefreshLibrarySummary();
         }
@@ -1230,14 +1232,17 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
-        /// Hides the home by switching its canvas off, not its objects. Deactivating the tree made
-        /// every return to the home re-enable each graphic and rebuild the whole canvas, tens of
-        /// milliseconds in one frame; a disabled canvas keeps its meshes and comes back as it was.
+        /// The canvas half of showing and hiding the home, with the camera switched by the caller. The
+        /// canvas stays on once shown: deactivating the tree rebuilt every graphic on each return, and
+        /// switching the canvas off and on still rebatched the whole home in the frame it came back
+        /// (12.1). Hidden, the home is still (the idle motion stops), so a canvas left on behind its
+        /// switched-off camera costs nothing; its gestures in progress are told it went away.
         /// </summary>
         private void SetCanvasShown(bool shown)
         {
-            _canvas.enabled = shown;
             _raycaster.enabled = shown;
+            if (shown) _canvas.enabled = true;
+            else LibraryUi.RaisePageHidden(_canvas);
         }
 
         private void HideHome()
@@ -1251,8 +1256,8 @@ namespace OpenSekai.App.UI
             _idle = default;
             _about.Hide();
             _settings?.Hide();
-            using (FrameSpans.Measure("home.hide")) SetCanvasShown(false);
             _camera.enabled = false;
+            using (FrameSpans.Measure("home.hide")) SetCanvasShown(false);
         }
 
         private bool _libraryGlyphsWarmed;

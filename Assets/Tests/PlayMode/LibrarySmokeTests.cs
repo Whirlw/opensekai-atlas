@@ -280,10 +280,12 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(button.IsInteractable(), Is.True);
                 button.onClick.Invoke();
                 yield return WaitFor(() => home.IsShopShown, BOOT_TIMEOUT_SECONDS, "opening the shop");
-                // The hidden home keeps its objects, so coming back does not rebuild it; only its canvas is off.
+                // The hidden home keeps its objects and its canvas, so coming back neither rebuilds nor
+                // rebatches it; only its camera and raycaster are off.
                 var homeCanvas = home.transform.Find("HomeCanvas").GetComponent<Canvas>();
                 Assert.That(homeCanvas.gameObject.activeSelf, Is.True);
-                Assert.That(homeCanvas.enabled || homeCanvas.GetComponent<GraphicRaycaster>().enabled, Is.False);
+                Assert.That(homeCanvas.enabled, Is.True);
+                Assert.That(homeCanvas.worldCamera.enabled || homeCanvas.GetComponent<GraphicRaycaster>().enabled, Is.False);
                 var shop = home.GetComponentInChildren<ShopScreen>();
                 var labels = shop.GetComponentsInChildren<TextMeshProUGUI>();
                 var balance = labels.Single(label => label.name == "Balance");
@@ -294,7 +296,7 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(shop.View.FindTile("avatar-phoenix_feather"), Is.Not.Null, "the avatars are on sale");
                 shop.Back();
                 yield return WaitFor(() => !home.IsShopShown && home.IsHomeShown && home.HomePage == 1, BOOT_TIMEOUT_SECONDS, "back from the shop");
-                Assert.That(homeCanvas.enabled && homeCanvas.GetComponent<GraphicRaycaster>().enabled, Is.True);
+                Assert.That(LibraryUi.IsShown(homeCanvas) && homeCanvas.GetComponent<GraphicRaycaster>().enabled, Is.True);
                 // The shop goes away with its tiles built and its canvas on and batched: only its camera and
                 // raycaster are switched off, so it neither draws nor takes touches.
                 var shopCanvas = shop.transform.Find("ShopCanvas").GetComponent<Canvas>();
@@ -387,7 +389,7 @@ namespace OpenSekai.Tests.PlayMode
                 yield return new WaitForSecondsRealtime(0.5f);
 
                 var page = clips.transform.Find("ClipsCanvas");
-                Assert.That(canvas.enabled, Is.False, "the home page is hidden under the part");
+                Assert.That(LibraryUi.IsShown(canvas), Is.False, "the home page is hidden under the part");
                 Assert.That(page.Find("ClipsPage/TopBar/Title").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("剪辑"));
                 var picker = page.Find("Modals/DanLibraryPicker");
                 Assert.That(picker.gameObject.activeInHierarchy, Is.False);

@@ -16,7 +16,7 @@
   - 页面自己的 `SetPresented(false)` 显式停掉预览、动画和弹窗，不指望停用帮忙。
 - 重新打开画布要把整页重新合批一次（12–27 ms，落在打开那一帧）。所以首页的入口页面在后台画好以后，只开关相机：
   - 页面在构建时设好 `HomePageScreen.PageCanvas`，`SetPresented` 里开关相机和射线检测之后调用 `ShowCanvas(presented)`。
-  - 首页空闲时调用的 `PrepareIdle` 在页面准备完（`IsDrawnAhead` 为真）之后，用单独一步把画布打开，相机仍关着。之后画布一直开着，隐藏时只关相机。曲库本来就是这样。
+  - 首页空闲时调用的 `PrepareIdle` 在页面准备完（`IsDrawnAhead` 为真）之后，用单独一步把画布打开，相机仍关着。之后画布一直开着，隐藏时只关相机。曲库本来就是这样；首页自己第一次显示时打开画布，之后隐藏也只关相机和射线检测，并发出 `LibraryUi.PageHidden`。
   - 判断页面是否显示一律用 `LibraryUi.IsShown` / `IsOnShownCanvas`，它们把画布关着和相机关着都算隐藏；不要直接读 `canvas.enabled`。
   - 只关相机时组件收不到 `OnCanvasHierarchyChanged`。手势进行中（按压、下拉框、横滑、长按）要订阅 `LibraryUi.PageHidden`，结束时退订；`ShowCanvas(false)` 会发出它。
   - 前提是页面隐藏后完全静止：画布开着时，隐藏的页面里任何改动都会让整页在首页的帧里重新合批。隐藏后还要反复在后台重新绑定的页面（成就页每次打开后和每局之后都重新准备列表）保持关画布。
