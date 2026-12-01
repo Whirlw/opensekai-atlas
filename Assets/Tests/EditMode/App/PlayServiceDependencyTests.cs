@@ -234,7 +234,7 @@ namespace OpenSekai.Tests.EditMode
             using var cancellation = new CancellationTokenSource();
             string progress = null;
             var start = _service.StartAsync(Request(), cancellation.Token, value => progress = value);
-            Assert.That(progress, Is.EqualTo("正在读取谱面..."));
+            Assert.That(progress, Is.EqualTo("正在读取谱面…"));
             Assert.That(start.Status, Is.EqualTo(UniTaskStatus.Pending));
             Assert.That(_service.IsStarting, Is.True);
             cancellation.Cancel();
