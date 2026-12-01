@@ -32,6 +32,29 @@ namespace OpenSekai.App.UI
         /// </summary>
         private const string SYMBOL_WARM_CHARACTERS = "×−–—→←↑↓·…•±°";
 
+        /// <summary>
+        /// The outermost canvas above <paramref name="component"/>, or null. The pages hide by switching
+        /// this one off and leave their objects active, so OnDisable does not mark a page going away:
+        /// a part that must stop or let go then reads this canvas instead.
+        /// </summary>
+        internal static Canvas RootCanvasOf(Component component)
+        {
+            Canvas root = null;
+            for (Transform parent = component.transform; parent != null; parent = parent.parent)
+            {
+                if (parent.TryGetComponent(out Canvas canvas)) root = canvas;
+            }
+
+            return root;
+        }
+
+        /// <summary>False while the page holding <paramref name="component"/> is hidden (its outermost canvas is off).</summary>
+        internal static bool IsOnShownCanvas(Component component)
+        {
+            Canvas root = RootCanvasOf(component);
+            return root == null || root.enabled;
+        }
+
         internal static void UseCondensedFont(TextMeshProUGUI label)
         {
             TMP_FontAsset condensed = ResolveCondensedFont();

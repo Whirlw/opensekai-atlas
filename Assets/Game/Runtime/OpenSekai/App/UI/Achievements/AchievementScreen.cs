@@ -46,7 +46,7 @@ namespace OpenSekai.App.UI
         private PlayerProfileStore _store;
         private Camera _camera;
         private GameObject _canvasRoot;
-        private CanvasGroup _visibility;
+        private Canvas _canvas;
         private GraphicRaycaster _raycaster;
         private Image _curtain;
         private MotionHandle _curtainMotion;
@@ -111,7 +111,6 @@ namespace OpenSekai.App.UI
             _curtain.gameObject.SetActive(false);
             _camera.enabled = presented;
             _raycaster.enabled = presented;
-            _visibility.alpha = presented ? 1f : 0f;
             if (!presented)
             {
                 _settings?.Hide();
@@ -121,7 +120,8 @@ namespace OpenSekai.App.UI
                 View.Stop();
             }
 
-            _canvasRoot.SetActive(presented);
+            // The canvas, not the objects: switching the tree off and on rebuilt the whole page each way.
+            _canvas.enabled = presented;
             if (!presented) return;
             bool reuse = _prepared && _preparedSize == ((RectTransform)_canvasRoot.transform).rect.size;
             if (reuse)
@@ -226,10 +226,9 @@ namespace OpenSekai.App.UI
             }
             if (!IsBuilt)
             {
+                // The tree is active from the start with its canvas off, so TMP and uGUI lay out
+                // each new graphic across frames; the canvas, camera and raycaster wait for handoff.
                 AdvanceBuild();
-                // Enable each new graphic as it is constructed, so TMP and uGUI can process
-                // layout across frames. The camera and raycaster stay disabled until handoff.
-                if (_canvasRoot != null && !_canvasRoot.activeSelf) _canvasRoot.SetActive(true);
                 return false;
             }
             if (_prepareFailed) return true;
@@ -239,7 +238,6 @@ namespace OpenSekai.App.UI
                 _data = _preparation.GetAwaiter().GetResult();
                 LoadError = null;
                 _preparedSize = canvasSize;
-                if (!_canvasRoot.activeSelf) _canvasRoot.SetActive(true);
                 _binding = View.BindSteps();
             }
             if (_binding.MoveNext()) return false;
@@ -370,8 +368,6 @@ namespace OpenSekai.App.UI
             _canvasRoot = new GameObject("AchievementCanvas", typeof(RectTransform));
             _canvasRoot.SetActive(false);
             _canvasRoot.transform.SetParent(transform, false);
-            _visibility = _canvasRoot.AddComponent<CanvasGroup>();
-            _visibility.alpha = 0f;
             Canvas canvas = _canvasRoot.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = _camera;
@@ -384,6 +380,12 @@ namespace OpenSekai.App.UI
             scaler.matchWidthOrHeight = 0.5f;
             _raycaster = _canvasRoot.AddComponent<GraphicRaycaster>();
             _raycaster.enabled = false;
+            // Set up while inactive, so the scaler's OnEnable sees its settings and sizes the canvas now;
+            // then active with the canvas off, so each piece pays for its first layout in the build step
+            // that makes it and showing the page only switches the canvas on.
+            _canvasRoot.SetActive(true);
+            canvas.enabled = false;
+            _canvas = canvas;
 
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);

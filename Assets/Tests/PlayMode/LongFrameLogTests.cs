@@ -59,6 +59,19 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(line, Does.StartWith("[LongFrame] ms=92.5 glyphs=+3 gc=1 | init=2.0 update=40.0 canvases=50.0 | ShopScreen:step2="));
         }
 
+        [Test]
+        public void AWindowLineGivesEachStretchsMeanOverItsFrames()
+        {
+            var sums = new double[13];
+            sums[4] = 3.0;
+            sums[6] = 1.2;
+            sums[9] = 0.01;
+
+            string line = LongFrameLog.DescribeWindow(sums, 4, new StringBuilder());
+
+            Assert.That(line, Is.EqualTo("[FrameWork] frames=4 | update=0.75 lateUpdate=0.30"), "a stretch under 0.01 ms is left out");
+        }
+
         [UnityTest]
         public IEnumerator InstallingAndRemovingLeavesThePlayerLoopAsItWas()
         {

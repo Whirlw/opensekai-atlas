@@ -15,6 +15,9 @@ namespace OpenSekai.App.UI
         private TextMeshProUGUI _label;
         private Func<float, string> _letters;
         private string _shown;
+        private Canvas _canvas;
+
+        private void OnTransformParentChanged() => _canvas = null;
 
         /// <summary>Starts it on <paramref name="label"/> with <paramref name="letters"/>, or stops it there with null.</summary>
         internal static void Run(TextMeshProUGUI label, Func<float, string> letters)
@@ -35,6 +38,9 @@ namespace OpenSekai.App.UI
 
         private void Update()
         {
+            // A hidden page keeps its objects active with only its canvas off; nothing to write there.
+            if (_canvas == null) _canvas = LibraryUi.RootCanvasOf(this);
+            if (_canvas != null && !_canvas.enabled) return;
             string letters = _letters(MedalClock.Now) ?? string.Empty;
             if (string.Equals(letters, _shown, StringComparison.Ordinal)) return;
             _shown = letters;

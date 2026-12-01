@@ -138,6 +138,12 @@ namespace OpenSekai.App.UI
             Close();
         }
 
+        // The page went away with its canvas switched off rather than its objects.
+        private void OnCanvasHierarchyChanged()
+        {
+            if (IsOpen && !LibraryUi.IsOnShownCanvas(this)) Close();
+        }
+
         private void OnDestroy()
         {
             KillTween();

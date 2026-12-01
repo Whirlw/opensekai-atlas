@@ -54,5 +54,11 @@ namespace OpenSekai.App.UI
             if (_sideways) _row.EndSwipe();
             _sideways = false;
         }
+
+        // The page went away with its canvas switched off rather than its objects.
+        private void OnCanvasHierarchyChanged()
+        {
+            if (_sideways && !LibraryUi.IsOnShownCanvas(this)) OnDisable();
+        }
     }
 }

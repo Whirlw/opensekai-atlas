@@ -16,6 +16,7 @@ namespace OpenSekai.App.UI
         private RankingBadge _badge;
         private bool _animate;
         private double _time;
+        private Canvas _canvas;
 
         internal void Bind(RankingBadge badge, bool animate)
         {
@@ -34,6 +35,10 @@ namespace OpenSekai.App.UI
                 return;
             }
 
+            // A hidden page keeps its objects active with only its canvas off; the badge waits there.
+            if (_canvas == null) _canvas = LibraryUi.RootCanvasOf(this);
+            if (_canvas != null && !_canvas.enabled) return;
+
             float step = Mathf.Min(Time.unscaledDeltaTime, MAX_STEP);
             _badge.Advance(step);
             if (_animate)
@@ -46,5 +51,7 @@ namespace OpenSekai.App.UI
                 enabled = false;
             }
         }
+
+        private void OnTransformParentChanged() => _canvas = null;
     }
 }

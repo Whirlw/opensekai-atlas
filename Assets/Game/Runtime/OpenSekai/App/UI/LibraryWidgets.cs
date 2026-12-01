@@ -238,7 +238,18 @@ namespace OpenSekai.App.UI
             Play(1f, LibraryTheme.Motion.STANDARD, LibraryTheme.Motion.SELECT_EASE);
         }
 
-        private void OnDisable()
+        private void OnDisable() => Release();
+
+        // A page hidden with its canvas switched off: let go of a press as if the control were disabled.
+        private void OnCanvasHierarchyChanged()
+        {
+            if (_pressMotion.IsActive() || (_target != null && _target.localScale != Vector3.one))
+            {
+                if (!LibraryUi.IsOnShownCanvas(this)) Release();
+            }
+        }
+
+        private void Release()
         {
             _pressMotion.TryCancel();
             _pressMotion = default;

@@ -29,6 +29,7 @@ namespace OpenSekai.App.UI
         private readonly List<PackPage> _pages = new List<PackPage>();
         private Camera _camera;
         private GameObject _canvasRoot;
+        private Canvas _canvas;
         private GraphicRaycaster _raycaster;
         private CanvasGroup _pagesGroup;
         private LibrarySettingsPanel _settings;
@@ -127,7 +128,8 @@ namespace OpenSekai.App.UI
                 Demo.Stop();
             }
 
-            _canvasRoot.SetActive(presented);
+            // The canvas, not the objects: switching the tree off and on rebuilt the whole page each way.
+            _canvas.enabled = presented;
             if (!presented)
             {
                 return;
@@ -684,6 +686,12 @@ namespace OpenSekai.App.UI
             scaler.matchWidthOrHeight = 0.5f;
             _raycaster = _canvasRoot.AddComponent<GraphicRaycaster>();
             _raycaster.enabled = false;
+            // Set up while inactive, so the scaler's OnEnable sees its settings and sizes the canvas now;
+            // then active with the canvas off, so each piece pays for its first layout in the build step
+            // that makes it and showing the page only switches the canvas on.
+            _canvasRoot.SetActive(true);
+            canvas.enabled = false;
+            _canvas = canvas;
 
             yield return null;
             var root = (RectTransform)_canvasRoot.transform;

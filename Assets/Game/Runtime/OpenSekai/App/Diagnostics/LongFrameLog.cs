@@ -30,18 +30,27 @@ namespace OpenSekai.Diagnostics
             "canvases", "afterCanvases", "render", "afterRender",
         };
 
+        /// <summary>How often the average of the ordinary frames is written.</summary>
+        private const double WINDOW_SECONDS = 5d;
+
         private static readonly long[] _stamps = new long[_phases.Length];
+        private static readonly double[] _sums = new double[_phases.Length];
         private static readonly StringBuilder _text = new StringBuilder(256);
         private static bool _installed;
         private static bool _frameOpen;
         private static int _glyphs;
         private static int _collections;
+        private static int _frames;
+        private static long _windowStart;
 
         internal static void Install()
         {
             if (_installed) return;
             _installed = true;
             _frameOpen = false;
+            _frames = 0;
+            Array.Clear(_sums, 0, _sums.Length);
+            _windowStart = Stopwatch.GetTimestamp();
             _glyphs = LibraryUi.LoadedGlyphCount;
             _collections = GC.CollectionCount(0);
             FrameSpans.Drain(null, 0d);
@@ -109,22 +118,46 @@ namespace OpenSekai.Diagnostics
             text.Append(" |");
             for (int i = 0; i < stamps.Length; i++)
             {
-                if (stamps[i] == 0L) continue;
-                long next = end;
-                for (int n = i + 1; n < stamps.Length; n++)
-                {
-                    if (stamps[n] == 0L) continue;
-                    next = stamps[n];
-                    break;
-                }
-
-                double ms = (next - stamps[i]) * perTick;
+                double ms = PartMs(stamps, i, end);
                 if (ms >= MINIMUM_PART_MS) text.Append(' ').Append(_phases[i]).Append('=').Append(ms.ToString("F1", CultureInfo.InvariantCulture));
             }
 
             text.Append(" |");
             FrameSpans.Drain(text, MINIMUM_PART_MS);
             return text.ToString();
+        }
+
+        /// <summary>
+        /// The line for a window of ordinary frames: how many there were and each stretch's mean, to a
+        /// hundredth of a millisecond. It shows the steady cost a long frame does not, such as the
+        /// scripts of pages that stay built while hidden.
+        /// </summary>
+        internal static string DescribeWindow(double[] sums, int frames, StringBuilder text)
+        {
+            text.Clear();
+            text.Append("[FrameWork] frames=").Append(frames).Append(" |");
+            for (int i = 0; i < sums.Length; i++)
+            {
+                double mean = sums[i] / frames;
+                if (mean >= 0.01d) text.Append(' ').Append(_phases[i]).Append('=').Append(mean.ToString("F2", CultureInfo.InvariantCulture));
+            }
+
+            return text.ToString();
+        }
+
+        /// <summary>The length of stretch <paramref name="index"/> in milliseconds, or −1 when the loop did not have it.</summary>
+        private static double PartMs(long[] stamps, int index, long end)
+        {
+            if (stamps[index] == 0L) return -1d;
+            long next = end;
+            for (int n = index + 1; n < stamps.Length; n++)
+            {
+                if (stamps[n] == 0L) continue;
+                next = stamps[n];
+                break;
+            }
+
+            return (next - stamps[index]) * 1000d / Stopwatch.Frequency;
         }
 
         private static void Stamp(int index)
@@ -151,10 +184,27 @@ namespace OpenSekai.Diagnostics
             else
             {
                 FrameSpans.Drain(null, 0d);
+                if (_frameOpen) Accumulate(now);
             }
 
             _glyphs = glyphs;
             _collections = collections;
+            if ((now - _windowStart) < WINDOW_SECONDS * Stopwatch.Frequency) return;
+            if (_frames > 0) LiveTrace.WritePerformance(DescribeWindow(_sums, _frames, _text));
+            Array.Clear(_sums, 0, _sums.Length);
+            _frames = 0;
+            _windowStart = now;
+        }
+
+        private static void Accumulate(long end)
+        {
+            for (int i = 0; i < _stamps.Length; i++)
+            {
+                double ms = PartMs(_stamps, i, end);
+                if (ms > 0d) _sums[i] += ms;
+            }
+
+            _frames++;
         }
 
         private static PlayerLoopSystem WithStampAtStart(PlayerLoopSystem parent, int index)

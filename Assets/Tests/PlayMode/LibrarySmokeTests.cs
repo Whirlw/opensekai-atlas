@@ -299,6 +299,9 @@ namespace OpenSekai.Tests.PlayMode
                 var shopCanvas = shop.transform.Find("ShopCanvas").GetComponent<Canvas>();
                 Assert.That(shopCanvas.gameObject.activeSelf, Is.True);
                 Assert.That(shopCanvas.enabled || shopCanvas.GetComponent<GraphicRaycaster>().enabled, Is.False);
+                // Switched off, it keeps the screen's size, so what it laid out while hidden still fits.
+                Assert.That(Vector2.Distance(((RectTransform)shopCanvas.transform).rect.size,
+                    ((RectTransform)homeCanvas.transform).rect.size), Is.LessThan(0.5f));
                 // The 商店 card is still shrinking back into its page; settle it.
                 home.ShowHomeImmediately();
 
@@ -488,6 +491,11 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(home.GetComponentInChildren<ShopScreen>(), Is.Null);
             Assert.That(home.GetComponentInChildren<ServerScreen>(), Is.Null);
             Assert.That(home.GetComponentInChildren<DanScreen>().IsPresented, Is.False);
+            // Built hidden, its canvas switched off: it still has the scaled screen size to lay out to.
+            var danCanvas = home.GetComponentInChildren<DanScreen>().transform.Find("DanCanvas").GetComponent<Canvas>();
+            Assert.That(danCanvas.enabled, Is.False);
+            Assert.That(Vector2.Distance(((RectTransform)danCanvas.transform).rect.size,
+                ((RectTransform)home.transform.Find("HomeCanvas")).rect.size), Is.LessThan(0.5f));
 
             home.SeekHomePage(1f);
             home.EnterShop();

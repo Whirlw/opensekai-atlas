@@ -52,6 +52,7 @@ namespace OpenSekai.App.UI
         public void OnPointerUp(PointerEventData data) { if (data.pointerId == _pointer) Cancel(); }
         public void OnPointerExit(PointerEventData data) { if (data.pointerId == _pointer) Cancel(); }
         private void OnDisable() => Cancel();
+        private void OnCanvasHierarchyChanged() { if (_hold != null && !LibraryUi.IsOnShownCanvas(this)) Cancel(); }
         private void Cancel()
         {
             if (_hold != null) StopCoroutine(_hold);

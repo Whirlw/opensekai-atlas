@@ -56,6 +56,7 @@ namespace OpenSekai.App.UI
         private PlayerProfileStore _store;
         private Camera _camera;
         private GameObject _canvasRoot;
+        private Canvas _canvas;
         private GraphicRaycaster _raycaster;
         private Image _glow;
         private Image _curtain;
@@ -172,7 +173,8 @@ namespace OpenSekai.App.UI
                 _toast.Hide();
             }
 
-            _canvasRoot.SetActive(presented);
+            // The canvas, not the objects: switching the tree off and on rebuilt the whole page each way.
+            _canvas.enabled = presented;
             if (!presented) return;
             Reload();
             if (!animate) return;
@@ -737,6 +739,12 @@ namespace OpenSekai.App.UI
             scaler.matchWidthOrHeight = 0.5f;
             _raycaster = _canvasRoot.AddComponent<GraphicRaycaster>();
             _raycaster.enabled = false;
+            // Set up while inactive, so the scaler's OnEnable sees its settings and sizes the canvas now;
+            // then active with the canvas off, so each piece pays for its first layout in the build step
+            // that makes it and showing the page only switches the canvas on.
+            _canvasRoot.SetActive(true);
+            canvas.enabled = false;
+            _canvas = canvas;
 
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);
