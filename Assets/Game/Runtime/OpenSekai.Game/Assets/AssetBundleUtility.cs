@@ -48,6 +48,39 @@ namespace Sekai
 			return null;
 		}
 
+		/// <summary>
+		/// Reads the named note assets in the background, so that a later <see cref="LoadAsset{T}"/> of them
+		/// returns at once instead of reading them in its frame. Every folder <see cref="LoadAsset{T}"/> would
+		/// try is asked at the same time; the ones without the asset finish empty. Keep the returned assets
+		/// referenced until those loads have run, or an asset unload in between undoes the work.
+		/// </summary>
+		internal static async Awaitable<List<UnityEngine.Object>> PreloadFromResourcesAsync(string bundleName,
+			IReadOnlyList<string> resourceNames, CancellationToken token)
+		{
+			var loaded = new List<UnityEngine.Object>();
+			if (string.IsNullOrEmpty(bundleName) || !bundleName.StartsWith(RESOURCES_NOTE_BUNDLE_PREFIX, StringComparison.Ordinal))
+			{
+				return loaded;
+			}
+
+			var requests = new List<ResourceRequest>();
+			foreach (string resourceName in resourceNames)
+			{
+				string name = StripExtension(resourceName);
+				foreach (string folder in _resourcesSubFolderCandidates)
+					requests.Add(Resources.LoadAsync(bundleName + "/" + folder + name));
+			}
+
+			foreach (ResourceRequest request in requests)
+			{
+				await request;
+				token.ThrowIfCancellationRequested();
+				if (request.asset != null) loaded.Add(request.asset);
+			}
+
+			return loaded;
+		}
+
 		private static readonly string[] _resourcesSubFolderCandidates =
 		{
 			string.Empty,

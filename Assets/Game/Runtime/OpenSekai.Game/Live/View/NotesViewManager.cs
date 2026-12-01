@@ -26,6 +26,21 @@ namespace Sekai.Live
 
 		private bool _isEnablePairNotesLine;
 
+		/// <summary>What <see cref="CreateNotePool"/> loads from the note bundle: the note prefabs and the line textures.</summary>
+		private static readonly string[] _noteAssetNames =
+		{
+			"NormalNote", "NormalCrtNote", "LongNote", "LongCrtNote", "ConnectionNote", "ConnectionCrtNote",
+			"FlickNote", "FlickCrtNote", "FrictionNote", "FrictionCrtNote", "FrictionLongNote", "FrictionLongCrtNote",
+			"FrictionFlickNote", "FrictionFlickCrtNote", "longNoteLine.png", "traceLine_eff.png", "simultaneousLine.png"
+		};
+
+		/// <summary>
+		/// Reads what <see cref="CreateNotePool"/> loads in the background ahead of it. Keep the returned list
+		/// until the pools are built.
+		/// </summary>
+		internal static Awaitable<List<Object>> PreloadNoteAssetsAsync(string bundleName, System.Threading.CancellationToken token) =>
+			AssetBundleUtility.PreloadFromResourcesAsync(bundleName, _noteAssetNames, token);
+
 		public void Setup(Transform liveRoot)
 		{
 			_spawnNoteDict = new Dictionary<INote, BaseNoteView>(_defaultNoteDictCapacity);

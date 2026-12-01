@@ -41,7 +41,7 @@ Logcat 按标签采集 Unity 和 Android 崩溃信息。快照可能包含历史
 
 - `ms` 是这一帧的总长。`glyphs=+N` 表示这一帧里页面字库多了 N 个字符，也就是当场补了字。`gc=N` 是这一帧里发生的垃圾回收次数。
 - 第一段是引擎各阶段的耗时，只列不短于 1 ms 的：`update` 是脚本的 Update 和协程，`lateUpdate` 是脚本的 LateUpdate（滚动列表在这里强制重建刚激活的画布），`canvases` 是界面布局和网格重建，`render` 是提交渲染，`afterRender` 到下一帧开始为止。
-- 第二段是代码自己报的片段，同名的累加，可以嵌套，所以相加可能超过 `ms`。`页面:stepN` 是该页面分步构建的第 N 步，`present:页面` 是呈现它的那次调用。`camera:相机名` 是这台相机在 `render` 里的渲染时间，由长帧日志自己计时，用来看出 `render` 里的停顿落在哪台相机上。`demo.*` 是资源包演示开局的各步：`demo.boot` 建开局数据，`demo.background`、`demo.setup`、`demo.load`、`demo.start` 是演示控制器的几步，`demo.effects` 是预建特效池的一个切片。
+- 第二段是代码自己报的片段，同名的累加，可以嵌套，所以相加可能超过 `ms`。`页面:stepN` 是该页面分步构建的第 N 步，`present:页面` 是呈现它的那次调用。`camera:相机名` 是这台相机在 `render` 里的渲染时间，由长帧日志自己计时，用来看出 `render` 里的停顿落在哪台相机上。`demo.*` 是资源包演示开局的各步：`demo.boot` 建开局数据，`demo.background`、`demo.setup`、`demo.load`、`demo.start` 是演示控制器的几步（`demo.start` 里建判定逻辑和音符池的部分另记为 `demo.logic`），`demo.effects` 是预建特效池的一个切片。
 
 要给一段代码加片段，用 `using (FrameSpans.Measure("名字")) { ... }`，只能在主线程用。两个开关任一关闭时不计时。
 

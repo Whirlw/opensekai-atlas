@@ -239,7 +239,9 @@
 
 最后一帧就是[启动后的渲染停顿](#启动后的渲染停顿)：首页那次没发生时，演示的前景界面第一次画出来，`Bold SDF_Base` 第一次查字距表。现在这一步挪到了启动时看不见的那一帧，复测三次都没有这一帧。
 
-开发版构建里，`demo.start` 那一帧落在协程里，其中约 38 ms 是同步读资源（`Loading.ReadObject`，含 `SpriteRenderer.AwakeFromLoad`、贴图上传）。`demo.start` 的 50 ms 和 `demo.effects` 的单步 20 ms 是确定的主线程工作，可以按 [12.2](../coding-standards/12-ui-frame-budget.md#122-后台构建一步放得进一帧) 再拆。
+`demo.start` 的 50 ms 里有 42 ms 是建音符池（`NotesViewManager.CreateNotePool`）：14 个音符预制件和 3 张连线贴图第一次从 `Resources` 同步读进来（开发版里看到约 38 ms 的 `Loading.ReadObject`、精灵加载和贴图上传）。现在演示在准备阶段就用 `Resources.LoadAsync` 在后台把它们读好（`NotesViewManager.PreloadNoteAssetsAsync`），开局时同步加载直接拿到已读好的资源。复测四次：建池从 42 ms 降到 8.5 ms，开局那一帧从 59–74 ms 降到 31–39 ms，和这一页其他第一次打开的帧持平。`demo.logic` 片段是开局里建判定逻辑和音符池的部分。
+
+剩下的是 `demo.effects` 的单步约 20 ms（四次里有一次 39.5 ms），确定是主线程工作，可以按 [12.2](../coding-standards/12-ui-frame-budget.md#122-后台构建一步放得进一帧) 再拆。
 
 ## 代码从哪里读
 

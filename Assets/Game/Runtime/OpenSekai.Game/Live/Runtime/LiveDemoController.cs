@@ -99,11 +99,15 @@ namespace Sekai.Core.Live
 				var views = await LiveViewFactory.CreateDemoViewsAsync(staging.transform, token);
 				foreach (var view in views)
 					if (view is LiveFrontView front) await front.PrepareDemoEffectsAsync(demo, boot, token);
+				// The round's note pools would otherwise read their prefabs and sprites in the frame it starts.
+				int skin = Mathf.Clamp(boot.LiveSettingData?.NoteSkinIndex ?? 0, 0, 1);
+				var noteAssets = await NotesViewManager.PreloadNoteAssetsAsync(LiveConfig.GetNoteBundleName(skin), token);
 				token.ThrowIfCancellationRequested();
 				// The sprite comes from a bundle read in one piece; give that its own frame.
 				using (FrameSpans.Measure("demo.background")) Background2DView.WarmDefaultBackground();
 				await Awaitable.NextFrameAsync(token);
 				await demo.BeginAsync(boot, target, views, staging, token);
+				System.GC.KeepAlive(noteAssets);
 				return demo;
 			}
 			catch
@@ -273,10 +277,14 @@ namespace Sekai.Core.Live
 				LiveViewExt.Retry(_views);
 			}
 
-			_logic = new LiveLogic(liveBundleBuildData);
-			_logic.Setup(BootData, _views);
-			_logic.SetSkillLogic(new SkillLogic());
-			_logic.SetScoreLogic(new ScoreLogic(liveBundleBuildData));
+			using (FrameSpans.Measure("demo.logic"))
+			{
+				_logic = new LiveLogic(liveBundleBuildData);
+				_logic.Setup(BootData, _views);
+				_logic.SetSkillLogic(new SkillLogic());
+				_logic.SetScoreLogic(new ScoreLogic(liveBundleBuildData));
+			}
+
 			_roundOver = false;
 			_clockRemainderMs = 0d;
 			currentMusicTimeMs = (long)(-LEAD_IN_SECONDS * 1000f);
