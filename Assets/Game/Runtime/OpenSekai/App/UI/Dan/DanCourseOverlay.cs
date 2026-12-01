@@ -31,6 +31,13 @@ namespace OpenSekai.App.UI
         private const float QUIT_WINDOW = 3f;
         private const string THUMBNAIL_DIRECTORY = "DanJackets";
 
+        /// <summary>Spacing between songs on the progress strip: spread up to the widest, never closer than the narrowest; past that it scrolls.</summary>
+        private const float MIN_STEP = 165f;
+        private const float MAX_STEP = 220f;
+
+        /// <summary>How far an end of the progress strip fades when more songs lie past it.</summary>
+        private const float PROGRESS_FADE = 140f;
+
         private static DanCourseOverlay _instance;
 
         private readonly List<ProgressNode> _nodes = new List<ProgressNode>();
@@ -54,6 +61,9 @@ namespace OpenSekai.App.UI
         private Image _lifeLost;
         private Image _lifeFill;
         private TextMeshProUGUI _lastSong;
+        private RectTransform _progressStrip;
+        private RectTransform _progressWindow;
+        private RectMask2D _progressMask;
         private RectTransform _progress;
         private Button _start;
         private TextMeshProUGUI _countdown;
@@ -352,8 +362,10 @@ namespace OpenSekai.App.UI
         {
             int count = definition.Songs.Count;
             while (_nodes.Count < count) _nodes.Add(new ProgressNode(_progress, _nodes.Count));
-            float width = _progress.rect.width > 0f ? _progress.rect.width : 1000f;
-            float step = count > 1 ? Mathf.Min(220f, width / (count - 1)) : 0f;
+            float width = _progressStrip.rect.width > 0f ? _progressStrip.rect.width : 1000f;
+            float half = ProgressNode.LABEL_WIDTH * 0.5f;
+            float step = count > 1 ? Mathf.Clamp((width - 2f * half) / (count - 1), MIN_STEP, MAX_STEP) : 0f;
+            PlaceProgress(width, 2f * half + (count - 1) * step, half + (Mathf.Clamp(songNumber, 1, count) - 1) * step);
             for (int i = 0; i < _nodes.Count; i++)
             {
                 bool used = i < count;
@@ -362,10 +374,28 @@ namespace OpenSekai.App.UI
                 int number = i + 1;
                 DanSongResult song = attempt != null && i < attempt.Songs.Count ? attempt.Songs[i] : null;
                 string title = song?.Title ?? (i < songs.Count ? songs[i].Title : null);
-                _nodes[i].Root.anchoredPosition = new Vector2(i * step, 0f);
+                _nodes[i].Root.anchoredPosition = new Vector2(half + i * step, 0f);
                 _nodes[i].Bind(number, title, song, number == songNumber, DanStyles.ParseColor(definition.Color),
-                    i < count - 1 ? step : 0f, count > 1 ? Mathf.Min(200f, step - 10f) : 200f);
+                    i < count - 1 ? step : 0f, Mathf.Min(ProgressNode.LABEL_WIDTH, step - 10f));
             }
+        }
+
+        /// <summary>
+        /// Slides a strip <paramref name="length"/> long so the next song (at <paramref name="focus"/>)
+        /// sits mid-window, kept from pulling either end in past the window's edge. A side with songs
+        /// beyond it fades out; a side with none is pushed out of the window so its fade covers nothing.
+        /// </summary>
+        private void PlaceProgress(float width, float length, float focus)
+        {
+            float offset = length <= width ? 0f : Mathf.Clamp(width * 0.5f - focus, width - length, 0f);
+            bool moreLeft = offset < -0.5f;
+            bool moreRight = offset + length > width + 0.5f;
+            float left = moreLeft ? 0f : -PROGRESS_FADE;
+            float right = moreRight ? 0f : PROGRESS_FADE;
+            _progressWindow.offsetMin = new Vector2(left, _progressWindow.offsetMin.y);
+            _progressWindow.offsetMax = new Vector2(right, _progressWindow.offsetMax.y);
+            _progress.anchoredPosition = new Vector2(offset - left, 0f);
+            _progressMask.softness = new Vector2Int(moreLeft || moreRight ? (int)PROGRESS_FADE : 0, 0);
         }
 
         private float _restDuration;
@@ -596,11 +626,24 @@ namespace OpenSekai.App.UI
             // ---------------------------------------------------------------- progress and buttons
             RectTransform bottom = LibraryUi.CreateRect("Bottom", _rest);
             LibraryWidgets.BottomStrip(bottom, margin, margin, DanWidgets.PAGE_BOTTOM, 150f);
-            _progress = LibraryUi.CreateRect("Progress", bottom);
+            _progressStrip = LibraryUi.CreateRect("Progress", bottom);
+            _progressStrip.anchorMin = new Vector2(0f, 0f);
+            _progressStrip.anchorMax = new Vector2(1f, 1f);
+            _progressStrip.offsetMin = Vector2.zero;
+            _progressStrip.offsetMax = new Vector2(-740f, 0f);
+            // The window reaches a little above the strip for the next song's ring; its sides move with the fades.
+            _progressWindow = LibraryUi.CreateRect("Window", _progressStrip);
+            _progressWindow.anchorMin = Vector2.zero;
+            _progressWindow.anchorMax = Vector2.one;
+            _progressWindow.offsetMin = Vector2.zero;
+            _progressWindow.offsetMax = new Vector2(0f, 12f);
+            _progressMask = _progressWindow.gameObject.AddComponent<RectMask2D>();
+            _progress = LibraryUi.CreateRect("Nodes", _progressWindow);
             _progress.anchorMin = new Vector2(0f, 0f);
-            _progress.anchorMax = new Vector2(1f, 1f);
-            _progress.offsetMin = new Vector2(30f, 0f);
-            _progress.offsetMax = new Vector2(-760f, 0f);
+            _progress.anchorMax = new Vector2(0f, 1f);
+            _progress.pivot = new Vector2(0f, 0.5f);
+            _progress.offsetMin = Vector2.zero;
+            _progress.offsetMax = new Vector2(0f, -12f);
 
             const float BUTTON_HEIGHT = 92f;
             _start = ServerWidgets.LabelledButton(bottom, "Start", "立即开始", LibraryIcon.Play, StartNow, 380f, BUTTON_HEIGHT,
@@ -647,6 +690,9 @@ namespace OpenSekai.App.UI
         {
             private const float SIZE = 46f;
 
+            /// <summary>The widest the title and detail under a node get.</summary>
+            internal const float LABEL_WIDTH = 200f;
+
             private readonly Image _line;
             private readonly Image _disc;
             private readonly Image _ring;
@@ -672,10 +718,10 @@ namespace OpenSekai.App.UI
                 LibraryUi.Stretch(_number.rectTransform);
                 _title = PackWidgets.UserLabel("Title", Root, string.Empty, 17f, LibraryTheme.Colors.TextSecondary, FontStyles.Bold,
                     TextAlignmentOptions.Center);
-                LibraryWidgets.Place(_title.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(200f, 26f));
+                LibraryWidgets.Place(_title.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(LABEL_WIDTH, 26f));
                 _detail = LibraryWidgets.Label("Detail", Root, string.Empty, 15f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                     TextAlignmentOptions.Center);
-                LibraryWidgets.Place(_detail.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(200f, 22f));
+                LibraryWidgets.Place(_detail.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(LABEL_WIDTH, 22f));
             }
 
             internal RectTransform Root { get; }
