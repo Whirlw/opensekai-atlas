@@ -118,7 +118,8 @@ namespace OpenSekai.App.Library
             if (e.RetryKey != null) _retry = Math.Max(_retry, Increment(_retries, e.RetryKey));
             bool aureole = e.Passed != null && e.Passed.Songs.All(song => song.Score.totalComboCount > 0 &&
                 song.Score.autoCount == 0 && 100L * song.Score.perfectCount >= 99L * song.Score.totalComboCount);
-            bool coda = e.Passed?.Songs.Count >= 4 && e.Passed.Songs.All(song => song.Ranked == true && song.PlayLevel >= 32 &&
+            // A slowed song is not the chart as written, so it cannot count towards 终乐章.
+            bool coda = e.Passed?.Songs.Count >= 4 && e.Passed.Songs.All(song => song.Ranked == true && song.PlayLevel >= 32 && !song.Slowed &&
                 RankingRules.Award(song.Kind, false, song.Score) == ClearAward.AllPerfect);
             int chain = ComboWindow(0, false);
             int prism = PrismWindow();

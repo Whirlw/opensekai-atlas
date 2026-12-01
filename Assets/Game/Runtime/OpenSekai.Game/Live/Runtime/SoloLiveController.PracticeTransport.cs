@@ -19,6 +19,8 @@ namespace Sekai.Core.Live
 		private void PracticeRate(double rate)
 		{
 			if (!(rate >= PracticeStep.MIN_SPEED && rate <= PracticeStep.MAX_SPEED)) throw new ArgumentOutOfRangeException(nameof(rate));
+			_rateLow = Math.Min(_rateLow, rate);
+			_rateHigh = Math.Max(_rateHigh, rate);
 			LiveConfig.PracticeWindowScale = PracticePlan.JudgmentFollows ? 1f : (float)rate;
 			LiveConfig.PracticeScrollScale = PracticePlan.SpeedFollows ? 1f : (float)rate;
 			var session = _liveLogic.Session;

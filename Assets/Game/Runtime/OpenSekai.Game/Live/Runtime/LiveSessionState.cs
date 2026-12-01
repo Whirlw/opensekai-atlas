@@ -42,7 +42,9 @@ namespace Sekai.Core.Live
 			IsAuto = bootData?.IsAuto == true;
 			Views = views;
 			ApplicationLocalSettings.LoadFromStorage();
-			NoteDisplayTimeOffset = LiveConfig.GetNoteDisplayOffsetTime(bootData?.LiveSettingData?.NoteSpeed ?? 6f);
+			// A rate that the scroll does not follow (a 段位 song's) is set before the bind, so notes keep their speed on screen.
+			NoteDisplayTimeOffset = LiveConfig.GetNoteDisplayOffsetTime(bootData?.LiveSettingData?.NoteSpeed ?? 6f)
+				* LiveConfig.PracticeScrollScale;
 			MusicScore = bootData?.MusicData?.MusicScore ?? new MusicScore();
 			if (bootData?.MusicData != null)
 			{

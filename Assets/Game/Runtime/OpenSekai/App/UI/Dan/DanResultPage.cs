@@ -635,6 +635,10 @@ namespace OpenSekai.App.UI
                 _title.text = title;
                 _title.color = _played ? LibraryTheme.Colors.TextPrimary : LibraryTheme.Colors.TextMuted;
                 string difficulty = info?.Difficulty != null ? info.Difficulty + "  ·  " : string.Empty;
+                // A 段位's rates never move the judgement windows.
+                float rate = definition != null && number - 1 < definition.SongRates.Count ? definition.SongRates[number - 1] : 1f;
+                if (!RateCopy.IsPlain(rate))
+                    difficulty += "<color=#" + ColorUtility.ToHtmlStringRGB(RateCopy.Color(false)) + ">" + RateCopy.Format(rate) + "</color>  ·  ";
                 if (!_played)
                 {
                     _meta.text = difficulty + "未开始";

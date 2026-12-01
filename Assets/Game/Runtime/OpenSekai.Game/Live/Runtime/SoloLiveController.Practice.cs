@@ -13,6 +13,9 @@ namespace Sekai.Core.Live
         private const double RESUME_COUNTDOWN_SECONDS = 3d;
         // What the plan built for this take; a clip that starts over builds it again.
         private readonly List<GameObject> _practiceViews = new List<GameObject>();
+        // The rates this take went through, for the result page.
+        private double _rateLow = 1d;
+        private double _rateHigh = 1d;
 
         private void StartPractice()
         {
@@ -23,6 +26,8 @@ namespace Sekai.Core.Live
                 () => music.AudioToChartTime(currentMusicTimeMs / 1000d),
                 PracticeJump, PracticeRate, PracticeBoundary, PracticeHold, PracticeContinue, QuitPractice,
                 RESUME_COUNTDOWN_SECONDS, () => LiveViewExt.Countdown(_liveViews));
+            _rateLow = double.PositiveInfinity;
+            _rateHigh = double.NegativeInfinity;
             _practice.Restart();
             int before = transform.childCount;
             PracticePlan.CreateControls(transform, _practice);

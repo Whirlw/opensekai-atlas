@@ -169,6 +169,36 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void ARunAtAnotherRateIsMarkedInTheColorOfItsJudgementWindows()
+        {
+            ResultPage page = Create();
+            page.Show(SettlementSamples.Create(SettlementExample.FirstClear), null, _accent);
+            page.Skip();
+            Assert.That(Find<RectTransform>(page, "Rate").gameObject.activeSelf, Is.False, "1x is not marked");
+
+            page.Show(SettlementSamples.Create(SettlementExample.FirstClear).WithRate(2d, 2d, true), null, _accent);
+            page.Skip();
+            var label = Find<RectTransform>(page, "Rate").GetComponentInChildren<TextMeshProUGUI>(true);
+            Assert.That(Find<RectTransform>(page, "Rate").gameObject.activeSelf, Is.True);
+            Assert.That(label.text, Is.EqualTo("2x"));
+            Assert.That((Color32)label.color, Is.EqualTo(RateCopy.WindowsFollow));
+
+            page.Show(SettlementSamples.Create(SettlementExample.FirstClear).WithRate(0.7d, 1d, false), null, _accent);
+            page.Skip();
+            Assert.That(ChipText(page, "Rate"), Is.EqualTo("0.7x–1x"), "a practice that changed its rate shows the span");
+            Assert.That((Color32)label.color, Is.EqualTo(RateCopy.WindowsKept));
+        }
+
+        [Test]
+        public void RatesAreWrittenShort()
+        {
+            Assert.That(RateCopy.Format(2d), Is.EqualTo("2x"));
+            Assert.That(RateCopy.Format(0.75d), Is.EqualTo("0.75x"));
+            Assert.That(RateCopy.Format(1.2d, 1.2d), Is.EqualTo("1.2x"));
+            Assert.That(RateCopy.IsPlain(1d), Is.True);
+        }
+
+        [Test]
         public void BackAndRetryCloseThePageAndReportTheRun()
         {
             PlayResult retried = null;

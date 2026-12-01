@@ -544,7 +544,10 @@ namespace OpenSekai.Tests.EditMode.Packages
         [TestCase(5, 32, true, 989, false, false)]
         [TestCase(4, 31, true, 1000, false, true)]
         [TestCase(4, 32, false, 1000, false, true)]
-        public void CourseChecksEverySongIncludingRepeatedKeys(int count, int level, bool ranked, int lastPerfect, bool coda, bool aureole)
+        [TestCase(4, 32, true, 1000, true, true, 1.2f)]
+        [TestCase(4, 32, true, 1000, false, true, 0.9f)]
+        public void CourseChecksEverySongIncludingRepeatedKeys(int count, int level, bool ranked, int lastPerfect, bool coda, bool aureole,
+            float lastRate = 1f)
         {
             var dan = new DanDefinition(10, new DanDamage(0, 1, 2, 3, 4),
                 Enumerable.Repeat("https://test.org/levels/a", count).ToArray(), "Dan", "star", "#112233");
@@ -554,7 +557,7 @@ namespace OpenSekai.Tests.EditMode.Packages
                 int perfect = i + 1 == count ? lastPerfect : 1000;
                 attempt = attempt.Append(dan, new DanSongResult("same", "Same", PlayResultKind.Completed, 15, 10,
                     new LiveScore { life = 10, totalComboCount = 1000, maxCombo = 1000, perfectCount = perfect, greatCount = 1000 - perfect },
-                    _epoch.AddMinutes(i), ranked, level));
+                    _epoch.AddMinutes(i), ranked, level, i + 1 == count ? lastRate : 1f));
                 _store.SaveDanAttempt(dan, attempt);
             }
             Assert.That(Item("CODA-01").ReachedAtUtc.HasValue, Is.EqualTo(coda));

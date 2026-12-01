@@ -50,6 +50,7 @@ namespace OpenSekai.App.UI
         private TextMeshProUGUI _title;
         private Chip _kindChip;
         private Chip _modeChip;
+        private Chip _rateChip;
 
         private GameObject _scoreHero;
         private RectTransform _award;
@@ -175,6 +176,7 @@ namespace OpenSekai.App.UI
 
             _kindChip = new Chip(column, "Kind", infoTop + 156f, CHIP_HEIGHT);
             _modeChip = new Chip(column, "Mode", infoTop + 156f, CHIP_HEIGHT);
+            _rateChip = new Chip(column, "Rate", infoTop + 156f, CHIP_HEIGHT);
         }
 
         private void BuildHero(RectTransform results)
@@ -379,7 +381,13 @@ namespace OpenSekai.App.UI
             _level.text = result.PlayLevel > 0 ? "LV " + result.PlayLevel : string.Empty;
             _kindChip.Set(result.KindText, KindColor(result));
             _modeChip.Set(ResultCopy.Mode(result), LibraryTheme.Colors.TextSecondary);
-            _modeChip.Layout(_kindChip.Layout(0f) + 10f);
+            float modeEnd = _modeChip.Layout(_kindChip.Layout(0f) + 10f);
+            _rateChip.SetShown(result.HasRate);
+            if (result.HasRate)
+            {
+                _rateChip.Set(RateCopy.Format(result.RateLow, result.RateHigh), RateCopy.Color(result.JudgmentFollowsRate));
+                _rateChip.Layout(modeEnd + 10f);
+            }
 
             bool hasScore = result.HasScore;
             _scoreHero.SetActive(hasScore);

@@ -82,6 +82,7 @@ namespace Sekai.Core.Live
 			LoadSound();
 			_liveViews = LiveViewFactory.Create(BootData, transform);
 			LiveViewExt.Setup(_liveViews, this);
+			CreateRateBadge();
 			RetryProcess();
 			BuildTimelineSpan(BootData.MusicData?.MusicScore);
 			AlignPracticeRange();
@@ -518,6 +519,18 @@ namespace Sekai.Core.Live
 				boot.RecordRetryStart?.Invoke(_playId, boot.CustomMusicScoreKey, boot.RetrySourceId, boot.RetrySource);
 		}
 
+		/// <summary>
+		/// The 「2x」 mark in the corner, for a live that can play at another rate. Its color says whether the
+		/// judgement windows follow the rate; a 段位's never do.
+		/// </summary>
+		private void CreateRateBadge()
+		{
+			if (PracticePlan is { Kind: not PracticePlanKind.Pick })
+				LiveRateBadges.Create(transform, () => TimelinePlaybackRate, PracticePlan.JudgmentFollows);
+			else if (DanSong is { Rate: not 1f })
+				LiveRateBadges.Create(transform, () => TimelinePlaybackRate, false);
+		}
+
 		private void RetryProcess()
 		{
 			_liveLogic?.ConnectorAudio.Reset();
@@ -527,6 +540,10 @@ namespace Sekai.Core.Live
 				_liveLogic.Failed -= OnFailed;
 			}
 
+			// A 段位 plays its rate as written for everyone: neither the scroll nor the judgement windows follow
+			// it, so a 1.2× song is the same chart, heard faster. Set before the setup, which binds the notes.
+			float danRate = DanSong is { Rate: not 1f } ? DanSong.Rate : 1f;
+			if (PracticePlan == null) LiveConfig.PracticeWindowScale = LiveConfig.PracticeScrollScale = danRate;
 			_liveLogic = new LiveLogic(liveBundleBuildData);
 			_liveLogic.Setup(BootData, _liveViews);
 			if (DanSong is { Rate: not 1f } dan)
@@ -600,6 +617,7 @@ namespace Sekai.Core.Live
 		protected override void OnDestroy()
 		{
 			if (_practice != null) ResetPracticeRate();
+			LiveConfig.PracticeWindowScale = LiveConfig.PracticeScrollScale = 1f;
 			_liveLogic?.ConnectorAudio.Reset();
 			(BootData as FreeLiveBootData)?.ReleaseMaterialAudio();
 			LatencyCapture.End("destroy");
@@ -677,7 +695,9 @@ namespace Sekai.Core.Live
 				if (LatencyCapture.Active)
 					LatencyCapture.Record("finish_history", value: (Time.realtimeSinceStartupAsDouble - historyStart) * 1000d);
 				if (BootData is FreeLiveBootData free && free.ReturnScene == SceneManager.Scene.Library)
-					PlayResultHandoff.Publish(PlayResult.FromBootData(free, kind, score, _settlement));
+					PlayResultHandoff.Publish(PlayResult.FromBootData(free, kind, score, _settlement)
+						.WithRate(double.IsInfinity(_rateLow) ? 1d : _rateLow, double.IsInfinity(_rateHigh) ? 1d : _rateHigh,
+							PracticePlan?.JudgmentFollows ?? false));
 			}
 
 			// The chart is done but the music runs on: the result effect waits for it unless the player

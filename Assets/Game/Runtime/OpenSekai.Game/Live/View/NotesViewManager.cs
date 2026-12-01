@@ -100,7 +100,8 @@ namespace Sekai.Live
 				yield return null;
 				_pairNoteLineView = CreateLineView<PairNoteLineView>("PairNoteLineView");
 				_pairNoteLineView.Setup(baseController.BootData?.MusicData?.MusicScore,
-					LiveConfig.GetNoteDisplayOffsetTime(baseController.BootData?.LiveSettingData?.NoteSpeed ?? 6f), _skin);
+					LiveConfig.GetNoteDisplayOffsetTime(baseController.BootData?.LiveSettingData?.NoteSpeed ?? 6f)
+					* LiveConfig.PracticeScrollScale, _skin);
 			}
 
 			SetupNoteMask(noteShowRate);

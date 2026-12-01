@@ -96,12 +96,12 @@ namespace OpenSekai.App.UI
 
         internal static bool SpeedFollows
         {
-            get => PlayerPrefs.GetInt("practice.speedFollows", 0) == 1;
+            get => PlayerPrefs.GetInt("practice.speedFollows", 1) == 1;
             set => PlayerPrefs.SetInt("practice.speedFollows", value ? 1 : 0);
         }
         internal static bool JudgmentFollows
         {
-            get => PlayerPrefs.GetInt("practice.judgmentFollows", 0) == 1;
+            get => PlayerPrefs.GetInt("practice.judgmentFollows", 1) == 1;
             set => PlayerPrefs.SetInt("practice.judgmentFollows", value ? 1 : 0);
         }
         // The decoded chart supplies its actual lower bound at boot, including any pre-BGM notes.

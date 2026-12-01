@@ -154,7 +154,7 @@ namespace OpenSekai.App.Playback
                     _finishedSong = true;
                     RemainingLife = score.life;
                     var row = new DanSongResult(song.ScoreKey, song.Title, kind, Math.Max(0L, time), startLife, score,
-                        DateTimeOffset.UtcNow, song.Ranked, song.PlayLevel);
+                        DateTimeOffset.UtcNow, song.Ranked, song.PlayLevel, Definition.SongRates[SongNumber - 1]);
                     var updated = Attempt.Append(Definition, row);
                     try
                     {

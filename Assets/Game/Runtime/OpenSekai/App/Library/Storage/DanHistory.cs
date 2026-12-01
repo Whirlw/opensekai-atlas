@@ -29,9 +29,17 @@ namespace OpenSekai.App.Library
         [JsonProperty(Required = Required.Default, NullValueHandling = NullValueHandling.Ignore)]
         public int? PlayLevel { get; }
 
+        /// <summary>The song's playback rate in the 段位; null at 1x and in rows saved before rates were recorded.</summary>
+        [JsonProperty(Required = Required.Default, NullValueHandling = NullValueHandling.Ignore)]
+        public float? Rate { get; }
+
+        /// <summary>True when the song was played slower than written.</summary>
+        [JsonIgnore]
+        public bool Slowed => Rate < 1f;
+
         [JsonConstructor]
         internal DanSongResult(string scoreKey, string title, PlayResultKind kind, long positionMs, int startingLife,
-            LiveScore score, DateTimeOffset? finishedUtc = null, bool? ranked = null, int? playLevel = null)
+            LiveScore score, DateTimeOffset? finishedUtc = null, bool? ranked = null, int? playLevel = null, float? rate = null)
         {
             ScoreKey = scoreKey;
             Title = title;
@@ -42,6 +50,7 @@ namespace OpenSekai.App.Library
             FinishedUtc = finishedUtc;
             Ranked = ranked;
             PlayLevel = playLevel;
+            Rate = rate == 1f ? null : rate;
         }
     }
 

@@ -41,6 +41,27 @@ namespace OpenSekai.Shared.Playback
         public int AutoCount { get; }
         public bool IsAllPerfect => Award == ClearAward.AllPerfect;
 
+        /// <summary>The lowest playback rate the run went through; 1 for a run at normal speed.</summary>
+        public double RateLow { get; private set; } = 1d;
+
+        /// <summary>The highest playback rate the run went through; 1 for a run at normal speed.</summary>
+        public double RateHigh { get; private set; } = 1d;
+
+        /// <summary>Whether the judgement windows scaled with the rate.</summary>
+        public bool JudgmentFollowsRate { get; private set; }
+
+        /// <summary>True when any part of the run was not played at 1x.</summary>
+        public bool HasRate => Math.Abs(RateLow - 1d) > 0.0005d || Math.Abs(RateHigh - 1d) > 0.0005d;
+
+        /// <summary>Records the rates the run went through (practice can change it while it plays).</summary>
+        public PlayResult WithRate(double low, double high, bool judgmentFollows)
+        {
+            RateLow = Math.Min(low, high);
+            RateHigh = Math.Max(low, high);
+            JudgmentFollowsRate = judgmentFollows;
+            return this;
+        }
+
         /// <summary>User-facing failure text; only set for <see cref="PlayResultKind.LoadError"/>.</summary>
         public string Message { get; }
 

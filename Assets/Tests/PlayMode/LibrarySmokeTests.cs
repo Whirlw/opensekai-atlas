@@ -707,6 +707,10 @@ namespace OpenSekai.Tests.PlayMode
             yield return WaitFor(() => menu.gameObject.activeSelf, 5f, "opening the practice pause menu");
             controls.SetRate(2d);
             Assert.That(LiveConfig.PracticeWindowScale, Is.EqualTo(2f));
+            var badge = live.GetComponentInChildren<LiveRateBadge>();
+            badge.Refresh();
+            Assert.That(badge.Text, Is.EqualTo("2x"));
+            Assert.That(badge.Color, Is.EqualTo(RateCopy.WindowsKept), "the windows do not follow this practice's rate");
             Assert.That(((FreeLiveBootData)live.BootData).CustomMusicScoreRanked, Is.False);
             controls.Seek(controls.MaximumSeconds - 0.25d);
             controls.TogglePause();
@@ -715,6 +719,7 @@ namespace OpenSekai.Tests.PlayMode
             var result = Object.FindFirstObjectByType<ResultPage>().Current;
             Assert.That(result.Settlement, Is.Not.Null);
             Assert.That(result.Settlement.Eligibility, Is.EqualTo(RankingEligibility.Unranked));
+            Assert.That((result.RateLow, result.RateHigh, result.JudgmentFollowsRate), Is.EqualTo((1d, 2d, false)));
             Assert.That(LiveConfig.PracticeWindowScale, Is.EqualTo(1f));
         }
 
@@ -1595,6 +1600,13 @@ namespace OpenSekai.Tests.PlayMode
                                     source.isPlaying && Mathf.Abs(source.pitch - rate) < 0.001f), 45f, "playing course audio at " + rate);
                             live.Pause();
                             Assert.That(live.JustPlayingState, Is.True);
+                            // A 段位's rate moves neither the judgement windows nor the scroll.
+                            Assert.That(LiveConfig.PracticeWindowScale, Is.EqualTo(rate));
+                            Assert.That(LiveConfig.PracticeScrollScale, Is.EqualTo(rate));
+                            var badge = live.GetComponentInChildren<LiveRateBadge>();
+                            badge.Refresh();
+                            Assert.That(badge.Text, Is.EqualTo(RateCopy.Format(rate)));
+                            Assert.That(badge.Color, Is.EqualTo(RateCopy.WindowsKept));
                             if (number == 2) Assert.That(service.RemainingLife, Is.Zero);
                         }
                     }
