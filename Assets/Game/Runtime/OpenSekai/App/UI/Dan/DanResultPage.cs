@@ -54,12 +54,20 @@ namespace OpenSekai.App.UI
     internal sealed class DanResultPage : IDisposable
     {
         private const float LEFT_WIDTH = 600f;
+
+        /// <summary>Room above the title bar and below the buttons, so neither crowds the screen's edge.</summary>
+        private const float PAGE_TOP = 28f;
+        private const float PAGE_BOTTOM = 64f;
+
+        /// <summary>The song card is smaller than its column and sits in the middle of it, these gaps on every side.</summary>
+        private const float CARD_INSET_X = 50f;
+        private const float CARD_INSET_Y = 44f;
         /// <summary>Rows that fill the list; a longer course scrolls.</summary>
         private const int VISIBLE_ROWS = 4;
 
         /// <summary>The row height when the list has no size yet; the real one splits the list among <see cref="VISIBLE_ROWS"/>.</summary>
-        private const float ROW_HEIGHT = 190f;
-        private const float ROW_GAP = 14f;
+        private const float ROW_HEIGHT = 160f;
+        private const float ROW_GAP = 12f;
         private const float ROW_STAGGER = 0.16f;
         private const float ROW_DRAIN = 0.4f;
         private const float VERDICT = 0.35f;
@@ -130,7 +138,7 @@ namespace OpenSekai.App.UI
 
             RectTransform bar = LibraryUi.CreateRect("TopBar", _root);
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
-            LibraryWidgets.TopStrip(bar, margin, margin, 0f, LibraryTheme.Layout.TOP_BAR_HEIGHT);
+            LibraryWidgets.TopStrip(bar, margin, margin, PAGE_TOP, LibraryTheme.Layout.TOP_BAR_HEIGHT);
             float control = LibraryTheme.Layout.CONTROL_HEIGHT;
             Button back = ServerWidgets.IconButton(bar, "Back", LibraryIcon.Back, () => _onBack?.Invoke(), UiCue.Back);
             LibraryWidgets.Place((RectTransform)back.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(control, control));
@@ -143,7 +151,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_fingerprint.Root, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, _fingerprint.Root.sizeDelta);
 
             RectTransform body = LibraryUi.CreateRect("Body", _root);
-            LibraryWidgets.Inset(body, margin, 40f, margin, LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
+            LibraryWidgets.Inset(body, margin, PAGE_BOTTOM, margin, PAGE_TOP + LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
 
             yield return null;
 
@@ -202,7 +210,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place((RectTransform)_equip.transform, topLeft, topLeft, new Vector2(12f, -550f), new Vector2(220f, EQUIP_HEIGHT));
 
             _error = PackWidgets.Paragraph(left, "Error", string.Empty, 18f, LibraryTheme.Colors.Danger);
-            LibraryWidgets.TopStrip(_error.rectTransform, 12f, 20f, 620f, 60f);
+            // Only a course that stopped early has an error, never a pass, so it takes the award line's place.
+            LibraryWidgets.TopStrip(_error.rectTransform, 12f, 20f, 508f, 60f);
 
             float height = LibraryTheme.Layout.PRIMARY_BUTTON_HEIGHT;
             Button retry = ServerWidgets.LabelledButton(left, "Retry", "再次挑战", LibraryIcon.Refresh, () => _onRetry?.Invoke(_model?.Definition),
@@ -217,7 +226,7 @@ namespace OpenSekai.App.UI
 
             // ---------------------------------------------------------------- the songs
             RectTransform right = LibraryUi.CreateRect("Right", body);
-            LibraryWidgets.Inset(right, LEFT_WIDTH + 40f, 0f, 0f, 0f);
+            LibraryWidgets.Inset(right, LEFT_WIDTH + 40f + CARD_INSET_X, CARD_INSET_Y, CARD_INSET_X, CARD_INSET_Y);
             Image card = LibraryWidgets.Panel("Card", right, 30f, HomeTheme.Colors.Card);
             LibraryUi.Stretch(card.rectTransform);
             LibraryWidgets.Outline(card, 30f);
@@ -521,10 +530,10 @@ namespace OpenSekai.App.UI
             private readonly CanvasGroup _group;
             private readonly Image _background;
             private readonly Image _disc;
-            private const float TEXT_LEFT = 126f;
-            private const float SCORE_WIDTH = 240f;
-            private const float JUDGES_WIDTH = 340f;
-            private const float JUDGES_RIGHT = SCORE_WIDTH + 32f;
+            private const float TEXT_LEFT = 108f;
+            private const float SCORE_WIDTH = 210f;
+            private const float JUDGES_WIDTH = 300f;
+            private const float JUDGES_RIGHT = SCORE_WIDTH + 28f;
 
             private readonly TextMeshProUGUI _number;
             private readonly TextMeshProUGUI _title;
@@ -554,9 +563,9 @@ namespace OpenSekai.App.UI
                 // Everything sits on the row's middle, so the row can be as tall as the list makes it.
                 Vector2 left = new Vector2(0f, 0.5f);
                 Vector2 right = new Vector2(1f, 0.5f);
-                _disc = LibraryWidgets.Panel("Disc", inner, 36f, HomeTheme.Colors.Chip);
-                LibraryWidgets.Place(_disc.rectTransform, left, left, new Vector2(26f, 0f), new Vector2(72f, 72f));
-                _number = LibraryWidgets.Label("Number", _disc.transform, "1", 38f, LibraryTheme.Colors.TextPrimary, FontStyles.Normal,
+                _disc = LibraryWidgets.Panel("Disc", inner, 30f, HomeTheme.Colors.Chip);
+                LibraryWidgets.Place(_disc.rectTransform, left, left, new Vector2(22f, 0f), new Vector2(60f, 60f));
+                _number = LibraryWidgets.Label("Number", _disc.transform, "1", 32f, LibraryTheme.Colors.TextPrimary, FontStyles.Normal,
                     TextAlignmentOptions.Center);
                 LibraryUi.UseCondensedFont(_number);
                 _number.overflowMode = TextOverflowModes.Overflow;
@@ -566,18 +575,18 @@ namespace OpenSekai.App.UI
                 copy.anchorMin = left;
                 copy.anchorMax = right;
                 copy.pivot = new Vector2(0f, 0.5f);
-                copy.offsetMin = new Vector2(TEXT_LEFT, -56f);
-                copy.offsetMax = new Vector2(-(JUDGES_RIGHT + JUDGES_WIDTH + 28f), 56f);
-                _title = PackWidgets.UserLabel("Title", copy, string.Empty, 32f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
-                LibraryWidgets.TopStrip(_title.rectTransform, 0f, 0f, 0f, 44f);
-                _meta = PackWidgets.UserLabel("Meta", copy, string.Empty, 21f, LibraryTheme.Colors.TextMuted);
+                copy.offsetMin = new Vector2(TEXT_LEFT, -46f);
+                copy.offsetMax = new Vector2(-(JUDGES_RIGHT + JUDGES_WIDTH + 24f), 46f);
+                _title = PackWidgets.UserLabel("Title", copy, string.Empty, 28f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+                LibraryWidgets.TopStrip(_title.rectTransform, 0f, 0f, 0f, 38f);
+                _meta = PackWidgets.UserLabel("Meta", copy, string.Empty, 19f, LibraryTheme.Colors.TextMuted);
                 _meta.richText = true;
-                LibraryWidgets.TopStrip(_meta.rectTransform, 0f, 0f, 50f, 32f);
+                LibraryWidgets.TopStrip(_meta.rectTransform, 0f, 0f, 42f, 28f);
 
                 // Life bar under the title: the full width is the course's starting life.
                 Image track = LibraryWidgets.Panel("Track", copy, 5f, HomeTheme.Colors.Chip);
                 _track = track.rectTransform;
-                LibraryWidgets.TopStrip(_track, 0f, 0f, 100f, 10f);
+                LibraryWidgets.TopStrip(_track, 0f, 0f, 84f, 8f);
                 _lost = LibraryWidgets.Panel("Lost", _track, 5f, HomeTheme.Colors.WithAlpha(LibraryTheme.Colors.Danger, 150));
                 _kept = LibraryWidgets.Panel("Kept", _track, 5f, DanCopy.Life);
                 foreach (Image part in new[] { _lost, _kept })
@@ -589,7 +598,7 @@ namespace OpenSekai.App.UI
                 }
 
                 RectTransform judges = LibraryUi.CreateRect("Judges", inner);
-                LibraryWidgets.Place(judges, right, right, new Vector2(-JUDGES_RIGHT, 0f), new Vector2(JUDGES_WIDTH, 84f));
+                LibraryWidgets.Place(judges, right, right, new Vector2(-JUDGES_RIGHT, 0f), new Vector2(JUDGES_WIDTH, 74f));
                 for (int i = 0; i < 5; i++)
                 {
                     RectTransform cell = LibraryUi.CreateRect(DanCopy.JudgeNames[i], judges);
@@ -597,27 +606,27 @@ namespace OpenSekai.App.UI
                     cell.anchorMax = new Vector2((i + 1) / 5f, 1f);
                     cell.offsetMin = Vector2.zero;
                     cell.offsetMax = Vector2.zero;
-                    TextMeshProUGUI name = LibraryWidgets.Label("Name", cell, DanCopy.JudgeNames[i], 16f, DanCopy.JudgeColors[i],
+                    TextMeshProUGUI name = LibraryWidgets.Label("Name", cell, DanCopy.JudgeNames[i], 14f, DanCopy.JudgeColors[i],
                         FontStyles.Bold, TextAlignmentOptions.Center);
                     LibraryUi.UseCondensedFont(name);
                     name.overflowMode = TextOverflowModes.Overflow;
-                    LibraryWidgets.TopStrip(name.rectTransform, 0f, 0f, 4f, 24f);
-                    _judges[i] = LibraryWidgets.Label("Value", cell, "0", 34f, LibraryTheme.Colors.TextSecondary, FontStyles.Normal,
+                    LibraryWidgets.TopStrip(name.rectTransform, 0f, 0f, 4f, 22f);
+                    _judges[i] = LibraryWidgets.Label("Value", cell, "0", 30f, LibraryTheme.Colors.TextSecondary, FontStyles.Normal,
                         TextAlignmentOptions.Center);
                     LibraryUi.UseCondensedFont(_judges[i]);
                     _judges[i].overflowMode = TextOverflowModes.Overflow;
-                    LibraryWidgets.Inset(_judges[i].rectTransform, 0f, 4f, 0f, 32f);
+                    LibraryWidgets.Inset(_judges[i].rectTransform, 0f, 4f, 0f, 28f);
                 }
 
-                _score = LibraryWidgets.Label("Score", inner, string.Empty, 56f, LibraryTheme.Colors.TextPrimary, FontStyles.Normal,
+                _score = LibraryWidgets.Label("Score", inner, string.Empty, 48f, LibraryTheme.Colors.TextPrimary, FontStyles.Normal,
                     TextAlignmentOptions.BottomRight);
                 LibraryUi.UseCondensedFont(_score);
                 _score.overflowMode = TextOverflowModes.Overflow;
-                LibraryWidgets.Place(_score.rectTransform, right, new Vector2(1f, 0f), new Vector2(-28f, -8f), new Vector2(SCORE_WIDTH, 68f));
-                _change = LibraryWidgets.Label("Change", inner, string.Empty, 22f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
+                LibraryWidgets.Place(_score.rectTransform, right, new Vector2(1f, 0f), new Vector2(-24f, -6f), new Vector2(SCORE_WIDTH, 58f));
+                _change = LibraryWidgets.Label("Change", inner, string.Empty, 19f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                     TextAlignmentOptions.TopRight);
                 _change.richText = true;
-                LibraryWidgets.Place(_change.rectTransform, right, Vector2.one, new Vector2(-28f, -16f), new Vector2(SCORE_WIDTH, 32f));
+                LibraryWidgets.Place(_change.rectTransform, right, Vector2.one, new Vector2(-24f, -12f), new Vector2(SCORE_WIDTH, 28f));
             }
 
             internal RectTransform Root { get; }
