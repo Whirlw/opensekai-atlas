@@ -90,6 +90,40 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(FrameSpans.Active, Is.False);
         }
 
+        [UnityTest]
+        public IEnumerator EachCamerasRenderIsASpanUnderItsName()
+        {
+            LongFrameLog.Remove();
+            LongFrameLog.Install();
+            var camera = new UnityEngine.GameObject("SpanProbeCamera", typeof(UnityEngine.Camera)).GetComponent<UnityEngine.Camera>();
+            camera.enabled = false;
+            var target = new UnityEngine.RenderTexture(64, 64, 16);
+            camera.targetTexture = target;
+            try
+            {
+                yield return null;
+                FrameSpans.Drain(null, 0d);
+                camera.Render();
+                var text = new StringBuilder();
+                FrameSpans.Drain(text, 0d);
+                Assert.That(text.ToString(), Does.Match(@"(^| )camera:SpanProbeCamera=\d+\.\d"));
+
+                LongFrameLog.Remove();
+                FrameSpans.Active = true;
+                camera.Render();
+                text.Clear();
+                FrameSpans.Drain(text, 0d);
+                Assert.That(text.ToString(), Does.Not.Contain("camera:"), "removed, it no longer times cameras");
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                UnityEngine.Object.Destroy(camera.gameObject);
+                target.Release();
+                UnityEngine.Object.Destroy(target);
+            }
+        }
+
         private static int CountSystems(PlayerLoopSystem system)
         {
             int count = 1;

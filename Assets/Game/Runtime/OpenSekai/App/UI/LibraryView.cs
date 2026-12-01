@@ -113,6 +113,9 @@ namespace OpenSekai.App.UI
             // A dedicated camera keeps the page self-contained (no ScreenManager camera stack),
             // and makes the UI capturable through camera-based screenshots.
             _uiCamera = CreateUiCamera();
+            // Off from the start for a page built out of sight: otherwise it draws a frame of itself
+            // before the first build step ends and ApplyVisibility runs.
+            _uiCamera.enabled = _visible && _presented;
             _page.AddComponent<AudioListener>();
             Sekai.SoundManager.NotifySceneAudioListenersChanged();
             Canvas canvas = _page.AddComponent<Canvas>();

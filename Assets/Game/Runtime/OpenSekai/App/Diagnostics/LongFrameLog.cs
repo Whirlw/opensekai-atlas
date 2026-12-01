@@ -5,8 +5,10 @@ using System.Globalization;
 using System.Text;
 using OpenSekai.App.UI;
 using OpenSekai.Shared.Diagnostics;
+using UnityEngine;
 using UnityEngine.LowLevel;
 using UnityEngine.PlayerLoop;
+using UnityEngine.Rendering;
 
 namespace OpenSekai.Diagnostics
 {
@@ -42,6 +44,8 @@ namespace OpenSekai.Diagnostics
         private static int _collections;
         private static int _frames;
         private static long _windowStart;
+        private static FrameSpans.Scope _camera;
+        private static readonly Dictionary<Camera, string> _cameraLabels = new Dictionary<Camera, string>();
 
         internal static void Install()
         {
@@ -80,12 +84,19 @@ namespace OpenSekai.Diagnostics
 
             loop.subSystemList = systems;
             PlayerLoop.SetPlayerLoop(loop);
+            RenderPipelineManager.beginCameraRendering += BeginCamera;
+            RenderPipelineManager.endCameraRendering += EndCamera;
         }
 
         internal static void Remove()
         {
             if (!_installed) return;
             _installed = false;
+            RenderPipelineManager.beginCameraRendering -= BeginCamera;
+            RenderPipelineManager.endCameraRendering -= EndCamera;
+            _camera.Dispose();
+            _camera = default;
+            _cameraLabels.Clear();
             FrameSpans.Active = false;
             FrameSpans.Drain(null, 0d);
 
@@ -224,6 +235,24 @@ namespace OpenSekai.Diagnostics
             children.Insert(at, StampSystem(index));
             parent.subSystemList = children.ToArray();
             return parent;
+        }
+
+        // The render stretch is every camera's turn in one; a span per camera says whose turn a stall was.
+        private static void BeginCamera(ScriptableRenderContext context, Camera camera)
+        {
+            if (!_cameraLabels.TryGetValue(camera, out string label))
+            {
+                label = "camera:" + camera.name;
+                _cameraLabels[camera] = label;
+            }
+
+            _camera = FrameSpans.Measure(label);
+        }
+
+        private static void EndCamera(ScriptableRenderContext context, Camera camera)
+        {
+            _camera.Dispose();
+            _camera = default;
         }
 
         private static PlayerLoopSystem StampSystem(int index) => new PlayerLoopSystem
