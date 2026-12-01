@@ -66,7 +66,7 @@ namespace OpenSekai.App.UI
         internal HomeClipArt(RectTransform root)
         {
             Vector2 center = new Vector2(0.5f, 0.5f);
-            Color32 tint = HomeTheme.Colors.Violet;
+            Color32 tint = HomeTheme.Colors.Rose;
             Color bracket = Color.Lerp(tint, Color.white, 0.45f);
 
             _body = LibraryUi.CreateRect("Body", root);
@@ -159,14 +159,14 @@ namespace OpenSekai.App.UI
             _kept.rectTransform.sizeDelta = new Vector2(clipOut - clipIn, PANEL_HEIGHT - 16f);
             // A flash when a play ends, and when the brackets snap.
             float flash = Mathf.Max(rest >= 0f ? (1f - rest) * (1f - rest) : 0f, _poke);
-            _kept.color = HomeTheme.Colors.WithAlpha(HomeTheme.Colors.Violet, (byte)Mathf.RoundToInt(40f + 60f * flash));
+            _kept.color = HomeTheme.Colors.WithAlpha(HomeTheme.Colors.Rose, (byte)Mathf.RoundToInt(40f + 60f * flash));
 
             float head = Mathf.Lerp(clipIn, clipOut, play);
             _playhead.anchoredPosition = new Vector2(head, PANEL_Y);
             _playheadGroup.alpha = rest >= 0f ? 1f - rest : Mathf.Clamp01(play * 12f);
 
-            Color played = Color.Lerp(HomeTheme.Colors.Violet, Color.white, 0.45f);
-            Color waiting = HomeTheme.Colors.WithAlpha(HomeTheme.Colors.Violet, 190);
+            Color played = Color.Lerp(HomeTheme.Colors.Rose, Color.white, 0.45f);
+            Color waiting = HomeTheme.Colors.WithAlpha(HomeTheme.Colors.Rose, 190);
             Color outside = HomeTheme.Colors.WithAlpha(Color.white, 48);
             float wobblePhase = (float)(time % WOBBLE_SECONDS / WOBBLE_SECONDS) * Mathf.PI * 2f;
             for (int i = 0; i < BARS; i++)
@@ -184,7 +184,7 @@ namespace OpenSekai.App.UI
                 _bars[i].rectTransform.sizeDelta = new Vector2(BAR_WIDTH, Mathf.Min(height, PANEL_HEIGHT - 10f));
             }
 
-            Color32 tint = HomeTheme.Colors.Violet;
+            Color32 tint = HomeTheme.Colors.Rose;
             for (int i = 0; i < _pills.Length; i++)
             {
                 bool now = i == step;
