@@ -6,12 +6,12 @@ using UnityEngine;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// 段位 whose plate, once passed, is drawn its own way instead of with its tint and frame. Each one
+    /// 段位 whose plate is drawn its own way instead of with its tint and frame, wherever it shows. Each one
     /// is granted through a 「段位特殊奖牌」 issue and drawn by hand like an achievement's special
     /// medal: its art is a nested class of <see cref="SpecialPlateArt"/> in a file of its own
     /// (<c>SpecialPlateArt.Dan{Name}.cs</c>), and its row below names the 段位 by its share text.
     /// The share text is parsed, so spacing and line breaks copied from the issue do not matter.
-    /// Before the 段位 is passed, and on the pages of a run (准备, 休息), the plate keeps its own look.
+    /// Before the 段位 is passed the plate is shown locked, as any 段位's plate is.
     /// </summary>
     internal static class DanSpecialPlates
     {

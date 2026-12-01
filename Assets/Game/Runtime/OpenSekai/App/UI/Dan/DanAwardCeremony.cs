@@ -164,7 +164,7 @@ namespace OpenSekai.App.UI
         {
             Color32 tint = DanStyles.ParseColor(model.Definition.Color);
             Color32 light = DanStyles.Light(tint);
-            _plate.SetLook(MedalLook.Of(model.Definition, true));
+            _plate.SetLook(MedalLook.Of(model.Definition));
             _plate.SetLocked(false);
             _halo.color = HomeTheme.Colors.WithAlpha(tint, 90);
             for (int i = 0; i < RAYS; i++)

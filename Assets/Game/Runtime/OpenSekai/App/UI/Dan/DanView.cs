@@ -370,7 +370,7 @@ namespace OpenSekai.App.UI
             Color32 tint = DanStyles.ParseColor(definition.Color);
             using (FrameSpans.Measure("dan.plate"))
             {
-                _plate.SetLook(MedalLook.Of(definition, record.Earned));
+                _plate.SetLook(MedalLook.Of(definition));
                 _plate.SetLocked(!record.Earned);
             }
 
@@ -544,7 +544,7 @@ namespace OpenSekai.App.UI
             {
                 Record = record;
                 DanDefinition definition = record.Definition;
-                _plate.SetLook(MedalLook.Of(definition, record.Earned));
+                _plate.SetLook(MedalLook.Of(definition));
                 _plate.SetLocked(!record.Earned);
                 _shape.text = DanCopy.Shape(definition);
                 _status.text = DanCopy.Status(record);

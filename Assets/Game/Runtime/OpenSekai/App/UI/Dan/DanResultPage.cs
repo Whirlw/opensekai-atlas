@@ -389,7 +389,7 @@ namespace OpenSekai.App.UI
             _glow.color = HomeTheme.Colors.WithAlpha(tint, 46);
             _subtitle.text = DanCopy.When(attempt.StartedUtc) + "  ·  " + DanCopy.Shape(definition);
             _fingerprint.Bind(definition);
-            _plate.SetLook(MedalLook.Of(definition, model.Passed));
+            _plate.SetLook(MedalLook.Of(definition));
             _plate.SetLocked(!model.Passed);
 
             Color32 color = DanCopy.OutcomeColor(attempt.Outcome);
