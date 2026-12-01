@@ -378,7 +378,10 @@ namespace OpenSekai.App.UI
 
         private void BuildDisplayPage(RectTransform content, RectTransform overlay)
         {
-            LibrarySettingRows.Section background = _rows.AddSection(content, "打歌背景", 3, 0f, RightColumn, 0f);
+            LibrarySettingRows.Section background = _rows.AddSection(content, "打歌背景", 4, 0f, RightColumn, 0f);
+            _rows.AddSwitch(background, "播放 2D MV",
+                () => _settings.UsesCustomMusicScore2DMVBackground,
+                value => { _settings.UsesCustomMusicScore2DMVBackground = value; SaveSettings(); });
             _rows.AddStepper(background, "2D MV 亮度",
                 () => Mathf.Clamp01(_settings.MovieBrightness),
                 value => { _settings.MovieBrightness = value; SaveSettings(); },
@@ -409,7 +412,7 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(system, "播放开场动画",
                 () => _localSettings.PlayStartupAnimation,
                 value => { _localSettings.PlayStartupAnimation = value; SaveLocal(); });
-            SetContentRows(content, 3, 2);
+            SetContentRows(content, 4, 2);
         }
 
         private void BuildSoundPage(RectTransform content)

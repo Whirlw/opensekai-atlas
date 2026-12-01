@@ -225,12 +225,20 @@ namespace Sekai
 			}
 		}
 
+		/// <summary>
+		/// The 「播放 2D MV」 switch: false plays a chart that ships a 2D MV over its usual background instead.
+		/// Stored as <see cref="CustomMusicScoreLiveBackgroundMode"/>, which older saves already hold.
+		/// </summary>
 		[JsonIgnore]
 		public bool UsesCustomMusicScore2DMVBackground
 		{
 			get
 			{
 				return (CustomMusicScoreLiveBackgroundMode ?? CUSTOM_MUSIC_SCORE_BACKGROUND_MODE2_DMV) == CUSTOM_MUSIC_SCORE_BACKGROUND_MODE2_DMV;
+			}
+			set
+			{
+				CustomMusicScoreLiveBackgroundMode = value ? CUSTOM_MUSIC_SCORE_BACKGROUND_MODE2_DMV : CUSTOM_MUSIC_SCORE_BACKGROUND_MODE_JACKET;
 			}
 		}
 

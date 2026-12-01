@@ -89,6 +89,22 @@ namespace OpenSekai.Tests.EditMode.Settings
         }
 
         [Test]
+        public void TwoDMovieSwitchIsOnByDefaultAndTurningItOffKeepsChartsOffTheirMovie()
+        {
+            var store = new LiveSettingsStore(_path);
+            LiveSettingData settings = store.Load();
+            Assert.That(settings.UsesCustomMusicScore2DMVBackground, Is.True);
+            Assert.That(OpenSekai.App.Playback.LegacyLiveBootAdapter.ResolveCategory(settings), Is.EqualTo(MusicCategory.mv_2d));
+
+            settings.UsesCustomMusicScore2DMVBackground = false;
+            Assert.That(store.Save(settings), Is.True);
+            var nextPlay = new LiveSettingsStore(_path).CaptureSnapshot().ToLegacyData();
+            Assert.That(nextPlay.UsesCustomMusicScore2DMVBackground, Is.False);
+            Assert.That(OpenSekai.App.Playback.LegacyLiveBootAdapter.ResolveCategory(nextPlay), Is.EqualTo(MusicCategory.image),
+                "without the 2D MV category the background never starts the chart's movie");
+        }
+
+        [Test]
         public void SavedValuesComeBack()
         {
             var store = new LiveSettingsStore(_path);
