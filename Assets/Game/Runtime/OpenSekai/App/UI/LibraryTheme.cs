@@ -70,6 +70,19 @@ namespace OpenSekai.App.UI
             internal static readonly Color32 FullComboGlow = new Color32(255, 190, 96, 90);
             internal static readonly Color32 FullComboInk = new Color32(74, 38, 4, 255);
 
+            /// <summary>
+            /// One color per judgement grade, PERFECT to MISS. Every page that lists the five grades
+            /// names them in these, so a grade is told by its color before its name is read.
+            /// </summary>
+            internal static readonly Color32[] Judgements =
+            {
+                new Color32(255, 206, 120, 255),
+                new Color32(255, 140, 186, 255),
+                new Color32(122, 182, 255, 255),
+                new Color32(123, 216, 143, 255),
+                new Color32(154, 166, 181, 255)
+            };
+
             /// <summary>Ranked charts: the 详情 banner and the RANKED tag on list cells.</summary>
             internal static readonly Color32 Ranked = new Color32(255, 210, 122, 255);
             internal static readonly Color32 RankedLight = new Color32(255, 247, 222, 255);

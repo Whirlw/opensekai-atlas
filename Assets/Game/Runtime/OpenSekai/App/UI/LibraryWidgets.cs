@@ -74,6 +74,26 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>Single-line label that ends in an ellipsis when it does not fit.</summary>
+        /// <summary>How far a judgement grade's name and count sit to the right of its <see cref="JudgeBar"/>.</summary>
+        internal const float JUDGE_BAR_INSET = 14f;
+
+        /// <summary>
+        /// The bar of a judgement grade's color that stands to the left of its name and count,
+        /// <paramref name="x"/> from the parent's left edge and inset from its top and bottom.
+        /// </summary>
+        internal static Image JudgeBar(Transform parent, int grade, float x, float bottom, float top)
+        {
+            Image bar = Panel("JudgeBar" + grade, parent, 2f, LibraryTheme.Colors.Judgements[grade]);
+            bar.raycastTarget = false;
+            RectTransform rect = bar.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 0.5f);
+            rect.offsetMin = new Vector2(x, bottom);
+            rect.offsetMax = new Vector2(x + 4f, -top);
+            return bar;
+        }
+
         internal static TextMeshProUGUI Label(
             string name, Transform parent, string text, float fontSize, Color32 color,
             FontStyles style = FontStyles.Normal, TextAlignmentOptions alignment = TextAlignmentOptions.Left)

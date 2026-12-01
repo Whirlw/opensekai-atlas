@@ -284,17 +284,22 @@ namespace OpenSekai.App.UI
 
             for (int i = 0; i < _judgeNames.Length; i++)
             {
-                TextMeshProUGUI caption = LibraryWidgets.Label(
-                    "JudgeName" + i, record, _judgeNames[i], 16f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
-                LibraryUi.UseCondensedFont(caption);
+                // Each grade is named in its own color behind a bar of it, so the five are told apart at a glance.
+                float x = i * JUDGE_WIDTH + LibraryWidgets.JUDGE_BAR_INSET;
+                float width = JUDGE_WIDTH - LibraryWidgets.JUDGE_BAR_INSET;
+                Image bar = LibraryWidgets.JudgeBar(record, i, i * JUDGE_WIDTH, 0f, 0f);
                 LibraryWidgets.Place(
-                    caption.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                    new Vector2(i * JUDGE_WIDTH, 40f), new Vector2(JUDGE_WIDTH, 22f));
+                    bar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(i * JUDGE_WIDTH, 5f), new Vector2(4f, 55f));
+                TextMeshProUGUI caption = LibraryWidgets.Label(
+                    "JudgeName" + i, record, _judgeNames[i], 19f, LibraryTheme.Colors.Judgements[i]);
+                LibraryUi.UseSpacedCondensedFont(caption, 1f);
+                caption.overflowMode = TextOverflowModes.Overflow;
+                LibraryWidgets.Place(
+                    caption.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(x, 40f), new Vector2(width, 24f));
                 _judges[i] = LibraryWidgets.Label("Judge" + i, record, string.Empty, 32f, LibraryTheme.Colors.TextPrimary);
                 LibraryUi.UseCondensedFont(_judges[i]);
                 LibraryWidgets.Place(
-                    _judges[i].rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                    new Vector2(i * JUDGE_WIDTH, 0f), new Vector2(JUDGE_WIDTH, 40f));
+                    _judges[i].rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(x, 0f), new Vector2(width, 40f));
             }
 
             TextMeshProUGUI comboCaption = LibraryWidgets.Label(

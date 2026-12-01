@@ -258,10 +258,16 @@ namespace OpenSekai.App.UI
             Vector2 topLeft = new Vector2(0f, 1f);
             for (int i = 0; i < _judgeNames.Length; i++)
             {
-                TextMeshProUGUI name = Caption(grades, "JudgeName" + i, _judgeNames[i]);
-                LibraryWidgets.Place(name.rectTransform, topLeft, topLeft, new Vector2(i * JUDGE_WIDTH, 0f), new Vector2(JUDGE_WIDTH, 24f));
+                // Each grade is named in its own color behind a bar of it, so the five are told apart at a glance.
+                float x = i * JUDGE_WIDTH + LibraryWidgets.JUDGE_BAR_INSET;
+                float width = JUDGE_WIDTH - LibraryWidgets.JUDGE_BAR_INSET;
+                LibraryWidgets.JudgeBar(grades, i, i * JUDGE_WIDTH, 4f, 3f);
+                TextMeshProUGUI name = LibraryWidgets.Label("JudgeName" + i, grades, _judgeNames[i], 20f, LibraryTheme.Colors.Judgements[i]);
+                LibraryUi.UseSpacedCondensedFont(name, 2f);
+                name.overflowMode = TextOverflowModes.Overflow;
+                LibraryWidgets.Place(name.rectTransform, topLeft, topLeft, new Vector2(x, 0f), new Vector2(width, 26f));
                 _judges[i] = Number(grades, "Judge" + i, 40f, TextAlignmentOptions.Left);
-                LibraryWidgets.Place(_judges[i].rectTransform, Vector2.zero, Vector2.zero, new Vector2(i * JUDGE_WIDTH, -4f), new Vector2(JUDGE_WIDTH, 52f));
+                LibraryWidgets.Place(_judges[i].rectTransform, Vector2.zero, Vector2.zero, new Vector2(x, -4f), new Vector2(width, 52f));
             }
 
             // Right side: 总键数 against the edge, 最大连击 before it.

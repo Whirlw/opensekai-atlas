@@ -164,14 +164,7 @@ namespace OpenSekai.App.UI
 
         internal static readonly string[] JudgeNames = { "PERFECT", "GREAT", "GOOD", "BAD", "MISS" };
 
-        internal static readonly Color32[] JudgeColors =
-        {
-            new Color32(255, 206, 120, 255),
-            new Color32(255, 140, 186, 255),
-            new Color32(122, 182, 255, 255),
-            new Color32(123, 216, 143, 255),
-            new Color32(154, 166, 181, 255)
-        };
+        internal static Color32[] JudgeColors => LibraryTheme.Colors.Judgements;
 
         internal static readonly Color32 Pass = new Color32(255, 206, 120, 255);
         internal static Color32 Life => LibraryTheme.Colors.Success;
