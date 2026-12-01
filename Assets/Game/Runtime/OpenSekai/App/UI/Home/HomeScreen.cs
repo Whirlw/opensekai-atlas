@@ -1548,17 +1548,21 @@ namespace OpenSekai.App.UI
             try
             {
                 PlayerProfileStore store = ProfileStore;
-                PlayerProfileSnapshot snapshot = store.Read();
-                int plays = store.ReadHistory(0, 1).TotalCount;
+                PlayerProfileSnapshot snapshot;
+                using (FrameSpans.Measure("profile.read")) snapshot = store.Read();
+                int plays;
+                using (FrameSpans.Measure("profile.history")) plays = store.ReadHistory(0, 1).TotalCount;
                 _view.SetProfile(new HomeProfileSummary(snapshot.Appearance.Nickname, snapshot.Appearance.AvatarId,
                     snapshot.RankingScore, snapshot.RankingTier, snapshot.Best30.Entries.Count, plays, MedalLook.Of(snapshot.WornMedals), false));
                 _view.SetShopStatus("金币 " + ProfileCopy.Number(snapshot.Coins));
-                int courses = store.ReadDanDefinitions().Count;
+                int courses;
+                using (FrameSpans.Measure("profile.dan")) courses = store.ReadDanDefinitions().Count;
                 _view.SetDanStatus(courses == 0 ? "开始挑战" : courses + " 套段位  ·  已通过 " + snapshot.EarnedDanIds.Count + " 套");
                 int goals = 0;
                 int unlocked = 0;
                 int claimable = 0;
-                var progress = store.ReadAchievements();
+                IReadOnlyList<AchievementProgress> progress;
+                using (FrameSpans.Measure("profile.achievements")) progress = store.ReadAchievements();
                 _achievements?.InvalidatePreparedProgress(progress);
                 foreach (AchievementSeries series in AchievementSeries.Group(progress))
                 {

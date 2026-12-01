@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
@@ -22,6 +23,7 @@ namespace OpenSekai.App.Library
         }
 
         private long _bytes = -1;
+        private Task<Loaded> _preload;
         private RankingSettlement _last;
         private List<CustomMusicScorePlayHistoryRecord> _timeline = new();
         internal Func<DanArchive> DanSource { private get; set; }
@@ -155,34 +157,78 @@ namespace OpenSekai.App.Library
 
         internal void Reload() => EnsureLoaded(true);
 
+        /// <summary>
+        /// Starts reading the history on a worker thread, for an app that will show it soon. The
+        /// first read that needs it takes the result if the file is still the size it was then,
+        /// and otherwise reads it again as usual. Nothing here is shared with the worker but the path.
+        /// </summary>
+        internal void Preload()
+        {
+            if (_bytes >= 0 || _preload != null) return;
+            string path = _path;
+            _preload = Task.Run(() => Load(path));
+        }
+
         private void EnsureLoaded(bool force = false)
         {
             long bytes = File.Exists(_path) ? new FileInfo(_path).Length : 0;
             if (!force && _bytes == bytes) return;
-            var board = new Best30Index();
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            RankingSettlement last = null;
-            long playCoins = 0;
-            var timeline = new List<CustomMusicScorePlayHistoryRecord>();
-            foreach (var record in Records())
+            Loaded loaded = force ? null : TakePreload(bytes);
+            loaded ??= Load(_path);
+            _timeline = loaded.Timeline;
+            InvalidateAchievements();
+            _board = loaded.Board;
+            _ids.Clear();
+            _ids.UnionWith(loaded.Ids);
+            _last = loaded.Last;
+            _playCoins = loaded.PlayCoins;
+            _bytes = bytes;
+        }
+
+        /// <summary>The preloaded history when it read the file as it is now; null otherwise.</summary>
+        private Loaded TakePreload(long bytes)
+        {
+            Task<Loaded> preload = _preload;
+            _preload = null;
+            if (preload == null) return null;
+            try
             {
-                if (!string.IsNullOrWhiteSpace(record.RecordId) && !ids.Add(record.RecordId)) continue;
-                timeline.Add(record);
+                Loaded loaded = preload.GetAwaiter().GetResult();
+                return loaded.Bytes == bytes ? loaded : null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+
+        private static Loaded Load(string path)
+        {
+            // The size first: a play appended while this reads makes it look stale, never current.
+            long bytes = File.Exists(path) ? new FileInfo(path).Length : 0;
+            var loaded = new Loaded { Bytes = bytes };
+            foreach (var record in Records(path))
+            {
+                if (!string.IsNullOrWhiteSpace(record.RecordId) && !loaded.Ids.Add(record.RecordId)) continue;
+                loaded.Timeline.Add(record);
                 if (CanRank(record))
                 {
-                    last = board.Evaluate(record, HistorySaveState.Saved);
-                    playCoins += last.CoinReward;
+                    loaded.Last = loaded.Board.Evaluate(record, HistorySaveState.Saved);
+                    loaded.PlayCoins += loaded.Last.CoinReward;
                 }
             }
-            timeline.Sort(CompareTime);
-            _timeline = timeline;
-            InvalidateAchievements();
-            _board = board;
-            _ids.Clear();
-            _ids.UnionWith(ids);
-            _last = last;
-            _playCoins = playCoins;
-            _bytes = bytes;
+            loaded.Timeline.Sort(CompareTime);
+            return loaded;
+        }
+
+        private sealed class Loaded
+        {
+            internal readonly Best30Index Board = new();
+            internal readonly HashSet<string> Ids = new(StringComparer.Ordinal);
+            internal readonly List<CustomMusicScorePlayHistoryRecord> Timeline = new();
+            internal RankingSettlement Last;
+            internal long PlayCoins;
+            internal long Bytes;
         }
 
         // An explicit retry of an older committed play returns its original before/after standings.
@@ -190,7 +236,7 @@ namespace OpenSekai.App.Library
         {
             var board = new Best30Index();
             var ids = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var record in Records())
+            foreach (var record in Records(_path))
             {
                 if (!ids.Add(record.RecordId)) continue;
                 if (!CanRank(record) && record.RecordId != playId) continue;
@@ -200,11 +246,11 @@ namespace OpenSekai.App.Library
             return null;
         }
 
-        private IEnumerable<CustomMusicScorePlayHistoryRecord> Records()
+        private static IEnumerable<CustomMusicScorePlayHistoryRecord> Records(string path)
         {
-            if (!File.Exists(_path)) yield break;
+            if (!File.Exists(path)) yield break;
             int lineNumber = 0;
-            foreach (string line in File.ReadLines(_path))
+            foreach (string line in File.ReadLines(path))
             {
                 lineNumber++;
                 CustomMusicScorePlayHistoryRecord record;

@@ -33,6 +33,7 @@
 | UI 命名 | BEM：`块__元素--修饰符` | [07-design-practices.md](07-design-practices.md) |
 | 代码气味 | 命名模糊 / 职责混乱 / 耦合过高 / 重复代码 / 过度注释 | [08-code-smells.md](08-code-smells.md) |
 | 动画 | Inspector 配的用 `Tween*` 组件，代码算的用 LitMotion。由创建者在禁用或销毁时取消 | [11-animation.md](11-animation.md) |
+| 界面帧预算 | 页面关画布隐藏；后台构建一步不超过一帧；交互帧不第一次读文件 | [12-ui-frame-budget.md](12-ui-frame-budget.md) |
 
 ## 分册
 
@@ -50,6 +51,7 @@ docs/coding-standards/
   09-tooling-and-resources.md     脚本模板、单元测试、权威参考
   10-odin-toolkits.md             Data / Model 的职责划分
   11-animation.md                 Tween* 组件与 LitMotion 两个动画入口、调用清单、清理责任
+  12-ui-frame-budget.md           页面隐藏、分步构建、主线程读文件的规则
   references/                     外链原文摘录（电子书、GitHub、MS Learn 等）
 ```
 
@@ -64,6 +66,7 @@ docs/coding-standards/
 - [09-tooling-and-resources.md](09-tooling-and-resources.md) —— 模板、测试、扩展阅读
 - [10-odin-toolkits.md](10-odin-toolkits.md) —— 数据该放 Data 还是 Model
 - [11-animation.md](11-animation.md) —— 加动画前先定入口：`Tween*` 还是 LitMotion
+- [12-ui-frame-budget.md](12-ui-frame-budget.md) —— 新页面或新面板放进首页前，先对照三条帧预算规则
 
 ## 与项目现状的关系
 

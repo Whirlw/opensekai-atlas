@@ -31,6 +31,10 @@ namespace OpenSekai.App.Bootstrap
             AssetBundleMetaManager.Instance.Initialize();
             SoundUtility.SetupGlobalSeSettings(GlobalSeSettings.Normal);
 
+            // The home page shows the profile on its first frame, and its first read of each file is slow,
+            // so the profile gets ready on worker threads while the bundles and the splash get ready.
+            OpenSekai.App.Library.PlayerProfileStore.Local.Preload();
+
             LiveSettingData settings = LiveSettingsStore.Shared.Load();
             // Before anything is built: pages read the theme's colors and shapes while they build.
             UiThemeCatalog.ApplySaved(settings.UiThemeId);

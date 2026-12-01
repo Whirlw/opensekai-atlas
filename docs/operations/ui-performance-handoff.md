@@ -174,6 +174,15 @@
 
 测量时要注意温度。这次连续出包测量把电池温度推到 42 °C，同一个步骤比 36 °C 时慢一倍左右（段位编辑器那一步 116 ms 对 57 ms）。首页静止时每帧仍在画，手机不会自己凉下来，所以每轮跑完要 `am force-stop` 关掉游戏，测量前用 `dumpsys battery` 记下温度，两轮温度差太多就不比。
 
+### 启动时读档案
+
+启动第二帧里的 `home.profile` 拆开看，几乎全在第一次 `PlayerProfileStore.Read()`（121 ms），之后每次回到首页同样的读取只要 1–4 ms。冷的那一次里，解析游玩记录约 35 ms，其余是第一次读金币、成就领取、段位存档这些小文件，以及第一次反序列化各个类型。现在 `LibraryEntryPoint.Awake` 调用 `PlayerProfileStore.Local.Preload()`，在资源包和启动画面准备期间用后台线程做两件事：
+
+- `RankingHistory.Preload` 先把游玩记录读好、排好。第一次需要时如果文件长度没变就直接接过来，变了就照常同步读。`PlayerProfileStoreTests.AHistoryReadAheadIsUsedOnlyWhileTheFileIsAsItWas` 覆盖。
+- 另一份备用的 `PlayerProfileStore` 把头像、金币、成就领取、段位存档和成就进度读一遍再丢掉。它只读不写，也不碰主线程的缓存，作用是把 JSON 读取器的初始化和文件缓存先做掉。
+
+同一台手机上，启动第二帧的 `profile.read` 从 121 ms 降到 16 ms，`home.profile` 从 130 ms 降到 24 ms，这一帧从 325 ms 降到 226 ms。剩下的主要是首页曲库文字的字形预热（这一帧 +195 个字形），以及曲包索引的第一次读取（`home.readPackages` 10–17 ms）。曲包索引在没有快照时会扫描目录并写快照，不能照搬只读的做法，留着没动。规则整理在 [界面的帧预算](../coding-standards/12-ui-frame-budget.md)。
+
 同一轮修了设置标签首次进入时整行闪白：开关行和链接行的按钮在弹窗已显示时创建，颜色过渡会从不透明白色渐隐 0.15 秒。`LibrarySettingRows.MakeRowButton` 和 `PackWidgets.RowButton` 现在创建后立即落到常态颜色，`SettingsPanelTests` 覆盖。真机上还没有肉眼确认。
 
 ## 代码从哪里读

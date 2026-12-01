@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 using OpenSekai.Shared.Settings;
 using OpenSekai.Shared.Packages;
@@ -108,6 +109,36 @@ namespace OpenSekai.App.Library
         {
             long coins = ReadCoins();
             return new PlayerProfileSnapshot(ReadAppearance(), History.Read(), ReadDanArchive(), RewardAchievements, Spending, coins, DebugProfile);
+        }
+
+        /// <summary>
+        /// Gets the profile ready on worker threads for an app about to show it: the play history is
+        /// read ahead for this store to take (see <see cref="RankingHistory.Preload"/>), and a spare
+        /// store reads the other files once and drops them, so that this store's first reads find
+        /// the JSON readers set up and the files in the cache. The spare store only reads.
+        /// </summary>
+        internal void Preload()
+        {
+            History.Preload();
+            string root = _root;
+            Task.Run(() => WarmReaders(root));
+        }
+
+        private static void WarmReaders(string root)
+        {
+            try
+            {
+                var spare = new PlayerProfileStore(root);
+                spare.ReadAppearance();
+                spare.LoadSpending();
+                spare.LoadClaims();
+                spare.LoadDanArchive();
+                spare.History.ReadAchievements();
+            }
+            catch (Exception)
+            {
+                // Only a warm-up: the reads that count report their own failures.
+            }
         }
         public HistoryPage ReadHistory(int offset, int limit) => History.ReadPage(offset, limit);
 

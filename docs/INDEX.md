@@ -107,6 +107,7 @@
 - [工具与扩展资源](coding-standards/09-tooling-and-resources.md)
 - [Data 与 Model 的职责划分](coding-standards/10-odin-toolkits.md)
 - [动画入口规范](coding-standards/11-animation.md)
+- [界面的帧预算：隐藏、分步构建、读文件](coding-standards/12-ui-frame-budget.md)
 - [C# 代码规范（Unity）](coding-standards/README.md)
 - [外部资料整理](coding-standards/references/README.md)
 - [项目变大时怎么组织代码（How to architect code as your project scales）](coding-standards/references/architect-code-that-scales.md)

@@ -1,0 +1,44 @@
+# 界面的帧预算：隐藏、分步构建、读文件
+
+## 概述
+
+首页和各个入口页面都是代码构建的界面，大部分在首页静止时就在后台建好，点进去时只打开画布。这样做的前提是三件事都守住：隐藏的页面不再干活，后台构建每一步都放得进一帧，点击和翻页的那一帧不第一次读文件。下面三条规则来自天玑 8100 上的实测，数据和来龙去脉见 [界面性能交接](../operations/ui-performance-handoff.md)。
+
+真机门槛：天玑 8100，120 Hz。日志里不短于 25 ms 的帧都算长帧，由 `LongFrameLog` 写出（[Android 日志采集](../operations/android-logs.md#长帧日志)）。
+
+## 12.1 页面隐藏：关画布，不停用对象
+
+- 页面的最外层画布在不激活的对象上配好（画布、`CanvasScaler`、`GraphicRaycaster`），再激活对象、立刻关画布。缩放器加在已激活的对象上时会按默认 1 倍算尺寸，画布在它改正之前关掉，就会一直停在屏幕像素尺寸上。
+- 显示和隐藏只开关画布和射线检测（`canvas.enabled`、`raycaster.enabled`），不调用 `SetActive`。整棵对象停用再启用，每次都要把每个组件停用、启用一遍，再重建整张画布。
+- 页面隐藏时对象仍然激活，所以：
+  - 靠 `OnDisable` 收尾的组件（按压缩放、下拉框、横滑、长按）还要在 `OnCanvasHierarchyChanged` 里用 `LibraryUi.IsOnShownCanvas` 判断画布是否关了，关了就照停用处理。
+  - 带 `Update` 的组件用 `LibraryUi.RootCanvasOf` 缓存最外层画布，画布关着就跳过这一帧。
+  - 页面自己的 `SetPresented(false)` 显式停掉预览、动画和弹窗，不指望停用帮忙。
+
+## 12.2 后台构建：一步放得进一帧
+
+- 一步的预算：冷机天玑 8100 上约 10 ms。首页每帧本身有 8–10 ms 开销，加起来不到 25 ms。
+- 页面的 `Build()` 迭代器用 `yield return null` 分步。一块大部件（一个面板、一个视图、一个弹窗）本身超过预算时，把它做成能分步的部件：
+  - 构造函数加 `bool stepwise = false`，原来的构建写成私有迭代器，存进 `internal IEnumerator<object> Steps { get; }`。
+  - 不分步时构造函数调用 `LibraryUi.RunSteps(Steps)` 一次建完，测试和别的调用方照旧。
+  - 主人在自己的构建里写 `while (part.Steps.MoveNext()) yield return null;`。
+  - 原来在构造函数里赋值的 `readonly` 字段改成普通字段。
+- 只在少数时刻打开、且打开那一刻本来就在过场里的部件（例如段位结算页），可以从一开始就建在关掉的根节点下，组件第一次显示时才启用。点按钮打开的弹窗不这样做，否则代价会落到点击那一帧。
+- 列表的预备绑定同样一行一步，新建一行和填这一行也分开。
+- 长帧日志里的 `页面:stepN`、`prepare:页面` 超过预算时，就在那一块里再切一刀。
+
+## 12.3 读文件：点击和翻页的帧不第一次读
+
+- 交互帧（点击、翻页、进出页面）里可以读已经缓存的数据，不在主线程第一次读某个文件或第一次反序列化某种类型。在 IL2CPP 下，第一次反序列化一种类型的开销远大于之后解析同样大小的文件。
+- 需要提前读的数据，在用户看不到的时刻（启动画面、首页静止、卡片展开）放到后台线程：
+  - 后台只调用纯读取函数，产出新对象，不碰主线程会用的缓存。
+  - 主线程第一次需要时接过结果，接之前确认文件没变（例如长度一致）；变了就照常同步读。`RankingHistory.Preload` 是这样做的。
+  - 没法安全接过结果时，至少让一份备用实例在后台把同样的文件读一遍再丢掉，把 JSON 读取器的初始化和文件缓存先做掉（`PlayerProfileStore.Preload`）。
+- 页面要读的数据，放在 `PrepareSelectedEntry` 的 `Task.Run` 里读，参照 `PackScreen` 和 `ClipsScreen` 的 `ReadEntryAsync`。
+- 新增读文件的地方要包一层 `FrameSpans.Measure`，长帧日志才能指到它。
+
+## 相关文档
+
+- [界面性能交接](../operations/ui-performance-handoff.md) —— 三条规则背后的实测数据
+- [Android 日志采集](../operations/android-logs.md) —— 长帧日志和 `[FrameWork]` 平均耗时的格式
+- [11-animation.md](11-animation.md) —— 页面里的动画由谁取消

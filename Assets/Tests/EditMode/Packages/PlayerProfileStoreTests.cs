@@ -357,6 +357,25 @@ namespace OpenSekai.Tests.EditMode.Packages
             Assert.That(_source.ReadHistory(0, 10).Records.Count(p => p.Title == "legacy"), Is.EqualTo(2));
         }
 
+        [Test]
+        public void AHistoryReadAheadIsUsedOnlyWhileTheFileIsAsItWas()
+        {
+            var reader = new PlayerProfileStore(_sourceRoot);
+            reader.History.Preload();
+            Assert.That(reader.ReadHistory(0, 10).TotalCount, Is.EqualTo(2));
+            Assert.That(reader.Read().Best30.Entries.Count, Is.EqualTo(2));
+
+            // A play saved while (or after) the worker reads: the read-ahead is stale and read again.
+            var late = new PlayerProfileStore(_sourceRoot);
+            late.History.Preload();
+            Save(_source, "c", "C");
+            Assert.That(late.ReadHistory(0, 10).TotalCount, Is.EqualTo(3));
+
+            var empty = new PlayerProfileStore(_targetRoot);
+            empty.History.Preload();
+            Assert.That(empty.ReadHistory(0, 10).TotalCount, Is.Zero);
+        }
+
         private static void Save(PlayerProfileStore store, string id, string chart, int score = 1000000,
             string when = "2026-11-22T00:00:00Z")
         {
