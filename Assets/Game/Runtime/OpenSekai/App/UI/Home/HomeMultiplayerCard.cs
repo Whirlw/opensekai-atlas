@@ -7,8 +7,9 @@ using UnityEngine.UI;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// 多人模式, the big card of the 更多 page, for a part that is not built yet: the copy and what
-    /// the mode will offer on the left, a status chip that says it is coming, and a room drawn
+    /// 多人模式, the big card of the 更多 page, for a part that is not built yet: the copy and the
+    /// three parts it is planned to hold (friends' rooms, battles against an AI, tournaments sent to
+    /// a stream) on the left, a status chip that says it is coming, and a room drawn
     /// across the right half (<see cref="HomeRoomArt"/>). A tap shakes the card and lets the page
     /// explain.
     /// </summary>
@@ -21,9 +22,9 @@ namespace OpenSekai.App.UI
 
         private static readonly (LibraryIcon Icon, string Text)[] _features =
         {
-            (LibraryIcon.User, "好友房间 · 最多四人"),
-            (LibraryIcon.Wave, "同一首歌 · 各选难度"),
-            (LibraryIcon.Trophy, "实时比分 · 终场排名")
+            (LibraryIcon.User, "好友房间 · 局域网或公网联机"),
+            (LibraryIcon.Star, "AI 对战 · 晋级挑战 Boss"),
+            (LibraryIcon.Trophy, "大赛模式 · 接入 OBS 直播")
         };
 
         private readonly HomeCardFrame _frame;
@@ -63,7 +64,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(title.rectTransform, topLeft, topLeft, new Vector2(pad - 4f, -pad - 34f), new Vector2(TEXT_WIDTH, 120f));
 
             TextMeshProUGUI description = LibraryWidgets.Label(
-                "Description", content, "和朋友同开一间房，一起演奏同一首歌", 23f, LibraryTheme.Colors.TextSecondary);
+                "Description", content, "和朋友联机，挑战 AI，或办一场直播比赛", 23f, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.Place(description.rectTransform, topLeft, topLeft, new Vector2(pad, -pad - 160f),
                 new Vector2(TEXT_WIDTH - pad, 34f));
 
