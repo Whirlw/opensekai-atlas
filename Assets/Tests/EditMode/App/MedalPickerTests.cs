@@ -20,6 +20,7 @@ namespace OpenSekai.Tests.EditMode
         private const int MOST_TILES = 16;
 
         private readonly List<(int Slot, string Key)> _chosen = new List<(int Slot, string Key)>();
+        private readonly List<Medal> _inspected = new List<Medal>();
         private string _root;
         private GameObject _canvas;
         private float _previousVolume;
@@ -39,7 +40,8 @@ namespace OpenSekai.Tests.EditMode
             ((RectTransform)_canvas.transform).sizeDelta = new Vector2(1920f, 1080f);
             _accept = false;
             _chosen.Clear();
-            _picker = new MedalPicker((RectTransform)_canvas.transform, Choose, _ => { });
+            _inspected.Clear();
+            _picker = new MedalPicker((RectTransform)_canvas.transform, Choose, _ => { }, _inspected.Add);
             _scroll = _canvas.GetComponentInChildren<ScrollRect>(true);
         }
 
@@ -153,16 +155,53 @@ namespace OpenSekai.Tests.EditMode
             Tap(shown, 5);
             Assert.That(_chosen, Is.EqualTo(new[] { (1, medals[4].Key) }), "worn in the second slot, trading places with the first");
             Assert.That(_picker.IsOpen, Is.True, "a refused choice keeps the card open");
+            Assert.That(Ringed(shown, 1) && !Ringed(shown, 5), Is.True, "and changes nothing on it");
+
             _accept = true;
+            Tap(shown, 5);
+            Assert.That(_picker.IsOpen, Is.True, "wearing a medal keeps the card open");
+            shown = Show(medals);
+            Assert.That(State(shown, 5), Is.EqualTo("佩戴中"));
+            Assert.That(State(shown, 1), Is.EqualTo(MedalCopy.Slot(0)), "traded into the first slot");
+            Assert.That(Ringed(shown, 5) && !Ringed(shown, 1), Is.True, "the ring moves on the open card");
+
             Tap(shown, 0);
             Assert.That(_chosen.Last(), Is.EqualTo((1, (string)null)), "不佩戴 empties the slot");
-            Assert.That(_picker.IsOpen, Is.False, "and closes the card");
+            Assert.That(_picker.IsOpen, Is.True, "and keeps the card open");
+            shown = Show(medals);
+            Assert.That(Ringed(shown, 0) && !Ringed(shown, 5), Is.True);
+            Assert.That(State(shown, 5), Is.Empty);
         }
 
-        private bool Choose(int slot, string key)
+        [Test]
+        public void ALongPressShowsTheMedalsRewardAndWearsNothing()
+        {
+            IReadOnlyList<Medal> medals = Medals();
+            _picker.Open(medals, _store.Read().WornMedals, 0);
+            _accept = true;
+            List<Shown> shown = Show(medals);
+            Assert.That(Hold(shown, 0).enabled, Is.False, "不佩戴 has no reward to show");
+            Hold(shown, 3).RaiseLongPressed();
+            Assert.That(_inspected.Select(medal => medal.Key), Is.EqualTo(new[] { medals[2].Key }));
+            Assert.That(_chosen, Is.Empty, "a long press wears nothing");
+            Assert.That(_picker.IsOpen, Is.True);
+
+            // A tile that scrolls onto another medal shows that one's.
+            ScrollTo(_scroll.content.rect.height - _scroll.viewport.rect.height);
+            shown = Show(medals);
+            Shown last = shown[shown.Count - 1];
+            Hold(shown, last.Place).RaiseLongPressed();
+            Assert.That(_inspected.Last().Key, Is.EqualTo(medals[medals.Count - 1].Key));
+            Assert.That(_store.Read().WornMedals.All(medal => medal == null), Is.True);
+        }
+
+        /// <summary>Wears the medal as the profile page does, unless the test refuses it.</summary>
+        private IReadOnlyList<Medal> Choose(int slot, string key)
         {
             _chosen.Add((slot, key));
-            return _accept;
+            if (!_accept) return null;
+            _store.WearMedal(slot, key);
+            return _store.Read().WornMedals;
         }
 
         /// <summary>The first <see cref="MEDALS"/> medals the achievements give, granted the way a debug code grants them.</summary>
@@ -193,6 +232,9 @@ namespace OpenSekai.Tests.EditMode
         {
             string[] keys = new string[] { null }.Concat(medals.Select(medal => medal.Key)).ToArray();
             var shown = new List<Shown>();
+            // A refused tap names the tile's medal without wearing it.
+            bool accept = _accept;
+            _accept = false;
             foreach (Transform child in _scroll.content)
             {
                 if (!child.gameObject.activeSelf) continue;
@@ -209,6 +251,7 @@ namespace OpenSekai.Tests.EditMode
             }
 
             _chosen.Clear();
+            _accept = accept;
             Assert.That(shown, Is.Not.Empty);
             return shown.OrderBy(tile => tile.Place).ToList();
         }
@@ -246,6 +289,9 @@ namespace OpenSekai.Tests.EditMode
 
         private void Tap(List<Shown> shown, int place) =>
             shown.Single(tile => tile.Place == place).Tile.GetComponentInChildren<Button>().onClick.Invoke();
+
+        private static LibraryLongPress Hold(List<Shown> shown, int place) =>
+            shown.Single(tile => tile.Place == place).Tile.GetComponentInChildren<LibraryLongPress>(true);
 
         private static string State(List<Shown> shown, int place) =>
             shown.Single(tile => tile.Place == place).Tile.Find("State").GetComponent<TextMeshProUGUI>().text;

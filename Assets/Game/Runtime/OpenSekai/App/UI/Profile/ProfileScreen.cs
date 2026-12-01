@@ -48,6 +48,8 @@ namespace OpenSekai.App.UI
         private ProfileImportPanel _import;
         private ProfileDeletePanel _deletion;
         private MedalPicker _medals;
+        private AchievementRewardPanel _achievementReward;
+        private DanRewardPanel _danReward;
         private RankingBadgeGallery _badges;
         private Coroutine _warmBadges;
         private ProfileImportPreview _preview;
@@ -130,6 +132,8 @@ namespace OpenSekai.App.UI
                 _editor.Close();
                 _deletion.Close();
                 _medals.Close();
+                _achievementReward?.Close();
+                _danReward?.Close();
                 _badges.Close();
                 _busy.Hide();
                 DiscardPreview();
@@ -223,6 +227,14 @@ namespace OpenSekai.App.UI
                 return true;
             }
 
+            if (IsMedalRewardOpen)
+            {
+                _achievementReward?.Close();
+                _danReward?.Close();
+                UiSound.Play(UiCue.Close);
+                return true;
+            }
+
             if (_medals.IsOpen)
             {
                 _medals.Close();
@@ -261,6 +273,9 @@ namespace OpenSekai.App.UI
 
         internal bool IsMedalPickerOpen => _medals.IsOpen;
 
+        /// <summary>A long-pressed medal's 成就奖励 or 段位奖励 is showing over the picker.</summary>
+        internal bool IsMedalRewardOpen => (_achievementReward?.IsOpen ?? false) || (_danReward?.IsOpen ?? false);
+
         internal bool IsBadgeGalleryOpen => _badges.IsOpen;
 
         internal RankingBadgeGallery BadgeGallery => _badges;
@@ -287,6 +302,34 @@ namespace OpenSekai.App.UI
             _medals.Open(Medals, Snapshot.WornMedals, slot);
         }
 
+        /// <summary>
+        /// A long-pressed medal in the picker: the 成就奖励 of the achievement that gave it, or the
+        /// 段位奖励 of the 段位 it was passed for, over the picker.
+        /// </summary>
+        internal void ShowMedalReward(Medal medal)
+        {
+            if (medal.Kind == MedalKind.Achievement)
+            {
+                _achievementReward.Open(medal.Achievement);
+                return;
+            }
+
+            IReadOnlyList<DanAttempt> attempts;
+            try
+            {
+                attempts = Store.ReadDanHistory();
+            }
+            catch (Exception exception) when (exception is IOException || exception is InvalidDataException || exception is UnauthorizedAccessException)
+            {
+                Debug.LogWarning("[Profile] Could not read the 段位 history: " + exception.Message);
+                UiSound.Play(UiCue.Error);
+                ShowToast("段位记录读取失败，请重试");
+                return;
+            }
+
+            _danReward.Open(medal, attempts);
+        }
+
         private void RefreshRewards(int? medalSlot = null)
         {
             if (IsBusy) { ShowToast("备份完成后可以刷新"); return; }
@@ -308,9 +351,10 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private bool WearMedal(int slot, string key)
+        /// <returns>The medal in each slot after the choice, or null when it was refused.</returns>
+        private IReadOnlyList<Medal> WearMedal(int slot, string key)
         {
-            if (string.Equals(key, Snapshot?.WornMedals[slot]?.Key, StringComparison.Ordinal)) return true;
+            if (string.Equals(key, Snapshot?.WornMedals[slot]?.Key, StringComparison.Ordinal)) return Snapshot?.WornMedals;
             try
             {
                 Store.WearMedal(slot, key);
@@ -319,14 +363,14 @@ namespace OpenSekai.App.UI
             {
                 UiSound.Play(UiCue.Blocked);
                 ShowToast("备份正在进行，完成后再更换奖牌");
-                return false;
+                return null;
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
                 Debug.LogWarning("[Profile] Could not save medal selection: " + exception.Message);
                 UiSound.Play(UiCue.Error);
                 ShowToast("奖牌佩戴设置保存失败，请重试");
-                return false;
+                return null;
             }
 
             Reload(true);
@@ -334,7 +378,7 @@ namespace OpenSekai.App.UI
             Medal worn = Snapshot?.WornMedals[slot];
             ShowToast(worn != null ? "已佩戴「" + MedalCopy.Name(worn) + "」" : "已卸下奖牌");
             DataChanged?.Invoke(false);
-            return true;
+            return Snapshot?.WornMedals;
         }
 
         // ---------------------------------------------------------------- data
@@ -842,6 +886,7 @@ namespace OpenSekai.App.UI
             var shapes = new LibraryShapes.RoundPreload();
             ProfileAvatarView.PrepareShapes(shapes, ProfileView.AVATAR_SIZE);
             ProfileEditPanel.PrepareShapes(shapes);
+            AchievementRewardPanel.PrepareShapes(shapes);
             return shapes;
         }
 
@@ -895,12 +940,19 @@ namespace OpenSekai.App.UI
             yield return null;
             _deletion = new ProfileDeletePanel(ModalLayer);
             yield return null;
-            _medals = new MedalPicker(ModalLayer, WearMedal, slot => RefreshRewards(slot));
+            _medals = new MedalPicker(ModalLayer, WearMedal, slot => RefreshRewards(slot), ShowMedalReward);
             yield return null;
             _medals.PrepareTile();
             yield return null;
             _medals.PrepareTile();
             yield return null;
+            // The cards a long-pressed medal shows, built step by step like 成就's.
+            _achievementReward = new AchievementRewardPanel(ModalLayer);
+            yield return null;
+            foreach (var step in _achievementReward.Build()) yield return step;
+            _danReward = new DanRewardPanel(ModalLayer);
+            yield return null;
+            foreach (var step in _danReward.Build()) yield return step;
             _badges = new RankingBadgeGallery(ModalLayer, () => RefreshRewards(), deferTiles: true);
             yield return null;
             foreach (var step in _badges.BuildTiles()) yield return step;
@@ -967,6 +1019,8 @@ namespace OpenSekai.App.UI
             _import?.Dispose();
             _deletion?.Dispose();
             _medals?.Dispose();
+            _achievementReward?.Dispose();
+            _danReward?.Dispose();
             _badges?.Dispose();
             _thumbnails?.Dispose();
             if (_camera != null)

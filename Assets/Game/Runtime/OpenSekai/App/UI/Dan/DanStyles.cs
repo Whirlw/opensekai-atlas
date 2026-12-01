@@ -106,7 +106,8 @@ namespace OpenSekai.App.UI
             {
                 GameObject child = root.GetChild(i).gameObject;
                 child.SetActive(false);
-                UnityEngine.Object.Destroy(child);
+                if (Application.isPlaying) UnityEngine.Object.Destroy(child);
+                else UnityEngine.Object.DestroyImmediate(child);
             }
 
             Color32 faint = HomeTheme.Colors.WithAlpha(color, 140);

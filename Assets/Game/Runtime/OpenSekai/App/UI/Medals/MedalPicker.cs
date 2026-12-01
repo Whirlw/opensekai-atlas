@@ -10,7 +10,8 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// 选择奖牌: which of the two slots to fill, then every medal the player owns, two to a row, with
     /// the one worn there ringed and 不佩戴 first. A tap wears the medal (or empties the slot) and
-    /// closes the card; a medal worn in the other slot trades places. Only the rows in view, and one
+    /// the card stays open to show it; a medal worn in the other slot trades places. A long press shows
+    /// the medal's reward card (成就奖励 or 段位奖励) over it. Only the rows in view, and one
     /// more past each edge, have tiles: row r always takes the pool's (r mod pool rows)th pair, so a
     /// tile that stays on screen keeps its plate as drawn and only a row that scrolls in is drawn.
     /// </summary>
@@ -38,7 +39,8 @@ namespace OpenSekai.App.UI
 
         /// <summary>The pool, a pair of tiles per row: row r of the list stands on pair r mod <see cref="_poolRows"/>.</summary>
         private readonly List<Tile> _tiles = new List<Tile>();
-        private readonly Func<int, string, bool> _onChoose;
+        private readonly Func<int, string, IReadOnlyList<Medal>> _onChoose;
+        private readonly Action<Medal> _onInspect;
         private IReadOnlyList<Medal> _medals = Array.Empty<Medal>();
         private IReadOnlyList<Medal> _worn = Array.Empty<Medal>();
         private int _slot;
@@ -46,10 +48,16 @@ namespace OpenSekai.App.UI
         private int _firstRow;
         private int _rowCount;
 
-        /// <param name="onChoose">Wears the medal with this key in this slot (null empties it); true closes the card.</param>
-        internal MedalPicker(RectTransform layer, Func<int, string, bool> onChoose, Action<int> refresh)
+        /// <param name="onChoose">
+        /// Wears the medal with this key in this slot (null empties it) and returns the medal in each slot
+        /// after it, or null when the choice was refused.
+        /// </param>
+        /// <param name="onInspect">Shows what a long-pressed medal is: its achievement's or its 段位's reward.</param>
+        internal MedalPicker(RectTransform layer, Func<int, string, IReadOnlyList<Medal>> onChoose, Action<int> refresh,
+            Action<Medal> onInspect = null)
         {
             _onChoose = onChoose;
+            _onInspect = onInspect;
             _root = LibraryUi.CreateRect("MedalPicker", layer);
             LibraryUi.Stretch(_root);
             _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "选择奖牌", Close, withSubtitle: true);
@@ -147,9 +155,18 @@ namespace OpenSekai.App.UI
             return -1;
         }
 
+        /// <summary>Wears the tapped medal and redraws the rings and marks in place, the scroll where it was.</summary>
         private void Choose(string key)
         {
-            if (_onChoose(_slot, key)) Close();
+            IReadOnlyList<Medal> worn = _onChoose(_slot, key);
+            if (worn == null || !IsOpen) return;
+            _worn = worn;
+            BindRows(true);
+        }
+
+        private void Inspect(Medal medal)
+        {
+            if (medal != null && IsOpen) _onInspect?.Invoke(medal);
         }
 
         private sealed class Tile : IDisposable
@@ -159,9 +176,11 @@ namespace OpenSekai.App.UI
             private readonly MedalPlate _plate;
             private readonly TextMeshProUGUI _kind;
             private readonly TextMeshProUGUI _state;
+            private readonly LibraryLongPress _hold;
             private readonly int _column;
             private bool _drawn;
             private string _key;
+            private Medal _medal;
             private Color32 _tint;
             private int _row = -1;
 
@@ -177,7 +196,10 @@ namespace OpenSekai.App.UI
                 LibraryUi.Stretch(_background.rectTransform);
                 _ring = LibraryWidgets.Shape("Ring", Root, LibraryShapes.Ring(LibraryTheme.Radius.ROW, 2.5f), Color.clear);
                 LibraryUi.Stretch(_ring.rectTransform);
-                PackWidgets.RowButton(Root, () => owner.Choose(_key), UiCue.Select, Root);
+                Button button = PackWidgets.RowButton(Root, () => owner.Choose(_key), UiCue.Select, Root);
+                // On the button's own object, which takes the pointer; 不佩戴 has nothing to show.
+                _hold = LibraryLongPress.Attach(button.gameObject);
+                _hold.LongPressed += () => owner.Inspect(_medal);
                 Vector2 left = new Vector2(0f, 0.5f);
                 Vector2 right = new Vector2(1f, 0.5f);
                 _plate = new MedalPlate(Root, "Plate", new Vector2(400f, 80f), shadow: false);
@@ -210,6 +232,8 @@ namespace OpenSekai.App.UI
                 }
 
                 Bind(medal);
+                _medal = medal;
+                _hold.enabled = medal != null;
                 bool here = medal == null ? empty : wornIn == slot;
                 _ring.color = here ? (Color)DanStyles.Light(_tint) : Color.clear;
                 _background.color = here ? HomeTheme.Colors.WithAlpha(_tint, 30) : LibraryTheme.Colors.Control;
