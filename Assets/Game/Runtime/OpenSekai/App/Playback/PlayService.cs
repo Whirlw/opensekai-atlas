@@ -169,7 +169,7 @@ namespace OpenSekai.App.Playback
                 boot.DanSong = request.DanSong;
                 boot.RecordRetryStart = OpenSekai.App.Library.PlayerProfileStore.Local.RecordRetryStart;
                 if (!string.IsNullOrEmpty(chartHash) && request.RetryFrom?.ScoreKey == chartHash &&
-                    request.RetryFrom.Eligibility is not (RankingEligibility.TestPlay or RankingEligibility.Auto))
+                    request.RetryFrom.Eligibility is not (RankingEligibility.TestPlay or RankingEligibility.Auto or RankingEligibility.Practice))
                 {
                     boot.RetrySourceId = request.RetryFrom.PlayId;
                     boot.RetrySource = "result";

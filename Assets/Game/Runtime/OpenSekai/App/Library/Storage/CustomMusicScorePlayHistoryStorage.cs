@@ -66,6 +66,8 @@ namespace OpenSekai.App.Library
 			RankingEligibility? exclusion = null;
 			if (!boot.IsCustomMusicScore || boot.MusicData?.IsTestPlay == true) exclusion = RankingEligibility.TestPlay;
 			else if (boot.IsAuto) exclusion = RankingEligibility.Auto;
+			// Like an autoplay, a practice is never written to the history: no best, play count or Ranking Score.
+			else if (boot.Practice != null) exclusion = RankingEligibility.Practice;
 			var receipt = Ranking.Submit(record, exclusion, out var summary);
 			if (summary != null) Recorded?.Invoke(record.ScoreKey, summary);
 			return receipt;

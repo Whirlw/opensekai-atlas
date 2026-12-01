@@ -685,7 +685,7 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator FullSongPracticeRecordsAnUnrankedResultAfterPausingAndSeeking()
+        public IEnumerator FullSongPracticeShowsAnUnsavedResultAfterPausingAndSeeking()
         {
             yield return LibrarySceneBootsAndShowsThePage();
             IPracticeControls controls = null;
@@ -722,7 +722,8 @@ namespace OpenSekai.Tests.PlayMode
             var result = Object.FindFirstObjectByType<ResultPage>().Current;
             Assert.That(result.IsPractice, Is.True);
             Assert.That(result.Settlement, Is.Not.Null);
-            Assert.That(result.Settlement.Eligibility, Is.EqualTo(RankingEligibility.Unranked));
+            Assert.That(result.Settlement.Eligibility, Is.EqualTo(RankingEligibility.Practice));
+            Assert.That(result.Settlement.SaveState, Is.EqualTo(HistorySaveState.NotRecorded), "a practice never reaches the play history");
             Assert.That((result.RateLow, result.RateHigh, result.JudgmentFollowsRate), Is.EqualTo((1d, 2d, false)));
             Assert.That(LiveConfig.PracticeWindowScale, Is.EqualTo(1f));
         }

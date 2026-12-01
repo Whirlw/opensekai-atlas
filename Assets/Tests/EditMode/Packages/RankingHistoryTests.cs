@@ -215,5 +215,47 @@ namespace OpenSekai.Tests.EditMode.Packages
             }
             finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
         }
+
+        [Test]
+        public void APracticeLikeAnAutoplayLeavesTheHistoryAndBestAlone()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "OpenSekai-rank-practice-" + Guid.NewGuid().ToString("N"));
+            string path = Path.Combine(root, "history.jsonl");
+            var previous = CustomMusicScorePlayHistoryStorage.Ranking;
+            try
+            {
+                var history = new RankingHistory(path, new PlayHistorySummaryCache());
+                CustomMusicScorePlayHistoryStorage.Ranking = history;
+                var boot = new Sekai.FreeLiveBootData(1, "master", 0)
+                {
+                    IsCustomMusicScore = true,
+                    CustomMusicScoreKey = "practiced",
+                    Practice = new PracticePlan(0d, null, new PracticeTemplate("全曲", new[] { PracticeStep.Play(1) }),
+                        (_, _) => { }, recordResult: true)
+                };
+                var score = new Sekai.Core.Live.LiveScore { life = 100, totalComboCount = 300, maxCombo = 300, perfectCount = 300, totalScore = 1000000 };
+                int saves = 0;
+                void Count(string key, CustomMusicScorePlayHistorySummary summary) => saves++;
+                CustomMusicScorePlayHistoryStorage.Recorded += Count;
+                RankingSettlement receipt;
+                try
+                {
+                    receipt = CustomMusicScorePlayHistoryStorage.Finish(boot, score, PlayResultKind.Completed, 1000, 1000,
+                        Guid.NewGuid().ToString("N"), "practiced", 1);
+                }
+                finally { CustomMusicScorePlayHistoryStorage.Recorded -= Count; }
+                Assert.That(receipt.Eligibility, Is.EqualTo(RankingEligibility.Practice));
+                Assert.That(receipt.SaveState, Is.EqualTo(HistorySaveState.NotRecorded));
+                Assert.That((receipt.Points, receipt.CoinReward), Is.EqualTo((0L, 0L)));
+                Assert.That(saves, Is.Zero, "no library summary changes");
+                Assert.That(File.Exists(path), Is.False, "nothing is written to the history");
+                Assert.That(history.Read().Total, Is.Zero);
+            }
+            finally
+            {
+                CustomMusicScorePlayHistoryStorage.Ranking = previous;
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
     }
 }

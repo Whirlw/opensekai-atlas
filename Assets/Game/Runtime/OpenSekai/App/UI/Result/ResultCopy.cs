@@ -45,6 +45,7 @@ namespace OpenSekai.App.UI
                 case RankingEligibility.Incomplete:
                     return result.Kind == PlayResultKind.Retired ? "中途退出，本局不计入 Ranking Score" : "本局未通关，不计入 Ranking Score";
                 case RankingEligibility.TestPlay: return "测试游玩不计入 Ranking Score";
+                case RankingEligibility.Practice: return "练习不计入 Ranking Score 与最佳成绩";
                 case RankingEligibility.MissingChart: return "谱面缺少标识，本局无法计入";
                 case RankingEligibility.UnknownRules: return "计分规则无法识别，本局无法计入";
                 case RankingEligibility.InvalidChart: return "谱面难度或满分无效，本局无法计入";
