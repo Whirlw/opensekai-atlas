@@ -39,8 +39,8 @@ namespace OpenSekai.App.UI
         private const float MEDAL_WIDTH = 400f;
         private const float MEDAL_HEIGHT = 80f;
 
-        /// <summary>Wide enough that two special medals' frames, each reaching a quarter of a plate out, do not meet.</summary>
-        private const float MEDAL_GAP = 40f;
+        /// <summary>Room for the special medals' peaks, which rise into the plate's own inset above.</summary>
+        private const float MEDAL_GAP = 26f;
         private const float TAB_HEIGHT = 56f;
         private const float LIST_PAD = 16f;
 
