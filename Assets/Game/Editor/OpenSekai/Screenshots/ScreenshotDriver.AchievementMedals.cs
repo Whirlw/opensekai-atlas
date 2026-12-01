@@ -259,7 +259,7 @@ namespace OpenSekai.EditorTools.Screenshots
 
         private static GameObject BuildSpecialGallery() => BuildSpecialGallery(_specialIds);
 
-        /// <summary>A row per medal: its disc reached and not, its plate in the picker and on the profile, locked, as a thumbnail and as a chip.</summary>
+        /// <summary>A row per medal: its disc reached and not, its plate (the picker's and the profile's), locked, as a thumbnail and as a chip.</summary>
         private static GameObject BuildSpecialGallery(IReadOnlyList<string> ids)
         {
             RectTransform root = GalleryRoot("Special gallery", out GameObject host);
@@ -270,10 +270,9 @@ namespace OpenSekai.EditorTools.Screenshots
                 AddDisc(root, id, AchievementState.Unlocked, 64f, top + 48f, 72f, false);
                 AddDisc(root, id, AchievementState.InProgress, 160f, top + 48f, 72f, true);
                 AddMedal(root, LookOf(id), 230f, top + 8f, new Vector2(400f, 80f), false);
-                AddMedal(root, LookOf(id), 680f, top + 17f, new Vector2(488f, 62f), false);
-                AddMedal(root, LookOf(id), 1206f, top + 18f, new Vector2(258f, 60f), true);
-                AddThumb(root, id, 1506f, top + 27f);
-                AddChip(root, LookOf(id), 1632f, top + 30f);
+                AddMedal(root, LookOf(id), 680f, top + 18f, new Vector2(258f, 60f), true);
+                AddThumb(root, id, 980f, top + 27f);
+                AddChip(root, LookOf(id), 1106f, top + 30f);
             }
 
             return host;

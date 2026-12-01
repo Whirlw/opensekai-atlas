@@ -18,10 +18,10 @@ namespace OpenSekai.Tests.EditMode
         /// <summary>Every medal whose series is drawn so far.</summary>
         private static readonly string[] _drawn = AchievementGoals.All.Where(goal => SpecialPlateArt.Has(goal.Id)).Select(goal => goal.Id).ToArray();
 
-        /// <summary>The profile's plate, the picker's, a home chip and a reward thumbnail.</summary>
+        /// <summary>The plate worn on the profile and chosen in the picker, a home chip and a reward thumbnail.</summary>
         private static readonly (string Name, PlateSpace Space)[] _spaces =
         {
-            ("profile", Plate(488f / 62f, 1.4f)), ("picker", Plate(5f, 1.1f)), ("chip", new PlateSpace(4f, true, -2f, 0.72f, 0.4f)),
+            ("plate", Plate(5f, 1.1f)), ("chip", new PlateSpace(4f, true, -2f, 0.72f, 0.4f)),
             ("thumb", new PlateSpace(2f, true, -1f, 1f, 1f))
         };
 
@@ -191,7 +191,7 @@ namespace OpenSekai.Tests.EditMode
                     for (int level = first; level <= last; level++)
                     {
                         SpecialPlateArt art = SpecialPlateArt.Create(series + "-" + level.ToString("00"));
-                        art.SetSpace(_spaces[1].Space);
+                        art.SetSpace(_spaces[0].Space);
                         int vertices = Count(mesh =>
                         {
                             art.Ground(mesh);

@@ -35,9 +35,11 @@ namespace OpenSekai.App.UI
         private const float PAD = 36f;
         internal const float AVATAR_SIZE = 128f;
         private const float BADGE_SIZE = 118f;
-        private const float MEDAL_HEIGHT = 62f;
+        /// <summary>The picker's plate, so a medal looks the same where it is chosen and where it is worn.</summary>
+        private const float MEDAL_WIDTH = 400f;
+        private const float MEDAL_HEIGHT = 80f;
 
-        /// <summary>Room for the special medals' peaks.</summary>
+        /// <summary>Room for the special medals' peaks, which rise into the plate's own inset above.</summary>
         private const float MEDAL_GAP = 26f;
         private const float TAB_HEIGHT = 56f;
         private const float LIST_PAD = 16f;
@@ -65,7 +67,6 @@ namespace OpenSekai.App.UI
         private TextMeshProUGUI _total;
         private TextMeshProUGUI _tier;
         private TextMeshProUGUI _nextTier;
-        private TextMeshProUGUI _coverage;
         private readonly MedalPlate[] _medals = new MedalPlate[Medal.SLOTS];
         private TextMeshProUGUI _medalNote;
         private HomePageTabs _tabs;
@@ -175,13 +176,12 @@ namespace OpenSekai.App.UI
             float nextTierTop = badgeTop + BADGE_SIZE + 18f;
             _nextTier = LibraryWidgets.Label("NextTier", card, string.Empty, 20f, LibraryTheme.Colors.TextSecondary);
             Strip(_nextTier.rectTransform, PAD, PAD, nextTierTop, 28f);
-            _coverage = LibraryWidgets.Label("Coverage", card, string.Empty, 18f, LibraryTheme.Colors.TextMuted);
-            Strip(_coverage.rectTransform, PAD, PAD, nextTierTop + 34f, 26f);
 
             yield return null;
-            // The worn medals, from the bottom up: note, second slot, first slot, caption.
+            // The worn medals, from the bottom up: note, second slot, first slot, rule.
             _medalNote = LibraryWidgets.Label("MedalNote", card, string.Empty, 17f, LibraryTheme.Colors.TextMuted);
-            LibraryWidgets.BottomStrip(_medalNote.rectTransform, PAD, PAD, PAD - 10f, 26f);
+            // Low enough that the special medals' frames, which reach a quarter of a plate below it, stay clear.
+            LibraryWidgets.BottomStrip(_medalNote.rectTransform, PAD, PAD, PAD - 20f, 26f);
             float medalTop = PAD + 28f;
             for (int i = Medal.SLOTS - 1; i >= 0; i--)
             {
@@ -190,9 +190,8 @@ namespace OpenSekai.App.UI
                 medalTop += MEDAL_HEIGHT + MEDAL_GAP;
             }
 
-            TextMeshProUGUI medalCaption = LibraryWidgets.Label("MedalCaption", card, "佩戴的奖牌", 18f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
-            LibraryWidgets.BottomStrip(medalCaption.rectTransform, PAD, PAD, medalTop - 2f, 26f);
-            Divider(card, medalTop + 38f, false);
+            // Clear of the top plate's peaks, which rise a quarter of a plate above it.
+            Divider(card, medalTop - MEDAL_GAP + MEDAL_HEIGHT * 0.25f + 12f, false);
 
             yield return null;
             // ---------------------------------------------------------------- the lists
@@ -243,9 +242,6 @@ namespace OpenSekai.App.UI
             _tier.text = RankingTiers.Name(tier) + "  " + RankingTiers.LatinName(tier);
             RankingTiers.Paint(_tier, tier);
             _nextTier.text = best != null ? ProfileCopy.NextTier(total) : string.Empty;
-            _coverage.text = charts == 0
-                ? "首个符合条件的成绩会计入 Best 30"
-                : "Best 30 已收录 " + charts + " / 30 张谱面";
 
             int owned = _screen.Medals.Count;
             for (int i = 0; i < _medals.Length; i++)
@@ -462,7 +458,7 @@ namespace OpenSekai.App.UI
 
         private MedalPlate MedalSlot(RectTransform card, int slot, float bottom)
         {
-            var plate = new MedalPlate(card, "Medal" + slot, new Vector2(LEFT_WIDTH - PAD * 2f, MEDAL_HEIGHT), shadow: false);
+            var plate = new MedalPlate(card, "Medal" + slot, new Vector2(MEDAL_WIDTH, MEDAL_HEIGHT), shadow: false);
             LibraryWidgets.Place(plate.Root, Vector2.zero, Vector2.zero, new Vector2(PAD, bottom), plate.Root.sizeDelta);
             Image hit = LibraryUi.CreateImage("Hit", plate.Root, Color.clear);
             hit.raycastTarget = true;
