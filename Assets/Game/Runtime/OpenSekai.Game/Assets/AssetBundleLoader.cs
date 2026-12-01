@@ -176,6 +176,29 @@ namespace Sekai
 			return asset;
 		}
 
+		/// <summary>
+		/// Reads the named assets on Unity's loading thread, all at once, and keeps them in this loader's cache, so a
+		/// later <see cref="LoadResource{T}"/> of a name returns at once instead of reading the asset in its frame.
+		/// A name that does not read is left to <see cref="LoadResource{T}"/>.
+		/// </summary>
+		internal async Awaitable PreloadResourcesAsync<T>(IReadOnlyList<string> names, CancellationToken token) where T : UnityEngine.Object
+		{
+			if (_assetbundleLoadState != LoadState.Done || AB == null) return;
+			var requests = new List<(string name, AssetBundleRequest request)>();
+			foreach (string name in names)
+			{
+				if (string.IsNullOrEmpty(name) || GetResourceCache(name) != null) continue;
+				requests.Add((name, AB.LoadAssetAsync<T>(GetFullAssetName(name))));
+			}
+
+			foreach ((string name, AssetBundleRequest request) in requests)
+			{
+				await request;
+				token.ThrowIfCancellationRequested();
+				if (request.asset is T asset) AddResourceCache(name, asset);
+			}
+		}
+
 		public T FindAssetByPattern<T>(AssetBundleLoader loader, Regex pattern) where T : UnityEngine.Object
 		{
 			if (loader?.AB == null || pattern == null)

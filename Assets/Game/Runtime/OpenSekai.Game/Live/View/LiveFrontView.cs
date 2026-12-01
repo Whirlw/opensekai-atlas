@@ -4,6 +4,7 @@ using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Settings;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Sekai.Core;
 using Sekai.Core.Live;
 using UnityEngine;
@@ -822,6 +823,10 @@ namespace Sekai.Live
 			holdRoot.transform.SetParent(tapRoot.transform, false);
 			_longTapEffectView = holdRoot.AddComponent<LongTapEffectView>();
 			string bundle = LiveConfig.GetEffectBundleName(Mathf.Clamp(boot.LiveSettingData.NoteEffect, 0, 1));
+			// Otherwise the first pool step reads the first prefabs and their textures in its frame.
+			await LiveHitEffectSkin.PreloadPrefabsAsync(bundle, TapEffectView.PrefabNames.Concat(LongTapEffectView.PrefabNames),
+				boot.HitFxSkin, token);
+			token.ThrowIfCancellationRequested();
 			await Prepare(_tapEffect.BuildEffects(demo, boot.HitFxSkin, bundle));
 			await Prepare(_longTapEffectView.BuildEffects(boot.HitFxSkin, boot.IsAuto, bundle));
 			_demoEffectsPrepared = true;

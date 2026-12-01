@@ -49,6 +49,7 @@ namespace Sekai.Core.Live
 
 		private LiveViewBase[] _views;
 		private LiveLogic _logic;
+		private LiveLogic _preparedLogic;
 		private RenderTexture _target;
 		private Coroutine _results;
 		private bool _roundOver;
@@ -83,14 +84,16 @@ namespace Sekai.Core.Live
 		}
 
 		/// <summary>
-		/// Builds the pack preview under an inactive parent so its cameras stay off until the views are
-		/// ready, then sets the views up over a few frames (<see cref="BeginAsync"/>).
+		/// Builds the demo under an inactive parent so its cameras stay off until the views are ready,
+		/// then sets the views up over a few frames (<see cref="BeginAsync"/>). The resource pack page and
+		/// the shop's stage preview (<paramref name="stageOnly"/>, as in <see cref="Create"/>) start this way.
 		/// </summary>
 		public static async Awaitable<LiveDemoController> CreateAsync(Transform parent, Vector3 position,
-			FreeLiveBootData boot, RenderTexture target, CancellationToken token)
+			FreeLiveBootData boot, RenderTexture target, CancellationToken token, bool stageOnly = false)
 		{
 			LiveDemoController previous = Current;
 			var demo = CreateRoot(parent, position, boot);
+			demo._stageOnly = stageOnly;
 			try
 			{
 				var staging = new GameObject("PreparingViews");
@@ -103,9 +106,8 @@ namespace Sekai.Core.Live
 				int skin = Mathf.Clamp(boot.LiveSettingData?.NoteSkinIndex ?? 0, 0, 1);
 				var noteAssets = await NotesViewManager.PreloadNoteAssetsAsync(LiveConfig.GetNoteBundleName(skin), token);
 				token.ThrowIfCancellationRequested();
-				// The sprite comes from a bundle read in one piece; give that its own frame.
-				using (FrameSpans.Measure("demo.background")) Background2DView.WarmDefaultBackground();
-				await Awaitable.NextFrameAsync(token);
+				await Background2DView.WarmDefaultBackgroundAsync(token);
+				token.ThrowIfCancellationRequested();
 				await demo.BeginAsync(boot, target, views, staging, token);
 				System.GC.KeepAlive(noteAssets);
 				return demo;
@@ -166,8 +168,9 @@ namespace Sekai.Core.Live
 		}
 
 		/// <summary>
-		/// <see cref="Begin"/> for views made ahead, a frame for each of its three heavy steps (switching
-		/// the views on and setting them up, loading the background, starting the round) so the page
+		/// <see cref="Begin"/> for views made ahead, a frame for each of its heavy steps (switching the
+		/// views on and setting them up, loading them, making the first round's logic, setting that
+		/// logic up, starting the round) so the page
 		/// under the demo keeps moving. Until the last step the cameras draw into a spare texture
 		/// instead of the screen, and a demo that is already playing waits: both read the same
 		/// static live configuration.
@@ -200,6 +203,13 @@ namespace Sekai.Core.Live
 				setup.Dispose();
 				await Awaitable.NextFrameAsync(token);
 				using (FrameSpans.Measure("demo.load")) LiveViewExt.OnLoad(_views);
+				await Awaitable.NextFrameAsync(token);
+				// The first round's logic: its first construction and its note pools each take a frame of their own.
+				LiveLogic logic;
+				using (FrameSpans.Measure("demo.newLogic")) logic = new LiveLogic(liveBundleBuildData);
+				await Awaitable.NextFrameAsync(token);
+				using (FrameSpans.Measure("demo.logic")) SetUpLogic(logic);
+				_preparedLogic = logic;
 				await Awaitable.NextFrameAsync(token);
 			}
 			finally
@@ -277,12 +287,18 @@ namespace Sekai.Core.Live
 				LiveViewExt.Retry(_views);
 			}
 
-			using (FrameSpans.Measure("demo.logic"))
+			if (_preparedLogic != null)
 			{
-				_logic = new LiveLogic(liveBundleBuildData);
-				_logic.Setup(BootData, _views);
-				_logic.SetSkillLogic(new SkillLogic());
-				_logic.SetScoreLogic(new ScoreLogic(liveBundleBuildData));
+				_logic = _preparedLogic;
+				_preparedLogic = null;
+			}
+			else
+			{
+				using (FrameSpans.Measure("demo.logic"))
+				{
+					_logic = new LiveLogic(liveBundleBuildData);
+					SetUpLogic(_logic);
+				}
 			}
 
 			_roundOver = false;
@@ -294,6 +310,13 @@ namespace Sekai.Core.Live
 			LiveViewExt.RhythmGameStart(_views);
 			_logic.RefreshInput();
 			state = LiveControllerState.Playing;
+		}
+
+		private void SetUpLogic(LiveLogic logic)
+		{
+			logic.Setup(BootData, _views);
+			logic.SetSkillLogic(new SkillLogic());
+			logic.SetScoreLogic(new ScoreLogic(liveBundleBuildData));
 		}
 
 		protected override void OnUpdate()

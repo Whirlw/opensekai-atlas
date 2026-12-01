@@ -1,10 +1,13 @@
 using System;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
+using OpenSekai.Live.Conversion;
 using OpenSekai.Shared.Settings;
 using Sekai;
 using Sekai.Core.Live;
+using Sekai.Live;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -96,16 +99,24 @@ namespace OpenSekai.App.UI
 
         private async UniTaskVoid StartAsync(string stageId, CancellationTokenSource cancellation)
         {
+            CancellationToken token = cancellation.Token;
             try
             {
-                await UniTask.Delay(SETTLE_MILLISECONDS, DelayType.UnscaledDeltaTime, PlayerLoopTiming.Update, cancellation.Token);
+                await UniTask.Delay(SETTLE_MILLISECONDS, DelayType.UnscaledDeltaTime, PlayerLoopTiming.Update, token);
+                LiveBundleBuildData config = ResourceCatalog.LiveBundleConfig.Load();
+                MusicScore score = await Task.Run(() => RuntimeChartConverter.Convert(PackDemoChart.Empty(), config), token);
+                token.ThrowIfCancellationRequested();
                 LiveSettingData settings = LiveSettingsStore.Shared.CaptureSnapshot().ToLegacyData();
                 settings.LiveBackgroundId = stageId;
                 settings.LiveBackgroundMotion = true;
-                FreeLiveBootData boot = PackDemo.CreateBoot(settings, PackDemoChart.Empty(), TITLE, null);
+                FreeLiveBootData boot = PackDemo.CreateBoot(settings, score, TITLE, null);
                 EnsureTexture();
-                // The demo owns the boot from here on, and releases it even when it fails to start.
-                _current = LiveDemoController.Create(_parent, _stagePosition, boot, _texture, stageOnly: true);
+                // The demo owns the boot from here on, and releases it even when it fails to start. Built over
+                // several frames, as the resource pack page's demo is, so opening the card does not hold one.
+                LiveDemoController next = await LiveDemoController.CreateAsync(_parent, _stagePosition, boot, _texture, token,
+                    stageOnly: true);
+                if (token.IsCancellationRequested) UnityEngine.Object.Destroy(next.gameObject);
+                else _current = next;
             }
             catch (OperationCanceledException)
             {

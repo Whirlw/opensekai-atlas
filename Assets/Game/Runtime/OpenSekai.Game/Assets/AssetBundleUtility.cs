@@ -81,6 +81,33 @@ namespace Sekai
 			return loaded;
 		}
 
+		/// <summary>
+		/// Reads the named assets of a bundle on Unity's loading thread, so that a later <see cref="LoadAsset{T}"/>
+		/// of them returns at once. Opening the bundle stays on the main thread; it reads only the bundle's
+		/// header. In the editor the assets come from their sources and nothing is read ahead.
+		/// </summary>
+		internal static async Awaitable PreloadAssetsAsync<T>(string bundleName, IReadOnlyList<string> resourceNames,
+			CancellationToken token) where T : UnityEngine.Object
+		{
+			AssetBundleLoader loader = OpenForPreload(bundleName);
+			if (loader != null) await loader.PreloadResourcesAsync<T>(resourceNames, token);
+		}
+
+		private static AssetBundleLoader OpenForPreload(string bundleName)
+		{
+#if UNITY_EDITOR
+			return null;
+#else
+			if (string.IsNullOrEmpty(bundleName) || bundleName.StartsWith(RESOURCES_NOTE_BUNDLE_PREFIX, StringComparison.Ordinal))
+			{
+				return null;
+			}
+
+			AssetBundleLoader loader = LoadAssetBundle(bundleName);
+			return loader != null && loader.AssetBundleLoadState == AssetLoader.LoadState.Done ? loader : null;
+#endif
+		}
+
 		private static readonly string[] _resourcesSubFolderCandidates =
 		{
 			string.Empty,

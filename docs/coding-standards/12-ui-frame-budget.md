@@ -42,6 +42,7 @@
   - 没法安全接过结果时，至少让一份备用实例在后台把同样的文件读一遍再丢掉，把 JSON 读取器的初始化和文件缓存先做掉（`PlayerProfileStore.Preload`）。
 - 页面要读的数据，放在 `PrepareSelectedEntry` 的 `Task.Run` 里读，参照 `PackScreen` 和 `ClipsScreen` 的 `ReadEntryAsync`。
 - 新增读文件的地方要包一层 `FrameSpans.Measure`，长帧日志才能指到它。
+- 资源包（AssetBundle）里的预制件和图片同理：在准备阶段用 `AssetBundleUtility.PreloadAssetsAsync` 在加载线程读好，之后同步的 `LoadAsset` 直接拿缓存。资源包演示的特效预制件和背景图是这样做的。
 
 ## 相关文档
 

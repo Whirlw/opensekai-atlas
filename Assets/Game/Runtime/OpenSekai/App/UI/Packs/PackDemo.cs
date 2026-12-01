@@ -140,6 +140,10 @@ namespace OpenSekai.App.UI
                 MaterialPackStore store = _store() ?? throw new InvalidDataException("资源包尚未就绪。");
                 var bindings = await Task.Run(() => store.Bind(configuration), token);
                 token.ThrowIfCancellationRequested();
+                // Converting the chart is the boot's main cost; the play service converts on a worker too.
+                LiveBundleBuildData config = ResourceCatalog.LiveBundleConfig.Load();
+                MusicScore score = await Task.Run(() => RuntimeChartConverter.Convert(PackDemoChart.Build(), config), token);
+                token.ThrowIfCancellationRequested();
                 material = new MaterialAudioPreparation(bindings, null);
                 var diagnostics = new List<string>();
                 await material.PrepareAsync(diagnostics, token);
@@ -149,7 +153,7 @@ namespace OpenSekai.App.UI
                     LiveSettingData settings = LiveSettingsStore.Shared.CaptureSnapshot()
                         .WithBuiltinSets(material.Builtin.Notes - 1, material.Builtin.HitFx - 1, material.Builtin.Audio - 1)
                         .ToLegacyData();
-                    boot = CreateBoot(settings, PackDemoChart.Build(), PackDemoChart.TITLE, material);
+                    boot = CreateBoot(settings, score, PackDemoChart.TITLE, material);
                     material = null;
                     EnsureTexture();
                 }
@@ -212,14 +216,16 @@ namespace OpenSekai.App.UI
         /// page, the jacket background, <paramref name="settings"/> otherwise, and the pack skins of
         /// <paramref name="material"/> (null: the built-in ones, as the shop's stage demo has them).
         /// </summary>
-        internal static FreeLiveBootData CreateBoot(LiveSettingData settings, ChartDocument chart, string title, MaterialAudioPreparation material)
+        internal static FreeLiveBootData CreateBoot(LiveSettingData settings, ChartDocument chart, string title, MaterialAudioPreparation material) =>
+            CreateBoot(settings, RuntimeChartConverter.Convert(chart, ResourceCatalog.LiveBundleConfig.Load()), title, material);
+
+        /// <summary>As the overload above, for a chart already converted.</summary>
+        internal static FreeLiveBootData CreateBoot(LiveSettingData settings, MusicScore score, string title, MaterialAudioPreparation material)
         {
             settings.CustomMusicScoreMusicInfoDisplayMode = LiveSettingData.MUSIC_INFO_DISPLAY_MODE_SKIP;
             settings.CustomMusicScoreAutoFakePerfectMode = LiveSettingData.AUTO_FAKE_PERFECT_MODE_FAKE_PERFECT;
             settings.CustomMusicScoreLiveBackgroundMode = LiveSettingData.CUSTOM_MUSIC_SCORE_BACKGROUND_MODE_JACKET;
 
-            LiveBundleBuildData config = ResourceCatalog.LiveBundleConfig.Load();
-            MusicScore score = RuntimeChartConverter.Convert(chart, config);
             var difficulty = new MasterMusicDifficulty
             {
                 id = MasterMusicDifficulty.INVALID_ID,

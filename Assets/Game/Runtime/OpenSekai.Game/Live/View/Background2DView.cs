@@ -226,8 +226,9 @@ namespace Sekai.Live
 		}
 
 		/// <summary>Reads the default background's bundle ahead of <see cref="OnLoad"/>, which then finds it loaded.</summary>
-		internal static void WarmDefaultBackground() =>
-			AssetBundleUtility.LoadAsset<Sprite>(DEFAULT_BACKGROUND_BUNDLE_NAME, DEFAULT_BACKGROUND_ASSET_NAME);
+		/// <summary>Reads the default background sprite on Unity's loading thread, so the first live view does not read it in its frame.</summary>
+		internal static Awaitable WarmDefaultBackgroundAsync(System.Threading.CancellationToken token) =>
+			AssetBundleUtility.PreloadAssetsAsync<Sprite>(DEFAULT_BACKGROUND_BUNDLE_NAME, new[] { DEFAULT_BACKGROUND_ASSET_NAME }, token);
 
 		private void LoadDefaultBackground()
 		{

@@ -72,6 +72,38 @@ namespace Sekai
 			foreach (var step in BuildEffects(liveBaseController, skin, LiveConfig.EffectBundleName)) { }
 		}
 
+		/// <summary>The prefabs <see cref="BuildEffects"/> loads.</summary>
+		internal static IReadOnlyList<string> PrefabNames { get; } = new[]
+		{
+			LivePrefabDefine.FX_LANE_TAP,
+			LivePrefabDefine.FX_LANE_DEFAULT,
+			LivePrefabDefine.FX_LANE_CRITICAL,
+			LivePrefabDefine.FX_LANE_DEFAULT_FLICK,
+			LivePrefabDefine.FX_LANE_CRITICAL_FLICK,
+			LivePrefabDefine.FX_NORMAL_PERFECT_AURA,
+			LivePrefabDefine.FX_NORMAL_PERFECT_GEN,
+			LivePrefabDefine.FX_NORMAL_GREAT_AURA,
+			LivePrefabDefine.FX_NORMAL_GREAT_GEN,
+			LivePrefabDefine.FX_NORMAL_GOOD_AURA,
+			LivePrefabDefine.FX_NORMAL_GOOD_GEN,
+			LivePrefabDefine.FX_CRITICAL_AURA,
+			LivePrefabDefine.FX_CRITICAL_GEN,
+			LivePrefabDefine.FX_FRICITION_AURA,
+			LivePrefabDefine.FX_CRITICAL_FRICITION_AURA,
+			LivePrefabDefine.FX_FLICK_AURA,
+			LivePrefabDefine.FX_FLICK_GEN,
+			LivePrefabDefine.FX_FLICK_FLASH,
+			LivePrefabDefine.FX_CRITICAL_FLICK_AURA,
+			LivePrefabDefine.FX_CRITICAL_FLICK_GEN,
+			LivePrefabDefine.FX_CRITICAL_FLICK_FLASH,
+			LivePrefabDefine.FX_LONG_AURA,
+			LivePrefabDefine.FX_LONG_GEN,
+			LivePrefabDefine.FX_CRITICAL_LONG_AURA,
+			LivePrefabDefine.FX_CRITICAL_LONG_GEN,
+			LivePrefabDefine.FX_CONNECT_AURA,
+			LivePrefabDefine.FX_CRITICAL_CONNECT_AURA,
+		};
+
 		internal IEnumerable<object> BuildEffects(BaseLiveController liveBaseController, LiveHitEffectSkin skin, string effectBundle)
 		{
 			_effectBundle = effectBundle;

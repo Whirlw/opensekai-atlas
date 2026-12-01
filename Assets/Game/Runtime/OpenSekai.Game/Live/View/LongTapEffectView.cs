@@ -105,6 +105,15 @@ namespace Sekai
 			foreach (var step in BuildEffects(skin, autoplay, LiveConfig.EffectBundleName)) { }
 		}
 
+		/// <summary>The prefabs <see cref="BuildEffects"/> loads.</summary>
+		internal static IReadOnlyList<string> PrefabNames { get; } = new[]
+		{
+			LivePrefabDefine.FX_LONG_HOLD_GEN,
+			LivePrefabDefine.FX_LONG_HOLD_AURA,
+			LivePrefabDefine.FX_CRITICAL_LONG_HOLD_GEN,
+			LivePrefabDefine.FX_CRITICAL_LONG_HOLD_AURA,
+		};
+
 		internal IEnumerable<object> BuildEffects(LiveHitEffectSkin skin, bool autoplay, string effectBundle)
 		{
 			_autoplay = autoplay;
