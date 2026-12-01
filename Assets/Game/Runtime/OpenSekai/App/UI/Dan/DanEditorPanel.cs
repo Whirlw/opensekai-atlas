@@ -90,6 +90,8 @@ namespace OpenSekai.App.UI
             RectTransform body = _modal.Body;
             Vector2 topLeft = new Vector2(0f, 1f);
 
+            yield return null;
+
             // ---------------------------------------------------------------- songs
             RectTransform left = LibraryUi.CreateRect("Songs", body);
             left.anchorMin = Vector2.zero;
@@ -115,6 +117,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Outline((Image)library.targetGraphic, SMALL_HEIGHT * 0.5f);
             LibraryWidgets.Place((RectTransform)library.transform, Vector2.one, Vector2.one, new Vector2(-360f, 0f),
                 new Vector2(176f, SMALL_HEIGHT));
+            yield return null;
             _libraryPicker = new DanLibraryPicker(layer, PickLibrarySong);
             yield return null;
 
@@ -158,6 +161,7 @@ namespace OpenSekai.App.UI
             _label.onValidateInput = (text, index, character) => char.IsControl(character) ? '\0' : character;
             _label.onValueChanged.AddListener(_ => OnStyleChanged());
 
+            yield return null;
             top += 28f + FIELD_HEIGHT + 12f;
             DanWidgets.Caption(right, "图案", 4f, top);
             RectTransform tiles = LibraryUi.CreateRect("Emblems", right);

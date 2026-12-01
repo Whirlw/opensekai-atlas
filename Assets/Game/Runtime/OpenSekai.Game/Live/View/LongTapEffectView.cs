@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using Sekai.Live;
 using System.Collections.Generic;
 using UnityEngine;
@@ -126,8 +127,9 @@ namespace Sekai
 				yield return null;
 			}
 
-			Warmup(_tapKeeps);
-			Warmup(_criticalTapKeeps);
+			using (FrameSpans.Measure("fx.warmup")) Warmup(_tapKeeps);
+			yield return null;
+			using (FrameSpans.Measure("fx.warmup")) Warmup(_criticalTapKeeps);
 		}
 
 		public void Add(INote note)

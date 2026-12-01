@@ -101,6 +101,28 @@ namespace Sekai.Core.Live
 			ForEach(views, view => view.CreateNotePool(notePoolCount));
 		}
 
+		/// <summary>Each view's <see cref="LiveViewBase.SetupSteps"/> in turn, a piece per step.</summary>
+		public static IEnumerable<object> SetupSteps(LiveViewBase[] views, BaseLiveController controller)
+		{
+			if (views == null) yield break;
+			foreach (LiveViewBase view in views)
+			{
+				if (view == null) continue;
+				foreach (object step in view.SetupSteps(controller)) yield return step;
+			}
+		}
+
+		/// <summary>Each view's <see cref="LiveViewBase.CreateNotePoolSteps"/> in turn, a piece per step.</summary>
+		public static IEnumerable<object> CreateNotePoolSteps(LiveViewBase[] views, Dictionary<(NoteCategory, NoteType), int> notePoolCount)
+		{
+			if (views == null) yield break;
+			foreach (LiveViewBase view in views)
+			{
+				if (view == null) continue;
+				foreach (object step in view.CreateNotePoolSteps(notePoolCount)) yield return step;
+			}
+		}
+
 		public static void SpawnNote(LiveViewBase[] views, NoteBase note)
 		{
 			ForEach(views, view => view.SpawnNote(note));

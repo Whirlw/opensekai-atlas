@@ -151,6 +151,50 @@ namespace Sekai.Live
 
 		public override void Setup(BaseLiveController controller)
 		{
+			foreach (object _ in SetupSteps(controller)) { }
+		}
+
+		/// <summary>
+		/// The view's setup a piece per step: the cameras and child views, the HUD, the judgment views,
+		/// the lane, the note views, then the effects and the layout. The view is awake between steps;
+		/// <see cref="Update"/> leaves the layout alone until the last step lays it out.
+		/// </summary>
+		public override IEnumerable<object> SetupSteps(BaseLiveController controller)
+		{
+			using (FrameSpans.Measure("front.begin")) BeginSetup(controller);
+			yield return null;
+			var boot = controller?.BootData as FreeLiveBootData;
+			using (FrameSpans.Measure("front.hud")) SetupHud(boot?.HudSkin, controller?.BootData?.MusicData);
+			yield return null;
+			using (FrameSpans.Measure("front.judgment"))
+			{
+				comboView?.Setup(controller?.Settings?.UseAllPerfectEffect ?? false, boot?.ComboSkin);
+				judgmentView?.Setup(boot?.JudgmentSkin, controller?.Settings?.UsesAutoFakePerfectMode ?? false);
+				judgmentDescriptionView?.Setup(boot?.JudgmentSkin, controller?.Settings);
+				countdownView?.Setup();
+				_hitFxSkin = boot?.HitFxSkin;
+				screenEffectView?.Setup(_hitFxSkin);
+			}
+
+			yield return null;
+			using (FrameSpans.Measure("front.info"))
+			{
+				cutinManager?.Setup(controller?.BootData);
+				if (!_musicInfoOff) musicInfo?.Setup(controller?.BootData);
+				noteShowRateView?.Setup(controller?.Settings);
+				consecutiveAutoLiveView?.Setup(OnConsecutiveAutoLivePause, OnConsecutiveAutoLiveResume, OnConsecutiveAutoLiveFinish, frontViewCamera);
+			}
+
+			yield return null;
+			using (FrameSpans.Measure("front.lane")) laneView?.Setup(controller?.Settings, boot?.LaneSkin);
+			yield return null;
+			using (FrameSpans.Measure("front.notes")) SetupNotesView();
+			yield return null;
+			using (FrameSpans.Measure("front.finish")) FinishSetup(boot);
+		}
+
+		private void BeginSetup(BaseLiveController controller)
+		{
 			base.Setup(controller);
 			_baseController = controller;
 			_collaborationModeState = controller?.BootData?.MusicData?.CollaboModeState ?? LiveMusicData.CollaborationModeState.Off;
@@ -161,22 +205,16 @@ namespace Sekai.Live
 			SetupBackgroundMaterial(controller);
 			SetupDeadMask();
 			ResolveChildViews();
-			var boot = controller?.BootData as FreeLiveBootData;
 			if (controller?.Settings?.ShowAccuracyBar == true && !_isAuto)
 				_accuracyBar = AccuracyBarView.Create(transform);
-			SetupHud(boot?.HudSkin, controller?.BootData?.MusicData);
-			comboView?.Setup(controller?.Settings?.UseAllPerfectEffect ?? false, boot?.ComboSkin);
-			judgmentView?.Setup(boot?.JudgmentSkin, controller?.Settings?.UsesAutoFakePerfectMode ?? false);
-			judgmentDescriptionView?.Setup(boot?.JudgmentSkin, controller?.Settings);
-			countdownView?.Setup();
-			_hitFxSkin = boot?.HitFxSkin;
-			screenEffectView?.Setup(_hitFxSkin);
-			cutinManager?.Setup(controller?.BootData);
-			if (!_musicInfoOff) musicInfo?.Setup(controller?.BootData);
-			noteShowRateView?.Setup(controller?.Settings);
-			consecutiveAutoLiveView?.Setup(OnConsecutiveAutoLivePause, OnConsecutiveAutoLiveResume, OnConsecutiveAutoLiveFinish, frontViewCamera);
-			laneView?.Setup(controller?.Settings, boot?.LaneSkin);
-			SetupNotesView();
+			// Update lays the view out when the screen size changes; the last step does it once, so until
+			// then it should see nothing new.
+			_lastScreenWidth = Screen.width;
+			_lastScreenHeight = Screen.height;
+		}
+
+		private void FinishSetup(FreeLiveBootData boot)
+		{
 			SetupTapEffect();
 			RefreshScreenDependentLayout(force: true);
 			CacheSpriteRendererAlpha();
@@ -324,6 +362,9 @@ namespace Sekai.Live
 		{
 			_notesViewManager?.CreateNotePool(_baseController, notePoolCount);
 		}
+
+		public override IEnumerable<object> CreateNotePoolSteps(Dictionary<(NoteCategory, NoteType), int> notePoolCount) =>
+			_notesViewManager != null ? _notesViewManager.CreateNotePoolSteps(_baseController, notePoolCount) : System.Array.Empty<object>();
 
 		public override void SpawnNote(NoteBase note)
 		{

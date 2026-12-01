@@ -20,22 +20,32 @@ namespace OpenSekai.App.UI
         private const float LINE_HEIGHT = 72f;
         private const float BUTTON_WIDTH = 220f;
 
-        private readonly RectTransform _root;
-        private readonly LibraryModal _modal;
-        private readonly MedalPlate _plate;
-        private readonly RectTransform _songContent;
+        private RectTransform _root;
+        private LibraryModal _modal;
+        private MedalPlate _plate;
+        private RectTransform _songContent;
         private readonly List<DanSongLine> _lines = new List<DanSongLine>();
-        private readonly TextMeshProUGUI _status;
-        private readonly CanvasGroup _pulse;
-        private readonly Button _cancel;
-        private readonly Button _retry;
-        private readonly Button _close;
+        private TextMeshProUGUI _status;
+        private CanvasGroup _pulse;
+        private Button _cancel;
+        private Button _retry;
+        private Button _close;
         private IReadOnlyList<DanSongInfo> _songs = Array.Empty<DanSongInfo>();
         private MotionHandle _breathe;
         private int _failedSong;
         private string _lastError;
 
-        internal DanPreparePanel(RectTransform layer, Action cancel, Action retry, Action close)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal DanPreparePanel(RectTransform layer, Action cancel, Action retry, Action close, bool stepwise = false)
+        {
+            Steps = Build(layer, cancel, retry, close);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the panel is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(RectTransform layer, Action cancel, Action retry, Action close)
         {
             _root = LibraryUi.CreateRect("DanPrepare", layer);
             LibraryUi.Stretch(_root);
@@ -43,6 +53,7 @@ namespace OpenSekai.App.UI
             _modal.Subtitle.text = "准备全部曲目后开始挑战";
             RectTransform body = _modal.Body;
             float width = CARD_WIDTH - LibraryTheme.Layout.MODAL_PADDING * 2f;
+            yield return null;
             _plate = new MedalPlate(body, "Plate", new Vector2(width - 120f, 84f), glow: true);
             LibraryWidgets.Place(_plate.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -4f), _plate.Root.sizeDelta);
             RectTransform songs = LibraryUi.CreateRect("Songs", body);
@@ -54,6 +65,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.BottomStrip(_status.rectTransform, 4f, 0f, LibraryTheme.Layout.MODAL_BUTTON_HEIGHT + 18f, 34f);
             _pulse = _status.gameObject.AddComponent<CanvasGroup>();
 
+            yield return null;
             float height = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
             _cancel = ServerWidgets.LabelledButton(body, "Cancel", "取消", LibraryIcon.Close, () => cancel?.Invoke(), BUTTON_WIDTH, height,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Cancel);

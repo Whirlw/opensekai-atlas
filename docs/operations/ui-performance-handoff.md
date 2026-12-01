@@ -265,6 +265,22 @@
 
 改后真机（31 °C）一次：资源包第一次打开只剩一帧 27.9 ms（`demo.setup` 14.2 ms，其中视图设置约 12 ms，加上演示相机第一次渲染 8.7 ms），第二次打开一帧 25.8 ms。截图核对过，音符、判定和打击特效都正常。
 
+**发布前复测又拆了一轮。** 冷机（34–35 °C）复测时，资源包第一次打开的最长帧是 41.9 ms：特效池单步 35.9 ms；`early` 里还有一帧 23.4 ms 没有片段，是异步加载和 `InstantiateAsync` 在帧首做收尾。改法：
+
+- `LiveDemoController.CreateAsync` 准备期间，把 `Application.backgroundLoadingPriority` 降到 `Low`，`AsyncInstantiateOperation.SetIntegrationTimeMS` 设为 2 ms，演示就绪后恢复。期间若有正式开局改了加载优先级，以它的为准。
+- `BeginAsync` 先让一帧再做 `Configure`。它是被加载完成唤醒的，原来和那一帧的收尾挤在一起。之后视图设置单独一帧，片段名 `demo.attach`、`demo.viewSetup`。
+- 打击特效池每个预制件一步，长按特效的两组预热分两步。临时片段 `fx.prefab`、`fx.create`、`fx.warmup`、`logic.bind`、`logic.pool`、`logic.reset` 留着，关着时不计时。
+
+冷机两轮：特效池和 `early` 不再出现在长帧日志里，最长帧从 41.9 降到 29.3 ms。剩下的有三处：视图设置 `demo.viewSetup` 12.7 ms 加演示相机第一次渲染，合计 26.5–27.8 ms；判定逻辑 `demo.logic` 16.9 ms（其中 `logic.pool` 11.5 ms），一轮 25.2 ms；点击后两三帧 `render` 16–18 ms，没有对应的相机，原因待查。
+
+接着把视图设置和音符池也拆成分步：
+
+- `LiveViewBase.SetupSteps`、`CreateNotePoolSteps` 默认一步做完。`LiveFrontView` 把设置拆成七步：相机与子视图、HUD、判定类视图、信息类视图、轨道、音符视图、特效与布局。第一步记下屏幕尺寸，`Update` 在最后一步布局之前不会动。
+- `LiveLogic.SetupSteps` 先绑定谱面，音符池每种音符一步（`NotesViewManager.CreateNotePoolSteps`），三条连线视图各一步，最后做其余部分。原来的 `Setup`、`CreateNotePool` 一次跑完这些步骤，正式开局的顺序不变。
+- `LiveDemoController.BeginAsync` 每帧推进一步（`RunSteps`）。视图设置期间，停放的演示相机 `cullingMask` 设为 0，否则半成品的视图每帧都要画一遍，第一次画还发生在 `UpdateSpriteAlpha(0)` 之前，那一帧的 `FrontCamera` 有 17–20 ms。设置完成后恢复遮罩，让第一次完整绘制单独占一帧。
+
+冷机（34.7–34.8 °C）两轮：资源包第一次和第二次打开都没有 25 ms 以上的帧。第一轮里首页相机有一段时间每帧渲染 12–17 ms（平时约 1.5 ms），回服务器、商店首页的帧也因此超过 25 ms；第二轮没有出现，判断是那一轮机器的状态。
+
 ### 商店动态背景预览
 
 商店里点开动态背景的兑换卡片，原来用同步的 `LiveDemoController.Create` 在一帧里建完整个演示：真机上这一帧 660 ms，后面还有一帧 35 ms。现在 `ShopStageDemo` 和资源包演示一样走 `LiveDemoController.CreateAsync`（多了 `stageOnly` 参数），空谱面也在工作线程转换。改后连续打开两次，都没有 25 ms 以上的帧，截图核对过舞台照常在动。
@@ -315,6 +331,51 @@
 | 段位页打开、首页藏在下面 | 1.39–1.46 / 591–597 | 1.63–1.64 / 586–594 |
 
 第一次 A/B 测出改后巡检后静止慢约 20%（`canvases` 5.5 ms），换成相同的冷启动和巡检顺序重测后没有复现，是那一次的机器状态。截图核对过，藏着的首页不会画到页面上。
+
+### 段位后台构建再切分
+
+下一个目标是首页上不再有超过 25 ms 的帧。复测时，段位后台构建有三步各让一帧超过 25 ms（30.1–32.8 ms）：`step13` 是授牌仪式的圆环，它在主线程画一张 802² 的贴图；`step22` 是编辑器的弹窗加「从曲库添加」选择器；`step36` 是准备挑战面板。改法：
+
+- `DanScreen.ShapesForEntry` 用 `LibraryShapes.RoundPreload` 在工作线程先画好仪式的圆环（`DanAwardCeremony.RING_RADIUS`），仪式里的圆环和光点也分到两步。
+- `DanPreparePanel`、`DanSharePanel` 改成能分步的部件（12.2 的写法），`DanEditorPanel` 在弹窗、曲目按钮、曲库选择器、预览牌和图案之间各多切一刀。
+- `DanView.BindAhead` 在最后一次绑定之后再让一步。原来绑定和首页的 `canvasOn` 落在同一帧，合计 41 ms。
+
+天玑 8100 两轮巡检（第二轮结束时 39.7 °C），`DanScreen:stepN` 不再出现在长帧日志里。段位还剩两帧略超：提前绑定的最后一步 `dan.detail` 13–27 ms（`BindDetail` 一次绑完右侧），以及后台开画布的那一帧，`canvases` 18 ms，合计 26.6 ms。
+
+随后 `BindDetail` 也改成分步：段位牌一步（片段名 `dan.plate`），统计与说明一步，每行曲目、每行挑战记录各一步。打开页面时仍用 `LibraryUi.RunSteps` 一次绑完。手机已升到 40–41 °C，又跑了四轮：三轮段位没有 25 ms 以上的帧，后台开画布那一帧也没超；有一轮 `dan.detail` 的一步是 37.7 ms，同一帧发生了 GC（`gc=1`），没能复现。另有一轮 `DanScreen:step7` 是 28.3 ms，也带 GC。这几轮里成就、商店的后台步骤明显变多，是机器发热，要在冷机上复测才能和上面的数字比。
+
+### 商店分块开画布（未采用）
+
+试过把商店的钱包卡和商品卡各放进一个嵌套画布（`HomePageScreen.AddSection`）：后台先开页面画布，再每帧开一块。冷机两轮，开画布那一帧 28.9 / 30.0 ms，`canvases` 14.6 ms；改前是 29.2 / 29.1 ms，`canvases` 16.5–16.9 ms。各块开画布的帧都不到 25 ms，但页面画布本身仍要 14.6 ms，整帧没有降，所以没有采用。
+
+### 还剩哪些 25 ms 以上的帧
+
+2026-12-01，天玑 8100，冷机（电池 34–35 °C），`ui-long-frame-tour.ps1` 共八轮，启动不计。巡检只覆盖六个入口的进出和首页翻页，打歌、弹窗、列表滚动、购买等没有测。发布标准（进出各页不出现 25 ms 以上的帧）在除一轮之外的各轮都满足，那一轮的机器状态异常。
+
+点击或翻页时：
+
+| 时机 | 耗时（ms） | 花在哪里 | 出现频率 |
+| --- | --- | --- | --- |
+| 首页翻到「个人」页 | 27–67 | 新露出的卡片第一次绘制，首页相机 17–53 ms 或底层相机约 31 ms；一次是建页 `createPage` 37 ms | 每轮都有，常连着两帧 |
+| 从资源包回首页 | 25.6 | 重读档案和摘要（`home.summary` 6.5 ms） | 八轮一次 |
+| 从服务器或商店回首页、再次进商店 | 26–34 | 首页相机绘制 14–17 ms（平时约 1.5 ms）；商店画布重新合批 18 ms | 只在机器异常的那一轮 |
+
+首页静止时的后台预建（不影响发布，但首页有动画时能看到卡顿）：
+
+| 步骤 | 耗时（ms） | 单步工作 |
+| --- | --- | --- |
+| 商店开画布 | 29–34 | 整页合批，`canvases` 15–19 ms |
+| 段位开画布 | 27–30 | 同上，`canvases` 17–19 ms |
+| 段位牌提前绑定（`dan.plate`） | 30.8 | 18.7–19.3 ms |
+| `DanScreen:step23`（编辑器弹窗） | 25–31 | 15–19 ms |
+| 成就的预建步骤和列表行 | 25–32 | 12–20 ms |
+| `ProfileScreen:step64` | 32.8 | 主要是绘制，`render` 22 ms |
+| `ServerScreen:step8` | 26–27 | 14–15 ms，几乎每轮都有 |
+| 商店、剪辑的个别步骤 | 25–27 | 偶发 |
+
+可见的长帧里最大的是首页翻到「个人」页，下一步先查它。之前一次首页渲染停顿查出来是 TextMeshPro 第一次查字距表（见[启动后的渲染停顿](#启动后的渲染停顿)），这次也先确认停顿是否在主线程，再看是哪个标记。
+
+为此在本地写了一个临时探针 `Assets/Game/Runtime/OpenSekai/App/Diagnostics/MarkerProbe.cs`，没有提交。它只在开发版构建（`DEVELOPMENT_BUILD`）里编译，正式包和编辑器都不受影响：录下主线程所有计时的 Profiler 标记，遇到 25 ms 以上的帧就写一行 `[Markers]`，列出最耗时的标记。开发版用 `unity command build run --options '["Development"]'` 出包，第一次尝试没有出包（结果 Unknown），还没查原因。查完要删掉这个文件和它的 `.meta`。
 
 ## 代码从哪里读
 

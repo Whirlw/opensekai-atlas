@@ -20,35 +20,47 @@ namespace OpenSekai.App.UI
         private const float LINE_HEIGHT = 72f;
         private const float BUTTON_WIDTH = 240f;
 
-        private readonly RectTransform _root;
-        private readonly LibraryModal _modal;
-        private readonly TMP_InputField _text;
-        private readonly RectTransform _preview;
-        private readonly MedalPlate _plate;
-        private readonly TextMeshProUGUI _shape;
-        private readonly DanJudgeTable _damage;
-        private readonly RectTransform _songContent;
+        private RectTransform _root;
+        private LibraryModal _modal;
+        private TMP_InputField _text;
+        private RectTransform _preview;
+        private MedalPlate _plate;
+        private TextMeshProUGUI _shape;
+        private DanJudgeTable _damage;
+        private RectTransform _songContent;
         private readonly List<DanSongLine> _lines = new List<DanSongLine>();
-        private readonly RectTransform _problem;
-        private readonly TextMeshProUGUI _problemText;
-        private readonly Button _save;
+        private RectTransform _problem;
+        private TextMeshProUGUI _problemText;
+        private Button _save;
         private readonly Func<DanDefinition, bool> _isSaved;
         private readonly Action<DanDefinition> _onSave;
         private readonly Action<DanDefinition> _onShow;
         private DanDefinition _definition;
 
         /// <param name="isSaved">True when a definition with this id is already on this device.</param>
-        internal DanSharePanel(RectTransform layer, Func<DanDefinition, bool> isSaved, Action<DanDefinition> onSave, Action<DanDefinition> onShow)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal DanSharePanel(RectTransform layer, Func<DanDefinition, bool> isSaved, Action<DanDefinition> onSave, Action<DanDefinition> onShow,
+            bool stepwise = false)
         {
             _isSaved = isSaved;
             _onSave = onSave;
             _onShow = onShow;
+            Steps = Build(layer);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the panel is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(RectTransform layer)
+        {
             _root = LibraryUi.CreateRect("DanShare", layer);
             LibraryUi.Stretch(_root);
             _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "粘贴段位", Close, withSubtitle: true);
             _modal.Subtitle.text = "粘贴好友复制的段位分享文本，查看曲目和挑战规则";
             RectTransform body = _modal.Body;
             float footer = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT + 20f;
+            yield return null;
 
             RectTransform left = LibraryUi.CreateRect("Text", body);
             left.anchorMin = Vector2.zero;
@@ -64,6 +76,7 @@ namespace OpenSekai.App.UI
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None, 19f);
             LibraryWidgets.Outline((Image)paste.targetGraphic, 30f);
             LibraryWidgets.Place((RectTransform)paste.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(LEFT_WIDTH, 60f));
+            yield return null;
 
             RectTransform right = LibraryUi.CreateRect("Preview", body);
             LibraryWidgets.Inset(right, LEFT_WIDTH + 48f, footer, 0f, 0f);
@@ -81,6 +94,7 @@ namespace OpenSekai.App.UI
             RectTransform songs = LibraryUi.CreateRect("Songs", _preview);
             LibraryWidgets.Inset(songs, 0f, 0f, 0f, 306f);
             _songContent = PackWidgets.Scroll(songs, out _);
+            yield return null;
 
             _problem = LibraryUi.CreateRect("Problem", right);
             LibraryUi.Stretch(_problem);
