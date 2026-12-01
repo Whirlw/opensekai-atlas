@@ -215,6 +215,65 @@ namespace OpenSekai.App.UI
         /// <summary>Redraws the list and the chosen course from the screen's records.</summary>
         internal void Bind()
         {
+            BindList();
+            BindSelection();
+        }
+
+        /// <summary>
+        /// The first draw of the screen's records, a piece per step, for while the page is still hidden:
+        /// each list row, song line and attempt line is made in a step of its own, then everything is
+        /// bound. Opening the page afterwards binds the same values into parts that already exist.
+        /// </summary>
+        internal IEnumerator<object> BindAhead()
+        {
+            IReadOnlyList<DanRecord> records = _screen.Records;
+            while (_rows.Count < records.Count)
+            {
+                AddRow();
+                yield return null;
+            }
+
+            BindList();
+            yield return null;
+            DanRecord selected = _screen.Selected;
+            if (selected != null)
+            {
+                while (_songLines.Count < selected.Definition.Songs.Count)
+                {
+                    AddSongLine();
+                    yield return null;
+                }
+
+                while (_attemptLines.Count < Mathf.Min(RECENT_ATTEMPTS, selected.Attempts.Count))
+                {
+                    AddAttemptLine();
+                    yield return null;
+                }
+
+                // The screen keeps what it looked up, so the bind below finds the songs ready.
+                _screen.SongsOf(selected);
+                yield return null;
+            }
+
+            BindSelection();
+        }
+
+        private void AddRow()
+        {
+            var row = new ListRow(_listContent, _rows.Count, _screen);
+            row.Root.anchoredPosition = new Vector2(0f, -_rows.Count * (ROW_HEIGHT + ROW_GAP));
+            _rows.Add(row);
+        }
+
+        private void AddSongLine() =>
+            _songLines.Add(NewLine(_scrollContent, "Song" + _songLines.Count, LINE_HEIGHT, 180f, manualDownload: true));
+
+        private void AddAttemptLine() =>
+            _attemptLines.Add(NewLine(_scrollContent, "Attempt" + _attemptLines.Count, ATTEMPT_HEIGHT, 160f));
+
+        /// <summary>Redraws the list from the screen's records, leaving the right side as it is.</summary>
+        internal void BindList()
+        {
             IReadOnlyList<DanRecord> records = _screen.Records;
             int earned = 0;
             foreach (DanRecord record in records)
@@ -223,12 +282,7 @@ namespace OpenSekai.App.UI
             }
 
             _listCount.text = records.Count == 0 ? string.Empty : records.Count + " 套  ·  已通过 " + earned + " 套";
-            while (_rows.Count < records.Count)
-            {
-                var row = new ListRow(_listContent, _rows.Count, _screen);
-                row.Root.anchoredPosition = new Vector2(0f, -_rows.Count * (ROW_HEIGHT + ROW_GAP));
-                _rows.Add(row);
-            }
+            while (_rows.Count < records.Count) AddRow();
 
             for (int i = 0; i < _rows.Count; i++)
             {
@@ -248,8 +302,6 @@ namespace OpenSekai.App.UI
             {
                 _listEmpty.text = "还没有段位。\n新建一套，或粘贴好友分享的段位文本。";
             }
-
-            BindSelection();
         }
 
         /// <summary>Redraws which row is chosen and the right side.</summary>
@@ -319,8 +371,7 @@ namespace OpenSekai.App.UI
             IReadOnlyList<DanSongInfo> songs;
             using (FrameSpans.Measure("dan.songs")) songs = _screen.SongsOf(record);
             const float GAP = 8f;
-            while (_songLines.Count < songs.Count) _songLines.Add(NewLine(_scrollContent, "Song" + _songLines.Count, LINE_HEIGHT, 180f,
-                manualDownload: true));
+            while (_songLines.Count < songs.Count) AddSongLine();
             for (int i = 0; i < _songLines.Count; i++)
             {
                 bool used = i < songs.Count;
@@ -347,7 +398,7 @@ namespace OpenSekai.App.UI
             _attemptsCaption.rectTransform.anchoredPosition = new Vector2(_attemptsCaption.rectTransform.anchoredPosition.x, -top);
             top += 34f;
             int shown = Mathf.Min(RECENT_ATTEMPTS, record.Attempts.Count);
-            while (_attemptLines.Count < shown) _attemptLines.Add(NewLine(_scrollContent, "Attempt" + _attemptLines.Count, ATTEMPT_HEIGHT, 160f));
+            while (_attemptLines.Count < shown) AddAttemptLine();
             for (int i = 0; i < _attemptLines.Count; i++)
             {
                 bool used = i < shown;

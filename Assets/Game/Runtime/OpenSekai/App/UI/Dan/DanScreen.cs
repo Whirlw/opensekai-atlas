@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using LitMotion;
 using OpenSekai.App.Library;
@@ -71,7 +72,9 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _starting;
         private DanDefinition _startingDefinition;
         private bool _presented;
-        private bool _songsWarmed;
+        private Task _songLookups;
+        private BindAheadState _boundAhead;
+        private IEnumerator<object> _bindAhead;
 
         /// <summary>The back button (and back with nothing open): leave the part.</summary>
         internal event Action BackRequested;
@@ -121,13 +124,10 @@ namespace OpenSekai.App.UI
         internal override bool PrepareContent(Vector2 canvasSize, double deadline)
         {
             bool built = base.PrepareContent(canvasSize, deadline);
-            if (built && !_songsWarmed)
-            {
-                _songsWarmed = true;
-                WarmSongLookups();
-            }
-
-            return built;
+            if (!built) return false;
+            _songLookups ??= WarmSongLookups();
+            if (_songLookups.IsCompleted) BindAheadStep();
+            return true;
         }
 
         /// <summary>
@@ -135,19 +135,53 @@ namespace OpenSekai.App.UI
         /// home prepares this page before it is opened, which is when that is done, in the
         /// background, so that opening it does not wait for the files.
         /// </summary>
-        private void WarmSongLookups()
+        private Task WarmSongLookups()
         {
             try
             {
                 var links = new List<string>();
                 foreach (DanDefinition definition in Store.ReadDanDefinitions()) links.AddRange(definition.Songs);
-                DanLibrarySong.WarmAudioHashes(links, SongPackageManager.Shared);
+                return DanLibrarySong.WarmAudioHashes(links, SongPackageManager.Shared);
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException
                 || exception is InvalidDataException || exception is FormatException)
             {
                 // Opening the page reads the same files and is where a failure is reported.
+                return Task.CompletedTask;
             }
+        }
+
+        /// <summary>
+        /// Draws the courses once while the page is still hidden, a step per call (<see cref="DanView.BindAhead"/>).
+        /// Opening the page reads and binds them again, but finds the rows, the song lines and their first
+        /// layout already made, which was most of its first frame.
+        /// </summary>
+        private void BindAheadStep()
+        {
+            if (_boundAhead == BindAheadState.Done) return;
+            using (FrameSpans.Measure("dan.ahead"))
+            {
+                if (_boundAhead == BindAheadState.NotStarted)
+                {
+                    ReadRecords();
+                    _bindAhead = View.BindAhead();
+                    _boundAhead = BindAheadState.Running;
+                    return;
+                }
+
+                if (_bindAhead.MoveNext()) return;
+            }
+
+            _bindAhead.Dispose();
+            _bindAhead = null;
+            _boundAhead = BindAheadState.Done;
+        }
+
+        private enum BindAheadState
+        {
+            NotStarted,
+            Running,
+            Done
         }
 
         // ---------------------------------------------------------------- presentation
@@ -176,6 +210,10 @@ namespace OpenSekai.App.UI
             // The canvas, not the objects: switching the tree off and on rebuilt the whole page each way.
             _canvas.enabled = presented;
             if (!presented) return;
+            // Opening binds everything below; a draw ahead that had not finished has nothing left to do.
+            _bindAhead?.Dispose();
+            _bindAhead = null;
+            _boundAhead = BindAheadState.Done;
             Reload();
             if (!animate) return;
             _curtain.gameObject.SetActive(true);
@@ -297,6 +335,13 @@ namespace OpenSekai.App.UI
 
         internal void Reload()
         {
+            ReadRecords();
+            View.Bind();
+        }
+
+        /// <summary>Reads the courses, their attempts and plates, and picks the chosen one again.</summary>
+        private void ReadRecords()
+        {
             string selected = Selected?.Definition.Id;
             _records.Clear();
             _songs.Clear();
@@ -339,7 +384,6 @@ namespace OpenSekai.App.UI
             reading.Dispose();
             Selected = Find(selected) ?? (_records.Count > 0 ? _records[0] : null);
             UpdateGlow();
-            View.Bind();
         }
 
         internal void Select(DanRecord record)
