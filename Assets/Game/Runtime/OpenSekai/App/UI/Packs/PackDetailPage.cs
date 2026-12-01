@@ -40,7 +40,6 @@ namespace OpenSekai.App.UI
         private readonly RectTransform _groups;
         private readonly ScrollRect _groupScroll;
         private readonly List<GameObject> _rows = new List<GameObject>();
-        private readonly PackPresetPanel _presetCard;
         private readonly PackUninstallPanel _uninstallCard;
         private readonly CancellationTokenSource _iconLoad = new CancellationTokenSource();
         private InstalledMaterialPack _pack;
@@ -106,7 +105,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_presetTag, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-22f, -24f), _presetTag.sizeDelta);
             _presetText = PackWidgets.Paragraph(_presetPanel, "Text", string.Empty, 18f, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.TopStrip(_presetText.rectTransform, 26f, 26f, 66f, 62f);
-            _presetButton = ServerWidgets.LabelledButton(_presetPanel, "Review", "查看预设", LibraryIcon.Forward, OpenPreset, 240f, 60f,
+            _presetButton = ServerWidgets.LabelledButton(_presetPanel, "UseBundle", "使用整合包", LibraryIcon.Check, UsePreset, 240f, 60f,
                 PackWidgets.Accent, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.Place((RectTransform)_presetButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 22f), new Vector2(240f, 60f));
 
@@ -123,7 +122,6 @@ namespace OpenSekai.App.UI
                 Button uninstall = ServerWidgets.LabelledButton(left, "Uninstall", "卸载此修订", LibraryIcon.Trash, OpenUninstall, 260f, 64f,
                     LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger, UiCue.None);
                 LibraryWidgets.Place((RectTransform)uninstall.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(260f, 64f));
-                _presetCard = new PackPresetPanel(screen);
                 _uninstallCard = new PackUninstallPanel(screen);
             }
 
@@ -143,13 +141,6 @@ namespace OpenSekai.App.UI
 
         internal override bool TryHandleBack()
         {
-            if (_presetCard?.IsOpen == true)
-            {
-                _presetCard.Close();
-                UiSound.Play(UiCue.Close);
-                return true;
-            }
-
             if (_uninstallCard?.IsOpen == true)
             {
                 _uninstallCard.Close();
@@ -164,7 +155,6 @@ namespace OpenSekai.App.UI
         {
             _iconLoad.Cancel();
             _iconLoad.Dispose();
-            _presetCard?.Dispose();
             _uninstallCard?.Dispose();
         }
 
@@ -183,10 +173,7 @@ namespace OpenSekai.App.UI
                 _presetText.text = "右侧选用的资源组也用于补全其他整合包和混搭缺少的资源。";
                 bool selected = state.IsPresetMode ? state.Preset.IsBuiltin :
                     state.MixConfiguration().SameChoicesAs(new MaterialPackConfiguration { Builtin = sets });
-                _presetTag.gameObject.SetActive(selected);
-                _presetButton.gameObject.SetActive(!selected);
-                ServerWidgets.SetLabelledButton(_presetButton, state.IsPresetMode ? "使用整合包" : "用作混搭起点",
-                    LibraryIcon.Check, PackWidgets.Accent, LibraryTheme.Colors.TextOnAccent);
+                ShowInUse(state, selected);
                 RebuildGroups(state);
                 return;
             }
@@ -209,7 +196,6 @@ namespace OpenSekai.App.UI
             _counts.text = categoryCount + " 个类别  ·  " + _pack.Groups.Count + " 个资源组" + (_pack.Icon == null ? "  ·  无图标" : string.Empty);
             LoadIcon().Forget();
 
-            bool current = state.IsPresetMode && state.Preset.IsFrom(_pack.PackId, _pack.Digest);
             if (_pack.Preset != null)
             {
                 _presetName.text = _pack.Preset.Name;
@@ -218,8 +204,7 @@ namespace OpenSekai.App.UI
                 bool choices = MaterialCategories.All.Any(c => MaterialPresets.Options(_pack, c).Count > 1);
                 _presetText.text = (declared.Length > 0 ? "设置 " + declared + "。" : string.Empty) + "缺少的资源跟随游戏内置整合包。"
                     + (choices ? "右侧可为各类别选用资源组。" : string.Empty);
-                _presetTag.gameObject.SetActive(current);
-                _presetButton.gameObject.SetActive(true);
+                ShowInUse(state, InUse(state));
             }
             else
             {
@@ -311,7 +296,7 @@ namespace OpenSekai.App.UI
             if (_rows.Count > 0) return;
             RectTransform empty = ServerWidgets.ListItem(_groups, "NoChoices", 120f);
             TextMeshProUGUI text = PackWidgets.Paragraph(empty, "Text",
-                "这个整合包的每个类别只有一个资源组，已全部选用，无需设置。点左侧「查看预设」可以看到各类别的来源。", 19f, LibraryTheme.Colors.TextMuted);
+                "这个整合包的每个类别只有一个资源组，已全部选用，无需设置。", 19f, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.Inset(text.rectTransform, 8f, 16f, 8f, 16f);
             _rows.Add(empty.gameObject);
         }
@@ -392,15 +377,32 @@ namespace OpenSekai.App.UI
             _rows.Add(row.gameObject);
         }
 
-        private void OpenPreset()
+        /// <summary>Tagged in use, or offering to use it: in 预设 as the preset, in 混搭 as its starting choices.</summary>
+        private void ShowInUse(MaterialPackState state, bool selected)
         {
-            if (IsBuiltin && Screen.State != null)
+            _presetTag.gameObject.SetActive(selected);
+            _presetButton.gameObject.SetActive(!selected);
+            ServerWidgets.SetLabelledButton(_presetButton, state.IsPresetMode ? "使用整合包" : "用作混搭起点",
+                LibraryIcon.Check, PackWidgets.Accent, LibraryTheme.Colors.TextOnAccent);
+        }
+
+        private bool InUse(MaterialPackState state)
+        {
+            if (state.IsPresetMode) return state.Preset.IsFrom(_pack.PackId, _pack.Digest);
+            try
             {
-                Screen.UseBundle(MaterialPresetChoice.Builtin(Screen.State.Preset.GetBuiltinSets()));
-                return;
+                return state.BundleConfiguration(MaterialPresetChoice.FromPack(_pack.PackId, _pack.Digest))
+                    .SameChoicesAs(state.MixConfiguration());
             }
-            if (_pack?.Preset == null) return;
-            _presetCard.Open(_pack);
+            catch (System.IO.InvalidDataException) { return false; }
+        }
+
+        private void UsePreset()
+        {
+            MaterialPackState state = Screen.State;
+            if (state == null) return;
+            if (IsBuiltin) Screen.UseBundle(MaterialPresetChoice.Builtin(state.Preset.GetBuiltinSets()));
+            else if (_pack?.Preset != null) Screen.UseBundle(MaterialPresetChoice.FromPack(_pack.PackId, _pack.Digest));
         }
 
         private void OpenUninstall()

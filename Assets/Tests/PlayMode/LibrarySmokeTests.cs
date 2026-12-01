@@ -758,7 +758,7 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator PresetAudioPreviewMatchesNewLive()
+        public IEnumerator PresetAudioMatchesNewLive()
         {
             yield return LibrarySceneBootsAndShowsThePage();
             string original = System.Environment.GetEnvironmentVariable("OPENSEKAI_COLLECTION_TEST_ZIP");
@@ -785,10 +785,8 @@ namespace OpenSekai.Tests.PlayMode
                 yield return null; // Rebuilding the group list destroys the old rows at the end of the frame.
                 SelectMain("sounds-2");
                 yield return null;
-                detail.GetComponentsInChildren<Button>().Single(b => b.name == "Review").onClick.Invoke();
-                var audio = packs.ModalLayer.GetComponentsInChildren<Button>().Single(b => b.name == "PreviewAudio");
-                audio.onClick.Invoke();
-                Assert.That(packs.Preview.IsOpen, Is.True);
+                Assert.That(detail.GetComponentsInChildren<Button>(true).Any(b => b.name == "Review"), Is.False,
+                    "the detail page has no preset review page any more");
 
                 // The shipped WAV may have no Unity object name. Identify the built-in clip by
                 // playing its cue directly, independently of the preset and its display labels.
@@ -802,21 +800,13 @@ namespace OpenSekai.Tests.PlayMode
                 sound.StopSE(probe);
                 var expected = new System.Collections.Generic.Dictionary<string, string>();
                 foreach (var (slot, group) in new[] { ("audio.tap", (string)null), ("audio.perfect", "sounds-2"), ("audio.countdown", "sounds-common") })
-                {
-                    var row = packs.ModalLayer.GetComponentsInChildren<Transform>().Single(t => t.name == "Audio-" + slot);
-                    var meta = row.Find("Meta").GetComponent<TMP_Text>().text;
-                    string source = group == null ? "指定内置" : packs.DescribeGroup(pack.GroupReference(group));
-                    Assert.That(meta, Does.Contain(source));
-                    row.Find("Play").GetComponent<Button>().onClick.Invoke();
-                    string clip = group == null ? null : pack.Groups.Single(g => g.Id == group).Slots[slot].File;
-                    expected.Add(slot, clip);
-                    yield return WaitFor(() => Resources.FindObjectsOfTypeAll<AudioSource>().Any(a => clip == null ? a.clip == builtin : a.clip != null && a.clip.name == clip),
-                        BOOT_TIMEOUT_SECONDS, "previewing " + slot);
-                    packs.Media.Stop();
-                }
-                packs.Preview.Close();
-                packs.ModalLayer.GetComponentsInChildren<Button>().Single(b => b.name == "Apply").onClick.Invoke();
+                    expected.Add(slot, group == null ? null : pack.Groups.Single(g => g.Id == group).Slots[slot].File);
+
+                detail.GetComponentsInChildren<Button>().Single(b => b.name == "UseBundle").onClick.Invoke();
                 Assert.That(store.List().Preset.IsFrom(pack.PackId, pack.Digest), Is.True);
+                yield return null;
+                Assert.That(detail.GetComponentsInChildren<Button>().Any(b => b.name == "UseBundle"), Is.False,
+                    "the preset in use is tagged instead of offered");
                 packs.SetPresented(false, false);
 
                 var packages = SongPackageManager.Shared;
