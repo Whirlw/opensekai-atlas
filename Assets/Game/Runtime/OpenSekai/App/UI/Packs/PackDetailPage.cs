@@ -377,13 +377,21 @@ namespace OpenSekai.App.UI
             _rows.Add(row.gameObject);
         }
 
-        /// <summary>Tagged in use, or offering to use it: in 预设 as the preset, in 混搭 as its starting choices.</summary>
+        /// <summary>
+        /// The bundle's use button, built-in or installed alike: offering it in 预设 as the preset, in 混搭 as
+        /// its starting choices, or standing greyed as 正在使用 once it is.
+        /// </summary>
         private void ShowInUse(MaterialPackState state, bool selected)
         {
             _presetTag.gameObject.SetActive(selected);
-            _presetButton.gameObject.SetActive(!selected);
-            ServerWidgets.SetLabelledButton(_presetButton, state.IsPresetMode ? "使用整合包" : "用作混搭起点",
-                LibraryIcon.Check, PackWidgets.Accent, LibraryTheme.Colors.TextOnAccent);
+            _presetButton.gameObject.SetActive(true);
+            _presetButton.interactable = !selected;
+            if (selected)
+                ServerWidgets.SetLabelledButton(_presetButton, "正在使用", LibraryIcon.Check,
+                    LibraryTheme.Colors.Control, LibraryTheme.Colors.TextSecondary);
+            else
+                ServerWidgets.SetLabelledButton(_presetButton, state.IsPresetMode ? "使用整合包" : "用作混搭起点",
+                    LibraryIcon.Check, PackWidgets.Accent, LibraryTheme.Colors.TextOnAccent);
         }
 
         private bool InUse(MaterialPackState state)

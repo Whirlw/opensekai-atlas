@@ -805,8 +805,27 @@ namespace OpenSekai.Tests.PlayMode
                 detail.GetComponentsInChildren<Button>().Single(b => b.name == "UseBundle").onClick.Invoke();
                 Assert.That(store.List().Preset.IsFrom(pack.PackId, pack.Digest), Is.True);
                 yield return null;
-                Assert.That(detail.GetComponentsInChildren<Button>().Any(b => b.name == "UseBundle"), Is.False,
-                    "the preset in use is tagged instead of offered");
+                var inUse = detail.GetComponentsInChildren<Button>().Single(b => b.name == "UseBundle");
+                Assert.That((inUse.interactable, inUse.GetComponentInChildren<TMP_Text>().text), Is.EqualTo((false, "正在使用")),
+                    "the preset in use stays on its button, greyed");
+
+                // The built-in bundle's page has the same button, and handing the preset back works both ways.
+                packs.OpenPack(null);
+                yield return null;
+                var builtinPage = packs.Top.Root;
+                Button UseOn(Transform page) => page.GetComponentsInChildren<Button>().Single(b => b.name == "UseBundle");
+                Assert.That((UseOn(builtinPage).interactable, UseOn(builtinPage).GetComponentInChildren<TMP_Text>().text),
+                    Is.EqualTo((true, "使用整合包")));
+                UseOn(builtinPage).onClick.Invoke();
+                yield return null;
+                Assert.That(store.List().Preset.IsBuiltin, Is.True);
+                Assert.That((UseOn(builtinPage).interactable, UseOn(builtinPage).GetComponentInChildren<TMP_Text>().text),
+                    Is.EqualTo((false, "正在使用")));
+                packs.Pop();
+                yield return null;
+                Assert.That(packs.Top.Root, Is.EqualTo(detail));
+                UseOn(detail).onClick.Invoke();
+                Assert.That(store.List().Preset.IsFrom(pack.PackId, pack.Digest), Is.True);
                 packs.SetPresented(false, false);
 
                 var packages = SongPackageManager.Shared;
