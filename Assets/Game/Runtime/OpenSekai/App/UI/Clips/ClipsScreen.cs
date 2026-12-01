@@ -532,9 +532,14 @@ namespace OpenSekai.App.UI
             PracticeTemplate template = null;
             if (pick)
             {
-                // The picker starts from what is typed when it reads, and from the whole chart when it does not.
-                try { (from, to) = PracticeForm.ReadRange(View.From, View.To); }
-                catch (FormatException) { from = 0d; to = null; }
+                // The picker starts from what is typed when it reads, and from the whole bar when it does
+                // not. With no start typed it opens on the bar's own start, where the info page goes away.
+                try
+                {
+                    (from, to) = PracticeForm.ReadRange(View.From, View.To);
+                    if (string.IsNullOrWhiteSpace(View.From)) from = double.MinValue;
+                }
+                catch (FormatException) { from = double.MinValue; to = null; }
             }
             else if (!TryRead(out from, out to, out template)) return;
             var cancel = new CancellationTokenSource();

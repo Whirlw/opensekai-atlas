@@ -47,6 +47,39 @@ namespace OpenSekai.Tests.EditMode.Live
             }
         }
 
+        private sealed class RangeProbe : SoloLiveController
+        {
+            protected override void OnAwake() { }
+            protected override void OnExit() { }
+            internal FreeLiveBootData Align(LiveTimelineSpan span, double bgmOffset)
+            {
+                var boot = new FreeLiveBootData(0, "master", 0);
+                boot.MusicData.NativeBgmOffsetSeconds = bgmOffset;
+                boot.Practice = new PracticePlan(double.MinValue, null, new PracticeTemplate("test", new[] { PracticeStep.Play(1) }), (_, _) => { });
+                BootData = boot;
+                timelineSpan = span;
+                AlignPracticeRange();
+                return boot;
+            }
+        }
+
+        [TestCase(0d)]
+        [TestCase(1.5d)]
+        public void ThePracticeBarRunsFromTheInfoPageToTheResultEffect(double bgmOffset)
+        {
+            var go = new GameObject("RangeProbe");
+            try
+            {
+                // Music 0..120 s, notes 5..110 s on the audio clock: an ordinary live starts at -2 s,
+                // when its info page goes away, and plays its result effect at 121 s.
+                var span = new LiveTimelineSpan(0f, 120f, 5f, 110f, 1f);
+                FreeLiveBootData boot = go.AddComponent<RangeProbe>().Align(span, bgmOffset);
+                Assert.That(boot.PracticeMinimum, Is.EqualTo(-2d - bgmOffset).Within(1e-9));
+                Assert.That(boot.PracticeMaximum, Is.EqualTo(121d - bgmOffset).Within(1e-9));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+        }
+
         // Attach the same logic as the live scene; only replace the physical audio clock and
         // the visual prefab array. Every input below goes through SoloLiveController.OnUpdate.
         private sealed class FrameProbe : SoloLiveController

@@ -84,6 +84,7 @@ namespace Sekai.Core.Live
 			LiveViewExt.Setup(_liveViews, this);
 			RetryProcess();
 			BuildTimelineSpan(BootData.MusicData?.MusicScore);
+			AlignPracticeRange();
 			liveOutUIController?.Initialize(BootData.LivePlayMode, BaseCamera);
 			LiveViewExt.OnLoad(_liveViews);
 			StartCoroutine(LiveStart(6f));

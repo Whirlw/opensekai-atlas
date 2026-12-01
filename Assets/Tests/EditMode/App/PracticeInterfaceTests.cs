@@ -200,13 +200,13 @@ namespace OpenSekai.Tests.EditMode
                 Assert.That(controls.Rate, Is.EqualTo(0.75321d).Within(1e-6));
                 var slider = root.GetComponentInChildren<Slider>(true);
                 slider.value = 0.75f;
-                Assert.That(controls.PositionSeconds, Is.EqualTo(74.25d));
+                Assert.That(controls.PositionSeconds, Is.EqualTo(74d));
                 controls.Paused = false;
                 slider.value = 0.5f;
-                Assert.That(controls.PositionSeconds, Is.EqualTo(74.25d));
+                Assert.That(controls.PositionSeconds, Is.EqualTo(74d));
                 controls.Paused = true;
                 slider.value = 0f;
-                Assert.That(controls.PositionSeconds, Is.EqualTo(0d), "the bar starts at zero even when the chart clock starts below it");
+                Assert.That(controls.PositionSeconds, Is.EqualTo(-1d), "the bar starts where the info page goes away, even below the chart's zero");
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }
@@ -228,8 +228,9 @@ namespace OpenSekai.Tests.EditMode
                 Press("Back100");
                 Press("Back10");
                 Assert.That(controls.PositionSeconds, Is.EqualTo(0d).Within(1e-9));
+                root.GetComponentInChildren<Slider>(true).value = 0f;
                 Press("Back100");
-                Assert.That(controls.PositionSeconds, Is.EqualTo(0d), "a step never goes below zero");
+                Assert.That(controls.PositionSeconds, Is.EqualTo(-1d), "a step never goes before the bar's start");
                 root.GetComponentInChildren<Slider>(true).value = 0.9995f;
                 Press("Forward100");
                 Assert.That(controls.PositionSeconds, Is.EqualTo(99d));
@@ -255,16 +256,16 @@ namespace OpenSekai.Tests.EditMode
                 Assert.That(slider.Scrubbing, Is.True);
                 slider.SetValueWithoutNotify(0.75f);
                 view.Refresh();
-                Assert.That(controls.PositionSeconds, Is.EqualTo(74.25d));
+                Assert.That(controls.PositionSeconds, Is.EqualTo(74d));
                 slider.SetValueWithoutNotify(0.50123f);
                 view.Refresh();
-                Assert.That(controls.PositionSeconds, Is.EqualTo(49.62177d).Within(1e-4));
+                Assert.That(controls.PositionSeconds, Is.EqualTo(49.123d).Within(1e-4));
                 int seeks = controls.Seeks;
                 view.Refresh();
                 Assert.That(controls.Seeks, Is.EqualTo(seeks));
                 slider.OnPointerUp(finger);
                 Assert.That(slider.Scrubbing, Is.False);
-                Assert.That(controls.PositionSeconds, Is.EqualTo(49.62177d).Within(1e-4));
+                Assert.That(controls.PositionSeconds, Is.EqualTo(49.123d).Within(1e-4));
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }
@@ -275,7 +276,7 @@ namespace OpenSekai.Tests.EditMode
             var root = new GameObject("Live");
             try
             {
-                var controls = new Controls { Paused = false, PositionSeconds = 19.8d };
+                var controls = new Controls { Paused = false, PositionSeconds = 19d };
                 PracticeLiveControls.Create(root.transform, controls);
                 var view = root.GetComponentInChildren<PracticeLiveControls>();
                 var slider = root.GetComponentInChildren<Slider>(true);
@@ -286,7 +287,7 @@ namespace OpenSekai.Tests.EditMode
                 Assert.That(fill.anchorMax.x, Is.EqualTo(0.2f).Within(1e-5f));
 
                 controls.Paused = false;
-                controls.PositionSeconds = 59.4d;
+                controls.PositionSeconds = 59d;
                 view.Refresh();
                 controls.Paused = true;
                 view.Refresh();
@@ -296,7 +297,7 @@ namespace OpenSekai.Tests.EditMode
                 int seeks = controls.Seeks;
                 view.transform.Find("PauseMenu/Actions/Restart").GetComponent<Button>().onClick.Invoke();
                 Assert.That((controls.PositionSeconds, controls.Paused, controls.Seeks - seeks),
-                    Is.EqualTo((19.8d, false, 1)));
+                    Is.EqualTo((19d, false, 1)));
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }
@@ -326,28 +327,28 @@ namespace OpenSekai.Tests.EditMode
                 Press("Toggle");
                 root.GetComponentInChildren<PracticeLiveControls>().Refresh();
                 Assert.That(Toggle(), Is.EqualTo("删除标记"));
-                Assert.That(store.Load("chart-a"), Is.EqualTo(new[] { 24.75d, 49.5d }));
+                Assert.That(store.Load("chart-a"), Is.EqualTo(new[] { 24d, 49d }));
                 Assert.That(store.Load("chart-b"), Is.Empty);
                 Assert.That(marks.childCount, Is.EqualTo(2));
 
                 Press("Prev");
-                Assert.That(controls.PositionSeconds, Is.EqualTo(24.75d));
+                Assert.That(controls.PositionSeconds, Is.EqualTo(24d));
                 Press("Prev");
-                Assert.That(controls.PositionSeconds, Is.EqualTo(24.75d), "there is no marker before the first");
+                Assert.That(controls.PositionSeconds, Is.EqualTo(24d), "there is no marker before the first");
                 Press("Next");
-                Assert.That(controls.PositionSeconds, Is.EqualTo(49.5d));
+                Assert.That(controls.PositionSeconds, Is.EqualTo(49d));
                 var view = root.GetComponentInChildren<PracticeLiveControls>();
                 Assert.That(menu.Find("Scrub/Progress/MarkHits").childCount, Is.EqualTo(2));
                 slider.value = 0.9f;
                 Assert.That(view.TapMark(0.7f, 0.1f), Is.False, "a tap out of every marker's reach is not theirs");
                 Assert.That(view.TapMark(0.33f, 0.1f), Is.True);
-                Assert.That((controls.PositionSeconds, slider.value), Is.EqualTo((24.75d, 0.25f)), "anywhere in its reach puts the anchor on the marker");
+                Assert.That((controls.PositionSeconds, slider.value), Is.EqualTo((24d, 0.25f)), "anywhere in its reach puts the anchor on the marker");
                 Assert.That(view.TapMark(0.38f, 0.2f), Is.True);
-                Assert.That(controls.PositionSeconds, Is.EqualTo(49.5d), "where two reaches overlap the nearer marker wins");
+                Assert.That(controls.PositionSeconds, Is.EqualTo(49d), "where two reaches overlap the nearer marker wins");
                 Assert.That(view.TapMark(0.37f, 0.2f), Is.True);
-                Assert.That(controls.PositionSeconds, Is.EqualTo(24.75d));
+                Assert.That(controls.PositionSeconds, Is.EqualTo(24d));
                 Press("Toggle");
-                Assert.That(store.Load("chart-a"), Is.EqualTo(new[] { 49.5d }));
+                Assert.That(store.Load("chart-a"), Is.EqualTo(new[] { 49d }));
 
                 UnityEngine.Object.DestroyImmediate(root);
                 root = new GameObject("Live");
@@ -397,7 +398,8 @@ namespace OpenSekai.Tests.EditMode
                 var controls = new Controls { PositionSeconds = 75.9d };
                 PracticeLiveControls.Create(root.transform, controls);
                 Transform status = root.GetComponentInChildren<PracticeLiveControls>().transform.Find("PauseMenu/Status");
-                Assert.That(status.Find("Time").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("01:15 / 01:39"));
+                Assert.That(status.Find("Time").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("01:16 / 01:40"),
+                    "the clock counts from the bar's start, where an ordinary live's info page goes away");
                 status.Find("Faster").GetComponent<Button>().onClick.Invoke();
                 Assert.That(controls.Rate, Is.EqualTo(1.05d).Within(1e-6));
                 status.Find("Slower").GetComponent<Button>().onClick.Invoke();
@@ -440,7 +442,7 @@ namespace OpenSekai.Tests.EditMode
 
                 var bar = menu.Find("Scrub/Progress").GetComponent<ClipRangeBar>();
                 Assert.That((bar.Nearest(0.05f), bar.Nearest(0.5f)), Is.EqualTo((false, true)), "a press takes the nearer anchor");
-                bar.Dragged(true, 30f / 99f);
+                bar.Dragged(true, 31f / 100f);
                 Assert.That(picker.EndSelected, Is.True);
                 Assert.That(picker.To, Is.EqualTo(30d).Within(1e-5));
                 menu.Find("Scrub/Back100").GetComponent<Button>().onClick.Invoke();
@@ -476,9 +478,9 @@ namespace OpenSekai.Tests.EditMode
             {
                 var controls = new Controls();
                 bool saved = false;
-                ClipRangePicker.Create(root.transform, controls, 0d, null, (_, __) => saved = true);
+                ClipRangePicker.Create(root.transform, controls, double.MinValue, null, (_, __) => saved = true);
                 var picker = root.GetComponentInChildren<ClipRangePicker>();
-                Assert.That((picker.From, picker.To), Is.EqualTo((0d, 99d)), "a new clip starts as the whole chart, never before zero");
+                Assert.That((picker.From, picker.To), Is.EqualTo((-1d, 99d)), "a new clip starts as the whole bar, as a normal play runs");
                 picker.Refresh(0.15f);
                 if (cancel) picker.OnCancel(null);
                 else picker.transform.Find("Picker/Actions/Quit").GetComponent<Button>().onClick.Invoke();

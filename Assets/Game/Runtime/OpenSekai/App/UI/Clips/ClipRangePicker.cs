@@ -60,8 +60,9 @@ namespace OpenSekai.App.UI
         internal double To => _to;
         internal bool EndSelected => _endSelected;
 
-        // The chart clock can start below zero when the audio leads the chart; a clip never does.
-        private double Low => _controls.MaximumSeconds > 0d ? Math.Max(0d, _controls.MinimumSeconds) : _controls.MinimumSeconds;
+        // The same span as the practice bar: from where an ordinary live's info page goes away to
+        // where its result effect plays. Its start can be below the chart's zero.
+        private double Low => _controls.MinimumSeconds;
         private double High => Math.Max(Low, _controls.MaximumSeconds);
 
         private void Build(IPracticeControls controls, double from, double? to, Action<double, double?> save)

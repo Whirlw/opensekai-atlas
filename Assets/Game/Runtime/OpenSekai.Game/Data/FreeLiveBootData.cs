@@ -25,6 +25,17 @@ namespace Sekai
 				System.Math.Min(Practice.EndSeconds ?? PracticeMaximum, PracticeMaximum);
 		}
 
+		/// <summary>
+		/// Replaces the range estimated at load with the one the live reads from its timeline, in chart
+		/// seconds: from the moment an ordinary live's info page is gone to the moment its result
+		/// effect plays, so a practice bar runs over exactly what a normal play does.
+		/// </summary>
+		internal void AlignPracticeRange(double startChartSeconds, double resultEffectChartSeconds)
+		{
+			PracticeMinimum = startChartSeconds;
+			PracticeMaximum = System.Math.Max(startChartSeconds, resultEffectChartSeconds);
+		}
+
 		public bool Death { get; set; }
 
 		/// <summary>Any judgement below PERFECT starts the song over, without a failure.</summary>

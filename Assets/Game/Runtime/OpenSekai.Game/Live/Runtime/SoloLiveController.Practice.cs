@@ -30,6 +30,18 @@ namespace Sekai.Core.Live
             _liveLogic.Input.PracticeInputArea = GetComponentInChildren<IPracticeInputArea>();
         }
 
+        /// <summary>
+        /// A practice bar starts where an ordinary live's info page goes away and ends where its
+        /// result effect plays, on the same millisecond clock, so both modes cover the same span.
+        /// </summary>
+        internal void AlignPracticeRange()
+        {
+            if (PracticePlan == null || BootData is not FreeLiveBootData boot) return;
+            var music = BootData.MusicData;
+            boot.AlignPracticeRange(music.AudioToChartTime(TimelineStartMs / 1000d),
+                music.AudioToChartTime(ResultEffectMs / 1000d));
+        }
+
         private void ClearPracticeViews()
         {
             foreach (GameObject view in _practiceViews)

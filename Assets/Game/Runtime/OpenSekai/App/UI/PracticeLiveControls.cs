@@ -254,10 +254,9 @@ namespace OpenSekai.App.UI
                 new Vector2(STEP_WIDTH, height));
         }
 
-        // The chart clock can start below zero when the audio leads the chart. A take never
-        // starts there, so the bar begins at zero and the readout is never negative.
-        private double From => _controls.MaximumSeconds > 0d
-            ? System.Math.Max(0d, _controls.MinimumSeconds) : _controls.MinimumSeconds;
+        // The bar runs from where an ordinary live's info page goes away to where its result
+        // effect plays. Its readout counts from that start, so 00:00 is the same moment in both.
+        private double From => _controls.MinimumSeconds;
 
         private double To => System.Math.Max(From, _controls.MaximumSeconds);
 
@@ -460,11 +459,11 @@ namespace OpenSekai.App.UI
 
             double position = System.Math.Clamp(_controls.PositionSeconds, From, To);
             if (double.IsNaN(_anchor)) _anchor = position;
-            long second = (long)System.Math.Floor(position);
+            long second = (long)System.Math.Floor(position - From);
             if (Time.unscaledTime >= _errorUntil && _displayedSecond != second)
             {
                 _displayedSecond = second;
-                _position.text = Clock(second) + " / " + Clock((long)System.Math.Floor(To));
+                _position.text = Clock(second) + " / " + Clock((long)System.Math.Floor(To - From));
             }
             _pauseLabel.text = _controls.Completed ? "重播" : "继续";
             bool onMark = MarkAtAnchor() >= 0;
