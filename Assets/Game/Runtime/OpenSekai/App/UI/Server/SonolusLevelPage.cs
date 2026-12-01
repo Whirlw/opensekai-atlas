@@ -536,7 +536,13 @@ namespace OpenSekai.App.UI
             }
 
             _progressTrack.gameObject.SetActive(false);
-            if (!supported)
+            if (_details == null && _level.EngineName == null)
+            {
+                // Opened from a link, so nothing is known about the level until its details arrive.
+                // The reason and 重试 are on the status panel beside it.
+                SetState(_detailError != null ? "没能读取谱面信息。" : "正在读取谱面信息…", _detailError != null ? LibraryTheme.Colors.Danger : LibraryTheme.Colors.TextMuted);
+            }
+            else if (!supported)
             {
                 SetState(reason, LibraryTheme.Colors.Warning);
             }

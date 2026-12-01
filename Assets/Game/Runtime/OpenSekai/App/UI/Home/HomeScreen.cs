@@ -9,6 +9,7 @@ using OpenSekai.App.Playback;
 using OpenSekai.Shared.Diagnostics;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Infrastructure.Sonolus;
 using Sekai;
 using UnityEngine;
 using UnityEngine.UI;
@@ -74,6 +75,9 @@ namespace OpenSekai.App.UI
         private float _quitArmedUntil = -1f;
         private bool _homeShown;
         private bool _navigating;
+        private ClipboardImport _clipboard;
+        private Action _afterPresent;
+        private bool _danReturnsToServer;
 
         /// <summary>The home page of the running Library scene, if it has one.</summary>
         public static HomeScreen Current { get; private set; }
@@ -551,6 +555,11 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_emblem.Root);
             _splash = new HomeSplash(root, _backdrop, _emblem, _view);
             _about = new HomeAboutPanel(root);
+            _clipboard = gameObject.AddComponent<ClipboardImport>();
+            _clipboard.Where = ClipboardPlace;
+            _clipboard.IsSaved = definition => IsDanSaved(definition);
+            _clipboard.OfferDan = OfferClipboardDan;
+            _clipboard.OfferLevel = OfferClipboardLevel;
 
             _thumbnails = new JacketThumbnails(Path.Combine(Application.temporaryCachePath, THUMBNAIL_DIRECTORY));
         }
@@ -707,6 +716,9 @@ namespace OpenSekai.App.UI
                     HideHome();
                     using (FrameSpans.Measure("present", screen.GetType().Name)) screen.SetPresented(true, true);
                     _navigating = false;
+                    Action after = _afterPresent;
+                    _afterPresent = null;
+                    after?.Invoke();
                 }
                 return;
             }
@@ -759,10 +771,18 @@ namespace OpenSekai.App.UI
                 return;
             }
 
+            if (_server.ExitDestination == HomeDestination.Dan)
+            {
+                // A level opened from a link in 段位 goes back there.
+                SwitchPage(_server.PlayExit, _server, EnsureDan(), _server.DropExitPage);
+                return;
+            }
+
             _navigating = true;
             _server.PlayExit(() =>
             {
                 using (FrameSpans.Measure("hidePage")) _server.SetPresented(false, false);
+                _server.DropExitPage();
                 ShowHome();
                 _splash.Evaluate(HomeSplash.Length);
                 _view.PlayCollapse(HomeDestination.Server, () => _navigating = false);
@@ -866,6 +886,14 @@ namespace OpenSekai.App.UI
                 return;
             }
 
+            if (_danReturnsToServer)
+            {
+                // A 段位 pasted in from 服务器 goes back there.
+                _danReturnsToServer = false;
+                SwitchPage(_dan.PlayExit, _dan, EnsureServer(), null);
+                return;
+            }
+
             _navigating = true;
             _dan.PlayExit(() =>
             {
@@ -873,6 +901,90 @@ namespace OpenSekai.App.UI
                 ShowHome();
                 _splash.Evaluate(HomeSplash.Length);
                 _view.PlayCollapse(HomeDestination.Dan, () => _navigating = false);
+            });
+        }
+
+        // ---------------------------------------------------------------- clipboard
+
+        /// <summary>The clipboard watcher, for tests.</summary>
+        internal ClipboardImport Clipboard => _clipboard;
+
+        private ClipboardImport.Place ClipboardPlace()
+        {
+            if (_navigating || _showHomeWhenReady || _serverPlayCancellation != null) return ClipboardImport.Place.Waiting;
+            if (_homeShown)
+            {
+                if (_splash.IsPlaying || _openingDestination != null) return ClipboardImport.Place.Waiting;
+                return _about.IsOpen || (_settings != null && _settings.IsOpen) ? ClipboardImport.Place.Elsewhere : ClipboardImport.Place.Home;
+            }
+
+            if (IsDanShown) return _dan.HasOpenCard ? ClipboardImport.Place.Elsewhere : ClipboardImport.Place.Dan;
+            if (IsServerShown) return _server.HasOpenCard ? ClipboardImport.Place.Elsewhere : ClipboardImport.Place.Server;
+            bool anywhere = (_library != null && _library.IsPresented) || IsClipsShown || IsPacksShown || IsProfileShown
+                || IsAchievementsShown || IsShopShown;
+            // Nothing on screen yet: the game is still opening.
+            return anywhere ? ClipboardImport.Place.Elsewhere : ClipboardImport.Place.Waiting;
+        }
+
+        private bool IsDanSaved(DanDefinition definition)
+        {
+            foreach (DanDefinition saved in ProfileStore.ReadDanDefinitions())
+            {
+                if (string.Equals(saved.Id, definition.Id, StringComparison.Ordinal)) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>Opens 段位's 粘贴段位 card on a shared 段位; closing it unsaved goes back to where the player was.</summary>
+        private void OfferClipboardDan(ClipboardImport.Place place, string text)
+        {
+            switch (place)
+            {
+                case ClipboardImport.Place.Dan:
+                    _dan.OpenPaste(text);
+                    break;
+                case ClipboardImport.Place.Home:
+                    _afterPresent = () => _dan.OpenPaste(text, ReturnFromDan);
+                    OpenDestination(HomeDestination.Dan);
+                    break;
+                case ClipboardImport.Place.Server:
+                    _danReturnsToServer = true;
+                    SwitchPage(_server.PlayExit, _server, EnsureDan(), () => _dan.OpenPaste(text, ReturnFromDan));
+                    break;
+            }
+        }
+
+        /// <summary>Opens the server's page for a level; back from it goes back to where the player was.</summary>
+        private void OfferClipboardLevel(ClipboardImport.Place place, SonolusServerAddress address, string levelName)
+        {
+            switch (place)
+            {
+                case ClipboardImport.Place.Server:
+                    _server.OpenLevelLink(address, levelName, false);
+                    break;
+                case ClipboardImport.Place.Home:
+                    EnsureServer().OpenLevelLink(address, levelName, true);
+                    OpenDestination(HomeDestination.Server);
+                    break;
+                case ClipboardImport.Place.Dan:
+                    EnsureServer().OpenLevelLink(address, levelName, true, HomeDestination.Dan);
+                    SwitchPage(_dan.PlayExit, _dan, _server, null);
+                    break;
+            }
+        }
+
+        /// <summary>From one part straight to another: the first falls into the ground, the second rises out of it.</summary>
+        private void SwitchPage(Action<Action> playExit, HomePageScreen from, HomePageScreen to, Action then)
+        {
+            if (_navigating) return;
+            _navigating = true;
+            playExit(() =>
+            {
+                using (FrameSpans.Measure("hidePage")) from.SetPresented(false, false);
+                using (FrameSpans.Measure("present", to.GetType().Name)) to.SetPresented(true, true);
+                _navigating = false;
+                then?.Invoke();
             });
         }
 
@@ -1290,6 +1402,7 @@ namespace OpenSekai.App.UI
             }
 
             if (!NativeInput.BackPressedThisFrame || DialogBase.OwnsHardwareBack) return;
+            if (_clipboard != null && _clipboard.TryHandleBack()) return;
             if (_serverPlayCancellation != null)
             {
                 _serverPlayCancellation.Cancel();

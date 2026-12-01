@@ -41,6 +41,8 @@ namespace OpenSekai.App.UI
         private Color _accent;
         private UiToast _toast;
         private bool _presented;
+        private ServerPage _exitPage;
+        private HomeDestination? _exitTo;
 
         /// <summary>The list page's back button (and back from it): leave the server part.</summary>
         internal event Action BackRequested;
@@ -198,6 +200,11 @@ namespace OpenSekai.App.UI
                 return true;
             }
 
+            if (top != null && top == _exitPage)
+            {
+                return false;
+            }
+
             if (_pages.Count > 1)
             {
                 UiSound.Play(UiCue.Back);
@@ -244,7 +251,7 @@ namespace OpenSekai.App.UI
         /// <summary>Goes back one page; from the list page, leaves the server part.</summary>
         internal void Back()
         {
-            if (_pages.Count <= 1)
+            if (_pages.Count <= 1 || Top == _exitPage)
             {
                 BackRequested?.Invoke();
                 return;
@@ -262,6 +269,12 @@ namespace OpenSekai.App.UI
 
             ServerPage leaving = Top;
             _pages.RemoveAt(_pages.Count - 1);
+            if (leaving == _exitPage)
+            {
+                _exitPage = null;
+                _exitTo = null;
+            }
+
             leaving.OnHidden();
             ServerPage showing = Top;
             showing.Root.gameObject.SetActive(true);
@@ -304,6 +317,88 @@ namespace OpenSekai.App.UI
 
             UiSound.Play(UiCue.Forward);
             Push(new SonolusLevelPage(this, session, level));
+        }
+
+        /// <summary>
+        /// Opens a level by its link, on a saved server's session when one matches. With
+        /// <paramref name="leaveOnBack"/>, back from the level leaves the server part (to
+        /// <see cref="ExitDestination"/>) instead of going to the page under it, as when it was
+        /// opened from outside the server part; off screen, it is put on top without sliding in.
+        /// </summary>
+        internal void OpenLevelLink(SonolusServerAddress address, string levelName, bool leaveOnBack, HomeDestination? leaveTo = null,
+            Func<string, System.Threading.CancellationToken, Cysharp.Threading.Tasks.UniTask<SonolusLevelDetails>> getDetails = null)
+        {
+            FinishBuild();
+            ServerEntry entry = null;
+            foreach (ServerEntry saved in Registry.Servers)
+            {
+                if (saved.Kind == ServerKind.Sonolus && SonolusServerAddress.TryParse(saved.Address, out SonolusServerAddress savedAddress, out _, out _)
+                    && savedAddress.Equals(address))
+                {
+                    entry = saved;
+                    break;
+                }
+            }
+
+            entry ??= new ServerEntry("link:" + address.Key, ServerKind.Sonolus, address.Host, address.BaseUrl);
+            var level = SonolusLevel.From(new Newtonsoft.Json.Linq.JObject { ["name"] = levelName });
+            var page = new SonolusLevelPage(this, new SonolusSession(entry, address), level, getDetails);
+            _exitPage = leaveOnBack ? page : null;
+            _exitTo = leaveOnBack ? leaveTo : null;
+            if (_presented)
+            {
+                UiSound.Play(UiCue.Forward);
+                Push(page);
+                return;
+            }
+
+            ServerPage previous = Top;
+            _pages.Add(page);
+            if (previous != null) previous.Root.gameObject.SetActive(false);
+            page.Root.gameObject.SetActive(true);
+            page.Group.alpha = 1f;
+            page.Root.anchoredPosition = Vector2.zero;
+        }
+
+        /// <summary>Where back from a level opened from outside leaves to; null for the home page or when none is open.</summary>
+        internal HomeDestination? ExitDestination => _exitPage != null ? _exitTo : null;
+
+        /// <summary>True while a level opened from outside is in the pages.</summary>
+        internal bool HasExitPage => _exitPage != null;
+
+        /// <summary>Off screen, takes away the level opened from outside, leaving the pages as they were before it.</summary>
+        internal void DropExitPage()
+        {
+            if (_exitPage == null) return;
+            int at = _pages.IndexOf(_exitPage);
+            _exitPage = null;
+            _exitTo = null;
+            if (at <= 0) return;
+            for (int i = _pages.Count - 1; i >= at; i--)
+            {
+                ServerPage page = _pages[i];
+                _pages.RemoveAt(i);
+                page.Dispose();
+            }
+
+            Top.Root.gameObject.SetActive(true);
+            Top.Group.alpha = 1f;
+            Top.Root.anchoredPosition = Vector2.zero;
+        }
+
+        /// <summary>True while a card is open over the pages (settings, a result, a form).</summary>
+        internal bool HasOpenCard
+        {
+            get
+            {
+                if (ModalLayer == null) return false;
+                foreach (Transform child in ModalLayer)
+                {
+                    if (child.gameObject.activeSelf) return true;
+                }
+
+                return false;
+            }
         }
 
         internal void RequestPlay(string packageDirectory, string title, TemporarySongPackage temporary = null)

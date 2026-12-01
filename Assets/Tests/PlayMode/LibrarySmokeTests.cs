@@ -1456,6 +1456,123 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ClipboardOpensTheDanOrLevelAndBackReturnsWhereThePlayerWas()
+        {
+            yield return LoadColdHome();
+            var home = HomeScreen.Current;
+            var store = new PlayerProfileStore(Path.Combine(_historyRoot, System.Guid.NewGuid().ToString("N")));
+            var original = home.ProfileStore;
+            var read = ClipboardImport.Read;
+            string clipboard = null;
+            ClipboardImport.Read = () => clipboard;
+            ClipboardImport.ResetForTests();
+            DanDefinition Course(string label) => new DanDefinition(20, new DanDamage(0, 0, 1, 2, 3),
+                new[] { "https://charts.test/levels/one", "https://charts.test/levels/two" }, label, "diamond", "#112233");
+            IEnumerator Offer(string text)
+            {
+                clipboard = text;
+                home.Clipboard.LookSoon();
+                yield return null;
+            }
+
+            bool Asking() => home.Clipboard.Prompt != null && home.Clipboard.Prompt.IsOpen;
+            IEnumerator Take(string text)
+            {
+                yield return Offer(text);
+                yield return WaitFor(Asking, BOOT_TIMEOUT_SECONDS, "the clipboard prompt");
+                home.Clipboard.Prompt.Go();
+                yield return null;
+            }
+
+            try
+            {
+                home.ProfileStore = store;
+                home.ShowHomeImmediately();
+                yield return null;
+
+                // Found on the clipboard, it is asked about first; 忽略 leaves the player where they are.
+                yield return Offer("https://charts.test/levels/ignored");
+                yield return WaitFor(Asking, BOOT_TIMEOUT_SECONDS, "the clipboard prompt");
+                Assert.That(home.Clipboard.Prompt.Title, Is.EqualTo("检测到谱面链接"));
+                Assert.That(home.Clipboard.Prompt.Subtitle, Does.Contain("charts.test").And.Contain("ignored"));
+                Assert.That(home.Clipboard.Prompt.GoLabel, Is.EqualTo("打开谱面"));
+                home.Clipboard.Prompt.Close();
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.That(home.IsHomeShown && !home.IsServerShown, Is.True, "ignored");
+
+                // A 段位 seen on the home page: 段位 opens on its 粘贴段位 card, and closing it goes home.
+                yield return Offer(Course("剪贴板一").ShareText);
+                yield return WaitFor(Asking, BOOT_TIMEOUT_SECONDS, "the 段位 prompt");
+                Assert.That(home.Clipboard.Prompt.Title, Is.EqualTo("检测到段位"));
+                Assert.That(home.Clipboard.Prompt.Subtitle, Does.Contain("剪贴板一"));
+                home.Clipboard.Prompt.Go();
+                yield return WaitFor(() => home.IsDanShown && home.GetComponentInChildren<DanScreen>().Share.IsOpen, BOOT_TIMEOUT_SECONDS, "the pasted 段位");
+                var dan = home.GetComponentInChildren<DanScreen>();
+                dan.Share.Close();
+                yield return WaitFor(() => home.IsHomeShown && !home.IsDanShown, BOOT_TIMEOUT_SECONDS, "back home from 段位");
+                // The same text is offered once.
+                home.Clipboard.LookSoon();
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.That(Asking() || home.IsDanShown, Is.False, "a text already offered");
+
+                // A level seen on the home page: the server's level page, and back goes home.
+                yield return Take("https://charts.test/levels/from-home");
+                yield return WaitFor(() => home.IsServerShown, BOOT_TIMEOUT_SECONDS, "the level page from home");
+                var server = home.GetComponentInChildren<ServerScreen>();
+                Assert.That(server.Top, Is.InstanceOf<SonolusLevelPage>());
+                yield return new WaitForSecondsRealtime(1f); // the page has risen out of its curtain
+                Assert.That(server.TryHandleBack(), Is.False, "back leaves the server part from the level");
+                server.Back();
+                yield return WaitFor(() => home.IsHomeShown && !home.IsServerShown, BOOT_TIMEOUT_SECONDS, "back home from the level");
+                Assert.That(server.HasExitPage, Is.False);
+                Assert.That(server.Top, Is.Not.InstanceOf<SonolusLevelPage>(), "the server part is as it was");
+
+                // A level seen in 段位: back goes to 段位.
+                home.ShowDanImmediately();
+                yield return null;
+                yield return Take("看看这张谱 https://charts.test/levels/from-dan");
+                yield return WaitFor(() => home.IsServerShown && server.Top is SonolusLevelPage, BOOT_TIMEOUT_SECONDS, "the level page from 段位");
+                server.Back();
+                yield return WaitFor(() => home.IsDanShown && !home.IsServerShown, BOOT_TIMEOUT_SECONDS, "back to 段位 from the level");
+                Assert.That(server.HasExitPage, Is.False);
+
+                // A 段位 seen in the server part: closing its card goes back there.
+                home.ShowServerImmediately();
+                yield return null;
+                yield return Take(Course("剪贴板二").ShareText);
+                yield return WaitFor(() => home.IsDanShown && dan.Share.IsOpen, BOOT_TIMEOUT_SECONDS, "the pasted 段位 from the server");
+                dan.Share.Close();
+                yield return WaitFor(() => home.IsServerShown && !home.IsDanShown, BOOT_TIMEOUT_SECONDS, "back to the server from 段位");
+
+                // A level seen in the server part opens on top, and back goes to the page under it.
+                ServerPage under = server.Top;
+                yield return Take("https://charts.test/levels/from-server");
+                Assert.That(server.Top, Is.InstanceOf<SonolusLevelPage>());
+                Assert.That(server.HasExitPage, Is.False);
+                yield return new WaitForSecondsRealtime(1f); // the page has slid in
+                Assert.That(server.TryHandleBack(), Is.True);
+                yield return WaitFor(() => server.Top == under, BOOT_TIMEOUT_SECONDS, "back to the page under the level");
+                Assert.That(home.IsServerShown, Is.True);
+
+                // A 段位 already saved is not offered; the game's own copy is not offered either.
+                store.SaveDanDefinition(Course("剪贴板三"));
+                home.ShowHomeImmediately();
+                yield return null;
+                yield return Offer(Course("剪贴板三").ShareText);
+                ClipboardImport.Copy(Course("剪贴板四").ShareText);
+                yield return Offer(Course("剪贴板四").ShareText);
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.That(Asking() || home.IsDanShown, Is.False, "nothing new to offer");
+            }
+            finally
+            {
+                ClipboardImport.Read = read;
+                ClipboardImport.ResetForTests();
+                home.ProfileStore = original;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DanEditorKeepsEachRateWithItsSongAndRestoresSavedRules()
         {
             yield return LoadColdHome();

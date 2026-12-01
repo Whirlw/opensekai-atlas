@@ -212,6 +212,7 @@ namespace OpenSekai.App.UI
                 _starting?.Cancel();
                 _settings?.Hide();
                 _editor.Close();
+                _share.Cancelled = null;
                 _share.Close();
                 _delete.Close();
                 if (!IsStarting) _prepare.Hide();
@@ -476,16 +477,22 @@ namespace OpenSekai.App.UI
             _editor.Open(Selected.Definition);
         }
 
-        internal void OpenPaste(string text = null)
+        /// <param name="cancelled">Run if the card closes without saving.</param>
+        internal void OpenPaste(string text = null, Action cancelled = null)
         {
             if (IsStarting) return;
             _share.Open(text);
+            _share.Cancelled = cancelled;
         }
+
+        /// <summary>True while a challenge is starting or a card is open over the page.</summary>
+        internal bool HasOpenCard => IsStarting || _prepare.IsOpen || _editor.IsOpen || _share.IsOpen || _delete.IsOpen
+            || (_settings != null && _settings.IsOpen) || _result.IsOpen;
 
         internal void CopyShare()
         {
             if (Selected == null) return;
-            GUIUtility.systemCopyBuffer = Selected.Definition.ShareText;
+            ClipboardImport.Copy(Selected.Definition.ShareText);
             UiSound.Play(UiCue.Success);
             ShowToast("已复制分享文本。好友可在「段位 → 粘贴段位」打开并挑战同一套段位");
         }

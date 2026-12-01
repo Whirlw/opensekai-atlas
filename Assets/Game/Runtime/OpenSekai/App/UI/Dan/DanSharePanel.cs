@@ -121,6 +121,9 @@ namespace OpenSekai.App.UI
 
         internal bool IsOpen => _modal.IsOpen;
 
+        /// <summary>Run once when the card next closes without saving (X, 取消, back), then forgotten.</summary>
+        internal Action Cancelled { get; set; }
+
         /// <summary>Opens on <paramref name="text"/>, or on the clipboard when it holds a shared 段位.</summary>
         internal void Open(string text = null)
         {
@@ -139,6 +142,9 @@ namespace OpenSekai.App.UI
         {
             _text.DeactivateInputField();
             _modal.Close();
+            Action cancelled = Cancelled;
+            Cancelled = null;
+            cancelled?.Invoke();
         }
 
         public void Dispose()
@@ -242,6 +248,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
+            Cancelled = null;
             Close();
             if (_isSaved(definition)) _onShow(definition);
             else _onSave(definition);

@@ -367,7 +367,7 @@ namespace OpenSekai.App.UI
                 _url.overflowMode = TextOverflowModes.Overflow;
                 Button copy = LibraryWidgets.PillButton("Copy", _root, "复制", () =>
                 {
-                    GUIUtility.systemCopyBuffer = _url.text;
+                    ClipboardImport.Copy(_url.text);
                     _copyLabel.text = "已复制";
                     copied(this);
                 }, COPY_WIDTH, 54f, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Success);
