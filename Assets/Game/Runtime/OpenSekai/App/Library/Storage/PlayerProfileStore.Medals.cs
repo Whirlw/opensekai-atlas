@@ -6,7 +6,7 @@ namespace OpenSekai.App.Library
 {
     public sealed partial class PlayerProfileStore
     {
-        /// <summary>Every medal the player owns: passed 段位, newest saved first, then the ones unlocked achievements gave.</summary>
+        /// <summary>Every medal the player owns: passed 段位, newest saved first, then the ones unlocked achievements gave, by achievement id.</summary>
         public IReadOnlyList<Medal> ReadMedals() => Medals(ReadDanArchive(), RewardAchievements(), DebugProfile.MedalIds);
 
         /// <summary>
@@ -59,21 +59,24 @@ namespace OpenSekai.App.Library
             return archive.Worn.Select(key => key == null ? null : owned.FirstOrDefault(medal => medal.Key == key)).ToArray();
         }
 
+        /// <summary>Passed 段位 first, newest saved first; then the achievements' medals by achievement id.</summary>
         private static IReadOnlyList<Medal> Medals(DanArchive archive, IReadOnlyList<AchievementProgress> achievements, string[] debugMedals)
         {
             var earned = new HashSet<string>(archive.Earned(), StringComparer.Ordinal);
-            var medals = archive.DecodeDefinitions().Values.Where(definition => earned.Contains(definition.Id)).Reverse().Select(Medal.Of)
-                .Concat(achievements.Where(progress => progress.Goal.GivesMedal && progress.State == AchievementState.Unlocked).Select(Medal.Of))
-                .ToList();
-            if (debugMedals == null || debugMedals.Length == 0) return medals;
-            var keys = medals.Select(medal => medal.Key).ToHashSet(StringComparer.Ordinal);
-            foreach (string id in debugMedals)
+            var dans = archive.DecodeDefinitions().Values.Where(definition => earned.Contains(definition.Id)).Reverse().Select(Medal.Of);
+            var rewards = achievements.Where(progress => progress.Goal.GivesMedal && progress.State == AchievementState.Unlocked)
+                .Select(Medal.Of).ToList();
+            if (debugMedals != null && debugMedals.Length > 0)
             {
-                var goal = AchievementGoals.Find(id);
-                if (goal?.GivesMedal == true && keys.Add(Medal.AchievementKey(id)))
-                    medals.Add(Medal.Of(new AchievementProgress(goal)));
+                var keys = rewards.Select(medal => medal.Key).ToHashSet(StringComparer.Ordinal);
+                foreach (string id in debugMedals)
+                {
+                    var goal = AchievementGoals.Find(id);
+                    if (goal?.GivesMedal == true && keys.Add(Medal.AchievementKey(id)))
+                        rewards.Add(Medal.Of(new AchievementProgress(goal)));
+                }
             }
-            return medals;
+            return dans.Concat(rewards.OrderBy(medal => medal.Achievement.Id, StringComparer.Ordinal)).ToList();
         }
     }
 }

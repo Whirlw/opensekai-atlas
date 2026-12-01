@@ -140,6 +140,19 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
+        public void AchievementMedalsFollowThePassedDansByAchievementId()
+        {
+            string course = Pass("一段", unlock: false);
+            foreach (string id in new[] { "PRISM-01", "HIT-01", "FCLVL-10", "AP-02", "FCLVL-09" })
+                Assert.That(_store.RedeemDebugCode("DEBUG-MEDAL-" + id), Is.Not.Null, id);
+            Assert.That(_store.ReadMedals().Select(medal => medal.Key), Is.EqualTo(new[]
+            {
+                course, Medal.AchievementKey("AP-02"), Medal.AchievementKey("FCLVL-09"), Medal.AchievementKey("FCLVL-10"),
+                Medal.AchievementKey("HIT-01"), Medal.AchievementKey("PRISM-01")
+            }));
+        }
+
+        [Test]
         public void AMedalWornInTheOtherSlotTradesPlaces()
         {
             string first = Pass("一段");
