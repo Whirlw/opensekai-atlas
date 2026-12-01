@@ -28,7 +28,12 @@ namespace OpenSekai.App.UI
         {
             Vector2 moved = eventData.position - eventData.pressPosition;
             _sideways = Mathf.Abs(moved.x) > Mathf.Abs(moved.y) && _row.BeginSwipe(eventData);
-            if (!_sideways)
+            if (_sideways)
+            {
+                LibraryUi.PageHidden -= OnPageHidden;
+                LibraryUi.PageHidden += OnPageHidden;
+            }
+            else
             {
                 // Keep the drag alive if the row under the initial press is recycled.
                 eventData.pointerDrag = _list.gameObject;
@@ -47,18 +52,26 @@ namespace OpenSekai.App.UI
             if (_sideways) _row.EndSwipe();
             else _list.OnEndDrag(eventData);
             _sideways = false;
+            LibraryUi.PageHidden -= OnPageHidden;
         }
 
         private void OnDisable()
         {
             if (_sideways) _row.EndSwipe();
             _sideways = false;
+            LibraryUi.PageHidden -= OnPageHidden;
         }
 
         // The page went away with its canvas switched off rather than its objects.
         private void OnCanvasHierarchyChanged()
         {
             if (_sideways && !LibraryUi.IsOnShownCanvas(this)) OnDisable();
+        }
+
+        // The page went away with only its camera switched off, mid-swipe.
+        private void OnPageHidden(Canvas root)
+        {
+            if (root == LibraryUi.RootCanvasOf(this)) OnDisable();
         }
     }
 }

@@ -33,7 +33,7 @@
 | UI 命名 | BEM：`块__元素--修饰符` | [07-design-practices.md](07-design-practices.md) |
 | 代码气味 | 命名模糊 / 职责混乱 / 耦合过高 / 重复代码 / 过度注释 | [08-code-smells.md](08-code-smells.md) |
 | 动画 | Inspector 配的用 `Tween*` 组件，代码算的用 LitMotion。由创建者在禁用或销毁时取消 | [11-animation.md](11-animation.md) |
-| 界面帧预算 | 页面关画布隐藏；后台构建一步不超过一帧；交互帧不第一次读文件 | [12-ui-frame-budget.md](12-ui-frame-budget.md) |
+| 界面帧预算 | 页面关画布或只关相机隐藏；后台构建一步不超过一帧；交互帧不第一次读文件 | [12-ui-frame-budget.md](12-ui-frame-budget.md) |
 
 ## 分册
 

@@ -124,6 +124,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
+            LibraryUi.PageHidden -= OnPageHidden;
             KillTween();
             _popup.SetActive(false);
             _background.color = LibraryTheme.Colors.Control;
@@ -144,8 +145,15 @@ namespace OpenSekai.App.UI
             if (IsOpen && !LibraryUi.IsOnShownCanvas(this)) Close();
         }
 
+        // The page went away with only its camera switched off, while the list was open.
+        private void OnPageHidden(Canvas root)
+        {
+            if (root == LibraryUi.RootCanvasOf(this)) Close();
+        }
+
         private void OnDestroy()
         {
+            LibraryUi.PageHidden -= OnPageHidden;
             KillTween();
             if (_popup != null)
             {
@@ -199,6 +207,8 @@ namespace OpenSekai.App.UI
 
             _popup.transform.SetAsLastSibling();
             _popup.SetActive(true);
+            LibraryUi.PageHidden -= OnPageHidden;
+            LibraryUi.PageHidden += OnPageHidden;
             _background.color = LibraryTheme.Colors.ControlActive;
             if (_chevron != null)
             {

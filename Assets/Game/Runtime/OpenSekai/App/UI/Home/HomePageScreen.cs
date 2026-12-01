@@ -14,6 +14,7 @@ namespace OpenSekai.App.UI
         private int _buildStep;
         private LibraryShapes.RoundPreload _shapes;
         private bool _shapesReady;
+        private bool _canvasKeptOn;
 
         internal bool IsBuilt => _build == null;
         internal abstract void SetPresented(bool presented, bool animate);
@@ -32,6 +33,48 @@ namespace OpenSekai.App.UI
                 _shapes = null;
             }
             return PrepareContent(canvasSize, deadline);
+        }
+
+        /// <summary>
+        /// What the home asks while it is idle: <see cref="PrepareEntry"/>, then, once the page is drawn
+        /// ahead, one step of its own that switches the page's canvas on behind its switched-off camera.
+        /// Switching a canvas on batches the whole page, so this way that happens while it is hidden, once,
+        /// and opening the page only switches its camera on (12.1). True once both are done.
+        /// </summary>
+        internal bool PrepareIdle(Vector2 canvasSize, double deadline)
+        {
+            if (!PrepareEntry(canvasSize, deadline)) return false;
+            if (_canvasKeptOn || PageCanvas == null || !IsDrawnAhead) return true;
+            _canvasKeptOn = true;
+            using (FrameSpans.Measure(GetType().Name, "canvasOn")) PageCanvas.enabled = true;
+            return false;
+        }
+
+        /// <summary>The page's outermost canvas, set by the page as it builds it.</summary>
+        protected Canvas PageCanvas { get; set; }
+
+        /// <summary>
+        /// False while the page still draws its content ahead in later steps; its canvas stays off until
+        /// then, or every one of those steps would batch the whole page again.
+        /// </summary>
+        protected virtual bool IsDrawnAhead => true;
+
+        /// <summary>
+        /// The canvas half of <see cref="SetPresented"/>, after the camera and raycaster: showing switches the
+        /// canvas on and it stays on; hiding leaves it on behind the switched-off camera and tells the
+        /// page's gestures in progress, which do not hear that as a change to their canvas.
+        /// </summary>
+        protected void ShowCanvas(bool presented)
+        {
+            if (presented)
+            {
+                PageCanvas.enabled = true;
+                _canvasKeptOn = true;
+            }
+            else if (PageCanvas.enabled)
+            {
+                LibraryUi.RaisePageHidden(PageCanvas);
+            }
         }
 
         internal virtual LibraryShapes.RoundPreload ShapesForEntry() => null;

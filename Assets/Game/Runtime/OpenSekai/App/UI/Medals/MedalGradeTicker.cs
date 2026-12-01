@@ -38,9 +38,9 @@ namespace OpenSekai.App.UI
 
         private void Update()
         {
-            // A hidden page keeps its objects active with only its canvas off; nothing to write there.
+            // A hidden page keeps its objects active with only its canvas or camera off; nothing to write there.
             if (_canvas == null) _canvas = LibraryUi.RootCanvasOf(this);
-            if (_canvas != null && !_canvas.enabled) return;
+            if (_canvas != null && !LibraryUi.IsShown(_canvas)) return;
             string letters = _letters(MedalClock.Now) ?? string.Empty;
             if (string.Equals(letters, _shown, StringComparison.Ordinal)) return;
             _shown = letters;

@@ -25,7 +25,6 @@ namespace OpenSekai.App.UI
         private ShopCatalog _catalog;
         private Camera _camera;
         private GameObject _canvasRoot;
-        private Canvas _canvas;
         private bool _tilesPrepared;
         /// <summary>What <see cref="BindAhead"/> has drawn: 0 nothing, 1 the wallet, 2 the goods too (or gave up).</summary>
         private int _boundAhead;
@@ -103,10 +102,8 @@ namespace OpenSekai.App.UI
                 using (FrameSpans.Measure("shop.stop")) View.Stop();
             }
 
-            // The camera, not the canvas: switching the canvas back on rebatched the whole page in the frame it
-            // opened, and switching the objects off and on rebuilt every tile. The canvas stays on once shown
-            // (or once drawn ahead); hidden, it is still, so it costs nothing while its camera is off.
-            if (presented) _canvas.enabled = true;
+            // The camera, not the canvas: once shown or drawn ahead the canvas stays on (12.1).
+            ShowCanvas(presented);
             if (!presented) return;
             Reload();
             if (!animate)
@@ -514,9 +511,8 @@ namespace OpenSekai.App.UI
 
         /// <summary>
         /// Draws the wallet and then the goods once while the page is still hidden, a step each, so
-        /// that opening it finds them as they are and has little left to lay out, then switches its
-        /// canvas on behind the switched-off camera, so the page is batched in a frame of its own. It
-        /// leaves the theme alone: taking one back is for the moment the page is opened. True once done.
+        /// that opening it finds them as they are and has little left to lay out. It leaves the theme
+        /// alone: taking one back is for the moment the page is opened. True once both are drawn.
         /// </summary>
         private bool BindAhead()
         {
@@ -545,10 +541,6 @@ namespace OpenSekai.App.UI
                 case 1:
                     _boundAhead = 2;
                     using (FrameSpans.Measure("shop.bindGoods")) View.BindGoods(false);
-                    return false;
-                case 2:
-                    _boundAhead = 3;
-                    using (FrameSpans.Measure("shop.canvasOn")) _canvas.enabled = true;
                     return true;
                 default:
                     return true;
@@ -580,7 +572,7 @@ namespace OpenSekai.App.UI
             // that makes it and showing the page only switches the canvas on.
             _canvasRoot.SetActive(true);
             canvas.enabled = false;
-            _canvas = canvas;
+            PageCanvas = canvas;
 
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);

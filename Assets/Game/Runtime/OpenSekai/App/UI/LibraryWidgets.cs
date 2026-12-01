@@ -231,10 +231,13 @@ namespace OpenSekai.App.UI
             }
 
             Play(_pressScale, LibraryTheme.Motion.FAST, LibraryTheme.Motion.ENTER_EASE);
+            LibraryUi.PageHidden -= OnPageHidden;
+            LibraryUi.PageHidden += OnPageHidden;
         }
 
         public void OnPointerUp(PointerEventData eventData)
         {
+            LibraryUi.PageHidden -= OnPageHidden;
             Play(1f, LibraryTheme.Motion.STANDARD, LibraryTheme.Motion.SELECT_EASE);
         }
 
@@ -249,8 +252,15 @@ namespace OpenSekai.App.UI
             }
         }
 
+        // A page hidden with only its camera switched off, while this was held.
+        private void OnPageHidden(Canvas root)
+        {
+            if (root == LibraryUi.RootCanvasOf(this)) Release();
+        }
+
         private void Release()
         {
+            LibraryUi.PageHidden -= OnPageHidden;
             _pressMotion.TryCancel();
             _pressMotion = default;
             if (_target != null)

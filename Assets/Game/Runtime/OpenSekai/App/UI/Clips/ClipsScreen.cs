@@ -78,7 +78,6 @@ namespace OpenSekai.App.UI
         private bool _entryWidgetsReady;
         private Camera _camera;
         private GameObject _canvasRoot;
-        private Canvas _canvas;
         private GraphicRaycaster _raycaster;
         private Image _curtain;
         private MotionHandle _curtainMotion;
@@ -192,9 +191,8 @@ namespace OpenSekai.App.UI
                 _delete.Close();
                 _toast.Hide();
             }
-
-            // The canvas, not the objects: switching the tree off and on rebuilt the whole page each way.
-            _canvas.enabled = presented;
+            // The camera, not the canvas: once shown or drawn ahead the canvas stays on (12.1).
+            ShowCanvas(presented);
             if (!presented) return;
             var saved = _entryRead?.GetAwaiter().GetResult();
             _entryRead = null;
@@ -696,7 +694,7 @@ namespace OpenSekai.App.UI
             // that makes it and showing the page only switches the canvas on.
             _canvasRoot.SetActive(true);
             canvas.enabled = false;
-            _canvas = canvas;
+            PageCanvas = canvas;
 
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);

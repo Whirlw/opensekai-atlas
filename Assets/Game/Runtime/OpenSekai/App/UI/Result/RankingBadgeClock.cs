@@ -35,9 +35,9 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            // A hidden page keeps its objects active with only its canvas off; the badge waits there.
+            // A hidden page keeps its objects active with only its canvas or camera off; the badge waits there.
             if (_canvas == null) _canvas = LibraryUi.RootCanvasOf(this);
-            if (_canvas != null && !_canvas.enabled) return;
+            if (_canvas != null && !LibraryUi.IsShown(_canvas)) return;
 
             float step = Mathf.Min(Time.unscaledDeltaTime, MAX_STEP);
             _badge.Advance(step);

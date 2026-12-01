@@ -36,7 +36,6 @@ namespace OpenSekai.App.UI
         private RankingHistory _observedHistory;
         private Camera _camera;
         private GameObject _canvasRoot;
-        private Canvas _canvas;
         private GraphicRaycaster _raycaster;
         private Image _tierGlow;
         private Image _curtain;
@@ -137,9 +136,8 @@ namespace OpenSekai.App.UI
                 _toast.Hide();
                 _unlock.Hide();
             }
-
-            // The canvas, not the objects: switching the tree off and on rebuilt the whole page each way.
-            _canvas.enabled = presented;
+            // The camera, not the canvas: once shown or drawn ahead the canvas stays on (12.1).
+            ShowCanvas(presented);
             if (!presented)
             {
                 return;
@@ -872,7 +870,7 @@ namespace OpenSekai.App.UI
             // that makes it and showing the page only switches the canvas on.
             _canvasRoot.SetActive(true);
             canvas.enabled = false;
-            _canvas = canvas;
+            PageCanvas = canvas;
 
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);

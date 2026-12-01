@@ -29,7 +29,6 @@ namespace OpenSekai.App.UI
         private readonly List<PackPage> _pages = new List<PackPage>();
         private Camera _camera;
         private GameObject _canvasRoot;
-        private Canvas _canvas;
         private GraphicRaycaster _raycaster;
         private CanvasGroup _pagesGroup;
         private LibrarySettingsPanel _settings;
@@ -127,9 +126,8 @@ namespace OpenSekai.App.UI
                 Top?.OnHidden();
                 Demo.Stop();
             }
-
-            // The canvas, not the objects: switching the tree off and on rebuilt the whole page each way.
-            _canvas.enabled = presented;
+            // The camera, not the canvas: once shown or drawn ahead the canvas stays on (12.1).
+            ShowCanvas(presented);
             if (!presented)
             {
                 return;
@@ -691,7 +689,7 @@ namespace OpenSekai.App.UI
             // that makes it and showing the page only switches the canvas on.
             _canvasRoot.SetActive(true);
             canvas.enabled = false;
-            _canvas = canvas;
+            PageCanvas = canvas;
 
             yield return null;
             var root = (RectTransform)_canvasRoot.transform;

@@ -57,12 +57,31 @@ namespace OpenSekai.App.UI
             while (steps.MoveNext()) { }
         }
 
-        /// <summary>False while the page holding <paramref name="component"/> is hidden (its outermost canvas is off).</summary>
+        /// <summary>False while the page holding <paramref name="component"/> is hidden (see <see cref="IsShown"/>).</summary>
         internal static bool IsOnShownCanvas(Component component)
         {
             Canvas root = RootCanvasOf(component);
-            return root == null || root.enabled;
+            return root == null || IsShown(root);
         }
+
+        /// <summary>
+        /// True while the outermost canvas <paramref name="root"/> is drawn. A page hides either by switching
+        /// its canvas off or, once drawn ahead, by switching off only the camera that draws it.
+        /// </summary>
+        internal static bool IsShown(Canvas root) =>
+            root.enabled && (root.renderMode != RenderMode.ScreenSpaceCamera || root.worldCamera == null || root.worldCamera.enabled);
+
+        /// <summary>
+        /// A page that hides by switching only its camera off says so here, since none of its components
+        /// hears that as a change to their canvas. A gesture in progress listens while it lasts and lets go
+        /// when the outermost canvas named is its own.
+        /// </summary>
+        internal static event Action<Canvas> PageHidden;
+
+        internal static void RaisePageHidden(Canvas root) => PageHidden?.Invoke(root);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetPageHidden() => PageHidden = null;
 
         internal static void UseCondensedFont(TextMeshProUGUI label)
         {

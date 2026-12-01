@@ -724,7 +724,7 @@ namespace OpenSekai.App.UI
                 using (FrameSpans.Measure("createPage")) screen = EnsureDestination((HomeDestination)(first + index));
                 if (screen == null) continue;
                 bool prepared;
-                using (FrameSpans.Measure("prepare", screen.GetType().Name)) prepared = screen.PrepareEntry(size, 0d);
+                using (FrameSpans.Measure("prepare", screen.GetType().Name)) prepared = screen.PrepareIdle(size, 0d);
                 if (!prepared) break;
             }
         }

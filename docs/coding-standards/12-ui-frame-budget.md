@@ -6,7 +6,7 @@
 
 真机门槛：天玑 8100，120 Hz。日志里不短于 25 ms 的帧都算长帧，由 `LongFrameLog` 写出（[Android 日志采集](../operations/android-logs.md#长帧日志)）。
 
-## 12.1 页面隐藏：关画布，不停用对象
+## 12.1 页面隐藏：关画布或相机，不停用对象
 
 - 页面的最外层画布在不激活的对象上配好（画布、`CanvasScaler`、`GraphicRaycaster`），再激活对象、立刻关画布。缩放器加在已激活的对象上时会按默认 1 倍算尺寸，画布在它改正之前关掉，就会一直停在屏幕像素尺寸上。
 - 显示和隐藏只开关画布和射线检测（`canvas.enabled`、`raycaster.enabled`），不调用 `SetActive`。整棵对象停用再启用，每次都要把每个组件停用、启用一遍，再重建整张画布。
@@ -14,7 +14,12 @@
   - 靠 `OnDisable` 收尾的组件（按压缩放、下拉框、横滑、长按）还要在 `OnCanvasHierarchyChanged` 里用 `LibraryUi.IsOnShownCanvas` 判断画布是否关了，关了就照停用处理。
   - 带 `Update` 的组件用 `LibraryUi.RootCanvasOf` 缓存最外层画布，画布关着就跳过这一帧。
   - 页面自己的 `SetPresented(false)` 显式停掉预览、动画和弹窗，不指望停用帮忙。
-- 重新打开画布要把整页重新合批一次（商店约 20 ms，落在打开那一帧）。打开代价明显的页面可以改成只开关相机：在后台画好以后，用单独一个看不见的帧把画布打开（相机仍关着），之后显示和隐藏只开关相机和射线检测，画布一直开着。曲库和商店是这样做的。前提是页面隐藏后完全静止，画布开着时不再每帧合批；页面里也不能有靠 `IsOnShownCanvas` / `RootCanvasOf` 判断隐藏的组件，画布一直开着，它们看不出页面已经藏起来了。
+- 重新打开画布要把整页重新合批一次（12–27 ms，落在打开那一帧）。所以首页的入口页面在后台画好以后，只开关相机：
+  - 页面在构建时设好 `HomePageScreen.PageCanvas`，`SetPresented` 里开关相机和射线检测之后调用 `ShowCanvas(presented)`。
+  - 首页空闲时调用的 `PrepareIdle` 在页面准备完（`IsDrawnAhead` 为真）之后，用单独一步把画布打开，相机仍关着。之后画布一直开着，隐藏时只关相机。曲库本来就是这样。
+  - 判断页面是否显示一律用 `LibraryUi.IsShown` / `IsOnShownCanvas`，它们把画布关着和相机关着都算隐藏；不要直接读 `canvas.enabled`。
+  - 只关相机时组件收不到 `OnCanvasHierarchyChanged`。手势进行中（按压、下拉框、横滑、长按）要订阅 `LibraryUi.PageHidden`，结束时退订；`ShowCanvas(false)` 会发出它。
+  - 前提是页面隐藏后完全静止：画布开着时，隐藏的页面里任何改动都会让整页在首页的帧里重新合批。隐藏后还要反复在后台重新绑定的页面（成就页每次打开后和每局之后都重新准备列表）保持关画布。
 
 ## 12.2 后台构建：一步放得进一帧
 

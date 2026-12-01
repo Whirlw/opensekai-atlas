@@ -57,7 +57,6 @@ namespace OpenSekai.App.UI
         private PlayerProfileStore _store;
         private Camera _camera;
         private GameObject _canvasRoot;
-        private Canvas _canvas;
         private GraphicRaycaster _raycaster;
         private Image _glow;
         private Image _curtain;
@@ -177,6 +176,8 @@ namespace OpenSekai.App.UI
             _boundAhead = BindAheadState.Done;
         }
 
+        protected override bool IsDrawnAhead => _boundAhead == BindAheadState.Done;
+
         private enum BindAheadState
         {
             NotStarted,
@@ -206,9 +207,8 @@ namespace OpenSekai.App.UI
                 _result.Hide();
                 _toast.Hide();
             }
-
-            // The canvas, not the objects: switching the tree off and on rebuilt the whole page each way.
-            _canvas.enabled = presented;
+            // The camera, not the canvas: once shown or drawn ahead the canvas stays on (12.1).
+            ShowCanvas(presented);
             if (!presented) return;
             // Opening binds everything below; a draw ahead that had not finished has nothing left to do.
             _bindAhead?.Dispose();
@@ -788,7 +788,7 @@ namespace OpenSekai.App.UI
             // that makes it and showing the page only switches the canvas on.
             _canvasRoot.SetActive(true);
             canvas.enabled = false;
-            _canvas = canvas;
+            PageCanvas = canvas;
 
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);
