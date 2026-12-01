@@ -3,7 +3,7 @@
 > 目的：记录打歌背景重做的方案、已定的决定和各项进度，接手的人照着做能和已完成的部分一致。
 > 适用读者：写打歌画面和商店的开发者（含 AI 助手）、画打歌素材的美术。
 > 前置条件：读过[界面美术风格指南](../reference/ui-style-guide.md)和 [`ArtSource/README.md`](../../ArtSource/README.md)。
-> 最后更新：2026-11-28
+> 最后更新：2026-12-01
 
 ## 目标
 
@@ -86,7 +86,7 @@
 | --- | --- |
 | 在售背景的清单：id、着色器模式、价格 | `OpenSekai.Core/Settings/LiveStages.cs` |
 | 四个背景的画法 | `Assets/Game/Resources/live/background/LiveStage.shader` |
-| 打歌里的接入 | `Background2DView.TrySetupStage` |
+| 打歌里的接入 | `Background2DView.TrySetupStage`；叠在资源包背景下面：`LiveBackgroundSkin.Create` 的 `floor` |
 | 选用的背景、「背景动态」开关 | `LiveSettingData.LiveBackgroundId`、`LiveBackgroundMotion` |
 | 兑换卡里的实时预览：打歌画面照常搭起来，谱面没有音符、不播结算，只有背景在动；未拥有的也能看 | `ShopStageDemo`、`LiveDemoController` 的 `stageOnly`、`ShopPurchasePanel` |
 | 商店：上架、名称与配色、兑换卡的「使用 / 换回默认」、商品格的「使用中」、商品画面 | `ShopCatalog`、`ShopCopy.Background`、`ShopScreen.ToggleUse`、`ShopPurchasePanel`、`ShopTile`、`ShopPreview.DrawStageMark` |
@@ -94,7 +94,8 @@
 - 四个背景共用一张着色器，按 `_StageMode` 分支。它画在封面场景里原来显示 `default.png` 的那张精灵上，所以坐标系就是 `default.png` 的（2048 × 2048，消失点在 (1024, 516)），和轨道、封面卡的对齐关系不用再量一遍，封面卡照常叠在上面。
 - 动态背景每帧把自己的时钟（`Background2DView.Update` 里按未缩放的帧时间累加，单帧最多 0.1 秒）写进 `_StageTime`，由封面相机重画进 `BackgroundTexture`。同一音乐时刻的截图里背景帧因此不固定。关掉「背景动态」的只画一次，时间停在 `LiveStages.STILL_TIME`。
 - 隧道和回廊的框按透视排布：第 k 个框的半径是 `REACH / (k − 时间 × SPEED)`。`REACH` 决定同屏有几个框，`SPEED` 决定每秒过几个；现在一个框从封面卡走到屏幕边约三秒。
-- 背景的优先级：2DMV 视频 > 选用的商店背景 > 资源包自带背景 > 默认。
+- 背景的优先级：2DMV 视频（资源包背景填了 `preferVideo: false` 时不播）> 场景。场景是资源包背景的图层，没有就是内置封面场景。选用的商店背景只换掉场景的**最底层**：内置场景里换掉默认背景图；资源包背景里换掉第一层（是普通图时），封面、封面框等其余图层照常叠在上面。资源包第一层是封面时不替换，商店背景垫在所有图层下面。
+- 商店背景在资源包场景里按内置默认背景的位置和大小画（`LiveStageFloor`），不按资源包第一层的布局，这样它的透视仍对着轨道的消失点。
 - 选用的背景存在打歌设置里，不在档案里：换档案或合并备份不会带走它，打歌时也不再核对是否拥有。
 
 ## 进度

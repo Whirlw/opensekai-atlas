@@ -97,9 +97,10 @@ namespace Sekai.Live
 
 		public override void OnLoad()
 		{
-			// A chart's own movie comes first, then the stage chosen in the shop, then a resource pack's scene.
+			// A chart's own movie comes first (unless the resource pack's scene asks to stay), then the
+			// scene: the pack's or the built-in one, with the stage chosen in the shop as its bottom layer.
 			LiveStage stage = LiveStages.Find(_baseController?.Settings?.LiveBackgroundId);
-			if ((stage != null || _skin == null || _skin.PreferVideo) && TrySetupMovie())
+			if ((_skin == null || _skin.PreferVideo) && TrySetupMovie())
 			{
 				return;
 			}
@@ -113,10 +114,11 @@ namespace Sekai.Live
 		}
 
 		/// <summary>
-		/// Draws a shop stage on the sprite that otherwise shows the default one, so the cover card stays in
-		/// front of it. It is drawn again every frame on its own clock, which runs from the moment the scene loads
-		/// (the music-info page) until the scene is left and stops only while the live is paused. The music time
-		/// would hold it still before the first note and after the last.
+		/// Draws a shop stage as the bottom layer of the scene: under a resource pack's layers in place of its
+		/// bottom picture, or else on the sprite that shows the built-in default background. Either way the cover
+		/// card and its frame stay in front of it. It is drawn again every frame on its own clock, which runs from
+		/// the moment the scene loads (the music-info page) until the scene is left and stops only while the live
+		/// is paused. The music time would hold it still before the first note and after the last.
 		/// </summary>
 		private bool TrySetupStage(LiveStage stage)
 		{
@@ -126,18 +128,35 @@ namespace Sekai.Live
 				return false;
 			}
 
-			SetupJacket();
 			_defaultBackgroundMaterial = backgroundRenderer.sharedMaterial;
 			_stageMaterial = new Material(shader) { name = "OpenSekai Stage " + stage.Id };
 			_stageMaterial.SetFloat(_stageModeId, stage.Mode);
 			_stageClock = LiveStages.STILL_TIME;
 			_stagePaused = false;
 			_stageMaterial.SetFloat(_stageTimeId, _stageClock);
-			backgroundRenderer.sharedMaterial = _stageMaterial;
 			_stageMoving = _baseController?.Settings?.LiveBackgroundMotion ?? true;
-			RenderJacketBackground();
+			LiveStageFloor floor = LoadStageFloor();
+			if (floor == null || !TrySetupComposition(floor))
+			{
+				SetupJacket();
+				backgroundRenderer.sharedMaterial = _stageMaterial;
+			}
+			RenderStage();
 			gameObject.SetActive(_stageMoving);
 			return true;
+		}
+
+		/// <summary>The stage on the default background's sprite and placement; null when that sprite cannot be read.</summary>
+		private LiveStageFloor LoadStageFloor()
+		{
+			Sprite sprite = AssetBundleUtility.LoadAsset<Sprite>(DEFAULT_BACKGROUND_BUNDLE_NAME, DEFAULT_BACKGROUND_ASSET_NAME);
+			return sprite == null ? null : new LiveStageFloor(sprite, _stageMaterial, backgroundRenderer.transform);
+		}
+
+		private void RenderStage()
+		{
+			if (_composition != null) RenderComposition();
+			else RenderJacketBackground();
 		}
 
 		private void ClearStage()
@@ -159,33 +178,51 @@ namespace Sekai.Live
 
 		private void SetupStaticBackground()
 		{
-			if (_skin != null && jacketCamera != null)
+			if (TrySetupComposition(null))
 			{
-				DisableMovieMode();
-				_composition?.Dispose();
-				_composition = _skin.Create(jacketCamera, transform, backgroundRenderer.sharedMaterial, _skin.UsesJacket ? LoadJacketTexture() : null);
-				if (_composition.HasVisibleLayers)
-				{
-					jacketModeRoot.SetActive(false);
-					RenderComposition();
-					return;
-				}
-				_composition.Dispose();
-				_composition = null;
+				RenderComposition();
+				gameObject.SetActive(false);
+				return;
 			}
 			SetupJacket();
 			RenderJacketBackground();
 			gameObject.SetActive(false);
 		}
 
+		/// <summary>
+		/// Builds the resource pack's scene in place of the built-in one, with <paramref name="floor"/> (a shop
+		/// stage) as its bottom layer when given. False when there is no pack scene or nothing of it can be drawn.
+		/// </summary>
+		private bool TrySetupComposition(LiveStageFloor floor)
+		{
+			if (_skin == null || jacketCamera == null || backgroundRenderer == null)
+			{
+				return false;
+			}
+
+			DisableMovieMode();
+			_composition?.Dispose();
+			_composition = _skin.Create(jacketCamera, transform, backgroundRenderer.sharedMaterial,
+				_skin.UsesJacket ? LoadJacketTexture() : null, floor);
+			if (_composition.HasVisibleLayers)
+			{
+				jacketModeRoot.SetActive(false);
+				return true;
+			}
+			_composition.Dispose();
+			_composition = null;
+			return false;
+		}
+
 		private void RenderComposition()
 		{
+			bool wasActive = gameObject.activeSelf;
 			gameObject.SetActive(true);
 			_baseController.EnsureBackgroundTextureSizeForCurrentScreen();
 			_composition.Render(_baseController.BackgroundTexture);
 			_lastRenderedScreenWidth = Screen.width;
 			_lastRenderedScreenHeight = Screen.height;
-			gameObject.SetActive(false);
+			gameObject.SetActive(wasActive);
 		}
 
 		private void SetupRenderTarget()
@@ -264,8 +301,7 @@ namespace Sekai.Live
 				return;
 			}
 
-			if (_composition != null) RenderComposition();
-			else RenderJacketBackground();
+			RenderStage();
 		}
 
 		private void Update()
@@ -278,7 +314,7 @@ namespace Sekai.Live
 			// Unscaled and capped: a hitch while the chart loads must not throw the stage forward.
 			_stageClock += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
 			_stageMaterial.SetFloat(_stageTimeId, _stageClock);
-			RenderJacketBackground();
+			RenderStage();
 		}
 
 		public override void MusicStart(float musicTime)

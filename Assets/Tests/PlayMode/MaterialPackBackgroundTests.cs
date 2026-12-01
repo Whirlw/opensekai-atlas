@@ -99,6 +99,67 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ShopStageReplacesOnlyThePacksBottomLayer() => UniTask.ToCoroutine(async () =>
+        {
+            string root = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            var store = new MaterialPackStore(root);
+            var boot = new FreeLiveBootData(1, "master", 0) { TemporaryJacketData = MakePng(Color.magenta) };
+            var host = new GameObject("Stage under pack test");
+            host.SetActive(false);
+            var controller = host.AddComponent<BaseLiveController>();
+            typeof(BaseLiveController).GetProperty(nameof(controller.BootData)).SetValue(controller, boot);
+            var settings = new LiveSettingData { LiveBackgroundId = LiveStages.DEEP_SPACE, LiveBackgroundMotion = true };
+            typeof(BaseLiveController).GetProperty(nameof(controller.Settings)).SetValue(controller, settings);
+            var view = Object.Instantiate(Resources.Load<GameObject>("live/view/Background2DView")).GetComponent<Background2DView>();
+            var camera = view.GetComponentsInChildren<Camera>(true).Single(c => c.name == "jacketCamera");
+            try
+            {
+                var pack = await store.ImportAsync(MakeZip(root));
+                store.SaveBackgroundSelection(new MaterialGroupSelection { Groups = { pack.GroupReference(pack.Groups.Single().Id) } }, store.List().Revision);
+                var prep = new MaterialAudioPreparation(new MaterialPackStore(root));
+                boot.MaterialAudio = prep.Audio;
+                boot.BackgroundSkin = prep.Background;
+                await prep.PrepareAsync(new List<string>(), CancellationToken.None);
+                view.Setup(controller);
+                view.OnLoad();
+
+                Assert.That(camera.transform.parent.gameObject.activeSelf, Is.False, "the pack's scene is drawn, not the built-in one");
+                var custom = view.transform.Find("Background layers");
+                var drawn = custom.GetComponentsInChildren<SpriteRenderer>(true);
+                Assert.That(drawn.Select(r => r.name), Is.EquivalentTo(new[]
+                {
+                    "background.stage", "background.layers.1", "background.layers.2", "background.layers.3"
+                }), "the stage stands in for the bottom picture; the cover and the frame stay");
+                var stage = drawn.Single(r => r.name == "background.stage");
+                Assert.That(stage.sharedMaterial.HasProperty("_StageTime"), Is.True);
+
+                var frame = ReadFrame(controller.BackgroundTexture);
+                Assert.That(frame.GetPixel(frame.width / 2, frame.height / 2).g, Is.GreaterThan(.9f), "the pack's frame is in front");
+                Assert.That(frame.GetPixel(1, frame.height / 2).b, Is.LessThan(.5f), "the pack's blue bottom picture is gone");
+                Object.Destroy(frame);
+
+                float before = stage.sharedMaterial.GetFloat("_StageTime");
+                await UniTask.NextFrame();
+                await UniTask.NextFrame();
+                Assert.That(stage.sharedMaterial.GetFloat("_StageTime"), Is.GreaterThan(before), "the stage keeps moving under the pack");
+            }
+            finally
+            {
+                boot.ReleaseMaterialAudio();
+                Object.Destroy(view.gameObject);
+                if (controller.BackgroundTexture != null)
+                {
+                    camera.targetTexture = null;
+                    controller.BackgroundTexture.Release();
+                    Object.Destroy(controller.BackgroundTexture);
+                }
+                Object.Destroy(host);
+                Directory.Delete(root, true);
+            }
+        });
+
+        [UnityTest]
         public IEnumerator OrderedImagesAndSongJacketsSurviveMissingArtAndRetry() => Exercise(false);
 
         [UnityTest]
