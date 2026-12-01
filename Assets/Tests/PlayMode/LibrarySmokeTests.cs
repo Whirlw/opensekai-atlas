@@ -1470,11 +1470,23 @@ namespace OpenSekai.Tests.PlayMode
             {
                 var legacy = new DanDefinition(20, new DanDamage(0, 0, 1, 2, 3),
                     new[] { "https://charts.test/levels/one", "https://charts.test/levels/two" }, "双曲", "diamond", "#112233");
-                editor.Open(legacy);
+                editor.Open(null);
                 yield return null;
                 var root = layer.Find("DanEditor");
                 T Control<T>(Transform owner, string name) where T : Component =>
                     owner.GetComponentsInChildren<T>(true).Single(control => control.name == name);
+                // A plate being made is never grey, named or not; it greys once saved and not yet passed.
+                Assert.That(editor.Preview.Locked, Is.False, "a fresh 段位's plate");
+                Control<TMP_InputField>(root, "Label").text = "新段位";
+                Control<TMP_InputField>(root, "Label").text = string.Empty;
+                Assert.That(editor.Preview.Locked, Is.False, "a cleared name");
+                // Only the X closes it: a tap beside the card is caught and does nothing.
+                var scrim = root.Find("Scrim");
+                Assert.That(scrim.GetComponent<Image>().raycastTarget, Is.True);
+                Assert.That(scrim.GetComponent<Button>(), Is.Null);
+                Assert.That(root.Find("Frame/Card/Close").gameObject.activeSelf, Is.True);
+                editor.Open(legacy);
+                yield return null;
                 var first = root.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == "Song0");
                 var second = root.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == "Song1");
                 Control<TMP_InputField>(first, "PlaybackRate").text = "0.5";

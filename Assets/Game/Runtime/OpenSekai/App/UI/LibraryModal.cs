@@ -33,7 +33,8 @@ namespace OpenSekai.App.UI
         /// <param name="root">Full-screen rect the modal owns (scrim and card are built under it).</param>
         /// <param name="size">Card size; the height shrinks to fit a short screen.</param>
         /// <param name="onClose">Close button and scrim tap; null leaves both inert and hides the button.</param>
-        internal LibraryModal(RectTransform root, Vector2 size, string title, Action onClose, bool withSubtitle = false)
+        /// <param name="scrimCloses">False keeps a tap beside the card from closing it, for cards where work would be lost.</param>
+        internal LibraryModal(RectTransform root, Vector2 size, string title, Action onClose, bool withSubtitle = false, bool scrimCloses = true)
         {
             Root = root;
             _group = root.gameObject.AddComponent<CanvasGroup>();
@@ -41,7 +42,7 @@ namespace OpenSekai.App.UI
             Image scrim = LibraryUi.CreateImage("Scrim", root, LibraryTheme.Colors.Scrim);
             LibraryUi.Stretch(scrim.rectTransform);
             scrim.raycastTarget = true;
-            if (onClose != null)
+            if (onClose != null && scrimCloses)
             {
                 Button scrimButton = scrim.gameObject.AddComponent<Button>();
                 scrimButton.transition = Selectable.Transition.None;

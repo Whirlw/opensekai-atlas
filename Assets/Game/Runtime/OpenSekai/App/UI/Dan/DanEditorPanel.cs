@@ -86,7 +86,7 @@ namespace OpenSekai.App.UI
         {
             _root = LibraryUi.CreateRect("DanEditor", layer);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "新建段位", Close, withSubtitle: true);
+            _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "新建段位", Close, withSubtitle: true, scrimCloses: false);
             RectTransform body = _modal.Body;
             Vector2 topLeft = new Vector2(0f, 1f);
 
@@ -307,6 +307,9 @@ namespace OpenSekai.App.UI
 
         internal bool IsOpen => _modal.IsOpen;
 
+        /// <summary>The live plate preview beside the style fields.</summary>
+        internal MedalPlate Preview => _preview;
+
         /// <summary>Opens the card on <paramref name="source"/>'s fields, or on a fresh two-song 段位 when null.</summary>
         internal void Open(DanDefinition source)
         {
@@ -497,7 +500,8 @@ namespace OpenSekai.App.UI
         {
             string label = (_label.text ?? string.Empty).Trim();
             _preview.SetLook(new MedalLook(label.Length > 0 ? label : "段位名", _emblem, null, DanStyles.ParseColor(_colorHex), _tier, _grade, true));
-            _preview.SetLocked(label.Length == 0);
+            // Lit while it is being made: a plate turns grey only once it is saved and not yet passed.
+            _preview.SetLocked(false);
             DanWidgets.SetFieldError(_label, false);
         }
 

@@ -157,6 +157,9 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>Greys the plate out (a medal not earned); its text stays readable.</summary>
+        /// <summary>Whether the plate is shown grey, as one not earned yet.</summary>
+        internal bool Locked => _locked;
+
         internal void SetLocked(bool locked)
         {
             if (_locked == locked) return;
