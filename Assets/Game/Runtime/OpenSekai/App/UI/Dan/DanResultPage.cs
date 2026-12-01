@@ -55,10 +55,6 @@ namespace OpenSekai.App.UI
     {
         private const float LEFT_WIDTH = 600f;
 
-        /// <summary>Room above the title bar and below the buttons, so neither crowds the screen's edge.</summary>
-        private const float PAGE_TOP = 28f;
-        private const float PAGE_BOTTOM = 64f;
-
         /// <summary>The song card is smaller than its column and sits in the middle of it, these gaps on every side.</summary>
         private const float CARD_INSET_X = 50f;
         private const float CARD_INSET_Y = 44f;
@@ -138,7 +134,7 @@ namespace OpenSekai.App.UI
 
             RectTransform bar = LibraryUi.CreateRect("TopBar", _root);
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
-            LibraryWidgets.TopStrip(bar, margin, margin, PAGE_TOP, LibraryTheme.Layout.TOP_BAR_HEIGHT);
+            LibraryWidgets.TopStrip(bar, margin, margin, DanWidgets.PAGE_TOP, LibraryTheme.Layout.TOP_BAR_HEIGHT);
             float control = LibraryTheme.Layout.CONTROL_HEIGHT;
             Button back = ServerWidgets.IconButton(bar, "Back", LibraryIcon.Back, () => _onBack?.Invoke(), UiCue.Back);
             LibraryWidgets.Place((RectTransform)back.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(control, control));
@@ -151,7 +147,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_fingerprint.Root, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, _fingerprint.Root.sizeDelta);
 
             RectTransform body = LibraryUi.CreateRect("Body", _root);
-            LibraryWidgets.Inset(body, margin, PAGE_BOTTOM, margin, PAGE_TOP + LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
+            LibraryWidgets.Inset(body, margin, DanWidgets.PAGE_BOTTOM, margin, DanWidgets.PAGE_TOP + LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
 
             yield return null;
 

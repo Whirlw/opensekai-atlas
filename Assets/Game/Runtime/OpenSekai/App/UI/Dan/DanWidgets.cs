@@ -11,6 +11,12 @@ namespace OpenSekai.App.UI
     {
         internal const int NUMBER_DIGITS = 6;
 
+        /// <summary>Room the full-screen 段位 pages (rest, result) leave above their title bar, so it does not crowd the screen's edge.</summary>
+        internal const float PAGE_TOP = 28f;
+
+        /// <summary>Room those pages leave below their lowest line.</summary>
+        internal const float PAGE_BOTTOM = 64f;
+
         /// <summary>A rounded field that takes digits only (so never a negative number), centered.</summary>
         internal static TMP_InputField NumberField(Transform parent, string name, float height, float fontSize = 24f)
         {

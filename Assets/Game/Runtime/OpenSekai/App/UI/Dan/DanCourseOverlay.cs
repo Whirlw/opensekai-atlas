@@ -502,7 +502,9 @@ namespace OpenSekai.App.UI
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
             Vector2 topLeft = new Vector2(0f, 1f);
             RectTransform bar = LibraryUi.CreateRect("TopBar", _rest);
-            LibraryWidgets.TopStrip(bar, margin, margin, 28f, 84f);
+            // Centered where the result page's title bar is, so both pages keep the same room at the top.
+            const float BAR_HEIGHT = 84f;
+            LibraryWidgets.TopStrip(bar, margin, margin, DanWidgets.PAGE_TOP + (LibraryTheme.Layout.TOP_BAR_HEIGHT - BAR_HEIGHT) * 0.5f, BAR_HEIGHT);
             _plate = new MedalPlate(bar, "Plate", new Vector2(360f, 72f));
             LibraryWidgets.Place(_plate.Root, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, _plate.Root.sizeDelta);
             var eyebrow = LibraryWidgets.Label("Eyebrow", bar, "休息  ·  REST", 22f, LibraryTheme.Colors.TextSecondary);
@@ -593,7 +595,7 @@ namespace OpenSekai.App.UI
 
             // ---------------------------------------------------------------- progress and buttons
             RectTransform bottom = LibraryUi.CreateRect("Bottom", _rest);
-            LibraryWidgets.BottomStrip(bottom, margin, margin, 56f, 150f);
+            LibraryWidgets.BottomStrip(bottom, margin, margin, DanWidgets.PAGE_BOTTOM, 150f);
             _progress = LibraryUi.CreateRect("Progress", bottom);
             _progress.anchorMin = new Vector2(0f, 0f);
             _progress.anchorMax = new Vector2(1f, 1f);
