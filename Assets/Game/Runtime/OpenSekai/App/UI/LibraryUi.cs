@@ -284,6 +284,11 @@ namespace OpenSekai.App.UI
             fonts[1]?.TryAddCharacters(cjk + _keptGlyphs[1]);
             // Numbers and Latin captions use the condensed face, built at run time with an empty atlas.
             fonts[2]?.TryAddCharacters(CONDENSED_WARM_CHARACTERS + SYMBOL_WARM_CHARACTERS + _keptGlyphs[2]);
+            // TMP looks the ellipsis up in a label's own font first, without fallbacks. The baked condensed
+            // face falls back to the bold base font and the live front view uses it directly, so that font
+            // adds the glyph at the first such label, and its first kerning lookup stalls that frame's
+            // render by about 80 ms on device. Here the stall lands in the unseen frame.
+            EnsureRequiredGlyphs(ResourceCatalog.BoldBaseFont.Load());
         }
 
         /// <summary>Writes down what the fonts added since <see cref="WarmGlyphs"/>, if anything is new.</summary>
