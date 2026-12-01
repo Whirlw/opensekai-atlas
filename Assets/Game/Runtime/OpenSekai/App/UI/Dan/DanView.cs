@@ -255,7 +255,19 @@ namespace OpenSekai.App.UI
                 yield return null;
             }
 
-            BindSelection();
+            // The right side a piece per step too: the plate, then each song line and attempt line.
+            IEnumerator<object> selection = BindSelectionSteps();
+            while (true)
+            {
+                bool more;
+                using (FrameSpans.Measure("dan.detail")) more = selection.MoveNext();
+                if (!more) break;
+                yield return null;
+            }
+
+            // Ends on a step of its own: the step that finishes the draw ahead also lets the home switch
+            // the page's canvas on, which batches the whole page.
+            yield return null;
         }
 
         private void AddRow()
@@ -307,12 +319,19 @@ namespace OpenSekai.App.UI
         /// <summary>Redraws which row is chosen and the right side.</summary>
         internal void BindSelection()
         {
+            using (FrameSpans.Measure("dan.detail")) LibraryUi.RunSteps(BindSelectionSteps());
+        }
+
+        /// <summary><see cref="BindSelection"/> a piece per step, for <see cref="BindAhead"/>.</summary>
+        private IEnumerator<object> BindSelectionSteps()
+        {
             DanRecord selected = _screen.Selected;
             foreach (ListRow row in _rows) row.SetSelected(row.Record != null && row.Record == selected);
             _detail.gameObject.SetActive(selected != null);
             _welcome.gameObject.SetActive(selected == null);
-            if (selected == null) return;
-            using (FrameSpans.Measure("dan.detail")) BindDetail(selected);
+            if (selected == null) yield break;
+            IEnumerator<object> detail = BindDetail(selected);
+            while (detail.MoveNext()) yield return null;
         }
 
         internal void PlayEnter()
@@ -345,12 +364,17 @@ namespace OpenSekai.App.UI
             rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, -36f * (1f - progress));
         }
 
-        private void BindDetail(DanRecord record)
+        private IEnumerator<object> BindDetail(DanRecord record)
         {
             DanDefinition definition = record.Definition;
             Color32 tint = DanStyles.ParseColor(definition.Color);
-            _plate.SetLook(MedalLook.Of(definition));
-            _plate.SetLocked(!record.Earned);
+            using (FrameSpans.Measure("dan.plate"))
+            {
+                _plate.SetLook(MedalLook.Of(definition));
+                _plate.SetLocked(!record.Earned);
+            }
+
+            yield return null;
             float statsLeft = PAD + 520f + 40f;
             string status = record.Earned ? "已通过" : record.Attempts.Count > 0 ? "未通过" : "尚未挑战";
             PackWidgets.SetTag(_statusTag, status, record.Earned ? DanCopy.Pass : record.Attempts.Count > 0 ? LibraryTheme.Colors.TextSecondary
@@ -363,6 +387,7 @@ namespace OpenSekai.App.UI
             _best.text = record.Earned
                 ? "通过 " + record.Passes + " 次  ·  " + DanCopy.BEST_REMAINING_LIFE + " " + DanCopy.Number(record.BestLife) + " / " + DanCopy.Number(definition.InitialLife)
                 : record.Attempts.Count > 0 ? "最远完成 " + record.FurthestCleared + " / " + definition.Songs.Count + " 首" : "开打前检查所有曲目是否就绪";
+            yield return null;
 
             float top = 0f;
             _songsCaption.text = "曲目顺序  ·  " + DanCopy.Rules(definition);
@@ -386,6 +411,7 @@ namespace OpenSekai.App.UI
                     best != null ? "<size=60%><color=#9AA6B5>最高 </color></size>" + best : null, info.ManualDownloadPage);
                 _songLines[i].Root.anchoredPosition = new Vector2(0f, -top);
                 top += LINE_HEIGHT + GAP;
+                yield return null;
             }
 
             top += 18f;
@@ -411,6 +437,7 @@ namespace OpenSekai.App.UI
                     DanCopy.Number(attempt.RemainingLife(definition)) + "<size=60%><color=#9AA6B5> 生命值</color></size>");
                 _attemptLines[i].Root.anchoredPosition = new Vector2(0f, -top);
                 top += ATTEMPT_HEIGHT + GAP;
+                yield return null;
             }
 
             _attemptsEmpty.gameObject.SetActive(shown == 0);

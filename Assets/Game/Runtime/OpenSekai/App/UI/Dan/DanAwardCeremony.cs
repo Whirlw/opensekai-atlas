@@ -20,6 +20,10 @@ namespace OpenSekai.App.UI
         private const float LENGTH = 2.1f;
         private const int RAYS = 12;
         private const int SPARKS = 18;
+
+        /// <summary>The ring's size, which <see cref="DanScreen.ShapesForEntry"/> draws ahead.</summary>
+        internal const float RING_RADIUS = 200f;
+        internal const float RING_THICKNESS = 6f;
         private const float IMPACT = 0.62f;
         private const float SHINE_AT = 1.2f;
         private const float BUTTON_HEIGHT = 84f;
@@ -97,8 +101,10 @@ namespace OpenSekai.App.UI
             }
 
             yield return null;
-            _ring = LibraryWidgets.Shape("Ring", _root, LibraryShapes.Ring(200f, 6f), Color.clear);
-            LibraryWidgets.Place(_ring.rectTransform, center, center, focus, new Vector2(400f, 400f));
+            _ring = LibraryWidgets.Shape("Ring", _root, LibraryShapes.Ring(RING_RADIUS, RING_THICKNESS), Color.clear);
+            LibraryWidgets.Place(_ring.rectTransform, center, center, focus, new Vector2(RING_RADIUS * 2f, RING_RADIUS * 2f));
+
+            yield return null;
 
             var random = new System.Random(20261122);
             for (int i = 0; i < SPARKS; i++)

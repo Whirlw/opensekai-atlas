@@ -120,6 +120,17 @@ namespace OpenSekai.App.UI
             return screen;
         }
 
+        /// <summary>
+        /// The award ceremony's ring is an 802-pixel texture; drawn in its build step it took most of a
+        /// frame, so it is drawn on a worker thread before the build starts.
+        /// </summary>
+        internal override LibraryShapes.RoundPreload ShapesForEntry()
+        {
+            var shapes = new LibraryShapes.RoundPreload();
+            shapes.Add(DanAwardCeremony.RING_RADIUS, DanAwardCeremony.RING_THICKNESS);
+            return shapes;
+        }
+
         internal override bool PrepareContent(Vector2 canvasSize, double deadline)
         {
             bool built = base.PrepareContent(canvasSize, deadline);
@@ -810,7 +821,8 @@ namespace OpenSekai.App.UI
             _editor = new DanEditorPanel(ModalLayer, SaveEdited, ShowToast, stepwise: true);
             while (_editor.Steps.MoveNext()) yield return null;
             yield return null;
-            _share = new DanSharePanel(ModalLayer, IsSaved, SaveShared, ShowShared);
+            _share = new DanSharePanel(ModalLayer, IsSaved, SaveShared, ShowShared, stepwise: true);
+            while (_share.Steps.MoveNext()) yield return null;
             yield return null;
             _delete = new DanDeletePanel(ModalLayer);
             yield return null;
@@ -818,7 +830,9 @@ namespace OpenSekai.App.UI
             {
                 _prepare.Hide();
                 UiSound.Play(UiCue.Close);
-            });
+            }, stepwise: true);
+            while (_prepare.Steps.MoveNext()) yield return null;
+            yield return null;
             _toast = new UiToast(root, 48f, HomeTheme.Colors.Violet);
 
             _curtain = LibraryUi.CreateImage("Curtain", root, LibraryTheme.Colors.Ground);
