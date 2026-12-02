@@ -63,7 +63,11 @@ namespace OpenSekai.Tests.EditMode.Packages
             var end = prefix.Append(dan, Row(0, 0, PlayResultKind.Failed));
             end.Validate(dan);
             Assert.That(end.Outcome, Is.EqualTo(DanOutcome.Failed));
-            Assert.Throws<InvalidDataException>(() => DanAttempt.Begin(dan).Append(dan, Row(1, 0, PlayResultKind.Failed)).Validate(dan));
+            // A no-pause course fails a song the app left in the background, even one that plays on at 0 life.
+            var background = DanAttempt.Begin(dan).Append(dan, Row(1, 0, PlayResultKind.Failed));
+            background.Validate(dan);
+            Assert.That(background.Outcome, Is.EqualTo(DanOutcome.Failed));
+            Assert.Throws<InvalidDataException>(() => DanAttempt.Begin(dan).Append(dan, Row(1, 1, PlayResultKind.Failed)).Validate(dan));
             Assert.Throws<InvalidDataException>(() => DanAttempt.Begin(old).Append(old, Row(old.InitialLife, 0, PlayResultKind.Completed)).Validate(old));
         }
 

@@ -346,6 +346,17 @@ namespace Sekai.Core.Live
 			}
 		}
 
+		/// <summary>
+		/// Fails a 段位 song as if its life had run out: the life goes to 0 and the session fails, even
+		/// where a course lets the life reach 0 and play on.
+		/// </summary>
+		internal void FailDanSong()
+		{
+			if (_result != 0) return;
+			scoreLogic?.DrainDanLife();
+			Result = 2;
+		}
+
 		/// <summary>The music clock, for the blocks that sample it.</summary>
 		internal LiveClock Clock => _clock;
 

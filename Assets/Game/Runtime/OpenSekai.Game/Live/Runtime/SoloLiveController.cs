@@ -369,7 +369,8 @@ namespace Sekai.Core.Live
 			SoundManager.Instance.TraceIngameSync(pauseStatus ? "app-pause" : "app-resume");
 			if (pauseStatus)
 			{
-				PauseForSystem();
+				if (DanSong?.AllowPause == false) FailForBackground();
+				else PauseForSystem();
 				LatencyCapture.End("background");
 			}
 			else
@@ -396,8 +397,31 @@ namespace Sekai.Core.Live
 		}
 
 		/// <summary>
+		/// A 段位 that forbids pausing fails its song when the app goes to the background, as if the life
+		/// had run out: LIVE FAILED shows once the app is back, and the course ends. Android takes the focus
+		/// first, so the song may already be held by <see cref="PauseForSystem"/>.
+		/// </summary>
+		private void FailForBackground()
+		{
+			if (_practice != null || _liveLogic == null || result != 0) return;
+			bool inSong = _heldBySystem || state == LiveControllerState.Playing || state == LiveControllerState.ResumeCountDown;
+			if (!inSong) return;
+			_heldBySystem = false;
+			if (_resumeCoroutine != null)
+			{
+				StopCoroutine(_resumeCoroutine);
+				_resumeCoroutine = null;
+			}
+			SoundManager.Instance.TraceIngameSync("background-fail");
+			// Raises Failed, which ends the song the way a life run out does (OnFailed).
+			_liveLogic.FailDanSong();
+		}
+
+		/// <summary>
 		/// The system took the screen: always stop the clock. A 段位 that forbids pausing gets no
-		/// pause dialog, and resumes through the countdown once the app is back (X-D8).
+		/// pause dialog: a notification shade or call overlay that only takes the focus resumes through
+		/// the countdown once it is gone (X-D8); the app going to the background fails the song instead
+		/// (<see cref="FailForBackground"/>).
 		/// </summary>
 		private void PauseForSystem()
 		{

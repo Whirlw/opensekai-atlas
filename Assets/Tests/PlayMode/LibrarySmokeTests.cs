@@ -1813,7 +1813,14 @@ namespace OpenSekai.Tests.PlayMode
             yield return PlayTwoSongDan(1, DanOutcome.Failed, earlyFailure: true);
         }
 
-        private static IEnumerator PlayTwoSongDan(int life, DanOutcome expected, bool finishAll = false, bool earlyFailure = false)
+        [UnityTest]
+        public IEnumerator DanWithoutPauseFailsTheSongWhenTheAppGoesToTheBackground()
+        {
+            yield return PlayTwoSongDan(3, DanOutcome.Failed, background: true);
+        }
+
+        private static IEnumerator PlayTwoSongDan(int life, DanOutcome expected, bool finishAll = false, bool earlyFailure = false,
+            bool background = false)
         {
             // A previous interrupted smoke test can leave Core live. Let its controller unload
             // before resetting the persistent scene manager for the next cold home.
@@ -1868,7 +1875,8 @@ namespace OpenSekai.Tests.PlayMode
                 }
                 int ordinaryPlays = CustomMusicScorePlayHistoryStorage.Ranking.ReadPage(0, 1).TotalCount;
                 var definition = new DanDefinition(life, new DanDamage(0, 0, 0, 0, 1), links, "双曲", "diamond", "#112233",
-                    allowPause: !finishAll, failOnZero: !finishAll, restEnabled: !finishAll, restSeconds: restSeconds,
+                    // The background course plays on at 0 life: leaving the app fails it all the same.
+                    allowPause: !finishAll && !background, failOnZero: !finishAll && !background, restEnabled: !finishAll, restSeconds: restSeconds,
                     songRates: finishAll ? new[] { 1.5f, 0.75f } : null);
                 string chart = File.ReadAllText(secondChart);
                 File.WriteAllText(secondChart, "{}");
@@ -1905,16 +1913,6 @@ namespace OpenSekai.Tests.PlayMode
                                     source.isPlaying && Mathf.Abs(source.pitch - rate) < 0.001f), 45f, "playing course audio at " + rate);
                             live.Pause();
                             Assert.That(live.JustPlayingState, Is.True);
-                            if (number == 1)
-                            {
-                                // The system taking the screen still stops a no-pause 段位, without the
-                                // dialog, and the countdown resumes it on return (X-D8).
-                                live.SendMessage("OnApplicationPause", true);
-                                Assert.That(live.JustPlayingState, Is.False);
-                                Assert.That(live.GetComponentInChildren<LivePausePanel>(), Is.Null);
-                                live.SendMessage("OnApplicationPause", false);
-                                yield return WaitFor(() => live.JustPlayingState, 10f, "resuming after the app returns");
-                            }
                             // A 段位's rate moves neither the judgement windows nor the scroll.
                             Assert.That(LiveConfig.PracticeWindowScale, Is.EqualTo(rate));
                             Assert.That(LiveConfig.PracticeScrollScale, Is.EqualTo(rate));
@@ -1924,6 +1922,24 @@ namespace OpenSekai.Tests.PlayMode
                             Assert.That(badge.Color, Is.EqualTo(RateCopy.WindowsKept));
                             if (number == 2) Assert.That(service.RemainingLife, Is.Zero);
                         }
+                    }
+                    else if (background)
+                    {
+                        // The app going to the background fails a no-pause 段位's song as a life run out
+                        // does: no pause dialog, and LIVE FAILED once the app is back.
+                        SoloLiveController live = null;
+                        yield return WaitFor(() => service.SongNumber == 1 && coreEntries == 1 &&
+                            (live = Object.FindFirstObjectByType<SoloLiveController>()) != null && live.JustPlayingState,
+                            45f, "playing the first song");
+                        live.Pause();
+                        Assert.That(live.JustPlayingState, Is.True, "a no-pause 段位 ignores the pause button");
+                        live.SendMessage("OnApplicationPause", true);
+                        Assert.That(live.JustPlayingState, Is.False);
+                        Assert.That(live.GetComponentInChildren<LivePausePanel>(), Is.Null);
+                        Assert.That(service.Attempt.Outcome, Is.EqualTo(DanOutcome.Failed));
+                        Assert.That(service.RemainingLife, Is.Zero);
+                        live.SendMessage("OnApplicationPause", false);
+                        Assert.That(live.JustPlayingState, Is.False, "the failed song does not resume");
                     }
                     else if (!earlyFailure && expected != DanOutcome.Interrupted)
                         yield return CheckDanOutro(service, skip: expected == DanOutcome.Failed);
@@ -1979,6 +1995,16 @@ namespace OpenSekai.Tests.PlayMode
                     DanResultHandoff.Forget();
                     SceneLoader.sceneLoaded -= Loaded;
                     if (overlay != null) Object.Destroy(overlay.gameObject);
+                }
+                if (background)
+                {
+                    Assert.That(coreEntries, Is.EqualTo(1));
+                    var failed = profile.ReadDanHistory().Single();
+                    Assert.That(failed.Outcome, Is.EqualTo(DanOutcome.Failed));
+                    Assert.That(failed.Songs.Single().Kind, Is.EqualTo(PlayResultKind.Failed));
+                    Assert.That(failed.Songs.Single().Score.life, Is.Zero);
+                    Assert.That(service.NewlyAwarded, Is.False);
+                    yield break;
                 }
                 if (earlyFailure)
                 {

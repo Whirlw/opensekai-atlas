@@ -306,6 +306,14 @@ namespace Sekai.Core.Live
 			_score.life = UnityEngine.Mathf.Max(0, _score.life - damage);
 		}
 
+		/// <summary>A 段位 song lost to the app leaving the screen ends as one whose life ran out.</summary>
+		internal void DrainDanLife()
+		{
+			if (_dan == null || _score.life == 0) return;
+			_score.life = 0;
+			_dan.LifeChanged?.Invoke(0);
+		}
+
 		public virtual void UpdateScoreRank()
 		{
 			_score.rank = _gauge.RankOf(_score.totalScore);

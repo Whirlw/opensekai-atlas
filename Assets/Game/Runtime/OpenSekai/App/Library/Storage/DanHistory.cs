@@ -110,7 +110,8 @@ namespace OpenSekai.App.Library
                 life = song.Score.life;
                 expected = song.Kind switch
                 {
-                    PlayResultKind.Failed when life == 0 && (definition.FailOnZero || i + 1 == definition.Songs.Count) => DanOutcome.Failed,
+                    // A course that plays on at 0 life still fails a song the app left in the background.
+                    PlayResultKind.Failed when life == 0 => DanOutcome.Failed,
                     PlayResultKind.Retired => DanOutcome.Interrupted,
                     PlayResultKind.Completed when life > 0 || !definition.FailOnZero && i + 1 < definition.Songs.Count => i + 1 == definition.Songs.Count ? DanOutcome.Passed : DanOutcome.Interrupted,
                     _ => throw new InvalidDataException("Invalid challenge end reason.")
