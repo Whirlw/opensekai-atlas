@@ -739,9 +739,19 @@ namespace OpenSekai.App.UI
                 if (screen == null) continue;
                 bool prepared;
                 using (FrameSpans.Measure("prepare", screen.GetType().Name)) prepared = screen.PrepareIdle(size, 0d);
-                if (!prepared) break;
+                if (!prepared) return;
+            }
+
+            // With this page's parts ready, the settings card, which the first tap on 设置 built (~8 ms on a
+            // Dimensity 8100) on top of its first tab.
+            if (_settings == null)
+            {
+                using (FrameSpans.Measure("home.settings")) _settings = CreateSettings();
             }
         }
+
+        private LibrarySettingsPanel CreateSettings() =>
+            LibrarySettingsPanel.Create(_canvasRoot.transform, null, ProfileStore, RefreshProfileSummary);
 
         private void GoHome()
         {
@@ -1297,7 +1307,7 @@ namespace OpenSekai.App.UI
         private void OpenSettings()
         {
             if (_navigating || _splash.IsPlaying) return;
-            if (_settings == null) _settings = LibrarySettingsPanel.Create(_canvasRoot.transform, null, ProfileStore, RefreshProfileSummary);
+            if (_settings == null) _settings = CreateSettings();
             _settings.Show();
         }
 
@@ -1335,10 +1345,8 @@ namespace OpenSekai.App.UI
             using (FrameSpans.Measure("home.show")) SetCanvasShown(true);
             _camera.enabled = true;
             _quitArmedUntil = -1f;
-            if (refreshSummary)
-            {
-                using (FrameSpans.Measure("home.summary")) RefreshLibrarySummary();
-            }
+            // The next frame: the return's first frame already wakes the home (~9 ms read on a Dimensity 8100).
+            _introSummaryPending = refreshSummary;
 
             StartIdle();
         }
@@ -1386,7 +1394,7 @@ namespace OpenSekai.App.UI
                 if (_introSummaryPending && Time.frameCount > _homeShownFrame)
                 {
                     _introSummaryPending = false;
-                    RefreshLibrarySummary();
+                    using (FrameSpans.Measure("home.summary")) RefreshLibrarySummary();
                 }
                 if (_splash.IsPlaying)
                 {

@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -68,6 +69,12 @@ namespace OpenSekai.App.UI
         private long _target;
         private long _shownCount = long.MinValue;
         private int _tilesInUse;
+        private IReadOnlyList<ShopItem> _pendingGoods;
+        private float _goodsTime;
+        private int _goodsFrame;
+
+        /// <summary>Tiles bound in a switched filter's first frame, and in each frame after it, while they fade in.</summary>
+        private const int TILES_PER_FRAME = 2;
         private float _extraTurn;
         private MotionHandle _enter;
         private MotionHandle _goodsMotion;
@@ -223,16 +230,20 @@ namespace OpenSekai.App.UI
                 _tiles.Add(new ShopTile(_gridContent, _tiles.Count, _screen.OpenItem));
             }
 
+            // The tiles fade in one after another, so in play the later ones are bound over the next frames:
+            // binding the whole shelf in the tap's frame took ~12 ms on a Dimensity 8100.
+            int bound = animate && Application.isPlaying ? Mathf.Min(shown, 1) : shown;
             for (int i = 0; i < _tiles.Count; i++)
             {
-                bool used = i < shown;
+                bool used = i < bound;
                 _tiles[i].Root.gameObject.SetActive(used);
                 if (!used) continue;
-                _tiles[i].Place(i);
-                _tiles[i].Bind(items[i], _screen.IsOwned(items[i]), _screen.Balance >= items[i].Price, _screen.IsInUse(items[i]));
+                using (FrameSpans.Measure("shop.tile")) BindTile(i, items[i]);
             }
 
-            _tilesInUse = shown;
+            _tilesInUse = bound;
+            _pendingGoods = bound < shown ? items : null;
+            _goodsFrame = Time.frameCount;
             int rows = (shown + ShopTile.COLUMNS - 1) / ShopTile.COLUMNS;
             _gridContent.sizeDelta = new Vector2(0f, Mathf.Max(0f, rows * ShopTile.STEP - ShopTile.GAP));
             if (!keepScroll)
@@ -245,7 +256,7 @@ namespace OpenSekai.App.UI
 
             _goodsError.gameObject.SetActive(failed);
             _goodsError.text = _screen.LoadError ?? string.Empty;
-            BindShelves(!failed && shown == 0);
+            using (FrameSpans.Measure("shop.shelves")) BindShelves(!failed && shown == 0);
 
             _goodsMotion.TryCancel();
             int count = shown > 0 ? shown : ShelvesShown();
@@ -260,6 +271,34 @@ namespace OpenSekai.App.UI
             _goodsMotion = LMotion.Create(0f, length, length)
                 .WithScheduler(HomeMotion.Scheduler)
                 .Bind(this, static (time, view) => view.ApplyGoods(time));
+        }
+
+        private void BindTile(int index, ShopItem item)
+        {
+            _tiles[index].Place(index);
+            _tiles[index].Bind(item, _screen.IsOwned(item), _screen.Balance >= item.Price, _screen.IsInUse(item));
+        }
+
+        /// <summary>Binds the next tiles of a shelf <see cref="BindGoods"/> began; call once a frame.</summary>
+        internal void ContinueBinding()
+        {
+            // Not in the frame that began the shelf: the page's Update can run after the tap that did.
+            if (_pendingGoods == null || Time.frameCount == _goodsFrame) return;
+            using (FrameSpans.Measure("shop.moreTiles"))
+            {
+                int end = Mathf.Min(_pendingGoods.Count, _tilesInUse + TILES_PER_FRAME);
+                for (int i = _tilesInUse; i < end; i++)
+                {
+                    BindTile(i, _pendingGoods[i]);
+                    _tiles[i].Root.gameObject.SetActive(true);
+                }
+
+                _tilesInUse = end;
+                if (end == _pendingGoods.Count) _pendingGoods = null;
+            }
+
+            // A tile bound now joins the fade where the shelf is.
+            ApplyGoods(_goodsTime);
         }
 
         /// <summary>The tile that shows <paramref name="id"/>; null when the filter hides it.</summary>
@@ -379,6 +418,7 @@ namespace OpenSekai.App.UI
 
         private void ApplyGoods(float time)
         {
+            _goodsTime = time;
             for (int i = 0; i < _tilesInUse; i++)
             {
                 _tiles[i].Apply(HomeMotion.Span(time, i * GOODS_STAGGER, GOODS_FADE, Ease.OutCubic));

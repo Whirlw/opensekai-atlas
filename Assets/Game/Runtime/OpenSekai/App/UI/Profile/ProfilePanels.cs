@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -50,7 +51,7 @@ namespace OpenSekai.App.UI
             _onSave = onSave;
             _root = LibraryUi.CreateRect("ProfileEdit", layer);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(1240f, 860f), "编辑资料", Close, withSubtitle: true);
+            _modal = new LibraryModal(_root, new Vector2(1240f, 860f), "编辑资料", Close, withSubtitle: true, stayAwake: true);
             _modal.Subtitle.text = "头像与昵称保存在本机，导出备份时一并带走";
             RectTransform body = _modal.Body;
             Vector2 topLeft = new Vector2(0f, 1f);
@@ -96,7 +97,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Outline((Image)cancel.targetGraphic, height * 0.5f);
             LibraryWidgets.Place((RectTransform)cancel.transform, new Vector2(1f, 0f), new Vector2(1f, 0f),
                 new Vector2(-(BUTTON_WIDTH + 16f), 0f), new Vector2(BUTTON_WIDTH, height));
-            _root.gameObject.SetActive(false);
+            // Stays active behind its switched-off canvas (the modal's stayAwake).
             if (!deferTiles)
                 foreach (var step in BuildTiles()) { }
         }
@@ -105,6 +106,9 @@ namespace OpenSekai.App.UI
         {
             RectTransform grid = _scroll.content;
             IReadOnlyList<ProfileAvatars.Avatar> avatars = ProfileAvatars.All;
+            // The rows a first opening shows, scrolled to the top, wake as they are built: the card stays awake
+            // behind its canvas, and waking them all in one step rebuilt ~25 ms of graphics on a Dimensity 8100.
+            int shown = (Mathf.CeilToInt(_scroll.viewport.rect.height / ROW_STEP) + 1) * COLUMNS;
             grid.sizeDelta = new Vector2(0f, (avatars.Count + COLUMNS - 1) / COLUMNS * ROW_STEP);
             for (int i = 0; i < avatars.Count; i++)
             {
@@ -131,12 +135,14 @@ namespace OpenSekai.App.UI
                 button.targetGraphic = hit;
                 button.transition = Selectable.Transition.None;
                 var entry = new Tile(id, ring, view.Root);
-                tile.gameObject.SetActive(false);
+                tile.gameObject.SetActive(i < shown);
                 button.onClick.AddListener(() => Tap(entry));
                 LibraryPressFeedback.Attach(hit.gameObject, view.Root);
                 _tiles.Add(entry);
                 yield return null;
             }
+
+            UpdateVisibleAvatars();
         }
 
         internal bool IsOpen => _modal.IsOpen;
@@ -147,12 +153,12 @@ namespace OpenSekai.App.UI
         {
             _nickname.SetTextWithoutNotify(current?.Nickname ?? string.Empty);
             _lockNote.text = string.Empty;
-            foreach (Tile tile in _tiles) tile.Bind(goals, ownsAvatar);
-            Choose(current?.AvatarId ?? ProfileAvatars.DEFAULT_ID, false);
+            using (FrameSpans.Measure("edit.bind")) foreach (Tile tile in _tiles) tile.Bind(goals, ownsAvatar);
+            using (FrameSpans.Measure("edit.choose")) Choose(current?.AvatarId ?? ProfileAvatars.DEFAULT_ID, false);
             Validate();
             _modal.Open();
             ShowChosen();
-            UpdateVisibleAvatars();
+            using (FrameSpans.Measure("edit.visible")) UpdateVisibleAvatars();
         }
 
         /// <summary>Scrolls to the row with the avatar in use.</summary>

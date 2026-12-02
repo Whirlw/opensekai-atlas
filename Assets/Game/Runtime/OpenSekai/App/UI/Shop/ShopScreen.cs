@@ -209,12 +209,14 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>Shows only the goods of <paramref name="category"/>; <see cref="ShopCategory.All"/> shows every one.</summary>
+        private void Update() => View?.ContinueBinding();
+
         internal void SetFilter(ShopCategory category)
         {
             if (category == Filter) return;
             Filter = category;
             UiSound.Play(UiCue.Select);
-            View.BindGoods(true);
+            using (FrameSpans.Measure("shop.filter")) View.BindGoods(true);
         }
 
         /// <summary>The goods the current filter lets through, in shelf order.</summary>

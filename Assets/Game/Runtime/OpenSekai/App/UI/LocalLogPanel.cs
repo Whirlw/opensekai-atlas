@@ -78,8 +78,11 @@ namespace OpenSekai.App.UI
         {
             _pendingClear = null;
             _status.text = HINT;
-            _refreshSystem();
-            _refreshPlay();
+            using (FrameSpans.Measure("logs.sizes"))
+            {
+                _refreshSystem();
+                _refreshPlay();
+            }
             RefreshRounds();
         }
 
@@ -164,7 +167,7 @@ namespace OpenSekai.App.UI
             IReadOnlyList<PlayLogRound> rounds;
             try
             {
-                rounds = LocalLogs.ListRounds();
+                using (FrameSpans.Measure("logs.list")) rounds = LocalLogs.ListRounds();
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
@@ -198,9 +201,12 @@ namespace OpenSekai.App.UI
             group.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             LibraryWidgets.Outline(group, LibraryTheme.Radius.ROW);
             group.gameObject.SetActive(count > 0);
-            for (int i = 0; i < count; i++)
+            using (FrameSpans.Measure("logs.rows"))
             {
-                AddRound(group.rectTransform, rounds[i], i);
+                for (int i = 0; i < count; i++)
+                {
+                    AddRound(group.rectTransform, rounds[i], i);
+                }
             }
 
             _list.sizeDelta = new Vector2(0f, count * ROUND_HEIGHT + 8f);

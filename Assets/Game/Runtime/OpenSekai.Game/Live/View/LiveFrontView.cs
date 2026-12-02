@@ -179,10 +179,11 @@ namespace Sekai.Live
 			yield return null;
 			using (FrameSpans.Measure("front.info"))
 			{
-				cutinManager?.Setup(controller?.BootData);
-				if (!_musicInfoOff) musicInfo?.Setup(controller?.BootData);
-				noteShowRateView?.Setup(controller?.Settings);
-				consecutiveAutoLiveView?.Setup(OnConsecutiveAutoLivePause, OnConsecutiveAutoLiveResume, OnConsecutiveAutoLiveFinish, frontViewCamera);
+				using (FrameSpans.Measure("info.cutin")) cutinManager?.Setup(controller?.BootData);
+				using (FrameSpans.Measure("info.music")) if (!_musicInfoOff) musicInfo?.Setup(controller?.BootData);
+				using (FrameSpans.Measure("info.showRate")) noteShowRateView?.Setup(controller?.Settings);
+				using (FrameSpans.Measure("info.autoLive"))
+					consecutiveAutoLiveView?.Setup(OnConsecutiveAutoLivePause, OnConsecutiveAutoLiveResume, OnConsecutiveAutoLiveFinish, frontViewCamera);
 			}
 
 			yield return null;
@@ -215,15 +216,19 @@ namespace Sekai.Live
 
 		private void FinishSetup(FreeLiveBootData boot)
 		{
-			SetupTapEffect();
-			RefreshScreenDependentLayout(force: true);
-			CacheSpriteRendererAlpha();
-			UpdateSpriteAlpha(0f);
+			using (FrameSpans.Measure("finish.tapEffect")) SetupTapEffect();
+			using (FrameSpans.Measure("finish.layout")) RefreshScreenDependentLayout(force: true);
+			using (FrameSpans.Measure("finish.alpha"))
+			{
+				CacheSpriteRendererAlpha();
+				UpdateSpriteAlpha(0f);
+			}
+
 			if (autoLabel != null)
 			{
 				autoLabel.SetActive(false);
 			}
-			liveResultView?.Setup(ShouldPlayVoiceSE(), boot?.ResultFxSkin);
+			using (FrameSpans.Measure("finish.result")) liveResultView?.Setup(ShouldPlayVoiceSE(), boot?.ResultFxSkin);
 		}
 
 		public override void OnLoad()
@@ -910,7 +915,7 @@ namespace Sekai.Live
 				}
 			}
 			if (_demoEffectsPrepared) _tapEffect.transform.SetParent(parent, false);
-			else _tapEffect.Setup(_baseController, _hitFxSkin);
+			else using (FrameSpans.Measure("tap.setup")) _tapEffect.Setup(_baseController, _hitFxSkin);
 
 			if (_longTapEffectView == null)
 			{
@@ -918,13 +923,13 @@ namespace Sekai.Live
 				longTapObject.transform.SetParent(parent, false);
 				_longTapEffectView = longTapObject.GetComponent<LongTapEffectView>();
 			}
-			if (!_demoEffectsPrepared) _longTapEffectView.Setup(_hitFxSkin, _isAuto);
+			if (!_demoEffectsPrepared) using (FrameSpans.Measure("longTap.setup")) _longTapEffectView.Setup(_hitFxSkin, _isAuto);
 			_demoEffectsPrepared = false;
 
 			parent.position = transform.position;
 			if (effectCamera != null)
 			{
-				RefreshTapEffectProjection();
+				using (FrameSpans.Measure("tap.projection")) RefreshTapEffectProjection();
 				effectCamera.enabled = false;
 			}
 		}

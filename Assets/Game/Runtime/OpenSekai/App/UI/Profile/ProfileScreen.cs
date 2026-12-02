@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -52,6 +53,7 @@ namespace OpenSekai.App.UI
         private DanRewardPanel _danReward;
         private RankingBadgeGallery _badges;
         private Coroutine _warmBadges;
+        private Coroutine _warmMedals;
         private ProfileImportPreview _preview;
         private PlayerProfileStore _previewStore;
         private CancellationTokenSource _operation;
@@ -110,6 +112,8 @@ namespace OpenSekai.App.UI
 
         /// <summary>Brings the part on screen (reading the profile again) or takes it off.</summary>
         /// <param name="animate">Coming on: rise out of the ground-colored curtain.</param>
+        private void Update() => View?.ContinueListBinding();
+
         internal override void SetPresented(bool presented, bool animate)
         {
             FinishBuild();
@@ -118,6 +122,11 @@ namespace OpenSekai.App.UI
             {
                 StopCoroutine(_warmBadges);
                 _warmBadges = null;
+            }
+            if (_warmMedals != null)
+            {
+                StopCoroutine(_warmMedals);
+                _warmMedals = null;
             }
             _curtainMotion.TryCancel();
             _curtainMotion = default;
@@ -141,15 +150,20 @@ namespace OpenSekai.App.UI
                 _unlock.Hide();
             }
             // The camera, not the canvas: once shown or drawn ahead the canvas stays on (12.1).
-            ShowCanvas(presented);
+            using (FrameSpans.Measure("profile.canvas")) ShowCanvas(presented);
             if (!presented)
             {
                 return;
             }
 
-            LoadPackages();
-            Reload();
-            if (Application.isPlaying && isActiveAndEnabled) _warmBadges = StartCoroutine(_badges.Warm());
+            if (animate && Application.isPlaying) View.DeferListBinding();
+            using (FrameSpans.Measure("profile.packages")) LoadPackages();
+            using (FrameSpans.Measure("profile.reload")) Reload();
+            if (Application.isPlaying && isActiveAndEnabled)
+            {
+                _warmBadges = StartCoroutine(_badges.Warm());
+                if (Snapshot != null) _warmMedals = StartCoroutine(_medals.Warm(Medals, Snapshot.WornMedals));
+            }
             if (!animate)
             {
                 return;
@@ -162,7 +176,7 @@ namespace OpenSekai.App.UI
                 .WithScheduler(HomeMotion.Scheduler)
                 .WithOnComplete(() => _curtain.gameObject.SetActive(false))
                 .Bind(alpha => _curtain.color = WithAlpha(LibraryTheme.Colors.Ground, alpha));
-            View.PlayEnter();
+            using (FrameSpans.Measure("profile.enter")) View.PlayEnter();
         }
 
         /// <summary>Lowers the curtain over the page, then runs <paramref name="onCovered"/>.</summary>
@@ -942,10 +956,7 @@ namespace OpenSekai.App.UI
             yield return null;
             _medals = new MedalPicker(ModalLayer, WearMedal, slot => RefreshRewards(slot), ShowMedalReward);
             yield return null;
-            _medals.PrepareTile();
-            yield return null;
-            _medals.PrepareTile();
-            yield return null;
+            while (_medals.PrepareNextTile()) yield return null;
             // The cards a long-pressed medal shows, built step by step like 成就's.
             _achievementReward = new AchievementRewardPanel(ModalLayer);
             yield return null;

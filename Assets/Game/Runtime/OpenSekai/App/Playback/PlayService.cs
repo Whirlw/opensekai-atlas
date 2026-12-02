@@ -18,6 +18,7 @@ using OpenSekai.Shared.Audio;
 using OpenSekai.Live.Conversion;
 using Sekai.Core;
 using Sekai.Core.Live;
+using OpenSekai.Shared.Diagnostics;
 
 namespace OpenSekai.App.Playback
 {
@@ -31,18 +32,25 @@ namespace OpenSekai.App.Playback
         private readonly IPackageAudioRegistrar _audio;
         private readonly ILiveDeckSelection _deckSelection;
         private readonly IPlayHistoryRecorder _playHistory;
-        private readonly Func<MaterialPackStore> _materialStore;
+        private Func<Task<MaterialPackStore>> _materialStore;
         private bool _releaseOnSceneExit;
 
         /// <summary>The process-wide service, wired to the retained singletons.</summary>
         public static PlayService Instance { get; } = CreateDefault(SongPackageManager.Shared, LiveSettingsStore.Shared);
 
-        internal static PlayService CreateDefault(SongPackageManager packages, LiveSettingsStore settings) => new PlayService(
-            packages, settings, new LegacyPlayBootPublisher(),
-            new LegacyPlaySurface(),
-            new LegacyPackageAudioRegistrar(packages),
-            new LegacyLiveDeckSelection(),
-            new Library.CustomScorePlayHistoryRecorder(), () => MaterialPackStore.Shared);
+        internal static PlayService CreateDefault(SongPackageManager packages, LiveSettingsStore settings)
+        {
+            var service = new PlayService(
+                packages, settings, new LegacyPlayBootPublisher(),
+                new LegacyPlaySurface(),
+                new LegacyPackageAudioRegistrar(packages),
+                new LegacyLiveDeckSelection(),
+                new Library.CustomScorePlayHistoryRecorder());
+            // The first start of a run reads and checks the resource pack index (~110 ms on a Dimensity
+            // 8100); off Unity's thread it no longer holds the loading overlay's fade-in.
+            service._materialStore = MaterialPackStore.OpenSharedAsync;
+            return service;
+        }
 
         public bool IsStarting { get; private set; }
 
@@ -61,7 +69,7 @@ namespace OpenSekai.App.Playback
             _audio = audio ?? throw new ArgumentNullException(nameof(audio));
             _deckSelection = deckSelection ?? throw new ArgumentNullException(nameof(deckSelection));
             _playHistory = playHistory ?? throw new ArgumentNullException(nameof(playHistory));
-            _materialStore = materialStore;
+            if (materialStore != null) _materialStore = () => Task.FromResult(materialStore());
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -116,7 +124,12 @@ namespace OpenSekai.App.Playback
                 PlaybackSettingsSnapshot settings = previewSettings ?? _settings.CaptureSnapshot();
                 if (previewStore != null || _materialStore != null)
                 {
-                    try { material = new MaterialAudioPreparation(previewStore ?? _materialStore()); }
+                    try
+                    {
+                        MaterialPackStore store = previewStore ?? await _materialStore();
+                        cancellationToken.ThrowIfCancellationRequested();
+                        using (FrameSpans.Measure("play.material")) material = new MaterialAudioPreparation(store);
+                    }
                     catch (Exception e) when (e is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
                     {
                         materialDiagnostics.Add("资源包索引：" + e.Message);
@@ -156,8 +169,13 @@ namespace OpenSekai.App.Playback
                 cancellationToken.ThrowIfCancellationRequested();
                 double audioDuration = request.Practice != null || request.DanSong is { Rate: not 1f } ? await _audio.PreparePracticeAsync(cancellationToken) : 0;
                 if (material != null) await material.PrepareAsync(materialDiagnostics, cancellationToken);
-                PlaySession session = PlaySession.FromChart(request, entry, chart, config, settings, material?.Audio, material?.Combo, material?.Judgment, material?.HitFx, material?.Notes, material?.Lane, material?.Background, material?.Hud, material?.ResultFx);
-                FreeLiveBootData boot = LegacyLiveBootAdapter.Create(session, _deckSelection.SelectedDeckId);
+                PlaySession session;
+                FreeLiveBootData boot;
+                using (FrameSpans.Measure("play.session"))
+                {
+                    session = PlaySession.FromChart(request, entry, chart, config, settings, material?.Audio, material?.Combo, material?.Judgment, material?.HitFx, material?.Notes, material?.Lane, material?.Background, material?.Hud, material?.ResultFx);
+                    boot = LegacyLiveBootAdapter.Create(session, _deckSelection.SelectedDeckId);
+                }
                 if (boot.Practice != null && !boot.ResolvePracticeRange(audioDuration))
                     return Result(PlayStartStatus.Failed, "练习片段超出谱面与歌曲的范围，请调整起止时间。");
                 boot.CustomMusicScoreKey = chartHash;
@@ -190,11 +208,14 @@ namespace OpenSekai.App.Playback
                 // builds its own context, so the App-side implementation travels through the Game's
                 // registration slot, never through a Game -> App reference.
                 PlayHistoryRecorder.Current = _playHistory;
-                _boot.Publish(boot);
+                using (FrameSpans.Measure("play.publish")) _boot.Publish(boot);
                 bootPublished = true;
-                _surface.ForceFinishTransition();
-                if (request.DanSong != null) _surface.EnterCore();
-                else _surface.PushLiveLoading();
+                using (FrameSpans.Measure("play.enter"))
+                {
+                    _surface.ForceFinishTransition();
+                    if (request.DanSong != null) _surface.EnterCore();
+                    else _surface.PushLiveLoading();
+                }
                 transitionAccepted = true;
                 if (materialDiagnostics.Count > 0)
                     Debug.LogWarning("[MaterialPack] 使用内置资源：" + string.Join(" / ", materialDiagnostics));

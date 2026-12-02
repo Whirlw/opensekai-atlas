@@ -73,6 +73,13 @@ namespace OpenSekai.App.UI
         private int _first;
         private int _end;
         private bool _bindingRows;
+        private bool _rowsPending;
+        private AchievementRow _buildingRow;
+        private float _listTime;
+        private int _listFrame;
+
+        /// <summary>Rows bound a frame while a switched filter's list fades in, one after another.</summary>
+        private const int ROWS_PER_FRAME = 1;
         private TextMeshProUGUI _listEmpty;
 
         private int _unlocked;
@@ -246,8 +253,29 @@ namespace OpenSekai.App.UI
         internal void BindList(bool animate)
         {
             BeginList();
-            RefreshRows(true);
+            // The rows fade in one after another, so in play the later ones are bound over the next frames:
+            // binding them all in the tap's frame took ~15 ms on a Dimensity 8100.
+            if (animate && Application.isPlaying)
+            {
+                _rowsPending = !RefreshRows(true, bindingBudget: ROWS_PER_FRAME);
+                _listFrame = Time.frameCount;
+            }
+            else
+            {
+                _rowsPending = false;
+                RefreshRows(true);
+            }
             AnimateList(animate);
+        }
+
+        /// <summary>Binds the next rows of a list <see cref="BindList"/> began; call once a frame.</summary>
+        internal void ContinueBinding()
+        {
+            // Not in the frame that began the list: the page's Update can run after the tap that did.
+            if (!_rowsPending || Time.frameCount == _listFrame) return;
+            using (FrameSpans.Measure("achievement.moreRows")) _rowsPending = !RefreshRows(true, bindingBudget: ROWS_PER_FRAME);
+            // A row bound now joins the fade where the list is.
+            ApplyList(_listTime);
         }
 
         private void BeginList()
@@ -309,6 +337,19 @@ namespace OpenSekai.App.UI
                 if (VisibleRow(series.Steps[0].Id) != null) continue;
                 if (bindingBudget-- == 0) return false;
                 AchievementRow row = _rows.Find(candidate => !candidate.Root.gameObject.activeSelf);
+                if (row == null && stepped)
+                {
+                    // Built a step at a time: each piece of a new row is a step, and filling it in the next.
+                    _buildingRow ??= new AchievementRow(_listContent, _rows.Count, _listScroll, Unlock, _screen.ShowReward, stepwise: true);
+                    bool building;
+                    using (FrameSpans.Measure("achievement.newRow")) building = _buildingRow.Steps.MoveNext();
+                    if (building) return false;
+                    _rows.Add(_buildingRow);
+                    _buildingRow.Root.gameObject.SetActive(false);
+                    _buildingRow = null;
+                    return false;
+                }
+
                 if (row == null)
                 {
                     using (FrameSpans.Measure("achievement.newRow"))
@@ -317,12 +358,6 @@ namespace OpenSekai.App.UI
                     }
 
                     _rows.Add(row);
-                    if (stepped)
-                    {
-                        // Built a step at a time: a new row is one step and filling it in the next.
-                        row.Root.gameObject.SetActive(false);
-                        return false;
-                    }
                 }
                 using (FrameSpans.Measure("achievement.bindRow"))
                 {
@@ -523,6 +558,7 @@ namespace OpenSekai.App.UI
 
         private void ApplyList(float time)
         {
+            _listTime = time;
             foreach (AchievementRow row in _rows)
             {
                 if (!row.Root.gameObject.activeSelf) continue;

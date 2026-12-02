@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -41,6 +42,9 @@ namespace OpenSekai.App.UI
         /// <summary>One past the last index that has a live cell.</summary>
         internal int EndActiveIndex => _endActive;
         internal int ActiveCellCount => _activeCells.Count;
+
+        /// <summary>True while a fling still moves the list.</summary>
+        internal bool IsFlinging => _scroll != null && _scroll.velocity.sqrMagnitude > 100f;
         internal int PooledCellCount => _pooledCells.Count;
 
         /// <summary>
@@ -87,7 +91,7 @@ namespace OpenSekai.App.UI
                 _scroll.velocity = Vector2.zero;
             }
 
-            Rebuild();
+            using (FrameSpans.Measure("list.items", name)) Rebuild();
         }
 
         /// <summary>Releases every cell, recomputes the layout from the viewport and binds the visible range again.</summary>
@@ -167,7 +171,7 @@ namespace OpenSekai.App.UI
             // resolution change), so the layout follows the viewport instead of assuming a size.
             if (_viewport != null && _viewport.rect.size != _viewportSize)
             {
-                Rebuild();
+                using (FrameSpans.Measure("list.relayout", name)) Rebuild();
             }
         }
 
@@ -186,12 +190,29 @@ namespace OpenSekai.App.UI
 
         private void Bind(int index)
         {
-            RectTransform cell = _pooledCells.Count > 0 ? _pooledCells.Pop() : CreateCell();
+            RectTransform cell;
+            using (FrameSpans.Measure("list.newCell")) cell = _pooledCells.Count > 0 ? _pooledCells.Pop() : CreateCell();
             cell.sizeDelta = new Vector2(_layout.CellWidth, _layout.CellHeight);
             cell.anchoredPosition = _layout.PositionOf(index);
             cell.gameObject.SetActive(true);
             _activeCells[index] = cell;
-            _bindCell(cell, index);
+            using (FrameSpans.Measure("list.bind")) _bindCell(cell, index);
+        }
+
+        /// <summary>
+        /// Makes one more pooled cell, up to as many as the viewport shows of <paramref name="itemCount"/>
+        /// items, so the first <see cref="SetItemCount"/> only binds them. False once the pool is that large.
+        /// Call while the list is active, so a cell wakes as it is made, and off screen.
+        /// </summary>
+        internal bool PrewarmCell(int itemCount)
+        {
+            Vector2 size = _viewport.rect.size;
+            _layoutForWidth(size.x).VisibleRange(0f, size.y, itemCount, BUFFER_ROWS, out int first, out int end);
+            if (_pooledCells.Count + _activeCells.Count >= end - first) return false;
+            RectTransform cell = CreateCell();
+            cell.gameObject.SetActive(false);
+            _pooledCells.Push(cell);
+            return true;
         }
 
         private RectTransform CreateCell()

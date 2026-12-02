@@ -375,7 +375,37 @@
 
 可见的长帧里最大的是首页翻到「个人」页，下一步先查它。之前一次首页渲染停顿查出来是 TextMeshPro 第一次查字距表（见[启动后的渲染停顿](#启动后的渲染停顿)），这次也先确认停顿是否在主线程，再看是哪个标记。
 
-为此在本地写了一个临时探针 `Assets/Game/Runtime/OpenSekai/App/Diagnostics/MarkerProbe.cs`，没有提交。它只在开发版构建（`DEVELOPMENT_BUILD`）里编译，正式包和编辑器都不受影响：录下主线程所有计时的 Profiler 标记，遇到 25 ms 以上的帧就写一行 `[Markers]`，列出最耗时的标记。开发版用 `unity command build run --options '["Development"]'` 出包，第一次尝试没有出包（结果 Unknown），还没查原因。查完要删掉这个文件和它的 `.meta`。
+为此在本地写了一个临时探针 `Assets/Game/Runtime/OpenSekai/App/Diagnostics/MarkerProbe.cs`，没有提交。它只在开发版构建（`DEVELOPMENT_BUILD`）里编译，正式包和编辑器都不受影响：录下主线程所有计时的 Profiler 标记，遇到 25 ms 以上的帧就写一行 `[Markers]`，列出最耗时的标记。开发版用 `unity command build run --options '["Development"]'` 出包，第一次没出包，是因为 `ProfilerRecorderHandle.Handle` 不是公开成员，编译失败。2026-12-02 用过一次后已删除，见下一节。
+
+### 2026-12-02 夜间一轮：交互帧
+
+天玑 8100（Redmi），全页巡检加 Aegisfortia 自动演奏 10 秒（`TestResults/ui-long-frame-tour-all.ps1`），共九轮（`fix3`–`fix8` 等）。目标是加载画面以外不出现 25 ms 以上的帧。
+
+改了什么：
+
+- 开局：资源包索引改在后台线程打开（`MaterialPackStore.OpenSharedAsync`），点「开始」后加载幕淡入时的 119 ms 帧消失。之前试过把打歌视图提前实例化（只改了加载画面后面那一帧），已撤回，只留计时片段。
+- 曲库：隐藏时在后台一帧一个地预建另一种布局（列表/网格）的格子（`VirtualListView.PrewarmCell`），切到网格从 60 ms 降到 25 ms 以下（偶尔绑定封面 31 ms）。试听要等页面静止（幕已升起、列表入场结束、没有惯性滚动、换歌后 0.4 s）才开始播放。
+- 弹窗：`LibraryModal` 新增 `stayAwake`，用自己的嵌套画布开关，不再 `SetActive`。只用在「编辑资料」和奖牌选择上。`LibraryUi.IsOnShownCanvas` 现在把关着的嵌套画布也算隐藏。
+- 编辑资料：52 / 37 ms 降到 25 ms 左右。头像格在构建时逐个唤醒。
+- 奖牌选择：71 ms 降到 25 ms 以下。个人页显示后一帧画一块奖牌预热；打开后每帧最多画 4 块。滚动回调只在打开且不在分步绑定时生效，之前内容尺寸一变就会一次画完。
+- 个人页：列表行在构建时预建，出现时每帧绑定一行（右侧卡片晚 0.1 s 才升起）。第一次打开 47 ms 降到约 28 ms。
+- 成就切分类、商店切分类：每帧绑定 1 行或 1 个商品，跟着逐个淡入的动画走。新成就行分三步构建（`AchievementRow` 的 `stepwise`）。
+- 设置：首页空闲时预建设置卡片；开发标签的日志列表推迟一帧刷新。
+- 服务器页：卡片一步建一张。回首页时的曲库摘要推迟一帧。
+
+还剩的 25 ms 以上的帧：
+
+| 时机 | 耗时（ms） | 原因 |
+| --- | --- | --- |
+| 进曲库、结算返回曲库 | 39–41 | 流式试听 `AudioSource.Play()` 同步打开音频流约 33 ms。现在只在页面完全静止时发生 |
+| 点搜索框 | 30–36 | TMP 在 `LateUpdate` 里同步打开安卓软键盘，约 25 ms |
+| 首页空闲预建 | 26–30 | 商店整页开画布（`canvases` 15–17 ms），首页有空闲动画，看得到 |
+| 翻页、回首页偶发 | 30–100 | 渲染线程或呈现等待（`render` / `afterRender`），不固定 |
+| 打歌退出到曲库 | 27–44 | `TransitionBlank` 和黑幕淡入期间，按加载算 |
+| 开发标签日志 | 28–32 | 只在测试模式有日志时出现 |
+
+表外的交互帧（切网格、成就和商店分类、编辑资料等）在 25 ms 上下波动，轮次之间差异较大。临时探针 `MarkerProbe.cs` 只能给出引擎级标记（看不到脚本），已删除。
+
 
 ## 代码从哪里读
 

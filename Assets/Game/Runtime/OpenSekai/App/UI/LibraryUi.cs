@@ -60,7 +60,15 @@ namespace OpenSekai.App.UI
         /// <summary>False while the page holding <paramref name="component"/> is hidden (see <see cref="IsShown"/>).</summary>
         internal static bool IsOnShownCanvas(Component component)
         {
-            Canvas root = RootCanvasOf(component);
+            // A card that hides by switching its own canvas off (LibraryModal's stayAwake) is not drawn either.
+            Canvas root = null;
+            for (Transform parent = component.transform; parent != null; parent = parent.parent)
+            {
+                if (!parent.TryGetComponent(out Canvas canvas)) continue;
+                if (!canvas.enabled) return false;
+                root = canvas;
+            }
+
             return root == null || IsShown(root);
         }
 

@@ -78,16 +78,16 @@ namespace Sekai.Core.Live
 		{
 			LiveTrace.BeginRound(TraceSongTitle());
 			currentMusicTimeMs = System.Math.Max(0L, BootData.MusicData?.StartMusicTimeMs ?? 0L);
-			Setup();
-			LoadSound();
-			_liveViews = LiveViewFactory.Create(BootData, transform);
-			LiveViewExt.Setup(_liveViews, this);
+			using (FrameSpans.Measure("live.setup")) Setup();
+			using (FrameSpans.Measure("live.sound")) LoadSound();
+			using (FrameSpans.Measure("live.views")) _liveViews = LiveViewFactory.Create(BootData, transform);
+			using (FrameSpans.Measure("live.viewSetup")) LiveViewExt.Setup(_liveViews, this);
 			CreateRateBadge();
-			RetryProcess();
-			BuildTimelineSpan(BootData.MusicData?.MusicScore);
+			using (FrameSpans.Measure("live.logic")) RetryProcess();
+			using (FrameSpans.Measure("live.timeline")) BuildTimelineSpan(BootData.MusicData?.MusicScore);
 			AlignPracticeRange();
-			liveOutUIController?.Initialize(BootData.LivePlayMode, BaseCamera);
-			LiveViewExt.OnLoad(_liveViews);
+			using (FrameSpans.Measure("live.outUi")) liveOutUIController?.Initialize(BootData.LivePlayMode, BaseCamera);
+			using (FrameSpans.Measure("live.load")) LiveViewExt.OnLoad(_liveViews);
 			StartCoroutine(LiveStart(6f));
 			DanSong?.BindRetire(OnRetireByMySelf);
 			RecordRetryStart();
@@ -595,7 +595,7 @@ namespace Sekai.Core.Live
 			// it, so a 1.2× song is the same chart, heard faster. Set before the setup, which binds the notes.
 			float danRate = DanSong is { Rate: not 1f } ? DanSong.Rate : 1f;
 			if (PracticePlan == null) LiveConfig.PracticeWindowScale = LiveConfig.PracticeScrollScale = danRate;
-			_liveLogic = new LiveLogic(liveBundleBuildData);
+			using (FrameSpans.Measure("logic.new")) _liveLogic = new LiveLogic(liveBundleBuildData);
 			_liveLogic.Setup(BootData, _liveViews);
 			if (DanSong is { Rate: not 1f } dan)
 			{

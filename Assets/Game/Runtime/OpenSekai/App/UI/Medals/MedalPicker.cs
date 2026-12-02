@@ -1,3 +1,5 @@
+using Cysharp.Threading.Tasks;
+using OpenSekai.Shared.Diagnostics;
 using System;
 using System.Collections.Generic;
 using OpenSekai.App.Library;
@@ -60,7 +62,7 @@ namespace OpenSekai.App.UI
             _onInspect = onInspect;
             _root = LibraryUi.CreateRect("MedalPicker", layer);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "选择奖牌", Close, withSubtitle: true);
+            _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "选择奖牌", Close, withSubtitle: true, stayAwake: true);
             _modal.AddRefreshButton(() => refresh(_slot));
             _modal.Subtitle.text = "部分成就授予成就奖牌，首次通过段位取得段位牌。可佩戴两块奖牌，在个人信息和首页展示。";
             _tabs = new HomePageTabs(_modal.Body, new[] { MedalCopy.Slot(0), MedalCopy.Slot(1) }, index => ShowSlot(index, true), 170f, TABS_HEIGHT, 21f);
@@ -68,12 +70,28 @@ namespace OpenSekai.App.UI
             RectTransform area = LibraryUi.CreateRect("Area", _modal.Body);
             LibraryWidgets.Inset(area, 0f, 0f, 0f, TABS_HEIGHT + 20f);
             _content = PackWidgets.Scroll(area, out _scroll);
-            _scroll.onValueChanged.AddListener(_ => BindRows(false));
-            _root.gameObject.SetActive(false);
+            // Only a scroll of the open card: the scroll view also reports the content a warm-up or a stepped
+            // opening resized, which would draw every plate at once.
+            _scroll.onValueChanged.AddListener(_ =>
+            {
+                if (IsOpen && !_stepping) BindRows(false);
+            });
         }
 
         // Prepare the first visible row before a tap. Larger inventories grow the pool on demand.
         internal void PrepareTile() => _tiles.Add(new Tile(_content, _tiles.Count, this));
+
+        /// <summary>
+        /// One more tile, up to the pool a screenful needs, for the steps that build the page ahead.
+        /// False once the pool is that large. Opening made the rest at once (~37 ms on a Dimensity 8100).
+        /// </summary>
+        internal bool PrepareNextTile()
+        {
+            int poolRows = Mathf.CeilToInt((Mathf.Max(0f, _scroll.viewport.rect.height) + TILE_HEIGHT) / ROW_PITCH) + 2 * BUFFER_ROWS;
+            if (_tiles.Count >= poolRows * COLUMNS) return false;
+            PrepareTile();
+            return true;
+        }
 
         internal bool IsOpen => _modal.IsOpen;
 
@@ -88,10 +106,62 @@ namespace OpenSekai.App.UI
             _content.anchoredPosition = Vector2.zero;
             // Open first: the card fits a short screen as it shows, and the rows follow the viewport it leaves.
             _modal.Open();
-            ShowSlot(slot, false);
+            // In play the plates are drawn from the next frame on, a few a frame, while the card fades in:
+            // switching its canvas on and drawing a screenful in one frame took ~30 ms on a Dimensity 8100.
+            if (Application.isPlaying) ShowSlotInSteps(slot, ++_opening).Forget();
+            else ShowSlot(slot, false);
         }
 
+        private const int PLATES_PER_FRAME = 4;
+
+        private int _opening;
+
+        private async UniTaskVoid ShowSlotInSteps(int slot, int opening)
+        {
+            _slot = slot;
+            _tabs.Apply(slot);
+            _stepping = true;
+            try
+            {
+                bool done;
+                do
+                {
+                    await UniTask.NextFrame();
+                    if (opening != _opening || !IsOpen) return;
+                    using (FrameSpans.Measure("medal.slot")) done = BindRows(true, PLATES_PER_FRAME);
+                }
+                while (!done);
+            }
+            finally
+            {
+                if (opening == _opening) _stepping = false;
+            }
+        }
+
+        private bool _stepping;
+
         internal void Close() => _modal.Close();
+
+        /// <summary>
+        /// While the card is closed, draws the plates its first screenful shows, one a frame, so opening it only
+        /// switches its canvas on. A plate can take several milliseconds to draw (emblem, special art, frame).
+        /// </summary>
+        internal System.Collections.IEnumerator Warm(IReadOnlyList<Medal> medals, IReadOnlyList<Medal> worn)
+        {
+            if (IsOpen || medals == null || worn == null) yield break;
+            _medals = medals;
+            _worn = worn;
+            _content.sizeDelta = new Vector2(0f, _grid.ContentHeight(medals.Count + 1));
+            _content.anchoredPosition = Vector2.zero;
+            while (true)
+            {
+                yield return null;
+                if (IsOpen) yield break;
+                bool done;
+                using (FrameSpans.Measure("medal.warm")) done = BindRows(true, 1);
+                if (done) yield break;
+            }
+        }
 
         public void Dispose()
         {
@@ -112,7 +182,9 @@ namespace OpenSekai.App.UI
         /// the rest of the pool. A scroll that keeps the same rows in view changes nothing.
         /// </summary>
         /// <param name="rebind">The list or the slot changed, so every tile on show is bound again.</param>
-        private void BindRows(bool rebind)
+        /// <param name="plates">How many tiles may draw a plate they do not show yet; the rest stay hidden for now.</param>
+        /// <returns>False while tiles wait for their plates.</returns>
+        private bool BindRows(bool rebind, int plates = int.MaxValue)
         {
             int count = _medals.Count + 1;
             float view = _scroll.viewport.rect.height;
@@ -121,12 +193,13 @@ namespace OpenSekai.App.UI
             int poolRows = Mathf.CeilToInt((Mathf.Max(0f, view) + TILE_HEIGHT) / ROW_PITCH) + 2 * BUFFER_ROWS;
             int first = start / COLUMNS;
             int rows = end > start ? Mathf.Min((end - 1) / COLUMNS - first + 1, poolRows) : 0;
-            if (!rebind && first == _firstRow && rows == _rowCount && poolRows == _poolRows) return;
+            if (!rebind && first == _firstRow && rows == _rowCount && poolRows == _poolRows) return true;
             _firstRow = first;
             _rowCount = rows;
             _poolRows = poolRows;
 
             bool empty = _worn[_slot] == null;
+            bool complete = true;
             int pool = poolRows * COLUMNS;
             for (int place = 0; place < Mathf.Max(pool, _tiles.Count); place++)
             {
@@ -139,10 +212,24 @@ namespace OpenSekai.App.UI
                     continue;
                 }
 
-                while (_tiles.Count <= place) PrepareTile();
+                using (FrameSpans.Measure("medal.newTile")) while (_tiles.Count <= place) PrepareTile();
                 Medal medal = index == 0 ? null : _medals[index - 1];
-                _tiles[place].Show(row, medal, SlotOf(medal), _slot, empty);
+                if (_tiles[place].Draws(medal))
+                {
+                    if (plates <= 0)
+                    {
+                        _tiles[place].Hide();
+                        complete = false;
+                        continue;
+                    }
+
+                    plates--;
+                }
+
+                using (FrameSpans.Measure("medal.showTile")) _tiles[place].Show(row, medal, SlotOf(medal), _slot, empty);
             }
+
+            return complete;
         }
 
         private int SlotOf(Medal medal)
@@ -242,6 +329,9 @@ namespace OpenSekai.App.UI
             }
 
             internal void Hide() => Root.gameObject.SetActive(false);
+
+            /// <summary>True when showing <paramref name="medal"/> would draw its plate first.</summary>
+            internal bool Draws(Medal medal) => !_drawn || !string.Equals(medal?.Key, _key, StringComparison.Ordinal);
 
             public void Dispose() => _plate.Dispose();
 

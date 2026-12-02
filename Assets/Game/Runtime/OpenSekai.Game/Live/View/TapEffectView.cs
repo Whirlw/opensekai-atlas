@@ -563,8 +563,9 @@ namespace Sekai
 			GameObject holder = new GameObject(effectName, typeof(EffectPool));
 			EffectPool pool = holder.GetComponent<EffectPool>();
 			holder.transform.SetParent(transform, false);
-			GameObject prefab = LiveHitEffectSkin.LoadPrefab(_effectBundle, effectName, _skin);
-			pool.Setup(prefab, poolCount, _skin);
+			GameObject prefab;
+			using (FrameSpans.Measure("fx.poolPrefab")) prefab = LiveHitEffectSkin.LoadPrefab(_effectBundle, effectName, _skin);
+			using (FrameSpans.Measure("fx.pool")) pool.Setup(prefab, poolCount, _skin);
 			return pool;
 		}
 

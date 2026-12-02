@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using UnityEngine;
 using UnitySceneManager = UnityEngine.SceneManagement.SceneManager;
 
@@ -76,13 +77,17 @@ namespace Sekai
 			string sceneName = GetSceneName(loadScene);
 			if (!string.IsNullOrEmpty(sceneName))
 			{
-				if (ScreenManager.ExistsInstance && ScreenManager.Instance != null)
+				using (FrameSpans.Measure("scene.exit"))
 				{
-					ScreenManager.Instance.ExitScene();
+					if (ScreenManager.ExistsInstance && ScreenManager.Instance != null)
+					{
+						ScreenManager.Instance.ExitScene();
+					}
+
+					OnExitScene?.Invoke();
 				}
 
-				OnExitScene?.Invoke();
-				UnitySceneManager.LoadScene(sceneName);
+				using (FrameSpans.Measure("scene.load", sceneName)) UnitySceneManager.LoadScene(sceneName);
 				PrevScene = CurrentScene;
 				CurrentScene = loadScene;
 			}

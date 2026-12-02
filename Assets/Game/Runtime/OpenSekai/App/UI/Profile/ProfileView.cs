@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -221,7 +222,12 @@ namespace OpenSekai.App.UI
                 width => VirtualListLayout.Rows(width, ProfileRow.HEIGHT, 8f, 0f, 12f),
                 CreateRow, BindRow, ReleaseRow);
             _status = new ServerStatusView(listArea);
+            // A screenful of rows, one a frame: the first showing made them at once (~21 ms on a Dimensity 8100).
+            while (_list.PrewarmCell(PREWARMED_ROWS)) yield return null;
         }
+
+        /// <summary>More rows than the list can show at once; only the screenful is made.</summary>
+        private const int PREWARMED_ROWS = 100;
 
         internal RectTransform Root => _root;
 
@@ -333,6 +339,29 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>The two cards rise in one after the other, as the page comes up.</summary>
+        private bool _listPending;
+
+        /// <summary>
+        /// The list's rows are bound one a frame from here on, by <see cref="ContinueListBinding"/>: its card rises
+        /// 0.1 s after the page, and binding a screenful in the page's first frame took ~14 ms on a Dimensity 8100.
+        /// </summary>
+        internal void DeferListBinding()
+        {
+            _list.DeferBinding = true;
+            _listPending = true;
+        }
+
+        /// <summary>Binds the next row of a deferred list; call once a frame.</summary>
+        internal void ContinueListBinding()
+        {
+            if (!_listPending) return;
+            bool done;
+            using (FrameSpans.Measure("profile.row")) done = _list.BindNextVisibleCell();
+            if (!done) return;
+            _list.DeferBinding = false;
+            _listPending = false;
+        }
+
         internal void PlayEnter()
         {
             _enter.TryCancel();

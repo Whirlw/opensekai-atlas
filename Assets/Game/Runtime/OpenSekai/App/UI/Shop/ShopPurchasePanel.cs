@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using System;
 using TMPro;
 using UnityEngine;
@@ -120,9 +121,9 @@ namespace OpenSekai.App.UI
 
         internal void Open(ShopItem item)
         {
-            Bind(item);
+            using (FrameSpans.Measure("purchase.bind")) Bind(item);
             _modal.Open();
-            _demo.Show(item.StageId);
+            using (FrameSpans.Measure("purchase.demo")) _demo.Show(item.StageId);
         }
 
         /// <summary>Redraws the card for <paramref name="item"/> as the wallet stands now.</summary>
@@ -185,9 +186,9 @@ namespace OpenSekai.App.UI
 
         internal void Close()
         {
-            _demo.Stop();
-            RefreshLive();
-            _modal.Close();
+            using (FrameSpans.Measure("purchase.demoStop")) _demo.Stop();
+            using (FrameSpans.Measure("purchase.live")) RefreshLive();
+            using (FrameSpans.Measure("purchase.close")) _modal.Close();
         }
 
         public void Dispose()

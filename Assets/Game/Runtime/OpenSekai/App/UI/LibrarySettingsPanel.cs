@@ -107,8 +107,11 @@ namespace OpenSekai.App.UI
         {
             _debugCode?.SetTextWithoutNotify(string.Empty);
             _debugToast?.Hide();
-            _settings = LiveSettingsStore.Shared.Load();
-            _localSettings = ApplicationLocalSettings.LoadFromStorage();
+            using (FrameSpans.Measure("settings.load"))
+            {
+                _settings = LiveSettingsStore.Shared.Load();
+                _localSettings = ApplicationLocalSettings.LoadFromStorage();
+            }
             if (_localSettings.LiveVolume == null)
             {
                 _localSettings.LiveVolume = _localSettings.SetupLiveVolume();
@@ -130,6 +133,18 @@ namespace OpenSekai.App.UI
 
         internal SettingsTab CurrentTab => _tab;
 
+        private int _refreshLogsFrame = -1;
+
+        private void Update()
+        {
+            if (_refreshLogsFrame < 0 || Time.frameCount == _refreshLogsFrame) return;
+            _refreshLogsFrame = -1;
+            if (_tab == SettingsTab.Developer && IsOpen)
+            {
+                using (FrameSpans.Measure("settings.logs")) _logs.Refresh();
+            }
+        }
+
         /// <summary>Shows one tab's page, scrolled to its top.</summary>
         internal void SelectTab(SettingsTab tab, bool animate = false)
         {
@@ -140,7 +155,7 @@ namespace OpenSekai.App.UI
             {
                 _tabRows[index] = new LibrarySettingRows();
                 _rows.SetAccent(_accent);
-                BuildPage(tab);
+                using (FrameSpans.Measure("settings.build", tab.ToString())) BuildPage(tab);
             }
             for (int i = 0; i < _pages.Length; i++)
             {
@@ -154,10 +169,13 @@ namespace OpenSekai.App.UI
             // Sizes on disk change behind the card's back, so the page reads them each time it is shown.
             if (tab == SettingsTab.Developer)
             {
-                RefreshTraceLink();
-                _logs.Refresh();
+                using (FrameSpans.Measure("settings.devRefresh")) RefreshTraceLink();
+                // The log sizes are read from disk (~11 ms on a Dimensity 8100): in play, the frame after the
+                // page shows, so building the page and reading them do not share one frame.
+                if (Application.isPlaying) _refreshLogsFrame = Time.frameCount;
+                else _logs.Refresh();
             }
-            if (_settings != null) _rows.Refresh();
+            using (FrameSpans.Measure("settings.rows")) if (_settings != null) _rows.Refresh();
             float x = 4f + TAB_WIDTH * index;
             _tabMotion.TryCancel();
             if (animate)

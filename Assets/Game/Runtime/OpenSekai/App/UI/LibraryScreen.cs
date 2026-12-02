@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using System;
 using OpenSekai.App;
 using OpenSekai.App.Playback;
@@ -81,8 +82,8 @@ namespace OpenSekai.App.UI
         {
             var result = PlayResultHandoff.Take();
             if (result == null) return;
-            FinishBuild();
-            ShowResult(result);
+            using (FrameSpans.Measure("library.finishBuild")) FinishBuild();
+            using (FrameSpans.Measure("library.showResult")) ShowResult(result);
         }
 
         private void OnEnable() => _view?.SetVisible(true);

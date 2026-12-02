@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using Sekai.Core.Live;
 using System.Threading;
 using UnityEngine;
@@ -15,8 +16,11 @@ namespace Sekai.Live
 			for (int i = 0; i < views.Length; i++)
 			{
 				string path = _paths[i];
-				GameObject prefab = Resources.Load<GameObject>(path);
-				views[i] = GetView(path, prefab == null ? null : Object.Instantiate(prefab, root, false), root);
+				GameObject prefab;
+				using (FrameSpans.Measure("views.load", path)) prefab = Resources.Load<GameObject>(path);
+				GameObject instance;
+				using (FrameSpans.Measure("views.instantiate", path)) instance = prefab == null ? null : Object.Instantiate(prefab, root, false);
+				views[i] = GetView(path, instance, root);
 			}
 			return views;
 		}

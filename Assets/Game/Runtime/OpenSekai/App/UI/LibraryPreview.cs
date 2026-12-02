@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -30,11 +31,19 @@ namespace OpenSekai.App.UI
         private LibraryDetailPanel _detail;
         private SongPackageItemKey _selection;
         private long _lengthMs;
+        private Func<bool> _isStill;
+        private float _selectedAt;
 
-        internal void Initialize(LibraryDetailPanel detail)
+        /// <param name="isStill">Whether the page has stopped moving; a loaded preview waits for it to start.</param>
+        internal void Initialize(LibraryDetailPanel detail, Func<bool> isStill = null)
         {
             _detail = detail;
+            _isStill = isStill;
         }
+
+        /// <summary>The detail card's change of song has played out and the page is still.</summary>
+        private bool CanStart() =>
+            Time.unscaledTime - _selectedAt >= LibraryTheme.Motion.SLOW && (_isStill == null || _isStill());
 
         internal void Select(SongPackageItem item)
         {
@@ -54,6 +63,7 @@ namespace OpenSekai.App.UI
             }
 
             _selection = selection;
+            _selectedAt = Time.unscaledTime;
             _load = new CancellationTokenSource();
             PlayAsync(item.Entry, item.LoudnessLufs, _load.Token).Forget();
         }
@@ -123,14 +133,16 @@ namespace OpenSekai.App.UI
                 }
 
                 _lengthMs = (long)(clip.length * 1000);
-                _detail.SetAudioLength(_lengthMs);
+                using (FrameSpans.Measure("preview.length")) _detail.SetAudioLength(_lengthMs);
 
                 float start = PreviewStart(package.Manifest.previewStartTimeSec, clip.length);
+                // Starting the stream holds the frame, so it waits for a frame where nothing on screen moves.
+                if (Application.isPlaying) await UniTask.WaitUntil(CanStart, cancellationToken: token);
                 AudioSource source = TakeSource();
                 source.clip = clip;
                 source.volume = 0f;
-                source.timeSamples = Mathf.Min(clip.samples - 1, Mathf.FloorToInt(start * clip.frequency));
-                source.Play();
+                using (FrameSpans.Measure("preview.seek")) source.timeSamples = Mathf.Min(clip.samples - 1, Mathf.FloorToInt(start * clip.frequency));
+                using (FrameSpans.Measure("preview.play")) source.Play();
                 _current = new Voice(source, clip, start, Mathf.Min(start + PREVIEW_LENGTH, clip.length), lufs);
                 clip = null;
                 _detail.SetPreviewProgress(0f);

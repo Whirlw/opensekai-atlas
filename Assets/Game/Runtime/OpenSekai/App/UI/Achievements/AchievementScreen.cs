@@ -282,6 +282,8 @@ namespace OpenSekai.App.UI
             View.Bind();
         }
 
+        private void Update() => View?.ContinueBinding();
+
         /// <summary>Shows only the goals of <paramref name="category"/>; <see cref="AchievementCategory.All"/> shows every one.</summary>
         internal void SetFilter(AchievementCategory category)
         {

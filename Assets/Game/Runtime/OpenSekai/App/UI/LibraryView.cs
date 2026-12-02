@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -171,7 +172,7 @@ namespace OpenSekai.App.UI
             while (_chartInfo.Steps.MoveNext()) yield return null;
             yield return null;
             _preview = _page.AddComponent<LibraryPreview>();
-            _preview.Initialize(_detail);
+            _preview.Initialize(_detail, IsStill);
 
             _statusText = LibraryWidgets.Label(
                 "Status", root, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
@@ -199,6 +200,13 @@ namespace OpenSekai.App.UI
                 while (!ActiveList.BindNextVisibleCell()) yield return null;
             }
             _rowList.DeferBinding = _tileList.DeferBinding = false;
+            // The other layout's cells, one a frame while the page is hidden: the first switch between list
+            // and grid made a screenful of them at once (~42 ms for the grid on a Dimensity 8100).
+            VirtualListView other = ActiveList == _rowList ? _tileList : _rowList;
+            other.gameObject.SetActive(true);
+            while (!_presented && other.PrewarmCell(_items.Count)) yield return null;
+            // A switch while this ran made it the list on show.
+            other.gameObject.SetActive(other == ActiveList);
         }
 
         internal bool HasListing => _state != null;
@@ -221,8 +229,8 @@ namespace OpenSekai.App.UI
             float countWidth = Mathf.Min(count.rect.width, Mathf.Ceil(_countText.GetPreferredValues(_countText.text).x));
             _browseControls.offsetMin = new Vector2(count.anchoredPosition.x + countWidth + 16f, -BROWSE_CONTROL_HEIGHT * 0.5f);
 
-            RenderOptions(state);
-            RenderGroups(listing);
+            using (FrameSpans.Measure("library.options")) RenderOptions(state);
+            using (FrameSpans.Measure("library.groups")) RenderGroups(listing);
 
             _rowList.gameObject.SetActive(state.ViewMode == LibraryViewMode.List);
             _tileList.gameObject.SetActive(state.ViewMode == LibraryViewMode.Grid);
@@ -239,7 +247,7 @@ namespace OpenSekai.App.UI
                 list.ScrollTo(selectedIndex);
             }
 
-            if (_presented) PlayEnter(list);
+            using (FrameSpans.Measure("library.enter")) if (_presented) PlayEnter(list);
 
             _emptyText.gameObject.SetActive(_items.Count == 0);
             _emptyText.text = listing.TotalCount == 0 ? "还没有曲包" : "没有符合条件的谱面";
@@ -529,7 +537,7 @@ namespace OpenSekai.App.UI
                 _curtain.gameObject.SetActive(false);
             }
 
-            ApplyVisibility();
+            using (FrameSpans.Measure("library.visibility")) ApplyVisibility();
             if (!presented || !animate || _curtain == null)
             {
                 return;
@@ -1147,8 +1155,19 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>Fades the visible cells in one after another, top to bottom.</summary>
+        /// <summary>
+        /// Nothing on the page moves: the curtain is up, the list has cascaded in and is not flinging. The song
+        /// preview starts only then; starting a streamed clip holds the frame ~32 ms on a Dimensity 8100.
+        /// </summary>
+        private bool IsStill() =>
+            Time.unscaledTime >= _movingUntil && !_curtainMotion.IsActive() && _rowList != null && !ActiveList.IsFlinging;
+
+        private float _movingUntil;
+
         private void PlayEnter(VirtualListView list)
         {
+            _movingUntil = Mathf.Max(_movingUntil,
+                Time.unscaledTime + MAX_STAGGERED_CELLS * LibraryTheme.Motion.STAGGER + LibraryTheme.Motion.STANDARD);
             int order = 0;
             for (int index = list.FirstActiveIndex; index < list.EndActiveIndex; index++)
             {

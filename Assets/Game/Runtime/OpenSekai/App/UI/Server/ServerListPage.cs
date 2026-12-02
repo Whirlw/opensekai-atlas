@@ -60,7 +60,8 @@ namespace OpenSekai.App.UI
             _actions = new ServerActionsPanel(screen);
             yield return null;
             screen.Registry.Changed += OnRegistryChanged;
-            Rebuild();
+            // A card a step: the whole list in one step took ~9 ms plus ~10 ms of first layout on a Dimensity 8100.
+            foreach (object step in RebuildSteps()) yield return step;
         }
 
         internal override void PlayEnter()
@@ -150,6 +151,12 @@ namespace OpenSekai.App.UI
 
         private void Rebuild()
         {
+            foreach (object _ in RebuildSteps()) { }
+        }
+
+        /// <summary>Lays the cards out again, one card a step.</summary>
+        private IEnumerable<object> RebuildSteps()
+        {
             IReadOnlyList<ServerEntry> servers = Screen.Registry.Servers;
             _count.text = servers.Count > 0 ? servers.Count + " 个服务器" : string.Empty;
             _empty.gameObject.SetActive(servers.Count == 0);
@@ -176,6 +183,7 @@ namespace OpenSekai.App.UI
                 rect.offsetMin = new Vector2(left, top - CARD_HEIGHT);
                 rect.offsetMax = new Vector2(-right, top);
                 _cards.Add(card);
+                if (i < servers.Count - 1) yield return null;
             }
 
             int rows = (servers.Count + COLUMNS - 1) / COLUMNS;
