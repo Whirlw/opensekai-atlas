@@ -48,6 +48,10 @@ namespace OpenSekai.App.UI
         private const float DETAILS_WIDTH = 106f;
         private const float HINT_HEIGHT = 44f;
         private const float HINT_HOLD = 2.4f;
+        private const float CLEAR_WIDTH = 170f;
+        private const float CLEAR_HEIGHT = 36f;
+        private const float CLEAR_GLOW = 10f;
+        private const byte CLEAR_GLOW_OPACITY = 170;
 
         private static readonly string[] _judgeNames = { "PERFECT", "GREAT", "GOOD", "BAD", "MISS" };
         private static Color32 CardColor => LibraryTheme.Colors.CardGlass;
@@ -81,6 +85,9 @@ namespace OpenSekai.App.UI
         private TextMeshProUGUI _rank;
         private TextMeshProUGUI _score;
         private TextMeshProUGUI _clear;
+        private Image _clearRing;
+        private Image _clearFill;
+        private Image _clearGlow;
         private TextMeshProUGUI _played;
         private readonly TextMeshProUGUI[] _judges = new TextMeshProUGUI[_judgeNames.Length];
         private TextMeshProUGUI _combo;
@@ -263,12 +270,21 @@ namespace OpenSekai.App.UI
             _score.overflowMode = TextOverflowModes.Overflow;
             LibraryWidgets.TopStrip(_score.rectTransform, 128f, 240f, 30f, 66f);
 
-            Image clearRing = LibraryWidgets.Shape(
-                "Clear", record, LibraryShapes.Ring(18f, 2f), LibraryTheme.Colors.Overlay(72));
+            // A plain ring for the other clear states; AP and FC fill it the way the song list's badges are.
+            RectTransform clear = LibraryUi.CreateRect("Clear", record);
             LibraryWidgets.Place(
-                clearRing.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, -8f), new Vector2(170f, 36f));
+                clear, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, -8f), new Vector2(CLEAR_WIDTH, CLEAR_HEIGHT));
+            _clearGlow = LibraryWidgets.Shape(
+                "Glow", clear, LibraryShapes.Shadow(CLEAR_HEIGHT * 0.5f, CLEAR_GLOW), Color.clear);
+            LibraryWidgets.Inset(_clearGlow.rectTransform, -CLEAR_GLOW, -CLEAR_GLOW, -CLEAR_GLOW, -CLEAR_GLOW);
+            _clearFill = LibraryUi.CreateImage("Fill", clear, Color.white);
+            _clearFill.raycastTarget = false;
+            LibraryUi.Stretch(_clearFill.rectTransform);
+            _clearRing = LibraryWidgets.Shape(
+                "Ring", clear, LibraryShapes.Ring(CLEAR_HEIGHT * 0.5f, 2f), LibraryTheme.Colors.Overlay(72));
+            LibraryUi.Stretch(_clearRing.rectTransform);
             _clear = LibraryWidgets.Label(
-                "Label", clearRing.transform, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextPrimary,
+                "Label", clear, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextPrimary,
                 FontStyles.Bold, TextAlignmentOptions.Center);
             LibraryUi.UseCondensedFont(_clear);
             LibraryUi.Stretch(_clear.rectTransform);
@@ -541,6 +557,7 @@ namespace OpenSekai.App.UI
                 _rank.text = best.Rank ?? string.Empty;
                 _score.text = best.TotalScore.ToString("N0", CultureInfo.InvariantCulture);
                 _clear.text = LibraryModel.ClearLabel(summary);
+                StyleClear(best.IsAllPerfect, !best.IsAllPerfect && best.IsFullCombo);
                 _played.text = "上次游玩 " + FormatDate(summary.LastPlayedAtUtc);
                 _judges[0].text = best.PerfectCount.ToString("N0", CultureInfo.InvariantCulture);
                 _judges[1].text = best.GreatCount.ToString("N0", CultureInfo.InvariantCulture);
@@ -563,6 +580,29 @@ namespace OpenSekai.App.UI
                         ? "打完整首（不失败、不中途退出）后，这里会显示最佳成绩、判定分布和最大连击。"
                         : "完成一次演奏后，这里会显示最佳成绩、判定分布和最大连击。";
             }
+        }
+
+        /// <summary>
+        /// ALL PERFECT and FULL COMBO take the song list badge's chip, glow and dark letters; every
+        /// other clear state keeps the plain ring with light letters.
+        /// </summary>
+        private void StyleClear(bool allPerfect, bool fullCombo)
+        {
+            bool award = allPerfect || fullCombo;
+            _clearRing.enabled = !award;
+            _clearFill.enabled = award;
+            _clearGlow.enabled = award;
+            if (!award)
+            {
+                _clear.color = LibraryTheme.Colors.TextPrimary;
+                return;
+            }
+
+            _clearFill.sprite = LibraryShapes.AwardChip(allPerfect, new Vector2(CLEAR_WIDTH, CLEAR_HEIGHT), CLEAR_HEIGHT * 0.5f);
+            Color32 glow = allPerfect ? LibraryTheme.Colors.AllPerfectGlow : LibraryTheme.Colors.FullComboGlow;
+            glow.a = CLEAR_GLOW_OPACITY;
+            _clearGlow.color = glow;
+            _clear.color = allPerfect ? LibraryTheme.Colors.AllPerfectInk : LibraryTheme.Colors.FullComboInk;
         }
 
         internal static string NoClearTitle(int plays) =>
