@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using OpenSekai.Shared.Diagnostics;
 using Sekai;
 using TMPro;
 using UnityEngine;
@@ -343,6 +346,64 @@ namespace OpenSekai.App.UI
             // adds the glyph at the first such label, and its first kerning lookup stalls that frame's
             // render by about 80 ms on device. Here the stall lands in the unseen frame.
             EnsureRequiredGlyphs(ResourceCatalog.BoldBaseFont.Load());
+        }
+
+        /// <summary>Main-thread time the stepwise glyph adds may take in one frame.</summary>
+        private const double GLYPH_FRAME_BUDGET_MS = 6.0;
+
+        /// <summary>Glyphs one font update adds: each costs about 1.8 ms on a Dimensity 8100, plus about 3 ms an update.</summary>
+        private const int GLYPHS_PER_UPDATE = 3;
+
+        /// <summary>
+        /// Adds the glyphs of text that arrived at run time (a server's chart titles, names and tags)
+        /// to the page fonts before the labels that show it draw, a few each frame. A label adding its
+        /// own glyphs does it in the frame it first draws or scrolls in, all of them at once (a page of
+        /// new titles took over a second); here no frame spends more than about
+        /// <see cref="GLYPH_FRAME_BUDGET_MS"/>. Glyphs a font holds already cost nothing.
+        /// </summary>
+        /// <param name="regular">Text regular labels will show.</param>
+        /// <param name="bold">Text bold labels will show (titles).</param>
+        internal static async UniTask AddGlyphsAsync(string regular, string bold, CancellationToken cancellationToken)
+        {
+            TMP_FontAsset[] fonts = PageFonts();
+            var work = new List<(TMP_FontAsset Font, string Glyphs)>();
+            Missing(fonts[0], regular, work);
+            Missing(fonts[1], bold, work);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            foreach ((TMP_FontAsset font, string glyphs) in work)
+            {
+                if (watch.Elapsed.TotalMilliseconds >= GLYPH_FRAME_BUDGET_MS)
+                {
+                    await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
+                    watch.Restart();
+                }
+
+                using (FrameSpans.Measure("glyphs.add")) font.TryAddCharacters(glyphs);
+            }
+        }
+
+        // The characters of text the font lacks, in groups of GLYPHS_PER_UPDATE, surrogate pairs kept whole.
+        private static void Missing(TMP_FontAsset font, string text, List<(TMP_FontAsset, string)> work)
+        {
+            if (font == null || string.IsNullOrEmpty(text)) return;
+            var seen = new HashSet<int>();
+            var group = new System.Text.StringBuilder();
+            int count = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                int code = char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1])
+                    ? char.ConvertToUtf32(text[i], text[++i])
+                    : text[i];
+                bool blank = code <= char.MaxValue && (char.IsWhiteSpace((char)code) || char.IsControl((char)code) || char.IsSurrogate((char)code));
+                if (blank || !seen.Add(code) || font.HasCharacter(code)) continue;
+                group.Append(char.ConvertFromUtf32(code));
+                if (++count < GLYPHS_PER_UPDATE) continue;
+                work.Add((font, group.ToString()));
+                group.Clear();
+                count = 0;
+            }
+
+            if (count > 0) work.Add((font, group.ToString()));
         }
 
         /// <summary>Writes down what the fonts added since <see cref="WarmGlyphs"/>, if anything is new.</summary>

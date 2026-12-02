@@ -7,6 +7,7 @@ using OpenSekai.Infrastructure.OpenSekaiSite;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Packages;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Diagnostics;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -37,21 +38,22 @@ namespace OpenSekai.App.UI
         private OpenSekaiChartDetail _detail;
 
         private readonly Image _cover;
-        private readonly RectTransform _chips;
-        private readonly TextMeshProUGUI _title;
-        private readonly TextMeshProUGUI _subtitle;
-        private readonly TextMeshProUGUI _charter;
-        private readonly TextMeshProUGUI _music;
-        private readonly RectTransform _tags;
-        private readonly RectTransform _panel;
-        private readonly RectTransform _content;
+        // The right column is built in Steps, a frame after the rest when the page is opened stepwise.
+        private RectTransform _chips;
+        private TextMeshProUGUI _title;
+        private TextMeshProUGUI _subtitle;
+        private TextMeshProUGUI _charter;
+        private TextMeshProUGUI _music;
+        private RectTransform _tags;
+        private RectTransform _panel;
+        private RectTransform _content;
         private readonly Button _play;
         private readonly Button _download;
         private readonly Button _preview;
         private readonly Image _progressTrack;
         private readonly Image _progressFill;
         private readonly TextMeshProUGUI _state;
-        private readonly ServerStatusView _status;
+        private ServerStatusView _status;
         private readonly List<(RectTransform Chip, float Width)> _tagChips = new List<(RectTransform, float)>();
         private float _flowedWidth = -1f;
 
@@ -67,8 +69,13 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _versionCheck;
         private Color32 _accent = LibraryTheme.Colors.DefaultAccent;
 
+        /// <param name="stepwise">
+        /// Leaves the right column to <see cref="Steps"/>: the page opens with its bar and left column, and the
+        /// caller runs a step a frame while it slides in (the whole page took 21–24 ms of a phone's tap frame).
+        /// </param>
         internal OpenSekaiChartPage(ServerScreen screen, OpenSekaiSession session, OpenSekaiChart chart,
-            Func<long, CancellationToken, UniTask<OpenSekaiChartDetail>> getDetail = null) : base(screen, "OpenSekaiChart")
+            Func<long, CancellationToken, UniTask<OpenSekaiChartDetail>> getDetail = null, bool stepwise = false)
+            : base(screen, "OpenSekaiChart")
         {
             _session = session;
             _getDetail = getDetail ?? session.Client.GetChartAsync;
@@ -138,8 +145,42 @@ namespace OpenSekai.App.UI
             _state.overflowMode = TextOverflowModes.Ellipsis;
             _state.maxVisibleLines = 2;
             LibraryWidgets.Place(_state.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -(y + 16f)), new Vector2(COVER, 56f));
+            screen.Preview.StateChanged += OnPreviewState;
 
-            // ------------------------------------------------ right: info, tags, description
+            Steps = BuildDetails(main, chart);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        internal IEnumerator<object> Steps { get; }
+
+        // ---------------------------------------------------------------- right: info, tags, description
+
+        private IEnumerator<object> BuildDetails(RectTransform main, OpenSekaiChart chart)
+        {
+            RectTransform info;
+            using (FrameSpans.Measure("OpenSekaiChart:info")) info = BuildInfo(main);
+            yield return null;
+
+            using (FrameSpans.Measure("OpenSekaiChart:panel"))
+            {
+                Image panel = LibraryWidgets.Panel("Panel", info, LibraryTheme.Radius.PANEL, LibraryTheme.Colors.CardGlass);
+                _panel = panel.rectTransform;
+                LibraryWidgets.Outline(panel, LibraryTheme.Radius.PANEL);
+                RectTransform inner = LibraryUi.CreateRect("Inner", panel.transform);
+                LibraryWidgets.Inset(inner, 32f, 12f, 20f, 12f);
+                _content = ServerWidgets.VerticalList(inner, out _, 14f, new RectOffset(0, 12, 16, 24));
+                _status = new ServerStatusView(inner);
+                _status.SetPresented(_presented);
+            }
+
+            yield return null;
+            using (FrameSpans.Measure("os.chart.show")) ShowChart(chart);
+            LoadDetail();
+            LoadCover();
+        }
+
+        private RectTransform BuildInfo(RectTransform main)
+        {
             RectTransform info = LibraryUi.CreateRect("Right", main);
             LibraryWidgets.Inset(info, COVER + COLUMN_GAP, 0f, 0f, 0f);
 
@@ -168,18 +209,7 @@ namespace OpenSekai.App.UI
                 }
             };
 
-            Image panel = LibraryWidgets.Panel("Panel", info, LibraryTheme.Radius.PANEL, LibraryTheme.Colors.CardGlass);
-            _panel = panel.rectTransform;
-            LibraryWidgets.Outline(panel, LibraryTheme.Radius.PANEL);
-            RectTransform inner = LibraryUi.CreateRect("Inner", panel.transform);
-            LibraryWidgets.Inset(inner, 32f, 12f, 20f, 12f);
-            _content = ServerWidgets.VerticalList(inner, out _, 14f, new RectOffset(0, 12, 16, 24));
-            _status = new ServerStatusView(inner);
-
-            screen.Preview.StateChanged += OnPreviewState;
-            ShowChart(chart);
-            LoadDetail();
-            LoadCover();
+            return info;
         }
 
         // ---------------------------------------------------------------- tools (tests, screenshots)
@@ -199,7 +229,7 @@ namespace OpenSekai.App.UI
         internal override void OnShown()
         {
             _presented = true;
-            _status.SetPresented(true);
+            _status?.SetPresented(true);
             UpdateActions();
             _autoPreview = true;
             TryAutoPreview();
@@ -209,7 +239,7 @@ namespace OpenSekai.App.UI
         {
             _presented = false;
             _autoPreview = false;
-            _status.SetPresented(false);
+            _status?.SetPresented(false);
             Screen.Preview.Stop();
         }
 
@@ -220,7 +250,7 @@ namespace OpenSekai.App.UI
             Cancel(ref _coverLoad);
             Cancel(ref _install);
             Cancel(ref _versionCheck);
-            _status.Dispose();
+            _status?.Dispose();
         }
 
         // ---------------------------------------------------------------- chart
@@ -365,6 +395,8 @@ namespace OpenSekai.App.UI
 
         private void LoadDetail()
         {
+            // The bar's refresh, pressed before the steps reach the detail, has nothing to show it in yet.
+            if (_status == null) return;
             Cancel(ref _detailLoad);
             _detailLoad = new CancellationTokenSource();
             LoadDetailAsync(_detailLoad.Token).Forget();
@@ -382,13 +414,19 @@ namespace OpenSekai.App.UI
             {
                 OpenSekaiChartDetail detail = await _getDetail(_chart.Id, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
+                // The description, credits and tags' glyphs a few a frame, before the labels and the tag flow measure them.
+                await LibraryUi.AddGlyphsAsync(detail.ShownText, detail.Chart.Title, cancellationToken);
                 _detailLoad.Dispose();
                 _detailLoad = null;
                 bool coverChanged = detail.Chart.CoverUrl != _chart.CoverUrl;
                 _detail = detail;
                 _status.Hide();
-                ShowChart(detail.Chart);
-                ShowDescription();
+                using (FrameSpans.Measure("os.chart.detail"))
+                {
+                    ShowChart(detail.Chart);
+                    ShowDescription();
+                }
+
                 TryAutoPreview();
                 CheckVersion();
                 if (coverChanged || !_cover.enabled)

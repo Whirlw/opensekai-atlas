@@ -406,6 +406,35 @@
 
 表外的交互帧（切网格、成就和商店分类、编辑资料等）在 25 ms 上下波动，轮次之间差异较大。临时探针 `MarkerProbe.cs` 只能给出引擎级标记（看不到脚本），已删除。
 
+### opensekai.com 页面
+
+天玑 8100（Redmi），`TestResults/os-long-frame-tour.ps1`：冷启动后进服务器，目录翻两遍（滑动、切分区、切难度、排序、点开两张谱面、试听），再开关编辑和添加服务器卡片。每轮前清空 `SonolusCovers`、`SonolusThumbnails`、`SonolusPreview` 缓存。改动前手机约 30 °C，之后几轮在 37–45 °C 之间，越往后越热，所以后几轮的数字偏保守。
+
+只算服务器页面内的帧（`MARK Server` 到 `MARK Server back`）：
+
+| 轮次 | 长帧数 | ≥ 50 ms | 最长（ms） |
+| --- | --- | --- | --- |
+| 改动前 `os-base` | 62 | 26 | 1350 |
+| 字形、列表、后台解析 `os-fix3` | 15 | 0 | 45 |
+| 最终 `os-fix8` / `os-fix9` | 7 / 10 | 0 | 33 / 44 |
+
+改了什么，按原来的耗时排：
+
+- 切难度第一次 1350 ms、点开谱面 265–298 ms、翻页 473 ms：站点返回的曲名、谱师、标签不在启动时预热的字形里，标签在绘制那一帧补字。现在应答到达后先 `LibraryUi.AddGlyphsAsync`，每帧约 6 ms、一次 3 个字地补完，再绑定列表。
+- 目录第一屏 404 ms、滚动 164–473 ms：一次绑完一整屏格子，滚动时现建格子。现在等待应答时预建一屏格子，填完后再多建两行；新的一页一帧绑一格（`DeferBinding`）；加载下一页用 `AppendItems`，屏幕上已有的格子不重新绑定。
+- 应答 JSON 改在后台线程解析（`OpenSekaiSiteClient.ReadAsync`）。
+- 封面：原来在主线程 `LoadImage` 解码一张 740 px 封面 18–33 ms，后来改用 `UnityWebRequestTexture`，又剩下取像素 15–18 ms。最后在安卓上用 `BitmapFactory` 在后台线程解码（`AndroidImageDecoder`），完全不建原图纹理，原图大小的像素数组复用（`PixelArrays`）。中间几轮里，切分区时 55–82 ms 的帧在 `render`、`list.bind` 之间换着出现，每次都带 `gc=1`：是每张封面 2.2 MB 的新数组让增量回收跟不上，触发了阻塞式回收。数组复用以后，这类帧没有再出现。
+- 试听：流式加载（`streamAudio`），写缓存文件改到后台线程。
+- 点开谱面 21–24 ms、进目录 15–21 ms：页面在点击那一帧整页构建。现在只建顶栏和左栏（目录只建顶栏），其余在滑入时一帧一步建完（`ServerScreen.FinishStepsAsync`），两项都不再出现在长帧日志里。
+
+还剩的 25 ms 以上的帧：
+
+| 时机 | 耗时（ms） | 原因 |
+| --- | --- | --- |
+| 切分区、切难度 | 25–44 | 点下去那一帧，`Restart` 把列表清空，约 24 个格子逐个 `SetActive(false)`，`list.items` 23–26 ms。要省掉需要 `VirtualListView` 支持格子不停用、原地等新数据，影响所有列表，没有做 |
+| 翻页、滚动、切页偶发 | 25–30 | 只有 `render` / `afterRender`，没有脚本计时，手机 44 °C 以上时更多 |
+| 谱面详情到达 | 25 左右 | `os.chart.detail` 8–14 ms，加上同帧的布局 |
+
 
 ## 代码从哪里读
 

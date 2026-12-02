@@ -5,6 +5,7 @@ using Cysharp.Threading.Tasks;
 using OpenSekai.App.Server;
 using OpenSekai.Infrastructure.OpenSekaiSite;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Diagnostics;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -31,14 +32,16 @@ namespace OpenSekai.App.UI
         private readonly OpenSekaiSession _session;
         private readonly Func<OpenSekaiCatalogQuery, int, CancellationToken, UniTask<OpenSekaiCatalogPage>> _list;
         private readonly TMP_InputField _search;
-        private readonly RectTransform _filters;
         private readonly List<FilterChip> _sortChips = new List<FilterChip>();
         private readonly List<FilterChip> _zoneChips = new List<FilterChip>();
-        private readonly FilterChip _difficultyChip;
-        private readonly TextMeshProUGUI _pageInfo;
-        private readonly ScrollRect _gridScroll;
-        private readonly VirtualListView _grid;
-        private readonly ServerStatusView _status;
+
+        // The filters and the grid are built in Steps, after the bar when the page is opened stepwise.
+        private RectTransform _filters;
+        private FilterChip _difficultyChip;
+        private TextMeshProUGUI _pageInfo;
+        private ScrollRect _gridScroll;
+        private VirtualListView _grid;
+        private ServerStatusView _status;
         private readonly Dictionary<RectTransform, SonolusLevelTile> _tiles = new Dictionary<RectTransform, SonolusLevelTile>();
         private readonly Dictionary<SonolusLevelTile, OpenSekaiChart> _shown = new Dictionary<SonolusLevelTile, OpenSekaiChart>();
         private readonly List<OpenSekaiChart> _results = new List<OpenSekaiChart>();
@@ -47,6 +50,8 @@ namespace OpenSekai.App.UI
 
         private OpenSekaiCatalogQuery _query = new OpenSekaiCatalogQuery();
         private CancellationTokenSource _load;
+        private CancellationTokenSource _prewarm;
+        private CancellationTokenSource _fill;
         private int _nextPage = 1;
         private int _pageCount;
         private long _total;
@@ -54,8 +59,12 @@ namespace OpenSekai.App.UI
         private bool _loading;
         private bool _started;
 
+        /// <param name="stepwise">
+        /// Leaves the filters and the grid to <see cref="Steps"/>: the page opens with its bar, and the caller runs
+        /// a step a frame while it slides in (the whole page took 15–21 ms of a phone's tap frame).
+        /// </param>
         internal OpenSekaiBrowsePage(ServerScreen screen, OpenSekaiSession session,
-            Func<OpenSekaiCatalogQuery, int, CancellationToken, UniTask<OpenSekaiCatalogPage>> list = null)
+            Func<OpenSekaiCatalogQuery, int, CancellationToken, UniTask<OpenSekaiCatalogPage>> list = null, bool stepwise = false)
             : base(screen, "OpenSekaiBrowse")
         {
             _session = session;
@@ -91,6 +100,23 @@ namespace OpenSekai.App.UI
                 }
             });
 
+            Steps = BuildBody();
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> BuildBody()
+        {
+            using (FrameSpans.Measure("OpenSekaiBrowse:filters")) BuildFilters();
+            yield return null;
+
+            using (FrameSpans.Measure("OpenSekaiBrowse:grid")) BuildGrid();
+            if (_started) StartListing();
+        }
+
+        private void BuildFilters()
+        {
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
             float top = LibraryTheme.Layout.TOP_BAR_HEIGHT;
             _filters = LibraryUi.CreateRect("Filters", Root);
@@ -111,7 +137,13 @@ namespace OpenSekai.App.UI
             _pageInfo = LibraryWidgets.Label("PageInfo", _filters, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted,
                 FontStyles.Normal, TextAlignmentOptions.Right);
             LibraryUi.Stretch(_pageInfo.rectTransform);
+            ApplyFilters();
+        }
 
+        private void BuildGrid()
+        {
+            float margin = LibraryTheme.Spacing.PAGE_MARGIN;
+            float top = LibraryTheme.Layout.TOP_BAR_HEIGHT;
             RectTransform body = LibraryUi.CreateRect("Body", Root);
             LibraryWidgets.Inset(body, margin - 20f, 0f, margin - 20f, top + FILTER_HEIGHT + 14f);
             _gridScroll = CreateGridScroll(body);
@@ -128,12 +160,14 @@ namespace OpenSekai.App.UI
                 root => Release(_tiles[root]));
             _gridScroll.onValueChanged.AddListener(_ => MaybeLoadMore());
             _status = new ServerStatusView(body);
-            ApplyFilters();
         }
 
         // ---------------------------------------------------------------- tools (tests, screenshots)
 
         internal bool IsListReady => _started && !_loading && _results.Count > 0;
+
+        /// <summary>Whether a new listing is still binding its tiles, one a frame.</summary>
+        internal bool IsFilling => _fill != null;
 
         internal IReadOnlyList<OpenSekaiChart> Results => _results;
 
@@ -146,10 +180,18 @@ namespace OpenSekai.App.UI
             if (!_started)
             {
                 _started = true;
-                Restart();
+                // Opened stepwise, the grid's step starts the listing.
+                if (_grid != null) StartListing();
             }
 
             RefreshInstalled();
+        }
+
+        private void StartListing()
+        {
+            Restart();
+            _prewarm = new CancellationTokenSource();
+            PrewarmTilesAsync(_prewarm.Token).Forget();
         }
 
         internal override void OnHidden()
@@ -177,12 +219,14 @@ namespace OpenSekai.App.UI
         protected override void OnDispose()
         {
             Cancel(ref _load);
+            Cancel(ref _prewarm);
+            StopFill();
             foreach (SonolusLevelTile tile in _tiles.Values)
             {
                 tile.Release();
             }
 
-            _status.Dispose();
+            _status?.Dispose();
         }
 
         // ---------------------------------------------------------------- query
@@ -267,9 +311,60 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- loading
 
+        // The tiles a first page fills, made one a frame while the site answers, so the answer only binds them;
+        // then, once those are filled, two more rows: a scrolled grid also shows a buffer row above and a row cut in
+        // half, so scrolling recycles tiles instead of making them.
+        private async UniTaskVoid PrewarmTilesAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
+                while (_results.Count == 0 && _grid.PrewarmCell(OpenSekaiSiteClient.PER_PAGE))
+                {
+                    await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
+                }
+
+                await UniTask.WaitUntil(() => _results.Count > 0 && !IsFilling, PlayerLoopTiming.Update, cancellationToken);
+                while (_grid.PrewarmCell(OpenSekaiSiteClient.PER_PAGE, 2 * GRID_COLUMNS))
+                {
+                    await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+
+        private async UniTaskVoid FillAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                while (!_grid.BindNextVisibleCell())
+                {
+                    await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            StopFill();
+        }
+
+        // Ends a tile-a-frame fill; what is still unbound binds at the next scroll or listing.
+        private void StopFill()
+        {
+            Cancel(ref _fill);
+            if (_grid != null) _grid.DeferBinding = false;
+        }
+
         private void Restart()
         {
+            // The bar's refresh, pressed before the grid's step, has nothing to list into yet.
+            if (_grid == null) return;
             Cancel(ref _load);
+            StopFill();
             _results.Clear();
             _resultIds.Clear();
             _nextPage = 1;
@@ -306,6 +401,17 @@ namespace OpenSekai.App.UI
             {
                 OpenSekaiCatalogPage result = await _list(query, page, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
+                // The new titles' glyphs a few a frame before the tiles show them, rather than all of
+                // them in the frame the tiles draw or scroll in.
+                var titles = new System.Text.StringBuilder();
+                var names = new System.Text.StringBuilder("等");
+                foreach (OpenSekaiChart chart in result.Items)
+                {
+                    titles.Append(chart.Title);
+                    names.Append(Subtitle(chart));
+                }
+
+                await LibraryUi.AddGlyphsAsync(names.ToString(), titles.ToString(), cancellationToken);
                 _load.Dispose();
                 _load = null;
                 _loading = false;
@@ -323,10 +429,20 @@ namespace OpenSekai.App.UI
                 _total = result.Total;
                 _hasMore = result.Items.Count > 0 && result.HasMore;
                 _nextPage = page + 1;
-                _grid.SetItemCount(_results.Count, keepScrollPosition: before > 0);
                 if (before == 0)
                 {
+                    // A new listing binds a tile a frame: a screenful at once took 28–35 ms on a Dimensity 8100.
+                    StopFill();
+                    _grid.DeferBinding = true;
+                    _grid.SetItemCount(_results.Count);
+                    _fill = new CancellationTokenSource();
+                    FillAsync(_fill.Token).Forget();
                     PlayGridEnter();
+                }
+                else
+                {
+                    // The next page: the tiles on screen keep their charts.
+                    _grid.AppendItems(_results.Count);
                 }
 
                 if (_results.Count == 0)

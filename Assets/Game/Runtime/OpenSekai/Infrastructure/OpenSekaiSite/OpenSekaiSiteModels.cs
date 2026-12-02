@@ -46,6 +46,10 @@ namespace OpenSekai.Infrastructure.OpenSekaiSite
 
         public string ZoneLabel => ZoneLabelOf(Zone);
 
+        /// <summary>Everything a tile or the chart page shows of it as text, run together: what the fonts need ahead of time.</summary>
+        internal string ShownText => string.Concat(Title, TranslatedTitle, Author, ZoneLabel,
+            string.Concat(Cocreators ?? Array.Empty<string>()), string.Concat(Tags ?? Array.Empty<string>()));
+
         internal static string PageUrlOf(long id) => OpenSekaiSiteClient.BASE_URL + "/next/chart?id=" + id.ToString(CultureInfo.InvariantCulture);
 
         internal static string ZoneLabelOf(string zone) => zone switch
@@ -143,6 +147,10 @@ namespace OpenSekai.Infrastructure.OpenSekaiSite
 
         /// <summary>The song, as a path on the site that redirects to the stored file.</summary>
         public string AudioUrl { get; private set; }
+
+        /// <summary>The chart's own text and the detail's, run together: what the fonts need before the page draws it.</summary>
+        internal string ShownText => string.Concat(Chart?.ShownText, OriginalTitle, Description, Charter,
+            string.Concat(Composer, Lyricist, Arranger, Singer));
 
         /// <summary>The detail for chart <paramref name="id"/>; throws when the answer is about another chart or broken.</summary>
         internal static OpenSekaiChartDetail Parse(string json, long id)

@@ -99,6 +99,27 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
+        /// More items after the current ones, which keep their indices (the next page of an endless list):
+        /// the cells on screen keep what they show, and only the new range is bound. A smaller count or a
+        /// resized viewport takes <see cref="SetItemCount"/>'s path instead.
+        /// </summary>
+        internal void AppendItems(int count)
+        {
+            if (count < _itemCount || _viewport.rect.size != _viewportSize)
+            {
+                SetItemCount(count, keepScrollPosition: true);
+                return;
+            }
+
+            _itemCount = count;
+            using (FrameSpans.Measure("list.append", name))
+            {
+                _content.sizeDelta = new Vector2(0f, _layout.ContentHeight(_itemCount));
+                Refresh();
+            }
+        }
+
+        /// <summary>
         /// New items in the same layout: a cell still on screen keeps its place and is only refilled, rather
         /// than switched off, pooled and switched on again with every search (X-G5). It is released first,
         /// as a recycled cell would be, so whatever it was loading for its old item stops.
@@ -236,13 +257,14 @@ namespace OpenSekai.App.UI
         /// <summary>
         /// Makes one more pooled cell, up to as many as the viewport shows of <paramref name="itemCount"/>
         /// items, so the first <see cref="SetItemCount"/> only binds them. False once the pool is that large.
-        /// Call while the list is active, so a cell wakes as it is made, and off screen.
+        /// Call while the list is active, so a cell wakes as it is made, and off screen. <paramref name="extraCells"/>
+        /// more are made on top, so a list that scrolls into a new row recycles cells rather than making them.
         /// </summary>
-        internal bool PrewarmCell(int itemCount)
+        internal bool PrewarmCell(int itemCount, int extraCells = 0)
         {
             Vector2 size = _viewport.rect.size;
             _layoutForWidth(size.x).VisibleRange(0f, size.y, itemCount, BUFFER_ROWS, out int first, out int end);
-            if (_pooledCells.Count + _activeCells.Count >= end - first) return false;
+            if (_pooledCells.Count + _activeCells.Count >= end - first + extraCells) return false;
             RectTransform cell = CreateCell();
             cell.gameObject.SetActive(false);
             _pooledCells.Push(cell);

@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 using LitMotion;
 using LitMotion.Extensions;
 using OpenSekai.App.Server;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.OpenSekaiSite;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Diagnostics;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
 using UnityEngine.UI;
@@ -299,7 +301,10 @@ namespace OpenSekai.App.UI
                 // opensekai.com has a JSON API, so the game browses it itself; other sites open in the WebView.
                 if (OpenSekaiSiteClient.IsSite(entry.Address))
                 {
-                    Push(new OpenSekaiBrowsePage(this, new OpenSekaiSession(entry)));
+                    OpenSekaiBrowsePage browse;
+                    using (FrameSpans.Measure("os.browse.build")) browse = new OpenSekaiBrowsePage(this, new OpenSekaiSession(entry), stepwise: true);
+                    Push(browse);
+                    FinishStepsAsync(browse, browse.Steps).Forget();
                 }
                 else
                 {
@@ -328,7 +333,20 @@ namespace OpenSekai.App.UI
             }
 
             UiSound.Play(UiCue.Forward);
-            Push(new OpenSekaiChartPage(this, session, chart));
+            OpenSekaiChartPage page;
+            using (FrameSpans.Measure("os.chart.build")) page = new OpenSekaiChartPage(this, session, chart, stepwise: true);
+            Push(page);
+            FinishStepsAsync(page, page.Steps).Forget();
+        }
+
+        // A page's remaining build steps, one a frame while it slides in; stops if the page is left first.
+        private static async UniTaskVoid FinishStepsAsync(ServerPage page, IEnumerator<object> steps)
+        {
+            do
+            {
+                await UniTask.Yield(PlayerLoopTiming.Update);
+            }
+            while (!page.IsDisposed && page.Root != null && steps.MoveNext());
         }
 
         internal void OpenLevel(SonolusSession session, SonolusLevel level)
@@ -659,6 +677,7 @@ namespace OpenSekai.App.UI
         protected ServerScreen Screen { get; }
         internal RectTransform Root { get; }
         internal CanvasGroup Group { get; }
+        internal bool IsDisposed => _disposed;
 
         /// <summary>The page became the top page.</summary>
         internal virtual void OnShown()

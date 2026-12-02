@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Diagnostics;
 using Sekai;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -21,6 +22,9 @@ namespace OpenSekai.App.UI
 
         private AudioSource _source;
         private AudioClip _clip;
+
+        /// <summary>The file <see cref="_clip"/> streams from, deleted with the clip.</summary>
+        private string _clipFile;
         private CancellationTokenSource _load;
         private float _fade;
         private bool _stopping;
@@ -86,12 +90,20 @@ namespace OpenSekai.App.UI
                 string extension = SonolusLevelInstaller.AudioExtension(bytes) ?? throw new SonolusException("无法试听，音乐格式无法识别。");
                 AudioType type = extension == ".ogg" ? AudioType.OGGVORBIS : extension == ".wav" ? AudioType.WAV : AudioType.MPEG;
                 string directory = Path.Combine(Application.temporaryCachePath, "SonolusPreview");
-                Directory.CreateDirectory(directory);
                 path = Path.Combine(directory, Guid.NewGuid().ToString("N") + extension);
-                File.WriteAllBytes(path, bytes);
+                // opensekai.com previews the whole song, several megabytes: written on a worker thread.
+                string file = path;
+                await UniTask.RunOnThreadPool(() =>
+                {
+                    Directory.CreateDirectory(directory);
+                    File.WriteAllBytes(file, bytes);
+                }, cancellationToken: cancellationToken);
 
                 using (UnityWebRequest request = UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri, type))
                 {
+                    // Streamed from the file as it plays: decoding a whole song (opensekai.com previews
+                    // the full track) took 115–250 ms of the frame that took the clip, even kept compressed.
+                    ((DownloadHandlerAudioClip)request.downloadHandler).streamAudio = true;
                     UnityWebRequestAsyncOperation operation = request.SendWebRequest();
                     while (!operation.isDone)
                     {
@@ -103,9 +115,16 @@ namespace OpenSekai.App.UI
                         throw new SonolusException("无法播放试听音乐。");
                     }
 
-                    AudioClip clip = DownloadHandlerAudioClip.GetContent(request);
-                    cancellationToken.ThrowIfCancellationRequested();
-                    StartClip(clip, startSeconds);
+                    AudioClip clip;
+                    using (FrameSpans.Measure("preview.clip")) clip = DownloadHandlerAudioClip.GetContent(request);
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        Destroy(clip);
+                        return;
+                    }
+
+                    StartClip(clip, startSeconds, path);
+                    path = null;
                 }
             }
             catch (OperationCanceledException)
@@ -130,7 +149,7 @@ namespace OpenSekai.App.UI
             _load = null;
         }
 
-        private void StartClip(AudioClip clip, float startSeconds)
+        private void StartClip(AudioClip clip, float startSeconds, string file)
         {
             if (_source == null)
             {
@@ -143,6 +162,7 @@ namespace OpenSekai.App.UI
 
             ReleaseClip();
             _clip = clip;
+            _clipFile = file;
             _source.clip = clip;
             _source.volume = 0f;
             _fade = 0f;
@@ -209,6 +229,13 @@ namespace OpenSekai.App.UI
             {
                 Destroy(_clip);
                 _clip = null;
+            }
+
+            if (_clipFile != null)
+            {
+                // Android deletes a file a stream still holds open; a failure only leaves it to the cache folder's cleanup.
+                try { File.Delete(_clipFile); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                _clipFile = null;
             }
         }
 

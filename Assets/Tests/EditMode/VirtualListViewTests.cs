@@ -124,6 +124,42 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(_content.sizeDelta.y, Is.EqualTo(800 * 100f + 799 * 8f));
         }
 
+        [Test]
+        public void AppendedItemsLeaveTheCellsOnScreenAlone()
+        {
+            // The next page of an endless list: the cells already showing keep their items unbound and unreleased.
+            _list.SetItemCount(3);
+            var first = new Dictionary<RectTransform, int>(_bound);
+            _bound.Clear();
+            _released = 0;
+
+            _list.AppendItems(1000);
+
+            Assert.That(_released, Is.Zero);
+            Assert.That(_bound.Values.OrderBy(index => index), Is.EqualTo(new[] { 3, 4 }), "only the new range is bound");
+            Assert.That(first.Values.OrderBy(index => index), Is.EqualTo(new[] { 0, 1, 2 }));
+            Assert.That(_list.ActiveCellCount, Is.EqualTo(5));
+            Assert.That(_content.sizeDelta.y, Is.EqualTo(1000 * 100f + 999 * 8f));
+
+            _list.AppendItems(10);
+            Assert.That(_content.sizeDelta.y, Is.EqualTo(10 * 100f + 9 * 8f), "fewer items fall back to a full rebind");
+        }
+
+        [Test]
+        public void PrewarmingAnExtraRowLetsTheNextRowRecycle()
+        {
+            int made = 0;
+            while (_list.PrewarmCell(1000, extraCells: 1)) made++;
+
+            Assert.That(made, Is.EqualTo(6), "five rows on screen plus one spare");
+            _list.SetItemCount(1000);
+            _content.anchoredPosition = new Vector2(0f, 1080f);
+            _list.Refresh();
+
+            Assert.That(_created, Is.EqualTo(6), "scrolling to a new row made no cell");
+            Assert.That(_list.PrewarmCell(1000, extraCells: 1), Is.False);
+        }
+
         [ExecuteAlways]
         private sealed class DisableCounter : MonoBehaviour
         {

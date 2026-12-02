@@ -44,6 +44,22 @@
 - 新增读文件的地方要包一层 `FrameSpans.Measure`，长帧日志才能指到它。
 - 资源包（AssetBundle）里的预制件和图片同理：在准备阶段用 `AssetBundleUtility.PreloadAssetsAsync` 在加载线程读好，之后同步的 `LoadAsset` 直接拿缓存。资源包演示的特效预制件和背景图是这样做的。
 
+## 12.4 运行时才知道的文字和图片
+
+服务器上的曲名、谱师和标签在启动时还不知道，`WarmGlyphs` 预热不到；远程封面也要在运行中解码。
+
+- 网络应答到达后、列表或标签绑定之前，用 `await LibraryUi.AddGlyphsAsync(普通文字, 粗体文字, token)` 把这批文字的字形加进字库。它每帧只花约 6 ms，一次补 3 个字，标签画出来时字库里已经有了。不要让标签自己在绘制或滚入的那一帧补字：天玑 8100 上一页 30 个新曲名在一帧里补了 1.3 秒。补字的耗时随字数增长（每字约 1.8 ms，每次更新另有约 3 ms），一次补完一整页同样会超预算。
+- 粗体标签用粗体字库，其余用中黑字库。只把文字交给会显示它的那套字库，另一套不补。
+- 服务器返回的 JSON 在后台线程解析（`UniTask.RunOnThreadPool`），模型只读 JSON、不碰 Unity 对象。
+- 封面走 `JacketThumbnails`，原图不建纹理：
+  - 安卓上由 `AndroidImageDecoder` 在后台线程用 `BitmapFactory` 解码，同时最多两张。`LoadImage` 和 `UnityWebRequestTexture` 都会把整张原图传给 GPU，一张 740 px 封面在渲染里占 16–70 ms，而原图只有 CPU 要读。
+  - 安卓解不了的文件和编辑器里，退回 `UnityWebRequestTexture`，每帧最多一张，主线程只把字节复制进复用的缓冲区。
+  - 缩小、取色和缩略图的 PNG 编码在后台线程。`ImageConversion.EncodeArrayToPNG` 可以在后台线程调用，结果与 `EncodeToPNG` 逐字节相同。
+  - 原图大小的像素数组从 `PixelArrays` 借、用完归还。每张封面都新分配 2.2 MB 时，增量回收跟不上，阻塞式回收会让主线程停 50–70 ms，落在哪一段计时里都有可能。
+- 新的一页列表用 `DeferBinding` 和 `BindNextVisibleCell` 一帧绑一格；无限列表加载下一页时用 `VirtualListView.AppendItems`，屏幕上已有的格子不重新绑定。
+- 列表的格子在等待应答时预建（`PrewarmCell`），填完第一屏后再多建两行（`extraCells`）：滚动以后，可见范围比顶端多出上方的缓冲行和一行被截断的行。少建了，第一次滑动时就要现建格子，每个 14–22 ms。
+- 点开就建的页面（谱面详情、站点目录）照 12.2 的分步写法：点击那一帧只建顶栏和必需的部分，其余由 `ServerScreen.FinishStepsAsync` 在页面滑入时一帧一步建完。页面在滑入的前几帧几乎透明，晚一两帧出现的部分看不出来。依赖后建部分的入口（刷新按钮、开始列出）要等那一步建完。
+
 ## 相关文档
 
 - [界面性能交接](../operations/ui-performance-handoff.md) —— 三条规则背后的实测数据

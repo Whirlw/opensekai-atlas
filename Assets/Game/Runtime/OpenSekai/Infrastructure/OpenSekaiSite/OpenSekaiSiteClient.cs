@@ -36,13 +36,13 @@ namespace OpenSekai.Infrastructure.OpenSekaiSite
         internal async UniTask<OpenSekaiCatalogPage> ListAsync(OpenSekaiCatalogQuery query, int page, CancellationToken cancellationToken)
         {
             string json = await GetJsonAsync("/web-api/catalog.php?" + query.ToQueryString(page, PER_PAGE), cancellationToken);
-            return Read(() => OpenSekaiCatalogPage.Parse(json));
+            return await ReadAsync(() => OpenSekaiCatalogPage.Parse(json), cancellationToken);
         }
 
         internal async UniTask<OpenSekaiChartDetail> GetChartAsync(long id, CancellationToken cancellationToken)
         {
             string json = await GetJsonAsync("/web-api/chart.php?id=" + id.ToString(CultureInfo.InvariantCulture), cancellationToken);
-            return Read(() => OpenSekaiChartDetail.Parse(json, id));
+            return await ReadAsync(() => OpenSekaiChartDetail.Parse(json, id), cancellationToken);
         }
 
         /// <summary>Downloads the chart's package (manifest, score, audio, jacket) into a new file under <paramref name="directory"/>.</summary>
@@ -109,6 +109,10 @@ namespace OpenSekai.Infrastructure.OpenSekaiSite
             await SonolusClient.SendAsync(request, JSON_MAX_BYTES, null, cancellationToken);
             return request.downloadHandler.text;
         }
+
+        // Parsed on a worker thread (the models are plain JSON reading), back on the caller's thread after.
+        private static UniTask<T> ReadAsync<T>(Func<T> parse, CancellationToken cancellationToken) =>
+            UniTask.RunOnThreadPool(() => Read(parse), cancellationToken: cancellationToken);
 
         // Unreadable answers surface as the same exception the pages already show for Sonolus servers.
         private static T Read<T>(Func<T> parse)

@@ -127,10 +127,11 @@ namespace OpenSekai.Tests.PlayMode
                     return UniTask.FromResult(CatalogPage(Chart(1102, "Sacrosanct"), Chart(1117, "Chronomia", "beginner", "append")));
                 });
                 page.OnShown();
-                yield return null;
-                yield return null;
+                // The tiles bind one a frame.
+                for (int frame = 0; frame < 30 && (!page.IsListReady || page.IsFilling); frame++) yield return null;
 
                 Assert.That(page.IsListReady, Is.True);
+                Assert.That(page.IsFilling, Is.False);
                 Assert.That(page.Results.Select(chart => chart.Title), Is.EqualTo(new[] { "Sacrosanct", "Chronomia" }));
                 var texts = page.Root.GetComponentsInChildren<TMP_Text>(true).Select(text => text.text).ToList();
                 Assert.That(texts, Is.SupersetOf(new[] { "Sacrosanct", "MASTER 33", "APPEND 33", "charter  ·  上架", "最新发布", "抽象区", "难度：全部" }));
@@ -197,6 +198,62 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(chips.Select(chip => chip.anchoredPosition.y).Distinct().Count(), Is.GreaterThan(1), "the tags wrap");
                 var panel = (RectTransform)page.Root.Find("Main/Right/Panel");
                 Assert.That(-panel.offsetMax.y, Is.GreaterThanOrEqualTo(-tags.offsetMin.y), "the panel sits below the tags");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AStepwiseCatalogListsOnceItsGridIsBuilt()
+        {
+            // Opened from the server list, the filters and the grid come a frame or two after the tap; the
+            // listing waits for the grid.
+            int requests = 0;
+            var screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                using var page = new OpenSekaiBrowsePage(screen, Session(), (query, number, _) =>
+                {
+                    requests++;
+                    return UniTask.FromResult(CatalogPage(Chart(1102, "Sacrosanct")));
+                }, stepwise: true);
+                screen.Push(page, animate: false);
+                Assert.That(page.Root.Find("Body"), Is.Null, "only the bar on the tap frame");
+                Assert.That(requests, Is.Zero);
+
+                while (page.Steps.MoveNext()) yield return null;
+                for (int frame = 0; frame < 30 && (!page.IsListReady || page.IsFilling); frame++) yield return null;
+
+                Assert.That(requests, Is.EqualTo(1));
+                Assert.That(page.Results.Select(chart => chart.Title), Is.EqualTo(new[] { "Sacrosanct" }));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AStepwisePageShowsItsChartOnceTheStepsRun()
+        {
+            // Opened from a tile, the right column is built a frame or two after the tap.
+            var screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                using var page = new OpenSekaiChartPage(screen, Session(), Chart(1102, "Sacrosanct"),
+                    (_, __) => UniTask.Never<OpenSekaiChartDetail>(System.Threading.CancellationToken.None), stepwise: true);
+                screen.Push(page, animate: false);
+                Assert.That(page.Root.Find("Main/Right"), Is.Null, "only the bar and the left column on the tap frame");
+
+                while (page.Steps.MoveNext()) yield return null;
+
+                var texts = page.Root.GetComponentsInChildren<TMP_Text>(true).Select(text => text.text).ToList();
+                Assert.That(texts, Does.Contain("Sacrosanct"));
+                Assert.That(page.Root.Find("Main/Right/Panel"), Is.Not.Null);
             }
             finally
             {
