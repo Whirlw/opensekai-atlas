@@ -100,6 +100,7 @@ EditMode：
 PlayMode：
 
 - `OpenSekaiPagesTests`：游戏内 opensekai.com 谱面广场的筛选、搜索与返回清除搜索，详情页的署名、分区与标签换行，旧版本副本显示「更新」（接口应答为桩，不联网）。改 `OpenSekaiBrowsePage`、`OpenSekaiChartPage` 或 `SonolusLevelTile` 后必须跑。
+- `ServerEditPanelTests`：服务器卡 ⋯ 菜单的「编辑」打开添加服务器卡并填好现有名称和地址，只改名不联网，改成 opensekai.com 后按网站保存，再点「添加服务器」时卡片回到添加状态（临时服务器列表，不写 `persistentDataPath`）。改 `ServerAddPanel`、`ServerActionsPanel` 或 `ServerRegistry.TryUpdate` 后跑。
 - `LibrarySmokeTests.LibrarySceneBootsAndShowsThePage`：载入 `Assets/Game/Scenes/Library.unity`，等 `LibraryScreen` 起来并断言 `IsReady` 与 `ScreenManager.ExistsInstance`。单独跑 0.43 s，不依赖同一轮里前面的用例留下的场景。
 - `LibrarySmokeTests.InterruptedSonolusUpdateLeavesTheOldPackagePlayableFromTheLibrary` 用四秒短谱验证曲库开局、自动判定、满分结算、返回曲库和释放音频。服务器往返和音频预设也用短谱完成真实播放。
 - `LibrarySmokeTests.ShippedWavePackRegistersEveryManifestCue`：按 `StreamingAssets/sound/manifest.csv` 核对清单内的 WAV 全部注册、长度非零、结算音能起播，以及缺失 cue 只警告一次并返回 0。

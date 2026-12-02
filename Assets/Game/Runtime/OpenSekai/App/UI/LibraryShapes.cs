@@ -8,7 +8,7 @@ namespace OpenSekai.App.UI
     {
         Back, Search, Add, Refresh, Settings, List, Grid, Check, Wave, Play, More,
         Close, Minus, ChevronRight, Export, Trash, Info, Forward,
-        Heart, Comment, Clock, Trophy, Tag, Globe, Download, Browser, User, Bundle, Star, Lock,
+        Heart, Comment, Clock, Trophy, Tag, Globe, Download, Browser, User, Bundle, Star, Lock, Edit,
         ModeAuto, ModePractice, ModeConstantScroll, ModeDeath
     }
 
@@ -535,6 +535,12 @@ namespace OpenSekai.App.UI
                     // A solid body under a tall shackle.
                     return Mathf.Min(RoundedRectRing(point, new Vector2(12f, 15.7f), new Vector2(6.6f, 4.8f), 1.4f, true),
                         Mathf.Min(Mathf.Max(Ring(12, 7.6f, 3.9f), point.y - 7.6f), Mathf.Min(Line(8.1f, 7.6f, 8.1f, 12f), Line(15.9f, 7.6f, 15.9f, 12f))));
+                case LibraryIcon.Edit:
+                    // A pencil writing on a line.
+                    return Mathf.Min(
+                        Mathf.Min(Mathf.Min(Line(5.5f, 15.5f, 15f, 6f), Line(8.5f, 18.5f, 18f, 9f)),
+                            Mathf.Min(Line(15f, 6f, 18f, 9f), Line(13f, 8f, 16f, 11f))),
+                        Mathf.Min(Mathf.Min(Line(5.5f, 15.5f, 4.5f, 19.5f), Line(4.5f, 19.5f, 8.5f, 18.5f)), Line(12.5f, 20f, 19.5f, 20f)));
                 case LibraryIcon.ModeAuto:
                     // A play head inside a turning arrow: the chart plays itself.
                     return Mathf.Min(RefreshDistance(point),

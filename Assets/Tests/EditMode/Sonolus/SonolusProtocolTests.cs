@@ -348,6 +348,42 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         }
 
         [Test]
+        public void EditingAServerKeepsItsPlaceAndItsFiltersOnlyAtTheSameAddress()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "servers-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var registry = new ServerRegistry(root);
+                ServerEntry first = registry.TryAdd(ServerKind.Sonolus, "first", "example.com/first", out string error);
+                ServerEntry second = registry.TryAdd(ServerKind.Sonolus, "second", "example.com/second", out error);
+                var query = new[] { new KeyValuePair<string, string>("genre", "a") };
+                Assert.That(registry.TrySaveAdvancedSearch(first, "advanced", query, out error), Is.True, error);
+                int changes = 0;
+                registry.Changed += () => changes++;
+
+                Assert.That(registry.TryUpdate(first, ServerKind.Sonolus, "renamed", "https://example.com/first/", out error), Is.True, error);
+                Assert.That(first.AdvancedSearch, Is.Not.Null, "the same server keeps its filters");
+                Assert.That(registry.TryUpdate(first, ServerKind.Sonolus, "x", "example.com/second", out error), Is.False);
+                Assert.That(error, Does.Contain("second"), "another saved server's address is refused");
+                Assert.That(registry.TryUpdate(first, ServerKind.WebView, "", "example.org/charts", out error), Is.True, error);
+                Assert.That(changes, Is.EqualTo(2));
+
+                Assert.That(registry.Servers, Is.EqualTo(new[] { first, second }), "edited in place");
+                var reopened = new ServerRegistry(root);
+                ServerEntry saved = reopened.Find(first.Id);
+                Assert.That(reopened.Servers.First(), Is.SameAs(saved));
+                Assert.That(saved.Kind, Is.EqualTo(ServerKind.WebView));
+                Assert.That(saved.Name, Is.EqualTo("example.org"), "an empty name falls back to the host");
+                Assert.That(saved.Address, Is.EqualTo("https://example.org/charts"));
+                Assert.That(saved.AdvancedSearch, Is.Null, "a different server drops the old filters");
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
+        [Test]
         public void AdvancedFiltersAreSavedPerServerAndCanBeCleared()
         {
             string root = Path.Combine(Path.GetTempPath(), "servers-" + Guid.NewGuid().ToString("N"));

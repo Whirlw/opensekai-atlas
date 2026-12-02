@@ -85,7 +85,8 @@ namespace OpenSekai.App.UI
         /// <summary>Above the modals: dropdown lists.</summary>
         internal RectTransform Overlay { get; private set; }
 
-        internal ServerRegistry Registry { get; private set; }
+        /// <summary>The saved servers; tests swap in one kept in a temporary folder.</summary>
+        internal ServerRegistry Registry { get; set; }
         internal SonolusLevelInstaller Installer { get; private set; }
         internal RemoteCovers Covers { get; private set; }
         internal SonolusPreviewPlayer Preview { get; private set; }

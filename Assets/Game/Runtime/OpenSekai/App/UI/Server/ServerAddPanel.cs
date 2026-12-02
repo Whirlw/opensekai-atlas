@@ -14,6 +14,8 @@ namespace OpenSekai.App.UI
     /// too), optionally name it. The type is not chosen: <see cref="ServerAddressClassifier"/> sorts
     /// the address, and an address that could be either is asked for its Sonolus card; one that
     /// answers is a Sonolus server named after its title, any other answer makes it a website.
+    /// The same card edits a saved server (<see cref="OpenEdit"/>): a changed address is sorted
+    /// again the same way, an unchanged one only takes the new name.
     /// </summary>
     internal sealed class ServerAddPanel : IDisposable
     {
@@ -32,6 +34,7 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI _error;
         private readonly Button _confirm;
         private CancellationTokenSource _probe;
+        private ServerEntry _editing;
 
         internal ServerAddPanel(ServerScreen screen, Action<ServerEntry> added)
         {
@@ -40,7 +43,6 @@ namespace OpenSekai.App.UI
             RectTransform root = LibraryUi.CreateRect("AddServer", screen.ModalLayer);
             LibraryUi.Stretch(root);
             _modal = new LibraryModal(root, new Vector2(WIDTH, HEIGHT), "添加服务器", Close, withSubtitle: true);
-            _modal.Subtitle.text = "自动识别 Sonolus 服务器或网站";
             RectTransform body = _modal.Body;
 
             float top = 8f;
@@ -79,11 +81,24 @@ namespace OpenSekai.App.UI
 
         internal bool IsOpen => _modal.IsOpen;
 
-        internal void Open()
+        /// <summary>The saved server the card is editing; null while it adds one.</summary>
+        internal ServerEntry Editing => _editing;
+
+        private string ConfirmLabel => _editing == null ? "添加" : "保存";
+
+        internal void Open() => Show(null);
+
+        /// <summary>Opens the card on a saved server, its name and address filled in.</summary>
+        internal void OpenEdit(ServerEntry entry) => Show(entry);
+
+        private void Show(ServerEntry entry)
         {
             CancelProbe();
-            _address.SetTextWithoutNotify(string.Empty);
-            _name.SetTextWithoutNotify(string.Empty);
+            _editing = entry;
+            _modal.Title.text = entry == null ? "添加服务器" : "编辑服务器";
+            _modal.Subtitle.text = entry == null ? "自动识别 Sonolus 服务器或网站" : "修改名称或地址，改动的地址会重新识别类型";
+            _address.SetTextWithoutNotify(entry?.Address ?? string.Empty);
+            _name.SetTextWithoutNotify(entry?.Name ?? string.Empty);
             _error.text = string.Empty;
             SetBusy(false);
             _modal.Open();
@@ -110,6 +125,15 @@ namespace OpenSekai.App.UI
             }
 
             string name = _name.text;
+            // The address was left as it was: keep the type, no need to ask the server again
+            // (unless a Sonolus server is to be named after its title again).
+            if (_editing != null && SameAddress(_address.text, _editing.Address)
+                && (!string.IsNullOrWhiteSpace(name) || _editing.Kind == ServerKind.WebView))
+            {
+                Save(_editing.Kind, name, _editing.Address);
+                return;
+            }
+
             ServerAddressClassifier.Classification address = ServerAddressClassifier.Classify(_address.text);
             switch (address.Guess)
             {
@@ -117,7 +141,7 @@ namespace OpenSekai.App.UI
                     Fail(address.Error);
                     return;
                 case ServerAddressGuess.Web:
-                    Add(ServerKind.WebView, name, address.Web);
+                    Save(ServerKind.WebView, name, address.Web);
                     return;
                 default:
                     _probe = new CancellationTokenSource();
@@ -141,7 +165,7 @@ namespace OpenSekai.App.UI
                     return;
                 }
 
-                Add(ServerKind.Sonolus, string.IsNullOrWhiteSpace(name) ? info.Title : name, address.Sonolus.BaseUrl);
+                Save(ServerKind.Sonolus, string.IsNullOrWhiteSpace(name) ? info.Title : name, address.Sonolus.BaseUrl);
             }
             catch (OperationCanceledException)
             {
@@ -154,7 +178,7 @@ namespace OpenSekai.App.UI
                 // It answered, but not as a Sonolus server: a website.
                 if (address.Guess == ServerAddressGuess.SonolusOrWeb && ServerAddressClassifier.MeansWebsite(exception))
                 {
-                    Add(ServerKind.WebView, name, address.Web);
+                    Save(ServerKind.WebView, name, address.Web);
                     return;
                 }
 
@@ -162,9 +186,13 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private void Add(ServerKind kind, string name, string address)
+        private void Save(ServerKind kind, string name, string address)
         {
-            ServerEntry entry = _screen.Registry.TryAdd(kind, name, address, out string error);
+            ServerEntry editing = _editing;
+            string error = null;
+            ServerEntry entry = editing == null
+                ? _screen.Registry.TryAdd(kind, name, address, out error)
+                : _screen.Registry.TryUpdate(editing, kind, name, address, out error) ? editing : null;
             if (entry == null)
             {
                 Fail(error);
@@ -173,19 +201,29 @@ namespace OpenSekai.App.UI
 
             UiSound.Play(UiCue.Success);
             _modal.Close();
-            _added?.Invoke(entry);
+            if (editing == null)
+            {
+                _added?.Invoke(entry);
+            }
+            else
+            {
+                _screen.ShowToast("已保存 " + entry.Name);
+            }
         }
+
+        private static bool SameAddress(string typed, string saved) =>
+            string.Equals((typed ?? string.Empty).Trim().TrimEnd('/'), saved?.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
 
         private void Fail(string message)
         {
-            _error.text = message ?? "无法添加该服务器。";
+            _error.text = message ?? (_editing == null ? "无法添加该服务器。" : "无法保存该服务器。");
             UiSound.Play(UiCue.Error);
         }
 
         private void SetBusy(bool busy)
         {
             _confirm.interactable = !busy;
-            _confirm.GetComponentInChildren<TextMeshProUGUI>().text = busy ? "正在连接…" : "添加";
+            _confirm.GetComponentInChildren<TextMeshProUGUI>().text = busy ? "正在连接…" : ConfirmLabel;
             ((Image)_confirm.targetGraphic).color = busy ? LibraryTheme.Colors.ControlActive : LibraryTheme.Colors.TextPrimary;
         }
 

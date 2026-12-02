@@ -11,8 +11,8 @@ namespace OpenSekai.App.UI
 {
     /// <summary>
     /// The first page of the server part: one card per saved server (a Sonolus server opens in
-    /// the game's own pages, a website in the WebView), a button to add one, and a way to remove
-    /// one. Cards use the home page's card frame, so the part looks like where it was opened from.
+    /// the game's own pages, a website in the WebView), a button to add one, and a way to edit or
+    /// remove one. Cards use the home page's card frame, so the part looks like where it was opened from.
     /// </summary>
     internal sealed class ServerListPage : ServerPage
     {
@@ -58,7 +58,7 @@ namespace OpenSekai.App.UI
             yield return null;
             _addPanel = new ServerAddPanel(screen, OnAdded);
             yield return null;
-            _actions = new ServerActionsPanel(screen);
+            _actions = new ServerActionsPanel(screen, _addPanel.OpenEdit);
             yield return null;
             screen.Registry.Changed += OnRegistryChanged;
             // A card a step: the whole list in one step took ~9 ms plus ~10 ms of first layout on a Dimensity 8100.
@@ -244,23 +244,27 @@ namespace OpenSekai.App.UI
         }
     }
 
-    /// <summary>The card a server's ⋯ button opens: open it, or remove it from the list.</summary>
+    /// <summary>The card a server's ⋯ button opens: open it, edit it in the 添加服务器 card, or remove it from the list.</summary>
     internal sealed class ServerActionsPanel : System.IDisposable
     {
+        private const float WIDTH = 760f;
+        private const float ROW_GAP = 16f;
+
         private readonly ServerScreen _screen;
         private readonly LibraryModal _modal;
         private readonly Button _remove;
         private readonly Button _web;
+        private readonly Button _edit;
         private readonly TextMeshProUGUI _removeLabel;
         private ServerEntry _entry;
         private bool _confirming;
 
-        internal ServerActionsPanel(ServerScreen screen)
+        internal ServerActionsPanel(ServerScreen screen, System.Action<ServerEntry> edit)
         {
             _screen = screen;
             RectTransform root = LibraryUi.CreateRect("ServerActions", screen.ModalLayer);
             LibraryUi.Stretch(root);
-            _modal = new LibraryModal(root, new Vector2(760f, 420f), string.Empty, Close, withSubtitle: true);
+            _modal = new LibraryModal(root, new Vector2(WIDTH, HeightFor(3)), string.Empty, Close, withSubtitle: true);
             float button = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
 
             Button open = ServerWidgets.LabelledButton(_modal.Body, "Open", "打开", LibraryIcon.Forward, () =>
@@ -278,7 +282,14 @@ namespace OpenSekai.App.UI
                 Close();
                 ServerChartDownloads.Open(entry.Address, entry.Name);
             }, 300f, button, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Forward);
-            LibraryWidgets.TopStrip((RectTransform)_web.transform, 0f, 0f, 30f + button + 16f, button);
+            LibraryWidgets.TopStrip((RectTransform)_web.transform, 0f, 0f, 30f + button + ROW_GAP, button);
+
+            _edit = ServerWidgets.LabelledButton(_modal.Body, "Edit", "编辑", LibraryIcon.Edit, () =>
+            {
+                ServerEntry entry = _entry;
+                Close();
+                edit(entry);
+            }, 300f, button, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Open);
 
             _remove = ServerWidgets.LabelledButton(_modal.Body, "Remove", "从列表中移除", LibraryIcon.Trash, OnRemove, 300f, button,
                 LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger, UiCue.None);
@@ -287,6 +298,13 @@ namespace OpenSekai.App.UI
         }
 
         internal bool IsOpen => _modal.IsOpen;
+
+        // Rows start 30 below the header and stop one padding above the card's bottom edge.
+        private static float HeightFor(int rows)
+        {
+            float button = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
+            return LibraryTheme.Layout.MODAL_HEADER_HEIGHT + 30f + rows * button + (rows - 1) * ROW_GAP + LibraryTheme.Layout.MODAL_PADDING;
+        }
 
         internal void Open(ServerEntry entry)
         {
@@ -297,8 +315,11 @@ namespace OpenSekai.App.UI
             bool web = entry.Kind == ServerKind.WebView && OpenSekaiSiteClient.IsSite(entry.Address);
             float button = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
             _web.gameObject.SetActive(web);
-            _modal.Resize(new Vector2(760f, web ? 420f + button + 16f : 420f));
-            LibraryWidgets.TopStrip((RectTransform)_remove.transform, 0f, 0f, 30f + (button + 16f) * (web ? 2 : 1), button);
+            // 打开, then 在网页中打开 for opensekai.com, 编辑 and 从列表中移除, one row each.
+            int row = web ? 2 : 1;
+            _modal.Resize(new Vector2(WIDTH, HeightFor(row + 2)));
+            LibraryWidgets.TopStrip((RectTransform)_edit.transform, 0f, 0f, 30f + (button + ROW_GAP) * row, button);
+            LibraryWidgets.TopStrip((RectTransform)_remove.transform, 0f, 0f, 30f + (button + ROW_GAP) * (row + 1), button);
             ServerWidgets.SetLabelledButton(_remove, "从列表中移除", LibraryIcon.Trash,
                 LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
             _modal.Open();

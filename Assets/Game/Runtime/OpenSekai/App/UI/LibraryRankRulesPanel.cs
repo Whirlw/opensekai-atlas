@@ -17,14 +17,18 @@ namespace OpenSekai.App.UI
 
         /// <summary>Kept in step with RankingRules, Best30Index, ChartRankLookup and CommunityRanks.</summary>
         internal const string RULES =
-            HEADING + "哪些谱面是 Ranked" + HEADING_END +
+            HEADING + "三个条件都满足才是 Ranked" + HEADING_END +
+            EMPHASIS + "① 在游戏内「服务器」里下载" + EMPHASIS_END +
+            "游戏靠下载时记下的来源检查 Ranked。从文件导入（包括在浏览器下载后再导入）或本地制作的谱面没有来源，" +
+            "一律是 Unranked，即使同一张谱面在发布方那里是 Ranked\n" +
+            EMPHASIS + "② 来自以下来源" + EMPHASIS_END +
             "· sonolus.sbuga.com 上的全部谱面\n" +
             "· opensekai.com 标为「上架」的谱面\n" +
             "· UntitledCharts 评为 Staff Pick 或 Spotlight 的谱面\n" +
             "· Next SEKAI 官方服务器已审核并发布的谱面\n" +
             "· 玩家在项目仓库申请、经审核收录的谱面（名单随版本更新）\n" +
-            "从文件导入、本地制作或来自其他服务器的谱面都是 Unranked。\n" +
-            SECTION_GAP + HEADING + "本地曲包还要与发布版本一致" + HEADING_END +
+            "其他服务器的谱面都是 Unranked\n" +
+            EMPHASIS + "③ 与发布版本一致" + EMPHASIS_END +
             "· 谱面文件与发布方的版本完全相同，改动过的谱面会变成 Unranked\n" +
             "· 曲包记录的谱面等级与发布等级相同\n" +
             SECTION_GAP + HEADING + "如何确认状态" + HEADING_END +
@@ -45,6 +49,8 @@ namespace OpenSekai.App.UI
         private const string SECTION_GAP = "\n";
         private const string HEADING = "<size=118%><b><color=#F2F4F7>";
         private const string HEADING_END = "</color></b></size>\n";
+        private const string EMPHASIS = "<b><color=#F2F4F7>";
+        private const string EMPHASIS_END = "</color></b>\n";
 
         private readonly LibraryModal _modal;
         private readonly ScrollRect _scroll;

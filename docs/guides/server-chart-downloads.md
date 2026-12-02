@@ -1,6 +1,6 @@
 # 从服务器游玩和下载谱面
 
-从首页进入「服务器」，点击「添加服务器」，输入网址即可，不用选类型：Sonolus 链接（分享链接、`sonolus://`）直接按 Sonolus 服务器添加；opensekai.com 按网站添加；其他地址先向它请求 Sonolus 服务器信息，能读到就是 Sonolus 服务器，读到的不是 Sonolus 数据就按网站添加。连不上时只报错，不猜类型。列表初始为空，由玩家添加站点。
+从首页进入「服务器」，点击「添加服务器」，输入网址即可，不用选类型：Sonolus 链接（分享链接、`sonolus://`）直接按 Sonolus 服务器添加；opensekai.com 按网站添加；其他地址先向它请求 Sonolus 服务器信息，能读到就是 Sonolus 服务器，读到的不是 Sonolus 数据就按网站添加。连不上时只报错，不猜类型。列表初始为空，由玩家添加站点。要改名或换地址，点服务器卡的 ⋯ →「编辑」，会打开同一张卡片并填好现有名称和地址；地址没改只保存名称，改了就按上面的规则重新识别类型。
 
 ## Sonolus 服务器
 
@@ -31,7 +31,7 @@
 
 ## Ranked 与 Ranking Score
 
-sonolus.sbuga.com 的全部谱面、opensekai.com 标为「上架」的谱面、UntitledCharts 的 Staff Pick 与 Spotlight、Next SEKAI 官方服已审核发布的谱面，以及玩家在项目仓库申请并获收录的谱面（见 [CONTRIBUTING.md](../../CONTRIBUTING.md#申请-ranked)）均可获得 Ranked。社区收录名单随版本发布，只对申请时的谱面文件和等级有效，发布方替换谱面或改动等级后自动失效。Sbuga 的下载与临时游玩直接按来源确认资格。旧下载优先使用本地安装记录核对谱面内容和发布等级。Android 浏览器读取当前详情页已经显示的分区和等级，并把它们按谱面 ID 交给对应的下载任务。opensekai.com 的新站（`https://opensekai.com/next/`）是单页应用，换谱面时不重新加载网页，所以改在点下载的那一刻读取，只认页面地址里的谱面 ID 与详情块、在线预览链接一致时显示的分区和等级。旧站的 `/chart?id=` 链接和新站的 `/next/chart?id=` 链接对应同一个谱面 ID。UntitledCharts 使用单谱详情中的 Staff Pick（奖杯）或 Spotlight（奖章）标签。Next SEKAI 按谱面 ID 核对已发布栏目中的文件哈希与等级，审核中和草稿为 Unranked。直接游玩与下载使用同一规则，先前下载的谱面可在曲库中点「检查」。
+sonolus.sbuga.com 的全部谱面、opensekai.com 标为「上架」的谱面、UntitledCharts 的 Staff Pick 与 Spotlight、Next SEKAI 官方服已审核发布的谱面，以及玩家在项目仓库申请并获收录的谱面（见 [CONTRIBUTING.md](../../CONTRIBUTING.md#申请-ranked)）均可获得 Ranked。**只有在游戏内「服务器」里下载的谱面才能检查 Ranked 状态**：从文件导入（包括在手机浏览器下载后再导入）的曲包没有来源记录，一律按 Unranked 计。社区收录名单随版本发布，只对申请时的谱面文件和等级有效，发布方替换谱面或改动等级后自动失效。Sbuga 的下载与临时游玩直接按来源确认资格。旧下载优先使用本地安装记录核对谱面内容和发布等级。Android 浏览器读取当前详情页已经显示的分区和等级，并把它们按谱面 ID 交给对应的下载任务。opensekai.com 的新站（`https://opensekai.com/next/`）是单页应用，换谱面时不重新加载网页，所以改在点下载的那一刻读取，只认页面地址里的谱面 ID 与详情块、在线预览链接一致时显示的分区和等级。旧站的 `/chart?id=` 链接和新站的 `/next/chart?id=` 链接对应同一个谱面 ID。UntitledCharts 使用单谱详情中的 Staff Pick（奖杯）或 Spotlight（奖章）标签。Next SEKAI 按谱面 ID 核对已发布栏目中的文件哈希与等级，审核中和草稿为 Unranked。直接游玩与下载使用同一规则，先前下载的谱面可在曲库中点「检查」。
 
 曲库的 RANKED 标签和「谱面详情」来源链接下方的横幅显示该曲包的状态。有来源链接且状态未知的谱面显示「检查」。下载时若无法解析 Ranked 元数据，曲包导入后记为 Unranked。手动核验遇到无法解析的响应时也记为 Unranked，按钮变为「详情」。
 
