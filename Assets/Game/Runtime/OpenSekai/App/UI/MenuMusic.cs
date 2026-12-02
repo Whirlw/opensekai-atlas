@@ -10,7 +10,8 @@ namespace OpenSekai.App.UI
     /// preview, a pack audition or the start of a live holds it: it fades out under them and, a moment
     /// after the last one lets go, fades back in from where it paused, so quick switches between
     /// previews never let it pop in between. It outlives the scene, so leaving for a live fades it out
-    /// instead of cutting it. Volume is <see cref="ApplicationLocalSettings.MenuMusicVolume"/>, apart
+    /// instead of cutting it. On a cold start with the splash it waits for the splash's hit and comes in
+    /// on it at once (<see cref="PlayNow"/>). Volume is <see cref="ApplicationLocalSettings.MenuMusicVolume"/>, apart
     /// from the songs' own music.
     /// </summary>
     internal sealed class MenuMusic : MonoBehaviour
@@ -80,6 +81,26 @@ namespace OpenSekai.App.UI
 
         internal static bool IsHeldBy(UnityEngine.Object holder) => _holders.Contains(holder);
 
+        /// <summary>
+        /// Starts the music this frame at full level, with no delay and no fade: from the start of the
+        /// loop the first time, otherwise from where it paused. The splash calls it on its hit, so the
+        /// loop comes in on the note. Does nothing while anything still silences the music.
+        /// </summary>
+        internal static void PlayNow()
+        {
+            MenuMusic music = _instance;
+            DropDestroyedHolders();
+            if (music == null || music._source.clip == null || music.IsSilenced())
+            {
+                return;
+            }
+
+            music._heldAt = float.NegativeInfinity;
+            music._gain = 1f;
+            music.StartSource();
+            music._source.volume = Volume();
+        }
+
         /// <summary>Removes the player and every hold; for tests.</summary>
         internal static void Shutdown()
         {
@@ -118,21 +139,14 @@ namespace OpenSekai.App.UI
 
         private void Update()
         {
-            for (int i = _holders.Count - 1; i >= 0; i--)
-            {
-                if (_holders[i] == null)
-                {
-                    _holders.RemoveAt(i);
-                }
-            }
-
+            DropDestroyedHolders();
             if (_source.clip == null)
             {
                 return;
             }
 
             float now = Time.unscaledTime;
-            bool silenced = _scene == null || _applicationPaused || _holders.Count > 0 || (_isStarting?.Invoke() ?? false);
+            bool silenced = IsSilenced();
             if (silenced)
             {
                 _heldAt = now;
@@ -140,20 +154,7 @@ namespace OpenSekai.App.UI
 
             if (!silenced && now - _heldAt >= RETURN_DELAY)
             {
-                if (!_source.isPlaying)
-                {
-                    if (_resumable)
-                    {
-                        _source.UnPause();
-                    }
-                    else
-                    {
-                        _source.Play();
-                    }
-
-                    _resumable = true;
-                }
-
+                StartSource();
                 _gain = Mathf.MoveTowards(_gain, 1f, Time.unscaledDeltaTime / FADE_IN);
             }
             else
@@ -168,6 +169,39 @@ namespace OpenSekai.App.UI
 
             // Squared gain, like the previews, so the fade sounds even.
             _source.volume = Volume() * _gain * _gain;
+        }
+
+        private static void DropDestroyedHolders()
+        {
+            for (int i = _holders.Count - 1; i >= 0; i--)
+            {
+                if (_holders[i] == null)
+                {
+                    _holders.RemoveAt(i);
+                }
+            }
+        }
+
+        private bool IsSilenced() =>
+            _scene == null || _applicationPaused || _holders.Count > 0 || (_isStarting?.Invoke() ?? false);
+
+        private void StartSource()
+        {
+            if (_source.isPlaying)
+            {
+                return;
+            }
+
+            if (_resumable)
+            {
+                _source.UnPause();
+            }
+            else
+            {
+                _source.Play();
+            }
+
+            _resumable = true;
         }
 
         private void OnApplicationPause(bool paused)

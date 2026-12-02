@@ -80,6 +80,32 @@ namespace OpenSekai.Tests.PlayMode
             yield return WaitFor(() => music.Gain > 0f && music.Source.isPlaying, MenuMusic.RETURN_DELAY + 1f, "back in the next library scene");
         }
 
+        [UnityTest]
+        public IEnumerator PlayNowStartsTheLoopAtOnceWhenTheSplashLetsGo()
+        {
+            var splash = new GameObject("Splash");
+            MenuMusic music = MenuMusic.Attach(_scene, () => _starting, _clip);
+            MenuMusic.Hold(splash, true);
+            yield return Wait(MenuMusic.RETURN_DELAY + 0.2f);
+            Assert.That(music.Source.isPlaying, Is.False, "the splash keeps the music back until its hit");
+
+            var preview = new GameObject("Preview");
+            MenuMusic.Hold(preview, true);
+            MenuMusic.Hold(splash, false);
+            MenuMusic.PlayNow();
+            Assert.That(music.Source.isPlaying, Is.False, "another holder still keeps it down");
+            MenuMusic.Hold(preview, false);
+            Object.Destroy(preview);
+
+            MenuMusic.PlayNow();
+            Assert.That(music.Source.isPlaying, Is.True, "starts on the hit, without the return delay");
+            Assert.That(music.Gain, Is.EqualTo(1f), "at full level, without the fade");
+            Assert.That(music.Source.time, Is.LessThan(0.05f), "from the start of the loop");
+            yield return null;
+            Assert.That(music.Gain, Is.EqualTo(1f), "the next update keeps it up");
+            Object.Destroy(splash);
+        }
+
         private static IEnumerator Wait(float seconds)
         {
             float until = Time.unscaledTime + seconds;

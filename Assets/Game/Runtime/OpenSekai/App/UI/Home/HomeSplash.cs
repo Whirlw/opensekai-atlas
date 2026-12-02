@@ -75,12 +75,17 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI _wordmark;
         private readonly TextMeshProUGUI _tagline;
         private readonly Button _skip;
+        private readonly SplashHitSound _hitSound;
 
         private readonly HomeBackdrop _backdrop;
         private readonly BrandEmblem _emblem;
         private readonly HomeView _home;
 
         private const float MAX_FRAME_SECONDS = 0.05f;
+
+        /// <summary>How long the first frame waits for the hit's sound before the sequence goes on without it.</summary>
+        private const float MAX_SOUND_WAIT = 2f;
+        private float _soundWait;
         private bool _paused;
         private float _time = -1f;
         private bool _docked = true;
@@ -174,15 +179,22 @@ namespace OpenSekai.App.UI
             _skip.targetGraphic = catcher;
             _skip.onClick.AddListener(Skip);
 
+            _hitSound = new SplashHitSound(parent);
             _stage.gameObject.SetActive(false);
         }
 
         internal bool IsPlaying { get; private set; }
 
-        /// <summary>Plays the sequence from the start; <paramref name="onDone"/> runs when the home page has settled.</summary>
+        /// <summary>
+        /// Plays the sequence from the start; <paramref name="onDone"/> runs when the home page has settled.
+        /// The menu music waits for the hit, where its loop starts on the note.
+        /// </summary>
         internal void Play(Action onDone)
         {
             Stop();
+            MenuMusic.Hold(_stage, true);
+            _hitSound.Prepare();
+            _soundWait = 0f;
             _onDone = onDone;
             Evaluate(0f);
             IsPlaying = true;
@@ -192,6 +204,13 @@ namespace OpenSekai.App.UI
         {
             if (!IsPlaying || _paused) return;
             if (_time == HANDOFF && !jacketsReady) return;
+            // The first frame shows only the ground, so holding it while the hit's sound loads looks
+            // like a slightly longer launch; counted in clamped frames, so one stall does not use it up.
+            if (_time <= 0f && !_hitSound.IsReady && _soundWait < MAX_SOUND_WAIT)
+            {
+                _soundWait += Mathf.Min(deltaTime, MAX_FRAME_SECONDS);
+                return;
+            }
             // Cold-start stalls should stretch the animation instead of skipping its reveal.
             float next = _time + Mathf.Min(deltaTime, MAX_FRAME_SECONDS);
             if (_time < HANDOFF) next = Mathf.Min(next, HANDOFF);
@@ -224,6 +243,7 @@ namespace OpenSekai.App.UI
 
         internal void Stop()
         {
+            MenuMusic.Hold(_stage, false);
             IsPlaying = false;
             _paused = false;
             _onDone = null;
@@ -232,14 +252,18 @@ namespace OpenSekai.App.UI
         public void Dispose()
         {
             Stop();
+            _hitSound.Dispose();
         }
 
         private void Advance(float time)
         {
-            // The hit's sound plays only when the timeline runs across it, not when it jumps.
+            // The hit's sound plays only when the timeline runs across it, not when it jumps; the
+            // menu music's loop starts with it.
             if (_time < HIT && time >= HIT && time - _time < 0.1f)
             {
-                UiSound.Play(UiCue.Start);
+                _hitSound.Play();
+                MenuMusic.Hold(_stage, false);
+                MenuMusic.PlayNow();
             }
 
             Evaluate(time);
@@ -259,6 +283,12 @@ namespace OpenSekai.App.UI
         internal void Evaluate(float time)
         {
             _time = time;
+            if (time >= HIT)
+            {
+                // Jumped past the hit (a tap, a seek): the music comes in the usual way, fading in.
+                MenuMusic.Hold(_stage, false);
+            }
+
             _stage.gameObject.SetActive(time < Length);
             _skip.gameObject.SetActive(time < HANDOFF);
 
