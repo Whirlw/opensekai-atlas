@@ -265,11 +265,25 @@ namespace OpenSekai.Infrastructure.Packages
 
         /// <summary>Call on Unity's main thread. Extraction reports progress on a worker thread;
         /// callbacks that access Unity objects must dispatch to the main thread. Publication resumes on Unity's context.</summary>
-        public async Task<SongPackage> ImportDownloadedZipAsync(string zipPath, string downloadId, Action<float> progress = null,
-            SongPackageSource source = null)
-        {
+        public Task<SongPackage> ImportDownloadedZipAsync(string zipPath, string downloadId, Action<float> progress = null,
+            SongPackageSource source = null) =>
             // A deterministic receipt allows a completed download to be acknowledged after a process restart.
-            string receipt = "server-" + long.Parse(downloadId).ToString();
+            ImportReceiptZipAsync(zipPath, "server-" + long.Parse(downloadId).ToString(), progress, source);
+
+        /// <summary>
+        /// Installs a chart downloaded from opensekai.com inside the game into <c>opensekai-&lt;id&gt;</c>,
+        /// its own folder, so it never meets an Android download's receipt. Returns the installed
+        /// package when that folder already holds one.
+        /// </summary>
+        internal Task<SongPackage> ImportOpenSekaiZipAsync(string zipPath, long chartId, SongPackageSource source) =>
+            ImportReceiptZipAsync(zipPath, OpenSekaiReceipt(chartId), null, source);
+
+        internal static string OpenSekaiReceipt(long chartId) =>
+            "opensekai-" + (chartId > 0 ? chartId : throw new ArgumentOutOfRangeException(nameof(chartId))).ToString();
+
+        private async Task<SongPackage> ImportReceiptZipAsync(string zipPath, string receipt, Action<float> progress,
+            SongPackageSource source)
+        {
             string installed = RequirePackageDirectory(Path.Combine(RootDirectory, receipt));
             if (File.Exists(Path.Combine(installed, SongPackageStorage.MANIFEST_FILE_NAME)))
             {
@@ -280,37 +294,80 @@ namespace OpenSekai.Infrastructure.Packages
             string staging = ImportStagingPath(Guid.NewGuid());
             try
             {
-                // Android's StatFs query uses JNI. Capture it on Unity's thread before Task.Run.
-                long? availableBytes = SafeZipExtractor.GetAvailableBytes(staging);
-                var prepared = await Task.Run(() =>
-                {
-                    SafeZipExtractor.Extract(zipPath, staging, progress, availableBytes);
-                    string folder = FindEntryRoot(staging);
-                    if (folder == null) throw new InvalidDataException("曲包缺少 manifest.json。");
-                    var manifest = ReadImportManifest(Path.Combine(folder, SongPackageStorage.MANIFEST_FILE_NAME));
-                    var entry = new SongPackage(folder, manifest);
-                    string score = entry.ScorePath;
-                    if (!File.Exists(score)) throw new InvalidDataException("曲包缺少谱面文件。");
-                    bool native = RuntimeChartLoader.IsNextRushChart(entry);
-                    bool needsSusConversion = !native && !Path.GetExtension(score).Equals(".json", StringComparison.OrdinalIgnoreCase);
-                    if (native) NextRushChartLoader.ReadFile(score);
-                    else if (!needsSusConversion && ChartFileReader.Read(entry) == null) throw new InvalidDataException("谱面内容无效。");
-                    manifest.importedAtUtc = DateTimeOffset.UtcNow;
-                    WriteManifest(folder, manifest);
-                    source?.WriteWeb(folder);
-                    return (entry, needsSusConversion);
-                });
-                // SUS conversion loads the game's resource configuration and must stay on Unity's thread.
-                if (prepared.needsSusConversion) ChartFileReader.Read(prepared.entry);
+                SongPackage prepared = await PrepareZipAsync(zipPath, staging, progress, source);
                 RequirePackageDirectory(installed);
                 Directory.CreateDirectory(RootDirectory);
-                Directory.Move(prepared.entry.RootDirectory, installed);
-                return Track(new SongPackage(installed, prepared.entry.Manifest));
+                Directory.Move(prepared.RootDirectory, installed);
+                return Track(new SongPackage(installed, prepared.Manifest));
             }
             finally
             {
                 if (Directory.Exists(staging)) Directory.Delete(staging, true);
             }
+        }
+
+        /// <summary>
+        /// Puts the publisher's newer package in place of the installed one in <paramref name="directory"/>,
+        /// keeping the folder, so the library keeps its place for it. The new package is unpacked and
+        /// checked first; the old one is moved aside only for the swap and restored if that fails.
+        /// </summary>
+        internal async Task<SongPackage> ReplaceWithZipAsync(string zipPath, string directory, SongPackageSource source)
+        {
+            string installed = RequirePackageDirectory(directory);
+            if (!File.Exists(Path.Combine(installed, SongPackageStorage.MANIFEST_FILE_NAME)))
+                throw new InvalidDataException("要更新的曲包已不在曲库中。");
+            string staging = ImportStagingPath(Guid.NewGuid());
+            string retired = ImportStagingPath(Guid.NewGuid());
+            try
+            {
+                SongPackage prepared = await PrepareZipAsync(zipPath, staging, null, source);
+                RequirePackageDirectory(installed);
+                Directory.Move(installed, retired);
+                try
+                {
+                    Directory.Move(prepared.RootDirectory, installed);
+                }
+                catch
+                {
+                    Directory.Move(retired, installed);
+                    throw;
+                }
+
+                return Track(new SongPackage(installed, prepared.Manifest));
+            }
+            finally
+            {
+                if (Directory.Exists(staging)) Directory.Delete(staging, true);
+                DeleteOwnedTree(retired);
+            }
+        }
+
+        // Unpacks and checks a downloaded package in staging, ready to be moved into the library.
+        private async Task<SongPackage> PrepareZipAsync(string zipPath, string staging, Action<float> progress, SongPackageSource source)
+        {
+            // Android's StatFs query uses JNI. Capture it on Unity's thread before Task.Run.
+            long? availableBytes = SafeZipExtractor.GetAvailableBytes(staging);
+            var prepared = await Task.Run(() =>
+            {
+                SafeZipExtractor.Extract(zipPath, staging, progress, availableBytes);
+                string folder = FindEntryRoot(staging);
+                if (folder == null) throw new InvalidDataException("曲包缺少 manifest.json。");
+                var manifest = ReadImportManifest(Path.Combine(folder, SongPackageStorage.MANIFEST_FILE_NAME));
+                var entry = new SongPackage(folder, manifest);
+                string score = entry.ScorePath;
+                if (!File.Exists(score)) throw new InvalidDataException("曲包缺少谱面文件。");
+                bool native = RuntimeChartLoader.IsNextRushChart(entry);
+                bool needsSusConversion = !native && !Path.GetExtension(score).Equals(".json", StringComparison.OrdinalIgnoreCase);
+                if (native) NextRushChartLoader.ReadFile(score);
+                else if (!needsSusConversion && ChartFileReader.Read(entry) == null) throw new InvalidDataException("谱面内容无效。");
+                manifest.importedAtUtc = DateTimeOffset.UtcNow;
+                WriteManifest(folder, manifest);
+                source?.WriteWeb(folder);
+                return (entry, needsSusConversion);
+            });
+            // SUS conversion loads the game's resource configuration and must stay on Unity's thread.
+            if (prepared.needsSusConversion) ChartFileReader.Read(prepared.entry);
+            return prepared.entry;
         }
 		public string ExportZip(SongPackage entry, string destinationPath = null)
 		{

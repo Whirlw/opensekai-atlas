@@ -4,6 +4,7 @@ using LitMotion;
 using LitMotion.Extensions;
 using OpenSekai.App.Server;
 using OpenSekai.App.Playback;
+using OpenSekai.Infrastructure.OpenSekaiSite;
 using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
@@ -13,9 +14,10 @@ namespace OpenSekai.App.UI
 {
     /// <summary>
     /// The 服务器 part of the app: the list of saved servers, and for a Sonolus server its level
-    /// home page, searches and level pages, all drawn by the game. A website server opens in the
-    /// system WebView instead. Like the home page and the library it builds its own camera and
-    /// canvas and shares the Library scene with them; only one of the three is drawn at a time.
+    /// home page, searches and level pages, all drawn by the game. So is opensekai.com, through its
+    /// JSON API; any other website server opens in the system WebView instead. Like the home page
+    /// and the library it builds its own camera and canvas and shares the Library scene with them;
+    /// only one of the three is drawn at a time.
     /// The home page decides when it comes and goes (<see cref="SetPresented"/>,
     /// <see cref="PlayExit"/>); inside, pages stack and slide.
     /// </summary>
@@ -91,7 +93,7 @@ namespace OpenSekai.App.UI
         /// <summary>Accent of the current cover, for buttons and selection.</summary>
         internal Color32 Accent => (Color32)_accent;
 
-        internal Sprite CurrentCover => (Top as SonolusLevelPage)?.Cover;
+        internal Sprite CurrentCover => (Top as SonolusLevelPage)?.Cover ?? (Top as OpenSekaiChartPage)?.Cover;
 
         internal static ServerScreen Create(bool deferBuild = false)
         {
@@ -293,7 +295,16 @@ namespace OpenSekai.App.UI
             if (entry.Kind == ServerKind.WebView)
             {
                 UiSound.Play(UiCue.Forward);
-                ServerChartDownloads.Open(entry.Address, entry.Name);
+                // opensekai.com has a JSON API, so the game browses it itself; other sites open in the WebView.
+                if (OpenSekaiSiteClient.IsSite(entry.Address))
+                {
+                    Push(new OpenSekaiBrowsePage(this, new OpenSekaiSession(entry)));
+                }
+                else
+                {
+                    ServerChartDownloads.Open(entry.Address, entry.Name);
+                }
+
                 return;
             }
 
@@ -306,6 +317,17 @@ namespace OpenSekai.App.UI
 
             UiSound.Play(UiCue.Forward);
             Push(new SonolusBrowsePage(this, new SonolusSession(entry, address)));
+        }
+
+        internal void OpenOpenSekaiChart(OpenSekaiSession session, OpenSekaiChart chart)
+        {
+            if (chart == null)
+            {
+                return;
+            }
+
+            UiSound.Play(UiCue.Forward);
+            Push(new OpenSekaiChartPage(this, session, chart));
         }
 
         internal void OpenLevel(SonolusSession session, SonolusLevel level)

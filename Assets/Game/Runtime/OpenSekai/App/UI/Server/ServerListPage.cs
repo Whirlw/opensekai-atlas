@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using LitMotion;
 using LitMotion.Extensions;
 using OpenSekai.App.Server;
+using OpenSekai.Infrastructure.OpenSekaiSite;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -198,6 +199,7 @@ namespace OpenSekai.App.UI
             internal Card(RectTransform parent, ServerEntry entry, System.Action<ServerEntry> open, System.Action<ServerEntry> more)
             {
                 bool sonolus = entry.Kind == ServerKind.Sonolus;
+                bool native = sonolus || OpenSekaiSiteClient.IsSite(entry.Address);
                 Color32 tint = sonolus ? HomeTheme.Colors.Periwinkle : HomeTheme.Colors.Rose;
                 Root = LibraryUi.CreateRect("Server-" + entry.Id, parent);
                 _frame = new HomeCardFrame(Root, "Card", HomeTheme.Layout.CARD_RADIUS, () => open(entry), 0.975f);
@@ -222,8 +224,9 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.TopStrip(address.rectTransform, pad, pad + 100f, pad + 94f, 30f);
 
                 string what = sonolus ? "游戏内浏览 · 高级搜索 · 下载"
+                    : native ? "游戏内浏览 · 筛选 · 下载"
                     : Application.platform == RuntimePlatform.Android ? "曲包下载后自动导入" : "网页浏览 · 曲包下载";
-                RectTransform chip = ServerWidgets.Chip(content, what, sonolus ? LibraryIcon.Search : LibraryIcon.Download,
+                RectTransform chip = ServerWidgets.Chip(content, what, native ? LibraryIcon.Search : LibraryIcon.Download,
                     HomeTheme.Colors.Chip, LibraryTheme.Colors.TextSecondary, out float chipWidth, 44f);
                 LibraryWidgets.Place(chip, Vector2.zero, Vector2.zero, new Vector2(pad, pad - 6f), new Vector2(chipWidth, 44f));
 
@@ -247,6 +250,7 @@ namespace OpenSekai.App.UI
         private readonly ServerScreen _screen;
         private readonly LibraryModal _modal;
         private readonly Button _remove;
+        private readonly Button _web;
         private readonly TextMeshProUGUI _removeLabel;
         private ServerEntry _entry;
         private bool _confirming;
@@ -267,9 +271,17 @@ namespace OpenSekai.App.UI
             }, 300f, button, LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.TopStrip((RectTransform)open.transform, 0f, 0f, 30f, button);
 
+            // opensekai.com opens in the game; its website stays one tap away for comments and uploads.
+            _web = ServerWidgets.LabelledButton(_modal.Body, "Web", "在网页中打开", LibraryIcon.Browser, () =>
+            {
+                ServerEntry entry = _entry;
+                Close();
+                ServerChartDownloads.Open(entry.Address, entry.Name);
+            }, 300f, button, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Forward);
+            LibraryWidgets.TopStrip((RectTransform)_web.transform, 0f, 0f, 30f + button + 16f, button);
+
             _remove = ServerWidgets.LabelledButton(_modal.Body, "Remove", "从列表中移除", LibraryIcon.Trash, OnRemove, 300f, button,
                 LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger, UiCue.None);
-            LibraryWidgets.TopStrip((RectTransform)_remove.transform, 0f, 0f, 30f + button + 16f, button);
             _removeLabel = _remove.GetComponentInChildren<TextMeshProUGUI>();
             root.gameObject.SetActive(false);
         }
@@ -282,6 +294,11 @@ namespace OpenSekai.App.UI
             _confirming = false;
             _modal.Title.text = entry.Name;
             _modal.Subtitle.text = (entry.Kind == ServerKind.Sonolus ? "Sonolus 服务器" : "网页服务器") + "  ·  " + entry.DisplayAddress;
+            bool web = entry.Kind == ServerKind.WebView && OpenSekaiSiteClient.IsSite(entry.Address);
+            float button = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
+            _web.gameObject.SetActive(web);
+            _modal.Resize(new Vector2(760f, web ? 420f + button + 16f : 420f));
+            LibraryWidgets.TopStrip((RectTransform)_remove.transform, 0f, 0f, 30f + (button + 16f) * (web ? 2 : 1), button);
             ServerWidgets.SetLabelledButton(_remove, "从列表中移除", LibraryIcon.Trash,
                 LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
             _modal.Open();

@@ -32,10 +32,12 @@ namespace OpenSekai.App.UI
 
         internal bool IsLoading => _load != null;
 
-        internal void Play(SonolusServerAddress server, SonolusLevel level)
+        internal void Play(SonolusServerAddress server, SonolusLevel level) => Play(server, level?.Preview ?? level?.Bgm, 0f);
+
+        /// <param name="startSeconds">Where in the clip to start, as for a whole song with a preview point; 0 when past its end.</param>
+        internal void Play(SonolusServerAddress server, SonolusSrl resource, float startSeconds)
         {
             Stop(false);
-            SonolusSrl resource = level?.Preview ?? level?.Bgm;
             if (server == null || resource == null)
             {
                 StateChanged?.Invoke(false);
@@ -43,7 +45,7 @@ namespace OpenSekai.App.UI
             }
 
             _load = new CancellationTokenSource();
-            LoadAsync(server, resource, _load.Token).Forget();
+            LoadAsync(server, resource, Mathf.Max(0f, startSeconds), _load.Token).Forget();
         }
 
         /// <param name="fade">Fade out rather than cut.</param>
@@ -75,7 +77,7 @@ namespace OpenSekai.App.UI
             StateChanged?.Invoke(false);
         }
 
-        private async UniTaskVoid LoadAsync(SonolusServerAddress server, SonolusSrl resource, CancellationToken cancellationToken)
+        private async UniTaskVoid LoadAsync(SonolusServerAddress server, SonolusSrl resource, float startSeconds, CancellationToken cancellationToken)
         {
             string path = null;
             try
@@ -103,7 +105,7 @@ namespace OpenSekai.App.UI
 
                     AudioClip clip = DownloadHandlerAudioClip.GetContent(request);
                     cancellationToken.ThrowIfCancellationRequested();
-                    StartClip(clip);
+                    StartClip(clip, startSeconds);
                 }
             }
             catch (OperationCanceledException)
@@ -128,7 +130,7 @@ namespace OpenSekai.App.UI
             _load = null;
         }
 
-        private void StartClip(AudioClip clip)
+        private void StartClip(AudioClip clip, float startSeconds)
         {
             if (_source == null)
             {
@@ -145,6 +147,7 @@ namespace OpenSekai.App.UI
             _source.volume = 0f;
             _fade = 0f;
             _stopping = false;
+            _source.time = startSeconds < clip.length - 1f ? startSeconds : 0f;
             _source.Play();
             _load?.Dispose();
             _load = null;

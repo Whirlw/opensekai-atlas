@@ -1,6 +1,6 @@
 # 从服务器游玩和下载谱面
 
-从首页进入「服务器」，点击「添加服务器」，选择「Sonolus」或「网页」。列表初始为空，由玩家添加站点。
+从首页进入「服务器」，点击「添加服务器」，输入网址即可，不用选类型：Sonolus 链接（分享链接、`sonolus://`）直接按 Sonolus 服务器添加；opensekai.com 按网站添加；其他地址先向它请求 Sonolus 服务器信息，能读到就是 Sonolus 服务器，读到的不是 Sonolus 数据就按网站添加。连不上时只报错，不猜类型。列表初始为空，由玩家添加站点。
 
 ## Sonolus 服务器
 
@@ -10,9 +10,20 @@
 3. 从详情页直接开局，结算后可返回同一详情页。已下载的谱面使用本地文件。未下载的谱面暂存在当前进程的内存中，重启后需重新获取。
 4. 游玩后返回详情并点「下载」。相同资源仍在缓存时，游戏直接保存到曲库。安装成功后会释放该谱面的临时缓存。
 
-要游玩 Next SEKAI 普通谱，在「添加服务器」中选择「Sonolus」，输入 `https://coconut.sonolus.com/next-sekai`。点「游玩」或「下载」后，游戏会先检查谱面，再读取音乐。遇到动态舞台或非零音符高度时，详情页会显示具体原因。
+要游玩 Next SEKAI 普通谱，在「添加服务器」中输入 `https://coconut.sonolus.com/next-sekai`。点「游玩」或「下载」后，游戏会先检查谱面，再读取音乐。遇到动态舞台或非零音符高度时，详情页会显示具体原因。
 
 共用加载器的功能范围见 [NextRUSH+ 兼容清单](../architecture/next-rush-compatibility.md)。服务器浏览、缓存和安装机制见 [服务器页面](../architecture/server-screen.md)。
+
+## opensekai.com
+
+添加 `https://opensekai.com/next/`（或 `opensekai.com`）后，游戏直接在游戏内浏览它，和 Sonolus 服务器一样：
+
+1. 谱面广场按最新发布显示，可搜索曲名、谱师或标签，按热度或定数排序，并按分区（上架 / 未上架 / 抽象区）和难度筛选，滚到底自动加载下一页。
+2. 谱面详情显示等级、难度、分区、署名、标签、简介和浏览 / 下载数，进入后自动从上传者设定的试听起点播放音乐。
+3. 「下载」把网站的曲包加入曲库；「下载并游玩」下载后直接开局，已下载的谱面显示「游玩」。上架谱面入库即为 Ranked。
+4. 评论、点赞评分、登录和上传仍在网站上做：详情页右上的「评论 · 网页」、广场顶栏的「网页」，或服务器卡 ⋯ 菜单里的「在网页中打开」。
+
+谱面在网站上更新后，详情页的「已下载」会变成「更新」，点它下载新版本并替换曲库里的旧曲包（原位置不变）。在游戏内下载的曲包记着网站的版本号；从网页下载的没有，打开详情时会和网站公开的谱面文件比对一次，相同就记下当前版本号。
 
 ## Android 网页服务器
 
@@ -35,7 +46,7 @@ sonolus.sbuga.com 的全部谱面、opensekai.com 标为「上架」的谱面、
 主要文件：
 
 - `HomeView` / `HomeScreen`：服务器卡、进出动画、进度和导入结果提示、曲库刷新。
-- `ServerScreen` / `ServerListPage`：服务器列表与添加；网页服务器经 `ServerChartDownloads.Open(url, title)` 打开。
+- `ServerScreen` / `ServerListPage`：服务器列表与添加；网页服务器经 `ServerChartDownloads.Open(url, title)` 打开（opensekai.com 改在游戏内浏览，见 [服务器页面](../architecture/server-screen.md#opensekaicom原生)）。
 - `ChartBrowserActivity.java`：WebView、顶栏（返回 / 站名与状态 / 刷新 / 关闭）、加载进度条、返回键与手势、生命周期及销毁。
 - `MiniWebView.java`：DownloadManager、Cookie / User-Agent / Referer、持久任务记录和查询。
 - `ServerChartDownloads.cs`：启动及返回前台后的轮询、串行导入、状态提示和重试。
@@ -63,8 +74,8 @@ Android 10–16 使用相同的系统下载与应用专属目录 API；Android 1
 
 ## 验证清单
 
-1. Android 构建进入首页，点服务器，添加一个网页服务器（例如 `https://opensekai.com/next/`）并打开，确认网页打开，登录/人机验证可用。
-2. 下载一个真实曲包，返回游戏，确认自动出现进度、成功提示，曲库能找到并播放。在 opensekai.com 新站从谱面广场点进一张上架谱面（不刷新网页）再下载，确认导入后直接是 Ranked。
+1. Android 构建进入首页，点服务器，添加 `https://opensekai.com/next/`，从卡片 ⋯ 菜单点「在网页中打开」，确认网页打开，登录/人机验证可用。直接点卡片则进入游戏内的谱面广场。
+2. 下载一个真实曲包，返回游戏，确认自动出现进度、成功提示，曲库能找到并播放。在 opensekai.com 新站从谱面广场点进一张上架谱面（不刷新网页）再下载，确认导入后直接是 Ranked。在游戏内的广场打开同一张谱面，确认显示「游玩」。
 3. 同时下载多个谱面；未知 Content-Length 不显示错误百分比。
 4. 关闭/重复打开网页、网页返回、返回手势、旋转屏幕和切后台，确认界面与下载正常。
 5. 下载期间断网再恢复；模拟磁盘不足、404、无效 ZIP，确认失败提示和重试。

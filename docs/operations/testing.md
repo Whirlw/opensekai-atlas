@@ -95,9 +95,11 @@ EditMode：
 - `LiveContextTests`：`LiveContext.FromRetainedBoot()` 把 `UserDataManager`、`EntryPoint.PlayMode`、`PlaySessionContext` 的五个事实逐项抄进上下文；缺 Boot 时其余字段仍完整，null 会话字段降级成空串，两次读取互不影响。用例在 `[SetUp]/[TearDown]` 里存旧值并写回，不会污染同一进程里的其它用例。
 - `Resources/GeneratedAssetSaveGuardTests` 覆盖四个思源字体和 TMP 的 LiberationSans 后备字体，包括有意重烘的保存范围、预烘省略号的构建设置，以及真实字体写入新字后的磁盘哈希和内存还原。**动到 `GeneratedAssetSaveGuard`、字体资产或清单时必须跑它**。
 - `Resources/ResourceCatalogTests`：`ResourceCatalog` 里每条固定 `Resources` 路径都能加载、类型正确、回退只在主路径失败时生效；另含两条字体相关断言——`Fonts/SourceHanSansSC-Medium` 能被 TMP 建成字面、以及 `LibraryUi.EnsureRequiredGlyphs` 能对三条来源（bundled / OS / 项目资产）补上省略号字形。项目 SDF 资产在用例里是**克隆**后操作的，避免编辑器回写被跟踪的 `.asset`。
+- `Sonolus/OpenSekaiSiteTests`：opensekai.com 的广场条目、详情、筛选参数、下载链接只认本谱面和站方存储、入库目录 `opensekai-<id>` 不与网页下载的 `server-<n>` 相撞、Ranked 键为 `os-<id>`、更新在原目录换下旧曲包并记下版本、按版本号或公开谱面判断过时。`Sonolus/ServerAddressClassifierTests` 固定添加服务器时的类型判断。改 `Infrastructure/OpenSekaiSite/`、`App/Server/ServerAddressClassifier.cs`、`SongPackageManager.ReplaceWithZipAsync` 或 `SongPackageManager.ImportOpenSekaiZipAsync` 后必须跑。联网的 `BrowsesAndInstallsFromTheLiveSite` 为 `[Explicit]`，会给网站计一次下载。
 
 PlayMode：
 
+- `OpenSekaiPagesTests`：游戏内 opensekai.com 谱面广场的筛选、搜索与返回清除搜索，详情页的署名、分区与标签换行，旧版本副本显示「更新」（接口应答为桩，不联网）。改 `OpenSekaiBrowsePage`、`OpenSekaiChartPage` 或 `SonolusLevelTile` 后必须跑。
 - `LibrarySmokeTests.LibrarySceneBootsAndShowsThePage`：载入 `Assets/Game/Scenes/Library.unity`，等 `LibraryScreen` 起来并断言 `IsReady` 与 `ScreenManager.ExistsInstance`。单独跑 0.43 s，不依赖同一轮里前面的用例留下的场景。
 - `LibrarySmokeTests.InterruptedSonolusUpdateLeavesTheOldPackagePlayableFromTheLibrary` 用四秒短谱验证曲库开局、自动判定、满分结算、返回曲库和释放音频。服务器往返和音频预设也用短谱完成真实播放。
 - `LibrarySmokeTests.ShippedWavePackRegistersEveryManifestCue`：按 `StreamingAssets/sound/manifest.csv` 核对清单内的 WAV 全部注册、长度非零、结算音能起播，以及缺失 cue 只警告一次并返回 0。

@@ -35,6 +35,7 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI _artists;
         private readonly CanvasGroup _group;
         private CancellationTokenSource _coverLoad;
+        private SonolusSrl _shownCover;
         private MotionHandle _enter;
 
         internal SonolusLevelTile(RectTransform parent, Action<SonolusLevelTile> onClick)
@@ -91,12 +92,22 @@ namespace OpenSekai.App.UI
 
         internal void Bind(SonolusSession session, SonolusLevel level, RemoteCovers covers, bool installed)
         {
+            Bind(session.Address, level.Title, string.IsNullOrEmpty(level.Artists) ? level.Author : level.Artists,
+                "LV " + level.RatingText, level.Cover, covers, installed);
+            Level = level;
+        }
+
+        /// <summary>Shows any server's item: a website's chart as much as a Sonolus level.</summary>
+        internal void Bind(SonolusServerAddress server, string title, string subtitle, string level, SonolusSrl cover,
+            RemoteCovers covers, bool installed)
+        {
             CancelCover();
             KillEnter();
-            Level = level;
-            _title.text = level.Title;
-            _artists.text = string.IsNullOrEmpty(level.Artists) ? level.Author : level.Artists;
-            _level.text = "LV " + level.RatingText;
+            Level = null;
+            _shownCover = cover;
+            _title.text = title;
+            _artists.text = subtitle;
+            _level.text = level;
             float width = Mathf.Ceil(_level.GetPreferredValues(_level.text).x) + 24f;
             _levelChip.sizeDelta = new Vector2(Mathf.Max(64f, width), 32f);
             _installed.SetActive(installed);
@@ -104,19 +115,19 @@ namespace OpenSekai.App.UI
             _cover.sprite = null;
             _group.alpha = 1f;
 
-            if (level.Cover == null)
+            if (cover == null)
             {
                 return;
             }
 
-            if (covers.TryGetLoaded(session.Address, level.Cover, out JacketThumbnail loaded))
+            if (covers.TryGetLoaded(server, cover, out JacketThumbnail loaded))
             {
                 ShowCover(loaded);
                 return;
             }
 
             _coverLoad = new CancellationTokenSource();
-            LoadCoverAsync(session, level, covers, _coverLoad.Token).Forget();
+            LoadCoverAsync(server, cover, covers, _coverLoad.Token).Forget();
         }
 
         internal void SetInstalled(bool installed) => _installed.SetActive(installed);
@@ -140,14 +151,15 @@ namespace OpenSekai.App.UI
             _cover.sprite = null;
             _cover.enabled = false;
             Level = null;
+            _shownCover = null;
         }
 
-        private async UniTaskVoid LoadCoverAsync(SonolusSession session, SonolusLevel level, RemoteCovers covers, CancellationToken cancellationToken)
+        private async UniTaskVoid LoadCoverAsync(SonolusServerAddress server, SonolusSrl cover, RemoteCovers covers, CancellationToken cancellationToken)
         {
             try
             {
-                JacketThumbnail thumbnail = await covers.LoadAsync(session.Address, level.Cover, false, cancellationToken);
-                if (!cancellationToken.IsCancellationRequested && ReferenceEquals(Level, level))
+                JacketThumbnail thumbnail = await covers.LoadAsync(server, cover, false, cancellationToken);
+                if (!cancellationToken.IsCancellationRequested && ReferenceEquals(_shownCover, cover))
                 {
                     ShowCover(thumbnail);
                 }

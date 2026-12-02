@@ -199,7 +199,7 @@ namespace OpenSekai.Infrastructure.Packages
             throw new InvalidDataException("无法获取用于核验的谱面数据");
         }
 
-        private static async UniTask<string> PreviewHashAsync(string id)
+        internal static async UniTask<string> PreviewHashAsync(string id)
         {
             // Read only the preview link. The preview editor, jacket and audio are not needed.
             using var preview = Api("https://opensekai.com/web-api/chart-preview.php?id=" + id);
