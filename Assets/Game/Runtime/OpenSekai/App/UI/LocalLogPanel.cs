@@ -41,7 +41,7 @@ namespace OpenSekai.App.UI
 
         internal LocalLogPanel(RectTransform content, RectTransform controls, LibrarySettingRows rows, float rightColumn)
         {
-            _refreshSystem = AddGroup(controls, rows, "系统日志", "保留行数", 3, 0f, LocalLogs.MaxLines,
+            _refreshSystem = AddGroup(controls, rows, "系统日志", "保留行数", 3, 0f, LocalLogs.MAX_LINES,
                 () => LocalLogs.LineLimit, LocalLogs.SetLineLimit, () => LocalLogs.SystemBytes, LocalLogs.ClearSystem,
                 out LibrarySettingRows.Section system);
             RectTransform exportRow = system.AddRow("导出系统日志", out _);
@@ -50,7 +50,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place((RectTransform)export.transform, _right, _right, new Vector2(-16f, 0f), new Vector2(160f, 50f));
 
             float top = LibrarySettingRows.SectionHeight(3) + LibraryTheme.Layout.SECTION_GAP;
-            _refreshPlay = AddGroup(controls, rows, "游玩测试日志", "保留局数", 2, top, LocalLogs.MaxRounds,
+            _refreshPlay = AddGroup(controls, rows, "游玩测试日志", "保留局数", 2, top, LocalLogs.MAX_ROUNDS,
                 () => LocalLogs.RoundLimit, LocalLogs.SetRoundLimit, () => LocalLogs.PlayBytes, LocalLogs.ClearPlay, out _);
 
             top += LibrarySettingRows.SectionHeight(2) + STATUS_GAP;

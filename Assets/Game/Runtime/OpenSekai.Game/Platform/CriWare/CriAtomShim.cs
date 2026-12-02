@@ -545,7 +545,7 @@ namespace CriWare
 
 		public CriAtomExPlayback Start() => Start(0);
 
-		internal CriAtomExPlayback Start(int requestSequence, bool loop = false, int priority = SoundManager.UiPriority, double dspTime = 0)
+		internal CriAtomExPlayback Start(int requestSequence, bool loop = false, int priority = SoundManager.UI_PRIORITY, double dspTime = 0)
 		{
 			if (!Application.isPlaying || _acb == null || string.IsNullOrEmpty(_cueName))
 			{
@@ -779,14 +779,14 @@ namespace CriWare
 		}
 
 		public static CriAtomExPlayback Play(CriAtomExAcb.CueAudioClip[] clips, float _volume, float startTimeSeconds,
-			int requestSequence = 0, bool loop = false, int priority = SoundManager.UiPriority, double dspTime = 0)
+			int requestSequence = 0, bool loop = false, int priority = SoundManager.UI_PRIORITY, double dspTime = 0)
 		{
 			if (clips == null || clips.Length == 0 || !EnsureInitialized())
 			{
 				return CriAtomExPlayback.Invalid;
 			}
 
-			if (priority == SoundManager.NotePriority)
+			if (priority == SoundManager.NOTE_PRIORITY)
 			{
 				EnsureNoteBus();
 				NoteBus.SetVolume(_volume);
@@ -978,7 +978,7 @@ namespace CriWare
 			NoteBus?.StopAll();
 			var ids = new List<uint>();
 			foreach (var item in _playbacks)
-				if (item.Value.PrimarySource != null && item.Value.PrimarySource.priority == SoundManager.NotePriority)
+				if (item.Value.PrimarySource != null && item.Value.PrimarySource.priority == SoundManager.NOTE_PRIORITY)
 					ids.Add(item.Key);
 			foreach (uint id in ids) Stop(id);
 		}

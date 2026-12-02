@@ -295,8 +295,8 @@ namespace OpenSekai.Tests.EditMode.Live
 			var front = _viewObject.AddComponent<LiveFrontView>();
 			var tap = _viewObject.AddComponent<RecordingTapEffect>();
 			tap.SetupSEDict();
-			const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-			typeof(LiveFrontView).GetField("_tapEffect", fields).SetValue(front, tap);
+			const System.Reflection.BindingFlags FIELDS = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+			typeof(LiveFrontView).GetField("_tapEffect", FIELDS).SetValue(front, tap);
 			_harness.BindViews(_view, front);
 			return tap.Cues;
 		}

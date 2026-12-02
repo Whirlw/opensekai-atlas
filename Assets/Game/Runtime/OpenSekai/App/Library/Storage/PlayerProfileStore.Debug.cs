@@ -43,7 +43,7 @@ namespace OpenSekai.App.Library
         {
             if (string.IsNullOrWhiteSpace(code)) return null;
             string digest = ProfileDebugCodes.Digest(code);
-            if (digest == ProfileDebugCodes.Coins)
+            if (digest == ProfileDebugCodes.COINS)
             {
                 GrantDebugCoins();
                 return $"已增加 {DEBUG_COIN_GRANT:N0} 临时金币，商店刷新后清除";
@@ -55,7 +55,7 @@ namespace OpenSekai.App.Library
                 SaveDebugProfile(new ProfileDebugGrants(tier, DebugProfile.MedalIds));
                 return $"临时 Ranking Score 已设为 {RankingRules.TierStart(tier):N0}";
             }
-            if (digest == ProfileDebugCodes.AllMedals) return GrantAllDebugMedals();
+            if (digest == ProfileDebugCodes.ALL_MEDALS) return GrantAllDebugMedals();
             if (!ProfileDebugCodes.Medals.TryGetValue(digest, out string id)) return null;
             RequireIdle();
             var goal = AchievementGoals.Find(id);

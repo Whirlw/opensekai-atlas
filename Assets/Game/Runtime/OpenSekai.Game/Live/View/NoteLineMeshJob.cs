@@ -45,8 +45,10 @@ namespace Sekai
             new(VertexAttribute.TexCoord4, dimension: 2)
         };
 
-        [ReadOnly] public NativeArray<Strip> Input;
-        [WriteOnly] public NativeArray<Vertices> Output;
+        [ReadOnly]
+        public NativeArray<Strip> Input;
+        [WriteOnly]
+        public NativeArray<Vertices> Output;
 
         public void Execute(int index)
         {

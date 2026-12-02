@@ -295,13 +295,13 @@ namespace OpenSekai.Tests.EditMode.Packages
         public IEnumerator NextSekaiConfirmsMembershipAndVersionBeforeRanking() => UniTask.ToCoroutine(async () =>
         {
             var client = new SonolusClient(SonolusServerAddress.Parse("https://coconut.sonolus.com/next-sekai"));
-            const string name = "coconut-next-sekai-28703";
+            const string NAME = "coconut-next-sekai-28703";
             JObject Item(string levelName, string hash, int rating) => JObject.FromObject(new
             {
                 name = levelName, rating, data = new { hash, url = "/chart" }
             });
-            var detail = Item(name, "original", 25);
-            var listed = Item(name, "original", 25);
+            var detail = Item(NAME, "original", 25);
+            var listed = Item(NAME, "original", 25);
             string file = Path.Combine(_root, "list.json");
             var previous = SonolusClient.CaptureResponder;
             try
@@ -319,8 +319,8 @@ namespace OpenSekai.Tests.EditMode.Packages
                 Assert.That(ChartRankCache.FromLevel(client.Address, level, "score"), Is.Null);
                 foreach (var (listedName, hash, rating, expected) in new[]
                 {
-                    (name, "original", 25, true), (name, "updated", 25, false),
-                    (name, "original", 26, false), ("different-level", "original", 25, false)
+                    (NAME, "original", 25, true), (NAME, "updated", 25, false),
+                    (NAME, "original", 26, false), ("different-level", "original", 25, false)
                 })
                 {
                     listed = Item(listedName, hash, rating);
@@ -333,7 +333,7 @@ namespace OpenSekai.Tests.EditMode.Packages
                 {
                     detail["tags"] = new JArray(new JObject { ["title"] = status });
                     level = SonolusLevel.From(detail);
-                    listed = Item(name, "original", 25);
+                    listed = Item(NAME, "original", 25);
                     await client.CheckNextSekaiPublicationAsync(level, default);
                     Assert.That(ChartRankCache.FromLevel(client.Address, level, "score").Ranked, Is.False);
                 }

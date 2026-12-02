@@ -149,9 +149,9 @@ namespace OpenSekai.Tests.EditMode.Live
         public void CombinedOffsetsShowAPerfectOnceAtTheCorrectFrame(int visual, int judge, int waitMs)
         {
             using var harness = new LiveHarness();
-            const long press = 2502;
-            const double origin = 1.5;
-            float target = (float)((press - judge) / 1000d - origin);
+            const long PRESS = 2502;
+            const double ORIGIN = 1.5;
+            float target = (float)((PRESS - judge) / 1000d - ORIGIN);
             NormalNote Key(int id, float time) => new(new MusicScoreInfo { time = time, speedRatio = 1 }, id, 4, 4,
                 NoteCategory.Normal, 1, NoteType.Default, 0);
             var key = Key(1, target);
@@ -163,24 +163,24 @@ namespace OpenSekai.Tests.EditMode.Live
                 harness.Arrange(score);
                 harness.BindViews(view);
                 var probe = host.AddComponent<FrameProbe>();
-                probe.Begin(harness, score, practice: false, bgmOffset: origin);
+                probe.Begin(harness, score, practice: false, bgmOffset: ORIGIN);
                 probe.Calibrate(visual, judge);
-                probe.Frame(press - 300, 10.002);
+                probe.Frame(PRESS - 300, 10.002);
                 harness.AddTouch(1, LiveConfig.JudgmentPositions[4], 10.302);
-                probe.Frame(press, 10.302);
+                probe.Frame(PRESS, 10.302);
                 Assert.That(key.Result, Is.EqualTo(NoteResult.Perfect));
                 Assert.That(key.TimingSample, Is.EqualTo(target));
-                Assert.That(view.ChartTime, Is.EqualTo((float)((press + visual) / 1000d - origin)));
+                Assert.That(view.ChartTime, Is.EqualTo((float)((PRESS + visual) / 1000d - ORIGIN)));
                 Assert.That(view.Judgments, Is.EqualTo(waitMs == 0 ? 1 : 0));
                 harness.Source.Clear();
                 if (waitMs > 0)
                 {
-                    probe.Frame(press + waitMs - 1, 10.302 + (waitMs - 1) / 1000d);
+                    probe.Frame(PRESS + waitMs - 1, 10.302 + (waitMs - 1) / 1000d);
                     Assert.That(view.Judgments, Is.Zero);
-                    probe.Frame(press + waitMs, 10.302 + waitMs / 1000d);
+                    probe.Frame(PRESS + waitMs, 10.302 + waitMs / 1000d);
                     Assert.That(view.Judgments, Is.EqualTo(1));
                 }
-                probe.Frame(press + waitMs + 20, 10.322 + waitMs / 1000d);
+                probe.Frame(PRESS + waitMs + 20, 10.322 + waitMs / 1000d);
                 Assert.That(view.Judgments, Is.EqualTo(1));
             }
             finally { UnityEngine.Object.DestroyImmediate(host); }

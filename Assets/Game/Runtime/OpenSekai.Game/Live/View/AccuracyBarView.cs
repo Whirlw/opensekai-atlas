@@ -9,18 +9,18 @@ namespace Sekai.Live
     [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class AccuracyBarView : MaskableGraphic
     {
-        private const float HalfWidth = 180f;
-        private const float Height = 64f;
-        private const int HistorySize = 24;
-        private static readonly Color32[] RailColors =
+        private const float HALF_WIDTH = 180f;
+        private const float HEIGHT = 64f;
+        private const int HISTORY_SIZE = 24;
+        private static readonly Color32[] _railColors =
         {
             new(101, 240, 119, 255), new(234, 248, 96, 255), new(255, 165, 92, 255),
             new(254, 91, 85, 255), new(211, 126, 243, 255)
         };
 
-        private readonly float[] _history = new float[HistorySize];
+        private readonly float[] _history = new float[HISTORY_SIZE];
         // The grade each sample was given, which decides its colour and counter (R-B-g3).
-        private readonly int[] _historyBands = new int[HistorySize];
+        private readonly int[] _historyBands = new int[HISTORY_SIZE];
         private readonly int[] _counts = new int[9];
         private readonly TextMeshProUGUI[] _labels = new TextMeshProUGUI[9];
         private readonly float[] _edges = new float[5];
@@ -40,7 +40,7 @@ namespace Sekai.Live
             bar._canvasRoot = root;
             bar.raycastTarget = false;
             bar.rectTransform.anchorMin = bar.rectTransform.anchorMax = Vector2.zero;
-            bar.rectTransform.sizeDelta = new Vector2(2 * HalfWidth + 44, Height);
+            bar.rectTransform.sizeDelta = new Vector2(2 * HALF_WIDTH + 44, HEIGHT);
             var window = LiveConfig.GetJudgeWindow(JudgeFrameType.Normal);
             bar._edges[0] = window.PerfectAfterJudgeTime * 1000f;
             bar._edges[1] = window.GreatAfterJudgeTime * 1000f;
@@ -72,14 +72,14 @@ namespace Sekai.Live
             if (font != null) text.font = font;
             text.raycastTarget = false;
             text.alignment = TextAlignmentOptions.Center;
-            text.color = RailColors[Math.Abs(index - 4)];
+            text.color = _railColors[Math.Abs(index - 4)];
             // A fixed size: auto sizing lays the text out several times on every count (X-B8).
             text.enableAutoSizing = false;
             text.fontSize = 15f;
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Overflow;
             text.rectTransform.sizeDelta = new Vector2(44f, 24f);
-            text.rectTransform.anchoredPosition = new Vector2((index - 4) * HalfWidth / 4, -23f);
+            text.rectTransform.anchoredPosition = new Vector2((index - 4) * HALF_WIDTH / 4, -23f);
             // A dark outline keeps small counters legible over bright jackets and videos.
             var outline = go.AddComponent<Shadow>();
             outline.effectColor = new Color(0, 0, 0, 0.9f);
@@ -91,11 +91,11 @@ namespace Sekai.Live
         {
             float top = Mathf.Min(screenLine.y, safe.yMax);
             float available = Mathf.Max(0f, top - safe.yMin);
-            float scale = Mathf.Min(Screen.height / 900f, safe.width / (2f * HalfWidth + 48f));
-            scale = Mathf.Min(scale, available / (Height + 12f));
+            float scale = Mathf.Min(Screen.height / 900f, safe.width / (2f * HALF_WIDTH + 48f));
+            scale = Mathf.Min(scale, available / (HEIGHT + 12f));
             float half = rectTransform.sizeDelta.x * scale * 0.5f;
             rectTransform.localScale = Vector3.one * scale;
-            float inset = (Height / 2 + 6f) * scale;
+            float inset = (HEIGHT / 2 + 6f) * scale;
             float centerY = Mathf.Lerp(safe.yMin + inset, top - inset, height);
             rectTransform.anchoredPosition = new Vector2(Mathf.Clamp(screenLine.x, safe.xMin + half, safe.xMax - half), centerY);
         }
@@ -116,8 +116,8 @@ namespace Sekai.Live
                 || !RecordsInputTime(note.Category) || GradeBand(note.Result) is not int band) return;
 
             float ms = (sample - note.MusicScoreInfo.time) * 1000f;
-            _history[_samples % HistorySize] = ms;
-            _historyBands[_samples % HistorySize] = band;
+            _history[_samples % HISTORY_SIZE] = ms;
+            _historyBands[_samples % HISTORY_SIZE] = band;
             _samples++;
             // The note's own grade picks the counter. Its window depends on the note type and on the
             // practice rate, so the Normal rail cannot tell a Critical's late Perfect from a Great.
@@ -142,33 +142,33 @@ namespace Sekai.Live
             _ => null,
         };
 
-        private float X(float ms) => HalfWidth * Mathf.Clamp(ms / _edges[4], -1f, 1f);
+        private float X(float ms) => HALF_WIDTH * Mathf.Clamp(ms / _edges[4], -1f, 1f);
 
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
             if (_edges[4] == 0f) return;
-            Quad(mesh, -HalfWidth - 2, 1, HalfWidth + 2, 12, new Color32(17, 19, 27, 210));
+            Quad(mesh, -HALF_WIDTH - 2, 1, HALF_WIDTH + 2, 12, new Color32(17, 19, 27, 210));
             float previous = 0f;
             for (int i = 0; i < _edges.Length; i++)
             {
                 float edge = X(_edges[i]);
-                Quad(mesh, -edge, 3, -previous, 10, RailColors[i]);
-                Quad(mesh, previous, 3, edge, 10, RailColors[i]);
+                Quad(mesh, -edge, 3, -previous, 10, _railColors[i]);
+                Quad(mesh, previous, 3, edge, 10, _railColors[i]);
                 previous = edge;
             }
             Quad(mesh, -1.25f, -1, 1.25f, 14, Color.white);
-            int count = Math.Min(_samples, HistorySize);
+            int count = Math.Min(_samples, HISTORY_SIZE);
             for (int age = count - 1; age >= 0; age--)
             {
-                int slot = (_samples - 1 - age) % HistorySize;
+                int slot = (_samples - 1 - age) % HISTORY_SIZE;
                 float x = X(_history[slot]);
-                Color color = RailColors[_historyBands[slot]];
-                color.a = 1f - age * 0.8f / (HistorySize - 1);
+                Color color = _railColors[_historyBands[slot]];
+                color.a = 1f - age * 0.8f / (HISTORY_SIZE - 1);
                 Quad(mesh, x - 1.6f, 16, x + 1.6f, 26, color);
             }
             if (count == 0) return;
-            float last = X(_history[(_samples - 1) % HistorySize]);
+            float last = X(_history[(_samples - 1) % HISTORY_SIZE]);
             int v = mesh.currentVertCount;
             mesh.AddVert(new Vector3(last - 5, -10), Color.white, Vector2.zero);
             mesh.AddVert(new Vector3(last, -2), Color.white, Vector2.zero);

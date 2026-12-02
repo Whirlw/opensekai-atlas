@@ -262,13 +262,13 @@ namespace Sekai
 		{
 			if (_longNotes.Count <= FULL_DETAIL_BARS) return DEFAULT_SPLIT_MESH_COUNT;
 			int visible = 0;
-			const int budget = FULL_DETAIL_BARS * DEFAULT_SPLIT_MESH_COUNT;
+			const int BUDGET = FULL_DETAIL_BARS * DEFAULT_SPLIT_MESH_COUNT;
 			foreach (var note in _longNotes)
 			{
 				if ((LayerMaskFor(note) & (1 << (int)layer)) == 0 || !NextExecute(note, time, layer, true)) continue;
-				if (++visible >= budget / MIN_DETAIL) return MIN_DETAIL;
+				if (++visible >= BUDGET / MIN_DETAIL) return MIN_DETAIL;
 			}
-			return visible <= FULL_DETAIL_BARS ? DEFAULT_SPLIT_MESH_COUNT : budget / visible;
+			return visible <= FULL_DETAIL_BARS ? DEFAULT_SPLIT_MESH_COUNT : BUDGET / visible;
 		}
 
 		private bool NextExecute(INote baseNote, float time, NextRushConnectorLayer layer, bool probe = false)

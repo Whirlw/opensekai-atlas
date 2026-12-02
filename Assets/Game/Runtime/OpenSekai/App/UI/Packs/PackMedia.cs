@@ -38,7 +38,7 @@ namespace OpenSekai.App.UI
         {
             _source = host.AddComponent<AudioSource>();
             _source.playOnAwake = false;
-            _source.priority = SoundManager.UiPriority;
+            _source.priority = SoundManager.UI_PRIORITY;
             _source.spatialBlend = 0f;
             _source.ignoreListenerPause = true;
         }

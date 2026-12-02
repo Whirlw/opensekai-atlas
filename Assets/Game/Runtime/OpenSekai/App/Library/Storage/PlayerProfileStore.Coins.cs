@@ -128,7 +128,7 @@ namespace OpenSekai.App.Library
 
         public bool RedeemCoinCode(string code)
         {
-            if (string.IsNullOrWhiteSpace(code) || ProfileDebugCodes.Digest(code) != ProfileDebugCodes.Coins) return false;
+            if (string.IsNullOrWhiteSpace(code) || ProfileDebugCodes.Digest(code) != ProfileDebugCodes.COINS) return false;
             GrantDebugCoins();
             return true;
         }

@@ -434,10 +434,10 @@ namespace OpenSekai.Tests.EditMode.Live
         [TestCase(true)]
         public void SplitFrameLongHeadsAt6088FollowTheFacePreference(bool enabled)
         {
-            const float target = 6.088f;
+            const float TARGET = 6.088f;
             LongNote Bar(int id, int left, int right)
             {
-                var bar = new LongNote(Info(target), id, left, right, NoteCategory.Long, NoteType.Default, 1f, 1.5f);
+                var bar = new LongNote(Info(TARGET), id, left, right, NoteCategory.Long, NoteType.Default, 1f, 1.5f);
                 bar.AddNoteListAndSetupChildNote(new NormalNote(Info(7.5f), id + 10, left, right,
                     NoteCategory.Long, 1f, NoteType.Default, 0f));
                 return bar;

@@ -13,26 +13,26 @@ namespace OpenSekai.Tests.EditMode.Live
         [Test]
         public void ThreeThousandHitsPerSecondRetainTheirOnsetsAndStereoPeakLimit()
         {
-            const int rate = 48000;
-            const int period = 16;
-            var pcm = new float[2 * (period + 1)];
-            pcm[0] = pcm[2 * period] = 1f;
-            pcm[1] = pcm[2 * period + 1] = -.5f;
+            const int RATE = 48000;
+            const int PERIOD = 16;
+            var pcm = new float[2 * (PERIOD + 1)];
+            pcm[0] = pcm[2 * PERIOD] = 1f;
+            pcm[1] = pcm[2 * PERIOD + 1] = -.5f;
             var mixer = new NoteSampleMixer();
             var output = new float[250 * 2]; // deliberately crosses pulse and clip boundaries
             int hits = 0;
-            for (int block = 0; block < rate; block += 250)
+            for (int block = 0; block < RATE; block += 250)
             {
-                while (hits * period < block + 250)
+                while (hits * PERIOD < block + 250)
                 {
                     mixer.Submit(new NoteSampleMixer.Voice { Playback = new NoteSampleMixer.Playback { Remaining = 1 },
-                        Stereo = pcm, StartFrame = hits++ * period, Gain = 1 });
+                        Stereo = pcm, StartFrame = hits++ * PERIOD, Gain = 1 });
                 }
-                mixer.Render(output, 2, rate, block);
+                mixer.Render(output, 2, RATE, block);
                 for (int i = 0; i < 250; i++)
                 {
                     float left = output[2 * i];
-                    if ((block + i) % period == 0) Assert.That(left, Is.InRange(.39f, .80001f));
+                    if ((block + i) % PERIOD == 0) Assert.That(left, Is.InRange(.39f, .80001f));
                     else Assert.That(left, Is.Zero);
                     Assert.That(output[2 * i + 1], Is.EqualTo(-left / 2).Within(.00001f));
                 }
@@ -49,16 +49,16 @@ namespace OpenSekai.Tests.EditMode.Live
             var wave = OpenSekai.MaterialPacks.MaterialPackWave.Read(bytes);
             float[] stereo = wave.Decode(bytes, 0, wave.Frames);
             Assert.That(wave.Channels, Is.EqualTo(2));
-            const int blockFrames = 256;
+            const int BLOCK_FRAMES = 256;
             var mixer = new NoteSampleMixer();
-            var block = new float[blockFrames * 2];
+            var block = new float[BLOCK_FRAMES * 2];
             var timings = new System.Collections.Generic.List<double>();
             int hit = 0;
             float peak = 0;
             int rate = wave.Rate;
-            for (int frame = 0; frame < rate * 2 + wave.Frames; frame += blockFrames)
+            for (int frame = 0; frame < rate * 2 + wave.Frames; frame += BLOCK_FRAMES)
             {
-                while (hit < 6000 && (long)hit * rate / 3000 < frame + blockFrames)
+                while (hit < 6000 && (long)hit * rate / 3000 < frame + BLOCK_FRAMES)
                 {
                     mixer.Submit(new NoteSampleMixer.Voice { Playback = new NoteSampleMixer.Playback { Remaining = 1 },
                         Stereo = stereo, StartFrame = (long)hit++ * rate / 3000, Gain = 1 });
@@ -72,7 +72,7 @@ namespace OpenSekai.Tests.EditMode.Live
             Assert.That(mixer.Finished.Count, Is.EqualTo(6000));
             Assert.That(peak, Is.InRange(.1f, .80001f));
             timings.Sort();
-            Debug.Log($"[NoteMixTest] 3000 hits/s, {wave.Frames} frames per hit, {blockFrames}-frame mix P95 {timings[(int)(timings.Count * .95)]:F3} ms, peak {peak:F4}");
+            Debug.Log($"[NoteMixTest] 3000 hits/s, {wave.Frames} frames per hit, {BLOCK_FRAMES}-frame mix P95 {timings[(int)(timings.Count * .95)]:F3} ms, peak {peak:F4}");
         }
 
         [Test]

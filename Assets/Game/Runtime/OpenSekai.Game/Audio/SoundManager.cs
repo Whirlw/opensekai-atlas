@@ -27,9 +27,9 @@ namespace Sekai
 		private readonly ExternalSoundPack _externalSoundPack;
 		private readonly VolumeService _volume = new VolumeService();
 		// Unity gives lower numbers precedence when choosing real voices.
-		public const int MusicPriority = 0;
-		public const int UiPriority = 64;
-		public const int NotePriority = 128;
+		public const int MUSIC_PRIORITY = 0;
+		public const int UI_PRIORITY = 64;
+		public const int NOTE_PRIORITY = 128;
 
 		private CriAtomExPlayer _soundEffectPlayer;
 		private CriAtomExPlayer _ingameBgmPlayer;
@@ -168,7 +168,7 @@ namespace Sekai
 					_ingameBgmPlayer.SetCue(acb, resolvedCueName);
 					_ingameBgmPlayer.SetVolume(_volume.Bgm * IngameBgmGain);
 					_ingameBgmPlayer.SetStartTime(startTimeMs);
-					_currentIngamePlayback = _ingameBgmPlayer.Start(0, priority: MusicPriority);
+					_currentIngamePlayback = _ingameBgmPlayer.Start(0, priority: MUSIC_PRIORITY);
 					// OpenSekai: CRI PrepareCore waits in prepared playback until OnMusicStart resumes it.
 					// Our AudioSource shim starts immediately, so hold it during MusicReady.
 					_currentIngamePlayback.Pause();
@@ -316,8 +316,8 @@ namespace Sekai
 		{
 			var demo = Sekai.Core.Live.LiveDemoController.Current;
 			if (demo != null && !demo.Audible) return 0;
-			int priority = loop || AudioCatalog.IsLiveTapCueName(cueName) ? NotePriority : UiPriority;
-			float volume = priority == NotePriority ? _volume.Note : _volume.SoundEffect;
+			int priority = loop || AudioCatalog.IsLiveTapCueName(cueName) ? NOTE_PRIORITY : UI_PRIORITY;
+			float volume = priority == NOTE_PRIORITY ? _volume.Note : _volume.SoundEffect;
 			var audio = CurrentMaterialAudio;
 			if (audio != null && audio.TryPlay(cueName, loop, volume, sequence, priority, dspTime, out uint playback))
 				return playback;
@@ -347,7 +347,7 @@ namespace Sekai
 		{
 		}
 
-		private uint PlaySEInternal(string cueName, float volume, float startTime, int requestSequence = 0, bool loop = false, int priority = UiPriority, double dspTime = 0)
+		private uint PlaySEInternal(string cueName, float volume, float startTime, int requestSequence = 0, bool loop = false, int priority = UI_PRIORITY, double dspTime = 0)
 		{
 			string resolvedCueName = _catalog.ResolveCueName(cueName, out CriAtomExAcb acb);
 			if (string.IsNullOrEmpty(resolvedCueName) || acb == null)

@@ -139,7 +139,7 @@ namespace OpenSekai.Tests.PlayMode
         [UnityTest]
         public IEnumerator AutoplayHitsSubmittedInOneFrameReachTheListenerAtThreeKilohertz()
         {
-            const int hits = 90;
+            const int HITS = 90;
             int rate = AudioSettings.outputSampleRate;
             var click = AudioClip.Create("one-frame impulse", 4, 2, rate, false);
             click.SetData(new[] { .6f, .6f, 0f, 0f, 0f, 0f, 0f, 0f }, 0);
@@ -162,14 +162,14 @@ namespace OpenSekai.Tests.PlayMode
                 yield return null;
 
                 var note = new NoteBase();
-                for (int i = 0; i < hits; i++)
+                for (int i = 0; i < HITS; i++)
                 {
                     note.MusicScoreInfo = new MusicScoreInfo { time = .04f + i / 3000f };
                     view.PlayNativeCue(note, LiveSoundDefine.SE_LIVE_PERFECT);
                 }
                 double deadline = Time.realtimeSinceStartupAsDouble + 2;
                 int longest = 0;
-                while (longest < hits && Time.realtimeSinceStartupAsDouble < deadline)
+                while (longest < HITS && Time.realtimeSinceStartupAsDouble < deadline)
                 {
                     yield return null;
                     AudioListener.GetOutputData(history, 0);
@@ -183,7 +183,7 @@ namespace OpenSekai.Tests.PlayMode
                         longest = System.Math.Max(longest, run);
                     }
                 }
-                Assert.That(longest, Is.EqualTo(hits), "all native cues keep their chart timing through the listener");
+                Assert.That(longest, Is.EqualTo(HITS), "all native cues keep their chart timing through the listener");
             }
             finally
             {

@@ -34,10 +34,10 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         internal string NextSekaiLevelId(string name)
         {
-            const string prefix = "coconut-next-sekai-";
+            const string PREFIX = "coconut-next-sekai-";
             if (!(Host is "coconut.sonolus.com" or "coconut.sonolus.com:443") || Prefix != "/next-sekai"
-                || name == null || !name.StartsWith(prefix, StringComparison.Ordinal)) return null;
-            string id = name.Substring(prefix.Length);
+                || name == null || !name.StartsWith(PREFIX, StringComparison.Ordinal)) return null;
+            string id = name.Substring(PREFIX.Length);
             return long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out long number)
                 && number > 0 && id == number.ToString(CultureInfo.InvariantCulture) ? id : null;
         }

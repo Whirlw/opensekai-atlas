@@ -647,9 +647,9 @@ namespace OpenSekai.Tests.EditMode.Charts
                 camera.aspect = 1f;
                 camera.transform.position = new Vector3(0f, 0f, -5f);
                 var arrow = arrowHost.AddComponent<SpriteRenderer>();
-                const string skin = "live/note/custom01/";
-                arrow.sharedMaterial = Resources.Load<Material>(skin + "materials/NoteArrow");
-                arrow.sprite = Resources.Load<Sprite>(skin + "textures/noteskin/notes_flick_arrow_04_diagonal");
+                const string SKIN = "live/note/custom01/";
+                arrow.sharedMaterial = Resources.Load<Material>(SKIN + "materials/NoteArrow");
+                arrow.sprite = Resources.Load<Sprite>(SKIN + "textures/noteskin/notes_flick_arrow_04_diagonal");
                 arrow.flipX = right;
                 arrow.flipY = true;
                 // Sample the left wing of the four-lane arrow and the empty space opposite it.

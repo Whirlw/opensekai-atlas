@@ -30,7 +30,7 @@ namespace Sekai
             _rate = AudioSettings.outputSampleRate;
             _source = gameObject.AddComponent<AudioSource>();
             _source.playOnAwake = false;
-            _source.priority = SoundManager.NotePriority;
+            _source.priority = SoundManager.NOTE_PRIORITY;
             _source.loop = true;
             _carrier = AudioClip.Create("Note mix", 64, 2, _rate, false);
             _source.clip = _carrier;

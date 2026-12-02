@@ -35,8 +35,8 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private static readonly EntryData Empty = new(Array.Empty<AchievementProgress>());
-        private EntryData _data = Empty;
+        private static readonly EntryData _empty = new(Array.Empty<AchievementProgress>());
+        private EntryData _data = _empty;
         private Task<EntryData> _preparation;
         private IEnumerator<object> _binding;
         private IReadOnlyList<AchievementProgress> _source;
@@ -267,7 +267,7 @@ namespace OpenSekai.App.UI
         internal void Reload()
         {
             ResetPreparation();
-            _data = Empty;
+            _data = _empty;
             PlayCount = null;
             try
             {

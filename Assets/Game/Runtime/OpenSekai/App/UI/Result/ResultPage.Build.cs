@@ -25,7 +25,7 @@ namespace OpenSekai.App.UI
         private const float CHIP_GAP = 10f;
 
         /// <summary>The 游玩模式 marked after 手动 / 自动, in the mode card's order.</summary>
-        private static readonly LibraryMode[] PLAY_MODES =
+        private static readonly LibraryMode[] _playModes =
             { LibraryMode.Practice, LibraryMode.ConstantScroll, LibraryMode.Death, LibraryMode.Perfect };
         private const float HERO_HEIGHT = 240f;
         private const float STRIP_HEIGHT = 120f;
@@ -182,9 +182,9 @@ namespace OpenSekai.App.UI
 
             _kindChip = new Chip(column, "Kind", infoTop + 156f, CHIP_HEIGHT);
             _modeChip = new Chip(column, "Mode", infoTop + 156f, CHIP_HEIGHT);
-            _playModeChips = new Chip[PLAY_MODES.Length];
-            for (int i = 0; i < PLAY_MODES.Length; i++)
-                _playModeChips[i] = new Chip(column, "Mode-" + PLAY_MODES[i], infoTop + 156f, CHIP_HEIGHT);
+            _playModeChips = new Chip[_playModes.Length];
+            for (int i = 0; i < _playModes.Length; i++)
+                _playModeChips[i] = new Chip(column, "Mode-" + _playModes[i], infoTop + 156f, CHIP_HEIGHT);
             _rateChip = new Chip(column, "Rate", infoTop + 156f, CHIP_HEIGHT);
         }
 
@@ -409,9 +409,9 @@ namespace OpenSekai.App.UI
                 }
                 x = end;
             }
-            for (int i = 0; i < PLAY_MODES.Length; i++)
+            for (int i = 0; i < _playModes.Length; i++)
             {
-                LibraryMode mode = PLAY_MODES[i];
+                LibraryMode mode = _playModes[i];
                 bool on = mode switch
                 {
                     LibraryMode.Practice => result.IsPractice,

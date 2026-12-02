@@ -38,9 +38,9 @@ namespace OpenSekai.Tests.PlayMode
                 var background = views.OfType<Background2DView>().Single();
                 front.Setup(controller);
                 var material = front.transform.Find("Background").GetComponent<Renderer>().sharedMaterial;
-                const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-                var fade = typeof(LiveFrontView).GetMethod("SetBackgroundFade", flags);
-                var movieMode = typeof(Background2DView).GetMethod("SetMovieModeActive", flags);
+                const System.Reflection.BindingFlags FLAGS = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                var fade = typeof(LiveFrontView).GetMethod("SetBackgroundFade", FLAGS);
+                var movieMode = typeof(Background2DView).GetMethod("SetMovieModeActive", FLAGS);
 
                 fade.Invoke(front, new object[] { .5f });
                 Assert.That(material.color.r, Is.EqualTo(.2f).Within(.001f));

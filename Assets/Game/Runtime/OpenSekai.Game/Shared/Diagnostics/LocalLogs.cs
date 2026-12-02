@@ -192,18 +192,18 @@ namespace OpenSekai.Shared.Diagnostics
         /// <summary>Starts the line of a trace file that names the round's song.</summary>
         internal const string SONG_HEADER = "# song=";
 
-        private const string LinesKey = "diagnostics.system.lines";
-        private const string RoundsKey = "diagnostics.play.rounds";
-        public const int MaxLines = 100000;
-        public const int MaxRounds = 1000;
-        public static int LineLimit => Mathf.Clamp(PlayerPrefs.GetInt(LinesKey, 2000), 1, MaxLines);
-        public static int RoundLimit => Mathf.Clamp(PlayerPrefs.GetInt(RoundsKey, 10), 1, MaxRounds);
+        private const string LINES_KEY = "diagnostics.system.lines";
+        private const string ROUNDS_KEY = "diagnostics.play.rounds";
+        public const int MAX_LINES = 100000;
+        public const int MAX_ROUNDS = 1000;
+        public static int LineLimit => Mathf.Clamp(PlayerPrefs.GetInt(LINES_KEY, 2000), 1, MAX_LINES);
+        public static int RoundLimit => Mathf.Clamp(PlayerPrefs.GetInt(ROUNDS_KEY, 10), 1, MAX_ROUNDS);
 
         private static SystemLogFile _system;
         private static Timer _timer;
 #if UNITY_EDITOR
         private static string _editorTestDirectory;
-        private static readonly bool HeadlessTests = Array.Exists(Environment.GetCommandLineArgs(),
+        private static readonly bool _headlessTests = Array.Exists(Environment.GetCommandLineArgs(),
             a => string.Equals(a, "-runTests", StringComparison.OrdinalIgnoreCase));
 #endif
         internal static string DirectoryPath
@@ -212,7 +212,7 @@ namespace OpenSekai.Shared.Diagnostics
             {
 #if UNITY_EDITOR
                 // Tests and edit-time tools must never expire the editor player's logs.
-                if (!Application.isPlaying || HeadlessTests)
+                if (!Application.isPlaying || _headlessTests)
                     return _editorTestDirectory ??= Path.GetFullPath(Path.Combine("Temp", "LocalLogTests", Guid.NewGuid().ToString("N")));
 #endif
                 return Path.Combine(Application.persistentDataPath, "logs");
@@ -267,9 +267,9 @@ namespace OpenSekai.Shared.Diagnostics
 
         public static void SetLineLimit(int value)
         {
-            value = Mathf.Clamp(value, 1, MaxLines);
+            value = Mathf.Clamp(value, 1, MAX_LINES);
             SystemFile.SetLimit(value);
-            PlayerPrefs.SetInt(LinesKey, value);
+            PlayerPrefs.SetInt(LINES_KEY, value);
             PlayerPrefs.Save();
         }
 
@@ -285,7 +285,7 @@ namespace OpenSekai.Shared.Diagnostics
         }
 
         // Old files lack a round ID. Each old standalone capture counts as one historical entry.
-        private static readonly Regex PlayName = new Regex(
+        private static readonly Regex _playName = new Regex(
             @"^(?:live-(?<id>[0-9]{8}-[0-9]{6}(?:-[0-9]+)?)\.log|latency-(?<id>[0-9]{8}-[0-9]{6}(?:-[0-9]+)?)-(?<segment>[a-f0-9]{32})\.tsv(?:\.tmp)?)$");
         internal static readonly object PlayGate = new object();
 
@@ -293,7 +293,7 @@ namespace OpenSekai.Shared.Diagnostics
         {
             if (!Directory.Exists(directory)) return Enumerable.Empty<IGrouping<string, FileInfo>>();
             return new DirectoryInfo(directory).EnumerateFiles()
-                .Select(file => (file, match: PlayName.Match(file.Name)))
+                .Select(file => (file, match: _playName.Match(file.Name)))
                 .Where(item => item.match.Success)
                 .GroupBy(item =>
                 {
@@ -394,9 +394,9 @@ namespace OpenSekai.Shared.Diagnostics
 
         public static void SetRoundLimit(int value)
         {
-            value = Mathf.Clamp(value, 1, MaxRounds);
+            value = Mathf.Clamp(value, 1, MAX_ROUNDS);
             TrimRounds(DirectoryPath, value, LiveTrace.RoundId);
-            PlayerPrefs.SetInt(RoundsKey, value);
+            PlayerPrefs.SetInt(ROUNDS_KEY, value);
             PlayerPrefs.Save();
         }
 

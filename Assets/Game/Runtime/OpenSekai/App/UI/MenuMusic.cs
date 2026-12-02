@@ -118,7 +118,7 @@ namespace OpenSekai.App.UI
             _source = gameObject.AddComponent<AudioSource>();
             _source.playOnAwake = false;
             _source.loop = true;
-            _source.priority = SoundManager.MusicPriority;
+            _source.priority = SoundManager.MUSIC_PRIORITY;
             _source.spatialBlend = 0f;
             _source.volume = 0f;
         }

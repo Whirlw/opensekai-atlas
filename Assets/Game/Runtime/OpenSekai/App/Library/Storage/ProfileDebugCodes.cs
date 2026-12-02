@@ -7,8 +7,8 @@ namespace OpenSekai.App.Library
 {
     internal static class ProfileDebugCodes
     {
-        internal const string Coins = "rpWHjU62QHLL0e5743kz47x0Fqi5iTmhDu0LW/K/6eY=";
-        internal const string AllMedals = "Ck/dSDJOG1t4AAag6Dh3vuP3Nn8E+hv5p50aIG8BdGo=";
+        internal const string COINS = "rpWHjU62QHLL0e5743kz47x0Fqi5iTmhDu0LW/K/6eY=";
+        internal const string ALL_MEDALS = "Ck/dSDJOG1t4AAag6Dh3vuP3Nn8E+hv5p50aIG8BdGo=";
 
         // In ascending order, starting with the first badge shown in the gallery.
         internal static readonly string[] Ranking = {

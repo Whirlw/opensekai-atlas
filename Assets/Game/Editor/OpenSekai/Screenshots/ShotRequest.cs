@@ -40,7 +40,8 @@ namespace OpenSekai.EditorTools.Screenshots
             public Dictionary<string, OpenSekai.MaterialPacks.MaterialPresetCategory> categories;
             public float noteSpeed = 6f;
             public float brightness = 1f;
-            [JsonIgnore] internal string Directory;
+            [JsonIgnore]
+            internal string Directory;
         }
 
         public List<Shot> shots = new List<Shot>();

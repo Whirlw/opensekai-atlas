@@ -95,16 +95,16 @@ namespace EditMode.Diagnostics
         [Test]
         public void ExpiryDeletesAllSegmentsOfOneRoundAndRecognizesLegacyLogs()
         {
-            const string oldest = "20261129-110000-638900000000000000";
-            const string newest = "20261129-110001-638900000000000001";
-            const string segment = "ff7e011ba84042a98648746149c00bc2";
-            string[] retained = { $"live-{newest}.log", $"latency-{newest}-{segment}.tsv" };
-            string[] removed = { $"live-{oldest}.log", $"latency-{oldest}-{segment}.tsv.tmp",
-                $"latency-{oldest}-{segment}.tsv", "live-20261128-145835.log", $"latency-20261128-145839-{segment}.tsv" };
+            const string OLDEST = "20261129-110000-638900000000000000";
+            const string NEWEST = "20261129-110001-638900000000000001";
+            const string SEGMENT = "ff7e011ba84042a98648746149c00bc2";
+            string[] retained = { $"live-{NEWEST}.log", $"latency-{NEWEST}-{SEGMENT}.tsv" };
+            string[] removed = { $"live-{OLDEST}.log", $"latency-{OLDEST}-{SEGMENT}.tsv.tmp",
+                $"latency-{OLDEST}-{SEGMENT}.tsv", "live-20261128-145835.log", $"latency-20261128-145839-{SEGMENT}.tsv" };
             string[] unrelated = { "system.log", "notes.txt", "live-personal.log" };
             foreach (string name in retained.Concat(removed).Concat(unrelated))
                 File.WriteAllText(Path.Combine(_root, name), "sample");
-            LocalLogs.TrimRounds(_root, 1, newest);
+            LocalLogs.TrimRounds(_root, 1, NEWEST);
             Assert.That(Directory.GetFiles(_root).Select(Path.GetFileName), Is.EquivalentTo(retained.Concat(unrelated)));
             LocalLogs.TrimRounds(_root, 0, null);
             Assert.That(Directory.GetFiles(_root).Select(Path.GetFileName), Is.EquivalentTo(unrelated));

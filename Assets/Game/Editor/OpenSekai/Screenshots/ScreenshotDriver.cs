@@ -1352,8 +1352,10 @@ namespace OpenSekai.EditorTools.Screenshots
         public bool sampleLibrary;
         public int screenWidth;
         public int screenHeight;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public string editorPreviewId;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public string materialPackDigest;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string editorPreviewId;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string materialPackDigest;
         public List<ShotReport> shots;
     }
 
