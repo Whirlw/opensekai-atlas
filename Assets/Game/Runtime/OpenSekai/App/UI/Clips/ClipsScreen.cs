@@ -545,7 +545,18 @@ namespace OpenSekai.App.UI
         internal void StartPractice() => StartAsync(false).Forget();
 
         /// <summary>Opens the chart held still, to choose the range with two anchors on its progress bar.</summary>
-        internal void PickRange() => StartAsync(true).Forget();
+        internal void PickRange()
+        {
+            // With no chart yet, the tap goes on to choosing one instead of only refusing.
+            if (Song == null && !IsStarting)
+            {
+                ShowToast(Selected != null ? "曲库里找不到这张谱面，请重新选择" : "先选一张谱面，再选取片段");
+                PickChart();
+                return;
+            }
+
+            StartAsync(true).Forget();
+        }
 
         private async UniTaskVoid StartAsync(bool pick)
         {

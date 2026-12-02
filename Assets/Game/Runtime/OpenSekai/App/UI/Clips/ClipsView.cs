@@ -13,9 +13,9 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// Layout and binding of the 剪辑 page. On the left, the saved clips under the song each belongs
     /// to, each with its range, length and sequence; on the right, the editor: the chart, the range
-    /// (开始, 结束 and how long that is), the two options a practice runs with, the sequence with its
-    /// steps drawn out as it is typed, the saved templates, and 删除, 保存剪辑 and 开始练习 along the
-    /// bottom. Sizes are canvas units at the 1920×1080 reference.
+    /// (选取片段 to choose it on the chart, then 开始, 结束 and how long that is), the two options a
+    /// practice runs with, the sequence with its steps drawn out as it is typed, the saved templates,
+    /// and 删除, 保存剪辑 and 开始练习 along the bottom. Sizes are canvas units at the 1920×1080 reference.
     /// </summary>
     internal sealed class ClipsView : IDisposable
     {
@@ -177,30 +177,35 @@ namespace OpenSekai.App.UI
 
             yield return null;
             // The range on the left, the practice's two options on the right.
-            RectTransform range = Section(editor, "Range", 0f, 0.58f, top, CAPTION + FIELD_HEIGHT + 34f);
-            Caption(range, "开始", 0f, 0.37f);
-            Caption(range, "结束", 0.43f, 0.80f);
-            Caption(range, "时长", 0.84f, 1f);
-            _from = Field(range, "From", "从头开始", 0f, 0.37f);
+            // Choosing it on the chart leads the line, in the page's color; the typed seconds beside it adjust.
+            RectTransform range = Section(editor, "Range", 0f, 0.62f, top, CAPTION + FIELD_HEIGHT + 34f);
+            Caption(range, "片段", 0f, 0.33f);
+            Caption(range, "开始", 0.36f, 0.57f);
+            Caption(range, "结束", 0.62f, 0.83f);
+            Caption(range, "时长", 0.86f, 1f);
+            _pick = ServerWidgets.LabelledButton(range, "PickRange", "选取片段", LibraryIcon.Clock, screen.PickRange, 200f, FIELD_HEIGHT,
+                Tint, LibraryTheme.Colors.TextPrimary, UiCue.None, 22f);
+            Strip((RectTransform)_pick.transform, 0f, 0.33f, CAPTION, FIELD_HEIGHT);
+            _from = Field(range, "From", "开头", 0.36f, 0.57f);
             TextMeshProUGUI arrow = LibraryWidgets.Label("Arrow", range, "→", 26f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                 TextAlignmentOptions.Center);
-            Strip(arrow.rectTransform, 0.37f, 0.43f, CAPTION, FIELD_HEIGHT);
-            _to = Field(range, "To", "到谱尾", 0.43f, 0.80f);
+            Strip(arrow.rectTransform, 0.57f, 0.62f, CAPTION, FIELD_HEIGHT);
+            _to = Field(range, "To", "谱尾", 0.62f, 0.83f);
             _length = LibraryWidgets.Label("Length", range, "—", 40f, LibraryTheme.Colors.TextPrimary);
             LibraryUi.UseCondensedFont(_length);
             _length.overflowMode = TextOverflowModes.Overflow;
             _length.alignment = TextAlignmentOptions.Left;
-            Strip(_length.rectTransform, 0.84f, 1f, CAPTION, FIELD_HEIGHT);
+            Strip(_length.rectTransform, 0.86f, 1f, CAPTION, FIELD_HEIGHT);
             _lengthUnit = LibraryWidgets.Label("Unit", range, "秒", 18f, LibraryTheme.Colors.TextMuted);
             _lengthUnit.alignment = TextAlignmentOptions.Left;
-            Strip(_lengthUnit.rectTransform, 0.84f, 1f, CAPTION, FIELD_HEIGHT);
-            TextMeshProUGUI rangeHint = LibraryWidgets.Label("Hint", range, "输入 62.5 或 1:02.5，或点「选取片段」设定起止时间", 17f,
+            Strip(_lengthUnit.rectTransform, 0.86f, 1f, CAPTION, FIELD_HEIGHT);
+            TextMeshProUGUI rangeHint = LibraryWidgets.Label("Hint", range, "点「选取片段」在谱面上拖动起止点；也可以直接输入 62.5 或 1:02.5 微调", 17f,
                 LibraryTheme.Colors.TextMuted);
             Strip(rangeHint.rectTransform, 0f, 1f, CAPTION + FIELD_HEIGHT + 8f, 26f);
             _from.onValueChanged.AddListener(_ => OnRangeEdited());
             _to.onValueChanged.AddListener(_ => OnRangeEdited());
 
-            RectTransform options = Section(editor, "Options", 0.62f, 1f, top, CAPTION + FIELD_HEIGHT + 34f);
+            RectTransform options = Section(editor, "Options", 0.65f, 1f, top, CAPTION + FIELD_HEIGHT + 34f);
             Caption(options, "练习设置", 0f, 1f);
             AddSwitch(options, "SpeedFollows", "下落速度跟随倍速", 0, () => LibraryModes.SpeedFollows, value => LibraryModes.SpeedFollows = value);
             AddSwitch(options, "JudgmentFollows", "判定窗口跟随倍速", 1, () => LibraryModes.JudgmentFollows,
@@ -268,12 +273,6 @@ namespace OpenSekai.App.UI
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None, 24f);
             LibraryWidgets.Place((RectTransform)_start.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-PAD, 18f),
                 new Vector2(300f, buttonHeight));
-            const float PICK_WIDTH = 220f;
-            _pick = ServerWidgets.LabelledButton(editor, "PickRange", "选取片段", LibraryIcon.Clock, screen.PickRange, PICK_WIDTH, 64f,
-                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None, 19f);
-            LibraryWidgets.Outline((Image)_pick.targetGraphic, 32f);
-            LibraryWidgets.Place((RectTransform)_pick.transform, new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-(PAD + 300f + 14f), 18f + (buttonHeight - 64f) * 0.5f), new Vector2(PICK_WIDTH, 64f));
             _save = FooterButton(editor, "SaveClip", "保存剪辑", LibraryIcon.Check, screen.SaveClip, 0);
             _delete = FooterButton(editor, "Delete", "删除", LibraryIcon.Trash, screen.RequestDelete, 1);
             ServerWidgets.SetLabelledButton(_delete, "删除", LibraryIcon.Trash, LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
