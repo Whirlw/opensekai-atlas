@@ -26,7 +26,15 @@ namespace OpenSekai.App.Library
 		internal static RankingHistory Ranking
 		{
 			get => _ranking ?? PlayerProfileStore.Local.History;
-			set => _ranking = ReferenceEquals(value, PlayerProfileStore.Local.History) ? null : value;
+			// Restoring the slot must not create the local store (and read this machine's profile) just to compare.
+			set => _ranking = PlayerProfileStore.IsLocalHistory(value) ? null : value;
+		}
+
+		/// <summary>The history set in place of the local store's, or null: what tests save and restore.</summary>
+		internal static RankingHistory RankingOverride
+		{
+			get => _ranking;
+			set => _ranking = value;
 		}
 
 		public static Best30Snapshot ReadBest30() => Ranking.Read();
@@ -81,13 +89,16 @@ namespace OpenSekai.App.Library
 		/// </summary>
 		public static IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> LoadSummaries()
 		{
+			string path = null;
 			try
 			{
-				return Cache.Load(CustomMusicScoreStorage.PlayHistoryPath);
+				path = CustomMusicScoreStorage.PlayHistoryPath;
+				return Cache.Load(path);
 			}
 			catch (Exception exception)
 			{
-				Debug.LogWarningFormat("Failed to summarize custom music score play history. path:{0} error:{1}", CustomMusicScoreStorage.PlayHistoryPath, exception.Message);
+				// The path is resolved once: evaluating it again here could throw out of the fallback (R-C-g9).
+				Debug.LogWarningFormat("Failed to summarize custom music score play history. path:{0} error:{1}", path, exception.Message);
 				return new System.Collections.ObjectModel.ReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary>(
 					new Dictionary<string, CustomMusicScorePlayHistorySummary>(StringComparer.Ordinal));
 			}
@@ -96,13 +107,15 @@ namespace OpenSekai.App.Library
 		/// <summary>Folds the whole history file again and saves a fresh snapshot: the refresh button's resync.</summary>
 		public static IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> ReloadSummaries()
 		{
+			string path = null;
 			try
 			{
-				return Cache.Reload(CustomMusicScoreStorage.PlayHistoryPath);
+				path = CustomMusicScoreStorage.PlayHistoryPath;
+				return Cache.Reload(path);
 			}
 			catch (Exception exception)
 			{
-				Debug.LogWarningFormat("Failed to reload custom music score play history. path:{0} error:{1}", CustomMusicScoreStorage.PlayHistoryPath, exception.Message);
+				Debug.LogWarningFormat("Failed to reload custom music score play history. path:{0} error:{1}", path, exception.Message);
 				return LoadSummaries();
 			}
 		}
@@ -135,24 +148,26 @@ namespace OpenSekai.App.Library
 		}
 
 		/// <summary>
-		/// Adds one run to its package's summary: it becomes the best only when it beats the current
-		/// best, the last-played time moves forward and the play count goes up. Null when the record
-		/// has no score key.
+		/// Adds one run to its package's summary: the last-played time moves forward and the play count
+		/// goes up for every run, and a completed run becomes the best when it beats the current best
+		/// (a failed or abandoned one never does, so Best may stay null). Null when the record has no
+		/// score key.
 		/// </summary>
 		internal static CustomMusicScorePlayHistorySummary Fold(
 			Dictionary<string, CustomMusicScorePlayHistorySummary> summaries, CustomMusicScorePlayHistoryRecord record)
 		{
-			if (record == null || string.IsNullOrEmpty(record.ScoreKey) ||
-				(record.EndReason.HasValue && record.EndReason != PlayResultKind.Completed))
+			if (record == null || string.IsNullOrEmpty(record.ScoreKey))
 			{
 				return null;
 			}
 
+			// Failed and abandoned runs used to be dropped whole, so 次游玩 and 上次游玩 skipped them (X-D1).
+			bool completed = !record.EndReason.HasValue || record.EndReason == PlayResultKind.Completed;
 			summaries.TryGetValue(record.ScoreKey, out var previous);
 			var best = previous?.Best;
 			string lastPlayed = previous?.LastPlayedAtUtc ?? string.Empty;
 			var summary = new CustomMusicScorePlayHistorySummary(
-				best == null || IsBetterResult(record, best) ? record : best,
+				completed && (best == null || IsBetterResult(record, best)) ? record : best,
 				record.PlayedAtTicks > CustomMusicScorePlayHistoryRecord.UtcTicks(lastPlayed) ? record.PlayedAtUtc : lastPlayed,
 				(previous?.PlayCount ?? 0) + 1);
 			summaries[record.ScoreKey] = summary;

@@ -31,7 +31,7 @@ namespace OpenSekai.Tests.EditMode
             _previousVolume = UiSound.Volume;
             UiSound.Volume = 0f;
             _root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "OpenSekai-Achievements-" + Guid.NewGuid().ToString("N"))).FullName;
-            _previousHistory = CustomMusicScorePlayHistoryStorage.Ranking;
+            _previousHistory = CustomMusicScorePlayHistoryStorage.RankingOverride;
             CustomMusicScorePlayHistoryStorage.Ranking = new RankingHistory(Path.Combine(_root, "results", "PlayHistory.jsonl"),
                 new PlayHistorySummaryCache());
             ResultPage.ForgetCelebrations();
@@ -53,7 +53,7 @@ namespace OpenSekai.Tests.EditMode
 
             _screens.Clear();
 
-            CustomMusicScorePlayHistoryStorage.Ranking = _previousHistory;
+            CustomMusicScorePlayHistoryStorage.RankingOverride = _previousHistory;
             UiSound.Volume = _previousVolume;
             if (Directory.Exists(_root)) Directory.Delete(_root, true);
         }
@@ -275,6 +275,44 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(row.Step, Is.EqualTo(1), "opened at the level to work on");
             Tap(row);
             Assert.That(State(store, "FC-02"), Is.EqualTo(AchievementState.Unlocked));
+        }
+
+        [Test]
+        public void ReopeningWithUnchangedProgressKeepsTheBoundPage()
+        {
+            PlayerProfileStore store = FourFullCombos();
+            AchievementScreen screen = Open(store);
+            var bound = screen.Series;
+            // Every opening after the first used to read and bind the page again (X-E2).
+            for (int i = 0; i < 2; i++)
+            {
+                screen.SetPresented(false, false);
+                screen.SetPresented(true, false);
+                Assert.That(screen.Series, Is.SameAs(bound));
+                Assert.That(screen.IsEntryPrepared, Is.True);
+            }
+
+            screen.SetPresented(false, false);
+            store.History.Submit(FullCombo(20, 30), null, out _);
+            screen.SetPresented(true, false);
+            Assert.That(screen.Series, Is.Not.SameAs(bound), "a new play is read");
+            Assert.That(screen.PlayCount, Is.EqualTo(5));
+            screen.SetPresented(false, false);
+        }
+
+        [Test]
+        public void SwitchingTheTabBeforeTheBurstStillCountsTheUnlock()
+        {
+            PlayerProfileStore store = FourFullCombos();
+            AchievementScreen screen = Open(store);
+            Tap(screen.View.FindRow("FC-01"));
+            // Before the medal bursts the list is rebound: the summary still follows (R-E-g3).
+            screen.SetFilter(AchievementCategory.Technique);
+            Assert.That(Text(screen.gameObject, "FilterCount"), Does.StartWith("已解锁 1 / "));
+            screen.View.Bind();
+            Assert.That(Text(screen.gameObject, "Count"), Is.EqualTo("1"));
+            Assert.That(screen.Recent.Select(goal => goal.Id), Does.Contain("FC-01"));
+            screen.SetPresented(false, false);
         }
 
         [Test]

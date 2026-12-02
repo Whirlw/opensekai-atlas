@@ -24,9 +24,11 @@ namespace OpenSekai.App.Library
         private const int JSON_LIMIT = 16 * 1024;
         internal static readonly UTF8Encoding Utf8 = new(false, true);
 
-        internal static void Write(string destination, string historyPath, ProfileAppearance appearance, DanArchive dan,
+        /// <summary>Writes a backup and returns how many history lines were left out because they cannot be read.</summary>
+        internal static int Write(string destination, string historyPath, ProfileAppearance appearance, DanArchive dan,
             AchievementClaims claims, CoinSpending spending, CancellationToken cancel = default)
         {
+            int skipped = 0;
             AtomicFile.Write(destination, temp =>
             {
                 using var file = File.Create(temp);
@@ -40,10 +42,20 @@ namespace OpenSekai.App.Library
                 {
                     long bytes = 0;
                     int lineNumber = 0;
+                    skipped = 0;
                     if (File.Exists(historyPath))
                         foreach (string line in LocalLines(historyPath))
                         {
                             cancel.ThrowIfCancellationRequested();
+                            // A line cut short by a failed append (not JSON, or not UTF-8) is left out and
+                            // counted: failing the whole export kept the player from ever backing up or clearing
+                            // (code review 2026-12-02 I2). Delete and import drop such lines by the same rule.
+                            // A whole row this version cannot restore (a newer schema) still stops the export.
+                            if (IsDamagedHistoryLine(line))
+                            {
+                                skipped++;
+                                continue;
+                            }
                             ReadHistoryRow(line, ++lineNumber);
                             bytes += Utf8.GetByteCount(line) + 1;
                             if (bytes > HISTORY_LIMIT) throw new InvalidDataException("History exceeds backup size limit.");
@@ -75,6 +87,7 @@ namespace OpenSekai.App.Library
                 metadata.Write(manifest.ToString(Formatting.None));
                 cancel.ThrowIfCancellationRequested();
             });
+            return skipped;
         }
 
         internal static (ProfileAppearance, DanArchive, AchievementClaims, CoinSpending) Unpack(string path, string stagedHistory)
@@ -133,13 +146,55 @@ namespace OpenSekai.App.Library
             return (new ProfileAppearance((string)fields["nickname"], (string)fields["avatarId"]), dan, claims, spending);
         }
 
+        /// <summary>
+        /// A history line that is not a row at all: blank, not JSON (cut short by a failed append), or not UTF-8,
+        /// which <see cref="LocalLines"/> hands over as <see cref="NOT_UTF8_LINE"/>. A JSON row this version does
+        /// not understand is not damaged: it may come from a newer version and is never dropped. Nor is a row
+        /// whose text holds U+FFFD itself, written as valid UTF-8 (code review recheck of R-I2).
+        /// </summary>
+        internal static bool IsDamagedHistoryLine(string line) =>
+            string.IsNullOrWhiteSpace(line) || TryLocalRow(line) == null;
+
+        /// <summary>Stands in for a line whose bytes are not UTF-8; it is not JSON, so it reads as damaged.</summary>
+        internal const string NOT_UTF8_LINE = "\u0000not-utf8";
+
         internal static IEnumerable<string> LocalLines(string path)
         {
-            // A background preview/export must allow a live session to append to the journal.
+            // A background preview/export must allow a live session to append to the journal. Each line is decoded
+            // on its own and strictly: one that is not UTF-8 is handed over as NOT_UTF8_LINE instead of stopping the
+            // read, so one damaged line cannot hide the rest, and a real U+FFFD in a valid line stays a valid row.
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var reader = new StreamReader(stream, Utf8);
-            string line;
-            while ((line = reader.ReadLine()) != null) yield return line;
+            var line = new MemoryStream();
+            bool first = true;
+            int value;
+            while (true)
+            {
+                value = stream.ReadByte();
+                if (value != -1 && value != (byte)'\n')
+                {
+                    line.WriteByte((byte)value);
+                    continue;
+                }
+                if (value == -1 && line.Length == 0) yield break;
+                yield return DecodeLine(line, first);
+                first = false;
+                line.SetLength(0);
+                if (value == -1) yield break;
+            }
+        }
+
+        private static string DecodeLine(MemoryStream line, bool first)
+        {
+            byte[] bytes = line.GetBuffer();
+            int start = 0, count = (int)line.Length;
+            if (first && count >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+            {
+                start = 3;
+                count -= 3;
+            }
+            if (count > 0 && bytes[start + count - 1] == (byte)'\r') count--;
+            try { return Utf8.GetString(bytes, start, count); }
+            catch (DecoderFallbackException) { return NOT_UTF8_LINE; }
         }
 
         private static void Copy(ZipArchive zip, string name, Stream output, int limit)

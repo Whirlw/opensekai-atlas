@@ -76,6 +76,33 @@ namespace OpenSekai.App.UI
         /// True while the outermost canvas <paramref name="root"/> is drawn. A page hides either by switching
         /// its canvas off or, once drawn ahead, by switching off only the camera that draws it.
         /// </summary>
+        /// <summary>
+        /// The canvases from <paramref name="component"/> up to its root, innermost first, for a per-frame
+        /// <see cref="IsChainShown"/>. Rebuild it when the hierarchy changes (OnTransformParentChanged,
+        /// OnCanvasHierarchyChanged).
+        /// </summary>
+        internal static Canvas[] CanvasChainOf(Component component)
+        {
+            var chain = new List<Canvas>(2);
+            for (Transform parent = component.transform; parent != null; parent = parent.parent)
+            {
+                if (parent.TryGetComponent(out Canvas canvas)) chain.Add(canvas);
+            }
+
+            return chain.ToArray();
+        }
+
+        /// <summary><see cref="IsOnShownCanvas"/> over a chain from <see cref="CanvasChainOf"/>.</summary>
+        internal static bool IsChainShown(Canvas[] chain)
+        {
+            for (int i = 0; i < chain.Length; i++)
+            {
+                if (chain[i] == null || !chain[i].enabled) return false;
+            }
+
+            return chain.Length == 0 || IsShown(chain[chain.Length - 1]);
+        }
+
         internal static bool IsShown(Canvas root) =>
             root.enabled && (root.renderMode != RenderMode.ScreenSpaceCamera || root.worldCamera == null || root.worldCamera.enabled);
 

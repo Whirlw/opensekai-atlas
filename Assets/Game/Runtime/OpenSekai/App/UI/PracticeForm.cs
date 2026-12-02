@@ -58,11 +58,26 @@ namespace OpenSekai.App.UI
             string.Join(" → ", template.Steps.Where(step => step.Kind == PracticeStepKind.Play)
                 .Select(step => step.Speed.ToString("0.###", CultureInfo.InvariantCulture) + "x"));
 
-        internal static (double start, double? end) ReadRange(string from, string to)
+        /// <summary>A second's grace past the song's length, for the chart's offset against its music.</summary>
+        private const double SONG_END_GRACE = 1d;
+
+        /// <param name="songSeconds">
+        /// How long the song is, when known: a range past it would save but play nothing, or less than it
+        /// says (the live clamps it to the song), so it is refused with the length (X-G3).
+        /// </param>
+        internal static (double start, double? end) ReadRange(string from, string to, double? songSeconds = null)
         {
             double start = string.IsNullOrWhiteSpace(from) ? 0d : Seconds(from);
             double? end = string.IsNullOrWhiteSpace(to) ? null : Seconds(to);
             if (end.HasValue && end.Value <= start) throw new FormatException("结束时间必须晚于开始时间。");
+            if (songSeconds > 0d)
+            {
+                if (start >= songSeconds.Value)
+                    throw new FormatException("开始时间超出了歌曲长度（" + Time(songSeconds.Value) + "）。");
+                if (end > songSeconds.Value + SONG_END_GRACE)
+                    throw new FormatException("结束时间超出了歌曲长度（" + Time(songSeconds.Value) + "），留空即练到谱尾。");
+            }
+
             return (start, end);
         }
 

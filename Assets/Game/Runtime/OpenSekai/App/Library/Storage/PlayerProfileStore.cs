@@ -85,6 +85,9 @@ namespace OpenSekai.App.Library
         private static PlayerProfileStore _local;
         public static PlayerProfileStore Local => _local ??= new PlayerProfileStore(SongPackageStorage.RootDirectory, LiveSettingsStore.Shared);
 
+        /// <summary>Whether <paramref name="history"/> is the local store's, without creating the store to find out.</summary>
+        internal static bool IsLocalHistory(RankingHistory history) => history != null && _local != null && ReferenceEquals(history, _local.History);
+
         private readonly string _root;
         private readonly LiveSettingsStore _liveSettings;
         private string _directory;
@@ -102,7 +105,10 @@ namespace OpenSekai.App.Library
             _liveSettings = liveSettings;
             _directory = SongPackageStorage.ActivePlayerDirectory(root);
             Summaries = new PlayHistorySummaryCache();
-            History = new RankingHistory(HistoryPath, Summaries) { DanSource = ReadDanArchive, ClaimsSource = ReadClaims };
+            History = new RankingHistory(HistoryPath, Summaries)
+            {
+                DanSource = ReadDanArchive, ClaimsSource = ReadClaims, PreloadSources = ReadSourcesAhead, SourcesStamp = AchievementSourcesStamp
+            };
         }
 
         public PlayerProfileSnapshot Read()
@@ -112,16 +118,33 @@ namespace OpenSekai.App.Library
         }
 
         /// <summary>
-        /// Gets the profile ready on worker threads for an app about to show it: the play history is
-        /// read ahead for this store to take (see <see cref="RankingHistory.Preload"/>), and a spare
-        /// store reads the other files once and drops them, so that this store's first reads find
-        /// the JSON readers set up and the files in the cache. The spare store only reads.
+        /// Gets the profile ready on worker threads for an app about to show it: the play history and
+        /// its achievement index are read ahead for this store to take (see <see cref="RankingHistory.Preload"/>),
+        /// and a spare store reads the other files once and drops them, so that this store's first reads
+        /// find the JSON readers set up and the files in the cache. The spare store only reads.
         /// </summary>
         internal void Preload()
         {
             History.Preload();
             string root = _root;
             Task.Run(() => WarmReaders(root));
+        }
+
+        /// <summary>For the history's preload, on its worker: what the achievement index is built from.</summary>
+        private (DanArchive, AchievementClaims, string) ReadSourcesAhead()
+        {
+            // The stamp first: a write while these read makes the result look stale, never current.
+            string stamp = AchievementSourcesStamp();
+            return (LoadDanArchive(), LoadClaims(), stamp);
+        }
+
+        /// <summary>Length and write time of the 段位 and claim files the achievement index reads.</summary>
+        private string AchievementSourcesStamp()
+        {
+            var dan = new FileInfo(DanPath);
+            var claims = new FileInfo(ClaimsPath);
+            return (dan.Exists ? dan.Length + ":" + dan.LastWriteTimeUtc.Ticks : "-") + "|"
+                + (claims.Exists ? claims.Length + ":" + claims.LastWriteTimeUtc.Ticks : "-");
         }
 
         private static void WarmReaders(string root)
@@ -131,9 +154,6 @@ namespace OpenSekai.App.Library
                 var spare = new PlayerProfileStore(root);
                 spare.ReadAppearance();
                 spare.LoadSpending();
-                spare.LoadClaims();
-                spare.LoadDanArchive();
-                spare.History.ReadAchievements();
             }
             catch (Exception)
             {

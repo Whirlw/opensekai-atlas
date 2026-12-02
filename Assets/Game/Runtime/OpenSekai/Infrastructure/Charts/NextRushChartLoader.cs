@@ -316,24 +316,26 @@ namespace OpenSekai.Infrastructure.Charts
                 {
                     if (point is not HoldPointNote || !point.HasJudgment ||
                         Kind(entity) != "TickNote" && entity.Archetype != "TransientHiddenTickNote") continue;
-                    void Add((NextRushEntity head, NextRushEntity tail) section)
+                    // A tick joins the first chain whose interval holds it, in the bars' fixed order: one
+                    // lying on two arms of a fork counts once, so there are never more chains than points.
+                    bool Add((NextRushEntity head, NextRushEntity tail) section)
                     {
                         if (entity == section.head || entity == section.tail || Beat(entity) < Beat(section.head) ||
-                            Beat(entity) > Beat(section.tail)) return;
+                            Beat(entity) > Beat(section.tail)) return false;
                         if (!chains.TryGetValue(section, out var points)) chains.Add(section, points = new HashSet<NoteBase>());
                         points.Add(point);
+                        return true;
                     }
 
                     var owner = Resolve(entity, "activeHead", false);
                     if (point.ParentNote is LongNote parent && sections.TryGetValue(parent, out var bound))
                         Add(bound);
                     else if (owner != null)
-                        foreach (var section in byHead[owner]) Add(section);
+                        byHead[owner].Any(Add);
                     else if (_incomingBars.TryGetValue(entity, out var incoming) && sections.TryGetValue(incoming, out var preceding))
                         Add(preceding);
                     else if (_graphNodes.Contains(entity))
-                        foreach (var edge in JunctionEdges[entity])
-                            if (sections.TryGetValue(_graphBars[edge], out var branch)) Add(branch);
+                        JunctionEdges[entity].Any(edge => sections.TryGetValue(_graphBars[edge], out var branch) && Add(branch));
                 }
                 return chains.Values.Select(points => points.ToArray()).ToArray();
             }

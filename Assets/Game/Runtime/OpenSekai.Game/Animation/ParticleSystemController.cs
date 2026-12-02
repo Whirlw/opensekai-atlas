@@ -41,8 +41,16 @@ namespace Sekai
 			{
 				var layers = controller._particleSystems ?? controller.GetComponentsInChildren<ParticleSystem>(true);
 				if (varyBurst)
-					controller._fixedSeedLayers = layers.Where(p => !p.useAutoRandomSeed)
-						.Select(p => (p, p.randomSeed)).ToArray();
+				{
+					// One pass, no iterators: a live builds hundreds of these while it loads (X-B10).
+					int fixedCount = 0;
+					foreach (var particles in layers)
+						if (!particles.useAutoRandomSeed) fixedCount++;
+					controller._fixedSeedLayers = new (ParticleSystem, uint)[fixedCount];
+					int index = 0;
+					foreach (var particles in layers)
+						if (!particles.useAutoRandomSeed) controller._fixedSeedLayers[index++] = (particles, particles.randomSeed);
+				}
 #if UNITY_EDITOR
 				if (LiveMotion.CaptureParticleRandom != null)
 					controller._captureAutoLayers = layers.Select((p, i) => (particles: p, salt: unchecked((uint)(i + 1) * 2654435761u)))

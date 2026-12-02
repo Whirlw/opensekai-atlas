@@ -26,7 +26,7 @@ namespace OpenSekai.Tests.EditMode
         {
             _previousVolume = UiSound.Volume;
             UiSound.Volume = 0f;
-            _previousHistory = CustomMusicScorePlayHistoryStorage.Ranking;
+            _previousHistory = CustomMusicScorePlayHistoryStorage.RankingOverride;
             _historyRoot = Path.Combine(Path.GetTempPath(), "OpenSekai-ResultPage-" + Guid.NewGuid().ToString("N"));
             CustomMusicScorePlayHistoryStorage.Ranking = new RankingHistory(
                 Path.Combine(_historyRoot, "PlayHistory.jsonl"), new PlayHistorySummaryCache());
@@ -39,7 +39,7 @@ namespace OpenSekai.Tests.EditMode
         public void TearDown()
         {
             UnityEngine.Object.DestroyImmediate(_canvas);
-            CustomMusicScorePlayHistoryStorage.Ranking = _previousHistory;
+            CustomMusicScorePlayHistoryStorage.RankingOverride = _previousHistory;
             UiSound.Volume = _previousVolume;
             if (Directory.Exists(_historyRoot)) Directory.Delete(_historyRoot, true);
         }

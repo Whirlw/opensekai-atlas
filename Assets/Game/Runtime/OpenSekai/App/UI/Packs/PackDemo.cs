@@ -111,7 +111,7 @@ namespace OpenSekai.App.UI
             IsLoading = false;
             if (_current != null)
             {
-                UnityEngine.Object.Destroy(_current.gameObject);
+                Retire(_current);
                 _current = null;
             }
         }
@@ -119,12 +119,8 @@ namespace OpenSekai.App.UI
         public void Dispose()
         {
             Stop();
-            if (_texture != null)
-            {
-                _texture.Release();
-                UnityEngine.Object.Destroy(_texture);
-                _texture = null;
-            }
+            ReleaseTexture(_texture);
+            _texture = null;
         }
 
         private async UniTaskVoid StartAsync(MaterialPackConfiguration configuration, CancellationTokenSource cancellation)
@@ -134,6 +130,7 @@ namespace OpenSekai.App.UI
             Changed?.Invoke();
             MaterialAudioPreparation material = null;
             FreeLiveBootData boot = null;
+            RenderTexture target = null;
             try
             {
                 await UniTask.Delay(SETTLE_MILLISECONDS, DelayType.UnscaledDeltaTime, PlayerLoopTiming.Update, token);
@@ -155,15 +152,29 @@ namespace OpenSekai.App.UI
                         .ToLegacyData();
                     boot = CreateBoot(settings, score, PackDemoChart.TITLE, material);
                     material = null;
-                    EnsureTexture();
+                    target = TextureForScreen();
                 }
                 FreeLiveBootData owned = boot;
                 // The demo owns the boot from here on, and releases it even when it fails to start.
                 boot = null;
-                LiveDemoController next = await LiveDemoController.CreateAsync(_parent, _stagePosition, owned, _texture, token);
+                LiveDemoController next = await LiveDemoController.CreateAsync(_parent, _stagePosition, owned, target, token);
+                // Stop() or a newer Show() may have come while the demo started: one that is no longer
+                // wanted is not attached, or it keeps rendering and holds LiveDemoController.Current (X-C2).
+                if (token.IsCancellationRequested || _pending != cancellation)
+                {
+                    Retire(next);
+                    return;
+                }
                 next.Audible = _audible;
-                if (_current != null) UnityEngine.Object.Destroy(_current.gameObject);
+                if (_current != null) Retire(_current);
                 _current = next;
+                // The old demo rendered into the old texture until now; only then is it let go (X-C1).
+                if (target != _texture)
+                {
+                    ReleaseTexture(_texture);
+                    _texture = target;
+                }
+                target = null;
                 MissingFiles = diagnostics.Count;
                 Error = null;
                 if (diagnostics.Count > 0) Debug.LogWarning("[PackDemo] " + string.Join("\n", diagnostics));
@@ -172,16 +183,24 @@ namespace OpenSekai.App.UI
             {
             }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or InvalidOperationException
-                or UnityException or ArgumentException or NullReferenceException)
+                or UnityException)
             {
                 // A demo is only a demo: say why, and keep the page working.
                 Debug.LogWarning("[PackDemo] " + e);
                 Error = e is InvalidDataException or IOException ? e.Message : "演示暂时无法播放。";
             }
+            catch (Exception e)
+            {
+                // Anything else is a bug in the live the demo runs: still keep the page working, but log
+                // it as an error and name it, instead of passing it off as an unplayable pack (X-C9).
+                Debug.LogException(e);
+                Error = "演示出错（" + e.GetType().Name + "）。";
+            }
             finally
             {
                 if (boot != null) Release(boot);
                 else if (material != null) Release(material);
+                if (target != null && target != _texture) ReleaseTexture(target);
                 if (_pending == cancellation)
                 {
                     _pending = null;
@@ -193,19 +212,35 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private void EnsureTexture()
+        /// <summary>
+        /// The current texture while it still fits the screen, otherwise a new one; the current one stays
+        /// alive for the demo still rendering into it until the new demo replaces that demo.
+        /// </summary>
+        private RenderTexture TextureForScreen()
         {
             int height = TEXTURE_HEIGHT;
             int width = Mathf.Max(1, Mathf.RoundToInt(height * ScreenAspect()));
-            if (_texture != null && _texture.width == width && _texture.height == height) return;
-            if (_texture != null)
-            {
-                _texture.Release();
-                UnityEngine.Object.Destroy(_texture);
-            }
+            if (_texture != null && _texture.width == width && _texture.height == height) return _texture;
+            var texture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { name = "PackDemo", antiAliasing = 1 };
+            texture.Create();
+            return texture;
+        }
 
-            _texture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { name = "PackDemo", antiAliasing = 1 };
-            _texture.Create();
+        // Destroy waits for the end of the frame; deactivating first stops its cameras this frame, before
+        // the texture they render into is released.
+        private static void Retire(LiveDemoController demo)
+        {
+            // Its texture may be released right after; a camera still pointed at it makes that an error.
+            if (demo.BaseCamera != null) demo.BaseCamera.targetTexture = null;
+            demo.gameObject.SetActive(false);
+            UnityEngine.Object.Destroy(demo.gameObject);
+        }
+
+        private static void ReleaseTexture(RenderTexture texture)
+        {
+            if (texture == null) return;
+            texture.Release();
+            UnityEngine.Object.Destroy(texture);
         }
 
         private static float ScreenAspect() =>

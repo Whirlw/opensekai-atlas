@@ -91,7 +91,41 @@ namespace OpenSekai.App.UI
                 _scroll.velocity = Vector2.zero;
             }
 
-            using (FrameSpans.Measure("list.items", name)) Rebuild();
+            using (FrameSpans.Measure("list.items", name))
+            {
+                if (_viewport.rect.size != _viewportSize) Rebuild();
+                else RebindInPlace();
+            }
+        }
+
+        /// <summary>
+        /// New items in the same layout: a cell still on screen keeps its place and is only refilled, rather
+        /// than switched off, pooled and switched on again with every search (X-G5). It is released first,
+        /// as a recycled cell would be, so whatever it was loading for its old item stops.
+        /// </summary>
+        private void RebindInPlace()
+        {
+            _content.sizeDelta = new Vector2(0f, _layout.ContentHeight(_itemCount));
+            ClampScroll();
+            _layout.VisibleRange(
+                _content.anchoredPosition.y, _viewportSize.y, _itemCount, BUFFER_ROWS, out int first, out int end);
+            _releaseScratch.Clear();
+            _releaseScratch.AddRange(_activeCells.Keys);
+            for (int i = 0; i < _releaseScratch.Count; i++)
+            {
+                int index = _releaseScratch[i];
+                if (index < first || index >= end)
+                {
+                    Release(index);
+                    continue;
+                }
+
+                RectTransform cell = _activeCells[index];
+                _releaseCell?.Invoke(cell);
+                using (FrameSpans.Measure("list.bind")) _bindCell(cell, index);
+            }
+
+            Refresh();
         }
 
         /// <summary>Releases every cell, recomputes the layout from the viewport and binds the visible range again.</summary>

@@ -171,9 +171,11 @@ namespace OpenSekai.App.UI
         internal static bool IsReached(AchievementProgress progress) => progress?.ReachedAtUtc.HasValue == true;
 
         /// <summary>Rewards delivered when the player unlocks this goal.</summary>
-        internal static string Received(AchievementProgress progress)
+        /// <param name="newAvatar">Whether the unlock handed over its avatar; an avatar already owned (from an
+        /// older achievement, or a merged backup) is not given again and not named. Null: the goal's own.</param>
+        internal static string Received(AchievementProgress progress, bool? newAvatar = null)
         {
-            bool avatar = progress.Goal.AvatarId != null;
+            bool avatar = newAvatar ?? progress.Goal.AvatarId != null;
             string received = "已获得 " + ProfileCopy.Number(progress.Goal.CoinReward) + " 金币";
             if (progress.Goal.GivesMedal) received += " · 奖牌「" + (progress.Goal.MedalDisplayName ?? For(progress).Title) + "」";
             return avatar ? received + " · 头像" : received;

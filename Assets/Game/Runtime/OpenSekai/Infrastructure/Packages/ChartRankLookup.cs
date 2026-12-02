@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -76,7 +77,9 @@ namespace OpenSekai.Infrastructure.Packages
             if (!_active.Add(key))
                 return new RankCheck(RankCheckOutcome.RetryLater, "正在核验 Ranked 状态");
             _refreshAfter.Remove(key);
-            bool networkFailed = false;
+            // Only an answer from the server starts the wait; a local file that could not be read, or a
+            // network that failed, can be retried at once, and the message says which it was (X-C9).
+            bool answered = false;
             try
             {
                 var known = ChartRankCache.Read(key);
@@ -87,12 +90,13 @@ namespace OpenSekai.Infrastructure.Packages
                 {
                     verdict = ChartRankCache.FromUnreadableResponse(hash, level);
                 }
+                answered = true;
                 if (ReferenceEquals(known, ChartRankCache.Read(key))) ChartRankCache.Save(key, verdict);
                 return RankCheck.Known;
             }
             catch (SonolusException e)
             {
-                networkFailed = e.IsNetworkFailure;
+                answered = !e.IsNetworkFailure;
                 return new RankCheck(RankCheckOutcome.RetryLater, e.Message.TrimEnd('。'));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -101,7 +105,14 @@ namespace OpenSekai.Infrastructure.Packages
             }
             finally
             {
-                if (!networkFailed) _refreshAfter[key] = DateTime.UtcNow.AddMinutes(10);
+                if (answered)
+                {
+                    DateTime at = DateTime.UtcNow;
+                    // Past waits are dropped, so the table holds only the charts checked in the last ten minutes.
+                    foreach (string expired in _refreshAfter.Where(pair => pair.Value <= at).Select(pair => pair.Key).ToList())
+                        _refreshAfter.Remove(expired);
+                    _refreshAfter[key] = at.AddMinutes(10);
+                }
                 _active.Remove(key);
             }
         }

@@ -49,6 +49,8 @@ namespace OpenSekai.EditorTools.Screenshots
         private float _previousVolume;
         private bool _settingsChanged;
         private int? _previousFakePerfect;
+        // The clocks a sequence replaced, until it puts them back.
+        private (IMotionScheduler scheduler, float? held, Func<float> introClock)? _heldStatics;
 
         internal static void Begin(ShotRequest request, Action<RunReport> onDone)
         {
@@ -66,29 +68,31 @@ namespace OpenSekai.EditorTools.Screenshots
 
         private IEnumerator Run()
         {
-            Directory.CreateDirectory(_request.outDir);
             _previousVolume = AudioListener.volume;
             AudioListener.volume = 0f;
             Log("output " + _request.outDir + " at " + _request.width + "x" + _request.height);
 
-            yield return WaitForLibrary();
-            if (!string.IsNullOrEmpty(_request.theme))
+            // A setup that fails (an unknown theme, a library that never comes up, an output folder that cannot
+            // be made) fails every shot and still ends the run, so the session is not left busy and the status
+            // not left running (R-H-g4).
+            Exception setupError = null;
+            try
             {
-                if (Sekai.UiThemes.Find(_request.theme) == null)
-                {
-                    throw new InvalidOperationException("No theme is called " + _request.theme + ".");
-                }
-
-                // Held for the whole run, lives included; the pages built so far are built again in it.
-                UiThemeCatalog.Pin(_request.theme);
-                HomeScreen.Current.Rebuild();
-                yield return null;
-                yield return null;
-                yield return WaitForLibrary();
-                Log("theme " + _request.theme);
+                Directory.CreateDirectory(_request.outDir);
+            }
+            catch (Exception error)
+            {
+                setupError = error;
             }
 
-            foreach (Shot shot in _request.shots)
+            if (setupError == null) yield return Protected(Setup(), error => setupError = error);
+            if (setupError != null)
+            {
+                Debug.LogException(setupError);
+                foreach (Shot shot in _request.shots) Fail(shot ?? new Shot(), "setup failed: " + setupError.Message);
+            }
+
+            foreach (Shot shot in setupError == null ? _request.shots : new List<Shot>())
             {
                 if (shot == null)
                 {
@@ -146,13 +150,114 @@ namespace OpenSekai.EditorTools.Screenshots
             _active = null;
             Time.captureDeltaTime = _previousDelta;
             AudioListener.volume = _previousVolume;
-            RunReport report = SaveReport();
-            Log("done: " + _reports.Count(r => r.ok) + " ok, " + _reports.Count(r => !r.ok) + " failed");
-            _onDone?.Invoke(report);
-            UnityEngine.Object.Destroy(_host);
+            try
+            {
+                RunReport report = TrySaveReport();
+                Log("done: " + _reports.Count(r => r.ok) + " ok, " + _reports.Count(r => !r.ok) + " failed");
+                _onDone?.Invoke(report);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(_host);
+            }
+        }
+
+        private IEnumerator Setup()
+        {
+            if (!string.IsNullOrEmpty(_request.theme) && Sekai.UiThemes.Find(_request.theme) == null)
+            {
+                throw new InvalidOperationException("No theme is called " + _request.theme + ".");
+            }
+
+            yield return WaitForLibrary();
+            if (string.IsNullOrEmpty(_request.theme)) yield break;
+            // Held for the whole run, lives included; the pages built so far are built again in it.
+            UiThemeCatalog.Pin(_request.theme);
+            HomeScreen.Current.Rebuild();
+            yield return null;
+            yield return null;
+            yield return WaitForLibrary();
+            Log("theme " + _request.theme);
+        }
+
+        /// <summary>Runs <paramref name="body"/> with its nested steps; an exception ends it and goes to <paramref name="failed"/>.</summary>
+        private static IEnumerator Protected(IEnumerator body, Action<Exception> failed)
+        {
+            var stack = new Stack<IEnumerator>();
+            stack.Push(body);
+            while (stack.Count > 0)
+            {
+                IEnumerator top = stack.Peek();
+                bool moved;
+                try
+                {
+                    moved = top.MoveNext();
+                }
+                catch (Exception exception)
+                {
+                    failed(exception);
+                    yield break;
+                }
+                if (!moved)
+                {
+                    stack.Pop();
+                    continue;
+                }
+                if (top.Current is IEnumerator nested) stack.Push(nested);
+                else yield return top.Current;
+            }
+        }
+
+        /// <summary>
+        /// Deletes a shot's scratch folder from a finally: a folder that will not go is logged, and never
+        /// replaces the error the shot itself failed with (X-H7).
+        /// </summary>
+        private static void DeleteTemporary(string root)
+        {
+            try
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                Log("could not delete " + root + ": " + exception.Message);
+            }
+        }
+
+        private void DeletePreviewStore()
+        {
+            if (_previewStoreRoot == null) return;
+            try { if (Directory.Exists(_previewStoreRoot)) Directory.Delete(_previewStoreRoot, true); }
+            catch (IOException e) { Debug.LogWarning("Temporary preview pack: " + e.Message); }
+            catch (UnauthorizedAccessException e) { Debug.LogWarning("Temporary preview pack: " + e.Message); }
+            _previewStoreRoot = null;
+        }
+
+        /// <summary>The report as written; still the report, with the failure logged, when it cannot be written.</summary>
+        private RunReport TrySaveReport()
+        {
+            try
+            {
+                return SaveReport();
+            }
+            catch (Exception error)
+            {
+                // Any failure, a bad path or a report that will not serialize included: the run still ends and
+                // the waiting session still gets the report in memory (R-H-g4).
+                Debug.LogError("[Screenshots] Could not write report.json: " + error);
+                return Report();
+            }
         }
 
         private RunReport SaveReport()
+        {
+            RunReport report = Report();
+            Directory.CreateDirectory(_request.outDir);
+            File.WriteAllText(Path.Combine(_request.outDir, "report.json"), JsonConvert.SerializeObject(report, Formatting.Indented));
+            return report;
+        }
+
+        private RunReport Report()
         {
             var report = new RunReport
             {
@@ -166,7 +271,6 @@ namespace OpenSekai.EditorTools.Screenshots
                 materialPackDigest = _previewDigest,
                 shots = _reports
             };
-            File.WriteAllText(Path.Combine(_request.outDir, "report.json"), JsonConvert.SerializeObject(report, Formatting.Indented));
             return report;
         }
 
@@ -206,14 +310,9 @@ namespace OpenSekai.EditorTools.Screenshots
                 }
             }
 
-            yield return LeaveLive();
-            if (_previewStoreRoot != null)
-            {
-                try { if (Directory.Exists(_previewStoreRoot)) Directory.Delete(_previewStoreRoot, true); }
-                catch (IOException e) { Debug.LogWarning("Temporary preview pack: " + e.Message); }
-                catch (UnauthorizedAccessException e) { Debug.LogWarning("Temporary preview pack: " + e.Message); }
-                _previewStoreRoot = null;
-            }
+            // Leaving a live that will not end fails no shot already taken, and the run still ends (R-H-g4).
+            yield return Protected(LeaveLive(), Debug.LogException);
+            DeletePreviewStore();
             StopMotionClock();
             Time.captureDeltaTime = _previousDelta;
         }
@@ -1181,15 +1280,27 @@ namespace OpenSekai.EditorTools.Screenshots
             }
             Texture2D texture = ScreenCapture.CaptureScreenshotAsTexture();
             string path = Path.Combine(_request.outDir, stem + ".png");
-            byte[] png = texture.EncodeToPNG();
-            File.WriteAllBytes(path, png);
+            byte[] png;
+            int width = texture.width;
+            int height = texture.height;
+            // A write that fails still frees the frame: a 4K capture is about 33 MB (X-H3).
+            try
+            {
+                png = texture.EncodeToPNG();
+                WritePng(path, png);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(texture);
+            }
+
             var report = new ShotReport
             {
                 ok = true,
                 kind = shot.kind,
                 file = Path.GetFileName(path),
-                width = texture.width,
-                height = texture.height,
+                width = width,
+                height = height,
                 time = time,
                 detail = detail,
                 note = note
@@ -1199,12 +1310,11 @@ namespace OpenSekai.EditorTools.Screenshots
                 using var digest = SHA256.Create();
                 report.sha256 = BitConverter.ToString(digest.ComputeHash(png)).Replace("-", string.Empty);
             }
-            if (texture.width != _request.width || texture.height != _request.height)
+            if (width != _request.width || height != _request.height)
             {
-                report.note = (note == null ? string.Empty : note + "; ") + "captured at " + texture.width + "x" + texture.height
+                report.note = (note == null ? string.Empty : note + "; ") + "captured at " + width + "x" + height
                     + " instead of " + _request.width + "x" + _request.height;
             }
-            UnityEngine.Object.Destroy(texture);
             _reports.Add(report);
             Log("wrote " + report.file + " (" + report.width + "x" + report.height + ")" + (detail != null ? " " + detail : string.Empty)
                 + (report.note != null ? " NOTE " + report.note : string.Empty));

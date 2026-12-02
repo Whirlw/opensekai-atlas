@@ -291,6 +291,46 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
+        public void APreloadedAchievementIndexReadsTheSameAsOneBuiltOnDemand()
+        {
+            Save(Play(1, "ap", ap: true));
+            Save(Play(2, "fc"));
+            _store.UnlockAchievement("AP-01");
+            static string Of(PlayerProfileStore store) =>
+                string.Join(";", store.ReadAchievements().Select(goal => goal.Id + "=" + goal.Current + "/" + goal.State));
+
+            // Built on the preload's worker and taken by the store (X-D6).
+            var preloaded = new PlayerProfileStore(_root);
+            preloaded.Preload();
+            Assert.That(Of(preloaded), Is.EqualTo(Of(new PlayerProfileStore(_root))));
+
+            // A claim written while the preload runs is never hidden behind its older index.
+            var raced = new PlayerProfileStore(_root);
+            raced.Preload();
+            _store.UnlockAchievement("FC-01");
+            Assert.That(Of(raced), Is.EqualTo(Of(new PlayerProfileStore(_root))));
+        }
+
+        [Test]
+        public void AWriteFromAnotherStoreAfterThePreviewInvalidatesIt()
+        {
+            Save(Play(1, "ap", ap: true));
+            _store.UnlockAchievement("AP-01");
+            string zip = Path.Combine(_root, "elsewhere.zip");
+            _store.ExportBackup(zip);
+
+            string root = Path.Combine(_root, "shared");
+            var importing = new PlayerProfileStore(root);
+            importing.SetAppearance("Local", "default");
+            var preview = importing.PreviewBackup(zip);
+            // Not a new history line, so the length check alone let the preview overwrite it (X-D3).
+            new PlayerProfileStore(root).SetAppearance("Someone else", "default");
+            Assert.Throws<InvalidOperationException>(() => importing.ConfirmImport(preview.Id));
+            importing.ConfirmImport(importing.PreviewBackup(zip).Id);
+            Assert.That(new PlayerProfileStore(root).Read().Appearance.Nickname, Is.EqualTo("Someone else"));
+        }
+
+        [Test]
         public void CatalogHasAllRewardsAndSeparateFrameAndGrade()
         {
             var goals = AchievementGoals.All;

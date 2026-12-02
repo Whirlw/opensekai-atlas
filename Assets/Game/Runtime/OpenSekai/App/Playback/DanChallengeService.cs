@@ -31,6 +31,9 @@ namespace OpenSekai.App.Playback
         public IReadOnlyList<string> ReachedAchievementIds { get; private set; } = Array.Empty<string>();
         public string Error { get; private set; }
 
+        /// <summary>True when <see cref="Error"/> is a failed save of a finished song, not a song that could not start.</summary>
+        public bool SaveFailed { get; private set; }
+
         /// <summary>Seconds left of the rest while <see cref="DanPhase.BetweenSongs"/>; counts unscaled time, paused in the background.</summary>
         public float RestRemaining { get => (float)_restRemaining; private set => _restRemaining = value; }
 
@@ -75,6 +78,8 @@ namespace OpenSekai.App.Playback
         private DanLiveSong _live;
         private bool _finishedSong;
         private bool _quit;
+        // Whether this attempt's first song reached the live scene: from then on it counts, played or not.
+        private bool _firstSongStarted;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset() => Local = new DanChallengeService();
@@ -89,6 +94,7 @@ namespace OpenSekai.App.Playback
             Attempt = null;
             SongNumber = 1;
             Error = null;
+            SaveFailed = false;
             ReachedAchievementIds = Array.Empty<string>();
             NewlyAwarded = false;
             _quit = false;
@@ -110,7 +116,11 @@ namespace OpenSekai.App.Playback
                 preparationToken.ThrowIfCancellationRequested();
                 BeginAttempt();
                 var result = await StartSong(SceneManager.Scene.Library, preparationToken);
-                if (!result.Started) EndOperation(result.Message, result.Status == PlayStartStatus.Cancelled);
+                if (!result.Started)
+                {
+                    DiscardUnplayedAttempt();
+                    EndOperation(result.Message, result.Status == PlayStartStatus.Cancelled);
+                }
                 else
                 {
                     // Page destruction after handing off to Core must not cancel later songs.
@@ -121,11 +131,13 @@ namespace OpenSekai.App.Playback
             }
             catch (OperationCanceledException)
             {
+                DiscardUnplayedAttempt();
                 EndOperation(null, true);
                 return new PlayStartResult(PlayStartStatus.Cancelled, "已取消段位准备。");
             }
             catch (Exception e)
             {
+                DiscardUnplayedAttempt();
                 EndOperation(e.Message);
                 return new PlayStartResult(PlayStartStatus.Failed, Error);
             }
@@ -135,10 +147,23 @@ namespace OpenSekai.App.Playback
         {
             ReachedAchievementIds = Array.Empty<string>();
             Attempt = DanAttempt.Begin(Definition);
+            _firstSongStarted = false;
             Profile.SaveDanAttempt(Definition, Attempt);
             SongNumber = 1;
             RemainingLife = Definition.InitialLife;
             NewlyAwarded = false;
+        }
+
+        /// <summary>
+        /// Takes back the attempt saved for a first song that never reached the live scene (R-D-g1).
+        /// Kept in memory for the result page's error; an attempt with a song played is never touched.
+        /// </summary>
+        private void DiscardUnplayedAttempt()
+        {
+            if (Attempt == null || Attempt.Songs.Count > 0 || _firstSongStarted) return;
+            try { Profile.DiscardUnplayedDanAttempt(Attempt.Id); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+            { Debug.LogWarning("[Dan] Could not remove the unplayed attempt: " + e.Message); }
         }
 
         private async UniTask<PlayStartResult> StartSong(SceneManager.Scene source, CancellationToken token)
@@ -156,20 +181,31 @@ namespace OpenSekai.App.Playback
                     var row = new DanSongResult(song.ScoreKey, song.Title, kind, Math.Max(0L, time), startLife, score,
                         DateTimeOffset.UtcNow, song.Ranked, song.PlayLevel, Definition.SongRates[SongNumber - 1]);
                     var updated = Attempt.Append(Definition, row);
+                    // The attempt is what was played whether or not it reached the disk: the result page
+                    // shows it either way, so a failed save of the last song no longer hides the pass
+                    // behind "the next song did not start" (code review 2026-12-02 X-D2).
+                    Attempt = updated;
                     try
                     {
                         NewlyAwarded = Profile.SaveDanAttempt(Definition, updated, out var reached);
                         if (reached.Count > 0)
                             ReachedAchievementIds = Array.AsReadOnly(ReachedAchievementIds.Union(reached).ToArray());
-                        Attempt = updated;
                     }
-                    catch (Exception e) { Error = e.Message; }
+                    catch (Exception e)
+                    {
+                        SaveFailed = true;
+                        Error = e.Message;
+                    }
                 },
                 restart => LeaveSongAsync(restart).Forget(), Definition.AllowPause, Definition.FailOnZero, Definition.SongRates[SongNumber - 1], SongNumber == _songs.Length);
             _live = live;
             SetPhase(DanPhase.StartingSong);
             var result = await PlayService.Instance.StartAsync(new PlayRequest(song.Directory, live, source, song.Ranked), token);
-            if (result.Started) SetPhase(DanPhase.Playing);
+            if (result.Started)
+            {
+                _firstSongStarted = true;
+                SetPhase(DanPhase.Playing);
+            }
             return result;
         }
 
@@ -209,6 +245,8 @@ namespace OpenSekai.App.Playback
             }
             catch (OperationCanceledException) { }
             catch (Exception e) { Error = e.Message; }
+            // A restart whose first song did not start leaves no 0-song attempt behind (R-D-g1).
+            DiscardUnplayedAttempt();
             EndOperation(Error);
             SceneManager.Instance.RequestScene(SceneManager.Scene.Library);
         }

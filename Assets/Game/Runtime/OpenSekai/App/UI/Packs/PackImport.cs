@@ -31,8 +31,17 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            NativeFilePicker.PickFile(path => onPicked(string.IsNullOrEmpty(path) ? null : path),
-                "application/zip", "application/x-zip-compressed", "application/octet-stream");
+            try
+            {
+                NativeFilePicker.PickFile(path => onPicked(string.IsNullOrEmpty(path) ? null : path),
+                    "application/zip", "application/x-zip-compressed", "application/octet-stream");
+            }
+            catch (Exception e)
+            {
+                // The plugin could not open the picker: report a cancelled pick rather than stay busy (X-C10).
+                Debug.LogWarning("[PackImport] " + e);
+                onPicked(null);
+            }
 #elif UNITY_EDITOR
             string path = EditorUtility.OpenFilePanelWithFilters(
                 "选择资源包（.zip）", string.Empty, new[] { "资源包", "zip", "所有文件", "*" });
@@ -40,6 +49,19 @@ namespace OpenSekai.App.UI
 #else
             onPicked(null);
 #endif
+        }
+
+        /// <summary>Whether the system picker is still open.</summary>
+        internal static bool PickerBusy
+        {
+            get
+            {
+#if UNITY_ANDROID || UNITY_IOS
+                return NativeFilePicker.IsFilePickerBusy();
+#else
+                return false;
+#endif
+            }
         }
 
         /// <summary>What a failed import tells the player; keeps the back end's path, group or slot details.</summary>

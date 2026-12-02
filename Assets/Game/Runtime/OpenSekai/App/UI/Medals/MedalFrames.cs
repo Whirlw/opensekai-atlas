@@ -1,15 +1,19 @@
 using System.Threading.Tasks;
 using System.Collections.Generic;
+using System.Linq;
 using System;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace OpenSekai.App.UI
 {
     /// <summary>
     /// The <see cref="MedalArt"/> frames and the 段位 pattern as sprites. A frame depends on its tier
-    /// and the plate's size, never on the medal's color, so the pages share a handful of textures;
-    /// they are kept for the app's life. Call from the main thread.
+    /// and the plate's size, never on the medal's color, so the pages share a handful of textures.
+    /// They are kept while the Library is open (a plate is up to about 1 MB of uncompressed pixels per
+    /// tier at the largest size), and the ones nothing shows any longer are destroyed when it closes
+    /// (<see cref="ReleaseUnused"/>), so a live does not carry them. Call from the main thread.
     /// </summary>
     internal static class MedalFrames
     {
@@ -21,6 +25,73 @@ namespace OpenSekai.App.UI
         private static readonly Dictionary<(int Tier, int Width, int Height), Task<Sprite>> _compact = new();
 
         private static readonly Dictionary<int, Sprite> _patterns = new Dictionary<int, Sprite>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void HookSceneChanges()
+        {
+            SceneManager.sceneUnloaded -= OnSceneUnloaded;
+            SceneManager.sceneUnloaded += OnSceneUnloaded;
+        }
+
+        private static void OnSceneUnloaded(Scene scene)
+        {
+            if (scene.name == "Library") ReleaseUnused();
+        }
+
+        /// <summary>
+        /// Destroys every frame, chip frame and pattern no image shows (the 段位 overlay outlives the
+        /// Library, and keeps its own); a page that asks again draws it anew.
+        /// </summary>
+        internal static void ReleaseUnused()
+        {
+            var shown = new HashSet<Sprite>(UnityEngine.Object.FindObjectsByType<Image>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Select(image => image.sprite).Where(sprite => sprite != null));
+            foreach (var key in _frames.Keys.ToList())
+            {
+                Task<Frame> job = _frames[key];
+                if (!job.IsCompleted) continue;
+                if (job.IsCompletedSuccessfully && (shown.Contains(job.Result.Strokes) || shown.Contains(job.Result.Lights))) continue;
+                if (job.IsCompletedSuccessfully)
+                {
+                    Destroy(job.Result.Strokes);
+                    Destroy(job.Result.Lights);
+                }
+
+                _frames.Remove(key);
+            }
+
+            foreach (var key in _compact.Keys.ToList())
+            {
+                Task<Sprite> job = _compact[key];
+                if (!job.IsCompleted) continue;
+                if (job.IsCompletedSuccessfully && shown.Contains(job.Result)) continue;
+                if (job.IsCompletedSuccessfully) Destroy(job.Result);
+                _compact.Remove(key);
+            }
+
+            foreach (var key in _patterns.Keys.ToList())
+            {
+                if (shown.Contains(_patterns[key])) continue;
+                Destroy(_patterns[key]);
+                _patterns.Remove(key);
+            }
+        }
+
+        private static void Destroy(Sprite sprite)
+        {
+            if (sprite == null) return;
+            Texture2D texture = sprite.texture;
+            if (Application.isPlaying)
+            {
+                UnityEngine.Object.Destroy(sprite);
+                if (texture != null) UnityEngine.Object.Destroy(texture);
+            }
+            else
+            {
+                UnityEngine.Object.DestroyImmediate(sprite);
+                if (texture != null) UnityEngine.Object.DestroyImmediate(texture);
+            }
+        }
 
         /// <summary>The frame of <paramref name="tier"/> for a plate of <paramref name="size"/> canvas units.</summary>
         internal static Task<Frame> GetAsync(int tier, Vector2 size)

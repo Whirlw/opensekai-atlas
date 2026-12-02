@@ -82,10 +82,19 @@ namespace OpenSekai.App.UI
             _pending?.Cancel();
             _pending = null;
             _wanted = null;
-            if (_current == null) return;
-            UnityEngine.Object.Destroy(_current.gameObject);
+            // The GPU side goes with the demo; the object stays and is created again for the next one (R-E-g8).
+            // Destroy waits for the end of the frame, so the demo is switched off first: releasing a texture a
+            // camera still draws into is an error.
+            LiveDemoController current = _current;
             _current = null;
-            Changed?.Invoke();
+            if (current != null)
+            {
+                if (current.BaseCamera != null) current.BaseCamera.targetTexture = null;
+                current.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(current.gameObject);
+            }
+            if (_texture != null) _texture.Release();
+            if (current != null) Changed?.Invoke();
         }
 
         public void Dispose()
@@ -138,7 +147,11 @@ namespace OpenSekai.App.UI
         private void EnsureTexture()
         {
             int width = Mathf.Max(1, Mathf.RoundToInt(TEXTURE_HEIGHT * Aspect));
-            if (_texture != null && _texture.width == width && _texture.height == TEXTURE_HEIGHT) return;
+            if (_texture != null && _texture.width == width && _texture.height == TEXTURE_HEIGHT)
+            {
+                if (!_texture.IsCreated()) _texture.Create();
+                return;
+            }
             if (_texture != null)
             {
                 _texture.Release();

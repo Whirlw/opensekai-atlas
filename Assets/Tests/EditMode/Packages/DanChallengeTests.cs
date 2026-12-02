@@ -212,6 +212,30 @@ namespace OpenSekai.Tests.EditMode.Packages
         private static DanSongResult Row(int start, int life, PlayResultKind kind) =>
             new("sample-key", "sample title", kind, 42, start, new LiveScore { life = life, missCount = 1 });
 
+        [Test]
+        public void OnlyAnAttemptWithNoSongPlayedCanBeTakenBack()
+        {
+            string root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Dan-" + Guid.NewGuid().ToString("N"))).FullName;
+            try
+            {
+                var store = new PlayerProfileStore(Path.Combine(root, "player"));
+                var dan = Definition();
+                // A first song that never starts leaves no 0-song 中断 behind (R-D-g1).
+                var unplayed = DanAttempt.Begin(dan);
+                store.SaveDanAttempt(dan, unplayed);
+                var played = DanAttempt.Begin(dan).Append(dan, Row(100, 63, PlayResultKind.Completed));
+                store.SaveDanAttempt(dan, played);
+                store.DiscardUnplayedDanAttempt(unplayed.Id);
+                store.DiscardUnplayedDanAttempt(played.Id);
+                Assert.That(new PlayerProfileStore(Path.Combine(root, "player")).ReadDanHistory().Select(a => a.Id),
+                    Is.EqualTo(new[] { played.Id }));
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
+
         [TestCase(0, DanOutcome.Failed)]
         [TestCase(1, DanOutcome.Passed)]
         public void CheckpointsAwardsAndEquipmentSurviveRestoreAndHistoryDeletion(int life, DanOutcome outcome)

@@ -156,7 +156,8 @@ namespace Sekai.Core.Live
         public void SetRate(double speed)
         {
             if (_closed || !double.IsFinite(speed) || speed < PracticeStep.MIN_SPEED || speed > PracticeStep.MAX_SPEED) return;
-            _rate = (float)speed;
+            // Kept at full precision: the transport and the menu read this same value back (X-A7).
+            _rate = speed;
             if (!_free && _sequence?.Phase == PracticePhase.Playing) _sequence.SetSpeed((float)speed);
             _setRate(_rate);
         }

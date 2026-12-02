@@ -56,8 +56,7 @@ namespace OpenSekai.App.UI
             button.onClick.AddListener(() => { if (Item != null) _open?.Invoke(Item); });
             UiSound.Bind(button, UiCue.Open);
             LibraryPressFeedback.Attach(_background.gameObject, _face, 0.985f);
-            _outline = LibraryWidgets.Shape("Outline", _face, LibraryShapes.Ring(RADIUS, 1f), LibraryTheme.Colors.Hairline);
-            LibraryUi.Stretch(_outline.rectTransform);
+            _outline = LibraryWidgets.Outline(_background, RADIUS, _face);
             // Over the outline: the gold ring of a purchase.
             _flash = LibraryWidgets.Shape("Flash", _face, LibraryShapes.Ring(LibraryTheme.Radius.Grow(RADIUS, 3f), 3f), HomeTheme.Colors.WithAlpha(HomeTheme.Colors.Gold, 0));
             LibraryWidgets.Inset(_flash.rectTransform, -3f, -3f, -3f, -3f);
@@ -143,7 +142,7 @@ namespace OpenSekai.App.UI
             IsInUse = owned && inUse;
             _inUse.gameObject.SetActive(IsInUse);
             _background.color = owned ? HomeTheme.Colors.WithAlpha(item.Tint, 26) : LibraryTheme.Colors.Control;
-            _outline.sprite = LibraryShapes.Ring(RADIUS, owned ? 2f : 1f);
+            _outline.sprite = LibraryShapes.Ring(RADIUS, UiSkin.Current.OutlineWidth + (owned ? 1f : 0f));
             _outline.color = owned ? HomeTheme.Colors.WithAlpha(item.Tint, 150) : LibraryTheme.Colors.Hairline;
 
             _price.gameObject.SetActive(!owned);
@@ -210,8 +209,7 @@ namespace OpenSekai.App.UI
             _group = _face.gameObject.AddComponent<CanvasGroup>();
             Image background = LibraryWidgets.Panel("Background", _face, RADIUS, LibraryTheme.Colors.Control);
             LibraryUi.Stretch(background.rectTransform);
-            Image outline = LibraryWidgets.Shape("Outline", _face, LibraryShapes.Ring(RADIUS, 1f), LibraryTheme.Colors.Hairline);
-            LibraryUi.Stretch(outline.rectTransform);
+            LibraryWidgets.Outline(background, RADIUS, _face);
 
             RectTransform picture = LibraryUi.CreateRect("Picture", _face);
             LibraryWidgets.TopStrip(picture, INSET, INSET, INSET, PREVIEW);

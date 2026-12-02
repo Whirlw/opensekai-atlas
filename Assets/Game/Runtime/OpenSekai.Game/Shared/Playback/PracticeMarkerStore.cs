@@ -12,6 +12,8 @@ namespace OpenSekai.Shared.Playback
     /// </summary>
     public sealed class PracticeMarkerStore
     {
+        /// <summary>A chart keeps at most this many; past it the markers only overlap on the bar.</summary>
+        public const int MAX_MARKS = 64;
         private static readonly object _fileLock = new object();
         private readonly string _path;
         public PracticeMarkerStore(string path) => _path = path;
@@ -26,6 +28,7 @@ namespace OpenSekai.Shared.Playback
                     ? new List<double>(saved) : new List<double>();
                 marks.RemoveAll(seconds => !double.IsFinite(seconds));
                 marks.Sort();
+                if (marks.Count > MAX_MARKS) marks.RemoveRange(MAX_MARKS, marks.Count - MAX_MARKS);
                 return marks;
             }
         }

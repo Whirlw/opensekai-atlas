@@ -33,7 +33,7 @@ namespace OpenSekai.App.UI
         internal bool NewlyAwarded { get; }
         internal bool Equipped { get; set; }
 
-        /// <summary>Why the course stopped when a song could not start; null otherwise.</summary>
+        /// <summary>Why the course stopped (a song could not start, or a finished song could not be saved), as shown; null otherwise.</summary>
         internal string Error { get; }
 
         internal IReadOnlyList<DanSongInfo> Songs { get; }
@@ -401,7 +401,7 @@ namespace OpenSekai.App.UI
             _verdictLatin.rectTransform.anchoredPosition = new Vector2(verdictWidth + 24f, -14f);
             _reason.text = Reason(model);
             _lifeMax.text = "/ " + DanCopy.Number(definition.InitialLife);
-            _error.text = model.Error != null ? "后续曲目没能开始：" + model.Error : string.Empty;
+            _error.text = model.Error ?? string.Empty;
             int cleared = DanCopy.Cleared(attempt);
             _listSummary.text = "完成 " + cleared + " / " + definition.Songs.Count + " 首  ·  共 "
                 + DanCopy.Number(TotalScore(attempt)) + " 分";

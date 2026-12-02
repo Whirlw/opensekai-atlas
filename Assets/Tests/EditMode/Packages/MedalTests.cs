@@ -195,6 +195,25 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
+        public void AHiddenTwinStaysOffWhenTheOtherSlotChanges()
+        {
+            string early = Grant("FCLVL-01");
+            string limit = Grant("FCLVL-12");
+            string hits = Grant("HIT-01");
+            string dan = Path.Combine(_root, PlayerProfileStore.DAN_FILE);
+            string twins = new JObject { ["Definitions"] = new JArray(), ["Attempts"] = new JArray(), ["Worn"] = new JArray(limit, early) }.ToString();
+            File.WriteAllText(dan, twins);
+            _store = new PlayerProfileStore(_root);
+            _store.WearMedal(0, hits);
+            AssertWorn(hits, null);
+
+            File.WriteAllText(dan, twins);
+            _store = new PlayerProfileStore(_root);
+            _store.RemoveMedal(limit);
+            AssertWorn(null, null);
+        }
+
+        [Test]
         public void AMedalWornInTheOtherSlotTradesPlaces()
         {
             string first = Pass("一段");

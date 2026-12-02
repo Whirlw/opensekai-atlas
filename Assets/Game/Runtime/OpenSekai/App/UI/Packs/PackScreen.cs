@@ -39,7 +39,9 @@ namespace OpenSekai.App.UI
         private PackImportPanel _importPanel;
         private CancellationTokenSource _importCancel;
         private CancellationTokenSource _backfill;
+        private const float PICK_CALLBACK_GRACE_SECONDS = 2f;
         private bool _picking;
+        private float _pickIdleSince = -1f;
         private bool _presented;
         private Task<(MaterialPackStore Store, MaterialPackState State)> _entryRead;
 
@@ -60,6 +62,9 @@ namespace OpenSekai.App.UI
         internal MaterialPackState State { get; private set; }
 
         internal string LoadError { get; private set; }
+
+        /// <summary>True when the index itself could not be read (not a passing IO error): only a reset helps.</summary>
+        internal bool IndexUnreadable { get; private set; }
 
         internal PackMedia Media { get; private set; }
 
@@ -123,6 +128,9 @@ namespace OpenSekai.App.UI
                 Media.Stop();
                 _toast.Hide();
                 _backfill?.Cancel();
+                // Leaving the part ends an import as the back key does; its result would land on a
+                // page nobody sees, opening the pack there (X-C3).
+                _importCancel?.Cancel();
                 Top?.OnHidden();
                 Demo.Stop();
             }
@@ -280,28 +288,6 @@ namespace OpenSekai.App.UI
             Slide(leaving, showing, false, () => leaving.Dispose());
         }
 
-        /// <summary>Drops pages above the overview at once, for a pack that is gone.</summary>
-        internal void PopToRoot()
-        {
-            while (_pages.Count > 1)
-            {
-                PackPage page = Top;
-                _pages.RemoveAt(_pages.Count - 1);
-                page.OnHidden();
-                page.Dispose();
-            }
-
-            Top?.Root.gameObject.SetActive(true);
-            if (Top != null)
-            {
-                Top.Group.alpha = 1f;
-                Top.Root.anchoredPosition = Vector2.zero;
-                Top.OnShown();
-            }
-
-            RefreshDemo();
-        }
-
         /// <summary>Open the resource group list. A null revision identifies the built-in bundle.</summary>
         internal void OpenPack(InstalledMaterialPack pack)
         {
@@ -344,12 +330,14 @@ namespace OpenSekai.App.UI
                 }
 
                 LoadError = null;
+                IndexUnreadable = false;
             }
             catch (Exception e) when (IsReadFailure(e))
             {
                 Debug.LogWarning("[PackScreen] " + e);
                 State = null;
                 LoadError = PackImport.DescribeOpen(e);
+                IndexUnreadable = Store == null && e is InvalidDataException or JsonException;
             }
 
             if (!notify) return;
@@ -534,6 +522,23 @@ namespace OpenSekai.App.UI
             return true;
         }
 
+        /// <summary>Sets the unreadable index aside and opens an empty one (R-C-g7).</summary>
+        internal void ResetIndex()
+        {
+            try
+            {
+                string aside = MaterialPackStore.SetAsideShared();
+                Debug.LogWarning("[PackScreen] unreadable index moved to " + aside);
+                Reload();
+                if (State != null) ShowToast("已重置资源包索引，原文件保存在 " + Path.GetFileName(aside));
+            }
+            catch (Exception e) when (IsWriteFailure(e))
+            {
+                Debug.LogWarning("[PackScreen] " + e);
+                ShowToast("无法重置资源包索引：" + e.Message);
+            }
+        }
+
         private static bool IsReadFailure(Exception e) =>
             e is IOException or InvalidDataException or JsonException or UnauthorizedAccessException;
 
@@ -564,6 +569,7 @@ namespace OpenSekai.App.UI
             }
 
             _picking = true;
+            _pickIdleSince = -1f;
             UiSound.Play(UiCue.Open);
             PackImport.PickZip(path =>
             {
@@ -603,9 +609,18 @@ namespace OpenSekai.App.UI
             }
             catch (Exception e) when (e is OperationCanceledException || IsWriteFailure(e) || e is ArgumentException)
             {
-                if (this == null) return;
+                if (this == null || e is OperationCanceledException && !_presented) return;
                 UiSound.Play(e is OperationCanceledException ? UiCue.Cancel : UiCue.Error);
                 ShowToast(PackImport.DescribeImport(e));
+            }
+            catch (Exception e)
+            {
+                // Anything else (an out-of-memory on a crafted archive included) still ends the import
+                // with a message instead of a panel that never closes (R-C-g4).
+                Debug.LogException(e);
+                if (this == null) return;
+                UiSound.Play(UiCue.Error);
+                ShowToast("导入失败：无法读取这个资源包。");
             }
             finally
             {
@@ -733,6 +748,12 @@ namespace OpenSekai.App.UI
         private void Update()
         {
             if (_presented) Media.Tick();
+            if (!_picking) return;
+            // A picker that closed without calling back would leave every write blocked as "importing"
+            // until a restart; two seconds after it closed, the pick is over either way (X-C10).
+            if (PackImport.PickerBusy) _pickIdleSince = -1f;
+            else if (_pickIdleSince < 0f) _pickIdleSince = Time.unscaledTime;
+            else if (Time.unscaledTime - _pickIdleSince > PICK_CALLBACK_GRACE_SECONDS) _picking = false;
         }
 
         private void Slide(PackPage from, PackPage to, bool forward, Action onDone = null)

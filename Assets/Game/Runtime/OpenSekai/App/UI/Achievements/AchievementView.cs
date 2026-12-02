@@ -82,6 +82,7 @@ namespace OpenSekai.App.UI
         private const int ROWS_PER_FRAME = 1;
         private TextMeshProUGUI _listEmpty;
 
+        private readonly List<AchievementProgress> _unreleased = new List<AchievementProgress>();
         private int _unlocked;
         private int _total;
         private float _shownUnlocked;
@@ -280,6 +281,7 @@ namespace OpenSekai.App.UI
 
         private void BeginList()
         {
+            ReleasePending();
             _tabs.Apply((int)_screen.Filter);
             SetItems(_screen.Filtered());
             BindFilterCount(_items);
@@ -452,6 +454,8 @@ namespace OpenSekai.App.UI
             _countMotion.TryCancel();
             _sortMotion.TryCancel();
             _pulse.TryCancel();
+            // The page is going: it reads the goals afresh when it comes back.
+            _unreleased.Clear();
             foreach (AchievementRow row in _rows) row.Stop();
         }
 
@@ -469,12 +473,23 @@ namespace OpenSekai.App.UI
             AchievementSeries after = _screen.Unlock(goal.Id);
             if (after == null) return;
             UiSound.Play(UiCue.Press);
+            _unreleased.Add(goal);
             row.Unlock(after, () => Released(goal), Settled);
+        }
+
+        /// <summary>
+        /// Unlocks whose burst a rebind of the list cut short (a tab switch inside the burst's delay):
+        /// the summary, the latest and the reward toast still follow them (R-E-g3).
+        /// </summary>
+        private void ReleasePending()
+        {
+            while (_unreleased.Count > 0) Released(_unreleased[0]);
         }
 
         /// <summary>The medal bursts: the sound, the count going up, and the goal among the latest.</summary>
         private void Released(AchievementProgress goal)
         {
+            if (!_unreleased.Remove(goal)) return;
             UiSound.Play(UiCue.Achievement);
             BindSummary();
             BindFilterCount(_screen.Filtered());
@@ -659,8 +674,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(highlight.rectTransform, 0f, 0f, 0f, 140f);
             RectTransform content = LibraryUi.CreateRect("Content", surface.transform);
             LibraryUi.Stretch(content);
-            Image outline = LibraryWidgets.Shape("Outline", root, LibraryShapes.Ring(CARD_RADIUS, 1f), LibraryTheme.Colors.Hairline);
-            LibraryUi.Stretch(outline.rectTransform);
+            // The skin's line width and corner, like every other card's (X-E8); over the surface, which masks.
+            LibraryWidgets.Outline(surface, CARD_RADIUS, root);
             return content;
         }
 

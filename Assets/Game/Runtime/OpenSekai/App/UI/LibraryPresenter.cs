@@ -20,6 +20,9 @@ namespace OpenSekai.App.UI
         private const string GROUP_PREFERENCE = "library.group";
         private const string VIEW_PREFERENCE = "library.view";
 
+        /// <summary>How long typing has to pause before the list filters to it.</summary>
+        internal const int SEARCH_PAUSE_MS = 200;
+
         private readonly ILibraryView _view;
         private readonly SongPackageManager _packages;
         private readonly Func<PlayRequest, CancellationToken, Action<string>, UniTask<PlayStartResult>> _startPlay;
@@ -27,6 +30,8 @@ namespace OpenSekai.App.UI
         private readonly Action _reloadHistory;
         private readonly LibraryLoudnessScanner _loudness;
         private readonly bool _persistBrowsePreferences;
+        private readonly Func<CancellationToken, UniTask> _searchPause;
+        private CancellationTokenSource _searchCts;
         private readonly LibraryModel _model = new LibraryModel();
         private IReadOnlyList<SongPackageItem> _items = Array.Empty<SongPackageItem>();
         // The page's own copy, so a recorded run can update one package without touching the loader's.
@@ -46,6 +51,7 @@ namespace OpenSekai.App.UI
         /// <param name="reloadHistory">Rebuilds the cached history from the history file; defaults to the history store.</param>
         /// <param name="loudness">Measures songs left without a loudness after each reload; none when null.</param>
         /// <param name="persistBrowsePreferences">Whether to read and write this device's library preferences.</param>
+        /// <param name="searchPause">Waits out a pause in typing; <see cref="SEARCH_PAUSE_MS"/> of real time by default.</param>
         internal LibraryPresenter(
             ILibraryView view,
             SongPackageManager packages,
@@ -53,7 +59,8 @@ namespace OpenSekai.App.UI
             Func<IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary>> loadHistory = null,
             Action reloadHistory = null,
             LibraryLoudnessScanner loudness = null,
-            bool persistBrowsePreferences = false)
+            bool persistBrowsePreferences = false,
+            Func<CancellationToken, UniTask> searchPause = null)
         {
             _view = view;
             _packages = packages;
@@ -62,6 +69,8 @@ namespace OpenSekai.App.UI
             _reloadHistory = reloadHistory ?? (() => CustomMusicScorePlayHistoryStorage.ReloadSummaries());
             _loudness = loudness;
             _persistBrowsePreferences = persistBrowsePreferences;
+            _searchPause = searchPause ??
+                (token => UniTask.Delay(SEARCH_PAUSE_MS, DelayType.Realtime, PlayerLoopTiming.Update, token));
             if (_persistBrowsePreferences)
             {
                 _model.SortKey = ReadPreference(SORT_PREFERENCE, _model.SortKey);
@@ -121,10 +130,36 @@ namespace OpenSekai.App.UI
             Render();
         }
 
+        /// <summary>
+        /// Filters by <paramref name="text"/> once typing pauses, so a word typed quickly redraws the
+        /// list once instead of once a letter. Clearing the box shows everything again at once.
+        /// </summary>
         internal void SetSearch(string text)
         {
             _model.SearchText = text ?? string.Empty;
+            CancelPendingSearch();
+            if (_model.SearchText.Length == 0)
+            {
+                Render();
+                return;
+            }
+
+            _searchCts = new CancellationTokenSource();
+            RenderAfterPause(_searchCts.Token).Forget();
+        }
+
+        private async UniTaskVoid RenderAfterPause(CancellationToken token)
+        {
+            bool cancelled = await _searchPause(token).SuppressCancellationThrow();
+            if (cancelled || token.IsCancellationRequested || _disposed) return;
             Render();
+        }
+
+        private void CancelPendingSearch()
+        {
+            _searchCts?.Cancel();
+            _searchCts?.Dispose();
+            _searchCts = null;
         }
 
         internal void SetViewMode(LibraryViewMode mode)
@@ -177,6 +212,7 @@ namespace OpenSekai.App.UI
         public void Dispose()
         {
             _disposed = true;
+            CancelPendingSearch();
             CustomMusicScorePlayHistoryStorage.Recorded -= OnScoreRecorded;
             ChartRankCache.Changed -= OnRankChanged;
             _loudness?.Dispose();
@@ -308,6 +344,8 @@ namespace OpenSekai.App.UI
 
         private void Render()
         {
+            // Whatever redraws now already filters by the latest text.
+            CancelPendingSearch();
             _listing = _model.Build(_items, _history);
             _selected = KeepSelection(_listing.Items, _selected);
             _view.Render(new LibraryViewState(_listing, _model.GroupKey, _model.SortKey, _viewMode, _selected, _history));

@@ -3,6 +3,7 @@ using System.IO;
 using Newtonsoft.Json;
 using NUnit.Framework;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Playback;
 
 namespace OpenSekai.Tests.EditMode.Packages
 {
@@ -71,6 +72,29 @@ namespace OpenSekai.Tests.EditMode.Packages
 
             Assert.That(first.PlayCount, Is.EqualTo(1));
             Assert.That(new PlayHistorySummaryCache().Load(_path)["a"].Best.TotalScore, Is.EqualTo(300));
+        }
+
+        [Test]
+        public void FailedAndAbandonedRunsCountAsPlaysButNeverAsTheBest()
+        {
+            var cache = new PlayHistorySummaryCache();
+            var failed = new CustomMusicScorePlayHistoryRecord
+                { ScoreKey = "a", TotalScore = 900, PlayedAtUtc = "2026-11-01T00:00:00Z", EndReason = PlayResultKind.Failed };
+            CustomMusicScorePlayHistorySummary summary = cache.Append(_path, failed);
+            // A chart only ever failed has plays and a last-played time, and no best (X-D1).
+            Assert.That(summary.Best, Is.Null);
+            Assert.That(summary.PlayCount, Is.EqualTo(1));
+            Assert.That(new PlayHistorySummaryCache().Load(_path)["a"].PlayCount, Is.EqualTo(1), "the snapshot keeps it");
+
+            cache.Append(_path, Run("a", 300, "2026-11-02T00:00:00Z"));
+            var retired = new CustomMusicScorePlayHistoryRecord
+                { ScoreKey = "a", TotalScore = 950, PlayedAtUtc = "2026-11-03T00:00:00Z", EndReason = PlayResultKind.Retired };
+            summary = cache.Append(_path, retired);
+            Assert.That(summary.Best.TotalScore, Is.EqualTo(300));
+            Assert.That(summary.LastPlayedAtUtc, Is.EqualTo("2026-11-03T00:00:00Z"));
+            Assert.That(summary.PlayCount, Is.EqualTo(3));
+            var fromFile = CustomMusicScorePlayHistoryStorage.Summarize(File.ReadLines(_path))["a"];
+            Assert.That((fromFile.Best.TotalScore, fromFile.PlayCount), Is.EqualTo((300, 3)));
         }
 
         [Test]

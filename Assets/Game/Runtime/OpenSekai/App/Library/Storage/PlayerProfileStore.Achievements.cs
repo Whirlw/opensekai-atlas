@@ -15,7 +15,33 @@ namespace OpenSekai.App.Library
         internal DateTimeOffset? SampleClaimTime { get; set; }
         private AchievementClaims ReadClaims() => _cachedClaims ??= LoadClaims();
         private AchievementClaims LoadClaims() => File.Exists(ClaimsPath)
-            ? AchievementClaims.Decode(File.ReadAllText(ClaimsPath)) : new AchievementClaims();
+            ? DecodeOrSetAside(ClaimsPath, AchievementClaims.Decode) ?? new AchievementClaims() : new AchievementClaims();
+
+        /// <summary>
+        /// Decodes a profile file. One that no longer decodes (cut short by a power loss, or edited by hand) is
+        /// renamed to <c>&lt;name&gt;.corrupt-&lt;time&gt;</c> and read as empty, instead of failing every play that
+        /// follows: each settlement reads both 段位 and achievement files before it writes the history
+        /// (code review 2026-12-02 I3). The renamed copy stays for a manual recovery.
+        /// </summary>
+        private static T DecodeOrSetAside<T>(string path, Func<string, T> decode) where T : class
+        {
+            try
+            {
+                return decode(File.ReadAllText(path));
+            }
+            catch (Exception error) when (error is JsonException or InvalidDataException or FormatException
+                or ArgumentException or InvalidOperationException)
+            {
+                string aside = path + ".corrupt-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+                UnityEngine.Debug.LogWarning($"[Profile] {Path.GetFileName(path)} could not be read and was set aside as {Path.GetFileName(aside)}: {error.Message}");
+                try { File.Move(path, aside); }
+                catch (Exception move) when (move is IOException or UnauthorizedAccessException)
+                {
+                    UnityEngine.Debug.LogWarning("[Profile] " + move.Message);
+                }
+                return null;
+            }
+        }
 
         /// <summary>Every goal with its progress, and which of the reached ones the player has unlocked.</summary>
         public IReadOnlyList<AchievementProgress> ReadAchievements()

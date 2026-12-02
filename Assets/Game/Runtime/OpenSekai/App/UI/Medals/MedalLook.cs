@@ -57,12 +57,16 @@ namespace OpenSekai.App.UI
             return looks;
         }
 
-        /// <summary>A 段位 granted a special plate (<see cref="DanSpecialPlates"/>) wears it everywhere its plate shows.</summary>
+        /// <summary>
+        /// A 段位 granted a special plate (<see cref="DanSpecialPlates"/>) wears it everywhere its plate shows.
+        /// It keeps the course's tier: a drawing that keeps the tier's frame (<see cref="SpecialPlateArt.KeepsTierFrame"/>)
+        /// gets one of the five designed frames, as the share text and the 段位奖励 name it, never a sixth (X-F6).
+        /// </summary>
         internal static MedalLook Of(DanDefinition definition)
         {
             string special = DanSpecialPlates.FaceOf(definition);
             if (special != null && SpecialPlateArt.Has(special))
-                return new MedalLook(definition.Label, definition.Emblem, null, DanStyles.ParseColor(definition.Color), MedalTiers.SPECIAL,
+                return new MedalLook(definition.Label, definition.Emblem, null, DanStyles.ParseColor(definition.Color), definition.Tier,
                     definition.Grade, false, special);
             return new MedalLook(definition.Label, definition.Emblem, null, DanStyles.ParseColor(definition.Color), definition.Tier,
                 definition.Grade, true);
@@ -76,11 +80,12 @@ namespace OpenSekai.App.UI
     internal static class MedalCopy
     {
         private static readonly string[] _tiers = { "初阶", "进阶", "高阶", "星阶", "虹阶", "特殊" };
-        private static readonly string[] _slots = { "第一块", "第二块" };
+        private static readonly string[] _slots = { "第一块", "第二块", "第三块", "第四块" };
 
         internal static string Tier(int tier) => _tiers[Mathf.Clamp(tier, 0, _tiers.Length - 1)];
 
-        internal static string Slot(int slot) => _slots[slot];
+        /// <summary>The slot's name, for as many slots as <see cref="Medal.SLOTS"/> has.</summary>
+        internal static string Slot(int slot) => slot >= 0 && slot < _slots.Length ? _slots[slot] : "第 " + (slot + 1) + " 块";
 
         /// <summary>"段位奖牌" or "成就奖牌" beside a medal in a list: only where it came from, not its tier or rarity.</summary>
         internal static string Describe(Medal medal) => medal.Kind == MedalKind.Dan ? "段位奖牌" : "成就奖牌";

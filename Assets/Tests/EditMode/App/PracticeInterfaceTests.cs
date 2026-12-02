@@ -72,6 +72,32 @@ namespace OpenSekai.Tests.EditMode
         public void InvalidRangeCannotLaunch(string from, string to) =>
             Assert.Throws<FormatException>(() => PracticeForm.ReadRange(from, to));
 
+        [TestCase("125", "", "开始时间超出")]
+        [TestCase("10", "130", "结束时间超出")]
+        public void ARangePastTheSongIsRefusedWithItsLength(string from, string to, string message)
+        {
+            var refused = Assert.Throws<FormatException>(() => PracticeForm.ReadRange(from, to, 120d));
+            Assert.That(refused.Message, Does.StartWith(message).And.Contain("2:00"));
+            Assert.That(PracticeForm.ReadRange("10", "120.5", 120d), Is.EqualTo((10d, (double?)120.5d)), "a second's grace for the offset");
+            Assert.That(PracticeForm.ReadRange("125", "", null), Is.EqualTo((125d, (double?)null)), "an unknown length leaves it to the live");
+        }
+
+        [Test]
+        public void AClipIsCheckedAgainstTheMusicWhenThePackageRecordsNoLength()
+        {
+            // A Sonolus package records 0 seconds: starting or saving a clip then reads the measured music,
+            // without its lead-in, and only a song never loaded leaves the range to the live (X-G3).
+            var package = new OpenSekai.Shared.Packages.SongPackage(System.IO.Path.GetTempPath(),
+                new OpenSekai.Shared.Packages.SongPackageManifest { secForMusicScoreMaker = 0, fillerSec = 1.5f });
+            var song = new OpenSekai.Infrastructure.Packages.SongPackageItem(package, default, true, true, true, false, default);
+            Assert.That(ClipsScreen.KnownSongSeconds(song), Is.Null);
+            package.AudioLengthMs = 93_500L;
+            Assert.That(ClipsScreen.KnownSongSeconds(song), Is.EqualTo(92d).Within(1e-6));
+            package.Manifest.secForMusicScoreMaker = 120;
+            Assert.That(ClipsScreen.KnownSongSeconds(song), Is.EqualTo(120d), "a recorded length wins");
+            Assert.That(ClipsScreen.KnownSongSeconds(null), Is.Null);
+        }
+
         [Test]
         public void SequenceEditorRoundTripsRatesIndependentOfDeviceLocale()
         {
@@ -165,6 +191,73 @@ namespace OpenSekai.Tests.EditMode
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }
 
+        [Test]
+        public void AnOpenPauseMenuCapturesOnlyTouchesThatLandOnIt()
+        {
+            var root = new GameObject("Live");
+            try
+            {
+                PracticeLiveControls.Create(root.transform, new Controls { Paused = true });
+                var view = root.GetComponentInChildren<PracticeLiveControls>();
+                view.Refresh();
+                Canvas.ForceUpdateCanvases();
+                Transform menu = view.transform.Find("PauseMenu");
+                Assert.That(menu.gameObject.activeSelf, Is.True);
+                Assert.That(view.ContainsControl(new Vector2(-50f, -50f)), Is.False);
+                // Only the panels and the bar capture; the open space between them stays with the lanes.
+                int inside = 0, outside = 0;
+                for (int x = 1; x < 20; x++)
+                {
+                    for (int y = 1; y < 20; y++)
+                    {
+                        var point = new Vector2(Screen.width * x / 20f, Screen.height * y / 20f);
+                        bool onPanel = false;
+                        foreach (Transform child in menu)
+                            onPanel |= RectTransformUtility.RectangleContainsScreenPoint((RectTransform)child, point, null);
+                        Assert.That(view.ContainsControl(point), Is.EqualTo(onPanel), point.ToString());
+                        if (onPanel) inside++;
+                        else outside++;
+                    }
+                }
+                Assert.That(inside, Is.GreaterThan(0), "the panels capture");
+                Assert.That(outside, Is.GreaterThan(0), "the gaps between them do not");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void AChartKeepsAtMostSixtyFourMarkers()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OpenSekai-Marks-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(folder);
+            var store = new PracticeMarkerStore(System.IO.Path.Combine(folder, "marks.json"));
+            var root = new GameObject("Live");
+            try
+            {
+                // A file from elsewhere may hold more, out of order and with junk: the lowest 64 are kept.
+                var saved = Enumerable.Range(0, 70).Select(i => (double)(69 - i)).Append(double.NaN).ToList();
+                store.Save("chart-a", saved);
+                Assert.That(store.Load("chart-a"), Is.EqualTo(Enumerable.Range(0, PracticeMarkerStore.MAX_MARKS).Select(i => (double)i)));
+
+                // A full bar refuses another marker and says why.
+                var controls = new Controls();
+                PracticeLiveControls.Create(root.transform, controls, false, store, "chart-a");
+                var view = root.GetComponentInChildren<PracticeLiveControls>();
+                Transform menu = view.transform.Find("PauseMenu");
+                Assert.That(menu.Find("Scrub/Progress/Marks").childCount, Is.EqualTo(PracticeMarkerStore.MAX_MARKS));
+                root.GetComponentInChildren<Slider>(true).value = 0.95f;
+                menu.Find("Status/Toggle").GetComponent<Button>().onClick.Invoke();
+                Assert.That(menu.Find("Scrub/Progress/Marks").childCount, Is.EqualTo(PracticeMarkerStore.MAX_MARKS));
+                Assert.That(store.Load("chart-a"), Has.Count.EqualTo(PracticeMarkerStore.MAX_MARKS));
+                Assert.That(menu.Find("Status/Time").GetComponent<TextMeshProUGUI>().text, Does.Contain("64"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                System.IO.Directory.Delete(folder, true);
+            }
+        }
+
         private sealed class Area : IPracticeInputArea
         {
             public bool ContainsControl(Vector2 point) => point.y > 100f;
@@ -242,7 +335,7 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public void DraggingTheProgressBarSeeksEveryFrameAtFullPrecision()
+        public void DraggingTheProgressBarSeeksAtMostEveryTenthOfASecondAndLandsWhereItIsLetGoAtFullPrecision()
         {
             var root = new GameObject("Live");
             try
@@ -256,16 +349,19 @@ namespace OpenSekai.Tests.EditMode
                 Assert.That(slider.Scrubbing, Is.True);
                 slider.SetValueWithoutNotify(0.75f);
                 view.Refresh();
-                Assert.That(controls.PositionSeconds, Is.EqualTo(74d));
-                slider.SetValueWithoutNotify(0.50123f);
-                view.Refresh();
-                Assert.That(controls.PositionSeconds, Is.EqualTo(49.123d).Within(1e-4));
+                Assert.That(controls.PositionSeconds, Is.EqualTo(74d), "the first move seeks at once");
                 int seeks = controls.Seeks;
+                // A seek rebuilds the take: within the same tenth of a second the next move waits (X-A3).
+                slider.SetValueWithoutNotify(0.50123f);
                 view.Refresh();
                 Assert.That(controls.Seeks, Is.EqualTo(seeks));
                 slider.OnPointerUp(finger);
                 Assert.That(slider.Scrubbing, Is.False);
-                Assert.That(controls.PositionSeconds, Is.EqualTo(49.123d).Within(1e-4));
+                view.Refresh();
+                Assert.That(controls.PositionSeconds, Is.EqualTo(49.123d).Within(1e-4), "letting go seeks the last place");
+                seeks = controls.Seeks;
+                view.Refresh();
+                Assert.That(controls.Seeks, Is.EqualTo(seeks));
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }

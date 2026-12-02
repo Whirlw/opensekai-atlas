@@ -5,7 +5,12 @@ using OpenSekai.Infrastructure.Packages;
 
 namespace OpenSekai.Tests.EditMode.Packages
 {
-    public sealed class SafeZipDestinationSpaceTests
+    /// <summary>
+    /// The free-space probe the ZIP extractor asks before writing. Refusing an archive larger than the
+    /// space is covered by ServerChartImportTests.InsufficientSpaceRejectsBeforeWritingArchiveContents;
+    /// the Android StatFs branch only runs on a device.
+    /// </summary>
+    public sealed class SafeZipFreeSpaceProbeTests
     {
 #if UNITY_EDITOR_LINUX
         [Test]

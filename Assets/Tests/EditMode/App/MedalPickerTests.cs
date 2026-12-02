@@ -55,6 +55,28 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void LeavingTheLibraryDestroysOnlyTheFramesNothingShows()
+        {
+            // Out of play mode a frame is drawn at once.
+            MedalFrames.Frame shown = MedalFrames.GetAsync(3, new Vector2(311f, 63f)).Result;
+            MedalFrames.Frame unused = MedalFrames.GetAsync(3, new Vector2(313f, 65f)).Result;
+            Texture2D unusedPixels = unused.Strokes.texture;
+            var image = new GameObject("Shown", typeof(RectTransform), typeof(Image));
+            image.transform.SetParent(_canvas.transform, false);
+            image.GetComponent<Image>().sprite = shown.Strokes;
+
+            MedalFrames.ReleaseUnused();
+            Assert.That(shown.Strokes != null && shown.Lights != null, Is.True, "a frame on screen stays");
+            Assert.That(unused.Strokes == null && unusedPixels == null, Is.True, "a frame no image shows is destroyed with its texture");
+            Assert.That(MedalFrames.GetAsync(3, new Vector2(311f, 63f)).Result.Strokes, Is.SameAs(shown.Strokes));
+            MedalFrames.Frame again = MedalFrames.GetAsync(3, new Vector2(313f, 65f)).Result;
+            Assert.That(again.Strokes != null, Is.True, "asked again, it is drawn anew");
+
+            UnityEngine.Object.DestroyImmediate(image);
+            MedalFrames.ReleaseUnused();
+        }
+
+        [Test]
         public void OnlyTheRowsInViewHaveTiles()
         {
             IReadOnlyList<Medal> medals = Medals();
@@ -107,6 +129,82 @@ namespace OpenSekai.Tests.EditMode
             }
 
             Assert.That(previous[0].Place, Is.Zero, "back at 不佩戴");
+        }
+
+        [Test]
+        public void RefreshingKeepsTheOpenCardWhereItWasScrolled()
+        {
+            IReadOnlyList<Medal> medals = Medals();
+            IReadOnlyList<Medal> worn = _store.Read().WornMedals;
+            _picker.Open(medals, worn, 0);
+            float middle = (_scroll.content.rect.height - _scroll.viewport.rect.height) * 0.5f;
+            ScrollTo(middle);
+
+            _picker.Refresh(medals, worn, 0);
+            Assert.That(_picker.IsOpen, Is.True);
+            Assert.That(_scroll.content.anchoredPosition.y, Is.EqualTo(middle).Within(0.01f), "still where it was");
+            AssertLaidOut(Show(medals), medals.Count + 1);
+
+            Medal[] few = medals.Take(3).ToArray();
+            _picker.Refresh(few, worn, 0);
+            Assert.That(Show(few).Select(tile => tile.Place), Is.EqualTo(new[] { 0, 1, 2, 3 }), "a shorter list pulls the card back to what is left");
+        }
+
+        [Test]
+        public void WarmingDrawsOnePlateAStepAndAScrollReportOfTheClosedCardDrawsNoMore()
+        {
+            // The profile warms the closed card's first screenful one plate a frame; the scroll view reports
+            // the content it resizes, which must not draw the rest at once (R-F-g7).
+            IReadOnlyList<Medal> medals = Medals();
+            IReadOnlyList<Medal> worn = _store.Read().WornMedals;
+            int Active() => _scroll.content.Cast<Transform>().Count(tile => tile.gameObject.activeSelf);
+            System.Collections.IEnumerator warm = _picker.Warm(medals, worn);
+            Assert.That(warm.MoveNext(), Is.True);
+            Assert.That(Active(), Is.Zero, "nothing in the frame it starts");
+
+            int steps = 0;
+            bool more = true;
+            while (more && steps < 100)
+            {
+                more = warm.MoveNext();
+                steps++;
+                Assert.That(Active(), Is.EqualTo(steps), "one plate a step");
+                _scroll.onValueChanged.Invoke(Vector2.zero);
+                Assert.That(Active(), Is.EqualTo(steps), "a scroll report while closed draws nothing");
+            }
+
+            Assert.That(more, Is.False);
+            Assert.That(steps, Is.GreaterThanOrEqualTo(8).And.LessThanOrEqualTo(MOST_TILES), "a screenful");
+            Transform[] warmed = _scroll.content.Cast<Transform>().Where(tile => tile.gameObject.activeSelf).ToArray();
+
+            _picker.Open(medals, worn, 0);
+            Assert.That(_scroll.content.Cast<Transform>().Where(tile => tile.gameObject.activeSelf).Take(warmed.Length), Is.EqualTo(warmed),
+                "opening shows the warmed tiles");
+            AssertLaidOut(Show(medals), medals.Count + 1);
+            Assert.That(_picker.Warm(medals, worn).MoveNext(), Is.False, "an open card is not warmed again");
+        }
+
+        [Test]
+        public void APlateGivenItsFirstLookIsInColourAndAGreyedOneStaysGrey()
+        {
+            // As the 段位 page's welcome plate: a look and nothing else.
+            var plate = new MedalPlate(_canvas.transform, "Welcome", new Vector2(560f, 116f), glow: true);
+            var look = new MedalLook("你的第一块段位牌", "star", null, new Color32(182, 146, 255, 255), 0, null, true);
+            plate.SetLook(look);
+            Assert.That(plate.Locked, Is.False, "the empty plate's grey is not the medal's");
+            plate.SetLocked(true);
+            plate.SetLook(look);
+            Assert.That(plate.Locked, Is.True, "a medal not earned stays grey through a new look");
+            plate.Dispose();
+        }
+
+        [Test]
+        public void EverySlotHasANameAndATab()
+        {
+            // More slots than the copy lists still get a name, rather than an index past the end (X-F4).
+            Assert.That(Enumerable.Range(0, Medal.SLOTS + 4).Select(MedalCopy.Slot).Distinct().Count(), Is.EqualTo(Medal.SLOTS + 4));
+            Assert.That(Enumerable.Range(0, Medal.SLOTS).Select(MedalCopy.Slot).All(name => _canvas.GetComponentsInChildren<TextMeshProUGUI>(true)
+                .Any(label => label.text == name)), Is.True, "a tab for each slot");
         }
 
         [Test]

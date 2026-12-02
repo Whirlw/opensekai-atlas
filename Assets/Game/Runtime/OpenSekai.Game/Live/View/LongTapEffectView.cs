@@ -212,10 +212,29 @@ namespace Sekai
 			}
 		}
 
+		// A new output device makes the note bus stop every voice, the hold loops too. A bar still held
+		// asks for its loop again on the next frame instead of staying silent until it is let go (R-B-g6).
+		private int _audioGeneration = NoteAudioBus.Generation;
+
 		private void OnDisable() => Silence();
+
+		internal void RequestLoopsAgain()
+		{
+			foreach (var pair in _longNotes.Values)
+			{
+				if (pair == null || !pair.SoundRequested) continue;
+				pair.PlaybackId = 0;
+				pair.SoundRequested = false;
+			}
+		}
 
 		public void Excute(float time)
 		{
+			if (_audioGeneration != NoteAudioBus.Generation)
+			{
+				_audioGeneration = NoteAudioBus.Generation;
+				if (_longNotes != null) RequestLoopsAgain();
+			}
 			foreach (var entry in _nativeHolds)
 				UpdateNativeHold(entry.Key, entry.Value, time);
 			foreach (var entry in _longNotes)
@@ -233,7 +252,9 @@ namespace Sekai
 					Vector2 lanes = note is LongNote bar ? bar.ViewLanes(time) : new Vector2(note.LaneStartF, note.LaneEndF);
 					RenderPair(pair, lanes.x, lanes.y, note is NoteBase styled ? styled.NativeStyle : 0);
 
-					if (!_autoplay && note.State != NoteState.Done && !pair.SoundRequested)
+					// Bars here never carry a NativeConnector (those are _nativeHolds, voiced by
+					// NextRushConnectorAudio), so autoplay voices them too (R-I9).
+					if (note.State != NoteState.Done && !pair.SoundRequested)
 					{
 						pair.SoundRequested = true;
 						string cue = HoldCueName(note);
@@ -252,7 +273,9 @@ namespace Sekai
 
 				// The sound only stops once the bar is really let go: the grey window is grace,
 				// and a finger coming back inside it should not restart the hold from silence.
-				if (note.State == NoteState.Release || LiveConfig.HasVisualLatency && note.State == NoteState.Done && pair.SoundRequested)
+				// Autoplay never lets go: its bar ends when its picture leaves the hold.
+				if (note.State == NoteState.Release || LiveConfig.HasVisualLatency && note.State == NoteState.Done && pair.SoundRequested
+					|| _autoplay && !held && pair.SoundRequested)
 				{
 					pair.StopSound();
 				}

@@ -90,7 +90,7 @@ if (!barAnswersInput && tailNote != null) judgmentNotes.Add(tailNote);
 
 一次性的打击音只对**有判定的**摩擦音符成立；载体上的摩擦是全静音的，`TapEffectView` 对 `FrictionHide*` 类别显式 `return`。
 
-设置非零画面延迟后，Friction 的有效接触和 FrictionFlick 的有效划动会在输入时记为 Perfect。NextRUSH+ 的 Trace、TraceFlick 及其长条端点也遵循此规则。提前命中时，擦键继续移动，到达画面判定线的那一帧播放打击音，同时显示判定文字和特效。如果命中时擦键已经到线，这三项反馈都在命中当帧触发。擦划方向错误但仍有打击音（例如 Great）时，也按画面到线时刻播放。擦键长条的头到线时，若手指仍按住，就开始播放持续音。吸附在判定线上的条头在画面中的条尾到线时消失。画面延迟为 0 时沿用原有时序。
+画面延迟只决定判定特效什么时候播放，不改变判定结果：TraceFlick 始终按自己的判定区间评级，同一次划动在画面延迟为 0 与非 0 时结果相同（`FrictionFlickTailArmingTests.VisualLatencyDoesNotChangeATraceFlickGrade`）。设置非零画面延迟后，Friction 的有效接触和 FrictionFlick 在命中点之前的正确划动（按自身区间本就是 Perfect）会在输入时结算，晚于命中点的划动仍按自身区间评级。NextRUSH+ 的 Trace、TraceFlick 及其长条端点也遵循此规则。提前命中时，擦键继续移动，到达画面判定线的那一帧播放打击音，同时显示判定文字和特效。如果命中时擦键已经到线，这三项反馈都在命中当帧触发。擦划方向错误但仍有打击音（例如 Great）时，也按画面到线时刻播放。擦键长条的头到线时，若手指仍按住，就开始播放持续音。吸附在判定线上的条头在画面中的条尾到线时消失。画面延迟为 0 时沿用原有时序。
 
 普通音符按判定发生的谱面时刻显示反馈。例如，画面比判定时钟慢 100 ms 时，提前 60 ms 打出的 Great 仍比画面中的到线时刻早 60 ms。音符消失、判定文字、FAST/LATE、特效和准确度条一起更新，连击、分数与生命值按结算顺序显示。打击音和振动仍在输入结算时触发。练习跳转会清除上一遍待显示的反馈。
 
@@ -141,6 +141,8 @@ if (!barAnswersInput && tailNote != null) judgmentNotes.Add(tailNote);
 | --- | --- | --- |
 | 判定窗口（`LiveConfig.PracticeWindowScale`） | 窗口按谱面时间计，2x 时每档窗口的实际时长减半 | 窗口保持 1x 时的实际时长 |
 | 下落速度（`LiveConfig.PracticeScrollScale`） | 音符在屏幕上的停留时间按倍速缩短，2x 时下落快一倍 | 音符下落速度和 1x 相同 |
+
+「不跟随」覆盖全部窗口：按下类窗口（`LiveConfig.GetJudgeWindow`）、长条尾与独立抬手（`LongEndJudgement`）、尾划（`FlickTailJudge`）、擦键与擦划（`FrictionNote`、`FrictionFlickNote`）、条身越线时刻（`LiveConfig.ScaledJudgeTime`）都乘同一个倍率，换算回真实时间与 1x 相同（`RateScaledWindowTests`）。
 
 - **练习和剪辑**：由游玩模式卡里「下落速度跟随倍速」「判定窗口跟随倍速」两个开关决定，默认都打开（`LibraryModes.SpeedFollows` / `JudgmentFollows`）。
 - **段位**：两项永远不跟随。设了倍速的曲目只是听起来更快或更慢，判定窗口和下落速度都和 1x 相同。

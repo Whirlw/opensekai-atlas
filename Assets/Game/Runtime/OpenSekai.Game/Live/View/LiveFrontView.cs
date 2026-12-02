@@ -401,7 +401,7 @@ namespace Sekai.Live
 
 		public override void NativeHitSound(NoteBase note, string cue) => _tapEffect?.PlayNativeCue(note, cue);
 
-		internal override void JudgmentInputFeedback(NoteBase note) => _tapEffect?.JudgmentInputFeedback(note, CheckPlayedHaptic);
+		internal override void JudgmentInputFeedback(NoteBase note) => _tapEffect?.JudgmentInputFeedback(note, HapticCheck);
 		internal override void JudgmentVisualFeedback(NoteBase note) => PresentJudgment(note, playInputFeedback: false);
 		public override void JudgmentNote(NoteBase note)
 		{
@@ -425,7 +425,7 @@ namespace Sekai.Live
 			// Normal notes: play effect and show judgment text. Several notes can land on the same frame;
 			// only the worst of them owns the popup, and the fast/late caption follows that same note.
 			_accuracyBar?.Record(note);
-			_tapEffect?.Excute(note, CheckPlayedHaptic, playInputFeedback);
+			_tapEffect?.Excute(note, HapticCheck, playInputFeedback);
 			screenEffectView?.Excute(note);
 			ShowJudgmentText(note);
 		}
@@ -491,17 +491,34 @@ namespace Sekai.Live
 			liveResultView?.Execute((LiveResultAnimationType)result);
 		}
 
+		// Every hit effect playing when the live pauses, the default skin's too: the skin only knows the
+		// controllers a material pack bound (X-B4).
+		private readonly List<ParticleSystemController> _pausedEffects = new List<ParticleSystemController>();
+
 		public override void Pause()
 		{
 			CriWare.CriAtomAudioRuntime.StopNotes();
 			_hitFxSkin?.SetPaused(true);
+			GetComponentsInChildren(false, _pausedEffects);
+			foreach (var effect in _pausedEffects) effect.SetPackPaused(true);
 			_longTapEffectView?.Silence();
 			countdownView?.StopCountdown();
 		}
 
 		public override void Resume()
 		{
+			foreach (var effect in _pausedEffects)
+				if (effect != null) effect.SetPackPaused(false);
+			_pausedEffects.Clear();
 			_hitFxSkin?.SetPaused(false);
+		}
+
+		// A retry or a practice cut while paused starts clean: nothing stays frozen for the next take.
+		private void ReleasePausedEffects()
+		{
+			foreach (var effect in _pausedEffects)
+				if (effect != null) effect.ResetPackPlayback();
+			_pausedEffects.Clear();
 		}
 
 		internal void SchedulePracticeLines(MusicScore score, float lead) => _notesViewManager?.SchedulePracticeLines(score, lead);
@@ -510,6 +527,7 @@ namespace Sekai.Live
 		{
 			CriWare.CriAtomAudioRuntime.StopNotes();
 			_accuracyBar?.ClearSamples();
+			ReleasePausedEffects();
 			_hitFxSkin?.ResetPlayback();
 			comboView?.Clear();
 			scoreView?.Clear();
@@ -749,6 +767,7 @@ namespace Sekai.Live
 		private void FadeOut(float duration)
 		{
 			if (_accuracyBar != null) _accuracyBar.gameObject.SetActive(false);
+			ReleasePausedEffects();
 			_hitFxSkin?.ResetPlayback();
 			if (autoLabel != null)
 			{
@@ -1092,6 +1111,10 @@ namespace Sekai.Live
 				_baseController?.CallPreExit();
 			}
 		}
+
+		// One delegate for the whole live: a method group passed per judgment allocates each time (R-B-g1).
+		private Func<bool> _hapticCheck;
+		private Func<bool> HapticCheck => _hapticCheck ??= CheckPlayedHaptic;
 
 		private bool CheckPlayedHaptic()
 		{

@@ -42,7 +42,7 @@ namespace OpenSekai.Tests.PlayMode
         [OneTimeSetUp]
         public void UseScratchHistory()
         {
-            _previousHistory = CustomMusicScorePlayHistoryStorage.Ranking;
+            _previousHistory = CustomMusicScorePlayHistoryStorage.RankingOverride;
             _historyRoot = Path.Combine(Path.GetTempPath(), "OpenSekai-SmokeHistory-" + System.Guid.NewGuid().ToString("N"));
             CustomMusicScorePlayHistoryStorage.Ranking = new RankingHistory(
                 Path.Combine(_historyRoot, "PlayHistory.jsonl"), new PlayHistorySummaryCache());
@@ -51,7 +51,7 @@ namespace OpenSekai.Tests.PlayMode
         [OneTimeTearDown]
         public void RestorePlayerHistory()
         {
-            CustomMusicScorePlayHistoryStorage.Ranking = _previousHistory;
+            CustomMusicScorePlayHistoryStorage.RankingOverride = _previousHistory;
             if (Directory.Exists(_historyRoot)) Directory.Delete(_historyRoot, true);
         }
 
@@ -327,6 +327,48 @@ namespace OpenSekai.Tests.PlayMode
             }
 
             RectTransform Card(string name) => home.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == name);
+        }
+
+        [UnityTest]
+        public IEnumerator TheClipsPageBackFromPracticeShowsAtOnceAndPutsTheDraftOnOnceRead()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "OpenSekai-ClipsRead-" + System.Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            ClipsScreen clips = null;
+            try
+            {
+                var store = new PracticeClipStore(Path.Combine(root, "clips.json"));
+                var template = new PracticeTemplate("热身", new[] { PracticeStep.Play(1f) });
+                store.Save(new PracticeClip { Id = "a", Song = "练习曲", ChartKey = "chart", From = 0, To = 3, Template = template });
+                store.Save(new PracticeClip { Id = "b", Song = "练习曲", ChartKey = "chart", From = 4, To = 8, Template = template });
+                clips = ClipsScreen.Create(null, () => System.Array.Empty<SongPackageItem>(), deferBuild: true);
+                clips.ClipStore = store;
+                clips.TemplateStore = new PracticeTemplateStore(Path.Combine(root, "templates.json"));
+
+                clips.Restore(new ClipDraft { ClipId = "b", ChartKey = "chart", From = "0:04", To = "0:08", Sequence = "1x" });
+                Assert.That(clips.IsPresented, Is.True, "the page shows in the frame it is asked for");
+                yield return WaitFor(() => !clips.IsReading, BOOT_TIMEOUT_SECONDS, "reading the clips");
+                Assert.That(clips.Records.Select(clip => clip.Id), Is.EqualTo(new[] { "a", "b" }));
+                Assert.That(clips.Selected?.Id, Is.EqualTo("b"), "the draft goes on once the clips are in");
+                Assert.That(clips.LoadError, Is.Null);
+
+                // A practice started from an edited clip saves the edit on the way back, after the read.
+                clips.SetPresented(false, false);
+                clips.Restore(new ClipDraft
+                {
+                    ClipId = "b", ChartKey = "chart", From = "0:05", To = "0:09", Sequence = "1x", SaveOnReturn = true
+                });
+                yield return WaitFor(() => !clips.IsReading, BOOT_TIMEOUT_SECONDS, "reading the clips again");
+                var saved = store.Load().ToDictionary(clip => clip.Id);
+                Assert.That(saved.Keys, Is.EquivalentTo(new[] { "a", "b" }), "the edit replaced its clip");
+                Assert.That((saved["b"].From, saved["b"].To), Is.EqualTo((5d, (double?)9d)));
+                Assert.That(saved["a"].From, Is.Zero);
+            }
+            finally
+            {
+                if (clips != null) Object.DestroyImmediate(clips.gameObject);
+                if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+            }
         }
 
         [UnityTest]
@@ -660,6 +702,48 @@ namespace OpenSekai.Tests.PlayMode
                 {
                     Directory.Delete(root, recursive: true);
                 }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AHiddenLibraryFinishedAtOnceLeavesTheOtherLayoutForLater()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "OpenSekai-LibraryAtOnce-" + System.Guid.NewGuid().ToString("N"));
+            var originalPage = LibraryPageRegistry.Current;
+            var originalScreen = originalPage as LibraryScreen;
+            bool restoreScreen = originalScreen != null && originalScreen.gameObject.activeSelf;
+            LibraryScreen screen = null;
+            try
+            {
+                var packages = new SongPackageManager(root);
+                packages.ImportFolder(Path.GetFullPath(Path.Combine(Application.dataPath, "../Tools/fixtures/baseline_tap")));
+                if (restoreScreen) originalScreen.gameObject.SetActive(false);
+                // As back from a play: built off screen, a few steps while home showed, then the rest in one frame.
+                screen = LibraryScreen.BeginBuild(new AppContext(packages, OpenSekai.Shared.Settings.LiveSettingsStore.Shared));
+                for (int step = 0; step < 4 && !screen.IsBuilt; step++)
+                {
+                    screen.AdvanceBuild();
+                    yield return null;
+                }
+
+                screen.FinishBuild();
+                Assert.That(screen.IsBuilt, Is.True);
+                VirtualListView[] lists = screen.GetComponentsInChildren<VirtualListView>(true);
+                VirtualListView shown = lists.Single(list => list.gameObject.activeSelf);
+                VirtualListView other = lists.Single(list => !list.gameObject.activeSelf);
+                Assert.That(shown.ActiveCellCount, Is.GreaterThan(0), "the screen on show is bound");
+                Assert.That(other.ActiveCellCount + other.PooledCellCount, Is.Zero, "the other layout's cells are not made in that frame");
+            }
+            finally
+            {
+                if (screen != null)
+                {
+                    Object.DestroyImmediate(screen.gameObject);
+                    if (originalPage != null) LibraryPageRegistry.Register(originalPage);
+                }
+
+                if (restoreScreen && originalScreen != null) originalScreen.gameObject.SetActive(true);
+                if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
             }
         }
 
@@ -1230,6 +1314,13 @@ namespace OpenSekai.Tests.PlayMode
                 using var panel = new LibraryChartInfoPanel(canvas.transform, _ => UniTask.FromResult(RankCheck.Known));
                 using var detail = new LibraryDetailPanel((RectTransform)canvas.transform, 0f, null, null, () => panel.Show(item));
                 detail.Show(item, null, animate: false);
+                // Failed runs count as plays but leave no best: the panel says so instead of "never played" (X-D1).
+                bool Says(string text) => canvas.GetComponentsInChildren<TextMeshProUGUI>(true).Any(label => label.text == text);
+                Assert.That(Says("还没有游玩记录"), Is.True);
+                detail.ShowScore(item, new CustomMusicScorePlayHistorySummary(null, "2026-12-01T00:00:00Z", 3));
+                Assert.That(Says(LibraryDetailPanel.NoClearTitle(3)), Is.True);
+                Assert.That(Says("还没有游玩记录"), Is.False);
+                detail.ShowScore(item, null);
                 var info = canvas.transform.Find("Detail/Info");
                 var details = (RectTransform)info.Find("Details");
                 var difficulty = (RectTransform)info.Find("Difficulty");
@@ -1566,6 +1657,18 @@ namespace OpenSekai.Tests.PlayMode
                 yield return WaitFor(() => server.Top == under, BOOT_TIMEOUT_SECONDS, "back to the page under the level");
                 Assert.That(home.IsServerShown, Is.True);
 
+                // Seen over a page that does not offer it, the clipboard waits for one that does.
+                home.ShowLibraryImmediately();
+                yield return null;
+                clipboard = Course("剪贴板五").ShareText;
+                home.Clipboard.LookSoon();
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.That(Asking(), Is.False, "not offered over the library");
+                home.ShowHomeImmediately();
+                yield return WaitFor(Asking, BOOT_TIMEOUT_SECONDS, "the prompt once back home");
+                Assert.That(home.Clipboard.Prompt.Subtitle, Does.Contain("剪贴板五"));
+                home.Clipboard.Prompt.Close();
+
                 // A 段位 already saved is not offered; the game's own copy is not offered either.
                 store.SaveDanDefinition(Course("剪贴板三"));
                 home.ShowHomeImmediately();
@@ -1732,6 +1835,9 @@ namespace OpenSekai.Tests.PlayMode
                 try
                 {
                     if (expected == DanOutcome.Interrupted) overlay = DanCourseOverlay.Ensure(service);
+                    // As the 段位 page does: the library opens the result once, for this course only.
+                    DanResultHandoff.Await(definition.Id);
+                    Assert.That(DanResultHandoff.TakeFinished(service), Is.False, "not before the course ends");
                     yield return service.StartAsync(definition).ToCoroutine(result => Assert.That(result.Started, Is.True, result.Message));
                     File.Delete(secondChart); // Song two plays the copy fixed before the first scene load.
                     if (finishAll)
@@ -1746,6 +1852,16 @@ namespace OpenSekai.Tests.PlayMode
                                     source.isPlaying && Mathf.Abs(source.pitch - rate) < 0.001f), 45f, "playing course audio at " + rate);
                             live.Pause();
                             Assert.That(live.JustPlayingState, Is.True);
+                            if (number == 1)
+                            {
+                                // The system taking the screen still stops a no-pause 段位, without the
+                                // dialog, and the countdown resumes it on return (X-D8).
+                                live.SendMessage("OnApplicationPause", true);
+                                Assert.That(live.JustPlayingState, Is.False);
+                                Assert.That(live.GetComponentInChildren<LivePausePanel>(), Is.Null);
+                                live.SendMessage("OnApplicationPause", false);
+                                yield return WaitFor(() => live.JustPlayingState, 10f, "resuming after the app returns");
+                            }
                             // A 段位's rate moves neither the judgement windows nor the scroll.
                             Assert.That(LiveConfig.PracticeWindowScale, Is.EqualTo(rate));
                             Assert.That(LiveConfig.PracticeScrollScale, Is.EqualTo(rate));
@@ -1799,9 +1915,15 @@ namespace OpenSekai.Tests.PlayMode
                         55f, "completing two manual charts");
                     Assert.That(service.Error, Is.Null);
                     yield return WaitFor(() => libraryEntries == 1, BOOT_TIMEOUT_SECONDS, "returning directly from the course");
+                    if (expected != DanOutcome.Interrupted)
+                    {
+                        Assert.That(DanResultHandoff.TakeFinished(service), Is.True);
+                        Assert.That(DanResultHandoff.TakeFinished(service), Is.False, "the hand-off is taken once");
+                    }
                 }
                 finally
                 {
+                    DanResultHandoff.Forget();
                     SceneLoader.sceneLoaded -= Loaded;
                     if (overlay != null) Object.Destroy(overlay.gameObject);
                 }

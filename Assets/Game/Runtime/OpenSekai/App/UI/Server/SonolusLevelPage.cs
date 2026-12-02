@@ -493,7 +493,7 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- download and play
 
-        private SonolusInstallState InstallState => Screen.Installer.StateOf(_session.Address, _level);
+        private SonolusInstallState InstallState => Screen.Installer.PlayableStateOf(_session.Address, _level);
 
         private void UpdateActions()
         {
@@ -573,7 +573,8 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            string installed = Screen.Installer.FindInstalled(_session.Address, _level.Name);
+            // A copy whose files were deleted since is not played: it is downloaded again (X-G2).
+            string installed = Screen.Installer.FindPlayableInstalled(_session.Address, _level.Name)?.RootDirectory;
             if (installed != null)
             {
                 UiSound.Play(UiCue.Start);

@@ -130,6 +130,18 @@ namespace OpenSekai.Infrastructure.Sonolus
             return entry != null && File.Exists(entry.ScorePath) && File.Exists(entry.AudioPath) ? entry : null;
         }
 
+        /// <summary>
+        /// <see cref="StateOf"/>, with a copy whose score or music was deleted since read as
+        /// <see cref="SonolusInstallState.Missing"/>: nothing to play or keep, so a download fetches it
+        /// again and replaces it (X-G2). Reads the package folder; for one level's page, not a list.
+        /// </summary>
+        internal SonolusInstallState PlayableStateOf(SonolusServerAddress server, SonolusLevel level)
+        {
+            SonolusInstallState state = StateOf(server, level);
+            return state != SonolusInstallState.Missing && FindPlayableInstalled(server, level.Name) == null
+                ? SonolusInstallState.Missing : state;
+        }
+
         public SonolusInstallState StateOf(SonolusServerAddress server, SonolusLevel level)
         {
             if (level == null || !TryGetEntry(server, level.Name, out IndexEntry entry))

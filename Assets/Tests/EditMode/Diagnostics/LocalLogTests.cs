@@ -62,6 +62,37 @@ namespace EditMode.Diagnostics
         }
 
         [Test]
+        public void ThePeriodicWriteAppendsAndStartsOverOnlyAQuarterPastTheQuota()
+        {
+            var log = new SystemLogFile(SystemPath, 8);
+            void Receive(int from, int count)
+            {
+                for (int i = from; i < from + count; i++) log.Receive("line " + i, null, LogType.Log);
+            }
+            Receive(0, 3);
+            log.Append();
+            Assert.That(File.ReadAllLines(SystemPath), Has.Length.EqualTo(3));
+            Receive(3, 6);
+            log.Append();
+            // Nine lines: one past the quota of eight is appended, not rewritten (R-B-g7).
+            string[] appended = File.ReadAllLines(SystemPath);
+            Assert.That(appended, Has.Length.EqualTo(9));
+            StringAssert.EndsWith("line 0", appended[0]);
+            Receive(9, 2);
+            log.Append();
+            string[] rewritten = File.ReadAllLines(SystemPath);
+            Assert.That(rewritten, Has.Length.EqualTo(8));
+            StringAssert.EndsWith("line 3", rewritten[0]);
+            StringAssert.EndsWith("line 10", rewritten[7]);
+            Receive(11, 1);
+            log.Append();
+            Assert.That(File.ReadAllLines(SystemPath), Has.Length.EqualTo(9));
+            // Reading the log trims it to the quota exactly.
+            Assert.That(log.Size(), Is.EqualTo(new FileInfo(SystemPath).Length));
+            Assert.That(File.ReadAllLines(SystemPath), Has.Length.EqualTo(8));
+        }
+
+        [Test]
         public void ExpiryDeletesAllSegmentsOfOneRoundAndRecognizesLegacyLogs()
         {
             const string oldest = "20261129-110000-638900000000000000";

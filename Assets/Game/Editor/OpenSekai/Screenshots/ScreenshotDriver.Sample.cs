@@ -85,6 +85,8 @@ namespace OpenSekai.EditorTools.Screenshots
         /// </summary>
         private IEnumerator LibraryStatesShot(Shot shot)
         {
+            // It saves the library's group and view; only the sample workspace's are its own to change.
+            SampleLibrary.RequireWorkspace();
             yield return WaitForLibrary();
             LibraryScreen screen = UnityEngine.Object.FindFirstObjectByType<LibraryScreen>();
             var view = (LibraryView)screen.GetType().GetField("_view", ANY).GetValue(screen);

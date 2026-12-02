@@ -9,8 +9,12 @@ namespace OpenSekai.App.UI
     /// The <see cref="RankingCrestArt"/> layers as sprites, one set per tier and pixel density.
     /// A top-tier crest at the home card's size takes longer than a frame to draw, so the pixels
     /// are worked out on a worker thread the first time a set is asked for; a badge shows its plain
-    /// face until the set is in. Sets are kept for the app's life: a few small textures each.
-    /// Call from the main thread.
+    /// face until the set is in. Sets are kept for the app's life, uncompressed RGBA: about
+    /// 20 × density² bytes each, 3.4 MB for the home card's 260 and about 1 MB at the gallery's 148.
+    /// The keys are bounded by the tiers times the four badge sizes the pages use (58, 118, 148, 260), so the
+    /// whole cache stays at about 14 MB even after every page has shown every tier: 13.4 MiB measured, summing the
+    /// layers each tier has (0.5 + 1.8 + 2.5 + 8.6 MiB) rather than the largest crest times every tier; badges hold the sprites,
+    /// so a set is never destroyed under one. Call from the main thread.
     /// </summary>
     internal static class RankingCrests
     {

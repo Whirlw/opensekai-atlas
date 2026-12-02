@@ -58,7 +58,69 @@ namespace OpenSekai.Tests.EditMode.Live
 				tail.Excute(Info(0.8f), 0.5f);
 				var swipe = Touch(1f + offset, new Vector2(-240f, 0f), TouchPhase.Moved);
 				Assert.That(tail.ReadNextRushHeadSample(ref swipe, 5f, swipe.musicTime), Is.EqualTo(accepted));
-				Assert.That(tail.Result, Is.EqualTo(accepted ? NoteResult.Perfect : NoteResult.None));
+			}
+			finally { LiveConfig.HasVisualLatency = previous; }
+		}
+
+		/// <summary>
+		/// Visual latency only moves the effect; the grade of a trace flick comes from its own window
+		/// (code review 2026-12-02 S2). The same swipe must end with the same result either way.
+		/// </summary>
+		[TestCase(false, -0.100f)]
+		[TestCase(false, 0.030f)]
+		[TestCase(false, 0.124f)]
+		[TestCase(true, -0.120f)]
+		[TestCase(true, 0.120f)]
+		[TestCase(true, 0.130f)]
+		[TestCase(true, 0.138f)]
+		public void VisualLatencyDoesNotChangeATraceFlickGrade(bool traceTail, float offset)
+		{
+			Assert.That(GradeSwipe(traceTail, offset, latency: true), Is.EqualTo(GradeSwipe(traceTail, offset, latency: false)));
+		}
+
+		/// <summary>
+		/// The first frame past the target may come late after a hitch. An early correct swipe is still
+		/// graded at the target, so it stays Perfect with or without visual latency (recheck of S2).
+		/// </summary>
+		[TestCase(false, -0.100f, 0.130f)]
+		[TestCase(false, -0.050f, 0.200f)]
+		[TestCase(true, -0.120f, 0.150f)]
+		public void AHitchAfterAnEarlySwipeKeepsItsGrade(bool traceTail, float offset, float hitch)
+		{
+			Assert.That(GradeSwipe(traceTail, offset, latency: false, hitch), Is.EqualTo(NoteResult.Perfect));
+			Assert.That(GradeSwipe(traceTail, offset, latency: true, hitch), Is.EqualTo(NoteResult.Perfect));
+		}
+
+		/// <summary>At 1.5× the windows are 1.5 times as wide on the music clock (S1).</summary>
+		[TestCase(0.180f, NoteResult.Perfect)]
+		[TestCase(0.195f, NoteResult.Miss)]
+		public void TraceFlickWindowStretchesWithTheSongRate(float offset, NoteResult expected)
+		{
+			float previous = LiveConfig.PracticeWindowScale;
+			try
+			{
+				LiveConfig.PracticeWindowScale = 1.5f;
+				Assert.That(GradeSwipe(false, offset, latency: false), Is.EqualTo(expected));
+			}
+			finally { LiveConfig.PracticeWindowScale = previous; }
+		}
+
+		/// <param name="hitch">How far past the target the first frame after the swipe lands.</param>
+		private static NoteResult GradeSwipe(bool traceTail, float offset, bool latency, float hitch = 0f)
+		{
+			bool previous = LiveConfig.HasVisualLatency;
+			try
+			{
+				LiveConfig.HasVisualLatency = latency;
+				var note = new FrictionFlickNote(Info(1f), 1, 4, 5, NoteCategory.FrictionFlick, 1f,
+					NoteType.Default, NoteDirection.Left, 0.0833f, 0f, isTraceTail: traceTail);
+				note.Excute(Info(0.8f), 0.5f);
+				var swipe = Touch(1f + offset, new Vector2(-240f, 0f), TouchPhase.Moved);
+				note.ReadNextRushHeadSample(ref swipe, 5f, swipe.musicTime);
+				note.SettleNextRushHead(swipe.musicTime, true);
+				for (float t = System.Math.Max(1f + hitch, swipe.musicTime); note.State != NoteState.Done && t < 1.5f; t += 1f / 60f)
+					note.Excute(Info(t), 0.5f);
+				return note.Result;
 			}
 			finally { LiveConfig.HasVisualLatency = previous; }
 		}

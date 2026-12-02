@@ -19,11 +19,14 @@ namespace Sekai.Live
         };
 
         private readonly float[] _history = new float[HistorySize];
+        // The grade each sample was given, which decides its colour and counter (R-B-g3).
+        private readonly int[] _historyBands = new int[HistorySize];
         private readonly int[] _counts = new int[9];
         private readonly TextMeshProUGUI[] _labels = new TextMeshProUGUI[9];
         private readonly float[] _edges = new float[5];
         private int _samples;
         private GameObject _canvasRoot;
+        private RectTransform _countRoot;
 
         internal static AccuracyBarView Create(Transform parent)
         {
@@ -45,6 +48,14 @@ namespace Sekai.Live
             bar._edges[3] = window.BadAfterJudgeTime * 1000f;
             bar._edges[4] = bar._edges[3] + 1000f / 60f;
 
+            // The counters live on a canvas of their own: a count changing does not rebatch the rail,
+            // and the rail's new samples do not rebatch the counters (X-B8).
+            var counts = new GameObject("Counts", typeof(RectTransform), typeof(Canvas));
+            counts.transform.SetParent(go.transform, false);
+            bar._countRoot = (RectTransform)counts.transform;
+            bar._countRoot.anchorMin = Vector2.zero;
+            bar._countRoot.anchorMax = Vector2.one;
+            bar._countRoot.sizeDelta = Vector2.zero;
             var font = ResourceCatalog.BoldBaseFont.Load();
             for (int i = 0; i < bar._labels.Length; i++)
                 bar._labels[i] = bar.Counter(i, font);
@@ -56,16 +67,17 @@ namespace Sekai.Live
         private TextMeshProUGUI Counter(int index, TMP_FontAsset font)
         {
             var go = new GameObject("Count " + index, typeof(RectTransform), typeof(TextMeshProUGUI));
-            go.transform.SetParent(transform, false);
+            go.transform.SetParent(_countRoot, false);
             var text = go.GetComponent<TextMeshProUGUI>();
             if (font != null) text.font = font;
             text.raycastTarget = false;
             text.alignment = TextAlignmentOptions.Center;
             text.color = RailColors[Math.Abs(index - 4)];
-            text.enableAutoSizing = true;
-            text.fontSizeMin = 10;
-            text.fontSizeMax = 17f;
+            // A fixed size: auto sizing lays the text out several times on every count (X-B8).
+            text.enableAutoSizing = false;
+            text.fontSize = 15f;
             text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.overflowMode = TextOverflowModes.Overflow;
             text.rectTransform.sizeDelta = new Vector2(44f, 24f);
             text.rectTransform.anchoredPosition = new Vector2((index - 4) * HalfWidth / 4, -23f);
             // A dark outline keeps small counters legible over bright jackets and videos.
@@ -101,23 +113,34 @@ namespace Sekai.Live
         internal void Record(NoteBase note)
         {
             if (note?.TimingSample is not float sample || !note.HasJudgment || note.IsSkip
-                || note.Result is NoteResult.None or NoteResult.Auto or NoteResult.Pass or NoteResult.Miss) return;
+                || !RecordsInputTime(note.Category) || GradeBand(note.Result) is not int band) return;
 
             float ms = (sample - note.MusicScoreInfo.time) * 1000f;
             _history[_samples % HistorySize] = ms;
+            _historyBands[_samples % HistorySize] = band;
             _samples++;
-            int bin = 4 + Math.Sign(ms) * Band(ms);
+            // The note's own grade picks the counter. Its window depends on the note type and on the
+            // practice rate, so the Normal rail cannot tell a Critical's late Perfect from a Great.
+            int bin = 4 + Math.Sign(ms) * band;
             _labels[bin].SetText("{0}", ++_counts[bin]);
             SetVerticesDirty();
         }
 
-        private int Band(float ms)
+        /// <summary>
+        /// Only a press, a release or a flick is a moment the player chose. A connection or a trace is
+        /// sampled where the finger already lay on the lane, which says nothing about timing (R-B-g3).
+        /// </summary>
+        internal static bool RecordsInputTime(NoteCategory category)
+            => category is NoteCategory.Normal or NoteCategory.Long or NoteCategory.Flick;
+
+        private static int? GradeBand(NoteResult result) => result switch
         {
-            float distance = Mathf.Abs(ms);
-            for (int i = 0; i < _edges.Length - 1; i++)
-                if (distance <= _edges[i]) return i;
-            return _edges.Length - 1;
-        }
+            NoteResult.Perfect => 0,
+            NoteResult.Great => 1,
+            NoteResult.Good => 2,
+            NoteResult.Bad => 3,
+            _ => null,
+        };
 
         private float X(float ms) => HalfWidth * Mathf.Clamp(ms / _edges[4], -1f, 1f);
 
@@ -138,9 +161,9 @@ namespace Sekai.Live
             int count = Math.Min(_samples, HistorySize);
             for (int age = count - 1; age >= 0; age--)
             {
-                float ms = _history[(_samples - 1 - age) % HistorySize];
-                float x = X(ms);
-                Color color = RailColors[Band(ms)];
+                int slot = (_samples - 1 - age) % HistorySize;
+                float x = X(_history[slot]);
+                Color color = RailColors[_historyBands[slot]];
                 color.a = 1f - age * 0.8f / (HistorySize - 1);
                 Quad(mesh, x - 1.6f, 16, x + 1.6f, 26, color);
             }

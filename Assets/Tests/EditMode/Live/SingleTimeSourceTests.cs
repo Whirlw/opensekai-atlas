@@ -31,8 +31,6 @@ namespace OpenSekai.Tests.EditMode.Live
 			"TapEffectView.cs",
 			// The capture exports the frame as a correlation key. Durations use realtime seconds.
 			"LatencyCapture.cs",
-			// The home page waits for a rendered frame before building the hidden library.
-			"HomeScreen.cs",
 		};
 
 		private static IEnumerable<FileInfo> RuntimeSources()
@@ -76,9 +74,18 @@ namespace OpenSekai.Tests.EditMode.Live
 		public void JudgingNeverCountsEngineFrames()
 		{
 			var offenders = new List<string>();
+			string interfaceRoot = Path.GetFullPath(Path.Combine(Application_dataPath(), "Game", "Runtime", "OpenSekai", "App", "UI"))
+				+ Path.DirectorySeparatorChar;
 			foreach (FileInfo file in RuntimeSources())
 			{
 				if (Array.IndexOf(_frameCountUsers, file.Name) >= 0)
+				{
+					continue;
+				}
+
+				// Interface pages spread their building over rendered frames on purpose (one step per
+				// frame, so a tap stays under budget). They judge nothing, so the frame is the right unit.
+				if (Path.GetFullPath(file.FullName).StartsWith(interfaceRoot, StringComparison.OrdinalIgnoreCase))
 				{
 					continue;
 				}

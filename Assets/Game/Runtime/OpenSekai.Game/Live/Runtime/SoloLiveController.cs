@@ -14,6 +14,8 @@ namespace Sekai.Core.Live
 	{
 		private Coroutine _finishCoroutine;
 		private Coroutine _resumeCoroutine;
+		// A no-pause 段位 the system took the screen from: held without a dialog, resumed on return.
+		private bool _heldBySystem;
 		private string _playId;
 		private RankingSettlement _settlement;
 		private bool _retiredByPlayer;
@@ -272,7 +274,9 @@ namespace Sekai.Core.Live
 				Retry();
 				return;
 			}
-			if (_practice != null && !_practice.IsPlaying)
+			// A practice that has left (state Finish) goes on to the result-effect and outro-skip handling
+			// below like an ordinary live, and no longer ticks: a count-in left running would resume the audio.
+			if (_practice != null && !_practice.IsPlaying && state != LiveControllerState.Finish)
 			{
 				// A held practice has its panel up; a skip would sit where its pause button is.
 				HideSkip();
@@ -365,8 +369,12 @@ namespace Sekai.Core.Live
 			SoundManager.Instance.TraceIngameSync(pauseStatus ? "app-pause" : "app-resume");
 			if (pauseStatus)
 			{
-				OnPause();
+				PauseForSystem();
 				LatencyCapture.End("background");
+			}
+			else
+			{
+				ResumeFromSystem();
 			}
 		}
 
@@ -379,8 +387,36 @@ namespace Sekai.Core.Live
 			// clicking another window would pause every test play.
 			if (!hasFocus && !Application.isEditor)
 			{
-				OnPause();
+				PauseForSystem();
 			}
+			else if (hasFocus)
+			{
+				ResumeFromSystem();
+			}
+		}
+
+		/// <summary>
+		/// The system took the screen: always stop the clock. A 段位 that forbids pausing gets no
+		/// pause dialog, and resumes through the countdown once the app is back (X-D8).
+		/// </summary>
+		private void PauseForSystem()
+		{
+			if (DanSong?.AllowPause != false)
+			{
+				OnPause();
+				return;
+			}
+			if (_practice == null && HoldPlayback())
+			{
+				_heldBySystem = true;
+			}
+		}
+
+		private void ResumeFromSystem()
+		{
+			if (!_heldBySystem) return;
+			_heldBySystem = false;
+			OnResume();
 		}
 
 		protected override void OnPause()
@@ -391,6 +427,14 @@ namespace Sekai.Core.Live
 				PausePractice();
 				return;
 			}
+			if (HoldPlayback())
+			{
+				ShowPauseDialog();
+			}
+		}
+
+		private bool HoldPlayback()
+		{
 			if ((state == LiveControllerState.Playing || state == LiveControllerState.ResumeCountDown) && result == 0)
 			{
 				// A pause during the resume countdown has to cancel it, or the countdown runs out
@@ -404,8 +448,10 @@ namespace Sekai.Core.Live
 				_liveLogic?.ConnectorAudio.Silence();
 				SoundManager.Instance.Pause();
 				LiveViewExt.Pause(_liveViews);
-				ShowPauseDialog();
+				return true;
 			}
+
+			return false;
 		}
 
 		public void ShowPauseDialog()
@@ -594,7 +640,9 @@ namespace Sekai.Core.Live
 			// A 段位 plays its rate as written for everyone: neither the scroll nor the judgement windows follow
 			// it, so a 1.2× song is the same chart, heard faster. Set before the setup, which binds the notes.
 			float danRate = DanSong is { Rate: not 1f } ? DanSong.Rate : 1f;
-			if (PracticePlan == null) LiveConfig.PracticeWindowScale = LiveConfig.PracticeScrollScale = danRate;
+			// A practice take starts at 1× too: its own rate is applied after the setup (PracticeRate), and a
+			// scale left over from an earlier live must not bind this one's notes (X-A9).
+			LiveConfig.PracticeWindowScale = LiveConfig.PracticeScrollScale = PracticePlan == null ? danRate : 1f;
 			using (FrameSpans.Measure("logic.new")) _liveLogic = new LiveLogic(liveBundleBuildData);
 			_liveLogic.Setup(BootData, _liveViews);
 			if (DanSong is { Rate: not 1f } dan)
@@ -769,9 +817,18 @@ namespace Sekai.Core.Live
 
 		private void FinishAttempt(PlayResultKind kind)
 		{
-			if (_settlement == null && BootData is FreeLiveBootData free && _context?.PlayHistory != null)
+			if (_settlement != null || BootData is not FreeLiveBootData free || _context?.PlayHistory == null) return;
+			try
+			{
 				_settlement = _context.PlayHistory.Finish(free, _liveLogic?.Score ?? default, kind,
 					currentMusicTimeMs, musicLength, _playId, _context.ChartHash, _context.RulesVersion);
+			}
+			catch (System.Exception error)
+			{
+				// The state is already Finish: an exception here used to leave the live with no result page and no
+				// way back (code review 2026-12-02 I3). The result still shows, without a settlement.
+				Debug.LogException(error);
+			}
 		}
 
 		protected override void OnExit()

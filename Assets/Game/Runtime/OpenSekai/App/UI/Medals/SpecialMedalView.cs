@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using OpenSekai.App.Library;
 using TMPro;
 using UnityEngine;
@@ -58,15 +59,16 @@ namespace OpenSekai.App.UI
             }
 
             SpecialPlateArt art = Art;
-            // Only a medal whose art moves (a rare one, 皆传's VII and VIII), and not before it is earned.
-            bool moving = art.Animated && !muted;
-            if (moving && _groundMotion == null)
+            art.SetSpace(space);
+            // Only a medal whose art moves (a rare one, 皆传's VII and VIII), and not before it is earned;
+            // and only where its motion draws anything: on a chip or a thumbnail most draw none (X-F1).
+            (bool ground, bool frame) moves = art.Animated && !muted ? MovesIn(_faceId, art, space.Compact) : default;
+            if ((moves.ground || moves.frame) && _groundMotion == null)
             {
                 _groundMotion = VectorGraphic.Create("SpecialGroundMotion", _back, ownCanvas: true);
                 _frameMotion = VectorGraphic.Create("SpecialFrameMotion", _front, ownCanvas: true);
             }
 
-            art.SetSpace(space);
             Vector2 reach = size + Vector2.one * (size.y * SpecialPlateArt.MARGIN * 2f);
             Place(_ground, size);
             Place(_frame, reach);
@@ -75,8 +77,8 @@ namespace OpenSekai.App.UI
             if (_groundMotion == null) return;
             Place(_groundMotion, size);
             Place(_frameMotion, reach);
-            _groundMotion.Show(moving ? art.GroundMotion : null, size.y, true);
-            _frameMotion.Show(moving ? art.FrameMotion : null, size.y, true);
+            _groundMotion.Show(moves.ground ? art.GroundMotion : null, size.y, true);
+            _frameMotion.Show(moves.frame ? art.FrameMotion : null, size.y, true);
         }
 
         /// <summary>Gives <paramref name="label"/> the medal's letters, or its own again.</summary>
@@ -109,6 +111,29 @@ namespace OpenSekai.App.UI
             return isRoman ? roman : greek;
         }
 
+        private static readonly Dictionary<(string Id, bool Compact), (bool Ground, bool Frame)> _moves =
+            new Dictionary<(string Id, bool Compact), (bool Ground, bool Frame)>();
+
+        private static readonly VectorMesh _probe = new VectorMesh();
+
+        /// <summary>Whether each motion of <paramref name="art"/>, in the space it was just given, draws anything over a few seconds.</summary>
+        internal static (bool Ground, bool Frame) MovesIn(string id, SpecialPlateArt art, bool compact)
+        {
+            if (_moves.TryGetValue((id, compact), out var moves)) return moves;
+            for (float time = 0f; time < 4f && !(moves.Ground && moves.Frame); time += 0.37f)
+            {
+                _probe.Begin(1f, 0.02f);
+                art.GroundMotion(_probe, time);
+                moves.Ground |= _probe.Vertices.Count > 0;
+                _probe.Begin(1f, 0.02f);
+                art.FrameMotion(_probe, time);
+                moves.Frame |= _probe.Vertices.Count > 0;
+            }
+
+            _moves[(id, compact)] = moves;
+            return moves;
+        }
+
         internal static Color ToColor(VectorMesh.Ink ink) => new Color(ink.R, ink.G, ink.B, ink.A);
 
         internal static VectorMesh.Ink ToInk(Color color) => new VectorMesh.Ink(color.r, color.g, color.b, color.a);
@@ -128,7 +153,7 @@ namespace OpenSekai.App.UI
     internal sealed class MedalEmblemView
     {
         private readonly VectorGraphic _graphic;
-        private (string Id, Color Ink, float Size, bool Muted) _drawn;
+        private (string Id, Color Ink, float Size, bool Muted, bool Disc) _drawn;
 
         internal MedalEmblemView(string name, Transform parent)
         {
@@ -142,7 +167,8 @@ namespace OpenSekai.App.UI
         /// <param name="disc">On the achievement list's disc rather than a plate.</param>
         internal void Show(string id, Color ink, float size, bool muted = false, bool disc = false)
         {
-            var wanted = (id, ink, size, muted);
+            // The disc is in the key: the same medal draws its own emblem on the disc and the series' elsewhere (X-F5).
+            var wanted = (id, ink, size, muted, disc);
             if (wanted.Equals(_drawn)) return;
             _drawn = wanted;
             if (id == null)

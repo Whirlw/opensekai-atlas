@@ -129,7 +129,9 @@ namespace OpenSekai.App.UI
                         Finish(Tinted(135f, 1.3f), C(160, 236, 130), C(100, 220, 180), C(110, 196, 246), C(226, 236, 110), C(186, 240, 170)),
                         new UiSkin { Corner = UiCorner.Leaf, RadiusScale = 1.25f });
                 default:
-                    throw new ArgumentOutOfRangeException(nameof(id), id, "A theme on sale has no look.");
+                    // A theme listed for sale with no look: null, which callers treat as the default look and the
+                    // shop leaves off its shelf. Throwing here broke the shop's static catalog (X-E6).
+                    return null;
             }
         }
 

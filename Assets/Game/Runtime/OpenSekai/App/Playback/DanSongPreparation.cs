@@ -83,7 +83,9 @@ namespace OpenSekai.App.Playback
 
             string pinned = Path.Combine(_directory, _prepared.Count.ToString(CultureInfo.InvariantCulture));
             var (copy, hash) = await Task.Run(() => Pin(local, pinned, librarySong, token), token);
-            var clip = await PackageAudio.LoadClipAsync(copy, token);
+            // Opened as a stream only to see that the music reads: the full decode ran on Unity's thread
+            // for every song before the first could start, and was thrown away at once (X-D4).
+            var clip = await PackageAudio.LoadClipAsync(copy, token, stream: true);
             if (clip == null) throw new InvalidDataException("无法读取曲目的音乐文件。");
             UnityEngine.Object.Destroy(clip);
             string title = copy.Manifest.scoreTitle;

@@ -48,6 +48,10 @@ foreach ($pattern in $changes.Keys) {
     $text = $text -replace $pattern, $changes[$pattern]
 }
 [IO.File]::WriteAllText($settings, $text, $utf8)
+# Each worktree has its own index: git there now leaves the changed settings out of status, add -A and
+# commit -a, so the project's package name cannot become OpenSekai Sample by accident.
+& git -C $Path update-index --skip-worktree ProjectSettings/ProjectSettings.asset
+if ($LASTEXITCODE -ne 0) { throw 'git update-index --skip-worktree failed.' }
 
 $cache = Join-Path $root 'Library/PackageCache'
 if (Test-Path -LiteralPath $cache) {
@@ -57,4 +61,4 @@ if (Test-Path -LiteralPath $cache) {
 }
 
 Write-Host "[sample] ready: $Path"
-Write-Host '[sample] its ProjectSettings.asset differs from the project on purpose; do not commit that file from there.'
+Write-Host '[sample] its ProjectSettings.asset differs from the project on purpose; git there ignores that change (skip-worktree).'

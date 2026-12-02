@@ -179,6 +179,25 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void AMedalsLevelFollowsTheNumberInItsId()
+        {
+            // MedalStep counts a series' medals in the order the goals are listed; a medal listed out of
+            // the order of its id's number would silently take another level's drawing (X-F3).
+            foreach (var series in AchievementGoals.All.Where(goal => goal.MedalName != null).GroupBy(goal => goal.Series))
+            {
+                int before = int.MinValue;
+                int level = 0;
+                foreach (AchievementGoal goal in series)
+                {
+                    Assert.That(MedalStep.TryOf(goal.Id, out MedalStep step), Is.True, goal.Id);
+                    Assert.That(step.Level, Is.EqualTo(++level), goal.Id);
+                    Assert.That(step.Number, Is.GreaterThan(before), goal.Id + " is listed after a medal with a higher number");
+                    before = step.Number;
+                }
+            }
+        }
+
+        [Test]
         public void EachMasteryLevelAddsToTheOneBelowItsSequence()
         {
             // I to VI and VII to X are a drawing each, and within each a level only adds. 11 to 14 (α,
@@ -241,7 +260,8 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(plate.Root.GetComponentsInChildren<Canvas>(true), Is.Empty, "no canvas of its own");
 
             plate.SetLook(MedalLook.Of(AchievementCopy.For("GREAT-05")));
-            Assert.That(Graphics(plate.Root).Count(graphic => graphic.enabled && graphic.IsAnimated), Is.EqualTo(2), "IV is rare");
+            Assert.That(Graphics(plate.Root).Count(graphic => graphic.enabled && graphic.IsAnimated), Is.EqualTo(1),
+                "IV is rare; only the layer whose motion draws anything is drawn every frame");
             plate.SetLook(MedalLook.Of(AchievementCopy.For("HOLD-03")));
             Assert.That(Graphics(plate.Root).Count(graphic => graphic.enabled), Is.EqualTo(2), "牵丝 stands still again");
             plate.Dispose();
@@ -267,6 +287,31 @@ namespace OpenSekai.Tests.EditMode
             var medal = new AchievementMedal(_canvas.transform, "Disc", 108f);
             medal.Bind(AchievementCopy.For("APLVL-08"), AchievementState.Unlocked, 1f);
             Assert.That(Graphics(medal.Root).Count(graphic => graphic.enabled && graphic.IsAnimated), Is.EqualTo(1), "VIII's disc moves too");
+        }
+
+        [Test]
+        public void AChipBuildsOnlyTheMotionsThatDrawOnIt()
+        {
+            int idle = 0;
+            foreach (string id in _drawn.Where(id => SpecialPlateArt.Create(id).Animated))
+            {
+                var chip = new MedalChip(_canvas.transform, "Chip");
+                chip.SetLook(MedalLook.Of(AchievementCopy.For(id)));
+                SpecialPlateArt art = SpecialPlateArt.Create(id);
+                art.SetSpace(_spaces[1].Space);
+                (bool ground, bool frame) = SpecialMedalView.MovesIn(id, art, true);
+                int moving = (ground ? 1 : 0) + (frame ? 1 : 0);
+                Assert.That(Graphics(chip.Root).Count(graphic => graphic.enabled && graphic.IsAnimated), Is.EqualTo(moving), id);
+                if (moving == 0)
+                {
+                    idle++;
+                    Assert.That(chip.Root.GetComponentsInChildren<Canvas>(true), Is.Empty, id + " moves nothing on a chip: no canvas of its own");
+                }
+
+                UnityEngine.Object.DestroyImmediate(chip.Root.gameObject);
+            }
+
+            TestContext.WriteLine(idle + " rare medals stand still on a chip");
         }
 
         [Test]

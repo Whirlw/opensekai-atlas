@@ -306,6 +306,11 @@ namespace OpenSekai.App.UI
                 RankCheck result = await _checkRank(item);
                 problem = result.Reason;
             }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // Whatever went wrong, the card says 暂时无法更新 and the button can be tried again (X-G9).
+                Debug.LogWarning("[Ranked] Could not refresh " + key + ": " + exception.Message);
+            }
             finally
             {
                 _refreshing.Remove(key);

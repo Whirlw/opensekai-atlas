@@ -16,7 +16,7 @@ namespace OpenSekai.Tests.PlayMode
             try
             {
                 var bar = AccuracyBarView.Create(root.transform);
-                TMP_Text Count(int i) => bar.transform.Find("Count " + i).GetComponent<TMP_Text>();
+                TMP_Text Count(int i) => bar.transform.Find("Counts/Count " + i).GetComponent<TMP_Text>();
                 Assert.That(bar.gameObject.activeSelf, Is.False);
                 bar.gameObject.SetActive(true);
                 var line = new Vector2(Screen.width * 0.5f, Screen.height * 0.2f);
@@ -57,6 +57,19 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(Count(4).text, Is.EqualTo("1"));
                 bar.ClearSamples();
                 Assert.That(Count(3).text, Is.EqualTo("0"));
+
+                // A Critical 50 ms late is a Perfect: the counter follows the grade, not the Normal rail.
+                var critical = new NormalNote(new MusicScoreInfo { time = 2f }, 2, 1, 2,
+                    NoteCategory.Normal, 1, NoteType.Critical, 0f);
+                critical.OnJudgment = bar.Record;
+                var late = new LiveTouch { phase = UnityEngine.InputSystem.TouchPhase.Began, musicTime = 2.050f };
+                critical.Judgment(ref late, 1);
+                Assume.That(critical.Result, Is.EqualTo(NoteResult.Perfect));
+                Assert.That(Count(4).text, Is.EqualTo("1"));
+                Assert.That(Count(5).text, Is.EqualTo("0"));
+                // A connection is sampled where the finger already lay, so it is not an input offset.
+                Assert.That(AccuracyBarView.RecordsInputTime(NoteCategory.Connection), Is.False);
+                Assert.That(AccuracyBarView.RecordsInputTime(NoteCategory.Friction), Is.False);
             }
             finally { Object.Destroy(root); }
         }

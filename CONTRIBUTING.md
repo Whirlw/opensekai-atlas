@@ -31,7 +31,7 @@ Ranked 谱面的成绩可以计入 Best 30 和 Ranking Score。下面这些谱�
 1. **提交申请。** 用「申请 Ranked」模板，填谱面链接和推荐理由。
 2. **自动检查。** 机器人会从服务器读取谱面的标题、等级和谱面文件哈希，回复在 issue 下面。信息不全或链接有误时会加上 `needs-info` 标签，编辑 issue 修正后机器人会重新检查。
 3. **审核。** 维护者打一打这张谱，确认质量和等级合理后，加上 `approved` 标签。
-4. **自动开 PR。** 机器人把谱面加进收录名单 `Assets/Game/Resources/Ranked/community-ranked.json`，并向 `dev` 分支开一个 PR。维护者合并后，谱面随**下一个版本**成为 Ranked。
+4. **自动开 PR。** 机器人把第 2 步检查到的那一版（不重新读取 issue 和服务器）加进收录名单 `Assets/Game/Resources/Ranked/community-ranked.json`，提交到 `ranked/pending` 分支，并维护一个向 `dev` 的 PR，合并前获批的申请都汇总在这个 PR 里。检查之后 issue 又被改过时，机器人拒绝收录，需要重新检查和审核；申请内容改过的条目会在 PR 里注明。维护者合并后，谱面随**下一个版本**成为 Ranked。
 
 ### 收录的范围
 

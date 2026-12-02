@@ -17,6 +17,11 @@ namespace OpenSekai.App.UI
         private bool _canvasKeptOn;
 
         internal bool IsBuilt => _build == null;
+
+        private string _spanName;
+
+        /// <summary>The page's type name for the frame spans, read once: under IL2CPP <c>Type.Name</c> makes a new string each call, every idle frame (R-G-g3).</summary>
+        internal string SpanName => _spanName ??= GetType().Name;
         internal abstract void SetPresented(bool presented, bool animate);
 
         internal virtual bool PrepareSelectedEntry(Vector2 canvasSize, double deadline) => PrepareEntry(canvasSize, deadline);
@@ -27,7 +32,7 @@ namespace OpenSekai.App.UI
             {
                 _shapes ??= ShapesForEntry();
                 bool drawn;
-                using (FrameSpans.Measure(GetType().Name, "shapes")) drawn = _shapes == null || _shapes.Advance(deadline);
+                using (FrameSpans.Measure(SpanName, "shapes")) drawn = _shapes == null || _shapes.Advance(deadline);
                 if (!drawn) return false;
                 _shapesReady = true;
                 _shapes = null;
@@ -46,7 +51,7 @@ namespace OpenSekai.App.UI
             if (!PrepareEntry(canvasSize, deadline)) return false;
             if (_canvasKeptOn || PageCanvas == null || !IsDrawnAhead) return true;
             _canvasKeptOn = true;
-            using (FrameSpans.Measure(GetType().Name, "canvasOn")) PageCanvas.enabled = true;
+            using (FrameSpans.Measure(SpanName, "canvasOn")) PageCanvas.enabled = true;
             return false;
         }
 
@@ -96,7 +101,7 @@ namespace OpenSekai.App.UI
         {
             if (_build == null) return;
             // The long-frame log names the page and the step: a build step that outgrew its frame shows here.
-            using (FrameSpans.Measure(GetType().Name, _stepNames[Math.Min(_buildStep++, _stepNames.Length - 1)]))
+            using (FrameSpans.Measure(SpanName, _stepNames[Math.Min(_buildStep++, _stepNames.Length - 1)]))
             {
                 if (_build.MoveNext()) return;
             }
@@ -105,9 +110,21 @@ namespace OpenSekai.App.UI
             _build = null;
         }
 
+        /// <summary>True while <see cref="FinishBuild"/> runs the rest of the build in one frame: a step that only spreads work over frames can leave it.</summary>
+        protected bool IsFinishing { get; private set; }
+
         internal void FinishBuild()
         {
-            while (!IsBuilt) AdvanceBuild();
+            IsFinishing = true;
+            try
+            {
+                while (!IsBuilt) AdvanceBuild();
+            }
+            finally
+            {
+                IsFinishing = false;
+            }
+
             _shapes = null;
         }
 

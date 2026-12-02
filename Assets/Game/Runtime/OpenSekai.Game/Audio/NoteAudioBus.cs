@@ -38,9 +38,16 @@ namespace Sekai
             AudioSettings.OnAudioConfigurationChanged += AudioChanged;
         }
 
+        /// <summary>
+        /// Counts the times a new output configuration stopped every voice. A loop's owner that sees it
+        /// change asks for its loop again instead of staying silent (R-B-g6).
+        /// </summary>
+        internal static int Generation { get; set; }
+
         private void AudioChanged(bool deviceChanged)
         {
             StopAll();
+            Generation++;
             _pcm = new();
             _rate = AudioSettings.outputSampleRate;
             if (_source != null && !_source.isPlaying) _source.Play();
@@ -57,6 +64,27 @@ namespace Sekai
             _volume = volume;
         }
 
+        /// <summary>
+        /// Reads and resamples the cue's PCM now, at load time, so its first hit does not pay for it on
+        /// the judgment frame (R-B-g2).
+        /// </summary>
+        internal void Prewarm(CriAtomExAcb.CueAudioClip[] clips)
+        {
+            if (clips == null) return;
+            foreach (var layer in clips)
+                if (layer.Clip != null) StereoOf(layer.Clip);
+        }
+
+        private float[] StereoOf(AudioClip clip)
+        {
+            if (!_pcm.TryGetValue(clip, out var pcm))
+            {
+                pcm = ReadStereo(clip);
+                _pcm.Add(clip, pcm);
+            }
+            return pcm;
+        }
+
         internal uint Play(CriAtomExAcb.CueAudioClip[] clips, bool loop, double dspTime, int sequence)
         {
             // Validate every layer before publishing any part of a multi-waveform cue.
@@ -64,12 +92,7 @@ namespace Sekai
             foreach (var layer in clips)
             {
                 if (layer.Clip == null) continue;
-                if (!_pcm.TryGetValue(layer.Clip, out var pcm))
-                {
-                    pcm = ReadStereo(layer.Clip);
-                    _pcm.Add(layer.Clip, pcm);
-                }
-                if (pcm == null) return 0;
+                if (StereoOf(layer.Clip) == null) return 0;
                 layers++;
             }
             if (layers == 0) return 0;

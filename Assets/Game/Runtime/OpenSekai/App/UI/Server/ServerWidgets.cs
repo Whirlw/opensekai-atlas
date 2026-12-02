@@ -292,6 +292,7 @@ namespace OpenSekai.App.UI
         private readonly RectTransform _root;
         private readonly TextMeshProUGUI _text;
         private readonly Button _retry;
+        private readonly TextMeshProUGUI _retryLabel;
         private readonly CanvasGroup _group;
         private MotionHandle _breathe;
         private Action _onRetry;
@@ -315,6 +316,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_text.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(1100f, 120f));
             _retry = LibraryWidgets.PillButton("Retry", _root, "重试", () => _onRetry?.Invoke(), 180f, 64f,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Retry);
+            _retryLabel = _retry.GetComponentInChildren<TextMeshProUGUI>(true);
             LibraryWidgets.Outline((Image)_retry.targetGraphic, 32f);
             LibraryWidgets.Place((RectTransform)_retry.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(180f, 64f));
             _root.gameObject.SetActive(false);
@@ -347,7 +349,12 @@ namespace OpenSekai.App.UI
 
         internal void ShowMessage(string message) => Show(message, null);
 
-        internal void ShowError(string message, Action retry) => Show(message, retry);
+        /// <param name="action">The button's label when it does something other than retry.</param>
+        internal void ShowError(string message, Action retry, string action = null)
+        {
+            Show(message, retry);
+            if (_retryLabel != null) _retryLabel.text = action ?? "重试";
+        }
 
         internal void Hide()
         {

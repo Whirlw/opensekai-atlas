@@ -183,9 +183,7 @@ namespace Sekai.Live
 			float now = MusicScore.CurrentFrameInfo.time;
 			foreach (NoteBase note in _bar.JudgedPoints)
 			{
-				if (note != null
-					&& now - note.MusicScoreInfo.time >= -OpenSekai.Shared.Live.LongEndJudgement.EARLY_GOOD_MS / 1000f
-					&& now - note.MusicScoreInfo.time <= OpenSekai.Shared.Live.LongEndJudgement.LATE_GOOD_MS / 1000f)
+				if (note != null && OpenSekai.Shared.Live.LongEndJudgement.Accepts(now - note.MusicScoreInfo.time))
 				{
 					if (note is HoldPointNote { UsesHoldPointJudgment: true } point) point.ObserveBarContact(now);
 					else note.Judgment(ref touch, lane);

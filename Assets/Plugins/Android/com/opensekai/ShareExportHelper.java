@@ -49,7 +49,69 @@ public class ShareExportHelper {
         }
 
         void finish(String result) {
+            synchronized (STATES) {
+                if ("received".equals(result)) {
+                    STATES.put(object, "received");
+                } else if (STATES.get(object) == ABANDONED) {
+                    // The game stopped waiting: nobody takes this answer, so its copy is not kept either.
+                    STATES.remove(object);
+                    if (result.startsWith("success:")) new File(result.substring(8)).delete();
+                    return;
+                } else {
+                    // Kept as well as sent: a message to the game can be lost (paused or reloading), and the
+                    // game asks for it (X-G1).
+                    STATES.put(object, result);
+                }
+            }
             UnityPlayer.UnitySendMessage(object, method, result);
+        }
+    }
+
+    /** Marks a receiver the game gave up on; compared by identity. */
+    private static final String ABANDONED = new String("abandoned");
+
+    /** Per receiver: "received" while a copy runs, then its answer until the game takes it, or ABANDONED. */
+    private static final java.util.HashMap<String, String> STATES = new java.util.HashMap<>();
+
+    /**
+     * Where one receiver's pick stands: its answer (taken, so asked once), "received" while its copy runs, or
+     * null while the picker has given nothing. The game asks whether or not the messages came (X-G1).
+     */
+    public static String Poll(String callbackObject) {
+        synchronized (STATES) {
+            String state = STATES.get(callbackObject);
+            if (state == null || state == ABANDONED) return null;
+            if ("received".equals(state)) return state;
+            STATES.remove(callbackObject);
+            return state;
+        }
+    }
+
+    /**
+     * The game stopped waiting for one receiver: a picker that closed without an answer, or a copy past its
+     * deadline. A new pick may start; a copy still running deletes what it makes, and an answer not yet taken
+     * is dropped with its file.
+     */
+    public static void Abandon(String callbackObject) {
+        synchronized (STATES) {
+            String state = STATES.get(callbackObject);
+            if ("received".equals(state)) {
+                STATES.put(callbackObject, ABANDONED);
+            } else {
+                STATES.remove(callbackObject);
+                if (state != null && state != ABANDONED && state.startsWith("success:")) new File(state.substring(8)).delete();
+            }
+        }
+        Activity activity = UnityPlayer.currentActivity;
+        activity.runOnUiThread(() -> {
+            if (pending != null && pending.object.equals(callbackObject)) pending = null;
+        });
+    }
+
+    /** A pick that ended with its answer delivered: forgets it, leaving its file to the game. */
+    public static void Forget(String callbackObject) {
+        synchronized (STATES) {
+            if (STATES.get(callbackObject) != ABANDONED) STATES.remove(callbackObject);
         }
     }
 
@@ -89,6 +151,9 @@ public class ShareExportHelper {
             request.finish("error:No document returned");
             return true;
         }
+        // Not the answer yet: the copy below can take long. It tells the game a result came, so its
+        // watchdog for a picker that closed without one leaves this alone.
+        request.finish("received");
         Activity activity = UnityPlayer.currentActivity;
         new Thread(() -> {
             File temporary = null;
@@ -96,7 +161,7 @@ public class ShareExportHelper {
                 ContentResolver resolver = activity.getContentResolver();
                 if (code == REQUEST_CODE_SAVE) {
                     try (InputStream input = new FileInputStream(request.source);
-                         OutputStream output = resolver.openOutputStream(uri, "wt")) {
+                         OutputStream output = openForWriting(resolver, uri)) {
                         copy(input, output, request.limit);
                     }
                     request.finish("success");
@@ -114,6 +179,18 @@ public class ShareExportHelper {
             }
         }, "OpenSekaiDocumentCopy").start();
         return true;
+    }
+
+    /**
+     * "wt" truncates whatever the document held. Some DocumentsProviders refuse that mode; the document
+     * ACTION_CREATE_DOCUMENT just made is empty, so plain "w" writes the same file there.
+     */
+    private static OutputStream openForWriting(ContentResolver resolver, Uri uri) throws java.io.IOException {
+        try {
+            return resolver.openOutputStream(uri, "wt");
+        } catch (IllegalArgumentException | UnsupportedOperationException | java.io.FileNotFoundException e) {
+            return resolver.openOutputStream(uri, "w");
+        }
     }
 
     private static void copy(InputStream input, OutputStream output, long limit) throws java.io.IOException {

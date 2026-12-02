@@ -34,7 +34,8 @@ namespace Sekai
 
         public void Bind(string cue, bool loop, AudioClip clip)
         {
-            _bindings.Add((cue, loop), new[] { new CriAtomExAcb.CueAudioClip(clip, 1f) });
+            // Two slots may name the same cue; the later one wins instead of failing the whole live (X-B10).
+            _bindings[(cue, loop)] = new[] { new CriAtomExAcb.CueAudioClip(clip, 1f) };
         }
 
         internal bool Contains(string cue) => _bindings.ContainsKey((cue, false)) || _bindings.ContainsKey((cue, true));

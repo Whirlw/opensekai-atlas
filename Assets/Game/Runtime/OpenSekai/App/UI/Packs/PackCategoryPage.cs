@@ -309,9 +309,15 @@ namespace OpenSekai.App.UI
         {
             MaterialPackConfiguration next = Screen.BeginEdit();
             MaterialGroupSelection selection = next.Get(_category);
+            var enabled = new HashSet<string>(selection.Groups, StringComparer.Ordinal);
             change(selection);
-            selection.Overrides.Clear();
-            Screen.Save(next, success + "，下一次开局生效");
+            // A slot pinned by a preset stays pinned through reordering; only pins to a group this edit
+            // turned off go with it, and the player is told (X-C5). They used to be cleared on any edit.
+            var dropped = new List<string>();
+            foreach (var pin in selection.Overrides)
+                if (pin.Value != null && enabled.Contains(pin.Value) && !selection.Groups.Contains(pin.Value)) dropped.Add(pin.Key);
+            foreach (string slot in dropped) selection.Overrides.Remove(slot);
+            Screen.Save(next, success + (dropped.Count > 0 ? "，" + dropped.Count + " 项单独指定随该组移除" : string.Empty) + "，下一次开局生效");
         }
 
         /// <summary>Enables a group on top, so it shows at once; the arrows move it down.</summary>

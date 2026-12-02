@@ -163,7 +163,7 @@ namespace OpenSekai.Tests.EditMode.Live
 		public void ASwipeBeforeTheEarlyWindowIsNotRecorded()
 		{
 			Arrange();
-			HoldUntil(0.80f);
+			HoldUntil(0.90f);
 			StepTo(0.80f, At(1, 0.80f, TouchPhase.Moved, moveX: -100f));
 			Assert.That(Tail.TailJudge.HasArmedFinger, Is.False, "200 ms early is outside the 125 ms window");
 
@@ -183,6 +183,30 @@ namespace OpenSekai.Tests.EditMode.Live
 			HoldUntil(0.90f);
 			StepTo(0.90f, At(1, 0.90f, TouchPhase.Moved, moveX: -0.5f));
 			Assert.That(Tail.TailJudge.HasArmedFinger, Is.False, "under the flick speed");
+		}
+
+		/// <summary>
+		/// The speed bar is on the wall clock: where the windows keep their real length at 1.5×, the music
+		/// clock runs 1.5 times as fast, so the same hand speed covers 1.5 times as much music time.
+		/// </summary>
+		[TestCase(1f, false)]
+		[TestCase(1.5f, true)]
+		public void TheFlickSpeedBarStretchesWithTheSongRate(float scale, bool armed)
+		{
+			float previous = LiveConfig.PracticeWindowScale;
+			try
+			{
+				LiveConfig.PracticeWindowScale = scale;
+				Arrange();
+				HoldUntil(0.90f);
+				// Each frame moves 0.8 of the flick distance: short of one reference frame's travel at 1×, but
+				// two frames make a fast enough flick once the reference frame is 25 ms of music time.
+				float step = Tail.FlickDistance * 0.8f;
+				StepTo(0.90f, At(1, 0.90f, TouchPhase.Moved, moveX: -step));
+				StepTo(0.90f + FRAME, At(1, 0.90f + FRAME, TouchPhase.Moved, moveX: -step));
+				Assert.That(Tail.TailJudge.HasArmedFinger, Is.EqualTo(armed));
+			}
+			finally { LiveConfig.PracticeWindowScale = previous; }
 		}
 
 		[TestCase(false, NoteResult.Perfect)]

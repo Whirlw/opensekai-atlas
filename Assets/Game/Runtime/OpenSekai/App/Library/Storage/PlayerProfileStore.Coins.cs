@@ -167,16 +167,36 @@ namespace OpenSekai.App.Library
             if (next != spending)
             {
                 RequireIdle();
-                var appearance = ReadAppearance();
-                var adjusted = PurchasedAppearance(appearance, next);
-                if (appearance != adjusted)
-                    AtomicFile.WriteAllText(ProfilePath, JsonConvert.SerializeObject(adjusted));
-                ResetUnownedGoods(next);
+                // The purchases taken back first: the balance rests on them. Putting the default avatar,
+                // stage and theme back follows, and a failed write there is retried on the next read
+                // rather than failing the coins (X-E3).
                 AtomicFile.WriteAllText(SpendingPath, JsonConvert.SerializeObject(next));
                 _spending = next;
+                _unownedGoodsPending = true;
                 CancelPendingPreview();
             }
+            if (_unownedGoodsPending && !_busy) DropUnownedGoods(next);
             return balance;
+        }
+
+        // Purchases were taken back and the goods they paid for may still be in use.
+        private bool _unownedGoodsPending;
+
+        private void DropUnownedGoods(CoinSpending spending)
+        {
+            try
+            {
+                var appearance = ReadAppearance();
+                var adjusted = PurchasedAppearance(appearance, spending);
+                if (appearance != adjusted)
+                    AtomicFile.WriteAllText(ProfilePath, JsonConvert.SerializeObject(adjusted));
+                ResetUnownedGoods(spending);
+                _unownedGoodsPending = false;
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                UnityEngine.Debug.LogWarning("[Profile] Could not put the default goods back yet: " + exception.Message);
+            }
         }
 
         private static ProfileAppearance PurchasedAppearance(ProfileAppearance appearance, CoinSpending spending) =>
@@ -190,7 +210,8 @@ namespace OpenSekai.App.Library
             string stage = settings?.LiveBackgroundId;
             string theme = settings?.UiThemeId;
             bool dropStage = Sekai.LiveStages.Find(stage) != null && !spending.Bought(Sekai.LiveStages.ItemId(stage));
-            bool dropTheme = Sekai.UiThemes.Find(theme) != null && !spending.Bought(Sekai.UiThemes.ItemId(theme));
+            // An id this version does not know is dropped too, so it is not read back on every start (R-I6).
+            bool dropTheme = theme != null && (Sekai.UiThemes.Find(theme) == null || !spending.Bought(Sekai.UiThemes.ItemId(theme)));
             if (!dropStage && !dropTheme) return;
             if (dropStage) settings.LiveBackgroundId = null;
             if (dropTheme) settings.UiThemeId = null;

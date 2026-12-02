@@ -26,6 +26,9 @@ namespace OpenSekai.Infrastructure.Packages
 
             internal bool Matches(string hash, int level) => Ranked && Level == level && level > 0
                 && !string.IsNullOrEmpty(hash) && ScoreKey == hash;
+
+            internal bool SameAs(Verdict other) => other != null && other.ScoreKey == ScoreKey && other.Level == Level
+                && other.Ranked == Ranked && other.UnreadableResponse == UnreadableResponse && other.DataHash == DataHash;
         }
 
         private static readonly Dictionary<string, Verdict> _loaded = new(StringComparer.Ordinal);
@@ -117,8 +120,19 @@ namespace OpenSekai.Infrastructure.Packages
         internal static Verdict FromUnreadableResponse(string hash, int level) =>
             new() { ScoreKey = hash, Level = level, UnreadableResponse = true };
 
-        internal static void RecordWebDownload(string key, string zone, int publishedLevel, string hash, int installedLevel) =>
+        /// <param name="zone">The publisher's label the download page carried; null when none came with it.</param>
+        internal static void RecordWebDownload(string key, string zone, int publishedLevel, string hash, int installedLevel)
+        {
+            if (zone == null)
+            {
+                // No labels came with the download (how the site redirected it): nothing is known yet, which
+                // is not an unreadable answer. It stays to be checked, rather than Unranked for good (R-I11).
+                Forget(key);
+                return;
+            }
+
             Save(key, FromWeb(zone, publishedLevel, hash) ?? FromUnreadableResponse(hash, installedLevel));
+        }
 
         internal static Verdict ParseDetail(string html, string id)
         {
@@ -150,9 +164,21 @@ namespace OpenSekai.Infrastructure.Packages
             return _loaded[key] = known;
         }
 
+        /// <summary>Drops what is known about <paramref name="key"/>, so it reads as not checked yet.</summary>
+        internal static void Forget(string key)
+        {
+            if (key == null) return;
+            _loaded[key] = null;
+            try { File.Delete(PathOf(key)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogWarning("[Ranked] " + e.Message); }
+            Changed?.Invoke(key);
+        }
+
         internal static void Save(string key, Verdict verdict)
         {
             if (key == null || verdict == null) return;
+            // Seeing the same verdict again, as on each visit to an installed chart's page, writes and redraws nothing.
+            if (verdict.SameAs(Read(key))) return;
             _loaded[key] = verdict;
             try { AtomicFile.WriteAllText(PathOf(key), JsonConvert.SerializeObject(verdict)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogWarning("[Ranked] " + e.Message); }

@@ -520,8 +520,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(highlight.rectTransform, 0f, 0f, 0f, 140f);
             RectTransform content = LibraryUi.CreateRect("Content", surface.transform);
             LibraryUi.Stretch(content);
-            Image outline = LibraryWidgets.Shape("Outline", root, LibraryShapes.Ring(CARD_RADIUS, 1f), LibraryTheme.Colors.Hairline);
-            LibraryUi.Stretch(outline.rectTransform);
+            LibraryWidgets.Outline(surface, CARD_RADIUS, root);
             return content;
         }
 

@@ -2,10 +2,15 @@
 #
 # - When such an issue is opened or edited, Tools/issues/issue_bot.py reads it, checks the chart or the
 #   段位, and keeps one reply on the issue up to date (adding needs-info when something is missing).
-# - When a maintainer adds the approved label to a 申请 Ranked issue, the bot adds the chart to
-#   Assets/Game/Resources/Ranked/community-ranked.json on a branch and opens a pull request into dev.
-#   Opening that pull request needs the repository setting "Allow GitHub Actions to create and approve
-#   pull requests" (Settings → Actions → General).
+# - When a maintainer adds the approved label to a 申请 Ranked issue, the bot adds the chart it checked
+#   (not a fresh read of the issue or the server) to Assets/Game/Resources/Ranked/community-ranked.json on
+#   the branch ranked/pending and keeps one pull request from it into dev, so approvals made before it is
+#   merged pile up there instead of conflicting. Approvals made together each push in turn: one that finds the
+#   branch moved starts again from it, so none is dropped (R-H-g3). Opening that pull request
+#   needs the repository setting "Allow GitHub Actions to create and approve pull requests"
+#   (Settings → Actions → General). A push with GITHUB_TOKEN starts no pull_request workflows, so the bot
+#   dispatches structure and editmode-tests on the branch itself. The bot knows its own replies by their
+#   author: run it with another token and set the repository variable ISSUE_BOT_LOGIN to that token's account.
 # - When a maintainer approves a 段位特殊奖牌 issue, the bot replies with the row to add once its medal
 #   is drawn; the drawing itself is done by hand.
 name: issue-requests
@@ -14,8 +19,11 @@ on:
   issues:
     types: [opened, edited, labeled]
 
+# A run waiting behind another of its group is replaced by a newer one. Checks of one issue may replace each
+# other (the newest content wins), but a label is its own group: an approval is never replaced by an edit or
+# by the bot's own needs-info label (R-H-g3).
 concurrency:
-  group: issue-${{ github.event.issue.number }}
+  group: issue-${{ github.event.issue.number }}-${{ github.event.action == 'labeled' && github.event.label.name || 'check' }}
   cancel-in-progress: false
 
 jobs:
@@ -39,6 +47,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_BOT_LOGIN: ${{ vars.ISSUE_BOT_LOGIN }}
         run: python3 Tools/issues/issue_bot.py check
 
   rank-add:
@@ -46,7 +55,10 @@ jobs:
       github.event.action == 'labeled' && github.event.label.name == 'approved' &&
       contains(github.event.issue.labels.*.name, 'rank-request')
     runs-on: ubuntu-latest
+    # No shared concurrency group: a group keeps one waiting run, so a third approval made while the first ran
+    # dropped the second. Each run retries its push instead (R-H-g3).
     permissions:
+      actions: write
       contents: write
       issues: write
       pull-requests: write
@@ -54,36 +66,75 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: dev
+          fetch-depth: 0
           lfs: false
           sparse-checkout: |
             Tools/issues
             Assets/Game/Resources/Ranked
-      - name: Add the chart to the community Ranked list
-        id: add
+      - name: Add the chart to the pending Ranked branch and keep the pull request into dev
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-        run: python3 Tools/issues/issue_bot.py rank-add
-      - name: Open a pull request into dev
-        if: steps.add.outputs.changed == 'true'
-        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_BOT_LOGIN: ${{ vars.ISSUE_BOT_LOGIN }}
           NUMBER: ${{ github.event.issue.number }}
-          TITLE: ${{ steps.add.outputs.title }}
         run: |
-          branch="ranked/issue-$NUMBER"
+          set -u
+          branch="ranked/pending"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$branch"
-          git add Assets/Game/Resources/Ranked/community-ranked.json
-          git commit -m "Rank \"$TITLE\" (#$NUMBER)"
-          git push --force origin "$branch"
-          url=$(gh pr list --head "$branch" --base dev --json url --jq '.[0].url')
-          if [ -z "$url" ]; then
-            url=$(gh pr create --base dev --head "$branch" --title "Rank \"$TITLE\"" \
-              --body "把 #$NUMBER 申请的谱面加入社区 Ranked 收录名单，下一个版本起生效。")
+          value() { sed -n "s/^$1=//p" "$out" | tail -n 1; }
+          pushed=false
+          for attempt in 1 2 3 4 5 6; do
+            # Start from what the branch holds now, with dev merged in, and add the chart to it.
+            git fetch --quiet origin dev
+            if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+              git fetch --quiet origin "$branch"
+              git checkout --quiet -B "$branch" "origin/$branch"
+              if ! git merge --quiet --no-edit origin/dev; then
+                gh issue comment "$NUMBER" --body "⚠️ 审核通过，但 $branch 与 dev 合并冲突，名单没有改动。请维护者先处理 $branch 的冲突，再重新加上 approved 标签。"
+                exit 1
+              fi
+            else
+              git checkout --quiet -B "$branch" origin/dev
+            fi
+            out=$(mktemp)
+            # The bot replies on the issue itself when it refuses; its exit code is the job's.
+            GITHUB_OUTPUT="$out" python3 Tools/issues/issue_bot.py rank-add || exit $?
+            [ "$(value changed)" = "true" ] || exit 0
+            git add Assets/Game/Resources/Ranked/community-ranked.json
+            # The branch may hold this entry already (approved again): nothing to commit or push, and the
+            # step runs under bash -e, where a failing commit would end it before the replies.
+            if git diff --cached --quiet; then pushed=true; break; fi
+            git commit --quiet -m "Rank \"$(value title)\" (#$NUMBER)"
+            if git push origin "$branch"; then pushed=true; break; fi
+            # Another approval pushed first: start again from its commit.
+            sleep $((attempt * 3))
+          done
+          if [ "$pushed" != "true" ]; then
+            gh issue comment "$NUMBER" --body "⚠️ 审核通过，但多次推送到 $branch 都失败，名单没有改动。请重新加上 approved 标签。"
+            exit 1
           fi
-          gh issue comment "$NUMBER" --body "✅ 审核通过，已开 PR：$url。合并后随下一个版本生效。"
+          # What the merging maintainer checks against the issue: the values the bot reviewed, and
+          # whether the request changed after its first check.
+          note="- #$NUMBER：$(value link)，等级 $(value rating)，谱面文件哈希 \`$(value hash)\`"
+          if [ "$(value revision)" -gt 1 ]; then note="$note（申请内容改过，这是第 $(value revision) 版）"; fi
+          url=$(gh pr list --head "$branch" --base dev --state open --json url --jq '.[0].url')
+          if [ -z "$url" ]; then
+            # Two approvals may both find no pull request: the second's create fails, and it finds the first's.
+            url=$(gh pr create --base dev --head "$branch" --title "Rank community charts" \
+              --body "把审核通过的申请加入社区 Ranked 收录名单，下一个版本起生效。合并前请核对每一条和 issue 里 bot 的检查结果一致：") \
+              || url=$(gh pr list --head "$branch" --base dev --state open --json url --jq '.[0].url')
+          fi
+          if [ -z "$url" ]; then
+            # Nothing new and no pull request open: the entry is already merged into dev.
+            gh issue comment "$NUMBER" --body "✅ 审核通过，这张谱面已经在收录名单里，不需要新的 PR。"
+            exit 0
+          fi
+          gh pr comment "$url" --body "$note"
+          gh workflow run structure.yml --ref "$branch"
+          gh workflow run editmode-tests.yml --ref "$branch"
+          gh issue comment "$NUMBER" --body "✅ 审核通过，已加入 PR：$url。合并后随下一个版本生效。"
 
   dan-approved:
     if: >-
@@ -103,4 +154,5 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_BOT_LOGIN: ${{ vars.ISSUE_BOT_LOGIN }}
         run: python3 Tools/issues/issue_bot.py dan-approved

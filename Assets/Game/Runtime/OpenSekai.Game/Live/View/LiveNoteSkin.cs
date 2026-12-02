@@ -78,6 +78,8 @@ namespace Sekai
         private Vector2 _scale;
         private Vector3 _rawPosition, _rawScale;
         private bool _placed;
+        private Vector3 _placedPosition;
+        private Vector3 _placedScale;
 
         internal NoteSkinRenderer(SpriteRenderer renderer, Transform root)
         {
@@ -103,14 +105,23 @@ namespace Sekai
             SetSlice(_part.Slice);
         }
 
+        /// <summary>
+        /// Puts the part where the skin wants it, on top of the pose the note's own movement wrote. A
+        /// component the movement left alone still holds the placed value and keeps its raw one, so
+        /// each component is written at most once a frame and only when it changes (X-B7).
+        /// </summary>
         internal void Place()
         {
             if (_part == null || (_part.Offset == Vector2.zero && _scale == Vector2.one)) return;
             var t = _renderer.transform;
-            _rawScale = t.localScale;
-            _rawPosition = t.localPosition;
-            t.localScale = Vector3.Scale(_rawScale, new Vector3(_scale.x, _scale.y, 1));
-            t.localPosition = _rawPosition + (Vector3)_part.Offset * (_root ? _rawScale.y : 1);
+            Vector3 position = t.localPosition;
+            Vector3 scale = t.localScale;
+            if (!_placed || scale != _placedScale) _rawScale = scale;
+            if (!_placed || position != _placedPosition) _rawPosition = position;
+            _placedScale = Vector3.Scale(_rawScale, new Vector3(_scale.x, _scale.y, 1));
+            _placedPosition = _rawPosition + (Vector3)_part.Offset * (_root ? _rawScale.y : 1);
+            if (scale != _placedScale) t.localScale = _placedScale;
+            if (position != _placedPosition) t.localPosition = _placedPosition;
             _placed = true;
         }
 

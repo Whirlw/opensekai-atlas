@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using OpenSekai.App.Library;
 using TMPro;
 using UnityEngine;
@@ -42,6 +44,8 @@ namespace OpenSekai.App.UI
         private readonly MedalEmblemView _emblem;
         private readonly Mask _discMask;
         private readonly VectorGraphic _special;
+        private readonly Dictionary<string, SpecialPlateArt> _arts = new Dictionary<string, SpecialPlateArt>(StringComparer.Ordinal);
+        private SpecialPlateArt _shownArt;
         private readonly VectorGraphic _specialMotion;
         private readonly RectTransform _shine;
         private readonly Image _check;
@@ -176,8 +180,7 @@ namespace OpenSekai.App.UI
             Color32 tint = look.Tint;
             _tint = tint;
             Color32 dim = LibraryTheme.Colors.TextMuted;
-            SpecialPlateArt special = lit ? SpecialPlateArt.Create(look.Emblem) : null;
-            if (special != null && !special.HasDisc) special = null;
+            SpecialPlateArt special = lit ? Art(look.Emblem) : null;
             BindSpecial(special);
             SetGlow(unlocked ? 0.25f : 0f);
             _track.color = HomeTheme.Colors.Chip;
@@ -220,6 +223,21 @@ namespace OpenSekai.App.UI
             SetCheck(1f);
         }
 
+        /// <summary>
+        /// The drawing of <paramref name="emblem"/> with a disc, or null. Kept per medal: a row scrolled past
+        /// and back made its plate's whole geometry again on every bind (X-E7). Not shared between medals,
+        /// as a drawing keeps the layout of the size it last drew at.
+        /// </summary>
+        private SpecialPlateArt Art(string emblem)
+        {
+            if (string.IsNullOrEmpty(emblem)) return null;
+            if (_arts.TryGetValue(emblem, out SpecialPlateArt art)) return art;
+            art = SpecialPlateArt.Create(emblem);
+            if (art != null && !art.HasDisc) art = null;
+            _arts[emblem] = art;
+            return art;
+        }
+
         private void BindSpecial(SpecialPlateArt special)
         {
             _discMask.showMaskGraphic = special == null;
@@ -227,11 +245,15 @@ namespace OpenSekai.App.UI
             _inner.enabled = special == null;
             if (special == null)
             {
+                _shownArt = null;
                 _special.Hide();
                 _specialMotion.Hide();
                 return;
             }
 
+            // The same drawing again: its mesh is already there.
+            if (ReferenceEquals(special, _shownArt)) return;
+            _shownArt = special;
             _special.Show((mesh, time) => special.Disc(mesh), _body.sizeDelta.x);
             _specialMotion.Show(special.Animated ? special.DiscMotion : null, _body.sizeDelta.x, true);
         }

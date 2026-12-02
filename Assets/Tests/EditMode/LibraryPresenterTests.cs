@@ -84,6 +84,33 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void ASearchTypedQuicklyFiltersOnceTypingPauses()
+        {
+            AddPackage("alpha", "Alpha", 1);
+            AddPackage("zeta", "Zeta", 9);
+            var pauses = new List<UniTaskCompletionSource>();
+            using var presenter = new LibraryPresenter(_view, _packages, StartPlayback, searchPause: token =>
+            {
+                var pause = new UniTaskCompletionSource();
+                token.Register(() => pause.TrySetCanceled(token));
+                pauses.Add(pause);
+                return pause.Task;
+            });
+            presenter.Refresh();
+            int before = _view.Renders;
+
+            foreach (string text in new[] { "z", "ze", "zet" }) presenter.SetSearch(text);
+            Assert.That(_view.Renders, Is.EqualTo(before), "nothing redraws while letters keep coming");
+            foreach (var pause in pauses) pause.TrySetResult();
+            Assert.That(_view.Renders, Is.EqualTo(before + 1), "only the last pause redraws");
+            Assert.That(_view.Items.Select(item => item.Entry.Manifest.id), Is.EqualTo(new[] { "zeta" }));
+
+            presenter.SetSearch("");
+            Assert.That(_view.Renders, Is.EqualTo(before + 2), "clearing the box shows everything at once");
+            Assert.That(_view.Items, Has.Count.EqualTo(2));
+        }
+
+        [Test]
         public void RefreshSortsByTitleAndCanSortByLevel()
         {
             AddPackage("alpha", "Alpha", 1);
@@ -376,8 +403,11 @@ namespace OpenSekai.Tests.EditMode
             internal List<string> RefreshedRanks { get; } = new List<string>();
             public void RefreshRank(string rankKey) => RefreshedRanks.Add(rankKey);
 
+            internal int Renders { get; private set; }
+
             public void Render(LibraryViewState state)
             {
+                Renders++;
                 State = state;
                 Selected = state.Selected;
             }

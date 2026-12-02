@@ -37,8 +37,7 @@ namespace OpenSekai.App.UI
             Content = LibraryUi.CreateRect("Content", Surface.transform);
             LibraryUi.Stretch(Content);
 
-            Outline = LibraryWidgets.Shape("Outline", Body, LibraryShapes.Ring(radius, 1f), LibraryTheme.Colors.Hairline);
-            LibraryUi.Stretch(Outline.rectTransform);
+            Outline = LibraryWidgets.Outline(Surface, radius, Body);
 
             Button = Surface.gameObject.AddComponent<Button>();
             Button.targetGraphic = Surface;
@@ -284,7 +283,8 @@ namespace OpenSekai.App.UI
             // Two big numbers above it.
             float statsBottom = recentBottom + 56f + 34f;
             _packageCount = Stat(copyRoot, "Packages", "曲包", new Vector2(pad, statsBottom));
-            _playCount = Stat(copyRoot, "Plays", "次游玩", new Vector2(pad + 220f, statsBottom));
+            // Only the songs still here: the profile card beside it counts every run, deleted songs too (X-G7).
+            _playCount = Stat(copyRoot, "Plays", "次游玩（现有曲包）", new Vector2(pad + 220f, statsBottom));
 
             SetAccent(LibraryTheme.Colors.DefaultAccent, JacketPalette.Default.Glow);
             SetSummary(HomeLibrarySummary.Empty);
@@ -534,6 +534,8 @@ namespace OpenSekai.App.UI
             _statusDot.sprite = LibraryShapes.RoundedRect(5f);
             _statusDot.type = Image.Type.Sliced;
             _statusDot.raycastTarget = false;
+            // It pulses every frame: on a canvas of its own, so the card's frame is not batched again with it (X-G4).
+            _statusDot.gameObject.AddComponent<Canvas>();
             LibraryWidgets.Place(_statusDot.rectTransform, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(26f, 0f), new Vector2(10f, 10f));
             TextMeshProUGUI chipLabel = LibraryWidgets.Label(
                 "Label", chip.transform, status ?? (available ? "进入社区" : "即将推出"), 19f, LibraryTheme.Colors.TextSecondary, FontStyles.Normal, TextAlignmentOptions.Left);

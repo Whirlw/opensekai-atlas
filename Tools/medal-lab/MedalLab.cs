@@ -61,8 +61,8 @@ namespace OpenSekai.App.UI
             canvas.SavePng(outPath);
             report.AppendLine("wrote " + Path.GetFullPath(outPath) + " (" + canvas.Width + "x" + canvas.Height + ")");
             report.AppendLine("layout: one block per level, top to bottom (dots on the left = level). Top line: large (reward panel 640x136), "
-                + "profile (488x62), picker (400x80). Second line: locked picker, home chip, reward thumbnail, band emblem, disc. "
-                + "Levels that move add a line of the profile plate at each -Times.");
+                + "profile and picker (one plate, 400x80). Second line: locked plate, home chip, reward thumbnail, band emblem, disc. "
+                + "Levels that move add a line of that plate at each -Times.");
             return report.ToString();
         }
 
@@ -110,9 +110,9 @@ namespace OpenSekai.App.UI
                 if (!art.Animated && motion > 0) report.Append("  (still level: motion is never drawn)");
                 report.AppendLine();
                 int still = step.Rare ? 6000 : 3000;
-                if (name == "profile" && ground + frame > still)
+                if (name == "plate" && ground + frame > still)
                 {
-                    issues.Add("profile still layers have " + (ground + frame) + " vertices; keep a " + (step.Rare ? "rare" : "still") + " medal's under " + still);
+                    issues.Add("plate still layers have " + (ground + frame) + " vertices; keep a " + (step.Rare ? "rare" : "still") + " medal's under " + still);
                 }
                 if (art.Animated && motion >= 5000) issues.Add(name + " motion has " + motion + " vertices a frame; the test allows under 5000");
                 else if (art.Animated && motion > 2500) issues.Add(name + " motion has " + motion + " vertices a frame; aim for 2500 or fewer");
@@ -148,7 +148,7 @@ namespace OpenSekai.App.UI
         private static (float, float) Tone(string id, bool frame)
         {
             const float scale = 2f;
-            const float h = 62f;
+            const float h = 80f;
             PlateSpace space = TestSpaces().First().Item2;
             int width = (int)((space.HalfWidth + 0.5f) * 2f * h * scale);
             int height = (int)(2f * h * scale);
@@ -169,11 +169,10 @@ namespace OpenSekai.App.UI
             return dark.Tone(light);
         }
 
-        /// <summary>The spaces AchievementMedalArtTests checks: the profile's plate, the picker's, a home chip and a reward thumbnail.</summary>
+        /// <summary>The spaces AchievementMedalArtTests checks: the plate the profile wears and the picker shows (ProfileView's 400x80), a home chip and a reward thumbnail.</summary>
         private static IEnumerable<(string, PlateSpace)> TestSpaces()
         {
-            yield return ("profile", TestPlate(488f / 62f, 1.4f));
-            yield return ("picker", TestPlate(5f, 1.1f));
+            yield return ("plate", TestPlate(5f, 1.1f));
             yield return ("chip", new PlateSpace(4f, true, -2f, 0.72f, 0.4f));
             yield return ("thumb", new PlateSpace(2f, true, -1f, 1f, 1f));
         }
@@ -220,7 +219,7 @@ namespace OpenSekai.App.UI
             var paint = new List<Action<Canvas>>();
             steps = paint;
             bool Want(string name) => Array.IndexOf(wanted, name) >= 0;
-            float margin = 62f * SpecialPlateArt.MARGIN;
+            float margin = 80f * SpecialPlateArt.MARGIN;
             float y = GAP;
             float width = 0f;
             foreach (Row row in rows)
@@ -250,8 +249,7 @@ namespace OpenSekai.App.UI
                 float pipTop = top;
                 paint.Add(c => Pips(c, 10f, pipTop + 8f, r.Step.Level, r.Step.Rare, scale));
                 if (Want("large")) Put(640f + 136f * SpecialPlateArt.MARGIN * 2f, 136f * (1f + SpecialPlateArt.MARGIN * 2f), (c, cx, cy) => Plate(c, r, 640f, 136f, cx, cy, scale, false, null));
-                if (Want("profile")) Put(488f + margin * 2f, 62f + margin * 2f, (c, cx, cy) => Plate(c, r, 488f, 62f, cx, cy, scale, false, null));
-                if (Want("picker")) Put(400f + 80f * SpecialPlateArt.MARGIN * 2f, 80f * (1f + SpecialPlateArt.MARGIN * 2f), (c, cx, cy) => Plate(c, r, 400f, 80f, cx, cy, scale, false, null));
+                if (Want("profile") || Want("picker")) Put(400f + 80f * SpecialPlateArt.MARGIN * 2f, 80f * (1f + SpecialPlateArt.MARGIN * 2f), (c, cx, cy) => Plate(c, r, 400f, 80f, cx, cy, scale, false, null));
                 NextLine();
                 if (Want("locked")) Put(400f + 80f * SpecialPlateArt.MARGIN * 2f, 80f * (1f + SpecialPlateArt.MARGIN * 2f), (c, cx, cy) => Plate(c, r, 400f, 80f, cx, cy, scale, true, null));
                 if (Want("chip"))
@@ -269,7 +267,7 @@ namespace OpenSekai.App.UI
                     foreach (float time in times)
                     {
                         float t = time;
-                        Put(488f + margin * 2f, 62f + margin * 2f, (c, cx, cy) => Plate(c, r, 488f, 62f, cx, cy, scale, false, t));
+                        Put(400f + margin * 2f, 80f + margin * 2f, (c, cx, cy) => Plate(c, r, 400f, 80f, cx, cy, scale, false, t));
                     }
 
                     NextLine();

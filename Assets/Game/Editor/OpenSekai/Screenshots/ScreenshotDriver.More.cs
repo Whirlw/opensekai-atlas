@@ -125,13 +125,7 @@ namespace OpenSekai.EditorTools.Screenshots
             {
                 home.UsePracticeStores(null, null);
                 home.ShowLibraryImmediately();
-                try
-                {
-                    if (Directory.Exists(root)) Directory.Delete(root, true);
-                }
-                catch (IOException)
-                {
-                }
+                DeleteTemporary(root);
             }
         }
 

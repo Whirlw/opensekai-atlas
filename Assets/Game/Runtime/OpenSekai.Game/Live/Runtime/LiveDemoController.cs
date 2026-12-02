@@ -58,6 +58,9 @@ namespace Sekai.Core.Live
 		private bool _held;
 		private double _clockRemainderMs;
 
+		/// <summary>The demo this one paused while it got ready; it plays on once this one goes (X-A1).</summary>
+		private LiveDemoController _paused;
+
 		/// <summary>
 		/// Builds the views under a new object at <paramref name="position"/> and starts the first
 		/// round. The demo owns <paramref name="boot"/> and its skins from here on, and releases them
@@ -210,7 +213,11 @@ namespace Sekai.Core.Live
 			CancellationToken token)
 		{
 			LiveDemoController previous = Current;
-			if (previous != null) previous._held = true;
+			if (previous != null)
+			{
+				previous._held = true;
+				_paused = previous;
+			}
 			// Resumed by a finished load, at the start of a frame that already integrates it: start afresh.
 			await Awaitable.NextFrameAsync(token);
 			using (FrameSpans.Measure("demo.configure")) Configure(target);
@@ -276,6 +283,32 @@ namespace Sekai.Core.Live
 			}
 		}
 
+		/// <summary>
+		/// A demo paused for another plays on once that one goes. Its page may have let the texture go
+		/// meanwhile: a released one is made again before it is drawn into, and a destroyed one leaves
+		/// the demo nothing to draw on, so it stays held with its camera off rather than drawing over
+		/// the whole screen (a camera whose texture is gone renders to the display).
+		/// </summary>
+		internal void PlayOn()
+		{
+			if (_target == null)
+			{
+				_held = true;
+				if (BaseCamera != null)
+				{
+					BaseCamera.targetTexture = null;
+					BaseCamera.enabled = false;
+				}
+				return;
+			}
+			if (!_target.IsCreated()) _target.Create();
+			Configure(_target);
+			RouteCameras();
+		}
+
+		/// <summary>True while another demo has this one paused, or it has nothing left to draw into.</summary>
+		internal bool IsHeld => _held;
+
 		private void Configure(RenderTexture target)
 		{
 			_target = target;
@@ -288,6 +321,8 @@ namespace Sekai.Core.Live
 			timingCompensation = new TimingCompensation(0f, 0f, 0f);
 			LiveConfig.HasVisualLatency = false;
 			LiveConfig.ViewLeadSeconds = 0f;
+			// A demo plays at 1×, whatever a 段位 or practice live before it left behind (X-A9).
+			LiveConfig.PracticeWindowScale = LiveConfig.PracticeScrollScale = 1f;
 			EnsureBackgroundTextureSizeForCurrentScreen();
 		}
 		private void LoadSounds()
@@ -469,13 +504,23 @@ namespace Sekai.Core.Live
 				BaseCamera.targetTexture = null;
 			}
 
-			if (Current == this)
+			bool wasCurrent = Current == this;
+			if (wasCurrent)
 			{
 				Current = null;
 			}
 
 			LiveConfig.HasVisualLatency = false;
 			LiveConfig.ViewLeadSeconds = 0f;
+			LiveDemoController paused = _paused;
+			_paused = null;
+			if (paused != null && paused != this && paused._held)
+			{
+				// Before, only a failed start handed the demo back; one that finished and later went left
+				// the paused demo frozen on its last frame. It takes the shared configuration back too.
+				paused._held = false;
+				if (wasCurrent || Current == null) paused.PlayOn();
+			}
 			(BootData as FreeLiveBootData)?.ReleaseMaterialAudio();
 			if (BackgroundTexture != null)
 			{

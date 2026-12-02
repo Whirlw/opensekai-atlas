@@ -152,14 +152,16 @@ namespace OpenSekai.App.UI
         internal void SetLook(MedalLook look)
         {
             _look = look;
+            // The grey of the empty plate (the one every plate starts as) was its own, not this medal's.
+            if (_empty) _locked = false;
             _empty = false;
             Apply();
         }
 
-        /// <summary>Greys the plate out (a medal not earned); its text stays readable.</summary>
         /// <summary>Whether the plate is shown grey, as one not earned yet.</summary>
         internal bool Locked => _locked;
 
+        /// <summary>Greys the plate out (a medal not earned); its text stays readable.</summary>
         internal void SetLocked(bool locked)
         {
             if (_locked == locked) return;

@@ -9,6 +9,8 @@ param(
     [string]$Adb,
     [string]$Package = "io.github.opensekai",
     [string]$Fixture = "Tools/fixtures/baseline_tap",
+    # One folder name: the folder is emptied before the push.
+    [ValidatePattern('^(?!\.{1,2}$)[^/\\\s]+$')]
     [string]$PackageDirectoryName = "Baseline_Tap_120_BPM_codexbaseline20261101tap",
     [string]$Device
 )
@@ -30,13 +32,15 @@ try {
 
     $null = Resolve-AdbPath -Adb $Adb
     $target = @('-s', (Select-AdbDevice -Device $Device).Serial)
-    $destination = "/sdcard/Android/data/$Package/files/CustomMusicScores/$PackageDirectoryName"
+    $scores = "/sdcard/Android/data/$Package/files/CustomMusicScores"
+    $destination = "$scores/$PackageDirectoryName"
 
     # adb push cannot write into Android/data/<package> on every device. That directory is setgid, and on
     # HyperOS (Android 14) adbd's fchown after the write is refused: "remote fchown failed: Operation not
     # permitted". Push to /data/local/tmp instead and copy on the device, where no chown happens.
     $stage = "/data/local/tmp/opensekai-push-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
-    $mkdir = Invoke-Adb ($target + @('shell', "mkdir -p '$destination' '$stage'"))
+    # The folder starts empty, so files an older fixture had and this one dropped do not stay behind.
+    $mkdir = Invoke-Adb ($target + @('shell', "rm -rf '$destination' && mkdir -p '$destination' '$stage'"))
     if (-not $mkdir.Ok) {
         throw "adb shell mkdir failed. $($mkdir.ErrorText)"
     }
@@ -70,8 +74,10 @@ try {
 
     # Release builds are not debuggable, so when the app has never run there is no app-owned
     # CustomMusicScores folder yet and the one adb just created belongs to shell. The player then
-    # fails with "Access to the path ... is denied" until the folder is world readable.
-    $null = Invoke-Adb ($target + @('shell', 'chmod', '-R', '777', "/sdcard/Android/data/$Package/files/CustomMusicScores"))
+    # fails with "Access to the path ... is denied" until the folder is world readable. Only the
+    # folders this push made are opened up, not the player's other songs.
+    $null = Invoke-Adb ($target + @('shell', 'chmod', '777', $scores))
+    $null = Invoke-Adb ($target + @('shell', 'chmod', '-R', '777', $destination))
 
     Write-Host "Pushed $($files.Count) files to $destination on $($target[1])"
     Write-Host "Restart the app, press refresh, then play the 'Test' row (expect 1,000,000 / S with 209 judged notes)."

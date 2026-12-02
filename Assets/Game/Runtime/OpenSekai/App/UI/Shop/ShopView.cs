@@ -472,18 +472,47 @@ namespace OpenSekai.App.UI
             IReadOnlyList<CoinPurchase> purchases = _screen.Purchases;
             while (_historyRows.Count < purchases.Count)
             {
-                var row = new PurchaseRow(_historyContent, _historyRows.Count);
-                row.Root.anchoredPosition = new Vector2(0f, -_historyRows.Count * PurchaseRow.STEP);
-                _historyRows.Add(row);
+                _historyRows.Add(new PurchaseRow(_historyContent, _historyRows.Count));
             }
+
+            // A row stays with its purchase: a new purchase on top moves the others down instead of
+            // handing each row its neighbour's item, which redrew every preview (R-E-g6).
+            var byPurchase = new Dictionary<string, PurchaseRow>(StringComparer.Ordinal);
+            foreach (PurchaseRow row in _historyRows)
+            {
+                if (row.PurchaseId != null) byPurchase.TryAdd(row.PurchaseId, row);
+            }
+            var ordered = new PurchaseRow[_historyRows.Count];
+            var taken = new HashSet<PurchaseRow>();
+            for (int i = 0; i < purchases.Count; i++)
+            {
+                if (purchases[i].Id != null && byPurchase.TryGetValue(purchases[i].Id, out PurchaseRow kept) && taken.Add(kept))
+                    ordered[i] = kept;
+            }
+            int spare = 0;
+            for (int i = 0; i < ordered.Length; i++)
+            {
+                if (ordered[i] != null) continue;
+                while (taken.Contains(_historyRows[spare])) spare++;
+                ordered[i] = _historyRows[spare];
+                taken.Add(_historyRows[spare]);
+            }
+            _historyRows.Clear();
+            _historyRows.AddRange(ordered);
 
             for (int i = 0; i < _historyRows.Count; i++)
             {
                 bool used = i < purchases.Count;
-                _historyRows[i].Root.gameObject.SetActive(used);
-                if (!used) continue;
+                PurchaseRow row = _historyRows[i];
+                row.Root.anchoredPosition = new Vector2(0f, -i * PurchaseRow.STEP);
+                row.Root.gameObject.SetActive(used);
+                if (!used)
+                {
+                    row.Forget();
+                    continue;
+                }
                 string title = _screen.Describe(purchases[i], out ShopItem item);
-                _historyRows[i].Bind(purchases[i], title, item);
+                row.Bind(purchases[i], title, item);
             }
 
             _historyContent.sizeDelta = new Vector2(0f, Mathf.Max(0f, purchases.Count * PurchaseRow.STEP - PurchaseRow.GAP));
@@ -563,8 +592,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(highlight.rectTransform, 0f, 0f, 0f, 140f);
             RectTransform content = LibraryUi.CreateRect("Content", surface.transform);
             LibraryUi.Stretch(content);
-            Image outline = LibraryWidgets.Shape("Outline", root, LibraryShapes.Ring(CARD_RADIUS, 1f), LibraryTheme.Colors.Hairline);
-            LibraryUi.Stretch(outline.rectTransform);
+            // The skin's line width and corner, like every other card's (X-E8); over the surface, which masks.
+            LibraryWidgets.Outline(surface, CARD_RADIUS, root);
             return content;
         }
 
@@ -614,6 +643,7 @@ namespace OpenSekai.App.UI
             private readonly TextMeshProUGUI _title;
             private readonly TextMeshProUGUI _time;
             private readonly TextMeshProUGUI _amount;
+            private ShopItem _shown;
 
             internal PurchaseRow(RectTransform content, int index)
             {
@@ -644,11 +674,20 @@ namespace OpenSekai.App.UI
 
             internal RectTransform Root { get; }
 
+            /// <summary>The purchase the row shows; null while it is unused.</summary>
+            internal string PurchaseId { get; private set; }
+
+            /// <summary>The row is unused now; the next purchase it shows starts afresh.</summary>
+            internal void Forget() => PurchaseId = null;
+
             internal void Bind(CoinPurchase purchase, string title, ShopItem item)
             {
+                PurchaseId = purchase.Id;
                 _preview.Root.gameObject.SetActive(item != null);
                 _plain.gameObject.SetActive(item == null);
-                if (item != null) _preview.Bind(item);
+                // Rows keep their purchase (see BindHistory), so this redraws only when the item itself changed (R-E-g6).
+                if (item != null && !ReferenceEquals(item, _shown)) _preview.Bind(item);
+                _shown = item;
                 _title.text = title;
                 string when = HomeScreen.DescribeWhen(purchase.Time);
                 _time.text = item != null ? ShopCopy.Name(item.Category) + "  ·  " + when : when;

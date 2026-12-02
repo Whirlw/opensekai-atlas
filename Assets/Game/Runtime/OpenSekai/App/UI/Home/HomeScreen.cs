@@ -566,6 +566,9 @@ namespace OpenSekai.App.UI
 
         private void StartIntro()
         {
+            // Before the home is first drawn, as on the start without the intro: the summary that warmed
+            // them comes a frame later, when the intro already moves (R-G-g4).
+            WarmLibraryGlyphs(null);
             _library?.SetPresented(false, false);
             _view.TurnTo(HomeView.PageOf(HomeDestination.Library), false);
             ShowHome(refreshSummary: false);
@@ -706,7 +709,7 @@ namespace OpenSekai.App.UI
                 HomePageScreen screen;
                 using (FrameSpans.Measure("createPage")) screen = EnsureDestination(selected);
                 bool ready;
-                using (FrameSpans.Measure("prepare", screen.GetType().Name))
+                using (FrameSpans.Measure("prepare", screen.SpanName))
                 {
                     ready = screen.PrepareSelectedEntry(size, Time.realtimeSinceStartupAsDouble + SELECTED_PAGE_BUILD_SECONDS);
                 }
@@ -714,7 +717,7 @@ namespace OpenSekai.App.UI
                 if (_cardCovered && ready)
                 {
                     HideHome();
-                    using (FrameSpans.Measure("present", screen.GetType().Name)) screen.SetPresented(true, true);
+                    using (FrameSpans.Measure("present", screen.SpanName)) screen.SetPresented(true, true);
                     _navigating = false;
                     Action after = _afterPresent;
                     _afterPresent = null;
@@ -738,7 +741,7 @@ namespace OpenSekai.App.UI
                 using (FrameSpans.Measure("createPage")) screen = EnsureDestination((HomeDestination)(first + index));
                 if (screen == null) continue;
                 bool prepared;
-                using (FrameSpans.Measure("prepare", screen.GetType().Name)) prepared = screen.PrepareIdle(size, 0d);
+                using (FrameSpans.Measure("prepare", screen.SpanName)) prepared = screen.PrepareIdle(size, 0d);
                 if (!prepared) return;
             }
 
@@ -856,10 +859,29 @@ namespace OpenSekai.App.UI
             _profile.PlayExit(() =>
             {
                 using (FrameSpans.Measure("hidePage")) _profile.SetPresented(false, false);
+                if (RebuildIfThemeTakenBack()) return;
                 ShowHome();
                 _splash.Evaluate(HomeSplash.Length);
                 _view.PlayCollapse(HomeDestination.Profile, () => _navigating = false);
             });
+        }
+
+        /// <summary>
+        /// Deleting plays (个人信息) or a 段位's attempts can take back the coins a theme was bought with;
+        /// reading the coins then saved the default look, but the pages still wore the old one until the
+        /// shop was next opened (R-E-g5). Leaving those parts puts the saved look on and rebuilds the home.
+        /// </summary>
+        private bool RebuildIfThemeTakenBack()
+        {
+            if (UiThemeCatalog.IsPinned) return false;
+            string saved = OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Load().UiThemeId;
+            if (UiThemes.Find(saved) == null) saved = null;
+            if (string.Equals(saved, UiThemeCatalog.CurrentId, StringComparison.Ordinal)) return false;
+            UiThemeCatalog.Apply(saved);
+            _navigating = false;
+            // The new page comes up on the home once its jackets are in, as a start without the splash does.
+            Rebuild();
+            return true;
         }
 
         private ProfileScreen EnsureProfile()
@@ -908,6 +930,7 @@ namespace OpenSekai.App.UI
             _dan.PlayExit(() =>
             {
                 using (FrameSpans.Measure("hidePage")) _dan.SetPresented(false, false);
+                if (RebuildIfThemeTakenBack()) return;
                 ShowHome();
                 _splash.Evaluate(HomeSplash.Length);
                 _view.PlayCollapse(HomeDestination.Dan, () => _navigating = false);
@@ -992,7 +1015,7 @@ namespace OpenSekai.App.UI
             playExit(() =>
             {
                 using (FrameSpans.Measure("hidePage")) from.SetPresented(false, false);
-                using (FrameSpans.Measure("present", to.GetType().Name)) to.SetPresented(true, true);
+                using (FrameSpans.Measure("present", to.SpanName)) to.SetPresented(true, true);
                 _navigating = false;
                 then?.Invoke();
             });
@@ -1263,10 +1286,29 @@ namespace OpenSekai.App.UI
             yield return null;
             ShopCategory filter = _shop != null ? _shop.Filter : ShopCategory.All;
             HomeScreen next = Rebuild();
-            next.ShowShopImmediately();
             next._showHomeWhenReady = false;
-            next._shop.SetFilter(filter);
-            next._shop.Say(message);
+            next._shopAfterRebuild = (filter, message);
+        }
+
+        // The shop to come back on after a theme rebuild: built a step a frame over the camera's plain
+        // ground, as an opened page is, instead of FinishBuild in one long frame (X-E1).
+        private (ShopCategory Filter, string Message)? _shopAfterRebuild;
+
+        private void PrepareShopAfterRebuild()
+        {
+            Vector2 size = ((RectTransform)_canvasRoot.transform).rect.size;
+            ShopScreen shop = EnsureShop();
+            bool ready;
+            using (FrameSpans.Measure("prepare", nameof(ShopScreen)))
+            {
+                ready = shop.PrepareSelectedEntry(size, Time.realtimeSinceStartupAsDouble + SELECTED_PAGE_BUILD_SECONDS);
+            }
+            if (!ready) return;
+            var (filter, message) = _shopAfterRebuild.Value;
+            _shopAfterRebuild = null;
+            ShowShopImmediately();
+            _shop.SetFilter(filter);
+            _shop.Say(message);
         }
 
         /// <summary>
@@ -1384,6 +1426,19 @@ namespace OpenSekai.App.UI
 
         private void Update()
         {
+            if (_shopAfterRebuild != null)
+            {
+                // Back while the shop is still being built again goes where back from the shop goes: home.
+                // Before, the key did nothing for the frames the rebuild took (X-E1 recheck).
+                if (NativeInput.BackPressedThisFrame && !DialogBase.OwnsHardwareBack)
+                {
+                    _shopAfterRebuild = null;
+                    _showHomeWhenReady = true;
+                    return;
+                }
+                PrepareShopAfterRebuild();
+                return;
+            }
             if (_showHomeWhenReady)
             {
                 if (_homeJacketsReady) ShowSettledHome(refreshSummary: false);
@@ -1584,19 +1639,62 @@ namespace OpenSekai.App.UI
         /// Counts packages and plays, finds the last song played, and loads the jackets for the
         /// library card independently of the library page.
         /// </summary>
-        /// <summary>Every word the library shows about its songs, for warming the fonts in one go.</summary>
-        private static string LibraryText(IReadOnlyList<SongPackageItem> items)
+        /// <summary>
+        /// How many different characters of the library's words the fonts take in one go. Past it a
+        /// large library would rasterize thousands of glyphs in one frame and open more atlases; the
+        /// rest are added by the labels that first show them.
+        /// </summary>
+        internal const int LIBRARY_WARM_GLYPHS = 1024;
+
+        /// <summary>
+        /// The different characters of the words the library shows about its songs, first songs first,
+        /// up to <see cref="LIBRARY_WARM_GLYPHS"/>; descriptions, which it does not show, are left out.
+        /// </summary>
+        internal static string LibraryText(IReadOnlyList<SongPackageItem> items)
         {
+            var seen = new HashSet<int>();
             var text = new System.Text.StringBuilder();
-            for (int i = 0; i < items.Count; i++)
+            for (int i = 0; i < items.Count && seen.Count < LIBRARY_WARM_GLYPHS; i++)
             {
                 var manifest = items[i]?.Entry?.Manifest;
                 if (manifest == null) continue;
-                text.Append(manifest.title).Append(manifest.scoreTitle).Append(manifest.composer).Append(manifest.lyricist)
-                    .Append(manifest.arranger).Append(manifest.singer).Append(manifest.description).Append(manifest.userName);
+                foreach (string field in new[]
+                         {
+                             manifest.title, manifest.scoreTitle, manifest.composer, manifest.lyricist,
+                             manifest.arranger, manifest.singer, manifest.userName
+                         })
+                {
+                    if (string.IsNullOrEmpty(field)) continue;
+                    for (int c = 0; c < field.Length && seen.Count < LIBRARY_WARM_GLYPHS; c++)
+                    {
+                        bool pair = char.IsHighSurrogate(field[c]) && c + 1 < field.Length && char.IsLowSurrogate(field[c + 1]);
+                        int code = pair ? char.ConvertToUtf32(field[c], field[c + 1]) : field[c];
+                        if (char.IsWhiteSpace(field[c]) || !seen.Add(code))
+                        {
+                            if (pair) c++;
+                            continue;
+                        }
+
+                        text.Append(field[c]);
+                        if (pair) text.Append(field[++c]);
+                    }
+                }
             }
 
             return text.ToString();
+        }
+
+        /// <summary>
+        /// Puts the library's words into the fonts, once; called before the home is first drawn, where one
+        /// long frame goes unseen. Reads the packages when <paramref name="items"/> is null.
+        /// </summary>
+        private void WarmLibraryGlyphs(IReadOnlyList<SongPackageItem> items)
+        {
+            if (_libraryGlyphsWarmed) return;
+            _libraryGlyphsWarmed = true;
+            using var span = FrameSpans.Measure("home.glyphs");
+            try { LibraryUi.WarmGlyphs(LibraryText(items ?? _context.Packages.LoadItems())); }
+            catch (Exception exception) { Debug.LogWarning("[Home] Could not warm the glyphs: " + exception.Message); }
         }
 
         private void RefreshLibrarySummary()
@@ -1619,12 +1717,23 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            if (!_libraryGlyphsWarmed)
+            try
             {
-                // First called before the home is drawn, where one long frame goes unseen.
-                _libraryGlyphsWarmed = true;
-                LibraryUi.WarmGlyphs(LibraryText(items));
+                ShowLibrarySummary(items, history);
             }
+            catch (Exception exception)
+            {
+                // The splash and the intro-less start both wait for _homeJacketsReady: a failure here
+                // must not leave it false, or the home never opens (R-I10).
+                Debug.LogException(exception);
+                _view.SetSummary(HomeLibrarySummary.Empty);
+                _homeJacketsReady = true;
+            }
+        }
+
+        private void ShowLibrarySummary(IReadOnlyList<SongPackageItem> items, IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history)
+        {
+            WarmLibraryGlyphs(items);
 
             var played = new List<(SongPackageItem Item, DateTimeOffset When)>();
             int plays = 0;

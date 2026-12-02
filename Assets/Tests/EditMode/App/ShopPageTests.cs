@@ -36,7 +36,7 @@ namespace OpenSekai.Tests.EditMode
             _previousVolume = UiSound.Volume;
             UiSound.Volume = 0f;
             _root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "OpenSekai-Shop-" + Guid.NewGuid().ToString("N"))).FullName;
-            _previousHistory = CustomMusicScorePlayHistoryStorage.Ranking;
+            _previousHistory = CustomMusicScorePlayHistoryStorage.RankingOverride;
             CustomMusicScorePlayHistoryStorage.Ranking = new RankingHistory(Path.Combine(_root, "results", "PlayHistory.jsonl"),
                 new PlayHistorySummaryCache());
             _previousScheduler = HomeMotion.CaptureScheduler;
@@ -59,8 +59,9 @@ namespace OpenSekai.Tests.EditMode
             }
 
             _screens.Clear();
+            UiThemeCatalog.Apply(null);
             HomeMotion.CaptureScheduler = _previousScheduler;
-            CustomMusicScorePlayHistoryStorage.Ranking = _previousHistory;
+            CustomMusicScorePlayHistoryStorage.RankingOverride = _previousHistory;
             UiSound.Volume = _previousVolume;
             if (Directory.Exists(_root)) Directory.Delete(_root, true);
         }
@@ -196,6 +197,28 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void UnderAThemeWithThickerLinesEveryCardAndTileIsOutlinedInIt()
+        {
+            UiThemeCatalog.Apply(Sekai.UiThemes.BLOCK);
+            ShopScreen screen = Open(WithCoins(), Sample());
+            screen.SetFilter(ShopCategory.Theme);
+            Image[] outlines = screen.GetComponentsInChildren<Image>(true)
+                .Where(image => image.name == "Outline" && image.transform.parent != null
+                    && (image.transform.parent.Find("Surface") != null || image.transform.parent.Find("Background") != null))
+                .ToArray();
+            Assert.That(outlines.Count(image => image.transform.parent.Find("Surface") != null), Is.GreaterThan(0), "the page's cards");
+            Assert.That(outlines.Count(image => image.transform.parent.name == "Face"), Is.GreaterThan(1), "the tiles and the shelves");
+            Assert.That(UiSkin.Current.OutlineWidth, Is.EqualTo(2f));
+            foreach (Image outline in outlines)
+            {
+                Image panel = (outline.transform.parent.Find("Surface") ?? outline.transform.parent.Find("Background")).GetComponent<Image>();
+                float radius = LibraryShapes.TryGetFrameRadius(panel.sprite, out float framed) ? framed
+                    : outline.transform.parent.Find("Surface") != null ? LibraryTheme.Radius.CARD : LibraryTheme.Radius.PANEL;
+                Assert.That(outline.sprite, Is.SameAs(LibraryShapes.Ring(radius, 2f)), outline.transform.parent.parent.name + " is outlined at the theme's 2 px");
+            }
+        }
+
+        [Test]
         public void WithNothingOnSaleEveryKindSaysWhatIsComing()
         {
             PlayerProfileStore store = WithCoins();
@@ -231,6 +254,21 @@ namespace OpenSekai.Tests.EditMode
             screen.SetFilter(ShopCategory.Theme);
             Assert.That(Tiles(screen), Is.Zero);
             Assert.That(Shelves(screen), Is.EqualTo(new[] { "ShelfTheme" }));
+        }
+
+        [Test]
+        public void TheTilesAreMadeAheadWhateverShelfWasLeftChosen()
+        {
+            ShopScreen screen = ShopScreen.Create();
+            _screens.Add(screen);
+            screen.Store = WithCoins();
+            screen.Catalog = Sample();
+            screen.SetFilter(ShopCategory.Avatar);
+            int AllTiles() => screen.GetComponentsInChildren<RectTransform>(true).Count(rect => _tileName.IsMatch(rect.name));
+            Assert.That(AllTiles(), Is.EqualTo(2));
+            // Left on 头像 the page made no more, so 全部 built the rest in the tap's frame (X-E4).
+            for (int i = 0; i < 20 && !screen.PrepareEntry(new Vector2(1920f, 1080f), double.MaxValue); i++) { }
+            Assert.That(AllTiles(), Is.EqualTo(4));
         }
 
         [Test]
@@ -278,6 +316,35 @@ namespace OpenSekai.Tests.EditMode
             screen.SetPresented(true, false);
             Assert.That(screen.IsOwned(halo), Is.True);
             Assert.That(Text(screen.gameObject, "Balance"), Is.EqualTo(ShopCopy.Coins(before - halo.Price)));
+        }
+
+        /// <summary>
+        /// A new purchase goes on top and the older rows move down with their own previews: before, each row
+        /// was handed its neighbour's item and every preview was drawn again (R-E-g6).
+        /// </summary>
+        [Test]
+        public void AnotherPurchaseMovesTheOlderRowsDownWithTheirPreviews()
+        {
+            PlayerProfileStore store = WithCoins(100);
+            ShopScreen screen = Open(store, Sample());
+            screen.Exchange(screen.Catalog.Find("avatar-halo"));
+            _clock.Update(1d);
+            Transform RowSaying(string title) => screen.GetComponentsInChildren<RectTransform>(false)
+                .Where(rect => _rowName.IsMatch(rect.name))
+                .Single(rect => rect.Find("Item").GetComponent<TextMeshProUGUI>().text == title);
+            Transform halo = RowSaying("光环");
+            Transform haloPreview = halo.Find("Glyph/Preview");
+            Assert.That(((RectTransform)halo).anchoredPosition.y, Is.Zero);
+
+            _clock.Update(1d);
+            screen.Exchange(screen.Catalog.Find("avatar-wave"));
+            _clock.Update(1d);
+            Assert.That(Rows(screen), Is.EqualTo(2));
+            Transform wave = RowSaying("声波");
+            Assert.That(RowSaying("光环"), Is.SameAs(halo), "the row stays with its purchase");
+            Assert.That(halo.Find("Glyph/Preview"), Is.SameAs(haloPreview));
+            Assert.That(((RectTransform)wave).anchoredPosition.y, Is.Zero, "the newest purchase is on top");
+            Assert.That(((RectTransform)halo).anchoredPosition.y, Is.LessThan(0f), "the older one moved down");
         }
 
         [Test]
@@ -525,6 +592,20 @@ namespace OpenSekai.Tests.EditMode
             {
                 UiThemeCatalog.Apply(null);
             }
+        }
+
+        [Test]
+        public void ASavedThemeThisVersionDoesNotSellIsTheDefaultLookAndRebuildsNothing()
+        {
+            ShopScreen screen = Open(WithCoins());
+            screen.ReadTheme = () => "theme-from-a-newer-build";
+            var said = new List<string>();
+            screen.ThemeChanged += said.Add;
+            UiThemeCatalog.Apply(null);
+            screen.Reload();
+            screen.Reload();
+            Assert.That(screen.ThemeInUse, Is.Null);
+            Assert.That(said, Is.Empty, "an unknown id is the default look already in use: no rebuild loop");
         }
 
         // ---------------------------------------------------------------- helpers

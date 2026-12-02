@@ -353,7 +353,7 @@ namespace OpenSekai.App.UI
                 else Store.RefreshRanking();
                 Reload(true);
                 if (Snapshot == null) { ShowToast(LoadError); return; }
-                if (medalSlot.HasValue) _medals.Open(Medals, Snapshot.WornMedals, medalSlot.Value);
+                if (medalSlot.HasValue) _medals.Refresh(Medals, Snapshot.WornMedals, medalSlot.Value);
                 else OpenBadges();
                 DataChanged?.Invoke(false);
                 ShowToast(medalSlot.HasValue ? "已刷新奖牌" : "已按 Best 30 重算个人评级");
@@ -368,7 +368,12 @@ namespace OpenSekai.App.UI
         /// <returns>The medal in each slot after the choice, or null when it was refused.</returns>
         private IReadOnlyList<Medal> WearMedal(int slot, string key)
         {
-            if (string.Equals(key, Snapshot?.WornMedals[slot]?.Key, StringComparison.Ordinal)) return Snapshot?.WornMedals;
+            if (string.Equals(key, Snapshot?.WornMedals[slot]?.Key, StringComparison.Ordinal))
+            {
+                // Nothing to change; 不佩戴 on an empty slot still answers (X-F7).
+                if (key == null) ShowToast("这一块还没有佩戴奖牌");
+                return Snapshot?.WornMedals;
+            }
             try
             {
                 Store.WearMedal(slot, key);
@@ -727,7 +732,8 @@ namespace OpenSekai.App.UI
                 {
                     Reload(true);
                     UiSound.Play(UiCue.Success);
-                    ShowToast("备份已导出");
+                    int skipped = Store.LastExportSkippedRows;
+                    ShowToast(skipped > 0 ? "备份已导出，跳过 " + skipped + " 条无法读取的记录" : "备份已导出");
                     if (thenClear && _presented && HistoryBackedUp && HistoryCount > 0)
                     {
                         _deletion.ShowClear(HistoryCount, true, () => ApplyDeletion(null), ExportThenClear);

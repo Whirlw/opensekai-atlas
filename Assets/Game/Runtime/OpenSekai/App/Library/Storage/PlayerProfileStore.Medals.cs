@@ -22,19 +22,32 @@ namespace OpenSekai.App.Library
             Medal medal = key == null ? null
                 : owned.FirstOrDefault(each => each.Key == key) ?? throw new InvalidOperationException("尚未取得该奖牌。");
             var archive = ReadDanArchive().Copy();
+            DropHiddenTwins(archive, owned);
             if (medal != null)
             {
-                string mine = FamilyOf(archive.Worn[slot], owned);
                 for (int other = 0; other < Medal.SLOTS; other++)
                 {
                     if (other == slot || FamilyOf(archive.Worn[other], owned) != medal.Family) continue;
-                    // What this slot wore goes over, unless it is of the family too (left from before the rule).
-                    archive.Worn[other] = mine == medal.Family ? null : archive.Worn[slot];
+                    archive.Worn[other] = archive.Worn[slot];
                 }
             }
 
             archive.Worn[slot] = key;
             WriteDan(archive);
+        }
+
+        /// <summary>
+        /// Empties a slot whose medal is hidden behind an earlier one of its family (two worn before
+        /// only one was allowed; see <see cref="WornMedals"/>), so changing the other slot never brings
+        /// it back, and what is saved is what was shown.
+        /// </summary>
+        private static void DropHiddenTwins(DanArchive archive, IReadOnlyList<Medal> owned)
+        {
+            for (int i = 1; i < archive.Worn.Length; i++)
+            {
+                string family = FamilyOf(archive.Worn[i], owned);
+                if (family != null && archive.Worn.Take(i).Any(earlier => FamilyOf(earlier, owned) == family)) archive.Worn[i] = null;
+            }
         }
 
         /// <summary>The family of the worn <paramref name="key"/>; null for none, or a medal no longer owned.</summary>
@@ -72,8 +85,12 @@ namespace OpenSekai.App.Library
         public void RemoveMedal(string key)
         {
             RequireIdle();
+            if (key == null) return;
             var archive = ReadDanArchive().Copy();
-            if (key != null && archive.TakeOff(key)) WriteDan(archive);
+            if (Array.IndexOf(archive.Worn, key) < 0) return;
+            DropHiddenTwins(archive, ReadMedals());
+            archive.TakeOff(key);
+            WriteDan(archive);
         }
 
         /// <summary>

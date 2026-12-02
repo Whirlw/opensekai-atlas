@@ -31,10 +31,11 @@ namespace Sekai.Core.Live
 				if (!UseSubtractiveScore) return _score;
 				// A timed-out hold head consumes a judgement but no additive score slot.
 				// Price the remaining Perfects starting at the next actual score slot.
+				// A chart with no judged notes scores 0 in PlayResult; the HUD agrees instead of showing a full score (X-A5).
 				var hud = _score;
 				hud.totalScore += _score.totalComboCount > 0
 					? CumulativeBaseScore(_scoredNoteCount + RemainingNoteCount) - CumulativeBaseScore(_scoredNoteCount)
-					: DEFAULT_TOTAL_SCORE;
+					: 0;
 				hud.rank = _gauge.RankOf(hud.totalScore);
 				return hud;
 			}

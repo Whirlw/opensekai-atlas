@@ -32,7 +32,7 @@
 
 核对素材包安装、配置迁移、内置与外部组选择、音频裁片、循环和单次播放、纹理绑定，以及开局失败时释放已分配的资源。涵盖音符、轨道、判定、HUD、背景和结算特效。[素材包存储](../../Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs) · [打歌素材准备](../../Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs)
 
-**Linux 提取前空间检查选错文件系统。** Unity Mono 对根路径调用 `DriveInfo` 时可能抛出异常。即使能查询，根目录也可能和实际暂存目录位于不同挂载点。`5dc1de1` 改为查询解压目标目录所在文件系统。使用 Unity 随附的 Mono 跑过 3 项专测，包括常规暂存目录、单独挂载的 `/dev/shm` 与不存在的目录。独立挂载用例将结果和系统 `df` 实测值比较。这个修复也覆盖第 4 组的曲包解压入口。[实现](../../Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SafeZipExtractor.cs) · [挂载点专测](../../Assets/Tests/EditMode/Packages/SafeZipDestinationSpaceTests.cs)
+**Linux 提取前空间检查选错文件系统。** Unity Mono 对根路径调用 `DriveInfo` 时可能抛出异常。即使能查询，根目录也可能和实际暂存目录位于不同挂载点。`5dc1de1` 改为查询解压目标目录所在文件系统。使用 Unity 随附的 Mono 跑过 3 项专测，包括常规暂存目录、单独挂载的 `/dev/shm` 与不存在的目录。独立挂载用例将结果和系统 `df` 实测值比较。这个修复也覆盖第 4 组的曲包解压入口。[实现](../../Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SafeZipExtractor.cs) · [挂载点专测](../../Assets/Tests/EditMode/Packages/SafeZipFreeSpaceProbeTests.cs)
 
 **4:3 窗口下的背景回归测试采用了固定视角。** 云机实际运行默认背景素材时，三个像素颜色断言均通过，但按固定 42° 计算的世界坐标偏差为 0.28613。相机在 4:3 会自适应垂直视角。`d1ff69a` 让测试按 1080 高参考画布检查最终投影位置和尺寸，原有颜色、损坏回退、重试和资源释放断言照常执行。[背景测试](../../Assets/Tests/PlayMode/MaterialPackBackgroundTests.cs)
 

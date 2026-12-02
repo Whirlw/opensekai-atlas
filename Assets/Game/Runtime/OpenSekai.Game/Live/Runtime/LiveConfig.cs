@@ -427,6 +427,9 @@ namespace Sekai.Live
 
 		internal static float PracticeWindowScale { get; set; } = 1f;
 
+		/// <summary><see cref="JudgeTime"/> on the music clock: it stretches with the song rate like every window.</summary>
+		internal static float ScaledJudgeTime => JudgeTime * PracticeWindowScale;
+
 		internal static JudgeTimeData GetJudgeWindow(JudgeFrameType type)
 		{
 			var window = noteTypeJudgeData.JudgeTimes.TryGetValue(type, out var judgeTimeData)

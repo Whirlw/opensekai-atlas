@@ -554,12 +554,19 @@ namespace OpenSekai.App.UI
             else
             {
                 bool playable = LibraryModel.IsPlayable(item);
-                _noRecordTitle.text = playable ? "还没有游玩记录" : "曲包不完整";
-                _noRecordBody.text = playable
-                    ? "完成一次演奏后，这里会显示最佳成绩、判定分布和最大连击。"
-                    : item.StatusText + "。重新导入完整的曲包后即可演奏。";
+                // Failed runs are plays too (the home card counts them) but leave no best (X-D1).
+                int plays = summary?.PlayCount ?? 0;
+                _noRecordTitle.text = !playable ? "曲包不完整" : plays > 0 ? NoClearTitle(plays) : "还没有游玩记录";
+                _noRecordBody.text = !playable
+                    ? item.StatusText + "。重新导入完整的曲包后即可演奏。"
+                    : plays > 0
+                        ? "打完整首（不失败、不中途退出）后，这里会显示最佳成绩、判定分布和最大连击。"
+                        : "完成一次演奏后，这里会显示最佳成绩、判定分布和最大连击。";
             }
         }
+
+        internal static string NoClearTitle(int plays) =>
+            "已游玩 " + plays.ToString("N0", CultureInfo.InvariantCulture) + " 次，还没有完成记录";
 
         private void LayoutDifficulty()
         {

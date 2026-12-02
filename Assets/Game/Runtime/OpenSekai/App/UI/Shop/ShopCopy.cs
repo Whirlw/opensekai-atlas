@@ -167,6 +167,9 @@ namespace OpenSekai.App.UI
 
         internal const string STAGE_NOT_SAVED = "设置没有保存，请稍后再试";
 
+        /// <summary>The purchase is saved, but the wallet could not be read back to show it.</summary>
+        internal const string BOUGHT_NOT_SHOWN = "兑换已保存，金币暂时读不出来，请稍后重新进入商店";
+
         /// <summary>Under the avatar picker, for an avatar still on sale.</summary>
         internal static string AvatarOnSale(int price) => "需在商店用 " + ProfileCopy.Number(price) + " " + UNIT + "兑换";
 

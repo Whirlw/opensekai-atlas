@@ -99,12 +99,18 @@ namespace Sekai.Live
 		{
 			// A chart's own movie comes first (unless the resource pack's scene asks to stay), then the
 			// scene: the pack's or the built-in one, with the stage chosen in the shop as its bottom layer.
-			LiveStage stage = LiveStages.Find(_baseController?.Settings?.LiveBackgroundId);
 			if ((_skin == null || _skin.PreferVideo) && TrySetupMovie())
 			{
 				return;
 			}
 
+			SetupScene();
+		}
+
+		/// <summary>The scene without a movie: the shop stage when one is chosen and drawable, else the still background.</summary>
+		private void SetupScene()
+		{
+			LiveStage stage = LiveStages.Find(_baseController?.Settings?.LiveBackgroundId);
 			if (stage != null && TrySetupStage(stage))
 			{
 				return;
@@ -314,7 +320,10 @@ namespace Sekai.Live
 			// Unscaled and capped: a hitch while the chart loads must not throw the stage forward.
 			_stageClock += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
 			_stageMaterial.SetFloat(_stageTimeId, _stageClock);
-			RenderStage();
+			// Only the camera draws each frame. The jacket root and the movie switch-off were set when
+			// the stage was set up and do not change while it moves (R-B-g4).
+			if (_composition != null) RenderComposition();
+			else RenderJacketBackground(prepared: true);
 		}
 
 		public override void MusicStart(float musicTime)
@@ -377,13 +386,9 @@ namespace Sekai.Live
 				return;
 			}
 
-			if (_videoPlayer == null || !_videoPlayer.isPrepared)
-			{
-				PlayMovieAt(Mathf.Max(GetInitialMovieStartTime(), musicTime));
-				return;
-			}
-
-			_videoPlayer.Play();
+			// The music resumes where the live put it (a pause rewinds, the app may have been in the
+			// background); the movie goes back to that same time, not to where its decoder stopped (X-B2).
+			PlayMovieAt(Mathf.Max(GetInitialMovieStartTime(), musicTime));
 		}
 
 		public override void Retry()
@@ -419,7 +424,7 @@ namespace Sekai.Live
 			StopMovie();
 		}
 
-		private void RenderJacketBackground()
+		private void RenderJacketBackground(bool prepared = false)
 		{
 			if (jacketCamera == null)
 			{
@@ -432,11 +437,14 @@ namespace Sekai.Live
 				gameObject.SetActive(true);
 			}
 
-			if (jacketModeRoot != null)
+			if (!prepared)
 			{
-				jacketModeRoot.SetActive(true);
+				if (jacketModeRoot != null)
+				{
+					jacketModeRoot.SetActive(true);
+				}
+				DisableMovieMode();
 			}
-			DisableMovieMode();
 
 			_baseController?.EnsureBackgroundTextureSizeForCurrentScreen();
 			jacketCamera.targetTexture = _baseController?.BackgroundTexture;
@@ -564,7 +572,8 @@ namespace Sekai.Live
 			}
 
 			Debug.LogWarningFormat("2DMV playback failed. url:{0} error:{1}", source != null ? source.url : string.Empty, message);
-			SetupStaticBackground();
+			// The same scene a chart without a movie gets, the chosen shop stage included (R-B-g5).
+			SetupScene();
 		}
 
 		private RenderTexture EnsureMovieTexture(int width, int height)

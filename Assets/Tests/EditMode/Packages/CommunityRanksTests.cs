@@ -19,7 +19,7 @@ namespace OpenSekai.Tests.EditMode.Packages
         [Test]
         public void ShippedListParses()
         {
-            var shipped = UnityEngine.Resources.Load<UnityEngine.TextAsset>(CommunityRanks.RESOURCE);
+            var shipped = Sekai.ResourceCatalog.CommunityRankedList.Load();
             Assert.That(shipped, Is.Not.Null);
             Assert.That(JObject.Parse(shipped.text)["levels"], Is.InstanceOf<JArray>());
             var parsed = CommunityRanks.Parse(shipped.text);
@@ -62,6 +62,22 @@ namespace OpenSekai.Tests.EditMode.Packages
         {
             Assert.That(CommunityRanks.Parse(LIST).Count, Is.EqualTo(1));
             Assert.That(CommunityRanks.Parse("{ broken").Count, Is.Zero);
+        }
+
+        [Test]
+        public void AMistypedEntrySkipsOnlyItself()
+        {
+            // R-H-g1: before, a hash given as an object or a rating past int threw out of Parse and
+            // dropped the whole list.
+            const string MIXED = @"{ ""levels"": [
+                { ""link"": ""https://charts.example/levels/a"", ""dataHash"": { ""x"": 1 }, ""rating"": 20 },
+                { ""link"": ""https://charts.example/levels/b"", ""dataHash"": ""B"", ""rating"": 99999999999 },
+                42,
+                { ""link"": [ ""https://charts.example/levels/c"" ], ""dataHash"": ""C"", ""rating"": 20 },
+                { ""link"": ""https://charts.example/levels/kept"", ""dataHash"": ""D"", ""rating"": 20 }
+            ] }";
+            var parsed = CommunityRanks.Parse(MIXED);
+            Assert.That(parsed.Count, Is.EqualTo(1));
         }
     }
 }

@@ -15,6 +15,16 @@ namespace OpenSekai.Tests.EditMode
     {
         private static readonly string[] _songs = { "https://charts.test/levels/a", "https://charts.test/levels/b" };
 
+        private sealed class FramedArt : SpecialPlateArt
+        {
+            internal override bool KeepsTierFrame => true;
+            internal override Ink TextTop => Ink.Of(255, 255, 255);
+            internal override Ink TextBottom => Ink.Of(220, 220, 255);
+            protected override void Outline(Path path, float grow) => PlateOutline(path, grow, Corner.Round, 0f);
+            internal override void Ground(VectorMesh m) { }
+            internal override void Frame(VectorMesh m) { }
+        }
+
         private sealed class PlainArt : SpecialPlateArt
         {
             internal override Ink TextTop => Ink.Of(255, 255, 255);
@@ -44,7 +54,7 @@ namespace OpenSekai.Tests.EditMode
 
             MedalLook look = MedalLook.Of(course);
             Assert.That(look.Art, Is.EqualTo(DanSpecialPlates.PREFIX + "TEST"));
-            Assert.That(look.Tier, Is.EqualTo(MedalTiers.SPECIAL));
+            Assert.That(look.Tier, Is.EqualTo(course.Tier), "the course's own tier, which its share text can hold");
             Assert.That(look.Patterned, Is.False);
             Assert.That(look.Label, Is.EqualTo("双曲"));
             Assert.That(MedalLook.Of(Medal.Of(course)).Art, Is.EqualTo(look.Art));
@@ -89,19 +99,69 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void ADrawingThatKeepsTheTierFrameGetsTheCoursesTier()
+        {
+            var course = new DanDefinition(100, new DanDamage(0, 1, 3, 6, 10), _songs, "双曲", "diamond", "#526dc8", 3, "III");
+            DanSpecialPlates.RegisterForTests(new DanSpecialPlates.Entry("FRAMED", 1, DanCopy.Fingerprint(course), course.ShareText, () => new FramedArt()));
+            var root = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                var plate = new MedalPlate((RectTransform)root.transform, "Plate", new Vector2(400f, 80f));
+                plate.SetLook(MedalLook.Of(course));
+                UnityEngine.UI.Image frame = plate.Root.GetComponentsInChildren<UnityEngine.UI.Image>(true).Single(image => image.name == "Frame");
+                Assert.That(frame.enabled, Is.True);
+                Assert.That(frame.sprite.texture.name, Does.StartWith("Medal3-"), "星阶's frame, as the course is 星阶");
+                plate.Dispose();
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
         public void EveryGrantedPlateNamesACourseAndIsDrawn()
         {
             var granted = DanSpecialPlates.Granted;
             Assert.That(granted.Select(entry => entry.Face).Distinct().Count(), Is.EqualTo(granted.Count), "faces are unique");
-            foreach (var entry in granted)
+            foreach (var entry in granted) Assert.That(Problem(entry), Is.Null, entry.Face);
+        }
+
+        [Test]
+        public void TheGrantedRowChecksCatchAWrongRow()
+        {
+            // The table is empty so far, so the checks above run on nothing: they are tried here on rows made for it (X-F7).
+            DanDefinition course = Course("双曲");
+            var good = new DanSpecialPlates.Entry("GOOD", 1, DanCopy.Fingerprint(course), course.ShareText, () => new PlainArt());
+            DanSpecialPlates.RegisterForTests(good);
+            Assert.That(Problem(good), Is.Null);
+            DanSpecialPlates.ResetForTests();
+
+            DanDefinition other = Course("别的段位");
+            foreach (var bad in new[]
             {
-                Assert.That(entry.Face, Does.Match("^[A-Z][A-Z0-9]*$"), entry.Face);
-                Assert.That(entry.Issue, Is.Positive, entry.Face);
-                DanDefinition course = DanDefinition.Parse(entry.ShareText);
-                Assert.That(DanCopy.Fingerprint(course), Is.EqualTo(entry.Code), entry.Face + "'s share text is not the 段位 the issue names");
-                Assert.That(DanSpecialPlates.FaceOf(course), Is.EqualTo(DanSpecialPlates.PREFIX + entry.Face));
-                Assert.That(SpecialPlateArt.Has(DanSpecialPlates.PREFIX + entry.Face), Is.True, entry.Face + " has no drawing");
+                new DanSpecialPlates.Entry("lower", 1, DanCopy.Fingerprint(other), other.ShareText, () => new PlainArt()),
+                new DanSpecialPlates.Entry("NOISSUE", 0, DanCopy.Fingerprint(other), other.ShareText, () => new PlainArt()),
+                new DanSpecialPlates.Entry("WRONGCODE", 1, DanCopy.Fingerprint(course), other.ShareText, () => new PlainArt()),
+                new DanSpecialPlates.Entry("UNDRAWN", 1, DanCopy.Fingerprint(other), other.ShareText, () => null)
+            })
+            {
+                DanSpecialPlates.RegisterForTests(bad);
+                Assert.That(Problem(bad), Is.Not.Null, bad.Face);
+                DanSpecialPlates.ResetForTests();
             }
+        }
+
+        /// <summary>What is wrong with a granted row; null when it holds up.</summary>
+        private static string Problem(DanSpecialPlates.Entry entry)
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(entry.Face, "^[A-Z][A-Z0-9]*$")) return "the face is not a short upper-case name";
+            if (entry.Issue <= 0) return "no issue";
+            DanDefinition course = DanDefinition.Parse(entry.ShareText);
+            if (DanCopy.Fingerprint(course) != entry.Code) return "the share text is not the 段位 the issue names";
+            if (DanSpecialPlates.FaceOf(course) != DanSpecialPlates.PREFIX + entry.Face) return "the course does not wear the face";
+            if (!SpecialPlateArt.Has(DanSpecialPlates.PREFIX + entry.Face)) return "no drawing";
+            return null;
         }
     }
 }

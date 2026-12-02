@@ -41,6 +41,16 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void AThemeWithNoLookIsTheDefaultLookRatherThanAnError()
+        {
+            // The shop's catalog is built in a static list: a theme listed for sale without a look used to throw
+            // there and take the whole shop down; now it is left off the shelf (X-E6).
+            var build = typeof(UiThemeCatalog).GetMethod("Build",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.That(build.Invoke(null, new object[] { "no-such-theme" }), Is.Null);
+        }
+
+        [Test]
         public void EveryThemeKeepsItsTextReadable()
         {
             foreach (UiThemeListing theme in UiThemes.All)

@@ -2,6 +2,7 @@ using Cysharp.Threading.Tasks;
 using OpenSekai.Shared.Diagnostics;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenSekai.App.Library;
 using TMPro;
 using UnityEngine;
@@ -65,7 +66,7 @@ namespace OpenSekai.App.UI
             _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "选择奖牌", Close, withSubtitle: true, stayAwake: true);
             _modal.AddRefreshButton(() => refresh(_slot));
             _modal.Subtitle.text = "部分成就授予成就奖牌，首次通过段位取得段位牌。可佩戴两块奖牌，在个人信息和首页展示。";
-            _tabs = new HomePageTabs(_modal.Body, new[] { MedalCopy.Slot(0), MedalCopy.Slot(1) }, index => ShowSlot(index, true), 170f, TABS_HEIGHT, 21f);
+            _tabs = new HomePageTabs(_modal.Body, Enumerable.Range(0, Medal.SLOTS).Select(MedalCopy.Slot).ToArray(), index => ShowSlot(index, true), 170f, TABS_HEIGHT, 21f);
             LibraryWidgets.Place(_tabs.Root, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, _tabs.Root.sizeDelta);
             RectTransform area = LibraryUi.CreateRect("Area", _modal.Body);
             LibraryWidgets.Inset(area, 0f, 0f, 0f, TABS_HEIGHT + 20f);
@@ -112,6 +113,40 @@ namespace OpenSekai.App.UI
             else ShowSlot(slot, false);
         }
 
+        /// <summary>
+        /// Shows a list read again (刷新) in the open card, where it is scrolled to, without opening it
+        /// anew; opens it when it is closed.
+        /// </summary>
+        internal void Refresh(IReadOnlyList<Medal> medals, IReadOnlyList<Medal> worn, int slot)
+        {
+            if (!IsOpen)
+            {
+                Open(medals, worn, slot);
+                return;
+            }
+
+            _medals = medals;
+            _worn = worn;
+            _content.sizeDelta = new Vector2(0f, _grid.ContentHeight(medals.Count + 1));
+            float room = Mathf.Max(0f, _content.sizeDelta.y - _scroll.viewport.rect.height);
+            _content.anchoredPosition = new Vector2(_content.anchoredPosition.x, Mathf.Min(_content.anchoredPosition.y, room));
+            // A stepped opening still under way carries on with the new list.
+            if (_stepping) return;
+            _slot = slot;
+            _tabs.Apply(slot);
+            if (!Application.isPlaying)
+            {
+                BindRows(true);
+                return;
+            }
+
+            // A list read again can move every medal to another tile: its plates are drawn a few a frame, as
+            // when the card opens, rather than a screenful in the frame of the tap (R-F-g5).
+            bool done;
+            using (FrameSpans.Measure("medal.refresh")) done = BindRows(true, PLATES_PER_FRAME);
+            if (!done) ShowSlotInSteps(slot, ++_opening).Forget();
+        }
+
         private const int PLATES_PER_FRAME = 4;
 
         private int _opening;
@@ -127,7 +162,8 @@ namespace OpenSekai.App.UI
                 do
                 {
                     await UniTask.NextFrame();
-                    if (opening != _opening || !IsOpen) return;
+                    // Disposed (its page went away) or opened again since: this opening is over.
+                    if (_disposed || opening != _opening || !IsOpen) return;
                     using (FrameSpans.Measure("medal.slot")) done = BindRows(true, PLATES_PER_FRAME);
                 }
                 while (!done);
@@ -156,15 +192,20 @@ namespace OpenSekai.App.UI
             while (true)
             {
                 yield return null;
-                if (IsOpen) yield break;
+                if (_disposed || IsOpen) yield break;
                 bool done;
                 using (FrameSpans.Measure("medal.warm")) done = BindRows(true, 1);
                 if (done) yield break;
             }
         }
 
+        private bool _disposed;
+
         public void Dispose()
         {
+            if (_disposed) return;
+            _disposed = true;
+            _opening++;
             foreach (Tile tile in _tiles) tile.Dispose();
             _modal.Dispose();
         }

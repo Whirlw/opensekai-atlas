@@ -38,9 +38,13 @@ namespace OpenSekai.App.UI
                     glyphs[i] = Newest(ParseLine(lines[i + 1]), MAX_GLYPHS);
                 }
             }
-            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            catch (Exception)
             {
-                // Only a cache: without it the fonts fill up the way they did before it existed.
+                // Only a cache: without it the fonts fill up the way they did before it existed. Whatever
+                // made it unreadable is dropped with it, so a damaged file cannot fail every start (R-I10).
+                for (int i = 0; i < FONT_COUNT; i++) glyphs[i] = string.Empty;
+                try { File.Delete(path); }
+                catch (Exception) { }
             }
 
             return glyphs;
@@ -111,7 +115,8 @@ namespace OpenSekai.App.UI
             foreach (string token in line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
                 if (int.TryParse(token, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int codePoint)
-                    && codePoint <= 0x10FFFF && (codePoint < 0xD800 || codePoint > 0xDFFF))
+                    // A hex token like FFFFFFFF parses as a negative number.
+                    && codePoint >= 0 && codePoint <= 0x10FFFF && (codePoint < 0xD800 || codePoint > 0xDFFF))
                 {
                     text.Append(char.ConvertFromUtf32(codePoint));
                 }

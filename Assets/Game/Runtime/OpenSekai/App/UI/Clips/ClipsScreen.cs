@@ -9,6 +9,7 @@ using LitMotion;
 using Newtonsoft.Json;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
 using UnityEngine.UI;
@@ -73,6 +74,10 @@ namespace OpenSekai.App.UI
         private PracticeClipStore _clipStore;
         private PracticeTemplateStore _templateStore;
         private Task<SavedClips> _entryRead;
+        // Counts reloads, so a read that finishes after a newer reload is dropped.
+        private int _reads;
+        // What waits for the clips to be read: a draft coming back from practice.
+        private Action _afterRead;
         private Task<SavedClips> _layoutRead;
         private IEnumerator<object> _entryWidgets;
         private bool _entryWidgetsReady;
@@ -194,9 +199,11 @@ namespace OpenSekai.App.UI
             // The camera, not the canvas: once shown or drawn ahead the canvas stays on (12.1).
             ShowCanvas(presented);
             if (!presented) return;
-            var saved = _entryRead?.GetAwaiter().GetResult();
+            // Read off the main thread; the page shows what it held until the read is in (X-G8).
+            Task<SavedClips> read = _entryRead ?? ReadEntryAsync();
             _entryRead = null;
-            Reload(saved ?? ReadSavedClips(ClipStore, TemplateStore));
+            if (read.IsCompleted) Reload(ResultOf(read));
+            else ReloadWhenRead(read, ++_reads).Forget();
             if (!animate) return;
             _curtain.gameObject.SetActive(true);
             _curtain.transform.SetAsLastSibling();
@@ -280,6 +287,23 @@ namespace OpenSekai.App.UI
         /// <summary>Reads the clips, the templates and the library again, keeping what the editor holds.</summary>
         internal void Reload() => Reload(ReadSavedClips(ClipStore, TemplateStore));
 
+        /// <summary>True while the page waits for its clips to be read.</summary>
+        internal bool IsReading { get; private set; }
+
+        private async UniTaskVoid ReloadWhenRead(Task<SavedClips> read, int version)
+        {
+            IsReading = true;
+            bool destroyed = await UniTask.WaitUntil(() => read.IsCompleted, cancellationToken: destroyCancellationToken)
+                .SuppressCancellationThrow();
+            if (destroyed || version != _reads) return;
+            IsReading = false;
+            Reload(ResultOf(read));
+        }
+
+        /// <summary>A read that failed in a way <see cref="ReadSavedClips"/> did not expect still shows as a read error.</summary>
+        private static SavedClips ResultOf(Task<SavedClips> read) =>
+            read.IsFaulted ? new SavedClips { Error = read.Exception?.GetBaseException() } : read.GetAwaiter().GetResult();
+
         private sealed class SavedClips
         {
             internal PracticeClip[] Records = Array.Empty<PracticeClip>();
@@ -307,6 +331,8 @@ namespace OpenSekai.App.UI
 
         private void Reload(SavedClips saved)
         {
+            _reads++;
+            IsReading = false;
             _records.Clear();
             _records.AddRange(saved.Records);
             _templates = saved.Templates;
@@ -343,6 +369,9 @@ namespace OpenSekai.App.UI
 
             if (Song != null) Song = Find(ChartKeyOf(Song)) ?? Song;
             View.Bind();
+            Action after = _afterRead;
+            _afterRead = null;
+            after?.Invoke();
         }
 
         /// <summary>Puts a saved clip in the editor.</summary>
@@ -536,7 +565,7 @@ namespace OpenSekai.App.UI
                 // not. With no start typed it opens on the bar's own start, where the info page goes away.
                 try
                 {
-                    (from, to) = PracticeForm.ReadRange(View.From, View.To);
+                    (from, to) = PracticeForm.ReadRange(View.From, View.To, KnownSongSeconds(Song));
                     if (string.IsNullOrWhiteSpace(View.From)) from = double.MinValue;
                 }
                 catch (FormatException) { from = double.MinValue; to = null; }
@@ -591,7 +620,13 @@ namespace OpenSekai.App.UI
             _chosen = true;
             Selected = null;
             Song = null;
+            // The draft goes on once the clips are in, which may be a few frames after the page shows.
+            _afterRead = () => ApplyDraft(draft);
             SetPresented(true, false);
+        }
+
+        private void ApplyDraft(ClipDraft draft)
+        {
             Selected = draft.ClipId != null ? _records.FirstOrDefault(clip => clip.Id == draft.ClipId) : null;
             Song = Find(draft.ChartKey);
             View.Bind();
@@ -617,6 +652,20 @@ namespace OpenSekai.App.UI
             });
         }
 
+        /// <summary>
+        /// How long the song is, when known: what the package records, else what its music measured once
+        /// loaded (a Sonolus package records 0). Unknown, the range is not checked here and the live keeps
+        /// it to the song (X-G3).
+        /// </summary>
+        internal static double? KnownSongSeconds(SongPackageItem song)
+        {
+            SongPackageManifest manifest = song?.Entry?.Manifest;
+            if (manifest == null) return null;
+            if (manifest.secForMusicScoreMaker > 0) return manifest.secForMusicScoreMaker;
+            long audio = song.Entry.AudioLengthMs;
+            return audio > 0L ? audio / 1000d - manifest.fillerSec : (double?)null;
+        }
+
         /// <summary>The editor's range and sequence; false (with the field marked and a hint shown) when one does not read.</summary>
         private bool TryRead(out double from, out double? to, out PracticeTemplate template)
         {
@@ -625,7 +674,7 @@ namespace OpenSekai.App.UI
             template = null;
             try
             {
-                (from, to) = PracticeForm.ReadRange(View.From, View.To);
+                (from, to) = PracticeForm.ReadRange(View.From, View.To, KnownSongSeconds(Song));
             }
             catch (FormatException exception)
             {
@@ -734,6 +783,7 @@ namespace OpenSekai.App.UI
             View?.Dispose();
             _picker?.Dispose();
             _delete?.Dispose();
+            _toast?.Dispose();
         }
 
         private static void AddGlow(RectTransform root, string name, Color32 tint, float alpha, Vector2 anchor, Vector2 position, float size)

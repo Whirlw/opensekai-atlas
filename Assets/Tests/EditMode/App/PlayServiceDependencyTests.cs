@@ -69,10 +69,11 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(_audio.ReleaseCount, Is.EqualTo(1));
         }
 
-        [TestCase(PracticePlanKind.Practice, false)]
+        // A full-song practice opens with the song info page like an ordinary live (7a6f0e48); only the range picker skips it.
+        [TestCase(PracticePlanKind.Practice, true)]
         [TestCase(PracticePlanKind.Pick, false)]
         [TestCase(PracticePlanKind.Clip, true)]
-        public async System.Threading.Tasks.Task PracticeBootShowsTheStartEffectOnlyForClips(PracticePlanKind kind, bool showInfo)
+        public async System.Threading.Tasks.Task PracticeBootShowsTheStartEffectExceptForTheRangePicker(PracticePlanKind kind, bool showInfo)
         {
             var plan = new PracticePlan(0, 1, new PracticeTemplate("warmup", new[] { PracticeStep.Play(0.7f) }),
                 (_, __) => { }, kind: kind);

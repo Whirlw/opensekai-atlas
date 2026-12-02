@@ -19,8 +19,8 @@ namespace Sekai.Live
 	/// </summary>
 	internal sealed class FlickTailJudge
 	{
-		/// <summary>How early a swipe may be recorded: the early edge of the end window, 125 ms.</summary>
-		internal const float EARLY_SECONDS = LongEndJudgement.EARLY_GOOD_MS / 1000f;
+		/// <summary>How early a swipe may be recorded: the early edge of the end window, 125 ms at 1×.</summary>
+		internal static float EarlySeconds => LongEndJudgement.EarlyGoodSeconds;
 
 		/// <summary>The wait between leaving and grading: three reference frames, 50 ms.</summary>
 		internal static float ReleaseDelaySeconds => LongNote.HoldGraceSeconds;
@@ -112,7 +112,7 @@ namespace Sekai.Live
 			}
 
 			// Before the early edge nothing counts, and past the late edge the note's own timeout decides.
-			if (offset < -EARLY_SECONDS || LongEndJudgement.IsPast(offset))
+			if (offset < -EarlySeconds || LongEndJudgement.IsPast(offset))
 			{
 				return;
 			}
@@ -120,7 +120,7 @@ namespace Sekai.Live
 			bool ended = touch.phase == InputTouchPhase.Ended;
 			float moveLane = !float.IsNegativeInfinity(previousLane) || ended ? previousLane : lane;
 			if (InLanes(lane) || (touch.delta.sqrMagnitude > 0f && InLanes(moveLane)))
-				_note.RecordSlideEndInput(LongEndJudgement.LATE_GOOD_MS / 1000f);
+				_note.RecordSlideEndInput(LongEndJudgement.LateGoodSeconds);
 
 			if (touch.delta.sqrMagnitude > 0f && InLanes(moveLane))
 			{
@@ -284,7 +284,10 @@ namespace Sekai.Live
 			}
 
 			finger.Accum += delta;
-			float frameSeconds = FlickGesture.REFERENCE_FRAME_SECONDS;
+			// The finger moves on the wall clock and `now` is on the music clock. When the windows keep their
+			// length in real time at another song rate, so does the reference frame: otherwise a 1.5× song
+			// needs a flick 1.5 times as fast by hand (code review recheck).
+			float frameSeconds = FlickGesture.REFERENCE_FRAME_SECONDS * LiveConfig.PracticeWindowScale;
 			float elapsed = now - finger.WindowStart.Value;
 
 			// Wait for one frame of travel, unless a whole flick distance is already covered: that much in a
@@ -298,7 +301,8 @@ namespace Sekai.Live
 			finger.Accum = Vector2.zero;
 			finger.WindowStart = now;
 
-			if (!FlickGesture.TryUpdate(net, frameSeconds, _note.Direction, flickDistance, out trueDirection))
+			// The net travel is one reference frame's worth, whatever the song rate.
+			if (!FlickGesture.TryUpdate(net, FlickGesture.REFERENCE_FRAME_SECONDS, _note.Direction, flickDistance, out trueDirection))
 			{
 				return false;
 			}

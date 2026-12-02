@@ -1,9 +1,13 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using Newtonsoft.Json;
 using NUnit.Framework;
 using OpenSekai.Shared.Playback;
+using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace OpenSekai.Tests.EditMode.Playback
 {
@@ -40,6 +44,26 @@ namespace OpenSekai.Tests.EditMode.Playback
             Assert.That(File.ReadAllText(path), Is.EqualTo(saved));
             new PracticeClipStore(Path.Combine(_directory, "none.json")).Delete("a");
             Assert.That(File.Exists(Path.Combine(_directory, "none.json")), Is.False);
+        }
+
+        [Test]
+        public void ABadClipIsLeftOutAndTheRestCanStillBeSaved()
+        {
+            string path = Path.Combine(_directory, "clips.json");
+            var store = new PracticeClipStore(path);
+            var template = new PracticeTemplate("热身", new[] { PracticeStep.Play(1f) });
+            store.Save(new PracticeClip { Id = "a", Song = "练习曲", ChartKey = "chart", From = 0, Template = template });
+            File.WriteAllText(path, File.ReadAllText(path).TrimEnd().TrimEnd(']') + ",{\"Id\":\"\",\"ChartKey\":\"chart\"},null]");
+            LogAssert.Expect(LogType.Warning, new Regex("Left out 2 unreadable"));
+            Assert.That(store.Load().Select(c => c.Id), Is.EqualTo(new[] { "a" }));
+
+            LogAssert.Expect(LogType.Warning, new Regex("Left out 2 unreadable"));
+            store.Save(new PracticeClip { Id = "b", Song = "练习曲", ChartKey = "chart", From = 4, Template = template });
+            Assert.That(store.Load().Select(c => c.Id), Is.EqualTo(new[] { "a", "b" }), "saved, and read without warnings now");
+            Assert.That(File.ReadAllText(path + ".bad"), Does.Contain("null]"), "the file as it was is kept beside it");
+
+            File.WriteAllText(path, "{}");
+            Assert.Throws<JsonSerializationException>(() => store.Load(), "a file that is no list still fails");
         }
 
         [Test]

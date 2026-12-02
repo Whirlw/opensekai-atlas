@@ -44,6 +44,7 @@ namespace OpenSekai.App.UI
         private bool _prepared;
         private bool _prepareFailed;
         private PlayerProfileStore _store;
+        private readonly HashSet<string> _newAvatars = new HashSet<string>(StringComparer.Ordinal);
         private Camera _camera;
         private GameObject _canvasRoot;
         private Canvas _canvas;
@@ -129,8 +130,9 @@ namespace OpenSekai.App.UI
                 try { reuse = ReferenceEquals(_source, Store.ReadAchievements()); }
                 catch (Exception) { reuse = false; } // Reload displays the storage error.
             }
-            if (reuse) ResetPreparation();
-            else Reload();
+            // Unchanged progress keeps the bound page for the next opening too; it used to be dropped
+            // here, so every later opening read and bound it all again (X-E2).
+            if (!reuse) Reload();
             if (!animate)
             {
                 View.SkipEnter();
@@ -280,6 +282,9 @@ namespace OpenSekai.App.UI
             }
 
             View.Bind();
+            if (LoadError != null) return;
+            _prepared = true;
+            _preparedSize = ((RectTransform)_canvasRoot.transform).rect.size;
         }
 
         private void Update() => View?.ContinueBinding();
@@ -314,8 +319,8 @@ namespace OpenSekai.App.UI
         {
             try
             {
-                Store.UnlockAchievement(id);
-                ReadItems();
+                // Its avatar only when this unlock handed it over: the toast names nothing not received (X-E6).
+                if (Store.ClaimAchievement(id).AvatarId != null) _newAvatars.Add(id);
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException ||
                 exception is InvalidOperationException)
@@ -323,6 +328,23 @@ namespace OpenSekai.App.UI
                 Debug.LogWarning("[Achievements] Could not unlock " + id + ": " + exception.Message);
                 UiSound.Play(UiCue.Error);
                 _toast.Show(exception is InvalidOperationException ? "现在还不能解锁，请稍后再试" : "解锁没有保存，请稍后再试");
+                return null;
+            }
+
+            // Rows are mid-burst and reorder after it: the next opening binds the page afresh.
+            _prepared = false;
+            try
+            {
+                ReadItems();
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException ||
+                exception is InvalidOperationException || exception is InvalidDataException)
+            {
+                // Saved; only reading the progress back failed. The page says so, not "not saved" (X-E5).
+                Debug.LogWarning("[Achievements] Unlocked " + id + " but could not read the progress again: " + exception.Message);
+                UiSound.Play(UiCue.Error);
+                Reload();
+                _toast.Show("已解锁，进度暂时读不出来，请稍后再试");
                 return null;
             }
 
@@ -337,7 +359,7 @@ namespace OpenSekai.App.UI
         /// <summary>Says what the goal just unlocked has given.</summary>
         internal void Announce(AchievementProgress goal)
         {
-            string received = AchievementCopy.Received(goal);
+            string received = AchievementCopy.Received(goal, _newAvatars.Remove(goal.Id));
             if (received != null) _toast.Show(received, 2.6f);
         }
 
@@ -348,7 +370,8 @@ namespace OpenSekai.App.UI
 
         private void ReadItems()
         {
-            _data = new EntryData(Store.ReadAchievements());
+            _source = Store.ReadAchievements();
+            _data = new EntryData(_source);
         }
 
         /// <summary>The unlock card for <paramref name="ids"/>, held at <paramref name="seconds"/> in, for screenshots.</summary>

@@ -12,14 +12,22 @@ using UnityEngine;
 namespace OpenSekai.Shared.Diagnostics
 {
     // Unity calls the threaded log callback on the emitting thread. Only queue lines there.
+    // The periodic flush appends what arrived since the last one; the file is rewritten to the quota
+    // only once it runs a quarter past it, or when someone reads it. A rewrite on every flush cost
+    // time in proportion to the quota (up to 100,000 lines) twice a second (R-B-g7).
     internal sealed class SystemLogFile
     {
         private readonly object _gate = new object();
         private readonly object _disk = new object();
         private readonly string _path;
         private readonly Queue<string> _lines = new Queue<string>();
+        // Lines received since the last write, in order. They may include lines the quota has
+        // already dropped from _lines; a rewrite then covers them.
+        private readonly List<string> _pending = new List<string>();
         private int _limit;
-        private bool _dirty;
+        private bool _rewrite;
+        // Lines the file holds now. Only read and written under _disk.
+        private int _fileLines;
 
         internal SystemLogFile(string path, int limit)
         {
@@ -27,6 +35,8 @@ namespace OpenSekai.Shared.Diagnostics
             _limit = limit;
             if (File.Exists(path))
                 foreach (string line in File.ReadLines(path)) AddLine(line);
+            _pending.Clear();
+            _rewrite = File.Exists(path);
             Flush();
         }
 
@@ -40,7 +50,6 @@ namespace OpenSekai.Shared.Diagnostics
             {
                 AddText($"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{type}] {message}");
                 if (type != LogType.Log && !string.IsNullOrEmpty(stack)) AddText(stack);
-                _dirty = true;
             }
         }
 
@@ -54,10 +63,14 @@ namespace OpenSekai.Shared.Diagnostics
         private void AddLine(string line)
         {
             _lines.Enqueue(line);
-            if (_lines.Count > _limit)
+            if (_lines.Count > _limit) _lines.Dequeue();
+            if (_rewrite) return;
+            _pending.Add(line);
+            if (_pending.Count > _limit)
             {
-                _lines.Dequeue();
-                _dirty = true;
+                // More arrived than the quota holds: the next write starts the file over.
+                _pending.Clear();
+                _rewrite = true;
             }
         }
 
@@ -69,27 +82,47 @@ namespace OpenSekai.Shared.Diagnostics
                 while (_lines.Count > value)
                 {
                     _lines.Dequeue();
-                    _dirty = true;
+                    _rewrite = true;
                 }
             }
             Flush();
         }
 
-        internal void Flush()
+        /// <summary>Writes everything received; the file then holds exactly the quota.</summary>
+        internal void Flush() => Write(exact: true);
+
+        /// <summary>The periodic write: appends what arrived, and rewrites only well past the quota.</summary>
+        internal void Append() => Write(exact: false);
+
+        private void Write(bool exact)
         {
             lock (_disk)
             {
                 string[] snapshot;
+                bool rewrite;
                 lock (_gate)
                 {
-                    if (!_dirty) return;
-                    snapshot = _lines.ToArray();
-                    _dirty = false;
+                    int total = _fileLines + _pending.Count;
+                    rewrite = _rewrite || (exact ? total > _lines.Count : total > _limit + _limit / 4);
+                    if (!rewrite && _pending.Count == 0) return;
+                    snapshot = rewrite ? _lines.ToArray() : _pending.ToArray();
+                    _pending.Clear();
+                    _rewrite = false;
                 }
-                try { AtomicFile.Write(_path, temp => File.WriteAllLines(temp, snapshot)); }
+                try
+                {
+                    if (rewrite) AtomicFile.Write(_path, temp => File.WriteAllLines(temp, snapshot));
+                    else File.AppendAllLines(_path, snapshot);
+                    _fileLines = rewrite ? snapshot.Length : _fileLines + snapshot.Length;
+                }
                 catch
                 {
-                    lock (_gate) _dirty = true;
+                    // What reached the file is unknown; the next write starts it over from the queue.
+                    lock (_gate)
+                    {
+                        _pending.Clear();
+                        _rewrite = true;
+                    }
                     throw;
                 }
             }
@@ -123,7 +156,9 @@ namespace OpenSekai.Shared.Diagnostics
                 {
                     if (File.Exists(_path)) File.Delete(_path);
                     _lines.Clear();
-                    _dirty = false;
+                    _pending.Clear();
+                    _rewrite = false;
+                    _fileLines = 0;
                 }
             }
         }
@@ -194,7 +229,7 @@ namespace OpenSekai.Shared.Diagnostics
             {
                 var file = SystemFile;
                 Application.logMessageReceivedThreaded += file.Receive;
-                _timer = new Timer(_ => TryFlush(file), null, 500, 500);
+                _timer = new Timer(_ => TryAppend(file), null, 500, 500);
                 Application.quitting += Stop;
                 TrimRounds(DirectoryPath, RoundLimit, null);
             }
@@ -209,6 +244,12 @@ namespace OpenSekai.Shared.Diagnostics
         private static void TryFlush(SystemLogFile file)
         {
             try { file?.Flush(); }
+            catch (Exception e) when (IsStorageError(e)) { /* Dirty lines are retried on the next flush. */ }
+        }
+
+        private static void TryAppend(SystemLogFile file)
+        {
+            try { file?.Append(); }
             catch (Exception e) when (IsStorageError(e)) { /* Dirty lines are retried on the next flush. */ }
         }
 

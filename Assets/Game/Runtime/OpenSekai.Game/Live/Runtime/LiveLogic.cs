@@ -337,7 +337,10 @@ namespace Sekai.Core.Live
 				Result = 2;
 			}
 
-			if (IsNotesAllFinished && _result == 0)
+			// 完美 mode: a grade below PERFECT on the last point the walk settles must restart the song,
+			// which the controller does after this frame. Finishing here would raise Finished first and
+			// record the run as cleared (code review 2026-12-02 I1).
+			if (IsNotesAllFinished && _result == 0 && !Session.PerfectBroken)
 			{
 				Result = 3;
 			}

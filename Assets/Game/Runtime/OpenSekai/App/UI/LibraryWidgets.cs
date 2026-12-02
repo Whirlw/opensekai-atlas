@@ -53,7 +53,8 @@ namespace OpenSekai.App.UI
         /// A hairline around <paramref name="panel"/>. Under a skin of its own the line follows the corner the
         /// panel was really given, which for a pill or a named radius is not the number the caller knows.
         /// </summary>
-        internal static void Outline(Image panel, float radius)
+        /// <param name="parent">Where the line goes; the panel itself unless the panel masks its children.</param>
+        internal static Image Outline(Image panel, float radius, Transform parent = null)
         {
             UiSkin skin = UiSkin.Current;
             if (skin != UiSkin.Default && LibraryShapes.TryGetFrameRadius(panel.sprite, out float framed))
@@ -61,8 +62,9 @@ namespace OpenSekai.App.UI
                 radius = framed;
             }
 
-            Image outline = Shape("Outline", panel.transform, LibraryShapes.Ring(radius, skin.OutlineWidth), LibraryTheme.Colors.Hairline);
+            Image outline = Shape("Outline", parent ?? panel.transform, LibraryShapes.Ring(radius, skin.OutlineWidth), LibraryTheme.Colors.Hairline);
             LibraryUi.Stretch(outline.rectTransform);
+            return outline;
         }
 
         internal static Image Shadow(RectTransform parent, float radius, float blur, float drop, byte opacity)

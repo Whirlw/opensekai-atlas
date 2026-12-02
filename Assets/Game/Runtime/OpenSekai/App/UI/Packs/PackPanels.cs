@@ -559,6 +559,10 @@ namespace OpenSekai.App.UI
                         + (impact.Overrides.Count > names.Count ? " 等" : string.Empty) + "。");
                 }
 
+                if (impact.ResetCategories.Count > 0)
+                    text.AppendLine("卸载后这些类别剩下的组超出纹理或音频预算，将改回内置：" + string.Join("、",
+                        impact.ResetCategories.Select(c => MaterialSlotCatalog.Category(c).Title)) + "。");
+
                 if (impact.ClearedPreset != null)
                     text.AppendLine("选中的预设「" + impact.ClearedPreset + "」来自这个修订，卸载后预设改为「" + PackScreen.BUILTIN_BUNDLE_NAME + "」"
                         + (_screen.State?.IsPresetMode == true ? "，下一次开局使用游戏内置资源。" : "。"));

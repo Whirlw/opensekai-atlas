@@ -85,11 +85,27 @@ namespace OpenSekai.App.UI
             for (int i = 0; i + 2 < indices.Count; i += 3) helper.AddTriangle(indices[i], indices[i + 1], indices[i + 2]);
         }
 
+        private Canvas[] _canvases;
+
+        protected override void OnTransformParentChanged()
+        {
+            base.OnTransformParentChanged();
+            _canvases = null;
+        }
+
+        protected override void OnCanvasHierarchyChanged()
+        {
+            base.OnCanvasHierarchyChanged();
+            _canvases = null;
+        }
+
         private void Update()
         {
             // A page hidden by switching its canvas or camera off still runs this; nothing would be drawn.
-            if (_animated && !canvasRenderer.cull && canvasRenderer.GetInheritedAlpha() > 0f && canvas != null
-                && LibraryUi.IsShown(canvas.rootCanvas)) SetVerticesDirty();
+            // Every canvas on the way up counts: a picker closes by switching off its own nested one (R-I8).
+            if (!_animated || canvasRenderer.cull || canvasRenderer.GetInheritedAlpha() <= 0f) return;
+            _canvases ??= LibraryUi.CanvasChainOf(this);
+            if (_canvases.Length > 0 && LibraryUi.IsChainShown(_canvases)) SetVerticesDirty();
         }
     }
 }

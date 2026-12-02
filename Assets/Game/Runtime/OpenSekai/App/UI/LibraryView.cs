@@ -189,19 +189,29 @@ namespace OpenSekai.App.UI
             ApplyVisibility();
         }
 
-        internal IEnumerable<object> BuildInitialListing()
+        /// <param name="atOnce">
+        /// True while the build is finished in one frame (back from a play): the steps that only spread
+        /// work over frames are left out rather than run back to back in it (R-G-g2).
+        /// </param>
+        internal IEnumerable<object> BuildInitialListing(Func<bool> atOnce = null)
         {
+            bool AtOnce() => atOnce?.Invoke() == true;
             // A hidden library can bind its first screen of jackets across frames while home scrolls.
-            _rowList.DeferBinding = _tileList.DeferBinding = !_presented;
+            bool deferred = !_presented && !AtOnce();
+            _rowList.DeferBinding = _tileList.DeferBinding = deferred;
             _presenter.Refresh();
-            if (!_presented)
+            if (deferred)
             {
                 yield return null;
-                while (!ActiveList.BindNextVisibleCell()) yield return null;
+                while (!AtOnce() && !ActiveList.BindNextVisibleCell()) yield return null;
             }
             _rowList.DeferBinding = _tileList.DeferBinding = false;
+            // Finished at once halfway through: the rest of the screen is bound now.
+            if (deferred && AtOnce()) ActiveList.Refresh();
             // The other layout's cells, one a frame while the page is hidden: the first switch between list
-            // and grid made a screenful of them at once (~42 ms for the grid on a Dimensity 8100).
+            // and grid made a screenful of them at once (~42 ms for the grid on a Dimensity 8100). Not when
+            // the page is finished at once, where they would all land in that frame.
+            if (AtOnce()) yield break;
             VirtualListView other = ActiveList == _rowList ? _tileList : _rowList;
             other.gameObject.SetActive(true);
             while (!_presented && other.PrewarmCell(_items.Count)) yield return null;

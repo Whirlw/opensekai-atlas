@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using OpenSekai.App.UI;
+using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Packages;
 
 namespace OpenSekai.Tests.EditMode
 {
@@ -20,6 +22,22 @@ namespace OpenSekai.Tests.EditMode
 
         [TearDown]
         public void TearDown() => Directory.Delete(_root, true);
+
+        [Test]
+        public void TheHomeWarmsEachLibraryCharacterOnceAndStopsAtItsBudget()
+        {
+            SongPackageItem Song(string title, string singer = null) => new SongPackageItem(
+                new SongPackage(_root, new SongPackageManifest { title = title, singer = singer, description = "说明" }),
+                default, true, true, true, false, default);
+
+            string few = HomeScreen.LibraryText(new[] { Song("夜に駆ける", "夜 🎵"), Song("駆ける🎵") });
+            Assert.That(few, Is.EqualTo("夜に駆ける🎵"), "each character once, spaces and descriptions left out");
+
+            var many = Enumerable.Range(0, 3000).Select(i => Song(((char)(0x4E00 + i)).ToString())).ToArray();
+            string capped = HomeScreen.LibraryText(many);
+            Assert.That(capped.Length, Is.EqualTo(HomeScreen.LIBRARY_WARM_GLYPHS));
+            Assert.That(capped[0], Is.EqualTo((char)0x4E00), "the first songs come first");
+        }
 
         [Test]
         public void WhatIsWrittenIsReadBackPerFont()
@@ -46,7 +64,8 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(GlyphWarmCache.Read(_path), Is.EqualTo(empty));
 
             // Damaged entries are dropped one by one; a short file leaves the later fonts empty.
-            File.WriteAllText(_path, "glyphs 1\n4E8C zz D800 110000 96C6\n");
+            // FFFFFFFF parses as -1: it is dropped, not handed to ConvertFromUtf32 (R-I10).
+            File.WriteAllText(_path, "glyphs 1\n4E8C zz D800 110000 FFFFFFFF 80000000 96C6\n");
             Assert.That(GlyphWarmCache.Read(_path), Is.EqualTo(new[] { "二集", string.Empty, string.Empty }));
         }
 

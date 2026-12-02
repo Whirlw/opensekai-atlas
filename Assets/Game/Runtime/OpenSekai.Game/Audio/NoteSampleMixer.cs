@@ -110,9 +110,10 @@ namespace Sekai
             }
         }
 
-        // Contiguous, disjoint buffers let Burst vectorize the hot loop on ARM and x86.
+        // Contiguous, disjoint buffers let Burst vectorize the hot loop on ARM and x86. Burst compiles a
+        // direct call from managed code only for an internal or public static method (X-B3).
         [BurstCompile]
-        private static unsafe void Accumulate([NoAlias] float* destination, [NoAlias] float* source, int count, float gain)
+        internal static unsafe void Accumulate([NoAlias] float* destination, [NoAlias] float* source, int count, float gain)
         {
             for (int i = 0; i < count; i++) destination[i] += source[i] * gain;
         }

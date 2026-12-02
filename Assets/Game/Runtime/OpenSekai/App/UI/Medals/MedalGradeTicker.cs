@@ -15,9 +15,11 @@ namespace OpenSekai.App.UI
         private TextMeshProUGUI _label;
         private Func<float, string> _letters;
         private string _shown;
-        private Canvas _canvas;
+        private Canvas[] _canvases;
 
-        private void OnTransformParentChanged() => _canvas = null;
+        private void OnTransformParentChanged() => _canvases = null;
+
+        private void OnCanvasHierarchyChanged() => _canvases = null;
 
         /// <summary>Starts it on <paramref name="label"/> with <paramref name="letters"/>, or stops it there with null.</summary>
         internal static void Run(TextMeshProUGUI label, Func<float, string> letters)
@@ -39,8 +41,9 @@ namespace OpenSekai.App.UI
         private void Update()
         {
             // A hidden page keeps its objects active with only its canvas or camera off; nothing to write there.
-            if (_canvas == null) _canvas = LibraryUi.RootCanvasOf(this);
-            if (_canvas != null && !LibraryUi.IsShown(_canvas)) return;
+            // Every canvas on the way up counts: a picker closes by switching off its own nested one (R-I8).
+            _canvases ??= LibraryUi.CanvasChainOf(this);
+            if (!LibraryUi.IsChainShown(_canvases)) return;
             string letters = _letters(MedalClock.Now) ?? string.Empty;
             if (string.Equals(letters, _shown, StringComparison.Ordinal)) return;
             _shown = letters;

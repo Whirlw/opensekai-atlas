@@ -105,7 +105,9 @@ namespace OpenSekai.App.UI
             // The camera, not the canvas: once shown or drawn ahead the canvas stays on (12.1).
             ShowCanvas(presented);
             if (!presented) return;
-            Reload();
+            // An animated opening binds the goods over the next frames in PlayEnter; binding them all here
+            // first made that split pointless (R-E-g2).
+            Reload(false, bindGoods: !animate);
             if (!animate)
             {
                 View.SkipEnter();
@@ -180,7 +182,7 @@ namespace OpenSekai.App.UI
 
         internal void RefreshCoins() => Reload(true);
 
-        private void Reload(bool recalculate)
+        private void Reload(bool recalculate, bool bindGoods = true)
         {
             FrameSpans.Scope reading = FrameSpans.Measure("shop.read");
             try
@@ -188,16 +190,14 @@ namespace OpenSekai.App.UI
                 ReadWallet(recalculate);
                 LoadError = null;
                 StageInUse = (ReadStage ?? ReadSavedStage)();
-                ThemeInUse = (ReadTheme ?? ReadSavedTheme)();
-                // Coins taken back can take the theme with them; the page that hosts this one redraws itself then.
-                if (ThemeChanged != null && !UiThemeCatalog.IsPinned && !string.Equals(ThemeInUse, UiThemeCatalog.CurrentId, StringComparison.Ordinal))
-                {
-                    UiThemeCatalog.Apply(ThemeInUse);
-                    ThemeChanged.Invoke(null);
-                }
+                ThemeInUse = ReadThemeInUse();
                 if (recalculate) _toast.Show("金币已重新计算");
             }
-            catch (Exception exception)
+            // Only what reading the files can throw: a fault anywhere else was reported as unreadable coins
+            // and shut the shop to purchases (X-E6).
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException
+                || exception is InvalidDataException || exception is FormatException || exception is OverflowException
+                || exception is Newtonsoft.Json.JsonException || exception is InvalidOperationException)
             {
                 Debug.LogWarning("[Shop] Could not read the coins: " + exception);
                 ClearWallet();
@@ -205,7 +205,18 @@ namespace OpenSekai.App.UI
             }
 
             reading.Dispose();
-            using (FrameSpans.Measure("shop.bind")) View.Bind();
+            // Coins taken back can take the theme with them; the page that hosts this one redraws itself then.
+            if (LoadError == null && ThemeChanged != null && !UiThemeCatalog.IsPinned
+                && !string.Equals(ThemeInUse, UiThemeCatalog.CurrentId, StringComparison.Ordinal))
+            {
+                UiThemeCatalog.Apply(ThemeInUse);
+                ThemeChanged.Invoke(null);
+            }
+            using (FrameSpans.Measure("shop.bind"))
+            {
+                if (bindGoods) View.Bind();
+                else View.BindHeader();
+            }
         }
 
         /// <summary>Shows only the goods of <paramref name="category"/>; <see cref="ShopCategory.All"/> shows every one.</summary>
@@ -237,8 +248,12 @@ namespace OpenSekai.App.UI
         private static void SaveStage(string id)
         {
             Sekai.LiveSettingData settings = OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Load();
+            string previous = settings.LiveBackgroundId;
             settings.LiveBackgroundId = id;
-            OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Save(settings);
+            if (OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Save(settings)) return;
+            // Save keeps what it was given in memory even when the disk refused it (R-E-g1).
+            settings.LiveBackgroundId = previous;
+            throw new IOException("The live settings could not be written.");
         }
 
         /// <summary>The stage in use when the wallet was last read; null for the default one.</summary>
@@ -254,11 +269,23 @@ namespace OpenSekai.App.UI
 
         private static string ReadSavedTheme() => OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Load().UiThemeId;
 
+        // An id this version does not sell (left by a newer build, or edited in) is the default look, as
+        // UiThemeCatalog applies it; compared raw it never matched CurrentId and rebuilt the home screen
+        // on every reload (R-I6).
+        private string ReadThemeInUse()
+        {
+            string id = (ReadTheme ?? ReadSavedTheme)();
+            return Sekai.UiThemes.Find(id) == null ? null : id;
+        }
+
         private static void SaveTheme(string id)
         {
             Sekai.LiveSettingData settings = OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Load();
+            string previous = settings.UiThemeId;
             settings.UiThemeId = id;
-            OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Save(settings);
+            if (OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Save(settings)) return;
+            settings.UiThemeId = previous;
+            throw new IOException("The live settings could not be written.");
         }
 
         /// <summary>The theme in use when the wallet was last read; null for the default look.</summary>
@@ -312,7 +339,7 @@ namespace OpenSekai.App.UI
 
             UiSound.Play(next != null ? UiCue.Success : UiCue.Select);
             _toast.Show(next != null ? ShopCopy.NowUsing(item) : ShopCopy.BACK_TO_DEFAULT);
-            View.BindGoods(false);
+            View.BindGoods(false, keepScroll: true);
             if (_purchase.IsOpen) _purchase.Bind(item);
         }
 
@@ -347,7 +374,7 @@ namespace OpenSekai.App.UI
             }
 
             _toast.Show(message);
-            View.BindGoods(false);
+            View.BindGoods(false, keepScroll: true);
             if (_purchase.IsOpen) _purchase.Bind(item);
         }
 
@@ -406,7 +433,6 @@ namespace OpenSekai.App.UI
             {
                 // False: the same purchase is already on record (a retry after a crash); it is owned all the same.
                 Store.SpendCoins(ShopCopy.TransactionId(item), item.Id, item.Price);
-                ReadWallet();
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException ||
                 exception is InvalidOperationException || exception is InvalidDataException)
@@ -425,6 +451,24 @@ namespace OpenSekai.App.UI
 
                 UiSound.Play(UiCue.Error);
                 _toast.Show(ShopCopy.BuyError(exception, insufficient));
+                View.Bind();
+                return false;
+            }
+
+            try
+            {
+                ReadWallet();
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException ||
+                exception is InvalidOperationException || exception is InvalidDataException)
+            {
+                // The purchase is on record; only reading the wallet back failed. Saying it was not saved
+                // was the opposite of the truth (X-E5).
+                Debug.LogWarning("[Shop] Bought " + item.Id + " but could not read the coins again: " + exception.Message);
+                ClearWallet();
+                LoadError = ShopCopy.LoadError(exception);
+                UiSound.Play(UiCue.Error);
+                _toast.Show(ShopCopy.BOUGHT_NOT_SHOWN);
                 View.Bind();
                 return false;
             }
@@ -496,7 +540,8 @@ namespace OpenSekai.App.UI
         internal override bool PrepareContent(Vector2 canvasSize, double deadline)
         {
             if (!base.PrepareContent(canvasSize, deadline)) return false;
-            if (Filter != ShopCategory.All) return true;
+            // Every tile ahead, whatever shelf is chosen: left on another shelf, the page built none, and
+            // going back to 全部 made 20 and more tiles with their previews in the tap's frame (X-E4).
             if (!_tilesPrepared)
             {
                 do
@@ -527,12 +572,14 @@ namespace OpenSekai.App.UI
                         ReadWallet();
                         LoadError = null;
                         StageInUse = (ReadStage ?? ReadSavedStage)();
-                        ThemeInUse = (ReadTheme ?? ReadSavedTheme)();
+                        ThemeInUse = ReadThemeInUse();
                     }
                     catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException
-                        || exception is InvalidDataException || exception is FormatException)
+                        || exception is InvalidDataException || exception is FormatException
+                        || exception is Newtonsoft.Json.JsonException || exception is InvalidOperationException)
                     {
-                        // Opening the page reads the same files and is where a failure is reported.
+                        // Opening the page reads the same files and is where a failure is reported. A damaged
+                        // save must not throw into the home page's Update (R-E-g4).
                         ClearWallet();
                         _boundAhead = 2;
                         return true;

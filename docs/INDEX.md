@@ -70,7 +70,11 @@
 - [多人模式计划](plans/multiplayer-modes.md)
 - [OpenSekai 代码规范审查与整改计划](plans/coding-standards-audit-2026-11-20.md)
 - [OpenSekai 代码审查最终方案](plans/code-review-2026-11-20-final.md)（过程文档归档在 [plans/archive-review-2026-11-20/](plans/archive-review-2026-11-20/README.md)）
+- [OpenSekai 代码审查最终报告（2026-12-02）](plans/code-review-2026-12-02-final.md)（过程文档归档在 [plans/archive-review-2026-12-02/](plans/archive-review-2026-12-02/README.md)）
+- [代码审查修复汇报（2026-12-02，待复核）](plans/code-review-2026-12-02-fix-recheck.md)：139 条逐条修复状态、真机核对结果和请复核方重点看的条目
+- [代码审查修复第二轮汇报（2026-12-02，待复核）](plans/code-review-2026-12-02-fix-recheck-2.md)：回应修复复核里的 27 条未闭环条目和 14 条新发现
 
+- [OpenSekai 代码审查修复复核（2026-12-02）](plans/code-review-2026-12-02-fix-verification.md)：24 位审查员逐条复核 139 条修复，112 确认、17 部分、9 未修、1 无法静态确认
 ## 参考（reference/）
 
 - [参考手册](reference/README.md)

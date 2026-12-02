@@ -21,7 +21,20 @@ namespace OpenSekai.Tests.EditMode.Packages
         public void PreviewMatchesProductionRules(SettlementExample example, int points, int before, int after)
         {
             var result = SettlementSamples.Create(example);
-            var s = CustomMusicScorePlayHistoryStorage.ForDisplay(result);
+            // An override keeps this machine's debug-profile.json from replacing the totals (X-D10).
+            var previous = CustomMusicScorePlayHistoryStorage.RankingOverride;
+            CustomMusicScorePlayHistoryStorage.RankingOverride = new RankingHistory(
+                Path.Combine(Path.GetTempPath(), "opensekai-tests", Guid.NewGuid().ToString("N"), "PlayHistory.jsonl"),
+                new PlayHistorySummaryCache());
+            RankingSettlement s;
+            try
+            {
+                s = CustomMusicScorePlayHistoryStorage.ForDisplay(result);
+            }
+            finally
+            {
+                CustomMusicScorePlayHistoryStorage.RankingOverride = previous;
+            }
             Assert.That(s.Points, Is.EqualTo(points));
             Assert.That(s.Before.Total, Is.EqualTo(before));
             Assert.That(s.After.Total, Is.EqualTo(after));
@@ -221,7 +234,7 @@ namespace OpenSekai.Tests.EditMode.Packages
         {
             string root = Path.Combine(Path.GetTempPath(), "OpenSekai-rank-practice-" + Guid.NewGuid().ToString("N"));
             string path = Path.Combine(root, "history.jsonl");
-            var previous = CustomMusicScorePlayHistoryStorage.Ranking;
+            var previous = CustomMusicScorePlayHistoryStorage.RankingOverride;
             try
             {
                 var history = new RankingHistory(path, new PlayHistorySummaryCache());
@@ -253,7 +266,7 @@ namespace OpenSekai.Tests.EditMode.Packages
             }
             finally
             {
-                CustomMusicScorePlayHistoryStorage.Ranking = previous;
+                CustomMusicScorePlayHistoryStorage.RankingOverride = previous;
                 if (Directory.Exists(root)) Directory.Delete(root, true);
             }
         }

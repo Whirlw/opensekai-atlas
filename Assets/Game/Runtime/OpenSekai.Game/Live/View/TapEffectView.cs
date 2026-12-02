@@ -29,6 +29,7 @@ namespace Sekai
 			public double dspTime;
 
 			public int noteId;
+			public int? pairNoteId;
 		}
 
 		private static readonly int _laneCOUNT;
@@ -54,6 +55,10 @@ namespace Sekai
 		private Dictionary<int, EffectPool> _frictionPoolDict;
 
 		private Dictionary<int, string> _tapSEDict;
+
+		// The sound category each half of a simultaneous pair played. Its partner with the same category
+		// stays quiet: two identical hits on one frame only sum to about +6 dB (X-B1, as upstream did).
+		private readonly Dictionary<int, string> _pairSounds = new Dictionary<int, string>();
 
 		private BaseLiveController _controller;
 
@@ -165,6 +170,7 @@ namespace Sekai
 		public void Clear()
 		{
 			_lastFrame = 0;
+			_pairSounds.Clear();
 		}
 
 		public void Dispose() => Clear();
@@ -419,7 +425,8 @@ namespace Sekai
 				laneStart = native ? visual.Item1 : note.LaneStart,
 				laneEnd = native ? visual.Item2 : note.LaneEnd,
 				dspTime = _controller != null ? _controller.NoteDspTime(note) : 0,
-				noteId = note.Id
+				noteId = note.Id,
+				pairNoteId = note.PairNote?.Id
 			};
 		}
 
@@ -502,7 +509,17 @@ namespace Sekai
 					_ => null
 				};
 			}
-			if (mapped != null) SubmitSe(mapped, _noteInfo.noteId, _noteInfo.dspTime);
+			if (mapped != null && !PartnerSounded(mapped == LiveSoundDefine.SE_LIVE_GREAT ? LiveSoundDefine.SE_LIVE_PERFECT : mapped))
+				SubmitSe(mapped, _noteInfo.noteId, _noteInfo.dspTime);
+		}
+
+		/// <summary>True when this note's pair partner already played the same kind of sound.</summary>
+		internal bool PartnerSounded(string category)
+		{
+			if (_noteInfo.pairNoteId is not int partner) return false;
+			if (_pairSounds.Remove(partner, out string played)) return played == category;
+			_pairSounds[_noteInfo.noteId] = category;
+			return false;
 		}
 
 		private void PlayHaptic()

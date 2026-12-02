@@ -147,6 +147,36 @@ namespace OpenSekai.Tests.EditMode.Charts
                 LiveSoundDefine.SE_LIVE_LONG_CRITICAL, "stop42" }));
         }
 
+        [Test]
+        public void AHoldLoopStoppedByANewOutputDeviceIsVoicedAgain()
+        {
+            var head = N("FakeNormalHeadTapNote", "head", 2);
+            Add(head, R("next", "end"), V("segmentKind", 52));
+            var score = Load(Chart(head, N("AnchorNote", "end", 6), N("NormalTapNote", null, 8),
+                Segment("head", "end", "head", "end", "head", "end"))).Score;
+            using var h = new LiveHarness();
+            h.Arrange(score, auto: true);
+            var events = new System.Collections.Generic.List<string>();
+            h.Logic.ConnectorAudio.Play = cue => { events.Add(cue); return 42; };
+            h.Logic.ConnectorAudio.Stop = id => events.Add("stop" + id);
+            int generation = Sekai.NoteAudioBus.Generation;
+            try
+            {
+                foreach (float now in new[] { .95f, 1f, 1.2f })
+                {
+                    h.Step(now, 10d + now);
+                    h.Logic.OnAutoInput();
+                }
+                Assert.That(events, Is.EqualTo(new[] { LiveSoundDefine.SE_LIVE_LONG_CRITICAL }));
+                // The bus stopped every voice for the new device; the loop is asked for again, not stopped.
+                Sekai.NoteAudioBus.Generation++;
+                h.Step(1.3f, 11.3d);
+                h.Logic.OnAutoInput();
+                Assert.That(events, Is.EqualTo(new[] { LiveSoundDefine.SE_LIVE_LONG_CRITICAL, LiveSoundDefine.SE_LIVE_LONG_CRITICAL }));
+            }
+            finally { Sekai.NoteAudioBus.Generation = generation; }
+        }
+
         [TestCase(false, LiveSoundDefine.SE_LIVE_LONG, "NormalHeadTraceNote")]
         [TestCase(true, LiveSoundDefine.SE_LIVE_LONG_CRITICAL, "NormalHeadTraceNote")]
         [TestCase(false, LiveSoundDefine.SE_LIVE_LONG, "NormalTraceNote")]
@@ -3027,6 +3057,25 @@ namespace OpenSekai.Tests.EditMode.Charts
             var replay = Load(json);
             AssertCompletesAutoplay(replay);
             Assert.That(replay.Score.NoteArray.OfType<NextRushConnectorTickNote>().Select(t => t.Result), Is.All.EqualTo(NoteResult.Auto));
+        }
+
+        [Test]
+        public void ATickOwnedByAForkedHeadCountsInOneChain()
+        {
+            // The tick borrows a guide's geometry and is owned by a head with two arms; it lies in both.
+            var guide = N("AnchorNote", "g", 2, 3);
+            Add(guide, V("segmentKind", 101));
+            var chart = Load(Chart(
+                E("NormalTickNote", null, V("#BEAT", 4), V("isAttached", 1),
+                    R("attachHead", "g"), R("attachTail", "ge"), R("activeHead", "h")),
+                guide, N("AnchorNote", "ge", 6, 3), N("NormalHeadTapNote", "h", 2, -4),
+                N("AnchorNote", "end", 6, -4), N("AnchorNote", "branch", 6, 0),
+                Segment("g", "ge", "g", "ge"), Segment("h", "end", "h", "end", "h", "end"),
+                Segment("h", "branch", "h", "branch", "h", "branch")));
+            var board = new ScoreLogic(_config);
+            board.Setup(null, chart.Score);
+            Assert.That((board.Score.holdChains, board.Score.holdPoints), Is.EqualTo((1, 1)),
+                "a point is never counted in two chains, so there are never more chains than points");
         }
 
         [TestCase(false, false)]

@@ -15,8 +15,6 @@ namespace OpenSekai.Infrastructure.Packages
     /// </summary>
     internal static class CommunityRanks
     {
-        internal const string RESOURCE = "Ranked/community-ranked";
-
         internal sealed class Entry
         {
             internal Entry(SonolusServerAddress server, string level, string dataHash, int rating)
@@ -62,17 +60,24 @@ namespace OpenSekai.Infrastructure.Packages
             if (root["levels"] is not JArray levels) return entries;
             foreach (JToken item in levels)
             {
-                string link = (string)item["link"];
-                string hash = (string)item["dataHash"];
-                int rating = item["rating"]?.Type == JTokenType.Integer ? (int)item["rating"] : 0;
-                if (!SonolusServerAddress.TryParse(link, out var server, out string level, out _) || string.IsNullOrEmpty(level)
-                    || string.IsNullOrWhiteSpace(hash) || rating <= 0)
+                // One malformed entry (an object for the hash, a rating past int) skips only itself (R-H-g1).
+                string link = null;
+                try
                 {
-                    Debug.LogWarning("[Ranked] Skipped a community list entry: " + link);
-                    continue;
+                    if (item is not JObject entry) throw new FormatException("not an object");
+                    link = entry["link"]?.Type == JTokenType.String ? (string)entry["link"] : null;
+                    string hash = entry["dataHash"]?.Type == JTokenType.String ? (string)entry["dataHash"] : null;
+                    int rating = entry["rating"]?.Type == JTokenType.Integer ? (int)entry["rating"] : 0;
+                    if (!SonolusServerAddress.TryParse(link, out var server, out string level, out _) || string.IsNullOrEmpty(level)
+                        || string.IsNullOrWhiteSpace(hash) || rating <= 0)
+                        throw new FormatException("missing link, hash or rating");
+                    entries[KeyOf(server, level)] = new Entry(server, level, hash.Trim(), rating);
                 }
-
-                entries[KeyOf(server, level)] = new Entry(server, level, hash.Trim(), rating);
+                catch (Exception e) when (e is FormatException || e is OverflowException || e is InvalidCastException
+                    || e is ArgumentException || e is InvalidOperationException)
+                {
+                    Debug.LogWarning("[Ranked] Skipped a community list entry: " + link + " (" + e.Message + ")");
+                }
             }
 
             return entries;
@@ -81,7 +86,7 @@ namespace OpenSekai.Infrastructure.Packages
         /// <summary>Uses <paramref name="json"/> in place of the shipped list, for tests; null goes back to the shipped one.</summary>
         internal static void Replace(string json) => _entries = json == null ? null : Parse(json);
 
-        private static Dictionary<string, Entry> Entries => _entries ??= Parse(Resources.Load<TextAsset>(RESOURCE)?.text);
+        private static Dictionary<string, Entry> Entries => _entries ??= Parse(Sekai.ResourceCatalog.CommunityRankedList.Load()?.text);
 
         private static string KeyOf(SonolusServerAddress server, string level) => server.Key + "\n" + level;
     }

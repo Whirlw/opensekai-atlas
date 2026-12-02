@@ -158,6 +158,9 @@ namespace OpenSekai.App.UI
             }
 
             _glyph = glyph.rectTransform;
+            // The chevron leans every few seconds: on a canvas of its own, so the home's is not batched
+            // again each frame it moves (X-G4).
+            glyph.gameObject.AddComponent<Canvas>();
             _direction = right ? 1f : -1f;
         }
 
@@ -167,13 +170,15 @@ namespace OpenSekai.App.UI
         /// <param name="time">The idle clock: the chevron leans toward its page now and then.</param>
         internal void Apply(float shown, double time)
         {
-            _group.alpha = shown;
+            // Called every idle frame: only what changed is written, which the home's canvas would batch again.
+            if (_group.alpha != shown) _group.alpha = shown;
             bool usable = shown > 0.5f;
-            _group.blocksRaycasts = usable;
-            _button.interactable = usable;
+            if (_group.blocksRaycasts != usable) _group.blocksRaycasts = usable;
+            if (_button.interactable != usable) _button.interactable = usable;
             float phase = (float)(time % 3d / 3d);
             float nudge = Mathf.Sin(HomeMotion.Span(phase, 0f, 0.35f) * Mathf.PI);
-            _glyph.anchoredPosition = new Vector2(_direction * 5f * nudge, 0f);
+            var lean = new Vector2(_direction * 5f * nudge, 0f);
+            if (_glyph.anchoredPosition != lean) _glyph.anchoredPosition = lean;
         }
     }
 

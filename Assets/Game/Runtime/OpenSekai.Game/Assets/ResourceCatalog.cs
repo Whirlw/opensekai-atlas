@@ -101,6 +101,10 @@ namespace Sekai
 		public static readonly ResourceEntry<TextAsset> BuildStamp =
 			new ResourceEntry<TextAsset>("BuildStamp");
 
+		/// <summary>The community Ranked list the issue bot maintains (Resources/Ranked/community-ranked.json).</summary>
+		public static readonly ResourceEntry<TextAsset> CommunityRankedList =
+			new ResourceEntry<TextAsset>("Ranked/community-ranked");
+
 		// ---- fixed prefabs -----------------------------------------------------------------------
 
 		public static readonly ResourceEntry<GameObject> LiveTransitioner =

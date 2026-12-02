@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Cysharp.Threading.Tasks;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Packages;
@@ -33,6 +34,8 @@ namespace OpenSekai.App.UI
         private const float BUTTON_WIDTH = 200f;
 
         private RectTransform _root;
+        private bool _hashing;
+        private bool _disposed;
         private LibraryModal _modal;
         private DanLibraryPicker _libraryPicker;
         private RectTransform _songContent;
@@ -340,6 +343,7 @@ namespace OpenSekai.App.UI
 
         public void Dispose()
         {
+            _disposed = true;
             _preview.Dispose();
             _libraryPicker.Dispose();
             _gradePicker.Dispose();
@@ -523,13 +527,31 @@ namespace OpenSekai.App.UI
 
         private void PickLibrarySong(SongPackageItem item)
         {
+            if (_hashing) return;
+            PickLibrarySongAsync(item).Forget();
+        }
+
+        private async UniTaskVoid PickLibrarySongAsync(SongPackageItem item)
+        {
             string reference;
-            try { reference = DanLibrarySong.ReferenceFor(item); }
+            _hashing = true;
+            try
+            {
+                // A song never hashed before costs a full read of its audio: off the main thread (R-D-g4).
+                string audio = item.Entry.AudioPath;
+                await UniTask.RunOnThreadPool(() => DanLibrarySong.AudioHashOf(audio));
+                reference = DanLibrarySong.ReferenceFor(item);
+            }
             catch (Exception exception) when (exception is System.IO.IOException or System.IO.InvalidDataException
                 or UnauthorizedAccessException or FormatException)
             {
                 reference = null;
             }
+            finally
+            {
+                _hashing = false;
+            }
+            if (_disposed || !_libraryPicker.IsOpen) return;
             if (reference == null)
             {
                 _libraryPicker.SetMessage("无法读取这个曲包，请刷新曲库后重试");

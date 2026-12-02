@@ -128,7 +128,16 @@ namespace OpenSekai.App.UI
             foreach (Sekai.UiThemeListing theme in Sekai.UiThemes.All)
             {
                 (string title, string description) = ShopCopy.Theme(theme.Id);
-                OpenSekai.Shared.UI.UiPalette colors = UiThemeCatalog.Find(theme.Id).Palette;
+                UiThemeLook look = UiThemeCatalog.Find(theme.Id);
+                if (look == null)
+                {
+                    // A theme listed for sale with no look built for it: left off the shelf, not the whole shop
+                    // failing in this static list (X-E6). UiThemeTests keeps the tables in step.
+                    Debug.LogError("[Shop] The theme " + theme.Id + " has no look and is not sold.");
+                    continue;
+                }
+
+                OpenSekai.Shared.UI.UiPalette colors = look.Palette;
                 // The colors its tile is outlined and remembered by: its accent, then two of its section colors.
                 var palette = new[] { colors.Accent, colors.Violet, colors.Rose };
                 yield return new ShopItem(Sekai.UiThemes.ItemId(theme.Id), ShopCategory.Theme, title, description, theme.Price,

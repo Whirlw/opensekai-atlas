@@ -63,9 +63,7 @@ namespace OpenSekai.EditorTools.Screenshots
                 yield return body;
                 yield break;
             }
-            var previousScheduler = HomeMotion.CaptureScheduler;
-            float? previousHeld = MedalClock.Held;
-            var previousIntroClock = BaseLiveController.CaptureIntroClock;
+            _heldStatics = (HomeMotion.CaptureScheduler, MedalClock.Held, BaseLiveController.CaptureIntroClock);
             try
             {
                 HomeMotion.CaptureScheduler = _homeClock.Scheduler;
@@ -78,12 +76,23 @@ namespace OpenSekai.EditorTools.Screenshots
             }
             finally
             {
-                BaseLiveController.CaptureIntroClock = previousIntroClock;
-                HomeMotion.CaptureScheduler = previousScheduler;
-                MedalClock.Held = previousHeld;
-                _homeClock.Reset();
-                Time.captureDeltaTime = _previousDelta;
+                RestoreSequenceStatics();
             }
+        }
+
+        /// <summary>Puts back the clocks a sequence holds, whether it ends, fails or Play Mode stops under it.</summary>
+        private void RestoreSequenceStatics()
+        {
+            if (_heldStatics.HasValue)
+            {
+                var (scheduler, held, introClock) = _heldStatics.Value;
+                BaseLiveController.CaptureIntroClock = introClock;
+                HomeMotion.CaptureScheduler = scheduler;
+                MedalClock.Held = held;
+                _heldStatics = null;
+            }
+            _homeClock.Reset();
+            Time.captureDeltaTime = _previousDelta;
         }
 
         private void BeginSequence(Shot shot, string stem)
@@ -180,13 +189,31 @@ namespace OpenSekai.EditorTools.Screenshots
                 }
                 string name = Shot.FrameName(_sequence.file, _sequence.frames);
                 string path = Path.Combine(_request.outDir, _sequence.file, name);
-                byte[] png = texture.EncodeToPNG();
-                // A failed write must never leave a truncated numbered frame for the editing software.
-                File.WriteAllBytes(path + ".part", png);
-                File.Move(path + ".part", path);
+                WritePng(path, texture.EncodeToPNG());
                 _sequence.frames++;
             }
             finally { Object.Destroy(texture); }
+        }
+
+        /// <summary>
+        /// Writes <paramref name="png"/> beside <paramref name="path"/> and moves it in, so a failed write
+        /// (a full disk, Play Mode stopped) never leaves a truncated picture, nor its partial file (X-H3).
+        /// </summary>
+        private static void WritePng(string path, byte[] png)
+        {
+            string part = path + ".part";
+            try
+            {
+                File.WriteAllBytes(part, png);
+                if (File.Exists(path)) File.Replace(part, path, null);
+                else File.Move(part, path);
+            }
+            catch
+            {
+                try { File.Delete(part); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+                throw;
+            }
         }
 
         private static byte Unmultiply(byte value, int alpha) => (byte)Math.Min(255, (value * 255 + alpha / 2) / alpha);
@@ -207,11 +234,13 @@ namespace OpenSekai.EditorTools.Screenshots
             _active = null;
             if (driver._sequence != null) driver.EndSequence("Play Mode stopped.");
             driver.DisposeStack();
+            driver.RestoreSequenceStatics();
             StopMotionClock();
             Time.captureDeltaTime = driver._previousDelta;
             AudioListener.volume = driver._previousVolume;
             driver.RestoreLiveSettings();
-            driver.SaveReport();
+            driver.DeletePreviewStore();
+            driver.TrySaveReport();
         }
     }
 

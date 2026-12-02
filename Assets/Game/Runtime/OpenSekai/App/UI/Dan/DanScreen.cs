@@ -316,9 +316,10 @@ namespace OpenSekai.App.UI
 
         internal void Back()
         {
+            // The arrow goes back the same way as the back key: a panel open on the result page first.
             if (_result.IsOpen)
             {
-                CloseResult();
+                if (!_result.TryHandleBack()) CloseResult();
                 return;
             }
 
@@ -760,7 +761,8 @@ namespace OpenSekai.App.UI
             Select(service.Definition.Id);
             DanRecord record = Find(service.Definition.Id);
             ShowResult(new DanResultModel(service.Definition, service.Attempt, service.NewlyAwarded, record?.Equipped == true,
-                service.Phase == DanPhase.Error ? service.Error : null,
+                service.Phase != DanPhase.Error ? null
+                    : (service.SaveFailed ? "成绩没能保存：" : "后续曲目没能开始：") + service.Error,
                 SongsOf(record ?? new DanRecord(service.Definition, Array.Empty<DanAttempt>(), false, false)),
                 service.ReachedAchievementIds), true);
         }

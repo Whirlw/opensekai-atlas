@@ -13,7 +13,7 @@ namespace OpenSekai.App.UI
                 loudness: loudness, persistBrowsePreferences: true);
             foreach (var step in _view.BuildLayout(_presenter)) yield return step;
             yield return null;
-            foreach (var step in _view.BuildInitialListing()) yield return step;
+            foreach (var step in _view.BuildInitialListing(() => IsFinishing)) yield return step;
         }
 
     }

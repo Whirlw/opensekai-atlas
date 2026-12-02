@@ -24,6 +24,7 @@ namespace Sekai.Core.Live
 		private int _cursor;
 		private (double spawn, NextRushConnectorSound sound)[] _manualOrder;
 		private readonly int[] _reserved = new int[2];
+		private int _audioGeneration = NoteAudioBus.Generation;
 		internal Func<string, uint> Play = cue =>
 		{
 			var sound = SoundManager.Instance;
@@ -89,6 +90,13 @@ namespace Sekai.Core.Live
 						_pending[i] = hold;
 					}
 				}
+			}
+			if (_audioGeneration != NoteAudioBus.Generation)
+			{
+				// The new output device stopped both loops; voice the current owners again (R-B-g6).
+				_audioGeneration = NoteAudioBus.Generation;
+				Array.Clear(_playing, 0, _playing.Length);
+				Array.Clear(_handles, 0, _handles.Length);
 			}
 			for (int channel = 0; channel < 2; channel++)
 			{

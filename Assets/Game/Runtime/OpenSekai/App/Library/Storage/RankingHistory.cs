@@ -28,6 +28,13 @@ namespace OpenSekai.App.Library
         private List<CustomMusicScorePlayHistoryRecord> _timeline = new();
         internal Func<DanArchive> DanSource { private get; set; }
         internal Func<AchievementClaims> ClaimsSource { private get; set; }
+
+        /// <summary>
+        /// Reads the 段位 archive and the claims for <see cref="Preload"/>, on a worker thread, with a stamp of
+        /// the files they came from; <see cref="SourcesStamp"/> gives the stamp of the files as they are now.
+        /// </summary>
+        internal Func<(DanArchive Dan, AchievementClaims Claims, string Stamp)> PreloadSources { private get; set; }
+        internal Func<string> SourcesStamp { private get; set; }
         private AchievementIndex _achievements;
         internal event Action Appended;
 
@@ -166,7 +173,18 @@ namespace OpenSekai.App.Library
         {
             if (_bytes >= 0 || _preload != null) return;
             string path = _path;
-            _preload = Task.Run(() => Load(path));
+            var sources = PreloadSources;
+            _preload = Task.Run(() =>
+            {
+                Loaded loaded = Load(path);
+                if (sources == null) return loaded;
+                // The achievement index is the other long part of a first read (history × every goal);
+                // it is built here too, for the store to take when the 段位 and claim files are unchanged (X-D6).
+                var (dan, claims, stamp) = sources();
+                loaded.Achievements = AchievementIndex.Build(loaded.Timeline, dan, claims?.RetryEvents);
+                loaded.SourcesStamp = stamp;
+                return loaded;
+            });
         }
 
         private void EnsureLoaded(bool force = false)
@@ -177,6 +195,8 @@ namespace OpenSekai.App.Library
             loaded ??= Load(_path);
             _timeline = loaded.Timeline;
             InvalidateAchievements();
+            if (loaded.Achievements != null && loaded.SourcesStamp != null && loaded.SourcesStamp == SourcesStamp?.Invoke())
+                _achievements = loaded.Achievements;
             _board = loaded.Board;
             _ids.Clear();
             _ids.UnionWith(loaded.Ids);
@@ -229,6 +249,8 @@ namespace OpenSekai.App.Library
             internal RankingSettlement Last;
             internal long PlayCoins;
             internal long Bytes;
+            internal AchievementIndex Achievements;
+            internal string SourcesStamp;
         }
 
         // An explicit retry of an older committed play returns its original before/after standings.
@@ -250,7 +272,13 @@ namespace OpenSekai.App.Library
         {
             if (!File.Exists(path)) yield break;
             int lineNumber = 0;
-            foreach (string line in File.ReadLines(path))
+            // Shared for writing: a read (the worker's read-ahead above all) must never make a play's save
+            // fail with a sharing violation. A line appended meanwhile is at worst cut off, which is skipped,
+            // and the size taken before the read already marks such a read stale.
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            string line;
+            while ((line = reader.ReadLine()) != null)
             {
                 lineNumber++;
                 CustomMusicScorePlayHistoryRecord record;

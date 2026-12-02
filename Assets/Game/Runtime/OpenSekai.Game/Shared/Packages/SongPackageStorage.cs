@@ -21,18 +21,46 @@ namespace OpenSekai.Shared.Packages
 
 		public static string PlayHistoryPath => Path.Combine(ActivePlayerDirectory(RootDirectory), PLAY_HISTORY_FILE_NAME);
 
+		public const string ACTIVE_ARCHIVE_POINTER = "active";
+
+		/// <summary>Names the generation that was active before the last switch; empty for the original one.</summary>
+		public const string PREVIOUS_ARCHIVE_POINTER = "previous";
+
 		// Before the first restore, games continue appending to the original history file.
+		// A pointer cut off by a power loss falls back to the generation it replaced, which is
+		// kept until the next switch, and from there to the original history (R-I4).
 		public static string ActivePlayerDirectory(string root)
 		{
-			string pointer = Path.Combine(root, "PlayerArchives", "active");
-			if (!File.Exists(pointer)) return root;
-			string generation = File.ReadAllText(pointer);
-			if (!Guid.TryParseExact(generation, "N", out _))
-				throw new InvalidDataException("Invalid player archive identifier.");
-			string directory = Path.Combine(root, "PlayerArchives", generation);
-			if (!File.Exists(Path.Combine(directory, PLAY_HISTORY_FILE_NAME)))
-				throw new InvalidDataException("Active player archive is missing.");
-			return directory;
+			string archives = Path.Combine(root, "PlayerArchives");
+			string active = Path.Combine(archives, ACTIVE_ARCHIVE_POINTER);
+			// No pointer at all is the original history, unless a switch wrote "previous": then the active
+			// pointer was lost mid-write and the generation it replaced still holds the newer history.
+			if (!File.Exists(active) && !File.Exists(Path.Combine(archives, PREVIOUS_ARCHIVE_POINTER))) return root;
+			if (TryGeneration(archives, active, out string directory)) return directory;
+			if (TryGeneration(archives, Path.Combine(archives, PREVIOUS_ARCHIVE_POINTER), out directory))
+			{
+				Debug.LogWarning("[Profile] The active player archive is unreadable; using the previous one.");
+				return directory;
+			}
+			Debug.LogWarning("[Profile] The active player archive is unreadable; using the original history.");
+			return root;
+		}
+
+		private static bool TryGeneration(string archives, string pointer, out string directory)
+		{
+			directory = null;
+			try
+			{
+				if (!File.Exists(pointer)) return false;
+				string generation = File.ReadAllText(pointer).Trim();
+				if (!Guid.TryParseExact(generation, "N", out _)) return false;
+				directory = Path.Combine(archives, generation);
+				return File.Exists(Path.Combine(directory, PLAY_HISTORY_FILE_NAME));
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
+				return false;
+			}
 		}
 
 		public static SongPackage[] LoadAllEntries()

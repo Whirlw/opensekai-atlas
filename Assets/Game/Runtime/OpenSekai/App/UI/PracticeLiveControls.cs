@@ -28,6 +28,7 @@ namespace OpenSekai.App.UI
         private const float LEAVE_SECONDS = 0.25f;
         // Two places closer than this are the same place: half of the finest step.
         private const double SAME_PLACE_SECONDS = 0.005d;
+        private const int MAX_MARKS = PracticeMarkerStore.MAX_MARKS;
 
         private IPracticeControls _controls;
         private PracticeMarkerStore _store;
@@ -53,6 +54,8 @@ namespace OpenSekai.App.UI
         private long _displayedSecond = long.MinValue;
         private bool? _displayedOnMark;
         private float _scrubbed = float.NaN;
+        private float _nextScrubSeek;
+        private const float SCRUB_SEEK_INTERVAL = 0.1f;
 
         internal static void Create(Transform parent, IPracticeControls controls) =>
             Create(parent, controls, false, PracticeMarkerStore.Shared, PlaySessionContext.ChartHash);
@@ -309,6 +312,14 @@ namespace OpenSekai.App.UI
             if (double.IsNaN(_anchor)) return;
             int index = MarkAtAnchor();
             if (index >= 0) _marks.RemoveAt(index);
+            else if (_marks.Count >= MAX_MARKS)
+            {
+                // Every mark is a view and a hit area on the bar; past this many they only overlap (X-A11).
+                _position.text = $"最多 {MAX_MARKS} 个标记";
+                _errorUntil = Time.unscaledTime + 2f;
+                _displayedSecond = long.MinValue;
+                return;
+            }
             else
             {
                 _marks.Add(_anchor);
@@ -425,7 +436,20 @@ namespace OpenSekai.App.UI
             _displayedRate = double.NaN;
         }
 
-        public bool ContainsControl(Vector2 position) => _menu.gameObject.activeSelf;
+        // Only the panels and the bar capture a touch; the gaps between them, the judgement line
+        // included, stay with the lanes so a finger resting there plays on after resuming. The menu
+        // is on an overlay canvas, so a hit test needs no camera (X-A11).
+        public bool ContainsControl(Vector2 position)
+        {
+            if (!_menu.gameObject.activeSelf) return false;
+            foreach (Transform child in _menu)
+            {
+                if (child.gameObject.activeSelf && child is RectTransform rect
+                    && RectTransformUtility.RectangleContainsScreenPoint(rect, position, null))
+                    return true;
+            }
+            return false;
+        }
 
         private void Update() => Refresh();
 
@@ -437,9 +461,23 @@ namespace OpenSekai.App.UI
                 if (_menu.gameObject.activeSelf) Fade(Time.unscaledDeltaTime);
                 return;
             }
-            // The lane follows the thumb: one seek per frame while it moves.
-            if (!_slider.Scrubbing) _scrubbed = float.NaN;
-            else if (_scrubbed != _slider.value) SeekTo(_scrubbed = _slider.value);
+            // The lane follows the thumb. A seek rebuilds the whole take's judgement state and previews
+            // the chart, so while it moves it seeks at most every SCRUB_SEEK_INTERVAL; the last place
+            // the thumb was left at is always sought (X-A3).
+            if (_slider.Scrubbing)
+            {
+                if (_scrubbed != _slider.value && Time.unscaledTime >= _nextScrubSeek)
+                {
+                    SeekTo(_scrubbed = _slider.value);
+                    _nextScrubSeek = Time.unscaledTime + SCRUB_SEEK_INTERVAL;
+                }
+            }
+            else
+            {
+                if (!float.IsNaN(_scrubbed) && _scrubbed != _slider.value) SeekTo(_slider.value);
+                _scrubbed = float.NaN;
+                _nextScrubSeek = 0f;
+            }
             bool visible = _controls.Paused || (_controls.Completed && !_hideCompleted);
             if (visible != _menu.gameObject.activeSelf)
             {

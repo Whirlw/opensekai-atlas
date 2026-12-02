@@ -509,10 +509,13 @@ namespace Sekai.Core.Live
 			}
 
 			float leadIn = LiveConfig.GetNoteDisplayOffsetTime(BootData?.LiveSettingData?.NoteSpeed ?? 6f);
-			float audioAdvance = UsesSourceClock ? 0f : timingCompensation.AudioAdvanceMs / 1000f;
+			// Every time here is where it is heard on the timeline. The audio latency L plays the file L
+			// ahead (file = timeline + L) so that each sample reaches the ear at its own file time: the
+			// notes, the audible start and the audible end all keep their file times. Taking L off the end
+			// gave the moment the last sample is sent, cutting the run-out by L (code review X-A8).
 			float lastJudgement = last + Math.Max(0f, (float)-LogicClockOffset);
 			timelineSpan = new OpenSekai.Shared.Live.Simulation.LiveTimelineSpan(
-				musicStart, musicEnd - audioAdvance, first, lastJudgement, leadIn, playbackStart, playbackEnd);
+				musicStart, musicEnd, first, lastJudgement, leadIn, playbackStart, playbackEnd);
 			TraceTimeline("span " + timelineSpan);
 		}
 

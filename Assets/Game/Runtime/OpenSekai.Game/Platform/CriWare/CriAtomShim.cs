@@ -751,6 +751,23 @@ namespace CriWare
 			return true;
 		}
 
+		private static void EnsureNoteBus()
+		{
+			if (NoteBus != null) return;
+			var host = new GameObject("Note audio");
+			host.transform.SetParent(_root.transform, false);
+			NoteBus = host.AddComponent<NoteAudioBus>();
+			NoteBus.Initialize();
+		}
+
+		/// <summary>Creates the note bus and decodes the cue's samples before the first note needs them (R-B-g2).</summary>
+		internal static void PrewarmNoteClips(CriAtomExAcb.CueAudioClip[] clips)
+		{
+			if (clips == null || clips.Length == 0 || !EnsureInitialized()) return;
+			EnsureNoteBus();
+			NoteBus.Prewarm(clips);
+		}
+
 		public static CriAtomExPlayback Play(AudioClip clip, float _volume, float startTimeSeconds)
 		{
 			if (clip == null)
@@ -771,13 +788,7 @@ namespace CriWare
 
 			if (priority == SoundManager.NotePriority)
 			{
-				if (NoteBus == null)
-				{
-					var host = new GameObject("Note audio");
-					host.transform.SetParent(_root.transform, false);
-					NoteBus = host.AddComponent<NoteAudioBus>();
-					NoteBus.Initialize();
-				}
+				EnsureNoteBus();
 				NoteBus.SetVolume(_volume);
 				uint mixed = NoteBus.Play(clips, loop, dspTime, requestSequence);
 				if (mixed != 0) return new CriAtomExPlayback(mixed);

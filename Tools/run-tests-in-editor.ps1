@@ -162,6 +162,7 @@ function Invoke-TestRun {
     $statusRelative = if ($start.StatusPath) { $start.StatusPath } else { 'Temp/pipeline_test_status.json' }
     $statusPath = Join-Path $ProjectRoot $statusRelative
     $deadline = $startedAt.AddSeconds($TimeoutSec + 120)
+    $noTestsSince = $null
 
     while ([DateTime]::UtcNow -lt $deadline) {
         Start-Sleep -Seconds 1
@@ -187,7 +188,22 @@ function Invoke-TestRun {
         if ($status.status -eq 'completed') {
             return [pscustomobject]@{ Data = $status; Raw = $raw }
         }
-        if ($status.status -notin @('running', 'no_tests')) {
+        # A filter that matches nothing can sit at no_tests instead of completing; reported as an
+        # empty run once it holds, rather than after the whole timeout (X-H5).
+        if ($status.status -eq 'no_tests') {
+            if (-not $noTestsSince) { $noTestsSince = [DateTime]::UtcNow }
+            if (([DateTime]::UtcNow - $noTestsSince).TotalSeconds -ge 20) {
+                $empty = [pscustomobject]@{
+                    status = 'no_tests'
+                    summary = [pscustomobject]@{ total = 0; passed = 0; failed = 0; skipped = 0 }
+                    results = @()
+                }
+                return [pscustomobject]@{ Data = $empty; Raw = $raw }
+            }
+            continue
+        }
+        $noTestsSince = $null
+        if ($status.status -ne 'running') {
             throw "The $modeName run ended as '$($status.status)': $($status.message)"
         }
     }

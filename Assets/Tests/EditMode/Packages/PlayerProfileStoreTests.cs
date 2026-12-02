@@ -138,6 +138,28 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
+        public void ARefusedSettingsWriteNeitherFailsTheCoinsNorKeepsATakenBackStageForGood()
+        {
+            // The settings file's folder is a file: every settings write fails until it goes.
+            string blocker = Path.Combine(_root, "blocked");
+            File.WriteAllText(blocker, string.Empty);
+            var settings = new OpenSekai.Shared.Settings.LiveSettingsStore(Path.Combine(blocker, "live-settings.json"));
+            var store = new PlayerProfileStore(_sourceRoot, settings);
+            store.RedeemCoinCode("debug-coins");
+            string stage = Sekai.LiveStages.DEEP_SPACE;
+            store.SpendCoins("stage", Sekai.LiveStages.ItemId(stage), 1000);
+            settings.Load().LiveBackgroundId = stage;
+
+            // Taking the purchase back is what the balance rests on; the stage waits for a write that works (X-E3).
+            Assert.That(store.RecalculateCoins(), Is.EqualTo(60));
+            Assert.That(store.ReadPurchases(), Is.Empty);
+            Assert.That(settings.Load().LiveBackgroundId, Is.EqualTo(stage));
+            File.Delete(blocker);
+            Assert.That(store.ReadCoins(), Is.EqualTo(60));
+            Assert.That(settings.Load().LiveBackgroundId, Is.Null);
+        }
+
+        [Test]
         public void PurchaseOnlyMergeCanBeCancelledAndConflictingReceiptsLeaveTheWalletIntact()
         {
             _source.ExportBackup(_backup);
@@ -231,6 +253,46 @@ namespace OpenSekai.Tests.EditMode.Packages
             Assert.That(_target.ConfirmImport(preview.Id).Best30.Total, Is.EqualTo(600));
         }
 
+        [TestCase("")]
+        [TestCase("0123")]
+        [TestCase("missing")]
+        [TestCase("pointer gone")]
+        public void ACutOffActivePointerFallsBackToTheGenerationItReplaced(string damage)
+        {
+            Save(_source, "c", "C");
+            _source.ExportBackup(_backup);
+            _source.DeleteHistory(_source.ReadHistory(0, 10).Records.Single(p => p.RecordId == "c"));
+            string kept = SongPackageStorage.ActivePlayerDirectory(_sourceRoot);
+            _source.DeleteHistory(_source.ReadHistory(0, 10).Records.Single(p => p.RecordId == "b"));
+            Assert.That(Directory.Exists(kept), Is.True, "The replaced generation stays until the next switch.");
+            Assert.That(File.Exists(Path.Combine(_sourceRoot, "PlayHistory.jsonl")), Is.False, "The original history retires once a generation replaced it.");
+
+            string pointer = Path.Combine(_sourceRoot, "PlayerArchives", "active");
+            if (damage == "missing")
+                File.Delete(Path.Combine(SongPackageStorage.ActivePlayerDirectory(_sourceRoot), "PlayHistory.jsonl"));
+            else if (damage == "pointer gone")
+                File.Delete(pointer);
+            else
+                File.WriteAllText(pointer, damage);
+
+            Assert.That(SongPackageStorage.ActivePlayerDirectory(_sourceRoot), Is.EqualTo(kept));
+            var reopened = new PlayerProfileStore(_sourceRoot);
+            Assert.That(reopened.ReadHistory(0, 10).Records.Select(p => p.RecordId), Is.EquivalentTo(new[] { "a", "b" }));
+            // The fallback is a working archive: the next switch starts from it.
+            reopened.DeleteHistory(reopened.ReadHistory(0, 10).Records.Single(p => p.RecordId == "a"));
+            Assert.That(new PlayerProfileStore(_sourceRoot).ReadHistory(0, 10).Records.Single().RecordId, Is.EqualTo("b"));
+        }
+
+        [Test]
+        public void ACutOffFirstPointerFallsBackToTheOriginalHistory()
+        {
+            _source.ExportBackup(_backup);
+            _source.DeleteHistory(_source.ReadHistory(0, 10).Records.Single(p => p.RecordId == "b"));
+            File.WriteAllText(Path.Combine(_sourceRoot, "PlayerArchives", "active"), "");
+            Assert.That(SongPackageStorage.ActivePlayerDirectory(_sourceRoot), Is.EqualTo(_sourceRoot));
+            Assert.That(new PlayerProfileStore(_sourceRoot).ReadHistory(0, 10).TotalCount, Is.EqualTo(2));
+        }
+
         [Test]
         public void FailedPointerWriteLeavesOriginalDataAndPreviewCanRetry()
         {
@@ -302,7 +364,6 @@ namespace OpenSekai.Tests.EditMode.Packages
 
         [TestCase("{}")]
         [TestCase("{\"schemaVersion\":99,\"title\":\"future\"}")]
-        [TestCase("{torn")]
         public void UnrestorableJournalCannotReplaceAGoodBackupOrAuthorizeClearing(string unsupported)
         {
             _source.ExportBackup(_backup);
@@ -331,14 +392,59 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
-        public void DeletingOneRunPreservesUnrelatedUnreadableLines()
+        public void DeletingOneRunPreservesUnrelatedRowsItCannotRestore()
         {
             string path = Path.Combine(_sourceRoot, "PlayHistory.jsonl");
-            File.AppendAllLines(path, new[] { "{torn" });
+            const string FUTURE = "{\"schemaVersion\":99,\"title\":\"future\"}";
+            File.AppendAllLines(path, new[] { FUTURE, "{torn" });
             _source.DeleteHistory(_source.ReadHistory(0, 10).Records.First());
             string current = Path.Combine(SongPackageStorage.ActivePlayerDirectory(_sourceRoot), "PlayHistory.jsonl");
-            Assert.That(File.ReadAllLines(current), Does.Contain("{torn"));
+            Assert.That(File.ReadAllLines(current), Does.Contain(FUTURE));
+            Assert.That(File.ReadAllLines(current), Does.Not.Contain("{torn"), "a cut-off line is dropped by the export rule");
             Assert.That(_source.HasCurrentBackup, Is.False);
+        }
+
+        /// <summary>
+        /// A line cut short by a failed append is left out of the backup and counted. Before, it failed every
+        /// export, so the history could never be backed up or cleared (code review 2026-12-02 I2).
+        /// </summary>
+        [TestCase("{torn")]
+        [TestCase("{\"schemaVersion\":3,\"recordId\":\"cut")]
+        public void ACutOffLineIsSkippedSoTheHistoryCanBeBackedUpAndCleared(string torn)
+        {
+            string path = Path.Combine(_sourceRoot, "PlayHistory.jsonl");
+            File.AppendAllText(path, torn);
+            using (var stream = new FileStream(path, FileMode.Append)) stream.Write(new byte[] { 0x0A, 0xFF, 0xFE, 0x0A }, 0, 4);
+            _source.ExportBackup(_backup);
+            Assert.That(_source.LastExportSkippedRows, Is.EqualTo(2));
+            Assert.That(_source.HasCurrentBackup, Is.True);
+            _source.DeleteAllHistory();
+            Assert.That(_source.ReadHistory(0, 10).TotalCount, Is.Zero);
+            _source.ConfirmImport(_source.PreviewBackup(_backup).Id);
+            Assert.That(_source.ReadHistory(0, 10).TotalCount, Is.EqualTo(2));
+        }
+
+        /// <summary>
+        /// A row whose text really holds U+FFFD, written as valid UTF-8, is a row like any other: only bytes that
+        /// are not UTF-8 make a line damaged (code review recheck of I2).
+        /// </summary>
+        [Test]
+        public void ARowWhoseTextHoldsAReplacementCharacterIsKept()
+        {
+            string path = Path.Combine(_sourceRoot, "PlayHistory.jsonl");
+            var row = Newtonsoft.Json.Linq.JObject.Parse(File.ReadLines(path).First(line => !string.IsNullOrWhiteSpace(line)));
+            row["recordId"] = "replacement-character-row";
+            // Any text field will do; the chart key is one every row carries.
+            row["scoreKey"] = "曲名�";
+            File.AppendAllText(path, row.ToString(Newtonsoft.Json.Formatting.None) + "\n", new System.Text.UTF8Encoding(false));
+            int before = _source.ReadHistory(0, 10).TotalCount;
+
+            _source.ExportBackup(_backup);
+            Assert.That(_source.LastExportSkippedRows, Is.Zero);
+            _source.DeleteAllHistory();
+            _source.ConfirmImport(_source.PreviewBackup(_backup).Id);
+            Assert.That(_source.ReadHistory(0, 10).TotalCount, Is.EqualTo(before));
+            Assert.That(_source.ReadHistory(0, 10).Records.Select(r => r.ScoreKey), Does.Contain("曲名�"));
         }
 
         [Test]

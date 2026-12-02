@@ -19,7 +19,7 @@ namespace OpenSekai.App.UI
     {
         internal enum Place
         {
-            /// <summary>Somewhere that is not offered to, or a card is open there: skip this time.</summary>
+            /// <summary>Somewhere that is not offered to, or a card is open there: keep the look for a place that is.</summary>
             Elsewhere,
 
             /// <summary>On its way to a page (the splash, a page opening): look again next frame.</summary>
@@ -97,10 +97,12 @@ namespace OpenSekai.App.UI
         {
             if (!_pending || Where == null || (_prompt != null && _prompt.IsOpen)) return;
             Place place = Where();
-            if (place == Place.Waiting) return;
+            // A link copied while the library or the shop was in front is offered once the player is back
+            // where it can be (X-G9), not dropped.
+            if (place == Place.Waiting || place == Place.Elsewhere) return;
             _pending = false;
             // Off in the settings, the clipboard is not read at all.
-            if (place != Place.Elsewhere && Sekai.ApplicationLocalSettings.LoadFromStorage().DetectClipboard) Look();
+            if (Sekai.ApplicationLocalSettings.LoadFromStorage().DetectClipboard) Look();
         }
 
         private void Look()

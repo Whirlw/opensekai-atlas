@@ -6,7 +6,7 @@ Draws every medal of an achievement series to a PNG without Unity, and checks th
 .DESCRIPTION
 Compiles the App's runtime code (Assets/Game/Runtime/OpenSekai) together with Tools/medal-lab/MedalLab.cs
 with the Roslyn that ships in PowerShell, then draws each medal of the series the way the pages place it:
-the reward panel's large plate, the profile's, the picker's (also locked), the home chip, the reward
+the reward panel's large plate, the profile's and picker's (one 400x80 plate, also locked), the home chip, the reward
 thumbnail, the band's emblem and the disc. Rare levels add their motions at each -Times. The report lists
 each level's vertices per layer, its face's mean OKLab lightness and chroma (face L, C), its frame's
 lightness (frame L) and anything past the bounds AchievementMedalArtTests checks.
@@ -25,7 +25,7 @@ pwsh -NoProfile -File Tools/medal-lab.ps1 -Series GREAT -Levels 4 -Only large,mo
 param(
     [string]$Series,
     [string]$Out,
-    # Only compiles the App's runtime code, as a quick check without Unity.
+    # Only compiles the App's runtime code, as a quick check without Unity: every error fails it (no stubs).
     [switch]$CompileOnly,
     [float]$Scale = 1.25,
     # Seconds to draw a rare medal's motions at; a comma-separated list works too.
@@ -83,10 +83,13 @@ $options = [Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions]::new([Micros
 $compilation = [Microsoft.CodeAnalysis.CSharp.CSharpCompilation]::Create('OpenSekai.App', $trees, $refs, $options)
 $work = Join-Path ([IO.Path]::GetTempPath()) 'medal-lab'
 New-Item -ItemType Directory -Force $work | Out-Null
+# The assembly is loaded from its bytes and its file deleted at once; sweep any an older version left.
+Get-ChildItem $work -Filter 'OpenSekai.App.*.dll' | Where-Object LastWriteTime -lt (Get-Date).AddHours(-1) |
+    Remove-Item -ErrorAction SilentlyContinue
 $dll = Join-Path $work ("OpenSekai.App.{0}.dll" -f [Guid]::NewGuid().ToString('N'))
 $emit = [Microsoft.CodeAnalysis.FileSystemExtensions]::Emit($compilation, $dll)
 $errors = $emit.Diagnostics | Where-Object { $_.Severity -eq [Microsoft.CodeAnalysis.DiagnosticSeverity]::Error }
-if (-not $emit.Success) {
+if (-not $emit.Success -and -not $CompileOnly) {
     # Several series are drawn at once, each in its own SpecialPlateArt.<Name>.cs. When only such files fail, they are
     # probably half written by someone else: each stands in as a stub whose factories return null, and the rest is drawn.
     $failing = @($errors | ForEach-Object { $_.Location.SourceTree.FilePath } | Select-Object -Unique)
@@ -144,7 +147,8 @@ foreach ($path in $unityRefs) { $byName[[IO.Path]::GetFileNameWithoutExtension($
     return $null
 })
 try {
-    $assembly = [Reflection.Assembly]::LoadFrom($dll)
+    $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($dll))
+    Remove-Item $dll -ErrorAction SilentlyContinue
     $lab = $assembly.GetType('OpenSekai.App.UI.MedalLab')
     $report = $lab.GetMethod('Run').Invoke($null, @($Series, [IO.Path]::GetFullPath($Out), [float]$Scale,
         [float[]]@($Times | ForEach-Object { [float]::Parse($_, [Globalization.CultureInfo]::InvariantCulture) }),
@@ -156,4 +160,7 @@ catch {
     while ($inner.InnerException) { $inner = $inner.InnerException }
     Write-Host ("medal lab failed: {0}`n{1}" -f $inner.Message, $inner.StackTrace)
     exit 1
+}
+finally {
+    Remove-Item $dll -ErrorAction SilentlyContinue
 }

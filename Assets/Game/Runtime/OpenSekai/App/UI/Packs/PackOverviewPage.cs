@@ -170,6 +170,17 @@ namespace OpenSekai.App.UI
                 _body.gameObject.SetActive(false);
                 _subtitle.text = string.Empty;
                 _hint.text = string.Empty;
+                if (Screen.IndexUnreadable)
+                {
+                    // Neither index generation reads: retrying cannot help, and imports are blocked too.
+                    _status.ShowError((Screen.LoadError ?? "无法读取资源包。")
+                        + "\n重置会把损坏的索引和已安装的文件移到一旁保存，然后以空索引重新开始，资源包需要重新导入。", () =>
+                    {
+                        Screen.ResetIndex();
+                        Refresh();
+                    }, "重置索引");
+                    return;
+                }
                 _status.ShowError(Screen.LoadError ?? "无法读取资源包。", () =>
                 {
                     Screen.Reload();

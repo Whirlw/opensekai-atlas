@@ -30,6 +30,7 @@ namespace OpenSekai.App.UI
         private const float FADE = 0.35f;
         private const float QUIT_WINDOW = 3f;
         private const string THUMBNAIL_DIRECTORY = "DanJackets";
+        private const int JACKET_CAPACITY = 4;
 
         /// <summary>Spacing between songs on the progress strip: spread up to the widest, never closer than the narrowest; past that it scrolls.</summary>
         private const float MIN_STEP = 165f;
@@ -169,12 +170,15 @@ namespace OpenSekai.App.UI
                     break;
                 }
                 case DanPhase.StartingSong:
-                    if (previous == DanPhase.Playing && service.SongNumber == 1)
+                    if (previous == DanPhase.Playing)
                     {
-                        var song = DanSongInfo.FromDirectory(service.SongDirectory(1), service.Definition.Songs[0]);
-                        // Owned by the outgoing Core scene while the first song is prepared again.
+                        // A retry back to the first song, or the next song with the rest turned off: the
+                        // live left behind gets the same cover and a way out as a rest gives (R-D-g2).
+                        int number = service.SongNumber;
+                        var song = DanSongInfo.FromDirectory(service.SongDirectory(number), service.Definition.Songs[number - 1]);
+                        // Owned by the outgoing Core scene while the song is prepared.
                         var loading = LibraryLoadingOverlay.Create(null, service.Quit);
-                        loading.Show(song.Title, "正在载入第 1 首…", null, DanStyles.ParseColor(service.Definition.Color));
+                        loading.Show(song.Title, "正在载入第 " + number + " 首…", null, DanStyles.ParseColor(service.Definition.Color));
                         RequestJacket(song, thumbnail =>
                         {
                             if (loading != null) loading.SetArtwork(thumbnail.Sprite, thumbnail.Palette.Accent);
@@ -198,8 +202,25 @@ namespace OpenSekai.App.UI
                     break;
                 default:
                     HideRest(false);
+                    ReleaseJackets();
                     break;
             }
+        }
+
+        /// <summary>
+        /// The overlay stays for the next course, but its jackets need not: once a course is over the
+        /// decoded thumbnails go and come back from the disk cache when the next course rests (X-D9).
+        /// </summary>
+        private void ReleaseJackets()
+        {
+            ++_jacketRequest;
+            if (_jacket != null)
+            {
+                _jacket.sprite = null;
+                _jacket.enabled = false;
+            }
+            _thumbnails?.Dispose();
+            _thumbnails = null;
         }
 
         private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
@@ -214,6 +235,7 @@ namespace OpenSekai.App.UI
             if (scene.name == "Library" || scene.name == "TransitionBlank")
             {
                 if (scene.name == "Library" || !_leaving) HideRest(scene.name == "Library");
+                if (scene.name == "Library" && _phase is DanPhase.Finished or DanPhase.Error or DanPhase.Idle) ReleaseJackets();
             }
         }
 
@@ -299,6 +321,7 @@ namespace OpenSekai.App.UI
         private void BindRest(DanDefinition definition, DanAttempt attempt, int songNumber, int life, IReadOnlyList<DanSongInfo> songs)
         {
             _restDuration = definition.RestSeconds;
+            _countdownShown = -1;
             DisarmQuit();
             _backArmedUntil = -1f;
             Color32 tint = DanStyles.ParseColor(definition.Color);
@@ -399,16 +422,24 @@ namespace OpenSekai.App.UI
         }
 
         private float _restDuration;
+        private int _countdownShown = -1;
 
         private void SetCountdown(float remaining)
         {
             float seconds = Mathf.Max(0f, remaining);
-            _countdown.text = Math.Ceiling(seconds).ToString(CultureInfo.InvariantCulture) + " 秒后自动开始";
+            // The label only changes once a second; the bar moves every frame.
+            int shown = (int)Math.Ceiling(seconds);
+            if (shown != _countdownShown)
+            {
+                _countdownShown = shown;
+                _countdown.text = shown.ToString(CultureInfo.InvariantCulture) + " 秒后自动开始";
+            }
             _countdownFill.rectTransform.anchorMax = new Vector2(_restDuration > 0 ? Mathf.Clamp01(seconds / _restDuration) : 0f, 1f);
         }
 
         private void SetLoading(string message)
         {
+            _countdownShown = -1;
             _countdown.text = message;
             _countdownFill.rectTransform.anchorMax = new Vector2(0f, 1f);
             PackWidgets.SetEnabled(_start, false);
@@ -421,15 +452,19 @@ namespace OpenSekai.App.UI
         {
             int request = ++_jacketRequest;
             if (info?.JacketPath == null) return;
-            LoadJacketAsync(info.JacketPath, info.JacketVersion, request, apply).Forget();
+            // A course shows a handful of jackets: keep only those decoded.
+            _thumbnails ??= new JacketThumbnails(Path.Combine(Application.temporaryCachePath, THUMBNAIL_DIRECTORY),
+                JacketThumbnails.DETAIL_SIZE, JACKET_CAPACITY);
+            LoadJacketAsync(_thumbnails, info.JacketPath, info.JacketVersion, request, apply).Forget();
         }
 
-        private async UniTaskVoid LoadJacketAsync(string path, long version, int request, Action<JacketThumbnail> apply)
+        private async UniTaskVoid LoadJacketAsync(JacketThumbnails thumbnails, string path, long version, int request,
+            Action<JacketThumbnail> apply)
         {
             JacketThumbnail thumbnail;
             try
             {
-                thumbnail = await _thumbnails.LoadAsync(path, version, _lifetime.Token);
+                thumbnail = await thumbnails.LoadAsync(path, version, _lifetime.Token);
             }
             catch (OperationCanceledException)
             {
@@ -511,7 +546,6 @@ namespace OpenSekai.App.UI
             scaler.matchWidthOrHeight = 0.5f;
             canvasObject.AddComponent<GraphicRaycaster>();
             _canvasRoot = (RectTransform)canvasObject.transform;
-            _thumbnails = new JacketThumbnails(Path.Combine(Application.temporaryCachePath, THUMBNAIL_DIRECTORY), JacketThumbnails.DETAIL_SIZE);
 
             BuildRest();
             _rest.gameObject.SetActive(false);

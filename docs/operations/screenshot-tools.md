@@ -281,9 +281,9 @@ powershell -File Tools/capture-screens.ps1 -StyleGuide -OutDir TestResults/scree
 
 保护措施：
 
-- 示例内容只在公司名为 `OpenSekaiSample` 的工程里安装，示例服务器也只在那里应答。在普通工程里用 `-Sample` 会报错，不会写入你的曲库。
+- 示例内容只在公司名为 `OpenSekaiSample` 的工程里安装，示例服务器也只在那里应答。在普通工程里用 `-Sample` 或 `-StyleGuide`，脚本启动前就会报错退出，不会改动你的曲库和曲库偏好。
 - `Tools/export-style-guide-images.ps1` 从当次 `report.json` 读取示例曲库安装状态，并校验每张源 PNG 的 SHA-256。缺少校验值的旧截图需要重新运行 `-StyleGuide`。
-- 副本里的 `ProjectSettings.asset` 是有意改过的，不要从副本提交它。
+- 副本里的 `ProjectSettings.asset` 是有意改过的。脚本在副本里给它设了 `skip-worktree`，副本里的 `git status`、`git add -A`、`git commit -a` 都不会带上它。
 - 加曲目时封面要自己画，不临摹任何已有的封面、标志或角色。
 
 用完先关掉它的编辑器，再 `git worktree remove --force <路径>`；数据在 `%USERPROFILE%/AppData/LocalLow/OpenSekaiSample`，可以整个删除。

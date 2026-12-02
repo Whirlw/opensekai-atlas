@@ -39,8 +39,7 @@ namespace Sekai
 
 		internal void MoveWithSkin(float time)
 		{
-			if (_skinRenderers != null)
-				foreach (var renderer in _skinRenderers) renderer.RestorePose();
+			// No restore before the move: Place tells what the move rewrote from what it left placed (X-B7).
 			Move(time);
 			if (_skinRenderers != null)
 				foreach (var renderer in _skinRenderers) renderer.Place();

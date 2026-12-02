@@ -95,6 +95,66 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ThePickerOpensInStepsAndOnlyATapWears()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "OpenSekai-MedalSteps-" + Guid.NewGuid().ToString("N"));
+            var store = new PlayerProfileStore(root);
+            var screen = ProfileScreen.Create(null);
+            try
+            {
+                foreach (AchievementGoal goal in AchievementGoals.All.Where(goal => goal.GivesMedal).Take(30))
+                    Assert.That(store.RedeemDebugCode("DEBUG-MEDAL-" + goal.Id), Is.Not.Null, goal.Id);
+                screen.Store = store;
+                screen.SetPresented(true, false);
+                yield return null;
+
+                screen.OpenMedals(0);
+                RectTransform content = screen.ModalLayer.Find("MedalPicker").GetComponentInChildren<ScrollRect>(true).content;
+                int Shown() => content.Cast<Transform>().Count(tile => tile.gameObject.activeSelf);
+                yield return null;
+                int first = Shown();
+                for (int frame = 0; frame < 30; frame++) yield return null;
+                int all = Shown();
+                Assert.That(all, Is.GreaterThanOrEqualTo(8), "a screenful of tiles");
+                Assert.That(first, Is.LessThan(all), "the opening draws a few plates a frame, not the screenful at once");
+
+                // Held: the reward shows and the release that follows is no click, as the input module decides it.
+                LibraryLongPress Hold(int place) => content.Find("Medal" + place).GetComponentInChildren<LibraryLongPress>();
+                void Release(LibraryLongPress hold, PointerEventData data)
+                {
+                    hold.OnPointerUp(data);
+                    if (data.eligibleForClick) ExecuteEvents.Execute(hold.gameObject, data, ExecuteEvents.pointerClickHandler);
+                }
+
+                var pointer = new PointerEventData(EventSystem.current) { eligibleForClick = true, button = PointerEventData.InputButton.Left };
+                LibraryLongPress held = Hold(2);
+                held.OnPointerDown(pointer);
+                yield return new WaitForSecondsRealtime(LibraryLongPress.HOLD_SECONDS + 0.15f);
+                Assert.That(screen.IsMedalRewardOpen, Is.True, "the held medal's reward");
+                Release(held, pointer);
+                Assert.That(store.Read().WornMedals[0], Is.Null, "a long press wears nothing");
+                screen.TryHandleBack();
+
+                var tap = new PointerEventData(EventSystem.current) { eligibleForClick = true, button = PointerEventData.InputButton.Left };
+                Hold(2).OnPointerDown(tap);
+                Release(Hold(2), tap);
+                Assert.That(store.Read().WornMedals[0], Is.Not.Null, "a tap on the same tile wears its medal");
+
+                // Gone while it still opens in steps: the steps stop without touching the destroyed tiles.
+                screen.OpenMedals(1);
+                yield return null;
+                UnityEngine.Object.Destroy(screen.gameObject);
+                screen = null;
+                for (int frame = 0; frame < 5; frame++) yield return null;
+            }
+            finally
+            {
+                if (screen != null) UnityEngine.Object.Destroy(screen.gameObject);
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DeletionsConfirmTwiceAndClearingAsksForABackup()
         {
             string root = Path.Combine(Path.GetTempPath(), "OpenSekai-HistoryUI-" + Guid.NewGuid().ToString("N"));
