@@ -34,6 +34,21 @@ public final class ChartBrowserActivity extends Activity {
     private static final int MUTED = Color.rgb(154, 166, 181);
     private static final int ACCENT = Color.rgb(157, 184, 255);
 
+    private static final String STORAGE = "tzi998.oss-cn-shanghai.aliyuncs.com";
+    private static final String NEXT_CHART = "/next/chart";
+    /**
+     * Reads zone and level the new site rendered for this exact chart: one detail block, and its
+     * preview link naming the same ID, so a page still changing to another chart answers null.
+     */
+    private static final String NEXT_LABELS = "(() => {const u=new URL(location.href);"
+        + "if(u.origin!=='https://opensekai.com'||u.pathname!=='/next/chart')return null;"
+        + "const id=u.searchParams.get('id');if(!id)return null;"
+        + "const z=document.querySelectorAll('.detail-zone'),d=document.querySelectorAll('.detail-difficulty');"
+        + "if(z.length!==1||d.length!==1||!document.querySelector('a[href=\"/next/preview?id='+CSS.escape(id)+'\"]'))return null;"
+        + "const zone=['quality','beginner','abstract'].find(x=>z[0].classList.contains(x));"
+        + "const m=d[0].textContent.match(/·\\s*(\\d+)\\s*$/);"
+        + "return zone&&m?[id,zone,Number(m[1])]:null})()";
+
     private WebView web;
     private TextView title;
     private TextView status;
@@ -140,25 +155,65 @@ public final class ChartBrowserActivity extends Activity {
             }
         });
         web.setDownloadListener((url, agent, disposition, mime, size) -> {
-            try {
-                String page = web.getUrl();
-                String id = chartId(page);
-                Uri file = Uri.parse(url);
-                boolean publisherFile = "https".equalsIgnoreCase(file.getScheme()) && file.getUserInfo() == null
-                    && (file.getPort() == -1 || file.getPort() == 443)
-                    && ("tzi998.oss-cn-shanghai.aliyuncs.com".equalsIgnoreCase(file.getHost())
-                        || (id != null && id.equals(chartId(url)) && "/download".equals(file.getPath())));
-                boolean matched = id != null && id.equals(rankedChartId) && publisherFile
-                    && ("/download".equals(Uri.parse(page).getPath()) || id.equals(chartId(url)));
-                MiniWebView.download(this, url, agent, disposition, mime, page, hosts,
-                    matched ? chartZone : null, matched ? chartLevel : 0);
-                status.setText("曲包下载中，完成后自动导入");
-                Toast.makeText(this, "曲包下载已开始，可继续浏览谱面或返回游戏", Toast.LENGTH_LONG).show();
-            } catch (Exception e) { status.setText(e.getMessage()); }
+            String page = web.getUrl();
+            String id = chartId(page);
+            if (id != null && NEXT_CHART.equals(Uri.parse(page).getPath())) {
+                // The new site (opensekai.com/next/) is a single-page app: it renders the labels after
+                // loading, and moves between charts without loading a page. Read them as the download starts.
+                view(NEXT_LABELS, result -> {
+                    String[] chart = labels(result, id);
+                    boolean matched = chart != null && storageZip(url);
+                    startDownload(url, agent, disposition, mime, page,
+                        matched ? chart[0] : null, matched ? Integer.parseInt(chart[1]) : 0);
+                });
+                return;
+            }
+            Uri file = Uri.parse(url);
+            boolean publisherFile = "https".equalsIgnoreCase(file.getScheme()) && file.getUserInfo() == null
+                && (file.getPort() == -1 || file.getPort() == 443)
+                && (STORAGE.equalsIgnoreCase(file.getHost())
+                    || (id != null && id.equals(chartId(url)) && "/download".equals(file.getPath())));
+            boolean matched = id != null && id.equals(rankedChartId) && publisherFile
+                && ("/download".equals(Uri.parse(page).getPath()) || id.equals(chartId(url)));
+            startDownload(url, agent, disposition, mime, page, matched ? chartZone : null, matched ? chartLevel : 0);
         });
         if (state == null || web.restoreState(state) == null) web.loadUrl(startUrl);
         if (android.os.Build.VERSION.SDK_INT >= 33)
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, () -> goBack());
+    }
+
+    private void startDownload(String url, String agent, String disposition, String mime, String page, String zone, int level) {
+        try {
+            MiniWebView.download(this, url, agent, disposition, mime, page, hosts, zone, level);
+            status.setText("曲包下载中，完成后自动导入");
+            Toast.makeText(this, "曲包下载已开始，可继续浏览谱面或返回游戏", Toast.LENGTH_LONG).show();
+        } catch (Exception e) { status.setText(e.getMessage()); }
+    }
+
+    private void view(String script, ValueCallback<String> callback) {
+        if (web == null) return;
+        web.evaluateJavascript(script, callback);
+    }
+
+    /** The new site's chart packages: a signed ZIP in the publisher's storage. */
+    private static boolean storageZip(String url) {
+        Uri file = Uri.parse(url);
+        String path = file.getPath();
+        return "https".equalsIgnoreCase(file.getScheme()) && file.getUserInfo() == null
+            && (file.getPort() == -1 || file.getPort() == 443) && STORAGE.equalsIgnoreCase(file.getHost())
+            && path != null && path.startsWith("/ojskcommunity/") && path.toLowerCase(Locale.ROOT).endsWith(".zip");
+    }
+
+    /** Zone and level from a labels script's answer, when it is about chart <code>id</code>. */
+    private static String[] labels(String result, String id) {
+        try {
+            JSONArray values = new JSONArray(result);
+            String zone = values.getString(1);
+            int level = values.getInt(2);
+            if (!id.equals(values.getString(0)) || level <= 0
+                || !("quality".equals(zone) || "beginner".equals(zone) || "abstract".equals(zone))) return null;
+            return new String[] { zone, Integer.toString(level) };
+        } catch (org.json.JSONException ignored) { return null; /* Unknown until checked by chart ID. */ }
     }
 
     private static String chartId(String page) {
@@ -166,7 +221,7 @@ public final class ChartBrowserActivity extends Activity {
         Uri uri = Uri.parse(page);
         if (!"https".equals(uri.getScheme()) || !"opensekai.com".equalsIgnoreCase(uri.getHost())
             || uri.getUserInfo() != null || (uri.getPort() != -1 && uri.getPort() != 443)
-            || !("/chart".equals(uri.getPath()) || "/download".equals(uri.getPath()))
+            || !("/chart".equals(uri.getPath()) || "/download".equals(uri.getPath()) || NEXT_CHART.equals(uri.getPath()))
             || uri.getQueryParameters("id").size() != 1) return null;
         String id = uri.getQueryParameter("id");
         return id != null && id.matches("[1-9][0-9]{0,15}") ? id : null;

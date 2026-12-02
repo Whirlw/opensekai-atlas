@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Storage;
 using UnityEngine;
@@ -49,10 +50,12 @@ namespace OpenSekai.Infrastructure.Packages
                 ? SonolusKey(server, name) : null;
         }
 
+        // A chart page or download link on opensekai.com: the old site's /chart and /download, or the
+        // new site's /next/chart (its downloads are signed storage links that carry no ID).
         private static string WebKey(string url)
         {
             if (!SongPackageSource.TryHttps(url, out var uri) || uri.Host != "opensekai.com" || !uri.IsDefaultPort
-                || (uri.AbsolutePath != "/chart" && uri.AbsolutePath != "/download")) return null;
+                || (uri.AbsolutePath != "/chart" && uri.AbsolutePath != "/download" && uri.AbsolutePath != "/next/chart")) return null;
             var ids = uri.Query.TrimStart('?').Split('&').Where(x => x.StartsWith("id=", StringComparison.Ordinal)).ToArray();
             return ids.Length == 1 && _id.IsMatch(ids[0].Substring(3)) ? "os-" + ids[0].Substring(3) : null;
         }
@@ -93,13 +96,22 @@ namespace OpenSekai.Infrastructure.Packages
         }
 
         internal static bool IsRankedLevel(SonolusServerAddress server, SonolusLevel level) =>
-            level != null && (IsSbuga(server) || (UntitledKey(server, level.Name) != null && IsStaffPick(level))
+            level != null && (IsSbuga(server) || (UntitledKey(server, level.Name) != null && IsStaffRated(level))
                 || (server?.NextSekaiLevelId(level.Name) != null && level.NextSekaiPublished == true)
                 || CommunityRanks.Approves(server, level));
 
-        internal static bool IsStaffPick(SonolusLevel level) => level?.Tags?.Any(tag =>
-            tag.Icon == "trophy" && (string.IsNullOrEmpty(tag.Title)
-                || string.Equals(tag.Title, "Staff Pick", StringComparison.OrdinalIgnoreCase))) == true;
+        /// <summary>Whether UntitledCharts' staff rated the level: Staff Pick or Spotlight, both Ranked.</summary>
+        internal static bool IsStaffRated(SonolusLevel level) => level?.Tags?.Any(tag => StaffRating(tag) != null) == true;
+
+        /// <summary>
+        /// The staff rating an UntitledCharts tag marks, as shown: 精选 (Staff Pick, a trophy) or
+        /// 聚光推荐 (Spotlight, an award); null for any other tag.
+        /// </summary>
+        internal static string StaffRating(SonolusTag tag) =>
+            tag == null ? null
+            : tag.Icon == "trophy" && (string.IsNullOrEmpty(tag.Title) || string.Equals(tag.Title, "Staff Pick", StringComparison.OrdinalIgnoreCase)) ? "精选"
+            : tag.Icon == "award" && (string.IsNullOrEmpty(tag.Title) || string.Equals(tag.Title, "Spotlight", StringComparison.OrdinalIgnoreCase)) ? "聚光推荐"
+            : null;
 
         internal static Verdict FromLevel(SonolusServerAddress server, SonolusLevel level, string scoreKey)
         {
@@ -134,16 +146,23 @@ namespace OpenSekai.Infrastructure.Packages
             Save(key, FromWeb(zone, publishedLevel, hash) ?? FromUnreadableResponse(hash, installedLevel));
         }
 
-        internal static Verdict ParseDetail(string html, string id)
+        /// <summary>
+        /// The verdict in opensekai.com's chart detail (<c>/web-api/chart.php?id=</c>):
+        /// <c>{"ok":true,"data":{"chart":{"id":761,"zone":"quality","playLevel":34,...}}}</c>.
+        /// Null when the answer is not about this chart or lacks its zone and level.
+        /// </summary>
+        internal static Verdict ParseChart(string json, string id)
         {
-            if (string.IsNullOrEmpty(html) || !_id.IsMatch(id)
-                || !html.Contains("href=\"/download?id=" + id + "\"")) return null;
-            var labels = Regex.Match(html, @"<div class=""detail-labels"">(?<body>.*?)</div>", RegexOptions.Singleline);
-            var body = labels.Groups["body"].Value;
-            var zone = Regex.Match(body, @"<span class=""zone-badge (quality|abstract|beginner)"">");
-            var level = Regex.Match(body, @"<span class=""badge [a-z]+""[^>]*>[^<]*·\s*([0-9]+)\s*</span>");
-            return zone.Success && int.TryParse(level.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int value)
-                ? FromWeb(zone.Groups[1].Value, value, null) : null;
+            if (string.IsNullOrEmpty(json) || !_id.IsMatch(id)) return null;
+            if (!(JToken.Parse(json) is JObject root) || root["ok"]?.Type != JTokenType.Boolean || !(bool)root["ok"]
+                || !(root["data"] is JObject data) || !(data["chart"] is JObject chart)) return null;
+            var chartId = chart["id"];
+            var level = chart["playLevel"];
+            var zone = chart["zone"];
+            if (chartId?.Type != JTokenType.Integer || chartId.ToString() != id
+                || level?.Type != JTokenType.Integer || zone?.Type != JTokenType.String) return null;
+            long value = (long)level;
+            return value is > 0 and <= int.MaxValue ? FromWeb((string)zone, (int)value, null) : null;
         }
 
         private static string PathOf(string key) => Path.Combine(Application.persistentDataPath, "ChartRanks", key + ".json");

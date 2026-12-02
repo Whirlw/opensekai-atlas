@@ -98,6 +98,68 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator DetailTagsRenderTheirTextAndWrapAboveTheTabs()
+        {
+            var address = SonolusServerAddress.Parse("https://coconut.sonolus.com/next-sekai");
+            var session = new SonolusSession(new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl), address);
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var item = new JObject
+            {
+                ["name"] = "test",
+                ["author"] = "##:LandiaMite#1454780",
+                ["tags"] = new JArray(
+                    new JObject { ["title"] = "269", ["icon"] = "heartHollow" },
+                    new JObject { ["title"] = "28", ["icon"] = "comment" },
+                    new JObject { ["title"] = "##TIME_RELATIVE:" + (now - 5 * 3_600_000L) },
+                    new JObject { ["title"] = "#EPILEPSY", ["icon"] = "warning" },
+                    new JObject { ["title"] = "#EXPLICIT", ["icon"] = "warning" },
+                    new JObject { ["title"] = "#MASTER" },
+                    new JObject { ["title"] = "#MULTI_FINGER" },
+                    new JObject { ["title"] = "#GIMMICK" },
+                    new JObject { ["title"] = "Dynamic Stages" },
+                    new JObject { ["title"] = "NCP 26.11" },
+                    new JObject { ["title"] = "CotW", ["icon"] = "medal" },
+                    new JObject { ["title"] = "#LONG_VERSION" },
+                    new JObject { ["title"] = "6+ Input" },
+                    new JObject { ["title"] = "##LOCALIZE:{\"en\":\"Next Charting Party 25.12 Finalist\"}" },
+                    new JObject { ["title"] = "#COLLABORATION" })
+            };
+            var details = SonolusLevelDetails.From(new JObject { ["item"] = item });
+            var screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                using var page = new SonolusLevelPage(screen, session, details.Level, (_, __) => UniTask.FromResult(details));
+                yield return null;
+
+                var right = (RectTransform)page.Root.Find("Main/Right");
+                var tags = (RectTransform)right.Find("Tags");
+                Assert.That(tags.rect.width, Is.GreaterThan(0f));
+                var chips = tags.Cast<RectTransform>().Where(chip => chip.gameObject.activeSelf).ToList();
+                var labels = chips.Select(chip => chip.GetComponentInChildren<TMP_Text>().text).ToList();
+                Assert.That(labels, Is.SupersetOf(new[] { "5 小时前", "光敏警告", "MASTER", "多指", "特殊机制", "动态舞台", "本周谱面", "长版" }));
+                Assert.That(right.Find("Credit-谱面作者").GetComponent<TMP_Text>().text, Is.EqualTo("LandiaMite#1454780"));
+
+                float rowStep = ServerWidgets.CHIP_HEIGHT;
+                Assert.That(chips.Sum(chip => chip.rect.width), Is.GreaterThan(tags.rect.width), "the tags are too many for one row");
+                Assert.That(chips.Select(chip => chip.anchoredPosition.y).Distinct().Count(), Is.GreaterThan(1), "the tags wrap onto a second row");
+                foreach (RectTransform chip in chips)
+                {
+                    Assert.That(chip.anchoredPosition.x + chip.rect.width, Is.LessThanOrEqualTo(tags.rect.width + 0.5f), labels[chips.IndexOf(chip)]);
+                    Assert.That(-chip.anchoredPosition.y + rowStep, Is.LessThanOrEqualTo(tags.rect.height + 0.5f), "every row is inside the tag strip");
+                }
+
+                var tabs = (RectTransform)right.Find("Tabs");
+                Assert.That(-tabs.anchoredPosition.y, Is.GreaterThanOrEqualTo(-tags.anchoredPosition.y + tags.rect.height), "the tabs sit below the last row");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator UninstalledDetailsDistinguishListeningTemporaryPlayAndDownload()
         {
             var address = SonolusServerAddress.Parse("example.invalid");

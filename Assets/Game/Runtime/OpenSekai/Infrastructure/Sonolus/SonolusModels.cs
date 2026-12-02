@@ -7,6 +7,8 @@ namespace OpenSekai.Infrastructure.Sonolus
 {
     // What the client reads from a Sonolus server. Parsing is tolerant: a missing or mistyped
     // field reads as empty, never throws, because servers add fields and leave optional ones out.
+    // Names a level, comment or record shows (title, artists, author...) are rendered as Sonolus
+    // text here; labels, tags and descriptions stay as sent and are rendered where shown.
     // Only what the game shows or downloads is kept; the raw level JSON is kept for the package's
     // sonolus-source.json. Spec: https://wiki.sonolus.com/custom-server-specs/
 
@@ -121,9 +123,9 @@ namespace OpenSekai.Infrastructure.Sonolus
                 Source = Json.String(value, "source"),
                 Version = (int)Json.Number(value, "version"),
                 Rating = Json.Number(value, "rating"),
-                Title = Json.String(value, "title") ?? name,
-                Artists = Json.String(value, "artists") ?? string.Empty,
-                Author = Json.String(value, "author") ?? string.Empty,
+                Title = Json.Text(value, "title") ?? name,
+                Artists = Json.Text(value, "artists") ?? string.Empty,
+                Author = Json.Text(value, "author") ?? string.Empty,
                 Tags = SonolusTag.ListFrom(value["tags"]),
                 EngineName = engine != null ? Json.String(engine, "name") : null,
                 EngineTitle = engine != null ? Json.String(engine, "title") : null,
@@ -545,9 +547,9 @@ namespace OpenSekai.Infrastructure.Sonolus
                 comments.Add(new SonolusComment
                 {
                     Name = Json.String(value, "name"),
-                    Author = Json.String(value, "author") ?? string.Empty,
+                    Author = Json.Text(value, "author") ?? string.Empty,
                     Time = time > 0d ? DateTimeOffset.FromUnixTimeMilliseconds((long)time) : (DateTimeOffset?)null,
-                    Content = Json.String(value, "content") ?? string.Empty
+                    Content = Json.Text(value, "content") ?? string.Empty
                 });
             }
 
@@ -578,9 +580,9 @@ namespace OpenSekai.Infrastructure.Sonolus
                     records.Add(new SonolusRecord
                     {
                         Name = Json.String(value, "name"),
-                        Rank = Json.String(value, "rank") ?? string.Empty,
-                        Player = Json.String(value, "player") ?? string.Empty,
-                        Value = Json.String(value, "value") ?? string.Empty
+                        Rank = Json.Text(value, "rank") ?? string.Empty,
+                        Player = Json.Text(value, "player") ?? string.Empty,
+                        Value = Json.Text(value, "value") ?? string.Empty
                     });
                 }
             }
@@ -601,6 +603,16 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
 
             return token.Type == JTokenType.String ? (string)token : token.ToString();
+        }
+
+        /// <summary>
+        /// A display field rendered as Sonolus text (<c>##:name#123</c> reads name#123), or null.
+        /// Only for text that never names a relative time, since the rendering is kept.
+        /// </summary>
+        internal static string Text(JObject value, string key)
+        {
+            string text = String(value, key);
+            return text == null ? null : SonolusText.Localize(text);
         }
 
         internal static double Number(JObject value, string key)

@@ -20,7 +20,7 @@ namespace OpenSekai.App.UI
             HEADING + "哪些谱面是 Ranked" + HEADING_END +
             "· sonolus.sbuga.com 上的全部谱面\n" +
             "· opensekai.com 标为「上架」的谱面\n" +
-            "· UntitledCharts 带 Staff Pick 标签的谱面\n" +
+            "· UntitledCharts 评为 Staff Pick 或 Spotlight 的谱面\n" +
             "· Next SEKAI 官方服务器已审核并发布的谱面\n" +
             "· 玩家在项目仓库申请、经审核收录的谱面（名单随版本更新）\n" +
             "从文件导入、本地制作或来自其他服务器的谱面都是 Unranked。\n" +

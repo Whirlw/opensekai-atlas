@@ -126,10 +126,9 @@ namespace OpenSekai.Infrastructure.Packages
                 if (key.StartsWith("os-", StringComparison.Ordinal))
                 {
                     string id = key.Substring(3);
-                    using var page = UnityWebRequest.Get("https://opensekai.com/chart?id=" + id);
-                    page.timeout = 8;
+                    using var page = Api("https://opensekai.com/web-api/chart.php?id=" + id);
                     await SonolusClient.SendAsync(page, 1024 * 1024, null, default);
-                    var verdict = ChartRankCache.ParseDetail(page.downloadHandler.text, id);
+                    var verdict = ChartRankCache.ParseChart(page.downloadHandler.text, id);
                     if (verdict == null) throw new InvalidDataException("未能识别上架状态");
                     // A publisher may replace the file under the same ID. Bind each fresh positive lookup to its bytes.
                     readingDetails = false;
@@ -175,32 +174,37 @@ namespace OpenSekai.Infrastructure.Packages
             });
         }
 
+        // opensekai.com's JSON API, the one its new site (opensekai.com/next/) reads.
+        private static UnityWebRequest Api(string url)
+        {
+            var request = UnityWebRequest.Get(url);
+            request.timeout = 8;
+            request.SetRequestHeader("Accept", "application/json");
+            return request;
+        }
+
         private static string Hex(byte[] digest) => BitConverter.ToString(digest).Replace("-", "").ToLowerInvariant();
 
-        internal static Uri PreviewRedirect(UnityWebRequest.Result result, long status, string error, string location)
+        /// <summary>
+        /// The chartview preview link in opensekai.com's preview answer
+        /// (<c>/web-api/chart-preview.php?id=</c>): <c>{"ok":true,"data":{"chartId":761,"url":"https://chartview.unipjsk.com/preview?cfg=...&amp;mode=preview",...}}</c>.
+        /// </summary>
+        internal static Uri PreviewTarget(string json, string id)
         {
-            // With redirectLimit = 0 Unity may report an intentional 302 stop as a connection error.
-            // Preserve an HTTP refusal as a retryable lookup, regardless of any Location header.
-            if (status >= 400)
-                throw new SonolusException(SonolusClient.DescribeStatus(status), status);
-            bool redirect = status is 301 or 302 or 303 or 307 or 308;
-            if (!redirect && result == UnityWebRequest.Result.ConnectionError)
-                throw SonolusException.ConnectionFailure(error);
-            if (!redirect || !SongPackageSource.TryHttps(location, out var uri) || !uri.IsDefaultPort
-                || uri.Host != "chartview.unipjsk.com" || uri.AbsolutePath != "/preview")
-                throw new InvalidDataException("无法获取用于核验的谱面数据");
-            return uri;
+            if (JToken.Parse(json) is JObject root && root["ok"]?.Type == JTokenType.Boolean && (bool)root["ok"]
+                && root["data"] is JObject data && data["chartId"]?.Type == JTokenType.Integer && data["chartId"].ToString() == id
+                && data["url"]?.Type == JTokenType.String && SongPackageSource.TryHttps((string)data["url"], out var uri) && uri.IsDefaultPort
+                && uri.Host == "chartview.unipjsk.com" && uri.AbsolutePath == "/preview")
+                return uri;
+            throw new InvalidDataException("无法获取用于核验的谱面数据");
         }
 
         private static async UniTask<string> PreviewHashAsync(string id)
         {
-            // Read only the redirect. The preview editor, jacket and audio are not needed.
-            using var preview = UnityWebRequest.Get("https://opensekai.com/chart_preview?id=" + id);
-            preview.redirectLimit = 0;
-            preview.timeout = 8;
-            var operation = preview.SendWebRequest();
-            while (!operation.isDone) await UniTask.Yield();
-            var uri = PreviewRedirect(preview.result, preview.responseCode, preview.error, preview.GetResponseHeader("Location"));
+            // Read only the preview link. The preview editor, jacket and audio are not needed.
+            using var preview = Api("https://opensekai.com/web-api/chart-preview.php?id=" + id);
+            await SonolusClient.SendAsync(preview, 1024 * 1024, null, default);
+            var uri = PreviewTarget(preview.downloadHandler.text, id);
             foreach (string field in uri.Query.TrimStart('?').Split('&'))
             {
                 if (!field.StartsWith("cfg=", StringComparison.Ordinal)) continue;

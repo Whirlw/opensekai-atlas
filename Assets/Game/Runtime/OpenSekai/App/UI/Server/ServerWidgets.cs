@@ -178,7 +178,13 @@ namespace OpenSekai.App.UI
                 case "star":
                 case "starHollow":
                 case "crown":
+                case "medal":
                     return LibraryIcon.Trophy;
+                case "warning":
+                case "alert":
+                case "exclamation":
+                case "info":
+                    return LibraryIcon.Info;
                 case "tag":
                 case "tags":
                     return LibraryIcon.Tag;

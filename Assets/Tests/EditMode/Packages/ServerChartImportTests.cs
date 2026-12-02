@@ -25,6 +25,9 @@ namespace OpenSekai.Tests.EditMode.Packages
         [TestCase("https://opensekai.com.fake.org/chart?id=761", null)]
         [TestCase("https://opensekai.com:444/chart?id=761", null)]
         [TestCase("https://opensekai.com/?zone=quality&id=761", null)]
+        [TestCase("https://opensekai.com/next/chart?id=761", "os-761")]
+        [TestCase("https://opensekai.com/next/preview?id=761", null)]
+        [TestCase("https://opensekai.com/next/chart?id=0761", null)]
         public void RankLookupTargetsOnlyASinglePublisherChart(string page, string key)
         {
             Assert.That(ChartRankCache.Key(SongPackageSource.FromWeb(page, "https://cdn.test/song.zip")), Is.EqualTo(key));
@@ -241,12 +244,16 @@ namespace OpenSekai.Tests.EditMode.Packages
         [TestCase("abstract", false)]
         public void DetailAndDownloadMetadataAgreeOnRankedContentAndLevel(string zone, bool ranked)
         {
-            string html = "<div class=\"detail-labels\"><span class=\"badge master\" style=\"color:red\">master · 34</span>"
-                + "<span class=\"zone-badge " + zone + "\">标签</span></div><a href=\"/download?id=761\">下载</a>";
-            var verdict = ChartRankCache.ParseDetail(html, "761");
+            // Shaped like opensekai.com/web-api/chart.php, which the new site reads.
+            string json = "{\"ok\":true,\"data\":{\"chart\":{\"id\":761,\"title\":\"曲\",\"difficulty\":\"master\",\"playLevel\":34,"
+                + "\"zone\":\"" + zone + "\",\"tags\":[]},\"detail\":{\"revision\":1}}}";
+            var verdict = ChartRankCache.ParseChart(json, "761");
             Assert.That(verdict.Ranked, Is.EqualTo(ranked));
             Assert.That(verdict.Level, Is.EqualTo(34));
-            Assert.That(ChartRankCache.ParseDetail(html, "99"), Is.Null);
+            Assert.That(ChartRankCache.ParseChart(json, "99"), Is.Null, "an answer about another chart");
+            Assert.That(ChartRankCache.ParseChart(json.Replace("\"ok\":true", "\"ok\":false"), "761"), Is.Null);
+            Assert.That(ChartRankCache.ParseChart(json.Replace("\"playLevel\":34", "\"playLevel\":\"34\""), "761"), Is.Null);
+            Assert.That(ChartRankCache.ParseChart("{\"ok\":true,\"data\":[]}", "761"), Is.Null);
             Assert.That(ChartRankCache.FromWeb("unknown", 34, "file"), Is.Null);
             var snapshot = ChartRankCache.FromWeb(zone, 34, "file");
             Assert.That(snapshot.Matches("file", 34), Is.EqualTo(ranked));
@@ -399,11 +406,16 @@ namespace OpenSekai.Tests.EditMode.Packages
         [TestCase("Staff Pick", "trophy", true)]
         [TestCase("", "trophy", true)]
         [TestCase("Staff Pick", "tag", false)]
-        public void StaffPickUsesThePublisherTag(string title, string icon, bool picked)
+        [TestCase("", "award", true)]
+        [TestCase("Spotlight", "award", true)]
+        [TestCase("Other", "award", false)]
+        public void StaffRatingUsesThePublisherTag(string title, string icon, bool picked)
         {
             const string NAME = "UnCh-1acf28f11b564a13a3d13bae634e92dc";
             var level = SonolusLevel.From(Newtonsoft.Json.Linq.JObject.FromObject(new { name = NAME, tags = new[] { new { title, icon } } }));
-            Assert.That(ChartRankCache.IsStaffPick(level), Is.EqualTo(picked));
+            Assert.That(ChartRankCache.IsStaffRated(level), Is.EqualTo(picked));
+            SonolusServerAddress.TryParse("https://untitledcharts.com", out var main, out _, out _);
+            Assert.That(ChartRankCache.IsRankedLevel(main, level), Is.EqualTo(picked), "a staff rating is Ranked on the main server");
             SonolusServerAddress.TryParse("https://untitledcharts.com", out var server, out _, out _);
             Assert.That(ChartRankCache.UntitledKey(server, NAME), Is.EqualTo(NAME));
             SonolusServerAddress.TryParse("https://untitledcharts.com/community", out server, out _, out _);

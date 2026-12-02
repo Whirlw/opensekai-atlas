@@ -26,6 +26,10 @@ namespace OpenSekai.App.UI
         private const float SMALL_HEIGHT = 72f;
         private const float TAB_WIDTH = 168f;
         private const float TAB_HEIGHT = 60f;
+        private const float TAGS_TOP = 272f;
+        private const float TAG_ROW_GAP = 10f;
+        private const float TAG_GAP = 10f;
+        private const int MAX_TAG_ROWS = 3;
         private static Color32 CardColor => LibraryTheme.Colors.CardGlass;
         private static readonly Color32 _gold = new Color32(245, 206, 110, 255);
 
@@ -40,6 +44,10 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI _artists;
         private readonly TextMeshProUGUI _author;
         private readonly RectTransform _tags;
+        private readonly RectTransform _tabBar;
+        private readonly RectTransform _panel;
+        private readonly List<(RectTransform Chip, float Width)> _tagChips = new List<(RectTransform, float)>();
+        private float _flowedWidth = -1f;
         private readonly Button _play;
         private readonly Button _download;
         private readonly Button _preview;
@@ -167,12 +175,19 @@ namespace OpenSekai.App.UI
             _artists = CreditLine(right, "艺术家", 184f);
             _author = CreditLine(right, "谱面作者", 222f);
 
+            // Tags wrap onto up to MAX_TAG_ROWS rows; the tabs and the panel move down with them.
             _tags = LibraryUi.CreateRect("Tags", right);
-            LibraryWidgets.TopStrip(_tags, 0f, 0f, 272f, 40f);
             _tags.gameObject.AddComponent<RectMask2D>();
+            right.gameObject.AddComponent<ResizeWatch>().Changed = () =>
+            {
+                if (!Mathf.Approximately(_tags.rect.width, _flowedWidth))
+                {
+                    FlowTags();
+                }
+            };
 
             RectTransform tabBar = LibraryUi.CreateRect("Tabs", right);
-            LibraryWidgets.TopStrip(tabBar, 0f, 0f, 336f, TAB_HEIGHT);
+            _tabBar = tabBar;
             Image track = LibraryWidgets.Panel("Track", tabBar, LibraryTheme.Radius.Pill(TAB_HEIGHT), LibraryTheme.Colors.Control);
             LibraryWidgets.Outline(track, TAB_HEIGHT * 0.5f);
             LibraryWidgets.Place(track.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(TAB_WIDTH * 3f + 8f, TAB_HEIGHT));
@@ -184,7 +199,8 @@ namespace OpenSekai.App.UI
             }
 
             Image panel = LibraryWidgets.Panel("Panel", right, LibraryTheme.Radius.PANEL, CardColor);
-            LibraryWidgets.Inset(panel.rectTransform, 0f, 0f, 0f, 336f + TAB_HEIGHT + 20f);
+            _panel = panel.rectTransform;
+            LayoutBelowTags(1);
             LibraryWidgets.Outline(panel, LibraryTheme.Radius.PANEL);
             RectTransform inner = LibraryUi.CreateRect("Inner", panel.transform);
             LibraryWidgets.Inset(inner, 32f, 12f, 20f, 12f);
@@ -294,7 +310,7 @@ namespace OpenSekai.App.UI
             bool tagged = false;
             foreach (SonolusTag tag in _level.Tags)
             {
-                tagged |= string.Equals(tag.Title?.Trim(), difficulty, StringComparison.OrdinalIgnoreCase);
+                tagged |= SonolusLevelInstaller.DifficultyNamed(tag.Title) == difficulty;
             }
 
             if (tagged)
@@ -315,31 +331,69 @@ namespace OpenSekai.App.UI
         private void BuildTags()
         {
             Clear(_tags);
-            float x = 0f;
+            _tagChips.Clear();
             if (ChartRankCache.IsSbuga(_session.Address) || _level.NextSekaiPublished == true)
             {
                 var chip = ServerWidgets.Chip(_tags, "Ranked", LibraryIcon.Trophy, LibraryTheme.Colors.Control,
                     LibraryTheme.Colors.TextSecondary, out float width);
-                x = PlaceChip(_tags, chip, x, width);
+                _tagChips.Add((chip, width));
             }
             foreach (SonolusTag tag in _level.Tags)
             {
                 string text = SonolusText.Localize(tag.Title, _session.Address);
                 LibraryIcon? icon = ServerWidgets.IconFor(tag.Icon) ?? (string.IsNullOrEmpty(text) ? (LibraryIcon?)LibraryIcon.Tag : null);
-                if (tag.Icon == "trophy" && ChartRankCache.UntitledKey(_session.Address, _level.Name) != null
-                    && ChartRankCache.IsStaffPick(_level))
+                // UntitledCharts' staff ratings (Staff Pick, Spotlight) make a level Ranked on its main server.
+                string rating = ChartRankCache.StaffRating(tag);
+                if (rating != null)
                 {
-                    text = "Ranked · 精选";
-                }
-                else if (string.IsNullOrEmpty(text) && tag.Icon == "trophy")
-                {
-                    text = "精选";
+                    text = ChartRankCache.UntitledKey(_session.Address, _level.Name) != null ? "Ranked · " + rating : rating;
                 }
 
                 RectTransform chip = ServerWidgets.Chip(_tags, text ?? string.Empty, icon, LibraryTheme.Colors.Control,
                     LibraryTheme.Colors.TextSecondary, out float width);
-                x = PlaceChip(_tags, chip, x, width);
+                _tagChips.Add((chip, width));
             }
+
+            FlowTags();
+        }
+
+        // Lays the tags out in rows across the strip's width, a tag starting the next row when it
+        // does not fit. Runs again when the width changes: it is unknown before the canvas sizes.
+        private void FlowTags()
+        {
+            float limit = _tags.rect.width;
+            _flowedWidth = limit;
+            float x = 0f;
+            int row = 0;
+            foreach ((RectTransform chip, float natural) in _tagChips)
+            {
+                bool clamped = limit > 0f && natural > limit;
+                float width = clamped ? limit : natural;
+                chip.sizeDelta = new Vector2(width, chip.sizeDelta.y);
+                chip.GetComponentInChildren<TextMeshProUGUI>().overflowMode = clamped ? TextOverflowModes.Ellipsis : TextOverflowModes.Overflow;
+                if (x > 0f && limit > 0f && x + width > limit)
+                {
+                    row++;
+                    x = 0f;
+                }
+
+                chip.anchorMin = new Vector2(0f, 1f);
+                chip.anchorMax = new Vector2(0f, 1f);
+                chip.pivot = new Vector2(0f, 1f);
+                chip.anchoredPosition = new Vector2(x, -row * (ServerWidgets.CHIP_HEIGHT + TAG_ROW_GAP));
+                x += width + TAG_GAP;
+            }
+
+            LayoutBelowTags(Mathf.Min(row + 1, MAX_TAG_ROWS));
+        }
+
+        private void LayoutBelowTags(int rows)
+        {
+            float height = rows * ServerWidgets.CHIP_HEIGHT + (rows - 1) * TAG_ROW_GAP;
+            LibraryWidgets.TopStrip(_tags, 0f, 0f, TAGS_TOP, height);
+            float tabTop = TAGS_TOP + height + 24f;
+            LibraryWidgets.TopStrip(_tabBar, 0f, 0f, tabTop, TAB_HEIGHT);
+            LibraryWidgets.Inset(_panel, 0f, 0f, 0f, tabTop + TAB_HEIGHT + 20f);
         }
 
         private static float PlaceChip(RectTransform row, RectTransform chip, float x, float width)
@@ -425,7 +479,7 @@ namespace OpenSekai.App.UI
             Clear(_descriptionContent);
             string description = _details?.Description;
             TextMeshProUGUI body = ServerWidgets.Paragraph(_descriptionContent, "Description",
-                string.IsNullOrWhiteSpace(description) ? "作者没有写简介。" : description.Trim(),
+                string.IsNullOrWhiteSpace(description) ? "作者没有写简介。" : SonolusText.Localize(description.Trim(), _session.Address),
                 22f, string.IsNullOrWhiteSpace(description) ? LibraryTheme.Colors.TextMuted : LibraryTheme.Colors.TextSecondary);
             body.lineSpacing = 18f;
 
@@ -1144,6 +1198,14 @@ namespace OpenSekai.App.UI
             source.Cancel();
             source.Dispose();
             source = null;
+        }
+
+        /// <summary>Tells the page when the right column changes size, so the tags can wrap again.</summary>
+        private sealed class ResizeWatch : MonoBehaviour
+        {
+            internal Action Changed;
+
+            private void OnRectTransformDimensionsChange() => Changed?.Invoke();
         }
 
         /// <summary>One of the 简介 / 社区 / 排行榜 segments.</summary>

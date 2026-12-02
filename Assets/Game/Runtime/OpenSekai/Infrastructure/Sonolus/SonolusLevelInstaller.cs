@@ -594,7 +594,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 scoreTitle = level.Title,
                 composer = level.Artists,
                 userName = level.Author,
-                description = details.Description ?? string.Empty,
+                description = SonolusText.Localize(details.Description),
                 playLevel = (int)Math.Round(level.Rating),
                 musicDifficultyType = DifficultyOf(level),
                 audioFileName = "audio" + audioExtension,
@@ -614,8 +614,9 @@ namespace OpenSekai.Infrastructure.Sonolus
         }
 
         /// <summary>
-        /// The difficulty class a tag names (UntitledCharts tags levels "Expert", "Master"...);
-        /// master when no tag names one, since the protocol has no such field.
+        /// The difficulty class a tag names (a text constant such as <c>#EXPERT</c>, or plain
+        /// "Master" as Sbuga writes it); master when no tag names one, since the protocol has no
+        /// such field.
         /// </summary>
         internal static string DifficultyOf(SonolusLevel level)
         {
@@ -623,18 +624,35 @@ namespace OpenSekai.Infrastructure.Sonolus
             {
                 foreach (SonolusTag tag in level.Tags)
                 {
-                    string title = tag.Title?.Trim();
-                    foreach (string name in _difficultyNames)
+                    string name = DifficultyNamed(tag.Title);
+                    if (name != null)
                     {
-                        if (string.Equals(title, name, StringComparison.OrdinalIgnoreCase))
-                        {
-                            return name;
-                        }
+                        return name;
                     }
                 }
             }
 
             return "master";
+        }
+
+        /// <summary>The difficulty class a tag title names, in lower case, or null.</summary>
+        internal static string DifficultyNamed(string tagTitle)
+        {
+            string title = tagTitle?.Trim();
+            if (title != null && title.Length > 1 && title[0] == '#')
+            {
+                title = title.Substring(1);
+            }
+
+            foreach (string name in _difficultyNames)
+            {
+                if (string.Equals(title, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return name;
+                }
+            }
+
+            return null;
         }
 
         private static string BuildSource(SonolusServerAddress server, SonolusLevelDetails details)
