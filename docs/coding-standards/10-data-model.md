@@ -40,7 +40,7 @@ public sealed class ChartMeta
 
 ## Model：存运行时状态并封装变更
 
-> Model 类存储"运行时动态变化的状态数据"，并封装状态变更逻辑。当数据发生变化时，通过事件（如 `OnDataChanged`）发布通知，供其他模块订阅响应。
+> Model 类存储"运行时动态变化的状态数据"，并封装状态变更逻辑。当数据发生变化时，通过事件（如 `DataChanged`，触发方法 `RaiseDataChanged`，见 [04 篇](04-events.md)）发布通知，供其他模块订阅响应。
 
 关键词：
 
@@ -58,6 +58,9 @@ public sealed class ScoreModel
     public event Action<int> ScoreChanged;
     public event Action<int> ComboChanged;
 
+    private void RaiseScoreChanged() => ScoreChanged?.Invoke(_score);
+    private void RaiseComboChanged() => ComboChanged?.Invoke(_combo);
+
     public int Score => _score;
     public int Combo => _combo;
 
@@ -69,7 +72,7 @@ public sealed class ScoreModel
         }
 
         _score += delta;
-        ScoreChanged?.Invoke(_score);
+        RaiseScoreChanged();
     }
 
     public void ResetCombo()
@@ -80,7 +83,7 @@ public sealed class ScoreModel
         }
 
         _combo = 0;
-        ComboChanged?.Invoke(_combo);
+        RaiseComboChanged();
     }
 }
 ```
@@ -92,7 +95,7 @@ public sealed class ScoreModel
 | 数据性质 | 静态、不变 | 运行时、动态变化 |
 | 有行为吗 | 没有，纯载体 | 有，封装变更逻辑 |
 | 对外暴露 | 只读属性/字段 | 只读属性 + 变更方法 |
-| 变更通知 | 不需要 | 事件（`OnDataChanged` 等） |
+| 变更通知 | 不需要 | 事件（`DataChanged` 等） |
 | 生命周期 | 加载后长期复用 | 随会话创建/销毁 |
 | 典型例子 | 曲包元数据、配置条目 | 分数、连击、当前选中页、播放进度 |
 

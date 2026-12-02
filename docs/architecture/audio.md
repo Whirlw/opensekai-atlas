@@ -1,6 +1,6 @@
 # 音频
 
-> 目的：说明游戏里的声音从哪来、时钟为什么用 `Stopwatch` 而不是 `AudioSettings.dspTime`，避免改判定时踩坑。
+> 目的：说明游戏里的声音从哪来、时钟为什么用 `Time.realtimeSinceStartupAsDouble` 而不是 `AudioSettings.dspTime`，避免改判定时踩坑。
 > 适用读者：开发者（改音频、改时间轴）。
 > 前置条件：读过 [打歌运行时](live-runtime.md)。
 > 最后更新：2026-11-11
@@ -32,8 +32,8 @@ SongPackage.AudioPath
 
 | 位置 | 说明 |
 | --- | --- |
-| `Assets/Game/Runtime/Platform/CriWare/CriAtomShim.cs` | 注册并播放 `AudioClip`，保留 ACB 加载分支 |
-| `Assets/Game/Runtime/Platform/AcbDecoder/` | 由 shim 的 ACB 分支引用，仓库中没有 ACB 资源 |
+| `Assets/Game/Runtime/OpenSekai.Game/Platform/CriWare/CriAtomShim.cs` | 注册并播放 `AudioClip`，保留 ACB 加载分支 |
+| `Assets/Game/Runtime/OpenSekai.Game/Platform/AcbDecoder/` | 由 shim 的 ACB 分支引用，仓库中没有 ACB 资源 |
 
 ### 时钟为什么不用 `dspTime`
 

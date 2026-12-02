@@ -242,6 +242,34 @@ P0 先采集旧版和当前原生路径的加载耗时、峰值内存、每帧 C
 - [音符行为](https://github.com/UntitledCharts/sonolus-next-rush-engine/blob/1f086fb6fcc56fcb38cbf9eba6b98dbefc630316/sekai/play/note.py)、[连接行为](https://github.com/UntitledCharts/sonolus-next-rush-engine/blob/1f086fb6fcc56fcb38cbf9eba6b98dbefc630316/sekai/play/connector.py)。
 - [动态舞台](https://github.com/UntitledCharts/sonolus-next-rush-engine/blob/1f086fb6fcc56fcb38cbf9eba6b98dbefc630316/sekai/play/dynamic_stage.py)、[选项与计分模式](https://github.com/UntitledCharts/sonolus-next-rush-engine/blob/1f086fb6fcc56fcb38cbf9eba6b98dbefc630316/sekai/lib/options.py)。
 - [Sonolus LevelData 结构](https://wiki.sonolus.com/level-specs/resources/level-data)。
-- 项目现状：[原生加载](../architecture/native-next-rush.md)、[下载调研](../architecture/sonolus-download.md)、[判定设计](../architecture/judging-design.md)、[音频](../architecture/audio.md)、[开局契约](../architecture/play-session.md)。
+- 项目现状：[原生加载](../architecture/native-next-rush.md)、[下载调研](../archive/sonolus-download-2026-11.md)、[判定设计](../architecture/judging-design.md)、[音频](../architecture/audio.md)、[开局契约](../architecture/play-session.md)。
 
 随阶段交付：兼容实体/字段清单、合成与真实样本档案、自动化结果、参考画面/输入对照记录、设备性能记录、历史成绩迁移说明，以及更新后的现行支持文档。本文继续记录阶段状态，现行行为以实现文档为准。
+
+## 10. 阶段验证记录
+
+从 [原生加载](../architecture/native-next-rush.md) 移来，按时间顺序记录，数字是当时的回归结果。
+
+2026-11-17 实测样本 `UnCh-81fb32f7724a4a1eb92ddbbe045082c9`：995 个实体，848 个判定点，120 Hz 自动播放可完成。完整 EditMode 回归第一轮为 992 项：974 通过、18 跳过、0 失败；后续专项测试最终为 29 项全部通过，包含真实曲包下载、导入后的字节保留与自动播放。
+
+Android 真机画面与音乐同步尚待验收。
+
+2026-11-18，P0 完整 EditMode 回归为 1001 通过、18 跳过、0 失败。其中 NextRUSH+ 专项 39 项全部通过，包含 Hallway 原始 LevelData 的 848 判定点和自动播放回归。
+
+P1 完整 EditMode 回归为 1010 通过、18 跳过、0 失败。其中 NextRUSH+ 专项 46 项全部通过，覆盖 ±0.51 秒、±1 秒、零偏移、负拍与变 BPM、合成音频点击及三种玩家补偿。负时间划键用例验证提前划键松手和尾部即时判定。
+
+早期三秒时序实现的 Windows 曲库 PlayMode 回归有 5 项通过。原生用例使用 +0.51 秒偏移和一段 4 秒音频，验证开局预滚、预滚和音乐播放中暂停恢复、局内重开、音频文件结束后的最后一个音符，以及末音符 3 秒后触发结算演出。旧 JSON 用例在同一轮从曲库完成整首自动播放并返回结算。
+
+P2 在 Windows 的隔离 Unity 项目运行完整 EditMode 回归，1047 通过、19 跳过、0 失败。NextRUSH+ 专项 55 项全部通过，包含 Hallway 的 848 判定点及自动播放、双组独立轨迹、隐藏时手动判定、停止与倒流重入、同拍跳距和混合变速。
+
+P2 使用本地原始谱面单独验证变速编译。Kamisama 的 2 组 7 事件正确读入，核对第 203、204 和 207 拍的速度边界。Life Reset Button 的 3 组 136 事件正确读入。Android 未连设备，未采集真机同步与性能数据。
+
+P3 已用原始 Kamisama 曲包通过安装、原始谱面字节校验和 120 Hz 自动播放。1265 个实体中有 51 个 Anchor 和 154 个隐藏 Tick，共 885 个判定点。全量 EditMode 回归 1048 通过、19 跳过、0 失败。Hallway 原谱单独复验，848 个判定点及自动播放通过。Windows 曲库 PlayMode 5 项通过，合成谱覆盖曲线 Anchor 尾、Guide、暂停恢复、重开和结算。用户已确认 M1 验收。
+
+普通长条头到达判定线后固定在线上，可见性跟随当前连接片段，尾节点到线时退场。合成谱回归覆盖经过 Anchor 继续显示、变速组隐藏与恢复、尾部退场。全量 EditMode 回归 1053 通过、19 跳过、0 失败，包含原始 Kamisama 曲包。修复后的原谱画面待人工复核。
+
+P3 后续全量 EditMode 回归 1058 通过、19 跳过、0 失败。合成谱覆盖可见 Tick 的曲线位置和双组变速、阶跃两侧的命中位置、Guide 末端的独立手动输入以及跨链样式透明度。原始 Kamisama 曲包再次通过导入和自动播放，仍为 885 个判定点。
+
+P4 已用校验过 SHA-256 的 Life Reset Button 原始 LevelData 完成 120 Hz 自动播放，8576 个实体、1837 个判定点。Kamisama 与 Hallway 原谱再次通过，分别为 885 和 848 个判定点。合成输入覆盖普通和高亮 HeadTrace 的早触、晚触和超窗，以及独立 Tick 重开后的接触清除。全量 EditMode 回归 1098 通过、19 跳过、0 失败，Windows 曲库 PlayMode 5 项通过。Life Reset Button 的原谱手动输入、画面与 Android 表现仍待验收。
+
+独立 Release、HeadRelease 和 TailTap 的合成输入验证覆盖了跨帧抬手、松手头漏判后的条身接触、隐藏 Tick 和尾部重新按下。全量 EditMode 回归 1104 通过、19 跳过、0 失败。Kamisama、Hallway、Life Reset Button 原谱再次完成自动播放。

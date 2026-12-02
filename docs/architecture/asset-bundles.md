@@ -14,7 +14,7 @@
 
 ### 白名单与实际产物
 
-`Assets/Game/Editor/OpenSekaiAssetBundleBuildPipeline.cs` 的 `LightweightBundleWhitelist`：
+`Assets/Game/Editor/OpenSekaiAssetBundleBuildPipeline.cs` 的 `_lightweightBundleWhitelist`（音符皮肤 `live/note/custom01`、`custom02` 已改放 `Assets/Game/Resources/note`，不再是 bundle）：
 
 | bundle | 内容 |
 | --- | --- |
@@ -33,9 +33,9 @@
 ### 清单：`AssetBundleInfo.bytes`
 
 - 位置：`Assets/StreamingAssets/data/AssetBundleInfo.bytes`
-- 类型：`Assets/Game/Runtime/Sekai/AssetBundleInfo.cs`（`version` + `Dictionary<string, AssetBundleElement> bundles`），
+- 类型：`Assets/Game/Runtime/OpenSekai.Game/Assets/AssetBundleInfo.cs`（`version` + `Dictionary<string, AssetBundleElement> bundles`），
   元素类型 `AssetBundleElement`（`bundleName` / `cacheFileName` / `hash` / `crc` / `fileSize` / `dependencies` / `paths` / …）
-- 序列化：`CP/BinarySerializer.cs`，2026-11-02 起是 **Newtonsoft JSON**（此前是 MessagePack），大小 53,874 → 55,150 B
+- 序列化：`OpenSekai.Game/Platform/CP/BinarySerializer.cs`，2026-11-02 起是 **Newtonsoft JSON**（此前是 MessagePack），大小 53,874 → 55,150 B
 - 字段名与旧 MessagePack 的 key 完全一致，因此 JSON 直接沿用字段名，不需要 `[JsonProperty]`
 
 ### 产物与打包位置
@@ -50,7 +50,7 @@ Assets/StreamingAssets/data/
 
 ### 运行时加载
 
-`Assets/Game/Runtime/Sekai/AssetBundleManager.cs`：读清单 → 按 `bundleName` 找 `AssetBundleElement` →
+`Assets/Game/Runtime/OpenSekai.Game/Assets/AssetBundleManager.cs`：读清单 → 按 `bundleName` 找 `AssetBundleElement` →
 从 `StreamingAssets/data`（或平台对应路径）加载 → 按 `paths` 取具体资源。
 `AssetBundleElement` 里的 `dependencies` 决定依赖加载顺序。
 
@@ -67,8 +67,8 @@ OpenSekai / AssetBundles / Build Asset Bundles And Info
 核对产物：
 
 ```powershell
-(Get-ChildItem Assets/StreamingAssets/data -Recurse -File | Measure-Object).Count   # 期望 42
-Get-Content Assets/StreamingAssets/data/AssetBundleInfo.bytes -TotalCount 1          # 期望以 {"version":"2.0.0" 开头
+(Get-ChildItem Assets/StreamingAssets/data -Recurse -File | Measure-Object).Count   # 0.3.0 发布包为 42，之后以当次发布包为准
+Get-Content Assets/StreamingAssets/data/AssetBundleInfo.bytes -TotalCount 1          # 以 {"version":"<当前 bundleVersion>" 开头
 ```
 
 ## 常见问题与故障排查

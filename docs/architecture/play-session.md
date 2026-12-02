@@ -56,7 +56,7 @@ PlayRequest + 设置快照 ─────────────▶ PlaySessio
 ### 与历史上下文的关系
 
 `PlaySession` **不**持有会话 id / 谱面哈希 / 规则版本——那些在
-`OpenSekai.App.Playback.PlaySessionContext` 里，因为它还要被历史写入与结算面板读取，生命周期比一次
+`OpenSekai.Shared.Playback.PlaySessionContext`（Game 程序集，`OpenSekai.Game/Shared/Playback/`）里，因为它还要被历史写入与结算面板读取，生命周期比一次
 live 更长（跨场景）。两者名字相近但职责不同：
 
 - `PlaySession`：一局的输入（曲包、谱面、设置、请求）。

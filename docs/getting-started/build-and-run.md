@@ -34,7 +34,7 @@
 
 ```text
 ① 编辑模式，场景 Library 的入口对象上只有 LibraryEntryPoint（没有 MusicScoreMakerEntryPoint，该类已删除）
-② Play 后日志出现：[LibraryScreen] CJK font: NotoSansSC-UI
+② Play 后日志出现：[LibraryScreen] CJK font: <字体资产名>（正常是项目预烘的 SourceHanSansSC-Medium SDF_Dynamic，见 [字体](../reference/fonts.md)）
 ③ 菜单 OpenSekai/Library/Verify Running Scene 打出的 [LibraryCheck] 里 "valid":true
 ```
 

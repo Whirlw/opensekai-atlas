@@ -11,18 +11,41 @@
 
 ## 怎么跑
 
-编辑器已打开时，可以在项目根目录用 PowerShell 7.3 或以上版本运行以下命令。验证器比对游戏、编辑器与测试程序集实际加载的模块 ID、匹配的 PDB，以及其中每份项目 C# 源码的 SHA-256。它也核对新增和删除的脚本。`-Repair` 在发现过期源码时定向导入并复验；省略它就只检查。验证通过才运行测试，已同步的工程会保留当前脚本域，适合截图退出 Play 模式后复测。
+编辑器已打开时，默认在项目根目录用 `Tools/run-tests-in-editor.ps1`（PowerShell 7）。它先编译，编译失败就只列出错误，不跑测试。测试跑完只输出总数和失败用例（消息加指向项目代码的堆栈），完整 JSON 写到 `TestResults/editor-<mode>.json`。两种模式都走异步运行，脚本只读这一轮写入的状态文件（`Temp/pipeline_test_status.json`），所以不会把上一轮的结果当成这一轮的，长时间的运行也不会撞上 CLI 自身的请求超时。退出码 0 表示编译通过且所选用例全部通过。
 
 ```powershell
-pwsh -NoProfile -File Tools/verify-editor-scripts.ps1 -Repair && unity command test run --mode editor --timeout 560 --project-path .
+pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Filter PressOwnershipTests   # EditMode；不带 -Filter 跑全套
+pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Mode playmode
+pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Mode all -IncludeExplicit     # 先 EditMode 后 PlayMode，含 [Explicit] 用例
 ```
 
-只想看简短报告时用 `Tools/run-tests-in-editor.ps1`。它先编译，编译失败就只列出错误，不跑测试。测试跑完只输出总数和失败用例，完整 JSON 写到 `TestResults/editor-<mode>.json`。两种模式都走异步运行，脚本只读这一轮写入的状态文件（`Temp/pipeline_test_status.json`），所以不会把上一轮的结果当成这一轮的，长时间的运行也不会撞上 CLI 自身的请求超时。
+几点注意：
+
+- 跑完 PlayMode 后，残留的静态状态会让不相干的 EditMode 用例失败（`StallReplayTests`、`LiveContextTests`、`ShopPageTests`、`NextRushChartLoaderTests`）。先跑 EditMode，或者先 recompile 触发一次域重载。
+- 从 Bash 用 Windows `powershell -File` 启动这些脚本会无声卡住，要在 PowerShell 7（`pwsh`）里运行。
+
+怀疑编辑器加载的代码和磁盘上的源码不一致时（例如截图退出 Play 模式后复测），可以先跑 `Tools/verify-editor-scripts.ps1`（需要 PowerShell 7.3 以上）。它比对游戏、编辑器与测试程序集实际加载的模块 ID、匹配的 PDB，以及其中每份项目 C# 源码的 SHA-256，也核对新增和删除的脚本。`-Repair` 在发现过期源码时定向导入并复验；省略它就只检查。这一步不是日常必需：它也会报出一些与本次改动无关的旧文件，看到时先核对再处理。
 
 ```powershell
-pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Filter PressOwnershipTests
-pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Mode all
+pwsh -NoProfile -File Tools/verify-editor-scripts.ps1 -Repair
 ```
+
+### 脚本异常时的原始命令
+
+`run-tests-in-editor.ps1` 本身出问题、需要排查时，直接用 Unity CLI 驱动已打开的编辑器：
+
+```powershell
+unity command script recompile                          # 只是提交编译请求
+unity status --until-ready                              # 域重载期间 CLI 会断开，在这里等，不要轮询 eval
+unity command script recompile_status --result-only     # 要看到 status: completed|up_to_date、failed: false；errors 直接列出编译错误
+unity command test run --mode editor --filter <测试或类名>      # EditMode；不带 --filter 跑全套
+unity command test run --mode playmode --async_tests true --timeout 420   # PlayMode 必须异步（参数用下划线）
+unity command test status --result-only                 # 轮询到 status: completed
+```
+
+- 带 `[Explicit]` 的长流程用例要另加 `--include_explicit true`。
+- 新一轮测试跑完前，`test status` 显示的还是上一轮结果。先核对总数和测试名再信它。
+- 编译错误看 `recompile_status`，不要去 `Logs/Editor.log` 里找，里面混着以前编译留下的旧错误。
 
 Unity 命令行（`unity test`）会另起一个编辑器实例，**与本机已打开的编辑器互斥**，所以日常用工程内的桥接菜单：
 
@@ -175,7 +198,7 @@ $rsp    = (Get-ChildItem 'Library\Bee\artifacts' -Recurse -Filter 'OpenSekai.Gam
 - 没有 `Editor\Data\Tools\Roslyn\csc.exe`，只有 `DotNetSdk\...\Roslyn\bincore\csc.dll`，要经 `dotnet.exe` 起。
 - `.rsp` 是这次编译实际用的文件列表，**新增的 `.cs` 不在里面**时它会报 `CS0246` 找不到类型：先在 Unity 里 `AssetDatabase.Refresh(ForceSynchronousImport)` + `CompilationPipeline.RequestScriptCompilation()`，等 rsp 重新生成再跑。
 - 一条命令就能拿到全部错误（含 `CS0051` 这类可访问性不一致），比在编辑器里翻 Console 快得多。
-- 这条路径只验证语法与类型。运行测试前，用本页开头的验证命令核对编辑器实际加载的代码。DLL 的修改时间和 `script recompile` 的 `up_to_date` 都无法证明某份源码已被编入。
+- 这条路径只验证语法与类型。运行测试前，用「怎么跑」里的 `verify-editor-scripts.ps1` 核对编辑器实际加载的代码。DLL 的修改时间和 `script recompile` 的 `up_to_date` 都无法证明某份源码已被编入。
 
 ## 按需运行的长流程
 

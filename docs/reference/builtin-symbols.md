@@ -1,4 +1,4 @@
-﻿# 内置文本里的符号字符
+# 内置文本里的符号字符
 
 目的：统计游戏自带文案里出现的非汉字/非假名符号字符（★、♪、※ 这类），确认换成思源黑体后是否都还有字形。曲包自带的谱面数据不在统计范围内。
 适用读者：改文案、换字体、排查「方框字」的人。
@@ -48,7 +48,7 @@
 ## 怎么复查
 
 1. 编辑器里打开 `Tools` 目录下的临时脚本思路：按 `m_text:` / 代码字符串正则扫 `Assets/Game`，把码位 ≥ 0x80 且不属于 CJK / 假名 / 全角标点的字符挑出来。
-2. 覆盖检查用 `unity_eval`：`AssetDatabase.LoadAssetAtPath<Font>(otf路径).HasCharacter(c)`。
+2. 覆盖检查在开着的编辑器里用 `unity command script eval_file --result-only -- --file <路径>` 执行：`AssetDatabase.LoadAssetAtPath<Font>(otf路径).HasCharacter(c)`。
 
 注意：TMP 的 `TMP_FontAsset.HasCharacter(char)` 只查「已经烘进图集」的字形，对 Dynamic 资产几乎总是返回 false；判断字体文件本身有没有某个字，要用 `Font.HasCharacter`（`UnityEngine.Font`）。
 

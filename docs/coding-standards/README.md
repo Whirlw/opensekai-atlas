@@ -7,7 +7,7 @@
 
 ## 概述
 
-本目录**不是个人偏好清单**，而是一份带出处的规范：正文 10 篇整理自 Unity 中国开发者社区文章《Unity 电子书｜C# 代码编写规范》（作者 Yuumix，原文最后更新 2025-12-11），该文基于 Unity 官方电子书《使用 C# 风格指南编写简洁且可扩展的游戏代码（Unity 6 版）》。
+本目录**不是个人偏好清单**，而是一份带出处的规范：正文 01～10 篇整理自 Unity 中国开发者社区文章《Unity 电子书｜C# 代码编写规范》（作者 Yuumix，原文最后更新 2025-12-11），该文基于 Unity 官方电子书《使用 C# 风格指南编写简洁且可扩展的游戏代码（Unity 6 版）》。
 
 - 原文：<https://developer.unity.cn/projects/692daa3dedbc2a001d18599a>
 - 电子书：<https://unity.com/cn/resources/c-sharp-style-guide-unity-6>
@@ -64,7 +64,7 @@ docs/coding-standards/
 - [07-design-practices.md](07-design-practices.md) —— 分层、注释、USS 类名
 - [08-code-smells.md](08-code-smells.md) —— Review 时对照
 - [09-tooling-and-resources.md](09-tooling-and-resources.md) —— 模板、测试、扩展阅读
-- [10-odin-toolkits.md](10-odin-toolkits.md) —— 数据该放 Data 还是 Model
+- [10-odin-toolkits.md](10-data-model.md) —— 数据该放 Data 还是 Model
 - [11-animation.md](11-animation.md) —— 加动画前先定入口：`Tween*` 还是 LitMotion
 - [12-ui-frame-budget.md](12-ui-frame-budget.md) —— 新页面或新面板放进首页前，先对照三条帧预算规则
 
@@ -72,10 +72,10 @@ docs/coding-standards/
 
 2026-11-02 核对结果：
 
-- `Assets/Game/Runtime/OpenSekai/` 下 47 个 `.cs`，私有字段已在用 `_camelCase`（如 `Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs` 的 `_idCount`、`Assets/Game/Runtime/Shared/Audio/PackageAudio.cs` 的 `_audioClip`），与 03 篇一致，**不需要回头改**。
+- 新写的代码（`Assets/Game/Runtime/OpenSekai/` 等）私有字段已在用 `_camelCase`（如 `Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs` 的 `_idCount`、`Assets/Game/Runtime/OpenSekai.Game/Shared/Audio/PackageAudio.cs` 的 `_audioClip`），与 03 篇一致，**不需要回头改**。
 - 2026-11-20 起，根目录使用 `.editorconfig`，CI 检查字段与常量命名以及声明特性换行。本地检查命令见 [06 篇](06-regions-editorconfig.md)。
 - 旧目录 `Assets/Game/Runtime/Sekai/` 已不存在：2026-11-02 的重构把全部代码收进 `Assets/Game/`（`Runtime/` 与 `Editor/`），因此**不再有"遗留层豁免"**——`Assets/Game/` 下的代码一律按本规范执行。
-- 历史代码按 Tier 分批整改（先 `Runtime/Sekai/Core`、`Live` 等关键路径，再到 UI 与数据层，最后工具），每批都要过编译与打歌门禁；尚未整改到的文件不视为"允许违反规范"，只是还没轮到。
+- 历史代码按 Tier 分批整改（先 Live 判定等关键路径，再到 UI 与数据层，最后工具），每批都要过编译与打歌门禁；尚未整改到的文件不视为"允许违反规范"，只是还没轮到。
 
 ## 使用方式
 

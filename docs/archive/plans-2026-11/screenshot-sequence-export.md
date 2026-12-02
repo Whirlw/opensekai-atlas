@@ -2,8 +2,8 @@
 
 > 目的：让 `Tools/capture-screens.ps1` 能把游戏动画导出成可直接放进 AE / Premiere 的 PNG 序列，供宣传片使用。
 > 适用读者：实现这个功能的开发者或 AI 助手。
-> 前置条件：读过[截图工具](../operations/screenshot-tools.md)。
-> 最后更新：2026-11-25（需求基线 `9eb01aba`；功能已实现，使用方法见[截图工具](../operations/screenshot-tools.md)）
+> 前置条件：读过[截图工具](../../operations/screenshot-tools.md)。
+> 最后更新：2026-11-25（需求基线 `9eb01aba`；功能已实现，使用方法见[截图工具](../../operations/screenshot-tools.md)）
 
 ## 背景
 
@@ -111,13 +111,13 @@
 8. **不影响原功能**：改动前后各跑一遍 `-RankingTiers -DanPage -AchievementsPage -MedalsPage -Intro default`，文件清单一致，抽查画面一致。
 9. **不碰玩家数据**：跑完后玩家的档案、设置和曲库没有变化。
 10. **检查通过**：区间解析、帧数计算和文件命名有 EditMode 测试；`Tools/run-editmode-tests.ps1`、`Tools/verify-structure.ps1`、`Tools/verify-coding-standards.ps1` 通过。
-11. **文档**：更新 [截图工具](../operations/screenshot-tools.md) 和 `capture-screens.ps1` 文件头的说明，含一条能直接运行的完整示例。
+11. **文档**：更新 [截图工具](../../operations/screenshot-tools.md) 和 `capture-screens.ps1` 文件头的说明，含一条能直接运行的完整示例。
 
 交付时附上 `tier-upgrade`、`dan-award`、`achievement-unlock` 各一段 3840x2160 的序列，并说明每段用时和体积。
 
 ## 五、注意
 
 - 2026-11-25 时工作区有约 170 个未提交的改动，绝大多数是美术 PNG，属于别的工作。只改自己的文件，不要暂存、还原或提交其他文件；没有得到明确同意不要提交。
-- 公开用的画面只从[示例工作区](../operations/screenshot-tools.md#示例工作区)拍。`clip` 用的是内置样例，开发时可以直接在主工程里跑；`live`、`info`、`finish` 会显示本机曲库，开发时拍的图只作本地检查，不要发布。
-- 代码规范见 [coding-standards](../coding-standards/README.md)。
+- 公开用的画面只从[示例工作区](../../operations/screenshot-tools.md#示例工作区)拍。`clip` 用的是内置样例，开发时可以直接在主工程里跑；`live`、`info`、`finish` 会显示本机曲库，开发时拍的图只作本地检查，不要发布。
+- 代码规范见 [coding-standards](../../coding-standards/README.md)。
 - 输出放在 `TestResults/`，已被 git 忽略。

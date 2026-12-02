@@ -53,30 +53,30 @@
 | 曲包（package） | 一个目录，含 `manifest.json` / `score.json` / 音频 / 封面 | `Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/` |
 | `.oskp` | 曲包的打包扩展名（ZIP 结构），导入时解开 | `LibraryImport` / `SongPackageManager` |
 | 谱面（chart） | `score.json` 的内容：音符 + 事件 + 时间信息 | `Assets/Game/Runtime/OpenSekai.Core/Charts/ChartDocument.cs` |
-| 音符（note） | 谱面里的单个可打击对象 | `Charts/ChartNote.cs` |
-| 事件（event） | 谱面里的非音符对象（BPM、流速等） | `Charts/ChartEvent.cs` |
+| 音符（note） | 谱面里的单个可打击对象 | `Assets/Game/Runtime/OpenSekai.Core/Charts/ChartNote.cs` |
+| 事件（event） | 谱面里的非音符对象（BPM、流速等） | `Assets/Game/Runtime/OpenSekai.Core/Charts/ChartEvent.cs` |
 | AB / AssetBundle | Unity 运行时按需加载的资产包 | `AssetBundleManager`、`Assets/StreamingAssets/data` |
-| 清单（catalog） | `AssetBundleInfo.bytes`，记录 bundle 名、hash、依赖 | `Sekai/AssetBundleInfo.cs` |
+| 清单（catalog） | `AssetBundleInfo.bytes`，记录 bundle 名、hash、依赖 | `Assets/Game/Runtime/OpenSekai.Game/Assets/AssetBundleInfo.cs` |
 | 皮肤（skin） | 音符外观套装，当前 0/1 两套 | `live/note/custom01|02` |
 
 ### 运行与判定
 
 | 术语 | 含义 | 位置 |
 | --- | --- | --- |
-| live | 一次打歌会话（从进入 Core 场景到结算） | `Sekai/Core/Live/SoloLiveController.cs` |
+| live | 一次打歌会话（从进入 Core 场景到结算） | `Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/SoloLiveController.cs` |
 | AUTO / 自动演奏 | 由系统自动演奏谱面 | `FreeLiveBootData.IsAuto` |
 | 判定（judgement） | Perfect / Great / Good / Bad / Miss / Auto | `NoteResult` |
-| 判定窗口 | 以帧定义的容差，`CalcFrameToTime(frame) = frame/60` | `LiveLogic` |
-| 音乐时间 | 按音频进度换算的秒数，判定与谱面推进都用它 | `BaseLiveController.currentAudioLatencyMusicTimeMs` |
+| 判定窗口 | 以帧定义的容差，`CalcFrameToTime(frame) = frame/60` | `LiveConfig` |
+| 音乐时间 | 按音频进度换算的秒数，判定与谱面推进都用它 | `LiveClock`（`OpenSekai.Game/Live/Runtime/LiveClock.cs`） |
 | 回填（input rewind） | 把触摸时间戳折算回判定时刻 | `LiveLogic.ComputeInputMusicTime` |
-| 规则版本（RulesVersion） | 计分/判定口径的编号，当前 3 | `OpenSekai.Game/Shared/Playback/PlaySessionContext.cs` |
+| 规则版本（RulesVersion） | 计分/判定口径的编号，当前 4 | `OpenSekai.Game/Shared/Playback/PlaySessionContext.cs` |
 | 会话（session） | 一次开局的标识，12 位十六进制 | 同上 |
 
 ### 工程与流程
 
 | 术语 | 含义 |
 | --- | --- |
-| 引擎层 | `Assets/Game/Runtime/Sekai/`，页面系统、live、音频等底层运行时逻辑 |
+| 引擎层 | `Assets/Game/Runtime/OpenSekai.Game/`，页面系统、live、音频等底层运行时逻辑 |
 | 新代码层 | `Assets/Game/Runtime/OpenSekai/`，本次重构新增的代码 |
 | `_removed/` | 重构期间的备份目录（已删除，2026-11-03）；需要旧源码时从重构前的 git 提交取回 |
 | 页面（ScreenLayer） | `ScreenManager` 管理的 UI 页面单元 |

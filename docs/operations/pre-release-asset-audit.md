@@ -11,34 +11,24 @@
 | --- | --- | --- |
 | 代码 | **MIT**，无第三方源码 | 全仓 `.cs` 为本项目自写；`Assets/Vendor` 仅保留可按许可分发的第三方运行库 |
 | 字体 | **OFL** | `Assets/Game/Resources/Fonts` 为 Source Han Sans SC（OFL-1.1），已随附许可 |
-| 音频 | **全自制 CC0** | 13 个打击音和 5 个共享演出音（`Assets/StreamingAssets/sound`），`docs/reference/audio-credits.md` 18/18 行，`Tools/audit-audio-provenance.ps1` 报 `AUDIT OK`；工程内 `.acb` 数量 **0** |
+| 音频 | **自制 / CC0**（打击音为 AI 生成后编辑，演出音含 Freesound CC0 素材；主界面音乐另按「限本项目」随包） | 13 个打击音和 5 个共享演出音（`Assets/StreamingAssets/sound`），`docs/reference/audio-credits.md` 18/18 行，`Tools/audit-audio-provenance.ps1` 报 `AUDIT OK`；工程内 `.acb` 数量 **0** |
 | 音符皮肤两套 | **自制** | `Assets/Game/Resources/live/note/custom01|custom02`，来自画包 `new_notes` / `new_notes_v2`，两套哈希不同 |
-| HUD / 判定字 / 特效 / 背景 | **自制** | 加载背景与通用背景为程序生成；图集精灵画包覆盖 **152 / 153**，剩 1 个（`bg_base_circle_h48_wh`）由同名带后缀的画包文件覆盖，属统计口径问题而非缺口（见下表脚注） |
+| HUD / 判定字 / 特效 / 背景 | **自制** | 加载背景与通用背景为程序生成；旧 `sactx-*` 图集页已删除，下面的覆盖统计只作 2026-11-12 的记录 |
 | 已删除的遗留资源 | 见「本轮删除」 | — |
 
 APK：**84.26 MB**（本轮清理前 117.05 MB，−32.8 MB）。
 
-## 检查方法（三条命令）
+## 检查方法
 
-```powershell
-# 1) 素材分组与来源表（人工维护的许可列）
-powershell -File Tools\audit-asset-provenance.ps1
-
-# 2) 音频逐文件合规
-powershell -File Tools\audit-audio-provenance.ps1      # 期望结尾 AUDIT OK
-
-# 3) 图集覆盖率：多少精灵已进画包 / 其中多少根本没人引用
-powershell -File Tools\audit-atlas-coverage.ps1
-powershell -File Tools\audit-unused-atlas-sprites.ps1
-```
+命令见[素材来源清单](asset-provenance.md#复查用的命令)。旧的 udit-atlas-coverage.ps1、udit-unused-atlas-sprites.ps1 只扫已删除的 `sactx-*` 图集页，现在没有可扫的内容。下面是它们当时的统计口径：
 
 判定口径：
 
 - **画包覆盖** = `LocalPacks/paint-kit/{new_hud,new_effects,new_notes,new_notes_v2,new_backgrounds}` 里存在同名 png。有同名文件即视为已重绘（导入流程会把它们贴进图集）。
-- **未被引用** = 全仓 `*.prefab/*.unity/*.mat/*.asset` 里都搜不到该精灵的 GUID。这类精灵不渲染，删掉不影响游戏。
+- **未被引用** = 全仓 `*.prefab/*.unity/*.mat/*.asset` 里都搜不到该精灵的 GUID。这只是覆盖率口径，不能单凭它删文件：资源还可能按名字加载（`Resources.Load` 字符串、`MenuScreenType` 枚举、`EditorBuildSettings` 场景、asmdef / link.xml / AndroidManifest 等）。删之前跑 `Tools/audit-dead-assets.ps1`，它会识别这些存活路径（见[发布前清理](../changelog/2026-11-release-cleanup.md)「守住的东西」）。
 - 这两项都是**覆盖率统计**，不用于判断版权；版权归口以 `asset-provenance.md` 的来源表与 `audio-credits.md` 的逐条署名为准。
 
-## 当前覆盖（153 精灵 / 152 已覆盖 / 1 口径例外）
+## 2026-11-12 的覆盖统计（sactx 图集页已删，仅作记录）
 
 | 图集 | 精灵 | 画包覆盖 | 未覆盖 | 其中未被引用 |
 | --- | ---: | ---: | ---: | ---: |
@@ -67,7 +57,7 @@ powershell -File Tools\audit-unused-atlas-sprites.ps1
 
 1. `git status --porcelain` 只剩 Unity 编辑器噪音文件（`UniversalRenderPipelineGlobalSettings`、`GraphicsSettings`、`codecoverage`、`ProjectAuditorSettings`、`ai.assistant`）。
 2. 上面四条命令全部通过；`audit-atlas-coverage.ps1` 的「未覆盖」等于 0 或与本文表格一致（说明没有新增未覆盖素材）。
-3. `Assets/**` 下没有 `.acb`、`.acb.bytes`、`.ogg`（除自己产出）、`.mp4`。
+3. `Assets/**` 下没有 `.acb`、`.acb.bytes`、`.ogg`、`.mp4`。例外：主界面音乐 `Assets/Game/Resources/Music/starry_night_sky.ogg`（已在来源表和音频署名里登记）。
 4. `LocalPacks/` 不进 git（`.gitignore` 已忽略），但发版机需要它才能复现素材。
 5. 出包后装机，打一首歌，确认 HUD / 判定字 / 两套特效 / 两套音符皮肤 / 结算横幅都正常。
 

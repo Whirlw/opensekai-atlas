@@ -8,7 +8,7 @@
 ## 概述
 
 页面系统是既有工程留下的基础设施：一张注册表（`EntryScreenLayers.asset`）把「页面类型枚举」映射到
-「`ScreenLayerData` 资产」，每个资产再按名字去 `Resources/Screen/Prefabs/` 找 prefab。
+「`ScreenLayerData` 资产」，每个资产再按名字去 `Resources/screen/prefabs/`（`Assets/Graphics/Resources/screen/prefabs/`）找 prefab。
 当前注册表有三个条目。曲库由独立的 `LibraryScreen` 负责。
 
 `ScreenManager` 保留场景组件与公开入口。页面栈由 `ScreenStackService` 处理，对话框队列由 `DialogService` 管理，淡入淡出、相机和模糊由 `TransitionService` 协调，`HeaderService` 应用页头配置。
@@ -18,8 +18,8 @@
 ### 加载与推送
 
 ```text
-ScreenStackService.LoadEntryScreenLayers()            Sekai/ScreenStackService.cs
-  Resources.Load<ScreenLayerDataList>("Screen/SceneEntry/EntryScreenLayers")
+ScreenStackService.LoadEntryScreenLayers()            OpenSekai.Game/Screens/ScreenStackService.cs
+  ResourceCatalog.EntryScreenLayers（"Screen/SceneEntry/EntryScreenLayers"）
     → 遍历 Entries，写入 screenMap[entry.ScreenType]
 PushUIScreen(type)  →  screenMap 查不到 → LogError("Not Found ScreenLayer;")
                     →  查到 → ScreenLayerData.LoadScreenLayerPrefab()
@@ -35,17 +35,17 @@ PushUIScreen(type)  →  screenMap 查不到 → LogError("Not Found ScreenLayer
 | --- | --- |
 | `Header` | `LibraryEntryPoint.AddScreen` |
 | `TouchEffect` | 同上 |
-| `LiveLoading` | `PlayService.StartAsync` 里 `PushUIScreen(LiveLoading, false)` |
+| `LiveLoading` | `PlayService.StartAsync` 调 `_surface.PushLiveLoading()`，由 `LegacyPlayPorts` 执行 `PushUIScreen(MenuScreenType.LiveLoading, false)` |
 
 `Assets/Graphics/Resources/screen/data/` 的三个 `ScreenLayerData` 与同级 `prefabs/` 中的三个 prefab 一一对应。
 
 ### 曲库页不在页面系统里
 
-`LibraryScreen` 装配曲库组件，`LibraryView` 建 Canvas 与相机（`LibraryScreenCamera`，`ScreenSpaceCamera` + `cullDepth 100`），
+`LibraryScreen` 装配曲库组件，`LibraryView` 建 Canvas 与相机（`LibraryScreenCamera`，`ScreenSpaceCamera`，相机 `depth = 100`），
 页面通过 `LibraryPageRegistry` 对外暴露 `ILibraryPage`（`IsReady` 等）。`LibraryPresenter` 处理导入、开局及结果，`LibraryModel` 负责列表排序。
 这样做的原因：曲库页是全新写的，不需要旧的 prefab/注册表链路，也能被相机截图工具直接渲染。
 
-`PlayService.IsLibraryAlive()` 的判定顺序因此是：先看 `LibraryPageRegistry.Current`，为空才回退到旧的
+开局前检查曲库是否就绪的是 `LegacyPlayPorts.IsLibraryReady`：首页正显示服务器页或剪辑页时直接算就绪；否则看 `LibraryPageRegistry.Current` 的 `IsReady`，为空才回退到旧的
 `IsActiveScreen(MenuScreenType.MusicScoreMakerTop)`（该页面已删除，回退分支实际不会命中）。
 
 ### 首页与开屏也不在页面系统里
@@ -63,7 +63,7 @@ PushUIScreen(type)  →  screenMap 查不到 → LogError("Not Found ScreenLayer
 加一个新页面（例如「曲包详情」）需要的四步：
 
 ```text
-1. 在 Resources/Screen/Prefabs/ 放 prefab（名字与 ScreenLayerData 的 name 一致）
+1. 在 Assets/Graphics/Resources/screen/prefabs/ 放 prefab（名字与 ScreenLayerData 的 name 一致）
 2. 建一个 ScreenLayerData 资产，name 与 prefab 同名
 3. 在 EntryScreenLayers.asset 的 Entries 里加一条（ScreenType + ScreenLayerData 引用）
 4. 代码里 PushUIScreen(<ScreenType>) —— 枚举值必须先在 MenuScreenType 里定义

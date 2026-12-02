@@ -31,9 +31,9 @@
 
 | 量 | 来源 | 单位 |
 | --- | --- | --- |
-| `currentGameTime` | `Time.realtimeSinceStartupAsDouble`（`BaseLiveController.cs:208`） | 秒 |
+| `currentGameTime` | `Time.realtimeSinceStartupAsDouble`（`BaseLiveController`） | 秒 |
 | 音乐时间 | 音频解码进度（`PackageAudio` / `AcbDecoder`），经 `fillerSec` 延迟后传入 | 秒 |
-| 每帧推进 | `SoloLiveController` 在 `LateUpdate` 调 `liveLogic.OnUpdate(musicTime - fillerSec, currentGameTime)` | 秒 |
+| 每帧推进 | `SoloLiveController` 每帧调 `liveLogic.OnUpdate(musicTime - fillerSec, currentGameTime)` | 秒 |
 
 判定窗口本身是**以帧定义**的常量：`CalcFrameToTime(frame) = frame / 60`，Fast/Late 的正中区间为 ±1/120 秒。
 也就是说窗口换算依赖这条 60 fps 的基准，而不是当前渲染帧率。
@@ -43,32 +43,32 @@
 触摸事件自带的时间戳是「秒」，与当前帧的音乐时间不是同一时刻，必须回推：
 
 ```csharp
-// Assets/Game/Runtime/Sekai/Core/Live/LiveLogic.cs
+// Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/LiveLogic.cs，实现委托给 OpenSekai.Core/Simulation/InputTimeMapping.cs
 public static float ComputeInputMusicTime(double frameMusicTime, double frameGameTime, double inputTime)
 ```
 
 规则：`deltaSeconds = inputTime - frameGameTime`；正向夹到 `0`（不能判到未来），负向夹到 `-0.25s`
-（太旧的事件丢弃）；返回 `frameMusicTime + deltaSeconds`。
+（更早的事件按 −0.25 s 计，不丢弃）；返回 `frameMusicTime + deltaSeconds`。
 
 历史实现是 `(time - currentGameTime) * TargetFrameTime + currentFrameInfo.time`，把秒乘以 1/60 当帧用，
-100 ms 的真实延迟会被算成约 1.7 ms。修复记录见 [重构日志 2026-11](../changelog/2026-11-refactor-log.md) 第 4 节。
+100 ms 的真实延迟会被算成约 1.7 ms。这个实现已经改掉，现在只作为设置里「下一帧（旧式）」模式保留。
 
 ### 计分
 
-`Assets/Game/Runtime/Sekai/Core/Live/ScoreLogic.cs`：
+`Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScoreLogic.cs`：
 
 - 每音符基分按累积摊分：第 i 个音符（0 基）拿 `round(1e6*(i+1)/n) - round(1e6*i/n)`
 - Perfect/Auto、Great、Good、Bad、Miss 分别获得音符基分的 100%、85%、50%、20%、0%。
 - 连击清零规则：`effectiveResult < NoteResult.Great` 时 `combo = 0`
 - 百万制评级线为 C 900,000、B 950,000、A 975,000、S 990,000。左上角分数条在各线之间线性填充，到达评级线时分别填至 45%、60%、75%、90%，在 1,000,000 分填满。
 
-计分规则版本记在 `PlaySessionContext.RULES_VERSION`。版本 1 使用 `floor(1e6/n)`，版本 2 引入累积摊分，当前版本 **3** 将 Great 和 Bad 的得分比例调整为 85% 和 20%。
+计分规则版本记在 `PlaySessionContext.RULES_VERSION`。版本 1 使用 `floor(1e6/n)`，版本 2 引入累积摊分，版本 3 将 Great 和 Bad 的得分比例调整为 85% 和 20%，当前版本 **4** 让抬手、尾划、擦滑的窗口随倍速缩放，画面延迟不再改变擦滑判定，并调整同拍候选归属与扣血缩放。各版本的说明以 `PlaySessionContext.cs` 的注释为准。
 
 ### 结算与返回
 
 `SoloLiveController`：
 
-- `PreExit`：`TryAppendPlayHistory()` + `PublishPlayResultForLibrary()`（写入单槽 `PlayResultHandoff`）
+- `PreExit`：`PlayResultHandoff.Publish(PlayResult.FromBootData(...))` 写入单槽，`_context.PlayHistory.Finish(...)` 写播放历史
 - `OnExit`：`SceneManager.RequestScene(ReturnScene ?? Library)`
 - 结果类型：完成 / 失败 / 中途退出 / 加载失败；中途退出走 `OnRetireByMySelf`，不写历史
 
@@ -76,6 +76,10 @@ public static float ComputeInputMusicTime(double frameMusicTime, double frameGam
 
 曲库流程下 `ShowPauseDialog` 走 `LivePauseOverlay`（代码构建的 `ScreenSpaceOverlay` 画布），
 提供继续 / 重开 / 退出到曲库。退出即「中途退出」结算。
+
+### 开局时关闭 GC
+
+`BaseLiveController.LiveStart` 先强制回收一次，真机上（`!UNITY_EDITOR`）再把 `GarbageCollector.GCMode` 设为 `Disabled`，整局不再回收。所以局内每帧分配都会一直累积到退出：改局内代码时不要新增每帧分配，也不要指望关 GC 掩盖分配。编辑器里不关 GC，分配问题要在真机或 Profiler 上看。
 
 ## 示例
 

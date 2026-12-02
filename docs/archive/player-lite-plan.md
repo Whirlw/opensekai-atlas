@@ -16,12 +16,12 @@
 
 | 分册 | 内容 | 对应原文 |
 | --- | --- | --- |
-| [结论、起点与边界](plan/01-goals-and-boundaries.md) | 推荐结论、当时的工程起点、产品边界（为什么只保留打歌） | §1–§3 |
-| [目标结构与数据契约](plan/02-target-structure.md) | 模块划分、最小数据契约、是否第一轮上 asmdef | §4 |
-| [谱面兼容](plan/03-chart-compatibility.md) | 为什么兼容最重要、旧 JSON 与 SUS 的等价验证要求 | §5 |
-| [启动、页面、Live 与时间](plan/04-startup-pages-live.md) | 启动链、页面收敛、Live 会话轻量化、时间与输入处理 | §6–§8 |
-| [资源、依赖与用户数据](plan/05-resources-deps-data.md) | 资源裁剪、依赖分批、构建规则、用户数据迁移 | §9–§10 |
-| [阶段、清单、验收与风险](plan/06-phases-and-acceptance.md) | 分阶段实施与退出条件、待改清单、验收标准、风险控制 | §11–§14 与附录 |
+| [结论、起点与边界](player-lite-plan/01-goals-and-boundaries.md) | 推荐结论、当时的工程起点、产品边界（为什么只保留打歌） | §1–§3 |
+| [目标结构与数据契约](player-lite-plan/02-target-structure.md) | 模块划分、最小数据契约、是否第一轮上 asmdef | §4 |
+| [谱面兼容](player-lite-plan/03-chart-compatibility.md) | 为什么兼容最重要、旧 JSON 与 SUS 的等价验证要求 | §5 |
+| [启动、页面、Live 与时间](player-lite-plan/04-startup-pages-live.md) | 启动链、页面收敛、Live 会话轻量化、时间与输入处理 | §6–§8 |
+| [资源、依赖与用户数据](player-lite-plan/05-resources-deps-data.md) | 资源裁剪、依赖分批、构建规则、用户数据迁移 | §9–§10 |
+| [阶段、清单、验收与风险](player-lite-plan/06-phases-and-acceptance.md) | 分阶段实施与退出条件、待改清单、验收标准、风险控制 | §11–§14 与附录 |
 
 ## 现状对照（2026-11-02 核对）
 

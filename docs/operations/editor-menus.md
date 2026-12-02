@@ -69,7 +69,7 @@
 
 | 菜单 | 用途 |
 | --- | --- |
-| `Build Asset Bundles And Info` | 按 15 个白名单 bundle 打包到 `Assets/StreamingAssets/data`，并重写 `AssetBundleInfo.bytes` |
+| `Build Asset Bundles And Info` | 按 `OpenSekaiAssetBundleBuildPipeline` 里的白名单 bundle 打包到 `Assets/StreamingAssets/data`，并重写 `AssetBundleInfo.bytes` |
 
 菜单名是 `AssetBundles`（连写）。写成 `Asset Bundles` 会提示菜单项无效。
 

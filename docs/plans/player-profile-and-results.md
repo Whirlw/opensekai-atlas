@@ -1,6 +1,6 @@
 # 个人信息、成绩与段位方案
 
-状态：设计草案，2026-11-22。首版面向 Android 本地玩家档案。Best 30 按不同谱面计算；文中的成绩公式、徽章门槛和成就目标为首轮调参数值。
+状态：2026-11-22 起草，前端四个阶段（结算 `App/UI/Result/`、首页两页与个人页、段位 `App/UI/Dan/`、成就 `App/UI/Achievements/`）已接入；剩余是下文列出的真机验收。下文的「交付分工」和「实施顺序」是当时的分工记录。首版面向 Android 本地玩家档案。Best 30 按不同谱面计算；文中的成绩公式、徽章门槛和成就目标为首轮调参数值。
 
 ## 交付分工
 
@@ -322,7 +322,7 @@ OpenSekai-Dan/1
 
 商店读取 `PlayerProfileStore.ReadCoins()` 显示余额。购买时以稳定的交易 ID 调用 `SpendCoins`，消费存入 `coin-spending.json`。删除游玩记录会扣除该局收入，已领取的成就和消费仍参与计算，余额可能为负。恢复历史后会重新计入对应收入。有消费记录时导出 v4 备份，导入时按交易 ID 合并。无消费记录时仍可导出 v3。
 
-商店页（`App/UI/Shop/`）从首页第二页的商店卡进入，按头像、主题、动态背景三类陈列。在售商品是 `ShopCatalog.Listed`；主题和动态背景还没有商品，页面显示各类的「即将上架」。每件商品有固定 ID，兑换时交易 ID 为 `shop:<商品 ID>`，`item` 记商品 ID。有该商品 ID 的消费记录即视为已拥有，所以同一件商品只能兑换一次。消费记录里不在售的条目照原文显示。主题和动态背景的实际应用由后端补上。
+商店页（`App/UI/Shop/`）从首页第二页的商店卡进入，按头像、主题、动态背景三类陈列。在售商品是 `ShopCatalog.Listed`，三类都已有商品；某一类没有在售商品时，页面显示「即将上架」。每件商品有固定 ID，兑换时交易 ID 为 `shop:<商品 ID>`，`item` 记商品 ID。有该商品 ID 的消费记录即视为已拥有，所以同一件商品只能兑换一次。消费记录里不在售的条目照原文显示。主题和动态背景的实际应用由后端补上。
 
 在售头像和价格在 `ShopAvatars`（存档层），商品 ID 为 `avatar-<头像 ID>`：`note`、`flick`、`hexagon`、`diamond`、`halo`、`orbit` 各 1000 金币；为商店新画的 `headphones`、`microphone`、`metronome`、`cassette`、`penlights`、`snare_drum` 各 3000；`star_crown`、`crystal_note`、`galaxy_record`、`corona`、`star_whale`、`phoenix_feather` 各 10000。是否拥有只由消费记录决定：`OwnsAvatar` 查 `coin-spending.json` 里有没有该商品的记录，查询时从记录建一份已购商品的缓存，记录变化（新兑换、导入备份合并）时作废。没买的在售头像 `SetAppearance` 会拒绝；读档时若当前头像是没买的在售头像，按默认头像显示（测试版不保留上架前已选的）。「编辑资料」里没买的在售头像变淡并带金币角标，点按说明价格。
 

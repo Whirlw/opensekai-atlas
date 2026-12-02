@@ -9,7 +9,7 @@
 
 范围是开屏、首页、曲库、开局前的加载与曲目信息页、结算、服务器、资源包、个人信息、段位、成就、商店、剪辑、设置，以及它们的弹卡和提示。打歌画面、HUD 和收尾演出不在范围内；局内的暂停卡用的是同一套弹卡，按 [弹卡](#弹卡librarymodal) 做。
 
-数值以代码为准。本文的颜色和尺寸抄自 `LibraryTheme.cs` 和 `HomeTheme.cs`，改了代码要同步改这里。没有特别说明时，路径都相对 `Assets/Game/Runtime/OpenSekai/App/UI/`，尺寸单位是 1920×1080 参考分辨率下的画布单位，颜色的百分比是不透明度。
+数值以代码为准。本文的颜色抄自 `UiPalette.cs` 与 `UiThemeCatalog.cs`（`Assets/Game/Runtime/OpenSekai.Game/Shared/UI/`），尺寸抄自 `LibraryTheme.cs` 和 `HomeTheme.cs`，改了代码要同步改这里。没有特别说明时，路径都相对 `Assets/Game/Runtime/OpenSekai/App/UI/`，尺寸单位是 1920×1080 参考分辨率下的画布单位，颜色的百分比是不透明度。
 
 截图中的歌曲、人名、网址和封面都是为本项目虚构和自绘的，可以放心引用。更新办法见 [截图](#截图)。
 
@@ -499,17 +499,17 @@ internal sealed class ExamplePanel : IDisposable
 更新步骤：
 
 ```powershell
-powershell -File Tools/new-sample-workspace.ps1
+pwsh -NoProfile -File Tools/new-sample-workspace.ps1
 ```
 
 在 Unity 里打开新工作区一次，等导入完成，然后在该目录里：
 
 ```powershell
-powershell -File Tools/capture-screens.ps1 -StyleGuide -OutDir TestResults/screenshots/style-guide
+pwsh -NoProfile -File Tools/capture-screens.ps1 -StyleGuide -OutDir TestResults/screenshots/style-guide
 ```
 
 ```powershell
-powershell -File Tools/export-style-guide-images.ps1 -Source TestResults/screenshots/style-guide
+pwsh -NoProfile -File Tools/export-style-guide-images.ps1 -Source TestResults/screenshots/style-guide
 ```
 
 把 `docs/images/ui-style/` 拷回主工作区提交。参数和示例内容的细节见 [截图工具](../operations/screenshot-tools.md#示例工作区)，录宣传片也用这个工作区。

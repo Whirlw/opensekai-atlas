@@ -145,7 +145,7 @@ Android 的 WebView 顶栏、试听解码和下载后开局按网页下载指南
 
 ## 相关文档
 
-- [Sonolus 谱面下载接入调研](sonolus-download.md)
+- [Sonolus 谱面下载接入调研](../archive/sonolus-download-2026-11.md)
 - [NextRUSH+ 原生加载](native-next-rush.md)
 - [服务器使用指南](../guides/server-chart-downloads.md)
 - [首页、开屏与品牌标](home-and-brand.md)

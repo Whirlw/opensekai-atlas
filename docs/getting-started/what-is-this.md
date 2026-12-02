@@ -25,14 +25,14 @@ Open Sekai Atlas 是开源下落式音游，Android 应用显示为 OpenSekai。
 | 加载浮层 | `Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs` | 开局进度文案 + 取消 |
 | 打歌运行时 | `Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/` | `SoloLiveController` / `LiveLogic` / `ScoreLogic` |
 | 结算页 | `Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.cs` | 曲库与服务器共用的全屏页：分数、评级、FC/AP、判定、本次成绩分与 Ranking Score 变化、再玩一次 / 返回来源页 |
-| 暂停层 | `Assets/Game/Runtime/Shared/UI/LivePauseOverlay.cs` | 继续 / 重开 / 退出到曲库 |
+| 暂停层 | `Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs` | 继续 / 重开 / 退出到曲库 |
 | 成绩历史 | `Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomMusicScorePlayHistoryStorage.cs` | JSONL，含 `chartHash` / `rulesVersion` / `sessionId` |
 
 ### 现在没有的
 
 - 谱面编辑器已移出工程。历史实现可从重构前的 Git 提交取回。
 - 录屏 / 视频导出（`OPENSEKAI_VIDEO_EXPORT` 构型与预留接口都已删除）
-- 依赖：MessagePack、uPalette、SoftMask、UI Particle、NuGetForUnity 全部摘除
+- 依赖：MessagePack、uPalette、SoftMask、UI Particle、NuGetForUnity 的包全部摘除（MessagePack 只剩 `Platform/Serialization/` 下的接口 shim，几个 `Master*` 数据类仍实现它）
 
 ## 详细说明
 

@@ -2,8 +2,8 @@
 
 > 目的：把 `notes.png` 必须满足的几何约束一次写清楚，做新皮肤时照着画就能和判定线、车道严丝合缝。
 > 适用读者：画音符皮肤的美术、改音符着色器或尺寸代码的开发者。
-> 前置条件：读过 [音符皮肤制作](note-skin-authoring.md)（目录结构与导入流程）。
-> 最后更新：2026-11-15
+> 前置条件：读过 [音符皮肤制作](note-skin-authoring.md)（目录结构、其余贴图尺寸与导入流程）。本文是 `notes.png` 几何的唯一出处。
+> 最后更新：2026-12-02
 
 ## 概述
 
@@ -13,7 +13,7 @@
 | --- | --- | --- |
 | 切片资源 | 每个切片的像素矩形、九宫格边界、PPU、轴心 | `Assets/Game/Resources/live/note/custom0N/**/notes_0.asset` … `notes_6.asset` |
 | 音符着色器 | 图集是 7 格、每格 188 px、PPU 108、切片在格内垂直居中 | `Assets/Game/BuiltinAssets/assetbundle/resources/tutorial/shader/live/note/note-slide.shader` |
-| 尺寸代码 | 音符本体距切片左右边缘各 55 px | `LiveUtility.CalcSpriteRendererSize`（`NoteBodyInsetUnits`） |
+| 尺寸代码 | 音符本体距切片左右边缘各 55 px | `LiveUtility.CalcSpriteRendererSize`（私有常量 `NOTE_BODY_INSET_UNITS`） |
 
 下文把每条约束标为：
 
@@ -63,7 +63,7 @@ x:   0        55      100                 254      299       354
 
 1.19 是一条车道的宽度（`LiveConfig.widthX`）。所以**本体正好覆盖它所在的车道**的前提是：
 
-- **硬约束：本体（板面）的左右两端分别在 x = 55 与 x = 299**（切片边缘向内 55 px，左右对称）。这个 55 与 `LiveUtility.NoteBodyInsetUnits` 是同一个数。
+- **硬约束：本体（板面）的左右两端分别在 x = 55 与 x = 299**（切片边缘向内 55 px，左右对称）。这个 55 与 `LiveUtility` 的 `NOTE_BODY_INSET_UNITS`（55/108）是同一个数。
 - **硬约束：本体两端必须落在不拉伸的边界区内**（0～100 与 254～354），否则端点会随音符宽度移动。
 - 推荐：端帽的细节（斜角、高光竖线等）画在 55～100 与 254～299 之间，这两段永远按原样显示。
 - 推荐：中段 100～254 会被横向拉伸到任意长度，只放**横向均匀**的内容：竖直方向的渐变、横贯的线条。星星、文字、点状纹理在这里会被拉成长条。
@@ -97,8 +97,8 @@ x:   0        55      100                 254      299       354
 
 | 想改的东西 | 必须同步修改 |
 | --- | --- |
-| 本体内缩 55 px | `LiveUtility.cs` 的 `NoteBodyInsetUnits` 和 `ArtSource/Tools/Notes.cs` 的 `Left`、`Right` |
-| 格数 7、格高 188、PPU 108 | `note-slide.shader` 的 `AtlasCells` / `CellPixels` / `PixelsPerUnit`；两套皮肤共 14 个 `notes_N.asset` 的 `m_Rect` 与 PPU；`LiveUtility.cs` 的 `NoteSpriteHeight`（= 切片高 / PPU） |
+| 本体内缩 55 px | `LiveUtility.cs` 的 `NOTE_BODY_INSET_UNITS` 和 `ArtSource/Tools/Notes.cs` 的 `Left`、`Right` |
+| 格数 7、格高 188、PPU 108 | `note-slide.shader` 的 `AtlasCells` / `CellPixels` / `PixelsPerUnit`；两套皮肤共 14 个 `notes_N.asset` 的 `m_Rect` 与 PPU；`LiveUtility.cs` 的 `NOTE_SPRITE_HEIGHT`（= 切片高 / PPU） |
 | 九宫格边界 100 px | 两套皮肤共 14 个 `notes_N.asset` 的 `m_Border`；内缩 55 必须仍小于它 |
 | 板面纵向位置/高度 | `Notes.cs` 中 `Make` 设置的 `Top`、`FaceHeight` 和 `Depth`，然后按 §8 截图核对 |
 | 车道几何（消失点、判定线、车道宽） | `note-slide.shader` 的 `LaneDepth`、`ArtSource/Tools/Hud.cs` 的 `HalfWidth`、`Tools/fit-lane-sprite-meshes.ps1` 及 `ArtSource/Tools/Effects.cs` 的判定线特效框 |
@@ -108,7 +108,7 @@ x:   0        55      100                 254      299       354
 用 [截图工具](screenshot-tools.md) 拍两个点按恰在判定线上的时刻（DEINOS PHAINEIN 谱面）：
 
 ```powershell
-powershell -File Tools/capture-screens.ps1 -Live 64.097,66.939 -Package "<DEINOS PHAINEIN 曲包目录>" -OutDir TestResults/screenshots/notes-check
+pwsh -NoProfile -File Tools/capture-screens.ps1 -Live 64.097,66.939 -Package "<DEINOS PHAINEIN 曲包目录>" -OutDir TestResults/screenshots/notes-check
 ```
 
 - 64.097 s：车道 1～5 的 5 道点按（紫蓝，`notes_2`）。在 y = 1008 那一行，本体左端应在 x ≈ 646，右端在 x ≈ 1400。
@@ -120,7 +120,7 @@ powershell -File Tools/capture-screens.ps1 -Live 64.097,66.939 -Package "<DEINOS
 
 ## 9. 生成器
 
-在项目根目录运行 `powershell -NoProfile -ExecutionPolicy Bypass -File ArtSource/Tools/render.ps1 -Group Notes,NotesV2 -Only notes.png`，即可重画两套皮肤的本体图集。运行 `ArtSource/Tools/verify.ps1` 核对尺寸和切片，再用 `ArtSource/Import-All.bat` 全量导入。
+在项目根目录运行 `pwsh -NoProfile -File ArtSource/Tools/render.ps1 -Group Notes,NotesV2 -Only notes.png`，即可重画两套皮肤的本体图集。运行 `ArtSource/Tools/verify.ps1` 核对尺寸和切片，再用 `ArtSource/Import-All.bat` 全量导入。
 
 手绘新皮肤时不必用生成器，但画完的图要满足 §1～§6。
 

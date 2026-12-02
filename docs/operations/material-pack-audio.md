@@ -70,18 +70,18 @@ long revision = store.SaveSelection(state.Audio, state.Revision);
 
 ## 已接入的音效槽
 
-下表的名称都以 `audio.` 开头。某个打击音槽位缺失或其 WAV 读取失败时，游戏播放内置 `live_se_key` 的同名 cue。所有槽均沿用原播放入口的音量与触发时机。
+槽位名都以 `audio.` 开头，和内置 cue 一一对应，对照表和各 cue 在局内的用途见 [音频需求表](audio-spec.md#音符音效)。某个打击音槽位缺失或其 WAV 读取失败时，游戏播放内置 `live_se_key` 的同名 cue。所有槽均沿用原播放入口的音量与触发时机。换包后按下表验收：
 
-| 槽位后缀 | 使用处和内置 cue | 验收场景 |
-| --- | --- | --- |
-| `tap` | `TapEffectView.Unpicked`，`se_live_tap` | 点空轨道 |
-| `perfect`、`great`、`good`、`critical` | `TapEffectView`、`LiveSoundDefine.NextRushCue`，对应 `se_live_perfect/great/good/critical` | 普通与 critical 音符、不同判定档 |
-| `long`、`longCritical` | `LongTapEffectView`、`NextRushConnectorAudio`，`se_live_long` / `se_live_long_critical` | 按住超过 WAV 时长、松手、重试 |
-| `connect`、`connectCritical` | 连接点，`se_live_connect` / `se_live_connect_critical` | 长条中继 |
-| `flick`、`flickCritical` | 划键，`se_live_flick` / `se_live_flick_critical` | 普通与 critical 划键及摩擦划键 |
-| `trace`、`traceCritical` | 摩擦判定与摩擦保持，`se_live_trace` / `se_live_trace_critical` | 同一 WAV 单次使用全长，保持时使用循环区间 |
-| `countdown` | `CountdownView`，`SE_LIVE_COUNT_DOWN` | 倒数 |
-| `clear`、`fullCombo`、`allPerfect` | `LiveResultView.Execute`，`se_live_clear/full_combo/all_perfect` | 三种成功结果 |
+| 槽位后缀 | 验收场景 |
+| --- | --- |
+| `tap` | 点空轨道 |
+| `perfect`、`great`、`good`、`critical` | 普通与 critical 音符、不同判定档 |
+| `long`、`longCritical` | 按住超过 WAV 时长、松手、重试；NextRUSH 连接条也走这两个槽 |
+| `connect`、`connectCritical` | 长条中继 |
+| `flick`、`flickCritical` | 普通与 critical 划键及摩擦划键 |
+| `trace`、`traceCritical` | 同一 WAV 单次使用全长，保持时使用循环区间 |
+| `countdown` | 倒数 |
+| `clear`、`fullCombo`、`allPerfect` | 三种成功结果 |
 
 ## 已核对的图像入口
 

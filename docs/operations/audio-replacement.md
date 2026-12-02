@@ -3,7 +3,7 @@
 > 目的：说清游戏里的判定音与演出音放在哪、怎么被加载、怎么新增或替换，以及交付时的规格与验收。
 > 适用读者：做音频素材的人、改 `SoundManager` 的人、发版前做素材检查的人。
 > 前置条件：读过 [素材来源清单](asset-provenance.md)、[音频需求表](audio-spec.md)。
-> 最后更新：2026-11-25
+> 最后更新：2026-12-02
 
 ## 随包内容
 
@@ -12,11 +12,11 @@
 | `AudioSource/live_se_key` | `live/tap_se/live_se_key` | 13 | 默认打击音，也是外部资源包缺少某个打击音时的回退 |
 | `AudioSource/live_se_common` | `live/sound/live_se/common` | 5 | 倒计时、场景切换与结算 |
 
-`SoundManager.LoadExternalSoundPack()` 读取 `Assets/StreamingAssets/sound/manifest.csv`，按 bundle 注册 WAV。正式打歌、资源包演示和试听使用同一个内置打击音包。
+`SoundManager.LoadExternalSoundPack()` 经 `SoundClipLoader`（`OpenSekai.Game/Platform/CriWare/`）读取 `Assets/StreamingAssets/sound/manifest.csv`，按 bundle 注册 WAV。正式打歌、资源包演示和试听使用同一个内置打击音包。
 
 ## 导入
 
-1. 按 cue 名将 WAV 放入对应的源目录。支持 44100 或 48000 Hz、单声道或立体声 PCM16，打击音原件也支持 float32。
+1. 按 cue 名将 WAV 放入对应的源目录，格式见 [交付格式](audio-spec.md#交付格式)。
 2. 将 FFmpeg 加入 PATH，双击 `AudioSource/Import-All.bat`。也可以运行以下命令指定程序路径。省略 `-Apply` 可只渲染和校验成品。
 
    ```powershell

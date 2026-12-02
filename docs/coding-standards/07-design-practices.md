@@ -63,6 +63,8 @@ int remainingHealth = currentHealth - damage;
 
 ## 5.4 UI Toolkit 命名：BEM
 
+> 本工程的界面都是代码构建的 uGUI，目前没有 `.uxml` / `.uss`。本节只在将来引入 UI Toolkit 时适用。
+
 UI 组件命名采用 BEM 规范，结构为：
 
 ```text

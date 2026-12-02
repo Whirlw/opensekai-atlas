@@ -109,15 +109,6 @@ Unity-Code-Style-Guide 仓库里的原始示例，**触发方法用的是 `OnDoo
 
 原版写法见 [references/unity-code-style-guide-repo.md](references/unity-code-style-guide-repo.md)。
 
-## 完整对照
-
-| 环节 | 写法 | 示例 |
-| --- | --- | --- |
-| 声明 | `public event Action<T> 名字;` | `public event Action<CustomEventArgs> ThingHappened;` |
-| 触发 | `public void Raise名字(...)` + `?.Invoke()` | `public void RaiseDoorOpened()` |
-| 订阅方法 | `订阅者类名_On事件名` | `OdinToolkitsCodeStyleExample_OnDoorOpened()` |
-| 参数 | `struct` 打包 | `CustomEventArgs` |
-
 ## 相关文档
 
 - [命名规范](03-naming.md)

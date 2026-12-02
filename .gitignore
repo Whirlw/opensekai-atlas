@@ -174,9 +174,9 @@ Assets/_Recovery.meta
 *.req.json
 *.res.json
 
-# Claude Code 的项目说明和本机配置，只留在本机。
-/CLAUDE.md
-/.claude/
+# Claude Code 的本机配置只留在本机；项目说明 CLAUDE.md 和子代理定义 .claude/agents/ 进仓库。
+/.claude/*
+!/.claude/agents/
 
 # Written by BuildStampBuildStep before every player build.
 /Assets/Game/Resources/BuildStamp.txt

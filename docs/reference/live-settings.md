@@ -91,17 +91,16 @@
 
 ### 读取时机
 
-`LiveConfig` 的 `LoadOptionData()`**每次开局**读盘。之后 `BaseLiveController.Setup` 用本局快照 `BootData.LiveSettingData` 中的三个索引（开局时由资源包页的内置套装写入）覆盖音符和打击特效的资源包名；打击音加载也读取这份快照：
+`LiveConfig` 的 `LoadOptionData()`**每次开局**读盘。之后 `BaseLiveController.Setup` 用本局快照 `BootData.LiveSettingData` 中的三个索引（开局时由资源包页的内置套装写入）覆盖音符和打击特效的资源包名（`NoteSeIndex` 不在这里用，打击音由资源包页的内置套装经 `MaterialPackStore` 决定）：
 
 ```csharp
 SetNoteSkinAssetBundleName(Mathf.Clamp(liveSettingData.NoteSkinIndex, 0, 1));
-SetNoteSeName(liveSettingData.NoteSeIndex);
 SetNoteEffectName(liveSettingData.NoteEffect);
 SetFeverEffectName(liveSettingData.FeverEffectTypeIndex);
 ```
 
 取名规则：`live/note/custom{i+1:00}`、`live/note_preview/custom{i+1:00}`、`custom{i+1:00}`、
-`effect_asset/live/tap_effect/{i}`、`effect_asset/live/fever/{i}`。前三个都在 15 个 AB 白名单里；
+`effect_asset/live/tap_effect/{i}`、`effect_asset/live/fever/{i}`。音符皮肤的 prefab 已经放在 `Assets/Game/Resources/note` 直接打进包，不再是 AssetBundle；打击特效 `tap_effect/0`、`tap_effect/1` 在 `OpenSekaiAssetBundleBuildPipeline` 的白名单里；
 `fever` 不在白名单，所以面板没有做 Fever 选项。
 
 ## 示例

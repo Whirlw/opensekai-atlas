@@ -151,7 +151,7 @@
 
 ## 八、修复与复核状态（2026-12-02）
 
-修复分四轮：第一轮 [修复汇报](code-review-2026-12-02-fix-recheck.md)，第二至四轮 [修复汇报（第二轮）](code-review-2026-12-02-fix-recheck-2.md)。24 位原审查员逐条静态复核，结论见 [修复复核](code-review-2026-12-02-fix-verification.md)：
+修复分四轮：第一轮 [修复汇报](archive-review-2026-12-02/code-review-2026-12-02-fix-recheck.md)，第二至四轮 [修复汇报（第二轮）](archive-review-2026-12-02/code-review-2026-12-02-fix-recheck-2.md)。24 位原审查员逐条静态复核，结论见 [修复复核](archive-review-2026-12-02/code-review-2026-12-02-fix-verification.md)：
 
 | 累计判定（139 条） | 条数 |
 | --- | ---: |
@@ -161,7 +161,7 @@
 | 无法静态确认 | 1 |
 
 - 四轮补修：第一轮 27 条未闭环 + 14 条新发现 → 28 项复核（25 确认 / 3 部分）；第三轮 3 条 + 3 条残余（5 确认 / 1 部分）；第四轮最后 3 项全部确认。14 项新发现全部确认修复。
-- 唯一仍待处理的是 `R-H-g3` 的一条一行防御：跳过提交且没有开启 PR 时 `$url` 为空，`gh pr comment ""` 会中止在 ✅ 之前，建议 url 空时改发 issue 留言。其余 12 条为已接受理由的 DEFER / NO-CHANGE / 风险接受；`X-D5` 保持无法静态确认（需真机）。
+- `R-H-g3` 最后的一行防御已补：`.github/workflows/issue-requests.yml` 在 `$url` 为空时直接退出。其余 12 条为已接受理由的 DEFER / NO-CHANGE / 风险接受；`X-D5` 保持无法静态确认（需真机）。
 - 两条严重均已确认修复：`R-S1` 窗口随倍率缩放；`R-S2` 按命中点评级并新增“先于 Miss 结算”分支，掉帧不再改变等级。
 - **审查与修复复核结案**，剩余只有真机/人工项。
 - 静态门禁：`verify-structure.ps1 -CheckAssemblies -RequireNoEmptyDirectories` 通过（258 个 Markdown、程序集边界、生成资产、门面行数）；编辑器 `script recompile` 为 `up_to_date`。复核未跑 Unity/测试，`TESTED` 只表示用例存在且断言覆盖所声称行为。

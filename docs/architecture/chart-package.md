@@ -74,10 +74,10 @@ Windows 上 `persistentDataPath` 形如 `%USERPROFILE%\AppData\LocalLow\<公司�
 
 | 类型 | 文件 | 说明 |
 | --- | --- | --- |
-| `ChartDocument` | `Charts/ChartDocument.cs`（41 行） | 顶层：`version`、`notes`、`events`、时间信息 |
-| `ChartNote` | `Charts/ChartNote.cs`（79 行） | 音符：轨道、类型、时间、时长、判定宽度等 |
-| `ChartEvent` | `Charts/ChartEvent.cs`（12 行） | 事件（BPM、流速等） |
-| `ChartTimeline` | `Charts/ChartTimeline.cs`（366 行） | 时间轴换算 |
+| `ChartDocument` | `Charts/ChartDocument.cs` | 顶层：`version`、`notes`、`events`、时间信息 |
+| `ChartNote` | `Charts/ChartNote.cs` | 音符：轨道、类型、时间、时长、判定宽度等 |
+| `ChartEvent` | `Charts/ChartEvent.cs` | 事件（BPM、流速等） |
+| `ChartTimeline` | `OpenSekai/Charts/ChartTimeline.cs`（App 程序集） | 时间轴换算 |
 
 **旧类型名兼容**：`Assets/Game/Runtime/OpenSekai.Core/Charts/Serialization/ChartJson.cs`里注册了一个
 `SerializationBinder`，把历史谱面 JSON 里的旧类型名（编辑器时代的 `MusicScoreData` 等）映射到
