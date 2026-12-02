@@ -40,7 +40,7 @@ namespace OpenSekai.App.UI
             [MaterialCategories.HIT_FX] = new CategoryInfo(MaterialCategories.HIT_FX, "打击特效", "HIT EFFECTS",
                 "打击、长按、轨道反馈与演出", HomeTheme.Colors.Violet, "特效 1", "特效 2"),
             [MaterialCategories.AUDIO] = new CategoryInfo(MaterialCategories.AUDIO, "音效", "SOUNDS",
-                "打击、循环、倒数、结算与语音", HomeTheme.Colors.Periwinkle, "默认音效"),
+                "打击、循环、倒数与结算", HomeTheme.Colors.Periwinkle, "默认音效"),
             [MaterialCategories.JUDGMENT] = new CategoryInfo(MaterialCategories.JUDGMENT, "判定文字", "JUDGMENT",
                 "判定文字与快慢提示", HomeTheme.Colors.Rose),
             [MaterialCategories.COMBO] = new CategoryInfo(MaterialCategories.COMBO, "连击计数器", "COMBO COUNTER",
@@ -102,11 +102,6 @@ namespace OpenSekai.App.UI
             ["audio.clear"] = new SlotInfo("通关", "倒数与结算"),
             ["audio.fullCombo"] = new SlotInfo("FULL COMBO", "倒数与结算"),
             ["audio.allPerfect"] = new SlotInfo("ALL PERFECT", "倒数与结算"),
-            ["audio.startVoice"] = new SlotInfo("开场语音", "语音"),
-            ["audio.finishVoice"] = new SlotInfo("终了语音", "语音"),
-            ["audio.clearVoice"] = new SlotInfo("通关语音", "语音"),
-            ["audio.fullComboVoice"] = new SlotInfo("FULL COMBO 语音", "语音"),
-            ["audio.allPerfectVoice"] = new SlotInfo("ALL PERFECT 语音", "语音"),
         };
 
         private static readonly Dictionary<string, string> _noteHeads = new Dictionary<string, string>(StringComparer.Ordinal)

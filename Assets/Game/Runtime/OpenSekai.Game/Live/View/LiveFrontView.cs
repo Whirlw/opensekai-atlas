@@ -119,11 +119,9 @@ namespace Sekai.Live
 		private MusicInfoView _resolvedMusicInfo;
 		private MotionHandle _musicStartMotion;
 		private MotionHandle _backgroundMotion;
-		private MotionHandle _startVoiceMotion;
 		private MotionHandle _spriteAlphaMotion;
 		private MotionHandle _fadeMotion;
 		private readonly Dictionary<SpriteRenderer, float> _spriteRendererAlphaDict = new Dictionary<SpriteRenderer, float>();
-		private LiveMusicData.CollaborationModeState _collaborationModeState;
 		private bool _isAuto;
 		private AccuracyBarView _accuracyBar;
 		private bool _isPlayedHaptic;
@@ -198,7 +196,6 @@ namespace Sekai.Live
 		{
 			base.Setup(controller);
 			_baseController = controller;
-			_collaborationModeState = controller?.BootData?.MusicData?.CollaboModeState ?? LiveMusicData.CollaborationModeState.Off;
 			_life = LiveConfig.Life;
 			_isAuto = controller?.BootData?.IsAuto == true;
 			SetupCameras();
@@ -228,7 +225,7 @@ namespace Sekai.Live
 			{
 				autoLabel.SetActive(false);
 			}
-			using (FrameSpans.Measure("finish.result")) liveResultView?.Setup(ShouldPlayVoiceSE(), boot?.ResultFxSkin);
+			using (FrameSpans.Measure("finish.result")) liveResultView?.Setup(boot?.ResultFxSkin);
 		}
 
 		public override void OnLoad()
@@ -293,7 +290,7 @@ namespace Sekai.Live
 						// The callback fires once the page has faded out completely.
 						info.Play(1f, false, 0f, () => _introFinished = true, null);
 					}
-					FadeInBackground(() => PlayStartVoice(1f));
+					FadeInBackground();
 				});
 				return;
 			}
@@ -686,11 +683,10 @@ namespace Sekai.Live
 			backgroundRenderer = backgroundTransform != null ? backgroundTransform.GetComponent<Renderer>() : null;
 		}
 
-		private void FadeInBackground(Action onComplete)
+		private void FadeInBackground()
 		{
 			if (_backgroundMaterial == null)
 			{
-				onComplete?.Invoke();
 				return;
 			}
 
@@ -698,7 +694,6 @@ namespace Sekai.Live
 			_backgroundMotion = LMotion.Create(_backgroundFade, 1f, 2f)
 				.WithEase(Ease.OutQuad)
 				.WithScheduler(LiveMotion.Scheduler())
-				.WithOnComplete(onComplete)
 				.Bind(SetBackgroundFade);
 		}
 
@@ -986,20 +981,6 @@ namespace Sekai.Live
 			noteShowRateView ??= GetComponentInChildren<NoteShowRateView>(true);
 		}
 
-		private void PlayStartVoice(float durationScale)
-		{
-			if (_collaborationModeState != LiveMusicData.CollaborationModeState.On)
-			{
-				return;
-			}
-
-			_startVoiceMotion.TryCancel();
-			_startVoiceMotion = LiveMotion.Delay(Mathf.Max(0f, durationScale) * 0.1f, () =>
-			{
-				SoundManager.Instance.PlayIngameVoiceOneShot(LiveSoundDefine.SE_LIVE_START);
-			});
-		}
-
 		private void ResolveCameraReferences()
 		{
 			if (frontViewCamera == null)
@@ -1127,16 +1108,10 @@ namespace Sekai.Live
 			return false;
 		}
 
-		private bool ShouldPlayVoiceSE()
-		{
-			return _collaborationModeState == LiveMusicData.CollaborationModeState.On && _baseController?.BootData?.IsAuto != true;
-		}
-
 		private void CancelMotions()
 		{
 			_musicStartMotion.TryCancel();
 			_backgroundMotion.TryCancel();
-			_startVoiceMotion.TryCancel();
 			_spriteAlphaMotion.TryCancel();
 			_fadeMotion.TryCancel();
 			_resolvedMusicInfo?.CancelAnimation();

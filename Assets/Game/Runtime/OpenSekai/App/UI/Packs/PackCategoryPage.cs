@@ -270,7 +270,7 @@ namespace OpenSekai.App.UI
             }
 
             if (_category == MaterialCategories.AUDIO)
-                notes.Add("演示默认静音，点演示右上角的「声音」可以听到打击音与结算语音。");
+                notes.Add("演示默认静音，点演示右上角的「声音」可以听到打击音与结算音效。");
             return notes;
         }
 

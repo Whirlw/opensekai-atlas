@@ -53,7 +53,7 @@ namespace OpenSekai.Tests.PlayMode
                     boot.ResultFxSkin = prepared.ResultFx;
                     boot.MaterialAudio = prepared.Audio;
                     await prepared.PrepareAsync(diagnostics, CancellationToken.None);
-                    view.Setup(false, boot.ResultFxSkin);
+                    view.Setup(boot.ResultFxSkin);
                 }
                 await Prepare();
                 Assert.That(diagnostics, Is.Empty);
@@ -116,7 +116,7 @@ namespace OpenSekai.Tests.PlayMode
                     await UniTask.Delay(600, ignoreTimeScale: true);
                     Assert.That(sequence == null || !sequence.gameObject.activeSelf, Is.True);
 
-                    view.Setup(false);
+                    view.Setup();
                     boot.ReleaseMaterialAudio();
                     File.WriteAllBytes(Path.Combine(root, "installed", pack.PackId, pack.Digest, "second.png"), new byte[] { 0 });
                     await Prepare();
@@ -130,7 +130,7 @@ namespace OpenSekai.Tests.PlayMode
                     Assert.That(fallback.GetComponentsInChildren<SpriteRenderer>(true).Any(r => r.sprite.name == "resultFx.failure.text"), Is.True);
                 }
                 view.Execute(LiveResultAnimationType.None);
-                view.Setup(false);
+                view.Setup();
                 Assert.That(background.sprite, Is.SameAs(original));
                 Assert.That(background.gameObject.activeSelf, Is.False);
             }

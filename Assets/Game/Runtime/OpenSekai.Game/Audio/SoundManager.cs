@@ -334,11 +334,6 @@ namespace Sekai
 			PlayLiveCue(cueName, requestSequence, dspTime: dspTime);
 		}
 
-		public void PlayIngameVoiceOneShot(string cueName)
-		{
-			PlayLiveCue(cueName);
-		}
-
 		public void StopSE(uint playbackId)
 		{
 			if (playbackId == 0)
