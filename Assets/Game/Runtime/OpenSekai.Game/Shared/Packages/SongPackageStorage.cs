@@ -86,12 +86,6 @@ namespace OpenSekai.Shared.Packages
 				.ToArray();
 		}
 
-		public static SongPackage LoadFirstEntry()
-		{
-			SongPackage[] entries = LoadAllEntries();
-			return entries.Length > 0 ? entries[0] : null;
-		}
-
 		public static SongPackage LoadEntry(string rootDirectory)
 		{
 			if (string.IsNullOrEmpty(rootDirectory))

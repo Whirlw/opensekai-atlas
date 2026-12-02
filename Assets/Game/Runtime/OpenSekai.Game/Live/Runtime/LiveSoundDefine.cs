@@ -55,8 +55,6 @@ namespace Sekai.Live
 		public const string SE_LIVE_FLICK = "se_live_flick";
 		public const string SE_LIVE_FLICK_CRITICAL = "se_live_flick_critical";
 		public const string SE_LIVE_TRACE = "se_live_trace";
-		public const string SE_UI_MATCH_SHOW_TEAM_ICONS = "SE_UI_MATCH_TEAM_01";
-		public const string SE_UI_MATCH_MOVE_TEAM_ICONS = "SE_UI_MATCH_TEAM_02";
 		public const string SE_LIVE_FRICTION = "se_live_trace";
 		public const string SE_LIVE_FRICTION_CRITICAL = "se_live_trace_critical";
 	}

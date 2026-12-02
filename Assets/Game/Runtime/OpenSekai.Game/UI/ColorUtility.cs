@@ -15,23 +15,17 @@ namespace Sekai
 			A = 3
 		}
 
-		public const string FONT_COLOR_CODE_ORANGE_LITE = "#ffffee";
 		public const string FONT_COLOR_CODE_GRAY = "#b0bdc8";
 		public const string FONT_COLOR_CODE_DARK_GRAY = "#7e7e7e";
 		public const string FONT_COLOR_CODE_DISABLE = "#7f7f90";
 		public const string FONT_COLOR_CODE_DISABLE_MUSIC_SELECT = "#ccccdd";
-		public const string FONT_COLOR_CODE_ORANGE = "#ffbb00";
 		public const string COLOR_CODE_NAVY = "#444466";
 		public const string COLOR_CODE_PINK = "#ff55AA";
 		public const string COLOR_CODE_GREEN = "#00CCBB";
 		public const string COLOR_CODE_GRAY = "#8888AA";
 		public const string COLOR_CODE_FAST = "#55AAFF";
 		public const string COLOR_CODE_LATE = "#FF5588";
-		public const string INGAME_COLOR_CODE_GREEN = "#11DD88";
-		public const string INGAME_COLOR_CODE_PURPLE = "#CCCCEE";
 		public const string INGAME_COLOR_CODE_BLACK = "#444466";
-		public const string INGAME_COLOR_CODE_WHITE = "#ffffff";
-		public const string INGAME_COLOR_CODE_CLEAR = "#ffffff00";
 		public const string RANK_LIVE_NOT_READY_COLOR_CODE = "#8888AA";
 		public const string RANK_LIVE_MUSIC_ANNOUNCE_DIFFICULTY_DEFAULT = "#91A2AF";
 		public const string CHALLENGE_LIVE_GAUGE_COLOR_NORMAL = "#00CCBB";
@@ -40,8 +34,6 @@ namespace Sekai
 		public const string EX_CHARACTER_MISSION_GAUGE_COLOR_CODE = "#FFBB00";
 		public const string NORMAL_CHARACTER_MISSION_PROGRESS_TEXT_COLOR_CODE = "#00CCBB";
 		public const string EX_CHARACTER_MISSION_PROGRESS_TEXT_COLOR_CODE = "#FFAE00";
-		public const string VIRTUAL_LIVE_FONT_COLOR_CODE_OWN_NAME = "#ffdd55";
-		public const string VIRTUAL_LIVE_FONT_COLOR_CODE_OTHER_NAME = "#ddddee";
 		public const string VIRTUAL_LIVE_CHEER_GAUGE_NORMAL_COLOR = "#00ccbb";
 		public const string VIRTUAL_LIVE_CHEER_GAUGE_MAX_COLOR = "#ffbb00";
 		public const string GENDER_MALE_COLOR_CODE = "#4d9bf5";
@@ -117,12 +109,6 @@ namespace Sekai
 
 		private static readonly Dictionary<int, Color> _characterCOLORS;
 		public static readonly Dictionary<UnitType, Color> UNIT_SHADOW_COLORS;
-
-		private const int STAGE_FIRST_START = 1;
-		private const int STAGE_SECOND_START = 11;
-		private const int STAGE_THIRD_START = 16;
-		private const int STAGE_FOURTH_START = 21;
-		private const int STAGE_FIFTH_START = 101;
 
 		static ColorUtility()
 		{
@@ -294,11 +280,6 @@ namespace Sekai
 			}
 		}
 
-		public static Color GetMultiLivePanelPlayerColor(int index)
-		{
-			return GetMultiLivePlayerColor(index, false);
-		}
-
 		public static Color GetRankLiveThumbnailPlayerColor(long userId)
 		{
 			return GetRankLiveThumbnailPlayerColor(TryGetOwnUserId(out long ownUserId) && ownUserId == userId);
@@ -307,32 +288,6 @@ namespace Sekai
 		public static Color GetRankLiveThumbnailPlayerColor(bool own)
 		{
 			return PaletteUtility.GetColor(own ? ColorEntry.live_you : ColorEntry.live_rival);
-		}
-
-		public static Color GetMultiLiveThumbnailPlayerColor(int playerIndex)
-		{
-			return playerIndex < 0 ? GetMultiLivePlayerColor(-1, false) : GetMultiLivePlayerColor(playerIndex, true);
-		}
-
-		public static Color GetMultiLivePlayerColor(int index, bool thumnailFlag = true)
-		{
-			if ((uint)index < 5)
-			{
-				return PaletteUtility.GetColor((ColorEntry)((int)ColorEntry.player_1 + index));
-			}
-			return PaletteUtility.GetColor(thumnailFlag ? ColorEntry.player_none : ColorEntry.text_dbl);
-		}
-
-		public static Color[] GetPlayerColorList()
-		{
-			return new[]
-			{
-				PaletteUtility.GetColor(ColorEntry.player_1),
-				PaletteUtility.GetColor(ColorEntry.player_2),
-				PaletteUtility.GetColor(ColorEntry.player_3),
-				PaletteUtility.GetColor(ColorEntry.player_4),
-				PaletteUtility.GetColor(ColorEntry.player_5)
-			};
 		}
 
 		public static Color GetScoreRankColor(ScoreRank rank)
@@ -357,11 +312,6 @@ namespace Sekai
 			default:
 				return Color.white;
 			}
-		}
-
-		public static Color GetCharacterColor(int characterId)
-		{
-			return _characterCOLORS.TryGetValue(characterId, out Color color) ? color : WHITE_ALPHA_0;
 		}
 
 		public static Color GetExchangeTextColor(int haveCount, int totalCost)
@@ -392,31 +342,6 @@ namespace Sekai
 				break;
 			}
 			return color;
-		}
-
-		public static Color GetChallengeStageColor(int stage, bool isEx = false)
-		{
-			if (isEx)
-			{
-				return PaletteUtility.GetColor(ColorEntry.challengeStage_6);
-			}
-			if ((uint)(stage - STAGE_FIRST_START) < 10u)
-			{
-				return PaletteUtility.GetColor(ColorEntry.challengeStage_1);
-			}
-			if ((uint)(stage - STAGE_SECOND_START) < 5u)
-			{
-				return PaletteUtility.GetColor(ColorEntry.challengeStage_2);
-			}
-			if ((uint)(stage - STAGE_THIRD_START) < 5u)
-			{
-				return PaletteUtility.GetColor(ColorEntry.challengeStage_3);
-			}
-			if ((uint)(stage - STAGE_FOURTH_START) < 80u)
-			{
-				return PaletteUtility.GetColor(ColorEntry.challengeStage_4);
-			}
-			return PaletteUtility.GetColor(stage >= STAGE_FIFTH_START ? ColorEntry.challengeStage_5 : ColorEntry.challengeStage_1);
 		}
 
 		public static Color ColorCodeToColor(string colorCode)

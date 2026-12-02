@@ -11,17 +11,6 @@ namespace Sekai
 {
 	public class SoundManager
 	{
-		public enum BundleWorkingStatus
-		{
-			None = 0,
-			Loading = 1,
-			Loaded = 2
-		}
-
-		public class AcbDataMemoryContainer
-		{
-		}
-
 		private static SoundManager _instance;
 		private readonly AudioCatalog _catalog = new AudioCatalog();
 		private readonly ExternalSoundPack _externalSoundPack;
@@ -151,8 +140,6 @@ namespace Sekai
 
 		public SoundBundleBuildData GetSoundBundleBuildData(string bundleName) => AcbAssetSource.GetSoundBundleBuildData(bundleName);
 
-		public bool IsAudioSyncedUnityTimerEnabled => _audioSyncedUnityTimer != null;
-
 		public uint PrepareIngameBGM(string cueName, float startTime, Action callback = null, bool loop = false)
 		{
 			StopIngame();
@@ -245,19 +232,6 @@ namespace Sekai
 			}
 
 			return 0L;
-		}
-
-		public bool TryGetAudioSyncedUnityTimer(out long playbackTime)
-		{
-			playbackTime = 0L;
-			if (_audioSyncedUnityTimer == null)
-			{
-				return false;
-			}
-
-			_audioSyncedUnityTimer.Execute(Time.time);
-			playbackTime = _audioSyncedUnityTimer.PlaybackTime;
-			return true;
 		}
 
 		private void ResetAudioSyncedUnityTimer()
@@ -418,14 +392,6 @@ namespace Sekai
 
 		internal double ScheduleIngameEnd(double playbackSeconds) =>
 			CriAtomAudioRuntime.ScheduleEnd(_currentIngamePlayback.id, playbackSeconds);
-
-		public void SetIngameBgmVolume(float volume)
-		{
-			if (_currentIngamePlayback.id != 0)
-			{
-				CriAtomAudioRuntime.SetVolume(_currentIngamePlayback.id, volume);
-			}
-		}
 
 		/// <summary>
 		/// Where the sound of an in-game BGM cue starts and stops, in seconds, leaving out the silence at

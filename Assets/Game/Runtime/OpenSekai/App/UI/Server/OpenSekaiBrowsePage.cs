@@ -173,8 +173,6 @@ namespace OpenSekai.App.UI
 
         internal OpenSekaiCatalogQuery Query => _query.Clone();
 
-        internal void OpenChart(int index) => Screen.OpenOpenSekaiChart(_session, _results[index]);
-
         internal override void OnShown()
         {
             if (!_started)

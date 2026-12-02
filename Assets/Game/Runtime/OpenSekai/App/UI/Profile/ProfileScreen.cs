@@ -94,10 +94,6 @@ namespace OpenSekai.App.UI
         internal int HistoryCount { get; private set; }
         internal bool HistoryBackedUp { get; private set; }
 
-        internal bool IsEditorOpen => _editor.IsOpen;
-
-        internal bool IsImportPreviewOpen => _import.IsOpen;
-
         /// <param name="loadPackages">The installed packages, for jackets; called each time the page comes up.</param>
         internal static ProfileScreen Create(Func<IReadOnlyList<SongPackageItem>> loadPackages, bool deferBuild = false)
         {
@@ -289,8 +285,6 @@ namespace OpenSekai.App.UI
 
         /// <summary>A long-pressed medal's 成就奖励 or 段位奖励 is showing over the picker.</summary>
         internal bool IsMedalRewardOpen => (_achievementReward?.IsOpen ?? false) || (_danReward?.IsOpen ?? false);
-
-        internal bool IsBadgeGalleryOpen => _badges.IsOpen;
 
         internal RankingBadgeGallery BadgeGallery => _badges;
 

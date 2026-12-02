@@ -52,11 +52,6 @@ namespace CriWare
 			public int numRelatedWaveforms;
 		}
 
-		public static bool RegisterAcf(CriFsBinder binder, string path)
-		{
-			// The compatibility layer decodes ACB/HCA directly, so ACF data is not needed.
-			return !string.IsNullOrEmpty(path);
-		}
 	}
 
 	public sealed class CriAtomExAcb
@@ -180,23 +175,6 @@ namespace CriWare
 				&& (_entriesByCueName.ContainsKey(_cueName) || _externalClipsByCueName.ContainsKey(_cueName));
 		}
 
-		public bool GetCueInfo(string _cueName, out CriAtomEx.CueInfo cueInfo)
-		{
-			cueInfo = default(CriAtomEx.CueInfo);
-			if (!string.IsNullOrEmpty(_cueName) && _externalClipsByCueName.TryGetValue(_cueName, out AudioClip clip))
-			{
-				cueInfo = CreateCueInfo(_cueName, clip);
-				return true;
-			}
-			if (string.IsNullOrEmpty(_cueName) || !_entriesByCueName.TryGetValue(_cueName, out List<CueEntry> entries) || entries.Count == 0)
-			{
-				return false;
-			}
-
-			cueInfo = CreateCueInfo(_cueName, entries);
-			return true;
-		}
-
 		public CriAtomEx.CueInfo[] GetCueInfoList()
 		{
 			CriAtomEx.CueInfo[] cueInfos = new CriAtomEx.CueInfo[_entriesByCueName.Count + _externalClipsByCueName.Count];
@@ -285,61 +263,6 @@ namespace CriWare
 			var result = clips.ToArray();
 			if (result.Length == entries.Count) _cueLayers[_cueName] = result;
 			return result;
-		}
-
-		internal int PreloadAllAudioClips()
-		{
-			if (_acbFile == null)
-			{
-				return 0;
-			}
-
-			int count = 0;
-			foreach (AcbEntry entry in _acbFile.Entries)
-			{
-				try
-				{
-					if (_clipsByEntry.ContainsKey(entry))
-					{
-						continue;
-					}
-
-					string clipName = string.IsNullOrEmpty(entry.Name) ? "ACB Audio" : entry.Name;
-					AudioClip clip = DecodeEntryToAudioClip(entry, clipName);
-					RegisterDecodedClip(entry, clip);
-					count++;
-				}
-				catch (Exception exception)
-				{
-					Debug.LogException(exception);
-				}
-			}
-			return count;
-		}
-
-		internal int PreloadAudioClips(IEnumerable<string> cueNames)
-		{
-			if (cueNames == null)
-			{
-				return 0;
-			}
-
-			int count = 0;
-			foreach (string _cueName in cueNames)
-			{
-				try
-				{
-					if (GetOrCreateAudioClips(_cueName).Length > 0)
-					{
-						count++;
-					}
-				}
-				catch (Exception exception)
-				{
-					Debug.LogException(exception);
-				}
-			}
-			return count;
 		}
 
 		private AudioClip DecodeEntryToAudioClip(AcbEntry entry, string clipName)
@@ -608,11 +531,6 @@ namespace CriWare
 		public Status GetStatus()
 		{
 			return CriAtomAudioRuntime.GetStatus(id);
-		}
-
-		public long GetTime()
-		{
-			return CriAtomAudioRuntime.GetTimeMs(id);
 		}
 
 		public void GetTimeAndScaleSyncedWithAudio(out long playbackTime, out float timeScale)
@@ -1021,16 +939,6 @@ namespace CriWare
 			}
 
 			return CriAtomExPlayback.Status.PlayEnd;
-		}
-
-		public static long GetTimeMs(uint id)
-		{
-			if (id == 0 || !_playbacks.TryGetValue(id, out PlaybackState state) || state.PrimarySource == null)
-			{
-				return 0L;
-			}
-
-			return (long)(GetMonotonicPlaybackTimeSeconds(state) * 1000f);
 		}
 
 		public static void GetTimeAndScaleSyncedWithAudio(uint id, out long playbackTime, out float timeScale)

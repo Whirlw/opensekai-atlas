@@ -26,12 +26,5 @@ namespace Sekai.Rendering
 					return "SRPDefaultUnlit";
 			}
 		}
-
-		public static string GetBeforePostProcessTag(SekaiShaderTagType shaderTagType)
-		{
-			return shaderTagType == SekaiShaderTagType.MeshFlarePara
-				? "SekaiMeshFlarePara"
-				: "SRPDefaultUnlit";
-		}
 	}
 }

@@ -106,11 +106,6 @@ namespace AcbDecoder
             return new AudioData(output, decoder._sampleRate, decoder._channelCount, loopStart, loopEnd);
         }
 
-        public static bool IsHca(ReadOnlySpan<byte> data)
-        {
-            return data.Length >= 4 && ((int)BinaryUtil.U32BE(data, 0) & HCA_MASK) == 0x48434100;
-        }
-
         private static ulong ApplySubKey(ulong keyCode, ushort subKey)
         {
             if (keyCode == 0 || subKey == 0)

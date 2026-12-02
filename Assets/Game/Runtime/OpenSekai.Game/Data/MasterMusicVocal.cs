@@ -80,11 +80,6 @@ namespace Sekai
 			}
 		}
 
-		public bool ExistsCharacterByUnitType(UnitType unitType)
-		{
-			throw null;
-		}
-
 		public void OnBeforeSerialize()
 		{
 			throw null;

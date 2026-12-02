@@ -19,10 +19,6 @@ namespace Sekai
 			}
 		}
 
-		public sealed class BoostConfigData
-		{
-		}
-
 		public bool EnableBackUIScreen { get; set; } = true;
 
 		protected override void OnBoot(BootArgBase bootArg)

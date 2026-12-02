@@ -108,11 +108,9 @@ namespace OpenSekai.App.UI
 
         internal static class Spacing
         {
-            internal const float XS = 4f;
             internal const float S = 8f;
             internal const float M = 16f;
             internal const float L = 24f;
-            internal const float XL = 32f;
             internal const float PAGE_MARGIN = 64f;
         }
 
@@ -166,7 +164,6 @@ namespace OpenSekai.App.UI
         {
             internal const float TOP_BAR_HEIGHT = 120f;
             internal const float CONTROL_HEIGHT = 72f;
-            internal const float LIST_WIDTH = 860f;
             internal const float ROW_HEIGHT = 100f;
             internal const float ROW_SPACING = 8f;
             internal const float ROW_COVER_SIZE = 72f;

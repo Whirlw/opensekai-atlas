@@ -17,13 +17,6 @@ namespace Sekai
 		    set => _cardId = value;
 		}
 
-				private int? _relationCardId;
-		public int? relationCardId
-		{
-		    get => _relationCardId;
-		    set => _relationCardId = value;
-		}
-
 				private int _ingameCutinCharacterId;
 		public int ingameCutinCharacterId
 		{

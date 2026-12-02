@@ -275,24 +275,6 @@ namespace OpenSekai.App.UI
             _view.ApplyExpansion(HomeDestination.Server, Mathf.Clamp01(amount));
         }
 
-        /// <summary>Shows the resource pack part at once, as if the player had gone in.</summary>
-        public void ShowPacksImmediately()
-        {
-            _view.StopTransition();
-            _splash.Stop();
-            _splash.Evaluate(HomeSplash.Length);
-            _navigating = false;
-            _library?.SetPresented(false, false);
-            HideServer();
-            HideProfile();
-            HideDan();
-            HideAchievements();
-            HideShop();
-            HideClips();
-            HideHome();
-            EnsurePacks().SetPresented(true, false);
-        }
-
         /// <summary>
         /// Holds the hand-over to the resource pack part at <paramref name="amount"/> (0 the page at
         /// rest, 1 the 资源包 card covering the screen), for screenshots of the transition.

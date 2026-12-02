@@ -111,18 +111,6 @@ namespace Sekai.Core.Live
 			set => Session.SkillLogic = value;
 		}
 
-		public int noteStartIndex
-		{
-			get => Notes.NoteIndex;
-			set => Notes.NoteIndex = value;
-		}
-
-		public int highSpeedNoteStartIndex
-		{
-			get => Notes.HighSpeedIndex;
-			set => Notes.HighSpeedIndex = value;
-		}
-
 		public LiveNoteSession Notes => Session.Notes;
 
 		private int _result;
@@ -361,23 +349,6 @@ namespace Sekai.Core.Live
 		internal LiveClock Clock => _clock;
 
 		public float ResolveInputMusicTime(double inputTime) => _clock.ResolveInputMusicTime(currentFrameInfo, inputTime);
-
-		/// <summary>
-		/// The legacy formula. See <see cref="OpenSekai.Shared.Live.Simulation.InputTimeMapping.FromLegacyClock"/>.
-		/// </summary>
-		public static float ComputeLegacyInputMusicTime(double frameMusicTime, double frameGameTime, double inputTime)
-		{
-			return OpenSekai.Shared.Live.Simulation.InputTimeMapping.FromLegacyClock(frameMusicTime, frameGameTime, inputTime);
-		}
-
-		/// <summary>
-		/// Maps an Input System timestamp (seconds, same clock as <see cref="Time.realtimeSinceStartupAsDouble"/>)
-		/// onto the music timeline. See <see cref="OpenSekai.Shared.Live.Simulation.InputTimeMapping.FromClock"/>.
-		/// </summary>
-		public static float ComputeInputMusicTime(double frameMusicTime, double frameGameTime, double inputTime)
-		{
-			return OpenSekai.Shared.Live.Simulation.InputTimeMapping.FromClock(frameMusicTime, frameGameTime, inputTime);
-		}
 
 		public void Continue()
 		{

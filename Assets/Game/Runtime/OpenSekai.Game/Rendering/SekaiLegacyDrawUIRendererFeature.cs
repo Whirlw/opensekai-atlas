@@ -192,11 +192,6 @@ namespace Sekai.Rendering
 			return camera != null ? camera.cullingMask : ~0;
 		}
 
-		private static RenderTextureDescriptor GetDescriptor(RTHandle handle, RenderTextureDescriptor fallback)
-		{
-			return handle != null && handle.rt != null ? handle.rt.descriptor : fallback;
-		}
-
 		private static bool IsFinalCamera(Camera camera)
 		{
 			if (camera == null)

@@ -25,10 +25,6 @@ namespace Sekai
 
 		public bool IsActive => _status == Status.Show || _status == Status.Showing;
 
-		public bool IsDuringTransition => _status == Status.Showing || _status == Status.Closing;
-
-		public Status CurrentStatus => _status;
-
 		public void Initialize()
 		{
 			_status = Status.None;

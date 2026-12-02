@@ -220,8 +220,6 @@ namespace OpenSekai.App.UI
 
         internal Sprite Cover => _cover.sprite;
 
-        internal bool IsInstalling => _install != null;
-
         internal bool IsOutdated => _outdated;
 
         internal bool IsCheckingVersion => _versionCheck != null;

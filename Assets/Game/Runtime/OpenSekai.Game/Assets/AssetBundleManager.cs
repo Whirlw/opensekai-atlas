@@ -15,38 +15,6 @@ namespace Sekai
 {
 	public class AssetBundleManager
 	{
-		public enum DownloadResultCode
-		{
-			Success = 0,
-			Error = 1
-		}
-
-		public enum DownloadErrorAction
-		{
-			None = 0
-		}
-
-		public enum CompareType
-		{
-			None = 0,
-			Hash = 1
-		}
-
-		public enum ParallelDownloadControlStatus
-		{
-			None = 0
-		}
-
-		public class DownloadInfo
-		{
-						private float _progress;
-			public float Progress
-			{
-			    get => _progress;
-			    set => _progress = value;
-			}
-			public DownloadResultCode ResultCode;
-		}
 
 		public class DeleteOldAssetBundleInfo
 		{
@@ -61,16 +29,6 @@ namespace Sekai
 			{
 				BundleName = bundleName;
 				FilePath = filePath;
-			}
-		}
-
-		public class ParallelDownloadContainer
-		{
-			public enum DownloadStatus
-			{
-				Ready = 0,
-				Downloading = 1,
-				Finished = 2
 			}
 		}
 
@@ -175,10 +133,6 @@ namespace Sekai
 
 		public bool IsDownloading => false;
 
-		public long TotalDownloadFileSize { get; private set; }
-
-		public bool IsCleanUpPause { get; set; }
-
 		public bool Initialize()
 		{
 			if (!IsDirectFilePath(Application.streamingAssetsPath)) return _initialized;
@@ -188,11 +142,6 @@ namespace Sekai
 			ParseServerAssetBundleInfo();
 			_initialized = IsValid;
 			return _initialized;
-		}
-
-		public void InitializeForLocalCache()
-		{
-			Initialize();
 		}
 
 		public void ClearServerBundleInfo()
@@ -230,11 +179,6 @@ namespace Sekai
 
 			_clientAssetBundleInfo.bundles.TryGetValue(bundleName, out AssetBundleElement element);
 			return element;
-		}
-
-		public string GetStorageAssetBundleName(string bundleName)
-		{
-			return GetStreamingAssetsAssetBundleName(bundleName);
 		}
 
 		public string GetStreamingAssetsAssetBundleName(string bundleName)
@@ -294,81 +238,6 @@ namespace Sekai
 			}
 		}
 
-		public bool ExistsBundleFile(string bundleName)
-		{
-			AssetBundleElement element = GetAssetBundleElement(bundleName);
-			return element != null && ExistsPackagedAssetBundle(element, GetStreamingAssetsAssetBundleName(bundleName));
-		}
-
-		public bool ExistsClientBundleFile(string bundleName)
-		{
-			return ExistsBundleFile(bundleName);
-		}
-
-		public long GetClientBundleFileSize(string bundleName)
-		{
-			AssetBundleElement element = GetAssetBundleElement(bundleName);
-			if (element == null)
-			{
-				return 0L;
-			}
-
-			string path = GetStreamingAssetsAssetBundleName(bundleName);
-			if (IsDirectFilePath(path) && File.Exists(path))
-			{
-				return new FileInfo(path).Length;
-			}
-
-			return element.fileSize;
-		}
-
-		public long GetClientBundleFileTotalSize()
-		{
-			EnsureInitialized();
-			long total = 0L;
-			if (_clientAssetBundleInfo?.bundles == null)
-			{
-				return total;
-			}
-
-			foreach (string bundleName in _clientAssetBundleInfo.bundles.Keys)
-			{
-				total += GetClientBundleFileSize(bundleName);
-			}
-
-			return total;
-		}
-
-		public List<string> GetClientBundleNameList()
-		{
-			EnsureInitialized();
-			return _clientAssetBundleInfo?.bundles == null
-				? new List<string>()
-				: new List<string>(_clientAssetBundleInfo.bundles.Keys);
-		}
-
-		public bool CheckNeedsDownload(string bundleName)
-		{
-			AssetBundleElement element = GetAssetBundleElement(bundleName);
-			if (element == null)
-			{
-				return true;
-			}
-
-			string path = GetStreamingAssetsAssetBundleName(bundleName);
-			if (!ExistsPackagedAssetBundle(element, path))
-			{
-				return true;
-			}
-
-			if (IsDirectFilePath(path) && element.fileSize > 0L && new FileInfo(path).Length != element.fileSize)
-			{
-				return true;
-			}
-
-			return false;
-		}
-
 		public bool ExistsDependencies(string bundleName)
 		{
 			AssetBundleElement element = GetAssetBundleElement(bundleName);
@@ -378,14 +247,6 @@ namespace Sekai
 		public string[] GetDependencies(string bundleName)
 		{
 			return GetAssetBundleElement(bundleName)?.dependencies;
-		}
-
-		public void OverwriteDataVersion(string dataVersion)
-		{
-			if (_clientAssetBundleInfo != null)
-			{
-				_clientAssetBundleInfo.version = dataVersion;
-			}
 		}
 
 		public List<string> GetAssetBundleContainsNameFilesInCategory(string categoryName, string[] containNames, string[] excludeNames)
@@ -420,90 +281,6 @@ namespace Sekai
 		{
 			return GetAssetBundleContainsNameFilesInCategory(categoryName, containNames, null);
 		}
-
-		public List<string> GetAssetBundleContainsNameFiles(string[] containNames)
-		{
-			EnsureInitialized();
-			List<string> result = new List<string>();
-			if (_serverAssetBundleInfo?.bundles == null)
-			{
-				return result;
-			}
-
-			foreach (string bundleName in _serverAssetBundleInfo.bundles.Keys)
-			{
-				if (ContainsAll(bundleName, containNames))
-				{
-					result.Add(bundleName);
-				}
-			}
-
-			return result;
-		}
-
-		public bool MatchWithServerInfo(AssetBundleElement elem)
-		{
-			if (elem == null)
-			{
-				return false;
-			}
-
-			AssetBundleElement server = GetAssetBundleElement(elem.bundleName);
-			return server != null && string.Equals(server.hash, elem.hash, StringComparison.Ordinal);
-		}
-
-		public bool MatchWithServerInfo(string bundleName)
-		{
-			return GetAssetBundleElement(bundleName) != null;
-		}
-
-		public List<string> GetServerAssetBundleMatchList(string regularExpressionName)
-		{
-			EnsureInitialized();
-			List<string> result = new List<string>();
-			if (_serverAssetBundleInfo?.bundles == null || string.IsNullOrEmpty(regularExpressionName))
-			{
-				return result;
-			}
-
-			System.Text.RegularExpressions.Regex regex = new System.Text.RegularExpressions.Regex(regularExpressionName);
-			foreach (string bundleName in _serverAssetBundleInfo.bundles.Keys)
-			{
-				if (regex.IsMatch(bundleName))
-				{
-					result.Add(bundleName);
-				}
-			}
-
-			return result;
-		}
-
-		public int InitCategoryDownloadInfo(List<string> categoryNames, List<string> bundleNames = null)
-		{
-			return 0;
-		}
-
-		public int InitBundleListDownloadInfo(List<string> bundleNames, Action onAssetBundleError = null)
-		{
-			return 0;
-		}
-
-		public int StartCategoryDownload(List<string> categoryNames, List<string> bundleNames, DownloadEventHandler onDownloadProgress, DownloadEventHandler onFinished, DownloadEventHandler onError, int parallelDLSize = 1)
-		{
-			DownloadInfo info = new DownloadInfo { Progress = 1f, ResultCode = DownloadResultCode.Success };
-			onDownloadProgress?.Invoke(info);
-			onFinished?.Invoke(info);
-			return 0;
-		}
-
-		public void DownloadResourceList(DownloadResourceResultHandler onFinished)
-		{
-			onFinished?.Invoke(null);
-		}
-
-		public delegate void DownloadEventHandler(DownloadInfo info);
-
-		public delegate void DownloadResourceResultHandler(object result);
 
 		private void EnsureInitialized()
 		{

@@ -29,8 +29,6 @@ namespace Sekai.UI
 
 		private Color _defaultButtonColor;
 
-		private const string DEFAULT_TEXT_COLOR_CODE = "#444466";
-
 		private Color _effectButtonColor;
 
 		private Color _defaultTextColor;

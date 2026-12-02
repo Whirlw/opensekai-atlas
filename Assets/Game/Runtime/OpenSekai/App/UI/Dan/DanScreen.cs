@@ -101,8 +101,6 @@ namespace OpenSekai.App.UI
 
         internal string LoadError { get; private set; }
 
-        internal bool IsResultOpen => _result.IsOpen;
-
         internal DanResultPage Result => _result;
 
         internal DanEditorPanel Editor => _editor;

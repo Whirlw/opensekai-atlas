@@ -32,7 +32,6 @@ namespace OpenSekai.Infrastructure.Packages
         }
 		private const string EXPORT_DIRECTORY_NAME = "Exports";
 
-		private const int JACKET_TEXTURE_SIZE = 740;
 
 		private readonly HashSet<string> _audioExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 		{
@@ -41,24 +40,12 @@ namespace OpenSekai.Infrastructure.Packages
 			".wav"
 		};
 
-		private readonly HashSet<string> _jacketExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-		{
-			".png",
-			".jpg",
-			".jpeg"
-		};
-
 		private readonly HashSet<string> _scoreExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 		{
 			".json",
 			".txt",
 			".sus",
 			".gz"
-		};
-
-		private readonly HashSet<string> _videoExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-		{
-			".mp4"
 		};
 
 		/// <summary>
@@ -461,18 +448,6 @@ namespace OpenSekai.Infrastructure.Packages
 				(manifest, fileName) => manifest.audioFileName = fileName);
 		}
 
-		public SongPackage ReplaceJacketFile(SongPackage entry, string sourcePath)
-		{
-			return ReplaceEntryFile(
-				entry,
-				sourcePath,
-				"jacket",
-				_jacketExtensions,
-				manifest => manifest.jacketFileName,
-				(manifest, fileName) => manifest.jacketFileName = fileName,
-				ResizeAndWriteJacketFile);
-		}
-
 		public SongPackage ReplaceScoreFile(SongPackage entry, string sourcePath)
 		{
 			if (entry == null || string.IsNullOrEmpty(sourcePath) || !File.Exists(sourcePath))
@@ -524,17 +499,6 @@ namespace OpenSekai.Infrastructure.Packages
 			PublishEntryFile(entry, destination, manifest, temporary => File.Copy(sourcePath, temporary));
 			DeleteExistingScoreFiles(entry.RootDirectory, previous, destination);
 			return Track(SongPackageStorage.LoadEntry(entry.RootDirectory));
-		}
-
-		public SongPackage ReplaceVideoFile(SongPackage entry, string sourcePath)
-		{
-			return ReplaceEntryFile(
-				entry,
-				sourcePath,
-				"video",
-				_videoExtensions,
-				manifest => manifest.videoFileName,
-				(manifest, fileName) => manifest.videoFileName = fileName);
 		}
 
 		private void WriteDefaultScore(string directory, SongPackageManifest manifest)
@@ -643,40 +607,6 @@ namespace OpenSekai.Infrastructure.Packages
 			finally
 			{
 				File.Delete(temporary);
-			}
-		}
-
-		private void ResizeAndWriteJacketFile(string sourcePath, string destinationPath, string extension)
-		{
-			byte[] sourceBytes = File.ReadAllBytes(sourcePath);
-			Texture2D sourceTexture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-			if (!sourceTexture.LoadImage(sourceBytes))
-			{
-				UnityEngine.Object.Destroy(sourceTexture);
-				throw new InvalidOperationException("不支持的封面图片数据。");
-			}
-
-			RenderTexture previous = RenderTexture.active;
-			RenderTexture renderTexture = RenderTexture.GetTemporary(JACKET_TEXTURE_SIZE, JACKET_TEXTURE_SIZE, 0, RenderTextureFormat.ARGB32);
-			Texture2D resizedTexture = new Texture2D(JACKET_TEXTURE_SIZE, JACKET_TEXTURE_SIZE, TextureFormat.RGBA32, false);
-			try
-			{
-				Graphics.Blit(sourceTexture, renderTexture);
-				RenderTexture.active = renderTexture;
-				resizedTexture.ReadPixels(new Rect(0f, 0f, JACKET_TEXTURE_SIZE, JACKET_TEXTURE_SIZE), 0, 0);
-				resizedTexture.Apply(false, false);
-
-				byte[] resizedBytes = extension.Equals(".png", StringComparison.OrdinalIgnoreCase)
-					? resizedTexture.EncodeToPNG()
-					: resizedTexture.EncodeToJPG(95);
-				File.WriteAllBytes(destinationPath, resizedBytes);
-			}
-			finally
-			{
-				RenderTexture.active = previous;
-				RenderTexture.ReleaseTemporary(renderTexture);
-				UnityEngine.Object.Destroy(sourceTexture);
-				UnityEngine.Object.Destroy(resizedTexture);
 			}
 		}
 

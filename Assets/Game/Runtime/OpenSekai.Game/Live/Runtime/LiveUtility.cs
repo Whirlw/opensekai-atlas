@@ -42,40 +42,6 @@ namespace Sekai
 			return OpenSekai.Shared.Scoring.JudgeTuning.InchesToPixels(distance, Screen.dpi);
 		}
 
-		public static void OpenNotPublishMusicErrorDialog(Action onNotPublish)
-		{
-			// TODO: implement the dialog flow.
-			onNotPublish?.Invoke();
-		}
-
-		public static void OpenStartLiveAPIErrorRetryCancelDialog(Action onRetry, Action onCancel)
-		{
-			// TODO: implement the retry/cancel dialog.
-			onCancel?.Invoke();
-		}
-
-		public static void OpenStartLiveAPIErrorCancelDialog(Action callback)
-		{
-			// TODO: implement the API error dialog.
-			callback?.Invoke();
-		}
-
-		public static MusicCategory GetMusicCategoryByLiveMode(LiveSettingData.LiveModeType liveMode)
-		{
-			return liveMode switch
-			{
-				LiveSettingData.LiveModeType.Mode2D => MusicCategory.mv_2d,
-				LiveSettingData.LiveModeType.OriginalMV => MusicCategory.original,
-				LiveSettingData.LiveModeType.Low => MusicCategory.image,
-				_ => MusicCategory.mv
-			};
-		}
-
-		public static Queue<CutinData> GetValidateCutinQueue(List<CutinData> data)
-		{
-			return new Queue<CutinData>(data ?? new List<CutinData>());
-		}
-
 		public static JudgeFrameType GetINoteToJudgeFrameType(INote note)
 		{
 			if (note == null)
@@ -229,18 +195,6 @@ namespace Sekai
 		{
 			var noteViewStartPosition = EarlyVec2Lerp(spawnPosition, judgmentPosition, _noteViewProgressStartValue);
 			return EarlyVec2Lerp(noteViewStartPosition, judgmentPosition, 1f - settingsNoteShowRate);
-		}
-
-		public static float CalcNoteShowRateProgress(float showRate)
-		{
-			var progress = LiveConfig.GetNoteViewProgress(showRate);
-			return progress - (1f - showRate) * (1f - showRate) * _noteViewProgressStartValue;
-		}
-
-		public static int CalcNoteSortingOrder(float progress)
-		{
-			var value = _progressOrderInLayer * progress + _baseOrderInLayer;
-			return float.IsInfinity(value) ? int.MinValue : (int)value;
 		}
 
 		public static float GetLaneOffset(NoteCategory category, LiveBundleBuildData bundleBuildData)

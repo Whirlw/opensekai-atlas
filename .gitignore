@@ -132,20 +132,12 @@ jsofttool.json
 /_removed/
 /Assets/Screenshots/
 
-# Roslyn helper tool build output
-/Tools/RoslynRename/bin/
-/Tools/RoslynRename/obj/
-/.nuget/
-/.dotnet-home/
-
 # Test runner output
 /TestResults/
 
 
 # Third-party reference articles, linked from docs/reference/judging.md
 /docs/reference/external/
-Assets/_Recovery/
-
 Assets/_Recovery/
 Assets/_Recovery.meta
 

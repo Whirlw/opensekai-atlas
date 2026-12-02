@@ -28,11 +28,6 @@ namespace Sekai
 		static LruAssetCache()
 		{
 			}
-
-		public static void InitializeAll()
-		{
-			throw null;
-		}
 	}
 	public abstract class LruAssetCache<TKey, TAsset> : IDisposable
 	{
@@ -47,10 +42,6 @@ namespace Sekai
 				public AsyncUniTaskVoidMethodBuilder _003C_003Et__builder;
 
 				public Element _003C_003E4__this;
-
-				private UniTask<TAsset>.Awaiter _awaiter1;
-
-				private UniTask.Awaiter _awaiter2;
 
 				private void MoveNext()
 				{
@@ -73,14 +64,6 @@ namespace Sekai
 					this.SetStateMachine(stateMachine);
 				}
 			}
-
-			private bool _isLoadUpdating;
-
-			private LruAssetCacheLoadingState _loadingState;
-
-			private int _referenceCount;
-
-			private bool _toBeLoaded;
 
 			private LruAssetCache<TKey, TAsset> Cache
 			{
@@ -178,21 +161,6 @@ namespace Sekai
 				throw null;
 			}
 
-			private void RemoveFromPendingUnloadList()
-			{
-				throw null;
-			}
-
-			private void SetAsNewestPendingUnload()
-			{
-				throw null;
-			}
-
-			public void IncrementReference()
-			{
-				throw null;
-			}
-
 			private void Load()
 			{
 				throw null;
@@ -213,10 +181,6 @@ namespace Sekai
 		private readonly Dictionary<TKey, Element> _elements;
 
 		private int _maxCachedAssetCount;
-
-		private int _unusedLoadedElementCount;
-
-		private int _usedElementCount;
 
 		public string LogName
 		{
@@ -292,16 +256,6 @@ namespace Sekai
 		}
 
 		public void Clear()
-		{
-			throw null;
-		}
-
-		private void UnloadExceededCache()
-		{
-			throw null;
-		}
-
-		public LruAssetCacheHandle<TAsset> GetHandle(TKey key)
 		{
 			throw null;
 		}

@@ -7,7 +7,6 @@ namespace Sekai
 	public class LiveOutUIController
 	{
 		private const string LIVE_OUT_UI_PREFAB_PATH = "Live/UI/LiveOutUI";
-		private const string LIVE_OUT_UI_PREFAB_FALLBACK_PATH = "live/ui/LiveOutUI";
 		private const string LIVE_OUT_UI_ROOT_NAME = "LiveOutUI";
 		private const string BUTTON_KEY_CANCEL = "Cancel";
 		private const string BUTTON_KEY_RETRY = "Retry";

@@ -157,12 +157,6 @@ namespace Sekai.UI
 			}
 		}
 
-		private UniTask LoadWithLruCache(string assetBundleName, string fileName, LruAssetCacheGeneral<UnityEngine.Object> lruCache)
-		{
-			Load(assetBundleName, fileName, _reserveImageName, lruCache);
-			return UniTask.CompletedTask;
-		}
-
 		private bool TryLoadFromResources(string atlasName, string imageName)
 		{
 			if (atlasImage == null || string.IsNullOrEmpty(imageName))

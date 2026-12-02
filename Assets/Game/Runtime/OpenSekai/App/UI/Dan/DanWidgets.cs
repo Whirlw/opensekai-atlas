@@ -198,8 +198,6 @@ namespace OpenSekai.App.UI
             if (_value != null) _value.text = value ?? string.Empty;
         }
 
-        internal void SetNumberColor(Color32 color) => _number.color = color;
-
         private void OpenDownloadPage() => ServerChartDownloads.Open(_downloadPage, "谱面来源");
 
         private void PlaceTag(float valueWidth)

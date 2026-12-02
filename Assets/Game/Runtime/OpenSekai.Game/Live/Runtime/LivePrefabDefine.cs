@@ -34,10 +34,5 @@ namespace Sekai.Live
 		public const string FX_LONG_HOLD_GEN = "fx_note_long_hold_gen";
 		public const string FX_CRITICAL_LONG_HOLD_AURA = "fx_note_critical_long_hold_gen_aura";
 		public const string FX_CRITICAL_LONG_HOLD_GEN = "fx_note_critical_long_hold_gen";
-		public const string FX_RESULT_CLEAR = "fx_result_clear_v2";
-		public const string FX_RESULT_FINISH = "fx_result_finish";
-		public const string FX_RESULT_FULL_COMBO = "fx_result_full_combo_v2";
-		public const string FX_RESULT_ALL_PERFECT = "fx_result_all_perfect_v2";
-		public const string FX_RESULT_FAILED = "fx_result_failed_v2";
 	}
 }

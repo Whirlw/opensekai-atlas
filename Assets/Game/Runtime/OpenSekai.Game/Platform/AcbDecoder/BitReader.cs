@@ -15,8 +15,6 @@ namespace AcbDecoder
             _sizeBits = data.Length * 8;
         }
 
-        public int BitPosition => _bit;
-
         public uint Read(int bits)
         {
             uint value = Peek(bits);

@@ -150,12 +150,6 @@ namespace Sekai.Core.Live
 			else LiveViewExt.UnspawnNote(views, note);
 		}
 
-		/// <summary>Hands the views the pool sizes the score needs before the first note spawns.</summary>
-		public void CreatePool(LiveViewBase[] views, Dictionary<(NoteCategory, NoteType), int> notePoolCount)
-		{
-			LiveViewExt.CreateNotePool(views, notePoolCount);
-		}
-
 		public IEnumerable<object> CreatePoolSteps(LiveViewBase[] views, Dictionary<(NoteCategory, NoteType), int> notePoolCount) =>
 			LiveViewExt.CreateNotePoolSteps(views, notePoolCount);
 

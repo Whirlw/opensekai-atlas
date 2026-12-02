@@ -25,12 +25,6 @@ namespace Sekai
 			Error = 9
 		}
 
-		public enum QueuePriority
-		{
-			Last = 0,
-			First = 1
-		}
-
 		public enum BundleElementLoadMode
 		{
 			AllLoad = 0,
@@ -39,9 +33,7 @@ namespace Sekai
 
 		public class BundleElementLoadDevice
 		{
-			public BundleElement CurrentLoadElement { get; set; }
 			public List<BundleElement> LoadQueue { get; set; }
-			public IEnumerator LoadCoroutune { get; set; }
 
 			public BundleElementLoadDevice()
 			{
@@ -75,21 +67,9 @@ namespace Sekai
 			{
 				return LoadedResource as T;
 			}
-
-			public void UnloadBundle(bool unloadLoadedAssetBundle)
-			{
-				if (!string.IsNullOrEmpty(BundleName) && AssetManager.ExistsInstance)
-				{
-					AssetManager.Instance.DisposeImmediate(BundleName, unloadLoadedAssetBundle);
-				}
-				LoadedResource = null;
-				LoadStatus = BundleElementLoadStatus.Ready;
-			}
 		}
 
 		private const int PARALLEL_LOAD_BUFFER_SIZE = 4;
-
-		private static Dictionary<string, GameObject> _cachedGameObjectMap;
 
 		private Dictionary<string, AssetLoader> _loadAssets;
 		private List<BundleElement> _downloadQueue;
@@ -103,12 +83,6 @@ namespace Sekai
 		private HashSet<string> _loadedAtlasAssetBundleNames;
 		private HashSet<string> _protectedAssetBundleNames;
 
-		public int BundleElementAllLoadingCount => BundleElementLoadingCount + BundleElementDownloadingCount;
-
-		public int BundleElementLoadingCount => 0;
-
-		public int BundleElementDownloadingCount => 0;
-
 		public int BundleElementParallelLoadSize
 		{
 			get => _loadDeviceMax;
@@ -116,8 +90,6 @@ namespace Sekai
 		}
 
 		public bool IsDownloading => false;
-
-		public bool IsResourceLoading => false;
 
 		public bool IsActive => true;
 
@@ -224,16 +196,6 @@ namespace Sekai
 			return _referenceCountTable.TryGetValue(assetBundle, out int count) ? count : 0;
 		}
 
-		public void DisposeWaitOfFrame(string assetName, bool unloadLoadedAssets = false)
-		{
-			Dispose(assetName, unloadLoadedAssets);
-		}
-
-		public void DisposeWaitOfFrame(AssetBundleLoader loader, bool unloadLoadedAssets = false)
-		{
-			Dispose(loader, unloadLoadedAssets);
-		}
-
 		public void Dispose(string assetName, bool unloadLoadedAssets = true)
 		{
 			DisposeCore(assetName, unloadLoadedAssets, false, false);
@@ -244,24 +206,6 @@ namespace Sekai
 			if (al != null)
 			{
 				Dispose(al.AssetName, unloadLoadedAssets);
-			}
-		}
-
-		public void AddProtectedAssetBundle(string assetName)
-		{
-			EnsureInitialized();
-			if (!string.IsNullOrEmpty(assetName))
-			{
-				_protectedAssetBundleNames.Add(assetName);
-			}
-		}
-
-		public void RemoveProtectedAssetBundle(string assetName)
-		{
-			EnsureInitialized();
-			if (!string.IsNullOrEmpty(assetName))
-			{
-				_protectedAssetBundleNames.Remove(assetName);
 			}
 		}
 
@@ -276,24 +220,9 @@ namespace Sekai
 			DisposeCore(assetName, unloadLoadedAssets, true, false);
 		}
 
-		public void DisposeAll()
-		{
-			ForceDisposeAll();
-		}
-
 		public void ForceDispose(string assetName, bool unloadLoadedAssets = false)
 		{
 			DisposeCore(assetName, unloadLoadedAssets, true, true);
-		}
-
-		public void ForceDisposeImmediate(string assetName, bool unloadLoadedAssets = false)
-		{
-			ForceDispose(assetName, unloadLoadedAssets);
-		}
-
-		public void ForceDisposeMysekaiAll(string[] ignoreAsserBundleNames = null)
-		{
-			ForceDisposeAll(ignoreAsserBundleNames);
 		}
 
 		public void ForceDisposeAll(string[] ignoreAsserBundleNames = null)
@@ -323,106 +252,6 @@ namespace Sekai
 		public void OnApplicationQuit()
 		{
 			ForceDisposeAll();
-		}
-
-		public BundleElement LoadAssetBundleAndDownload(string bundleName, string fileName, bool doCache, bool showDLIndicator, Action<BundleElement> onFinished, QueuePriority queuePriority = QueuePriority.Last)
-		{
-			EnsureInitialized();
-			BundleElement cached = GetBundleElementCache(bundleName, fileName);
-			if (cached != null && cached.LoadedResource != null)
-			{
-				onFinished?.Invoke(cached);
-				return cached;
-			}
-
-			BundleElement element = new BundleElement(BundleElementLoadMode.AllLoad, bundleName, fileName, doCache, showDLIndicator, onFinished);
-			element.LoadStatus = BundleElementLoadStatus.AssetLoading;
-			AssetBundleLoader loader = LoadAssetBundle(bundleName, true);
-			if (loader != null && loader.AssetBundleLoadState == AssetLoader.LoadState.Done)
-			{
-				element.LoadedResource = loader.LoadResource<UnityEngine.Object>(fileName);
-				element.LoadStatus = element.LoadedResource != null ? BundleElementLoadStatus.Success : BundleElementLoadStatus.Error;
-				if (doCache && element.LoadedResource != null)
-				{
-					RegisterBundleElementCache(element);
-				}
-			}
-			else
-			{
-				element.LoadStatus = BundleElementLoadStatus.Error;
-			}
-			onFinished?.Invoke(element);
-			return element;
-		}
-
-		public UniTask<BundleElement> DownloadAssetBundleAsync(string bundleName, bool showDLIndicator, CancellationToken ct = default(CancellationToken))
-		{
-			ct.ThrowIfCancellationRequested();
-			BundleElement element = new BundleElement(BundleElementLoadMode.OnlyDownload, bundleName, null, false, showDLIndicator, null);
-			element.LoadStatus = AssetBundleManager.Instance.CheckNeedsDownload(bundleName)
-				? BundleElementLoadStatus.Error
-				: BundleElementLoadStatus.Success;
-			return UniTask.FromResult(element);
-		}
-
-		public void DownloadAssetBundle(string bundleName, bool showDLIndicator, Action<BundleElement> onFinished)
-		{
-			BundleElement element = new BundleElement(BundleElementLoadMode.OnlyDownload, bundleName, null, false, showDLIndicator, onFinished);
-			element.LoadStatus = AssetBundleManager.Instance.CheckNeedsDownload(bundleName)
-				? BundleElementLoadStatus.Error
-				: BundleElementLoadStatus.Success;
-			onFinished?.Invoke(element);
-		}
-
-		public void AbortDownload(string bundleName)
-		{
-		}
-
-		public void AbortDownloadAll()
-		{
-		}
-
-		public void AbortLoadAll()
-		{
-		}
-
-		public void AbortAll()
-		{
-		}
-
-		public IEnumerator WaitForAllLoadBundleElementFinished()
-		{
-			yield break;
-		}
-
-		public void AddCacheGameObject(string key, GameObject modelObject, bool duplicateModel)
-		{
-			if (string.IsNullOrEmpty(key) || modelObject == null)
-			{
-				return;
-			}
-
-			EnsureStaticCache();
-			_cachedGameObjectMap[key] = duplicateModel ? Instantiate(modelObject) : modelObject;
-		}
-
-		public GameObject GetCacheGameObject(string key)
-		{
-			EnsureStaticCache();
-			_cachedGameObjectMap.TryGetValue(key, out GameObject value);
-			return value;
-		}
-
-		public void DeleteCacheGameObject(string key)
-		{
-			EnsureStaticCache();
-			_cachedGameObjectMap.Remove(key);
-		}
-
-		public void DeleteCacheGameObjectAll()
-		{
-			EnsureStaticCache();
-			_cachedGameObjectMap.Clear();
 		}
 
 		private void SafeIncrementReferenceCountOf(string assetName)
@@ -520,43 +349,6 @@ namespace Sekai
 			}
 		}
 
-		private void RegisterBundleElementCache(BundleElement elem)
-		{
-			if (elem == null || string.IsNullOrEmpty(elem.BundleName) || string.IsNullOrEmpty(elem.FileName))
-			{
-				return;
-			}
-
-			EnsureInitialized();
-			if (!_cacheMap.TryGetValue(elem.BundleName, out Dictionary<string, BundleElement> fileMap))
-			{
-				fileMap = new Dictionary<string, BundleElement>();
-				_cacheMap[elem.BundleName] = fileMap;
-			}
-			fileMap[elem.FileName] = elem;
-		}
-
-		public void RegisterCacheLoadedResource(string bundleName, string fileName, UnityEngine.Object loadedResource)
-		{
-			BundleElement element = new BundleElement(BundleElementLoadMode.AllLoad, bundleName, fileName, true, false, null)
-			{
-				LoadedResource = loadedResource,
-				LoadStatus = loadedResource != null ? BundleElementLoadStatus.Success : BundleElementLoadStatus.Error
-			};
-			RegisterBundleElementCache(element);
-		}
-
-		public BundleElement GetBundleElementCache(string bundleName, string fileName)
-		{
-			EnsureInitialized();
-			if (_cacheMap.TryGetValue(bundleName, out Dictionary<string, BundleElement> fileMap)
-				&& fileMap.TryGetValue(fileName, out BundleElement element))
-			{
-				return element;
-			}
-			return null;
-		}
-
 		public void ClearBundleElementCache(string bundleName)
 		{
 			EnsureInitialized();
@@ -570,12 +362,6 @@ namespace Sekai
 			{
 				fileMap.Remove(fileName);
 			}
-		}
-
-		public void ClearBundleElementCacheAll()
-		{
-			EnsureInitialized();
-			_cacheMap.Clear();
 		}
 
 		private void EnsureInitialized()
@@ -599,14 +385,6 @@ namespace Sekai
 			_callDisposseHistoryTable = new Dictionary<string, List<bool>>();
 			_loadedAtlasAssetBundleNames = new HashSet<string>();
 			_protectedAssetBundleNames = new HashSet<string>();
-		}
-
-		private static void EnsureStaticCache()
-		{
-			if (_cachedGameObjectMap == null)
-			{
-				_cachedGameObjectMap = new Dictionary<string, GameObject>();
-			}
 		}
 
 		public AssetManager()

@@ -40,8 +40,6 @@ namespace Sekai
 
 		public AssetBundle AB => _assetBundle?.Bundle;
 
-		public float ResourceProgress => _mainLoadSnippet?.AssetBundleRequest != null ? _mainLoadSnippet.AssetBundleRequest.progress : 1f;
-
 		public override LoadState ResourceLoadState => _mainLoadSnippet?.LoadStatus ?? resourceLoadState;
 
 		public AssetBundleLoader()
@@ -116,23 +114,6 @@ namespace Sekai
 		{
 			LoadAssetBundle(_bundleName);
 			return LoadResource<T>(fileName);
-		}
-
-		public IEnumerator WaitForLoadedAssetBundle()
-		{
-			while (_assetbundleLoadState == LoadState.Loading)
-			{
-				yield return null;
-			}
-		}
-
-		public IEnumerator WaitForLoadedAssetBundle(float timeoutSec)
-		{
-			float timeout = Time.realtimeSinceStartup + timeoutSec;
-			while (_assetbundleLoadState == LoadState.Loading && Time.realtimeSinceStartup < timeout)
-			{
-				yield return null;
-			}
 		}
 
 		public override T LoadResource<T>(string name)
@@ -355,24 +336,6 @@ namespace Sekai
 			return GetResourceCache(fileName) as T;
 		}
 
-		public int LoadResourceMultipleSpriteAsync(string name, string spriteName, MonoBehaviour mb, Action<Sprite> onFinish)
-		{
-			Sprite sprite = LoadResourceMultipleSprite(name, spriteName);
-			onFinish?.Invoke(sprite);
-			return 0;
-		}
-
-		public IEnumerator LoadResourceMultipleSpriteAsyncCore(LoadSnippet snippet, string name, string spriteName, Action<Sprite> onFinish)
-		{
-			Sprite sprite = LoadResourceMultipleSprite(name, spriteName);
-			if (snippet != null)
-			{
-				snippet.LoadStatus = sprite != null ? LoadState.Done : LoadState.Error;
-			}
-			onFinish?.Invoke(sprite);
-			yield break;
-		}
-
 		public T[] GetAsyncLoadedaArrayResource<T>() where T : UnityEngine.Object
 		{
 			return GetAsyncLoadedArrayResource<T>(typeof(T).FullName);
@@ -382,12 +345,6 @@ namespace Sekai
 		{
 			UnityEngine.Object[] cached = GetResourceArrayCache(fileName);
 			return cached == null ? null : Array.ConvertAll(cached, x => x as T);
-		}
-
-		public Sprite GetAsyncLoadedMultipleSprite(string fileName, string spriteName)
-		{
-			Sprite[] sprites = GetAsyncLoadedArrayResource<Sprite>(fileName);
-			return GetSprite(ref sprites, spriteName);
 		}
 
 		private UnityEngine.Object GetResourceCache(string name)
@@ -428,12 +385,6 @@ namespace Sekai
 			}
 		}
 
-		private void OnLoadAssetBundleFinished(AssetBundleResource ab)
-		{
-			_assetBundle = ab;
-			_assetbundleLoadState = ab?.Bundle != null ? LoadState.Done : LoadState.Error;
-		}
-
 		public override void Unload(bool unloadLoadedAssets)
 		{
 			UnloadAssetBundleCore(unloadLoadedAssets);
@@ -454,12 +405,6 @@ namespace Sekai
 			Unload(false);
 		}
 
-		private IEnumerator UnloadAssetbundle(bool unloadLoadedAssets)
-		{
-			UnloadAssetBundleCore(unloadLoadedAssets);
-			yield break;
-		}
-
 		private void UnloadAssetBundleCore(bool unloadLoadedAssets)
 		{
 			_resourceCacheMap.Clear();
@@ -469,11 +414,6 @@ namespace Sekai
 			_assetbundleLoadState = LoadState.Ready;
 			resourceLoadState = LoadState.Ready;
 			_mainLoadSnippet.LoadStatus = LoadState.Ready;
-		}
-
-		public bool ExistsAsset(string assetName)
-		{
-			return AB != null && AB.Contains(GetFullAssetName(assetName));
 		}
 	}
 }

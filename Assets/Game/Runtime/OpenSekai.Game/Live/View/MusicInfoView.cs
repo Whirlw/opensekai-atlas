@@ -180,8 +180,6 @@ namespace Sekai.Live
 		private Vector2 _jacketBasePosition;
 		private Vector2[] _rowBasePositions = Array.Empty<Vector2>();
 
-		public float AnimationDurationSec => PlayDurationSeconds;
-
 		/// <summary>
 		/// How long <see cref="Play"/> at its default scale keeps the page up: the short start delay,
 		/// the hold, then the exit.
@@ -700,14 +698,6 @@ namespace Sekai.Live
 					graphic.canvasRenderer.SetAlpha(progress);
 					SetScale(graphic.rectTransform, Mathf.LerpUnclamped(GLOW_FOLD_SCALE, 1f, progress));
 				}
-			}
-		}
-
-		public void FadeViewGroup(float alpha)
-		{
-			if (viewGroup != null)
-			{
-				viewGroup.alpha = alpha;
 			}
 		}
 

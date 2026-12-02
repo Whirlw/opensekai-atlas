@@ -9,23 +9,9 @@ namespace Sekai
 	{
 		private class InternalHandle : IUniTaskSource<Result>, IUniTaskSource
 		{
-			private static readonly Stack<InternalHandle> _internalHandlePool;
-
 			private readonly List<(Action<object> continuation, object state)> _continuations;
 
 			private Action<LruAssetCacheLoadingState, TAsset> _cachedUniTaskSubscriptionDelegate;
-
-			private Result? _currentResult;
-
-			private bool _isInContinuationInvocation;
-
-			private bool _releaseAfterContinuationInvocationPromised;
-
-			private bool _uniTaskSubscribedForCurrentElement;
-
-			private bool _continuationInvoked;
-
-			private bool _isCanceled;
 
 			public short Version
 			{
@@ -63,32 +49,7 @@ namespace Sekai
 				}
 			}
 
-			public static InternalHandle GetNewInternalHandle(ILruAssetCacheElement<TAsset> element)
-			{
-				throw null;
-			}
-
-			public UniTask<Result> GetResultAsync()
-			{
-				throw null;
-			}
-
-			private void OnStateChangedForUniTask(LruAssetCacheLoadingState state, TAsset loadedObject)
-			{
-				throw null;
-			}
-
-			private void InvokeContinuation()
-			{
-				throw null;
-			}
-
 			public void Dispose()
-			{
-				throw null;
-			}
-
-			private void AssertUniTaskToken(short token)
 			{
 				throw null;
 			}
@@ -156,8 +117,6 @@ namespace Sekai
 
 		private readonly short _version;
 
-		private readonly InternalHandle _internalHandle;
-
 		public LruAssetCacheLoadingState State
 		{
 			get
@@ -176,17 +135,7 @@ namespace Sekai
 			throw null;
 		}
 
-		private void AssertValid()
-		{
-			throw null;
-		}
-
 		public void Dispose()
-		{
-			throw null;
-		}
-
-		public UniTask<Result> GetResultAsync()
 		{
 			throw null;
 		}

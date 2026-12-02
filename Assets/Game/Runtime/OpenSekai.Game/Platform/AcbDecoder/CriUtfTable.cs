@@ -178,29 +178,6 @@ namespace AcbDecoder
             return true;
         }
 
-        public bool TryGetUInt32(int row, string columnName, out uint value)
-        {
-            value = 0;
-            if (!TryQuery(row, columnName, out UtfValue result) || result.Type != ColumnType.UInt32)
-                return false;
-            value = (uint)result.UInt64;
-            return true;
-        }
-
-        public bool TryGetInt32(int row, string columnName, out int value)
-        {
-            value = 0;
-            if (!TryQuery(row, columnName, out UtfValue result) || result.Type != ColumnType.Int32)
-                return false;
-            value = (int)result.Int64;
-            return true;
-        }
-
-        public bool HasColumn(string columnName)
-        {
-            return _columnIndexes.ContainsKey(columnName);
-        }
-
         private bool TryQuery(int row, string columnName, out UtfValue value)
         {
             value = default;

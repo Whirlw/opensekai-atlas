@@ -26,22 +26,6 @@ namespace Sekai
 			Direct = 2
 		}
 
-		private readonly Vector3 _sizeS;
-
-		private readonly Vector3 _sizeSM;
-
-		private readonly Vector3 _sizeM;
-
-		private readonly Vector3 _sizeL;
-
-		private readonly Vector3 _sizeSHOP;
-
-		private readonly Vector3 _sizeWORLDMAP;
-
-		private readonly Vector3 _sizeAREAEXP;
-
-		private readonly Vector3 _sizeGACHAMEMBERDETAIL;
-
 		[UnityEngine.Serialization.FormerlySerializedAs("_iconImage")]
 		[SerializeField]
 		private CustomImage iconImage;
@@ -68,10 +52,6 @@ namespace Sekai
 
 		private ViewMode _viewMode;
 
-		private AreaTimeType _areaTimeType;
-
-		private IUIPartsCharacterIconConfiguration _configuration;
-
 		public int CharacterId
 		{
 			get
@@ -97,11 +77,6 @@ namespace Sekai
 		}
 
 		public void Setup(IUIPartsCharacterIconConfiguration configuration)
-		{
-			throw null;
-		}
-
-		public void ApplySerializeFieldIconSettings()
 		{
 			throw null;
 		}
@@ -150,21 +125,6 @@ namespace Sekai
 			throw null;
 		}
 
-		protected void UpdateIcon()
-		{
-			throw null;
-		}
-
-		private void UpdateSize()
-		{
-			throw null;
-		}
-
-		public void SetGrayMask(bool flag)
-		{
-			throw null;
-		}
-
 		private void Setup(int _characterId)
 		{
 			throw null;
@@ -176,31 +136,6 @@ namespace Sekai
 		}
 
 		private void Setup(Size size)
-		{
-			throw null;
-		}
-
-		private void SetAreaTimeType(AreaTimeType areaTimeType)
-		{
-			throw null;
-		}
-
-		private void SetupIconSprite()
-		{
-			throw null;
-		}
-
-		private void SetAssetBundleIcon()
-		{
-			throw null;
-		}
-
-		private void ShowAssetBundleIconImage()
-		{
-			throw null;
-		}
-
-		public void HideAssetBundleIconImage()
 		{
 			throw null;
 		}

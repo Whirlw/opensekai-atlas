@@ -197,15 +197,6 @@ namespace Sekai.UI
 			}
 		}
 
-		private void EnableParentContentSizeFitter(bool enable)
-		{
-			UnityEngine.UI.ContentSizeFitter fitter = transform.parent != null ? transform.parent.GetComponent<UnityEngine.UI.ContentSizeFitter>() : null;
-			if (fitter != null)
-			{
-				fitter.enabled = enable;
-			}
-		}
-
 		public void ForceRebuildLayout()
 		{
 			UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(rectTransform);
@@ -214,12 +205,6 @@ namespace Sekai.UI
 		private float GetTextWidth()
 		{
 			return preferredWidth;
-		}
-
-		private void ResetScaleX(Vector3 currentScale)
-		{
-			currentScale.x = _originalScaleX;
-			transform.localScale = currentScale;
 		}
 
 		private float CalculateScaleX(float textWidth, float rectWidth)

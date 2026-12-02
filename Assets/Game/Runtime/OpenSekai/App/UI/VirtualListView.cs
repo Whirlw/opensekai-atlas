@@ -34,8 +34,6 @@ namespace OpenSekai.App.UI
 
         internal bool DeferBinding { get; set; }
 
-        internal int ItemCount => _itemCount;
-
         /// <summary>First index that has a live cell.</summary>
         internal int FirstActiveIndex => _firstActive;
 

@@ -55,8 +55,6 @@ namespace OpenSekai.Infrastructure.Packages
 			}
 		}
 
-		public bool IsReadyForEdit => HasManifest;
-
 		public SongPackageItem(
 			SongPackage entry,
 			DateTime lastWriteTime,

@@ -246,8 +246,6 @@ namespace OpenSekai.App.UI
 
         internal bool IsOpen => _root.gameObject.activeSelf;
 
-        internal bool IsCeremonyOpen => _ceremony.IsOpen;
-
         /// <summary>Shows <paramref name="model"/>; <paramref name="animate"/> false shows where the opening settles (and no ceremony).</summary>
         internal void Show(DanResultModel model, bool animate = true)
         {

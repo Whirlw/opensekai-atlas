@@ -19,37 +19,7 @@ namespace Sekai.Live
 			public float JudgeTimeAfter;
 		}
 
-		public const float DEFAULT_NOTE_SPEED = 6f;
-
-		public const int MIN_NOTE_SPEED = 1;
-
-		public const int MAX_NOTE_SPEED = 12;
-
-		public const float DEFAULT_NOTE_TIMING = 0f;
-
-		public const int MIN_NOTE_TIMING = -20;
-
-		public const int MAX_NOTE_TIMING = 20;
-
-		public const int MAX_NOTE_SHOW_RATE = 100;
-
-		public const int MIN_NOTE_SHOW_RATE = 0;
-
 		public static readonly float[][] VariationValues;
-
-		public const int MIN_BRIGHTNESS = 50;
-
-		public const int MAX_BRIGHTNESS = 100;
-
-		public const float VARIATION_BRIGHTNESS = 10f;
-
-		public const int MIN_LANE_ALPHA = 0;
-
-		public const int MAX_LANE_ALPHA = 100;
-
-		public const float VARIATION_LANE_ALPHA = 10f;
-
-		public const string PERCENTAGE_FORMAT = "%";
 
 		public static readonly float ContinueNoDamageTime;
 
@@ -105,12 +75,6 @@ namespace Sekai.Live
 		public static float GuideAlpha;
 
 		public static float JudgeLineAlpha;
-
-		public const int SCORE_MAKER_PREVIEW_MODE_THUMBNAIL = 0;
-
-		public const int SCORE_MAKER_PREVIEW_MODE_WAVEFORM = 1;
-
-		public const int SCORE_MAKER_PREVIEW_MODE_OVERLAY = 2;
 
 		public static int ScoreMakerPreviewModeIndex;
 

@@ -12,8 +12,6 @@ namespace Sekai
 {
 	public static class AssetBundleUtility
 	{
-		private static readonly HashSet<string> _downloadingBundleNames = new HashSet<string>();
-
 		// Note prefabs are the one thing that changes with almost every rendering fix, and a
 		// bundle that silently lags behind the sources is far more expensive than the few
 		// megabytes they add to the player. They live in Assets/Game/Resources/note and are
@@ -199,27 +197,6 @@ namespace Sekai
 			}
 		}
 
-		public static Sprite LoadMultipleSprite(string bundleName, string resourceName, string spriteName, bool disposeAssetBundle = false)
-		{
-#if UNITY_EDITOR
-			return TryLoadMultipleSpriteFromEditorSource(bundleName, resourceName, spriteName);
-#else
-			AssetBundleLoader loader = LoadAssetBundle(bundleName);
-			if (loader == null || loader.AssetBundleLoadState != AssetLoader.LoadState.Done)
-			{
-				return null;
-			}
-
-			Sprite sprite = loader.LoadResourceMultipleSprite(resourceName, spriteName);
-			if (disposeAssetBundle)
-			{
-				UnloadAssetBundle(bundleName);
-			}
-
-			return sprite;
-#endif
-		}
-
 		public static T[] LoadAssets<T>(string bundleName, bool disposeAssetBundle = false) where T : UnityEngine.Object
 		{
 #if UNITY_EDITOR
@@ -255,11 +232,6 @@ namespace Sekai
 			}
 
 			return assets;
-		}
-
-		public static void DownLoadAssetBundle(List<string> bundleNameList, Action callback)
-		{
-			callback?.Invoke();
 		}
 
 		private static AssetBundleLoader LoadAssetBundle(string bundleName)
@@ -322,28 +294,6 @@ namespace Sekai
 			}
 
 			return assets.Count > 0 ? assets.ToArray() : null;
-		}
-
-		private static Sprite TryLoadMultipleSpriteFromEditorSource(string bundleName, string resourceName, string spriteName)
-		{
-			if (string.IsNullOrEmpty(spriteName))
-			{
-				return null;
-			}
-
-			foreach (string assetPath in GetEditorCandidateAssetPaths(bundleName, resourceName))
-			{
-				UnityEngine.Object[] assets = AssetDatabase.LoadAllAssetsAtPath(assetPath);
-				for (int i = 0; i < assets.Length; i++)
-				{
-					if (assets[i] is Sprite sprite && string.Equals(sprite.name, spriteName, StringComparison.OrdinalIgnoreCase))
-					{
-						return sprite;
-					}
-				}
-			}
-
-			return TryLoadAssetFromEditorSource<Sprite>(bundleName, spriteName);
 		}
 
 		private static IEnumerable<string> GetEditorCandidateAssetPaths(string bundleName, string resourceName)
@@ -439,21 +389,5 @@ namespace Sekai
 			assets.Add(asset);
 		}
 #endif
-
-		private static void AddDownloadBundleName(string bundleName)
-		{
-			if (!string.IsNullOrEmpty(bundleName))
-			{
-				_downloadingBundleNames.Add(bundleName);
-			}
-		}
-
-		private static void RemoveDownloadBundleName(string bundleName)
-		{
-			if (!string.IsNullOrEmpty(bundleName))
-			{
-				_downloadingBundleNames.Remove(bundleName);
-			}
-		}
 	}
 }

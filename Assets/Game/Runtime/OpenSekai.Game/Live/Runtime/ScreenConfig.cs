@@ -41,9 +41,6 @@ namespace Sekai.Live
 		private static readonly float _targetLowRenderingScaleForIngame3DMV = 0.6f;
 		private static readonly float _targetHighRenderingScaleForIngame3DMV = 0.8f;
 		private static readonly float _virtualLiveDefaultTargetDpi = 350f;
-		private static readonly float _streamingLiveHighDpi = 500f;
-		private static readonly float _streamingLiveDefaultDpi = 320f;
-		private static readonly float _streamingLiveLowDpi = 250f;
 		public static readonly ScreenSize DefaultSize = new ScreenSize(Screen.width, Screen.height);
 		public static readonly float Aspect = DefaultSize.height > 0 ? (float)DefaultSize.width / DefaultSize.height : 16f / 9f;
 		public static readonly ScreenSize LowDPISize = CalculateDpiSize(_targetLowDpi, MinHeight, MaxHeight, true);
@@ -51,9 +48,6 @@ namespace Sekai.Live
 		public static readonly ScreenSize LowDPISizeForIngame3DMV = CalculateScaleSize(_targetLowRenderingScaleForIngame3DMV, MinHeightForIngame3DMV, MaxHeightForIngame3DMV, true);
 		public static readonly ScreenSize HighDPISizeForIngame3DMV = CalculateScaleSize(_targetHighRenderingScaleForIngame3DMV, MinHeightForIngame3DMV, MaxHeightForIngame3DMV, false);
 		public static readonly ScreenSize VirtualLiveDefaultDPISize = CalculateDpiSize(_virtualLiveDefaultTargetDpi, MinHeight, MaxHeight, true);
-		public static readonly ScreenSize StreamingLiveHighDPISize = CalculateDpiSize(_streamingLiveHighDpi, MinHeight, MaxHeight, true);
-		public static readonly ScreenSize StreamingLiveDefaultDPISize = CalculateDpiSize(_streamingLiveDefaultDpi, MinHeight, MaxHeight, true);
-		public static readonly ScreenSize StreamingLiveLowDPISize = CalculateDpiSize(_streamingLiveLowDpi, MinHeight, MaxHeight, true);
 
 		public static ResolutionQuality CurrentResolutionQuality { get; private set; } = ResolutionQuality.Default;
 
@@ -72,11 +66,6 @@ namespace Sekai.Live
 			{
 				Screen.SetResolution(size.width, size.height, Screen.fullScreenMode);
 			}
-		}
-
-		public static void DownResolutionStreaming(ResolutionQuality resolutionQuality)
-		{
-			DownResolution(resolutionQuality);
 		}
 
 		public static void ResetResolution()

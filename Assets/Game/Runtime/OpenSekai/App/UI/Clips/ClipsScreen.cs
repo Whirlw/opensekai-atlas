@@ -64,8 +64,6 @@ namespace OpenSekai.App.UI
     /// </summary>
     public sealed class ClipsScreen : HomePageScreen
     {
-        private const string DEFAULT_SEQUENCE = "1x";
-
         private readonly List<PracticeClip> _records = new List<PracticeClip>();
         private IReadOnlyList<PracticeTemplate> _templates = Array.Empty<PracticeTemplate>();
         private IReadOnlyList<SongPackageItem> _items = Array.Empty<SongPackageItem>();

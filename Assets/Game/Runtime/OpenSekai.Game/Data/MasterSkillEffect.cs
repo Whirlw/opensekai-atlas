@@ -10,8 +10,6 @@ namespace Sekai
 		    set => _id = value;
 		}
 
-		public string skillEffectType;
-
 				private string _shortDescription;
 		public string shortDescription
 		{
@@ -26,16 +24,12 @@ namespace Sekai
 		    set => _description = value;
 		}
 
-		public string activateNotesJudgmentType;
-
 				private int _activateLife;
 		public int activateLife
 		{
 		    get => _activateLife;
 		    set => _activateLife = value;
 		}
-
-		public string conditionType;
 
 				private MasterSkillEffectDetail[] _skillEffectDetails;
 		public MasterSkillEffectDetail[] skillEffectDetails

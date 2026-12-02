@@ -97,22 +97,6 @@ namespace Sekai
 		{
 		}
 
-		protected void HideComponentRoot()
-		{
-			if (componentRootObject != null)
-			{
-				componentRootObject.SetActive(false);
-			}
-		}
-
-		protected void ShowComponentRoot()
-		{
-			if (componentRootObject != null)
-			{
-				componentRootObject.SetActive(true);
-			}
-		}
-
 		public IEnumerator OnScreenLayerBoot(ScreenLayerData screenData, BootArgBase bootArg = null)
 		{
 			// TODO: implement the boot coroutine and in-animation state machine.
@@ -180,16 +164,6 @@ namespace Sekai
 			OnExitStart();
 			PlayExitAnimation();
 			yield break;
-		}
-
-		protected void ExitModeManual()
-		{
-			// Placeholder: simplified layers always exit immediately.
-		}
-
-		protected void ExitModeAuto()
-		{
-			// Placeholder: simplified layers always exit immediately.
 		}
 
 		protected virtual void PlayExitAnimation()

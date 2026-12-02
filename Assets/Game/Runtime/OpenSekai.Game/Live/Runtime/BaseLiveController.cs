@@ -164,14 +164,6 @@ namespace Sekai.Core.Live
 		/// <summary>Where the audio file starts playing (its leading silence included).</summary>
 		protected long MusicStartMs => TimelineForPlayback((long)Math.Round(timelineSpan.PlaybackStartSeconds * 1000d));
 
-		/// <summary>
-		/// Where the music's sound ends: the result waits for it, not for the silence after it. The
-		/// clip length when no span was read.
-		/// </summary>
-		protected long MusicEndMs => timelineSpan.MusicEndSeconds > 0f
-			? (long)Math.Round(timelineSpan.MusicEndSeconds * 1000d)
-			: musicLength;
-
 		private long _preparedMusicStartMs;
 		private bool _viewPlaybackStarted;
 		private double _freeClockRemainderMs;

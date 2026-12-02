@@ -72,8 +72,6 @@ namespace Sekai.Live
 		[SerializeField]
 		private float flickDistance;
 
-		private readonly float _initLaneOffsetX;
-
 		public float JudgmentOffsetX
 		{
 			get

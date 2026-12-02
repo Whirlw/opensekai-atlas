@@ -9,7 +9,7 @@
 
 内置文案全部来自两张表：
 
-- `Assets/Graphics/Resources/wording/master_wording.txt`（日文，默认）
+- `Assets/Graphics/Resources/wording/master_wording.txt`（日文；2026-12 已删除，运行时只读 `_zh` 表，下面的日文次数是删除前的统计记录）
 - `Assets/Graphics/Resources/wording/master_wording_zh.txt`（中文）
 
 两张表里出现的「符号类」字符一共 9 种（中文表多两个弯引号，共 11 种），合计 286 / 666 次。**没有任何私用区（U+E000–U+F8FF）字符**，也没有 emoji。

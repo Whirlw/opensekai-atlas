@@ -8,10 +8,6 @@ namespace Sekai.Core
 		private bool _isPause;
 		private bool _isQuitting;
 
-		protected bool IsExit => _isExit;
-
-		protected bool IsPause => _isPause;
-
 		protected virtual void Awake()
 		{
 			OnAwake();
