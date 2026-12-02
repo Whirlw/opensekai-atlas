@@ -10,6 +10,7 @@
 - `自制` = 自己合成/录制，按本项目 MIT 分发，不需要署名。
 - `CC0` = 无需署名，但仍记录来源，便于复核与将来替换。
 - `CC BY` / `CC BY-SA` = **必须**在游戏内致谢处署名，并在本表写全：标题、作者、URL、授权版本、改动说明。
+- `限本项目` = 生成工具的条款不允许按 MIT 或 CC0 公开（例如 Suno）。文件旁必须放一份 `LICENSE-AUDIO.txt`，写明来源、所依据的条款版本，以及“只能作为本项目的一部分原样再分发”。这类音乐登记在下面的[随包音乐](#随包音乐)一节，不进 cue 清单。
 - 发布前本表不允许出现 `待定`。
 
 live_se_key 的日期为原件登记日期。作者于 2026-11-25 主动将这 13 个 WAV 原件及其随包发行的 PCM16 版本以 [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) 公开。
@@ -38,3 +39,14 @@ live_se_key 的日期为原件登记日期。作者于 2026-11-25 主动将这 1
 | live/sound/live_se/common | se_live_full_combo | CC0 Freesound: hat-2 (876729) + 36-bar sweep ascend 01 (874685) + 自制 | cat-fox_alex, loganzsound; OpenSekai procedural audio pack | CC0-1.0 | https://freesound.org/s/876729/ https://freesound.org/s/874685/ | 2026-11-15 | Longer original A-major bell arpeggio and chord + excerpted chime sweep, stereo reverb; no melodic quotation |
 | live/sound/live_se/common | se_live_all_perfect | CC0 Freesound: hat-2 (876729) + chime ball rapid shakes (873723) + 36-bar sweep ascend long ring out (874687) + 自制 | cat-fox_alex, loganzsound; OpenSekai procedural audio pack | CC0-1.0 | https://freesound.org/s/876729/ https://freesound.org/s/873723/ https://freesound.org/s/874687/ | 2026-11-15 | Two-octave original A-major arpeggio, bell chord, shimmer, shake sparkle and ring-out excerpt, stereo reverb; no melodic quotation |
 | live/sound/live_se/common | SE_AREA_TRANSITION_SEKAI | CC0 Freesound: chime ball rapid shakes (873723) + 36-bar sweep ascend 01 (874685) + brass wind chimes light handling 02 (874639) + 自制 | loganzsound; OpenSekai procedural audio pack | CC0-1.0 | https://freesound.org/s/873723/ https://freesound.org/s/874685/ https://freesound.org/s/874639/ | 2026-11-15 | Soft transition: low-passed swept-noise whoosh, bar-chime glissando and brass wind-chime excerpt, faint shake sparkle, wet reverb; no bell; 0.95 s |
+
+## 随包音乐
+
+不属于 ACB cue 的整首音乐。`audit-audio-provenance.ps1` 不检查这一节，新增或替换音乐时要手动维护。
+
+- **`Assets/Game/Resources/Music/starry_night_sky.ogg`**：Starry Night Sky，主界面背景音乐，暂未接入播放。
+  - 来源：Suno 生成（付费订阅），2026-12-02 经 Suno 官方渠道在套餐下载额度内下载。
+  - 作者：OpenSekai 贡献者。
+  - 授权：`限本项目`，依据 [Suno 服务条款](https://suno.com/terms)（2026-09-03 生效版），全文见同目录的 `LICENSE-AUDIO.txt`。
+  - 改动：剪辑为 59 秒循环段，48 kHz 立体声 Ogg Vorbis。导入设置为 Streaming、Vorbis 质量 0.7。
+  - 原始 WAV 母带不进 git，存放在 `LocalPacks/audio-sources/`。

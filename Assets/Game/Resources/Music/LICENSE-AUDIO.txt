@@ -1,0 +1,29 @@
+starry_night_sky.ogg ("Starry Night Sky")
+
+This file is NOT covered by the MIT License of this repository and is NOT
+released under CC0 or any Creative Commons license.
+
+Source: generated with Suno (https://suno.com) on a paid subscription by an
+Open Sekai Atlas contributor, downloaded through Suno's own download within the
+plan's allowance on 2026-12-02, then cut into a 59-second loop. Use of the
+generated output is governed by the Suno Terms of Service (effective
+2026-09-03, https://suno.com/terms). Suno does not warrant that copyright vests
+in generated output, and similar output may exist for other users.
+
+Permission: you may redistribute this file unmodified only as part of Open Sekai
+Atlas, including its source code, builds, and forks of the repository. No other
+use is granted. In particular you may not extract it for use in another
+project, sell or license it on its own, or use it to train or improve any AI or
+machine learning model.
+
+---
+
+本文件不适用本仓库的 MIT 协议，也不以 CC0 或任何 Creative Commons 协议发布。
+
+来源：Open Sekai Atlas 贡献者在 Suno 付费订阅期间生成，2026-12-02 在套餐下载额度内经
+Suno 官方下载，之后剪辑为 59 秒的循环段。生成内容的使用受 Suno 服务条款（2026-09-03
+生效版）约束。Suno 不保证生成内容享有版权，其他用户也可能得到相似的内容。
+
+许可：只允许作为 Open Sekai Atlas 的一部分（源码、构建产物、仓库的 fork）原样再分发，
+不授予其他任何权利。尤其不得把它提取出来用于其他项目，不得单独出售或授权，不得用于训练或
+改进任何人工智能或机器学习模型。
