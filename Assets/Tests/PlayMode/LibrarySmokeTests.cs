@@ -677,6 +677,8 @@ namespace OpenSekai.Tests.PlayMode
                         preview.gameObject.activeInHierarchy,
                     BOOT_TIMEOUT_SECONDS, "playing the selected song preview");
                 AudioClip initialClip = audio.clip;
+                var player = screen.GetComponentInChildren<LibraryPreview>(true);
+                Assert.That(MenuMusic.IsHeldBy(player), Is.True, "a playing preview holds the menu music down");
                 var length = screen.transform.Find("Main/DetailColumn/Detail/Info/Length").GetComponent<TMP_Text>();
                 Assert.That(length.text, Is.Not.Empty);
 
@@ -688,6 +690,7 @@ namespace OpenSekai.Tests.PlayMode
                 screen.transform.Find("TopBar/Search").GetComponent<TMP_InputField>().text = "ZZZ";
                 yield return WaitFor(() => audio.clip == null, BOOT_TIMEOUT_SECONDS, "ending the preview fade");
                 Assert.That(preview.gameObject.activeInHierarchy, Is.False);
+                Assert.That(MenuMusic.IsHeldBy(player), Is.False, "an unplayable selection lets the menu music back");
                 Assert.That(screen.transform.Find("Main/DetailColumn/Detail/Actions/Start").GetComponent<Button>().interactable, Is.False);
             }
             finally
@@ -702,6 +705,56 @@ namespace OpenSekai.Tests.PlayMode
                 {
                     Directory.Delete(root, recursive: true);
                 }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PreviewLoopsItsSegmentUntilTheSelectionChanges()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "OpenSekai-LibraryLoop-" + System.Guid.NewGuid().ToString("N"));
+            string song = Path.Combine(root, "source");
+            var originalPage = LibraryPageRegistry.Current;
+            var originalScreen = originalPage as LibraryScreen;
+            bool restoreScreen = originalScreen != null && originalScreen.gameObject.activeSelf;
+            LibraryScreen screen = null;
+            try
+            {
+                Directory.CreateDirectory(song);
+                // 4 s of audio: shorter than the preview length, so the segment is the whole clip.
+                WriteShortLegacyPackage(song, "preview-loop-" + System.Guid.NewGuid().ToString("N"));
+                var packages = new SongPackageManager(Path.Combine(root, "library"));
+                packages.ImportFolder(song);
+                var missing = packages.CreateNewEntry();
+                missing.Manifest.title = "ZZZ 缺少音乐文件";
+                packages.SaveManifest(missing, missing.Manifest);
+
+                if (restoreScreen) originalScreen.gameObject.SetActive(false);
+                screen = LibraryScreen.Create(new AppContext(packages, OpenSekai.Shared.Settings.LiveSettingsStore.Shared));
+                AudioSource audio = null;
+                var preview = screen.transform.Find("Main/DetailColumn/Detail/Info/Preview");
+                yield return WaitFor(() =>
+                        (audio = screen.GetComponents<AudioSource>().FirstOrDefault(source => source.isPlaying)) != null &&
+                        preview.gameObject.activeInHierarchy,
+                    BOOT_TIMEOUT_SECONDS, "playing the selected song preview");
+                AudioClip clip = audio.clip;
+
+                yield return WaitFor(() => audio.time >= 2f, 6f, "playing into the segment");
+                yield return WaitFor(() => audio.clip == clip && audio.isPlaying && audio.time < 1f, 6f, "looping back to the start");
+                Assert.That(preview.gameObject.activeInHierarchy, Is.True, "the preview row stays while looping");
+
+                screen.transform.Find("TopBar/Search").GetComponent<TMP_InputField>().text = "ZZZ";
+                yield return WaitFor(() => audio.clip == null, BOOT_TIMEOUT_SECONDS, "fading the looping preview out");
+                Assert.That(preview.gameObject.activeInHierarchy, Is.False);
+            }
+            finally
+            {
+                if (screen != null)
+                {
+                    Object.DestroyImmediate(screen.gameObject);
+                    if (originalPage != null) LibraryPageRegistry.Register(originalPage);
+                }
+                if (restoreScreen && originalScreen != null) originalScreen.gameObject.SetActive(true);
+                if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
             }
         }
 

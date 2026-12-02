@@ -105,6 +105,10 @@ namespace Sekai
 		public static readonly ResourceEntry<TextAsset> CommunityRankedList =
 			new ResourceEntry<TextAsset>("Ranked/community-ranked");
 
+		/// <summary>The menu pages' background music, a 59-second loop (Resources/Music, project-only license).</summary>
+		public static readonly ResourceEntry<AudioClip> MenuMusic =
+			new ResourceEntry<AudioClip>("Music/starry_night_sky");
+
 		// ---- fixed prefabs -----------------------------------------------------------------------
 
 		public static readonly ResourceEntry<GameObject> LiveTransitioner =

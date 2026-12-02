@@ -6,6 +6,7 @@ using UnityEngine.Scripting;
 using SekaiSceneManager = Sekai.SceneManager;
 using OpenSekai.Shared.Settings;
 using CriWare;
+using OpenSekai.App.Playback;
 using OpenSekai.App.UI;
 using Sekai.Core.Live;
 using Sekai.UI;
@@ -70,6 +71,9 @@ namespace OpenSekai.App.Bootstrap
             // The composition root for this scene: everything the page needs is assembled here and
             // handed over, so no App-layer type has to reach for a singleton.
             AppContext context = AppContext.CreateDefault();
+            // Lives as long as this scene; starting a live holds it down before the scene goes.
+            PlayService playback = context.Playback;
+            MenuMusic.Attach(gameObject, () => playback.IsStarting, ResourceCatalog.MenuMusic.Load());
             bool coldStart = !returningFromTransition;
             HomeScreen.Create(context, coldStart, settings.PlayStartupAnimation);
             Debug.Log("[Library] Player library started (" + (coldStart ? "home page" : "library after a live") + ").");

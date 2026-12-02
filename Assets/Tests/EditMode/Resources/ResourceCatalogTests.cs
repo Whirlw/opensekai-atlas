@@ -148,6 +148,13 @@ namespace OpenSekai.Tests.EditMode.ResourceLoading
         }
 
         [Test]
+        public void TheMenuMusicResolvesAsALoop()
+        {
+            AssertEntry(ResourceCatalog.MenuMusic, "menu music");
+            Assert.That(ResourceCatalog.MenuMusic.Load().length, Is.GreaterThan(30f));
+        }
+
+        [Test]
         public void TheFixedPrefabsResolve()
         {
             AssertEntry(ResourceCatalog.LiveTransitioner, "live transitioner");

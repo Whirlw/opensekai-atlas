@@ -62,6 +62,7 @@ namespace OpenSekai.App.UI
         private readonly ServerStatusView _detailStatus;
 
         private bool _presented;
+        private bool _autoPreview;
         private string _detailError;
         private CancellationTokenSource _detailLoad;
         private CancellationTokenSource _coverLoad;
@@ -233,11 +234,14 @@ namespace OpenSekai.App.UI
             _presented = true;
             UpdateStatusVisibility();
             UpdateActions();
+            _autoPreview = true;
+            TryAutoPreview();
         }
 
         internal override void OnHidden()
         {
             _presented = false;
+            _autoPreview = false;
             UpdateStatusVisibility();
             Screen.Preview.Stop();
         }
@@ -381,6 +385,7 @@ namespace OpenSekai.App.UI
                 _detailStatus.Hide();
                 bool coverChanged = details.Level.Cover?.Url != _level.Cover?.Url;
                 ShowLevel(details.Level);
+                TryAutoPreview();
                 ShowDescription();
                 SetupBoards();
                 if (coverChanged || !_cover.enabled)
@@ -710,8 +715,37 @@ namespace OpenSekai.App.UI
             SetState(message + "  " + Mathf.RoundToInt(progress * 100f) + "%", LibraryTheme.Colors.TextSecondary);
         }
 
+        /// <summary>
+        /// Starts the preview once each time the page is shown. When the list entry carries no
+        /// music it waits for the details; once the player presses 试听 it leaves the preview alone.
+        /// </summary>
+        private void TryAutoPreview()
+        {
+            if (!_autoPreview || !_presented)
+            {
+                return;
+            }
+
+            SonolusPreviewPlayer preview = Screen.Preview;
+            if (preview.IsPlaying || preview.IsLoading)
+            {
+                _autoPreview = false;
+                return;
+            }
+
+            if (_level.Preview == null && _level.Bgm == null)
+            {
+                return;
+            }
+
+            _autoPreview = false;
+            preview.Play(_session.Address, _level);
+            ServerWidgets.SetLabelledButton(_preview, "加载试听…", LibraryIcon.Wave, LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
+        }
+
         private void TogglePreview()
         {
+            _autoPreview = false;
             SonolusPreviewPlayer preview = Screen.Preview;
             if (preview.IsPlaying || preview.IsLoading)
             {

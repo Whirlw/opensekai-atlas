@@ -116,12 +116,14 @@ namespace OpenSekai.Tests.PlayMode
                 screen.SetPresented(true, false);
                 using var page = new SonolusLevelPage(screen, session, details.Level, (_, __) => UniTask.FromResult(details));
                 page.OnShown();
+                var actions = page.Root.Find("Main/Left");
+                Assert.That(screen.Preview.IsLoading, Is.True, "opening the details starts the preview");
+                Assert.That(actions.Find("Preview").GetComponentInChildren<TMP_Text>().text, Is.EqualTo("加载试听…"));
+                Assert.That(MenuMusic.IsHeldBy(screen.Preview), Is.False, "the menu music plays on while the preview downloads");
                 yield return null;
 
-                var actions = page.Root.Find("Main/Left");
                 Assert.That(actions.Find("Play").GetComponentInChildren<TMP_Text>().text, Is.EqualTo("临时游玩"));
                 Assert.That(actions.Find("Download").GetComponentInChildren<TMP_Text>().text, Is.EqualTo("下载"));
-                Assert.That(actions.Find("Preview").GetComponentInChildren<TMP_Text>().text, Is.EqualTo("试听"));
                 Assert.That(actions.Find("State").GetComponent<TMP_Text>().text, Does.Contain("曲包加入曲库"));
             }
             finally

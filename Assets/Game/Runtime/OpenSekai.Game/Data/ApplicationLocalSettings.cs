@@ -57,6 +57,13 @@ namespace Sekai
 		    get => _uiVolume;
 		    set => _uiVolume = value;
 		}
+		/// <summary>Volume of the menu pages' background music, apart from song previews and live music.</summary>
+		private float _menuMusicVolume = 0.6f;
+		public float MenuMusicVolume
+		{
+		    get => _menuMusicVolume;
+		    set => _menuMusicVolume = value;
+		}
 		/// <summary>响度平均: scale every song's music, preview and live, by its measured loudness.</summary>
 		private bool _loudnessNormalization;
 		public bool LoudnessNormalization

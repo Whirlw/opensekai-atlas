@@ -153,6 +153,8 @@ namespace OpenSekai.App.UI
 
         private void Update()
         {
+            // Only while audible: the menu music keeps playing through the download, then crossfades.
+            MenuMusic.Hold(this, IsPlaying);
             if (_source == null || !_source.isPlaying)
             {
                 return;
@@ -169,7 +171,11 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private void OnDisable() => Stop(false);
+        private void OnDisable()
+        {
+            Stop(false);
+            MenuMusic.Hold(this, false);
+        }
 
         private void OnDestroy()
         {

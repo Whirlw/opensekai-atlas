@@ -231,6 +231,7 @@ namespace OpenSekai.App.UI
             var cancellation = new CancellationTokenSource();
             _playLoad = cancellation;
             PlayingKey = key;
+            MenuMusic.Hold(_source, true);
             PlaybackChanged?.Invoke();
             try
             {
@@ -298,6 +299,7 @@ namespace OpenSekai.App.UI
 
             if (_builtinPlayback == 0) return false;
             PlayingKey = key;
+            MenuMusic.Hold(_source, true);
             _playingUntil = Time.unscaledTime + 4f;
             PlaybackChanged?.Invoke();
             return true;
@@ -324,6 +326,7 @@ namespace OpenSekai.App.UI
 
             bool changed = PlayingKey != null;
             PlayingKey = null;
+            MenuMusic.Hold(_source, false);
             if (changed) PlaybackChanged?.Invoke();
         }
 

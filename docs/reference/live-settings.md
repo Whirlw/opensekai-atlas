@@ -54,6 +54,7 @@
 | 音乐音量 | `ApplicationLocalSettings.LiveVolume` | 0–1 | **立即**（`SoundManager.SetupVolume`） |
 | 音效音量 | `ApplicationLocalSettings.LiveVolume.Se` | 0–100% | 立即 |
 | 界面音量 | `ApplicationLocalSettings.UiVolume` | 0–100% | 立即 |
+| 主界面音乐 | `ApplicationLocalSettings.MenuMusicVolume` | 0–100%，默认 60%。只管主界面背景音乐（`MenuMusic`），不影响试听和演奏 | 立即 |
 | 响度平均 | `ApplicationLocalSettings.LoudnessNormalization` | 用于试听和演奏 | 正在播放的试听立即生效 |
 | 播放 2D MV | `CustomMusicScoreLiveBackgroundMode`（`UsesCustomMusicScore2DMVBackground`） | 默认开。关闭后带 2D MV 的谱面也不播视频，改用封面场景、资源包背景或选用的动态背景 | 下次开局 |
 | 2D MV 亮度 | `MovieBrightness` | 0–100%，每步 10%，默认 100% | 下次开局 |

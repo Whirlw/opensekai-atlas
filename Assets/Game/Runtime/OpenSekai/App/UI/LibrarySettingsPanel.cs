@@ -438,7 +438,7 @@ namespace OpenSekai.App.UI
 
         private void BuildSoundPage(RectTransform content)
         {
-            LibrarySettingRows.Section volume = _rows.AddSection(content, "音量", 3, 0f, RightColumn, 0f);
+            LibrarySettingRows.Section volume = _rows.AddSection(content, "音量", 4, 0f, RightColumn, 0f);
             _rows.AddStepper(volume, "音乐音量",
                 () => _localSettings.LiveVolume.Bgm,
                 value => { _localSettings.LiveVolume.Bgm = value; SaveLocal(); },
@@ -452,13 +452,18 @@ namespace OpenSekai.App.UI
                 () => _localSettings.UiVolume,
                 value => { _localSettings.UiVolume = value; UiSound.Volume = value; SaveLocal(); },
                 0f, 1f, 0.1f, "0.0", Percent);
+            // The menu music plays behind this panel and reads the setting every frame, so a step is heard at once.
+            _rows.AddStepper(volume, "主界面音乐",
+                () => _localSettings.MenuMusicVolume,
+                value => { _localSettings.MenuMusicVolume = value; SaveLocal(); },
+                0f, 1f, 0.1f, "0.0", Percent);
 
             LibrarySettingRows.Section music = _rows.AddSection(content, "音乐", 1, RightColumn, 0f, 0f);
             // Preview and live music alike; a playing preview follows the switch at once.
             _rows.AddSwitch(music, "响度平均",
                 () => _localSettings.LoudnessNormalization,
                 value => { _localSettings.LoudnessNormalization = value; SaveLocal(); });
-            SetContentRows(content, 3, 1);
+            SetContentRows(content, 4, 1);
         }
 
         private void BuildDeveloperPage(RectTransform content, RectTransform root)

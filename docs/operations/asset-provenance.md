@@ -24,6 +24,7 @@
 | 打击音 live_se_key | `Assets/StreamingAssets/sound/live/tap_se/live_se_key` | 13 | 2.23 MB | AI 生成后由作者手动编辑，CC0-1.0 | 现行 |
 | 共享演出音 | `Assets/StreamingAssets/sound/live/sound/live_se/common` | 5 | 2.36 MB | 自制与 CC0 素材，详见音频署名 | 现行 |
 | CRI 音频负载 | 全仓 | 0 | 0 | 已删除 | 已删 |
+| 主界面音乐 | `Assets/Game/Resources/Music` | 1 | 3.11 MB | Suno 生成，`限本项目`，许可见同目录 `LICENSE-AUDIO.txt`，详见音频署名 | 现行 |
 | 界面音效 zen | `Assets/Game/Resources/UiSound/Zen` | 19 | 0.07 MB | CC0-1.0，uisfx「zen」包（github.com/romainsimon/uisfx），许可见同目录 `LICENSE-AUDIO.txt` | 现行 |
 | live 背景 2dmode | `Assets/Game/AssetBundles/resources/startapp/live/2dmode` | 2 | 2.61 MB | 自制（`ArtSource/Backgrounds`） | 现行 |
 | 加载背景 longLoading | `Assets/Graphics/Resources/loading` | 0 | 0 | 已删除（页面不存在） | 已删 |

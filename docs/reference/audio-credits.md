@@ -44,7 +44,7 @@ live_se_key 的日期为原件登记日期。作者于 2026-11-25 主动将这 1
 
 不属于 ACB cue 的整首音乐。`audit-audio-provenance.ps1` 不检查这一节，新增或替换音乐时要手动维护。
 
-- **`Assets/Game/Resources/Music/starry_night_sky.ogg`**：Starry Night Sky，主界面背景音乐，暂未接入播放。
+- **`Assets/Game/Resources/Music/starry_night_sky.ogg`**：Starry Night Sky，主界面背景音乐，由 `MenuMusic` 经 `ResourceCatalog.MenuMusic` 加载并循环播放。
   - 来源：Suno 生成（付费订阅），2026-12-02 经 Suno 官方渠道在套餐下载额度内下载。
   - 作者：OpenSekai 贡献者。
   - 授权：`限本项目`，依据 [Suno 服务条款](https://suno.com/terms)（2026-09-03 生效版），全文见同目录的 `LICENSE-AUDIO.txt`。
