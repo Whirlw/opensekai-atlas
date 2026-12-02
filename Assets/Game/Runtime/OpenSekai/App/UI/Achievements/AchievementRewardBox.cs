@@ -81,7 +81,7 @@ namespace OpenSekai.App.UI
 
     /// <summary>
     /// What a goal gives, in a box at the end of its row: the medal, the avatar or both, dimmed with
-    /// a lock until the goal is reached and checked once it is unlocked. A tap shows it large
+    /// a lock until the goal is reached (a coin alone keeps its color, under the lock) and checked once it is unlocked. A tap shows it large
     /// (<see cref="AchievementRewardPanel"/>).
     /// </summary>
     internal sealed class AchievementRewardBox
@@ -128,8 +128,9 @@ namespace OpenSekai.App.UI
             _content = content.gameObject.AddComponent<CanvasGroup>();
             _content.blocksRaycasts = false;
             _medal = new MedalThumb(content, "Medal", _medalSize);
-            // The 商店's coin, at rest.
-            _coin = new ShopCoin(content, "Coin", 46f, glow: false).Root;
+            // The 商店's coin, at rest. Outside the content's fade: see through, its stacked layers wash
+            // out grey; the lock and the plain box already say it is not reached yet.
+            _coin = new ShopCoin(Root, "Coin", 46f, glow: false).Root;
             LibraryWidgets.Place(_coin, center, center, new Vector2(0f, CAPTION * 0.5f), new Vector2(46f, 46f));
             _avatarSlot = LibraryUi.CreateRect("AvatarSlot", content);
             _caption = LibraryWidgets.Label("RewardCaption", Root, string.Empty, 15f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
