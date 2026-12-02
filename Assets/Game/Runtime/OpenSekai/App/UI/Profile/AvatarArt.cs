@@ -11,7 +11,8 @@ namespace OpenSekai.App.UI
     /// the avatar's color and its lighter tone, with white kept for the one part that is lit. With a 星阶
     /// medal the things in them take the colors they really have (paper, metal, a yellow moon) next to
     /// the avatar's; with a 虹阶 or special medal they are in full color, most on a sky of their own
-    /// (<see cref="Backdrop"/>). The ones only the 商店 sells are in <c>AvatarArt.Shop.cs</c>.
+    /// (<see cref="Backdrop"/>). The three a special medal gives also move, in a second layer over the still
+    /// one (<see cref="DrawMotion"/>). The ones only the 商店 sells are in <c>AvatarArt.Shop.cs</c>.
     ///
     /// Pure math with no Unity types. Units: the avatar's disc is 1 across, the origin its center, y up.
     /// </summary>
@@ -55,13 +56,21 @@ namespace OpenSekai.App.UI
         };
 
         /// <summary>
-        /// 第七束光's confetti: x, y and the tilt of each piece, one in each of the beams' colors in turn, the
-        /// white skipped. They are spread so that none sits in a beam of its own color.
+        /// 第七束光's confetti: x, where in its fall it starts (y, as it was when it held still) and the tilt of each
+        /// piece, one in each of the beams' colors in turn, the white skipped.
         /// </summary>
         private static readonly float[] _confetti =
         {
             0.29f, 0.25f, -0.6f, -0.13f, 0.36f, 1.1f, 0.4f, 0.03f, 0.8f, -0.3f, 0.2f, 0.5f, 0.15f, 0.38f, -0.3f, -0.39f, 0f, -0.9f
         };
+
+        /// <summary>终止双线's chord: how high each of its notes sits, top to bottom, and the color and light of each.</summary>
+        private static readonly float[] _chord = { 0.105f, -0.0525f, -0.21f };
+
+        private static readonly Ink[] _chordInks = { Ink.Of(255, 140, 172), Ink.Of(255, 198, 96), Ink.Of(110, 214, 255) };
+
+        /// <summary>Where 终止双线's stars glint in turn: x and y of each.</summary>
+        private static readonly float[] _barlineGlints = { 0.36f, 0.13f, 0.18f, 0.318f, -0.28f, 0.05f, 0.37f, -0.12f };
 
         /// <summary>The colors the stars burn in on 无瑕星图's chart, as real stars do: blue-white, gold, cream, orange, cyan, rose.</summary>
         private static readonly Ink[] _starHues =
@@ -654,6 +663,50 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
+        /// 折光之眼 in motion: two lights go round inside the band, one opposite the other; the daylight at the
+        /// middle breathes, a second star turns in its ring and a light runs round the halo of dots; the specks in
+        /// the sky sparkle in turn and the band's two points glint one after the other.
+        /// </summary>
+        private static void PrismEyeMotion(VectorMesh m, float time)
+        {
+            for (int i = 0; i < _dust.Length; i += 3)
+            {
+                float flash = Spark(VectorMesh.Cycle(time + i * 0.29f, 4.4f));
+                if (flash <= 0f) continue;
+                float reach = (0.016f + _dust[i + 2] * 2f) * flash;
+                m.Sparkle(_dust[i], _dust[i + 1], reach, reach, Ink.Lerp(_five[i / 3 % _five.Length], _white, 0.7f).With(flash));
+            }
+
+            // Along the middle of the band, where yellow, green and blue meet.
+            Path band = m.NewPath();
+            Almond(band, 0.349f, 0.2075f);
+            float at = VectorMesh.Cycle(time, 5.2f);
+            m.Stroke(band, true, 0.03f, new VectorMesh.Comet(_white.With(0.85f), _white, at, 0.28f, true));
+            m.Stroke(band, true, 0.03f, new VectorMesh.Comet(_white.With(0.85f), _white, VectorMesh.Cycle(at + 0.5f, 1f), 0.28f, true));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float flash = Spark(VectorMesh.Cycle(time + (side < 0 ? 0f : 2.6f), 5.2f));
+                if (flash <= 0f) continue;
+                m.Glow(side * 0.42f, 0f, 0.1f * flash, 0.07f * flash, _white.With(0.5f * flash));
+                m.Sparkle(side * 0.42f, 0f, 0.045f + 0.045f * flash, 0.028f + 0.028f * flash, _white.With(flash));
+            }
+
+            float breath = 0.5f + 0.5f * (float)Math.Sin(time * 1.3f);
+            m.Glow(0f, 0f, 0.17f + 0.06f * breath, 0.14f + 0.05f * breath, _white.With(0.3f * breath));
+            for (int i = 0; i < 12; i++)
+            {
+                float facing = (float)Math.Cos(i * TAU / 12f + time * 1.1f);
+                if (facing <= 0f) continue;
+                Point dot = Point.Polar(i * TAU / 12f, 0.105f);
+                m.Dot(dot.X, dot.Y, 0.008f + 0.004f * facing, _white.With(facing * facing * facing));
+            }
+
+            m.Place(0f, 0f, time * 0.35f);
+            m.Sparkle(0f, 0f, 0.036f, 0.036f, _white.With(0.75f));
+            m.Place(0f, 0f);
+        }
+
+        /// <summary>
         /// One of 折光之眼's arcs of light: the top (or with <paramref name="rise"/> below 0, the bottom) of an eye
         /// shape <paramref name="half"/> wide each way, full in the middle and gone at its ends.
         /// </summary>
@@ -714,9 +767,10 @@ namespace OpenSekai.App.UI
 
         /// <summary>
         /// 第七束光: seven beams in seven colors over a ticket torn a hundred times; the seventh, white, is lit.
-        /// Each beam has a bright thread down its middle and dust lit up in it, confetti in their colors drifts
-        /// through them, the light spills over the ticket's top edge with a glint, the ticket has a thin line
-        /// printed inside its edge, and below it are seven footlights in the beams' colors.
+        /// Each beam has a bright thread down its middle and dust lit up in it, the light spills over the ticket's
+        /// top edge with a glint, the ticket has a thin line printed inside its edge, and below it are seven
+        /// footlights in the beams' colors. The confetti in the beams' colors is in the layer that moves
+        /// (<see cref="SeventhLightMotion"/>).
         /// </summary>
         private static void SeventhLight(VectorMesh m, Tones t)
         {
@@ -742,17 +796,6 @@ namespace OpenSekai.App.UI
             m.Beam(stage, new Point(0f, 0.5f), 0.07f, 0.34f, _white, _white.With(0.5f));
             m.Beam(stage, new Point(0f, 0.5f), 0.03f, 0.14f, _white, _white.With(0.7f));
             m.Glow(0f, -0.2f, 0.4f, 0.2f, _gold.With(0.55f));
-            // The confetti, one piece in each of the beams' colors.
-            for (int i = 0; i < _confetti.Length; i += 3)
-            {
-                var middle = new Point(_confetti[i], _confetti[i + 1]);
-                Point along = Point.Polar(_confetti[i + 2], 0.02f);
-                Point across = Point.Polar(_confetti[i + 2] + PI * 0.5f, 0.009f);
-                int piece = i / 3;
-                Ink paper = _seven[piece < 3 ? piece : piece + 1];
-                m.Quad(middle - along - across, middle + along - across, middle + along + across, middle - along + across, paper);
-            }
-
             for (int i = 0; i < _seven.Length; i++)
             {
                 float x = (i - 3) * 0.07f;
@@ -782,6 +825,65 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
+        /// 第七束光 in motion: the confetti falls through the beams, turning over, and is gone before it reaches the
+        /// ticket; the seventh beam breathes, the dust in the others catches the light in turn, the footlights
+        /// run from left to right, and a sheen crosses the ticket.
+        /// </summary>
+        private static void SeventhLightMotion(VectorMesh m, float time)
+        {
+            var stage = new Point(0f, -0.22f);
+            float breath = 0.5f + 0.5f * (float)Math.Sin(time * 1.5f);
+            m.Beam(stage, new Point(0f, 0.5f), 0.05f, 0.26f, _white.With(0.3f * breath), _white.With(0.14f * breath));
+            for (int i = 0; i < _seven.Length; i++)
+            {
+                if (i == 3) continue;
+                float flash = Spark(VectorMesh.Cycle(time + i * 0.61f, 3.7f));
+                if (flash <= 0f) continue;
+                Point speck = Point.Polar(PI * 0.5f + (3 - i) * 0.33f + 0.08f, 0.3f + 0.06f * (i % 3)) + stage;
+                m.Sparkle(speck.X, speck.Y, 0.034f * flash, 0.034f * flash, Ink.Lerp(_seven[i], _white, 0.6f).With(flash));
+            }
+
+            for (int i = 0; i < _confetti.Length; i += 3)
+            {
+                int piece = i / 3;
+                // From above the rim down to just over the ticket, in sight only between the two.
+                float fall = VectorMesh.Cycle(time * 0.085f + (0.47f - _confetti[i + 1]) * 2f + piece * 0.07f, 1f);
+                float seen = VectorMesh.Smooth(0f, 0.14f, fall) * (1f - VectorMesh.Smooth(0.74f, 0.96f, fall));
+                if (seen <= 0f) continue;
+                var middle = new Point(_confetti[i] + 0.03f * (float)Math.Sin(time * 1.1f + piece * 2.1f), 0.47f - 0.5f * fall);
+                float tilt = _confetti[i + 2] + time * (0.5f + 0.13f * piece) * (piece % 2 == 0 ? 1f : -1f);
+                // It turns over as it falls: edge on, then flat again.
+                float flat = 0.3f + 0.7f * Math.Abs((float)Math.Cos(time * 1.7f + piece * 1.3f));
+                Point along = Point.Polar(tilt, 0.02f);
+                Point across = Point.Polar(tilt + PI * 0.5f, 0.009f * flat);
+                Ink paper = _seven[piece < 3 ? piece : piece + 1].Fade(seen);
+                m.Quad(middle - along - across, middle + along - across, middle + along + across, middle - along + across, paper);
+            }
+
+            for (int i = 0; i < _seven.Length; i++)
+            {
+                float flash = Spark(VectorMesh.Cycle(time - i * 0.2f, 3.1f));
+                if (flash <= 0f) continue;
+                float x = (i - 3) * 0.07f;
+                m.Glow(x, -0.41f, 0.085f, 0.06f, _seven[i].With(0.8f * flash));
+                m.Dot(x, -0.41f, 0.016f, _white.With(flash));
+            }
+
+            // The sheen: over the ticket only, faint where it comes on and goes off at the bites.
+            float sweep = VectorMesh.Cycle(time, 4.6f) / 0.3f;
+            if (sweep < 1f)
+            {
+                float x = VectorMesh.Mix(-0.24f, 0.24f, sweep);
+                Ink sheen = _white.With(0.55f * (float)Math.Sin(sweep * PI));
+                var middle = new Point(x, -0.2f);
+                m.Beam(middle, new Point(x + 0.03f, -0.085f), 0.09f, 0.09f, sheen, sheen.Clear());
+                m.Beam(middle, new Point(x - 0.03f, -0.315f), 0.09f, 0.09f, sheen, sheen.Clear());
+            }
+
+            m.Sparkle(0f, -0.075f, 0.07f + 0.035f * breath, 0.03f + 0.014f * breath, _white.With(0.55f * breath));
+        }
+
+        /// <summary>
         /// The thin line printed <paramref name="inset"/> inside the edge of 第七束光's ticket, its bites taken out
         /// of both ends round the same middles as the edge's, only wider.
         /// </summary>
@@ -802,31 +904,97 @@ namespace OpenSekai.App.UI
             m.Stroke(line, true, 0.008f, _gold.With(0.6f));
         }
 
-        /// <summary>终止双线: the last chord before the final barline, on a gold staff in a dark hall.</summary>
+        /// <summary>
+        /// 终止双线: the last chord before the final barline, on a gold staff in a dark hall. The staff is pinned
+        /// to the barline with a bead on each line, the chord is held under a fermata and dies away over a hairpin
+        /// below the staff; each note has a shaded side, and there is a little starlight in the hall.
+        /// </summary>
         private static void FinalBarline(VectorMesh m, Tones t)
         {
-            Ink[] glows = { _rose, _gold, _cyan };
-            Backdrop(m, Ink.Of(50, 18, 38), Ink.Of(18, 22, 54));
+            Ink hall = Ink.Of(50, 18, 38);
+            Backdrop(m, hall, Ink.Of(18, 22, 54));
             m.Glow(0.1f, 0f, 0.42f, 0.42f, t.Color.With(0.3f));
+            Specks(m, 16, 0.3f, 0.47f, _white.With(0.5f));
+            m.Glow(0.18f, 0f, 0.15f, 0.32f, _gold.With(0.2f));
             for (int i = 0; i < 5; i++)
             {
                 float y = (2 - i) * 0.105f;
                 m.Line(-0.42f, y, 0.25f, y, 0.014f, _gold.With(0.1f), _gold.With(0.8f));
             }
 
+            // The hairpin under the staff: the chord dying away.
+            Path hairpin = m.NewPath();
+            hairpin.Add(-0.27f, -0.283f);
+            hairpin.Add(0.02f, -0.315f);
+            hairpin.Add(-0.27f, -0.347f);
+            m.Stroke(hairpin, false, 0.009f, _gold.With(0.65f));
+
             m.Line(0.13f, 0.225f, 0.13f, -0.225f, 0.026f, _gold);
             m.Line(0.225f, 0.225f, 0.225f, -0.225f, 0.075f, _white);
+            for (int i = 0; i < 5; i++) m.Dot(0.13f, (2 - i) * 0.105f, 0.011f, Ink.Lerp(_gold, _white, 0.7f));
+            // The fermata over the two lines.
+            m.ArcLine(0.18f, 0.3f, 0.07f, 0f, PI, 0.018f, _gold);
+            m.Dot(0.18f, 0.318f, 0.016f, _gold);
             // The chord, each note in a color and a light of its own.
-            float[] notes = { 0.105f, -0.0525f, -0.21f };
-            for (int i = 0; i < notes.Length; i++) m.Glow(-0.1f, notes[i], 0.2f, 0.14f, glows[i].With(0.5f));
+            for (int i = 0; i < _chord.Length; i++) m.Glow(-0.1f, _chord[i], 0.2f, 0.14f, _chordInks[i].With(0.5f));
             m.Line(-0.034f, -0.2f, -0.034f, 0.32f, 0.026f, _white);
-            for (int i = 0; i < notes.Length; i++)
+            for (int i = 0; i < _chord.Length; i++)
             {
-                m.Ellipse(-0.1f, notes[i], 0.074f, 0.054f, 0.38f, Ink.Lerp(glows[i], _white, 0.15f));
-                m.Ellipse(-0.118f, notes[i] + 0.016f, 0.026f, 0.014f, 0.38f, _white.With(0.75f));
+                Ink head = Ink.Lerp(_chordInks[i], _white, 0.15f);
+                m.Ellipse(-0.1f, _chord[i], 0.074f, 0.054f, 0.38f, Ink.Lerp(head, hall, 0.3f));
+                m.Ellipse(-0.106f, _chord[i] + 0.007f, 0.066f, 0.045f, 0.38f, head);
+                m.Ellipse(-0.118f, _chord[i] + 0.016f, 0.026f, 0.014f, 0.38f, _white.With(0.75f));
             }
+
             m.Diamond(-0.28f, 0.05f, 0.028f, _rose.Fade(0.8f), default);
             m.Diamond(-0.28f, -0.16f, 0.02f, _cyan.Fade(0.6f), default);
+            m.Sparkle(0.36f, 0.13f, 0.03f, 0.03f, _white.With(0.8f));
+            m.Diamond(0.37f, -0.12f, 0.018f, _gold.Fade(0.7f), default);
+        }
+
+        /// <summary>
+        /// 终止双线 in motion: the chord rings. Its notes light up one after another, rings of sound go out from it
+        /// to the left, a light runs along each line of the staff into the barline, which glows as they arrive, and
+        /// the stars glint in turn.
+        /// </summary>
+        private static void FinalBarlineMotion(VectorMesh m, float time)
+        {
+            for (int ring = 0; ring < 3; ring++)
+            {
+                float reach = VectorMesh.Cycle(time * 0.36f + ring / 3f, 1f);
+                float seen = (float)Math.Sin(reach * PI);
+                m.ArcLine(-0.1f, -0.0525f, 0.19f + 0.24f * reach, PI * 0.74f, PI * 1.26f, 0.012f, _cream.With(0.5f * seen * seen));
+            }
+
+            Ink light = Ink.Lerp(_gold, _white, 0.6f);
+            for (int i = 0; i < 5; i++)
+            {
+                float run = VectorMesh.Cycle(time + i * 0.16f, 3.4f) / 0.45f;
+                if (run >= 1f) continue;
+                float y = (i - 2) * 0.105f;
+                float x = VectorMesh.Mix(-0.42f, 0.13f, run);
+                m.Line(Math.Max(-0.42f, x - 0.16f), y, x, y, 0.014f, light.With(0f), light.With(VectorMesh.Smooth(0f, 0.2f, run)));
+            }
+
+            float arrive = Spark(VectorMesh.Cycle(time - 1.3f, 3.4f));
+            if (arrive > 0f)
+            {
+                m.Glow(0.18f, 0f, 0.2f, 0.36f, _gold.With(0.3f * arrive));
+                m.Line(0.13f, 0.225f, 0.13f, -0.225f, 0.026f, _white.With(0.7f * arrive));
+            }
+
+            for (int i = 0; i < _chord.Length; i++)
+            {
+                float swell = 0.5f + 0.5f * (float)Math.Sin(time * 1.85f + i * 1.1f);
+                m.Glow(-0.1f, _chord[i], 0.17f + 0.07f * swell, 0.12f + 0.05f * swell, Ink.Lerp(_chordInks[i], _white, 0.25f).With(0.34f * swell));
+            }
+
+            for (int i = 0; i < _barlineGlints.Length; i += 2)
+            {
+                float flash = Spark(VectorMesh.Cycle(time + i * 0.65f, 4.2f));
+                if (flash <= 0f) continue;
+                m.Sparkle(_barlineGlints[i], _barlineGlints[i + 1], 0.05f * flash, 0.05f * flash, _white.With(flash));
+            }
         }
 
         // ---------------------------------------------------------------- parts

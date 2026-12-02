@@ -46,6 +46,10 @@ namespace OpenSekai.App.UI
                 case "corona":
                 case "star_whale":
                 case "phoenix_feather":
+                // The three a special medal gives.
+                case "prism_eye":
+                case "seventh_light":
+                case "final_barline":
                     return true;
                 default:
                     return false;
@@ -65,6 +69,9 @@ namespace OpenSekai.App.UI
                 case "corona": CoronaMotion(mesh, tones, time); break;
                 case "star_whale": StarWhaleMotion(mesh, tones, time); break;
                 case "phoenix_feather": PhoenixFeatherMotion(mesh, tones, time); break;
+                case "prism_eye": PrismEyeMotion(mesh, time); break;
+                case "seventh_light": SeventhLightMotion(mesh, time); break;
+                case "final_barline": FinalBarlineMotion(mesh, time); break;
             }
 
             mesh.Place(0f, 0f);

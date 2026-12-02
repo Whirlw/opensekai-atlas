@@ -376,11 +376,25 @@ namespace OpenSekai.Tests.EditMode
                 Check(mesh, 0.75f, 0.85f, goal.AvatarId);
             }
 
+            // The three a special medal gives move, in a layer of their own that stays inside the disc at any time.
+            foreach (AchievementGoal goal in AchievementGoals.All.Where(goal => goal.AvatarId != null))
+            {
+                Assert.That(AvatarArt.Moves(goal.AvatarId), Is.EqualTo(goal.MedalTier == MedalTiers.SPECIAL), goal.AvatarId);
+                foreach (float time in new[] { 0f, 0.7f, 1.9f, 3.3f, 47.1f })
+                {
+                    mesh.Begin(1f, 0.02f);
+                    AvatarArt.DrawMotion(mesh, goal.AvatarId, VectorMesh.Ink.Of(200, 160, 255), time);
+                    Assert.That(mesh.Vertices.Count > 0, Is.EqualTo(goal.MedalTier == MedalTiers.SPECIAL), goal.AvatarId + " at " + time);
+                    Check(mesh, 0.75f, 0.85f, goal.AvatarId + " at " + time);
+                }
+            }
+
             Assert.That(ProfileAvatars.All.Select(avatar => avatar.Id), Is.Unique);
             var view = new ProfileAvatarView(_canvas.transform, "Avatar", 112f);
             view.SetAvatar("prism_eye");
-            Assert.That(Graphics(view.Root).Where(graphic => graphic.enabled).Select(graphic => graphic.name), Is.EquivalentTo(new[] { "Art", "OwnRim" }),
-                "its emblem, and the 白昼折光 medal's rim in place of the plain one");
+            Assert.That(Graphics(view.Root).Where(graphic => graphic.enabled).Select(graphic => graphic.name),
+                Is.EquivalentTo(new[] { "Art", "ArtMotion", "OwnRim" }), "its emblem, what moves in it, and the 白昼折光 medal's rim in place of the plain one");
+            Assert.That(Graphics(view.Root).Single(graphic => graphic.name == "ArtMotion").IsAnimated, Is.True);
             Assert.That(Image(view.Root, "Rim").enabled, Is.False);
             view.SetAvatar("halo");
             Assert.That(Graphics(view.Root).Where(graphic => graphic.enabled), Is.Empty);
