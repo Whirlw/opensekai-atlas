@@ -9,7 +9,7 @@ namespace OpenSekai.App.UI
     /// thing in the same flat color: the diamond lights into a star, gains diagonal points and a
     /// ring (see <see cref="Heart"/>), a diamond and then two run out of each flank, and 银河 adds
     /// an outer frame. From 星海 up a tier is told by what it is made of rather than by how much is
-    /// on it: the outline thickens into a bevelled band lit from above, the star is cut in facets,
+    /// on it: the outline thickens into a wide flat band, the star is cut in facets,
     /// and each tier has one thing of its own. 星海 has a diamond on the frame's top and bottom
     /// corners, 天穹 a turning sun of tapered rays and a second inner line, and 寰宇 the ALL PERFECT
     /// prism on its band and star over a dark plaque, with fine lines in white, a diamond on every
@@ -53,8 +53,8 @@ namespace OpenSekai.App.UI
         // The plain badge's proportions, against the badge's size.
         private const float RING_STROKE = 0.045f;
 
-        /// <summary>The outline of a bevelled crest: wider, so each of its two facets still reads.</summary>
-        private const float BEVEL_STROKE = 0.06f;
+        /// <summary>The outline from 星海 up: a wider flat band.</summary>
+        private const float WIDE_STROKE = 0.06f;
 
         private const float INNER_SCALE = 0.8f;
         private const float INNER_STROKE = 0.02f;
@@ -62,7 +62,6 @@ namespace OpenSekai.App.UI
 
         private const float PI = (float)Math.PI;
         private const float TAU = PI * 2f;
-        private const float SIXTH = PI / 3f;
 
         private static readonly Rgb _white = new Rgb(255, 255, 255);
         private static readonly Rgb _surface = new Rgb(21, 26, 34);
@@ -247,17 +246,17 @@ namespace OpenSekai.App.UI
             // From here up the plaque holds 银河's size and no tier carries more than two flank diamonds.
             designs[4] = new Design(4, 0.88f)
             {
-                Frames = 1, Studs = 2, Bevel = true,
+                Frames = 1, Studs = 2, Faceted = true,
                 Side = new[] { new SideDiamond(0.085f, 0.044f), new SideDiamond(0.165f, 0.026f) }, SideReach = 0.2f
             };
             designs[5] = new Design(5, 0.88f)
             {
-                Frames = 1, Studs = 2, Bevel = true, Rays = 12, DoubleLine = true,
+                Frames = 1, Studs = 2, Faceted = true, Rays = 12, DoubleLine = true,
                 Side = new[] { new SideDiamond(0.085f, 0.044f), new SideDiamond(0.165f, 0.026f) }, SideReach = 0.2f
             };
             designs[6] = new Design(6, 0.88f)
             {
-                Frames = 1, Studs = 6, Bevel = true, Rays = 6, Flare = true, DoubleLine = true, Prismatic = true,
+                Frames = 1, Studs = 6, Faceted = true, Rays = 6, Flare = true, DoubleLine = true, Prismatic = true,
                 Orbits = new[] { new Orbit(0.64f, 0.15f, -0.24f) },
                 Side = new[] { new SideDiamond(0.085f, 0.044f) }, SideReach = 0.13f
             };
@@ -299,7 +298,7 @@ namespace OpenSekai.App.UI
             if (d.DoubleLine)
             {
                 // Midway between the inner line and the band.
-                float between = d.Bevel ? 0.83f : 0.86f;
+                float between = d.Faceted ? 0.83f : 0.86f;
                 float second = Hexagon(x, y, radius * between, ROUNDING * s * between);
                 paint = paint.Over(Paint.Of(ink.Line, Cover(Math.Abs(second) - 0.004f * s, pixel) * 0.28f));
             }
@@ -310,42 +309,8 @@ namespace OpenSekai.App.UI
             }
 
             float ring = Math.Max(hex, -hex - stroke);
-            Rgb band = d.Bevel ? Bevel(ink, angle, r, -hex, stroke, pixel) : ink.Stroke(angle);
-            paint = paint.Over(Paint.Of(band, Cover(ring, pixel)));
+            paint = paint.Over(Paint.Of(ink.Stroke(angle), Cover(ring, pixel)));
             return paint;
-        }
-
-        /// <summary>
-        /// The outline as a bevelled band lit from the upper left: its outer half takes each side's
-        /// light and its inner half the opposite, so the top sides shine outside and the bottom
-        /// sides inside. <paramref name="inset"/> is how far in from the band's outer edge, of its <paramref name="stroke"/>.
-        /// </summary>
-        private static Rgb Bevel(Ink ink, float angle, float r, float inset, float stroke, float pixel)
-        {
-            float turn = angle / SIXTH;
-            float side = (float)Math.Round(turn);
-            float within = turn - side;
-            float light = SideLight(side);
-            // Soften the mitre where two sides meet at a corner.
-            float toCorner = (0.5f - Math.Abs(within)) * SIXTH * r;
-            if (toCorner < pixel)
-            {
-                light += (SideLight(side + (within >= 0f ? 1f : -1f)) - light) * (0.5f - 0.5f * toCorner / pixel);
-            }
-
-            float inner = Clamp01(0.5f + (inset - stroke * 0.5f) / pixel);
-            float shade = light * (1f - 1.6f * inner);
-            Rgb color = ink.Stroke(angle);
-            // The shaded side is the same color deeper, not greyer.
-            var deep = new Rgb(color.R * 0.42f, color.G * 0.42f, color.B * 0.48f);
-            return shade >= 0f ? Rgb.Lerp(color, _white, 0.6f * shade) : Rgb.Lerp(color, deep, -shade);
-        }
-
-        /// <summary>How much of the light from the upper left a side of the hexagon takes, -1 to 1; side 0 faces right.</summary>
-        private static float SideLight(float side)
-        {
-            float normal = side * SIXTH;
-            return (float)Math.Cos(normal) * -0.34f + (float)Math.Sin(normal) * 0.94f;
         }
 
         /// <summary>
@@ -426,8 +391,8 @@ namespace OpenSekai.App.UI
                 paint = paint.Over(Paint.Of(ink.Stroke(angle + 1f), Cover(Star4(rx, ry, 0.12f * s, 1.1f), pixel) * 0.6f));
             }
 
-            float star = (d.Bevel ? 0.25f : 0.22f) * s;
-            Rgb color = d.Bevel ? Facet(ink.Stroke(angle), x, y, pixel) : ink.Stroke(angle);
+            float star = (d.Faceted ? 0.25f : 0.22f) * s;
+            Rgb color = d.Faceted ? Facet(ink.Stroke(angle), x, y, pixel) : ink.Stroke(angle);
             paint = paint.Over(Paint.Of(color, Cover(Star4(x, y, star, 1.12f), pixel)));
             return paint.Over(Diamond(ink, x, y, 0.07f * s, pixel, angle));
         }
@@ -774,8 +739,8 @@ namespace OpenSekai.App.UI
             /// <summary>Diamonds on the frame's corners, evenly round from the top: 2 or 6.</summary>
             internal int Studs;
 
-            /// <summary>The outline is a wide bevelled band and the heart's star is cut in facets.</summary>
-            internal bool Bevel;
+            /// <summary>The outline is a wide flat band and the heart's star is cut in facets.</summary>
+            internal bool Faceted;
 
             internal bool DoubleLine;
             internal int Rays;
@@ -800,7 +765,7 @@ namespace OpenSekai.App.UI
             internal float Radius => 0.5f * HexScale - 0.005f;
 
             /// <summary>The outline's width against the plaque's size.</summary>
-            internal float RingStroke => Bevel ? BEVEL_STROKE : RING_STROKE;
+            internal float RingStroke => Faceted ? WIDE_STROKE : RING_STROKE;
 
             internal float FrameRadius => Radius + 0.05f * HexScale;
 
