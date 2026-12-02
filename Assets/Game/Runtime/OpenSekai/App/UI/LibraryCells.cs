@@ -411,7 +411,7 @@ namespace OpenSekai.App.UI
             // Pinned by its corner, so it stays put when the badge resizes to its letters.
             _award = new LibraryAwardBadge(_holder, CHIP_HEIGHT, CHIP_RADIUS);
             LibraryWidgets.Place(_award.Root, Vector2.zero, Vector2.zero, new Vector2(CORNER, CORNER), _award.Root.sizeDelta);
-            _ranked = new LibraryRankedTag(_holder, 28f, 15f, CornerBackground);
+            _ranked = new LibraryRankedTag(_holder, 28f, 15f, CornerBackground, overPicture: true);
             LibraryWidgets.Place(_ranked.Root, Vector2.up, Vector2.up, new Vector2(CORNER, -CORNER), _ranked.Root.sizeDelta);
 
             Image missing = LibraryWidgets.Panel("Missing", _holder, 14f, CornerBackground);
