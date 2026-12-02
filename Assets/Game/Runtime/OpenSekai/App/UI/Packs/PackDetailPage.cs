@@ -73,8 +73,18 @@ namespace OpenSekai.App.UI
             glow.raycastTarget = false;
             LibraryWidgets.Place(glow.rectTransform, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(110f, -110f), new Vector2(560f, 560f));
             float pad = HomeTheme.Layout.CARD_PADDING;
-            _icon = new PackIconView(hero.Content, ICON_SIZE);
-            LibraryWidgets.Place(_icon.Root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(pad, -pad), new Vector2(ICON_SIZE, ICON_SIZE));
+            // The built-in bundle wears the same badge as its row in the list; a pack, its own icon.
+            RectTransform iconRoot;
+            if (IsBuiltin)
+            {
+                iconRoot = PackWidgets.BuiltinBadge(hero.Content, ICON_SIZE);
+            }
+            else
+            {
+                _icon = new PackIconView(hero.Content, ICON_SIZE);
+                iconRoot = _icon.Root;
+            }
+            LibraryWidgets.Place(iconRoot, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(pad, -pad), new Vector2(ICON_SIZE, ICON_SIZE));
             float textLeft = pad + ICON_SIZE + 24f;
             TextMeshProUGUI eyebrow = PackWidgets.Eyebrow(hero.Content, "RESOURCE PACK", HomeTheme.Colors.Rose, 18f, 22f);
             LibraryWidgets.TopStrip(eyebrow.rectTransform, textLeft, pad, pad, 26f);
@@ -109,11 +119,7 @@ namespace OpenSekai.App.UI
                 PackWidgets.Accent, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.Place((RectTransform)_presetButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 22f), new Vector2(240f, 60f));
 
-            if (IsBuiltin)
-            {
-                _icon.SetSprite(LibraryShapes.Icon(LibraryIcon.Bundle));
-            }
-            else
+            if (!IsBuiltin)
             {
                 _legacyHint = PackWidgets.Paragraph(left, "Legacy",
                     "此修订安装于旧版本，暂未读取包名、图标与预设。重新导入同一 ZIP 即可显示。", 17f, LibraryTheme.Colors.Warning);

@@ -190,6 +190,18 @@ namespace OpenSekai.App.UI
         // ------------------------------------------------------------------ drawings
 
         /// <summary>
+        /// The built-in bundle's icon: the bundle glyph on a rose-tinted rounded badge. The list row
+        /// and the detail page draw the same badge, at their own sizes.
+        /// </summary>
+        internal static RectTransform BuiltinBadge(Transform parent, float size)
+        {
+            Image badge = LibraryWidgets.Panel("Badge", parent, Mathf.Round(size * 0.275f), HomeTheme.Colors.WithAlpha(HomeTheme.Colors.Rose, 38));
+            badge.rectTransform.sizeDelta = new Vector2(size, size);
+            LibraryWidgets.Icon(badge.transform, LibraryIcon.Bundle, HomeTheme.Colors.Rose, Mathf.Round(size * 0.625f));
+            return badge.rectTransform;
+        }
+
+        /// <summary>
         /// The little drawing at a category tile's corner: a note for the note skin, rings for hit
         /// effects, a wave for sounds, a PERFECT for judgment, digits for COMBO and so on. Built from
         /// the library's shapes, so it takes the tile's tint.

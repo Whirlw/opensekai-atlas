@@ -294,9 +294,8 @@ namespace OpenSekai.App.UI
             }
             else
             {
-                Image badge = LibraryWidgets.Panel("Badge", row, 22f, HomeTheme.Colors.WithAlpha(HomeTheme.Colors.Rose, 38));
-                LibraryWidgets.Place(badge.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 0f), new Vector2(ICON, ICON));
-                LibraryWidgets.Icon(badge.transform, LibraryIcon.Bundle, HomeTheme.Colors.Rose, 50f);
+                RectTransform badge = PackWidgets.BuiltinBadge(row, ICON);
+                LibraryWidgets.Place(badge, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 0f), new Vector2(ICON, ICON));
             }
 
             Button info = PackWidgets.SmallIconButton(row, "Info", LibraryIcon.ChevronRight, () => Screen.OpenPack(pack), 52f, UiCue.None);
