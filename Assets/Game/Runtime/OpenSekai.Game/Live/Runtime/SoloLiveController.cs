@@ -15,7 +15,6 @@ namespace Sekai.Core.Live
 		private Coroutine _finishCoroutine;
 		private Coroutine _resumeCoroutine;
 		// A no-pause 段位 the system took the screen from: held without a dialog, resumed on return.
-		private bool _heldBySystem;
 		private string _playId;
 		private RankingSettlement _settlement;
 		private bool _retiredByPlayer;
@@ -369,13 +368,8 @@ namespace Sekai.Core.Live
 			SoundManager.Instance.TraceIngameSync(pauseStatus ? "app-pause" : "app-resume");
 			if (pauseStatus)
 			{
-				if (DanSong?.AllowPause == false) FailForBackground();
-				else PauseForSystem();
+				PauseForSystem();
 				LatencyCapture.End("background");
-			}
-			else
-			{
-				ResumeFromSystem();
 			}
 		}
 
@@ -390,57 +384,35 @@ namespace Sekai.Core.Live
 			{
 				PauseForSystem();
 			}
-			else if (hasFocus)
-			{
-				ResumeFromSystem();
-			}
 		}
 
 		/// <summary>
-		/// A 段位 that forbids pausing fails its song when the app goes to the background, as if the life
-		/// had run out: LIVE FAILED shows once the app is back, and the course ends. Android takes the focus
-		/// first, so the song may already be held by <see cref="PauseForSystem"/>.
+		/// The system took the screen (the app went to the background, or the notification shade or a call
+		/// overlay took the focus). A live that may pause opens its pause dialog; a 段位 that forbids
+		/// pausing fails the song instead (<see cref="FailForSystem"/>).
 		/// </summary>
-		private void FailForBackground()
+		private void PauseForSystem()
+		{
+			if (DanSong?.AllowPause == false) FailForSystem();
+			else OnPause();
+		}
+
+		/// <summary>
+		/// Fails a no-pause 段位's song as if the life had run out: LIVE FAILED shows once the screen is
+		/// back, and the course ends.
+		/// </summary>
+		private void FailForSystem()
 		{
 			if (_practice != null || _liveLogic == null || result != 0) return;
-			bool inSong = _heldBySystem || state == LiveControllerState.Playing || state == LiveControllerState.ResumeCountDown;
-			if (!inSong) return;
-			_heldBySystem = false;
+			if (state != LiveControllerState.Playing && state != LiveControllerState.ResumeCountDown) return;
 			if (_resumeCoroutine != null)
 			{
 				StopCoroutine(_resumeCoroutine);
 				_resumeCoroutine = null;
 			}
-			SoundManager.Instance.TraceIngameSync("background-fail");
+			SoundManager.Instance.TraceIngameSync("system-fail");
 			// Raises Failed, which ends the song the way a life run out does (OnFailed).
 			_liveLogic.FailDanSong();
-		}
-
-		/// <summary>
-		/// The system took the screen: always stop the clock. A 段位 that forbids pausing gets no
-		/// pause dialog: a notification shade or call overlay that only takes the focus resumes through
-		/// the countdown once it is gone (X-D8); the app going to the background fails the song instead
-		/// (<see cref="FailForBackground"/>).
-		/// </summary>
-		private void PauseForSystem()
-		{
-			if (DanSong?.AllowPause != false)
-			{
-				OnPause();
-				return;
-			}
-			if (_practice == null && HoldPlayback())
-			{
-				_heldBySystem = true;
-			}
-		}
-
-		private void ResumeFromSystem()
-		{
-			if (!_heldBySystem) return;
-			_heldBySystem = false;
-			OnResume();
 		}
 
 		protected override void OnPause()

@@ -116,7 +116,7 @@ RankingSettlement ranking = CustomMusicScorePlayHistoryStorage.ForDisplay(play);
 | 操作 | 接口与行为 |
 | --- | --- |
 | 创建、粘贴、复制 | 用 `new DanDefinition(initialLife, damage, songs, label, emblem, color)` 构造定义。扣血表是 `OpenSekai.Shared.Playback.DanDamage(perfect, great, good, bad, miss)`。用 `DanDefinition.Parse(text)` 预览，捕获 `DanFieldException.Field` 定位错误（如 `songs[1]` 或 `damage.miss`）。复制 `definition.ShareText` 即可分享。相同谱面链接的 HTTPS、Sonolus 和分享包装形式归一为同一个地址。 |
-| 挑战规则 | `AllowPause` 控制曲内暂停。禁止暂停时，曲中切到后台按生命耗尽处理：生命清零，回到前台播放 LIVE FAILED，挑战记为失败，不论 `FailOnZero`；只抢焦点的通知栏、来电浮层仍是停钟、回来后倒计时续打。`FailOnZero` 控制生命耗尽是否立刻结束。`RestEnabled`、`RestSeconds` 设置曲间休息。`SongRates` 与曲序一一对应，移动曲目时倍速随曲目移动。旧分享码沿用允许暂停、清零立刻失败、曲间休息 50 秒、全曲 1×，保留原段位 ID。 |
+| 挑战规则 | `AllowPause` 控制曲内暂停。禁止暂停时，曲中切到后台或被通知栏、来电浮层抢走焦点，都按生命耗尽处理：生命清零，回到画面时播放 LIVE FAILED，挑战记为失败，不论 `FailOnZero`。`FailOnZero` 控制生命耗尽是否立刻结束。`RestEnabled`、`RestSeconds` 设置曲间休息。`SongRates` 与曲序一一对应，移动曲目时倍速随曲目移动。旧分享码沿用允许暂停、清零立刻失败、曲间休息 50 秒、全曲 1×，保留原段位 ID。 |
 | 保存与编辑 | `SaveDanDefinition(definition)` 按规范化定义去重。`ReadDanDefinitions()` 提供曲序、初始生命、扣血表和牌面字段。编辑后内容变化即有新 ID，原定义继续与原通关记录关联。 |
 | 开始与重试 | 先订阅 `DanChallengeService.Local.Changed`，再调用 `await service.StartAsync(definition, token)`。返回的 `PlayStartResult.Started` 表示首曲已交给打歌场景。准备时按 `Phase` 和从 1 起算的 `SongNumber` 显示进度。失败时读取 `Error` 和曲序，修复后再次调用即可。全部曲目的谱面和音频在首曲前检查，本轮使用固定副本。 |
 | 打歌与曲间 | `Definition.InitialLife` 是 HUD 分母，`RemainingLife` 是实时分子。`BetweenSongs` 时 `SongNumber` 已指向即将开打的曲目，休息时长取自 `Definition.RestSeconds`（旧段位为 50 秒），关闭休息或设为 0 秒时直接切歌，`RestRemaining` 给出剩余秒数，`ContinueNow()` 立即开打，`SongDirectory(n)` 给出第 n 首固定副本的曲包目录。主动退出调用 `Quit()`；暂停与恢复沿用当前打歌控制器，暂停菜单的重试从第一首另开场次。跨场景页面销毁时解除事件订阅。 |
@@ -300,7 +300,7 @@ OpenSekai-Dan/1
 1. 开始前解析全部链接，优先命中本地谱面，缺失时复用 Sonolus 下载与导入流程。确认每首的谱面、音频和支持的引擎均就绪，固定本轮使用的内容版本。任一首不可用时指出曲序并允许重试，避免打到一半才发现下一首缺歌。
 2. 整段只初始化一次生命。首版建议按顺序实际播放每张谱面，启用曲间休息时按定义的秒数显示休息页，显示下一首的信息和剩余生命，可以调整设置，也可以直接开始下一首，倒计时结束自动开打。每首使用自己的音频、时间轴与判定窗口；切歌不回曲库、不进单曲结算。生命延续，单曲分数和连击从头计算。
 3. 每次有效判定只扣一次，最低为零。按五档判定读取扣血配置，装饰节点不扣血。NextRUSH 的伤害音符触发伤害时按挑战的 Miss 扣血一次，避开时不扣；接入时替换原有伤害分支，避免双扣。课程生命优先于谱面自带初始生命，HUD 分母使用整段初始生命。
-4. 开启「清零立即失败」时，第一次归零就播放 LIVE FAILED 并结束，包括最后一键。关闭时，零血仍继续判键和切歌，直到最后一曲打完，最终为零血时播放 LIVE FAILED 并结算失败；最后一首完成且剩余生命大于零即通关。例：初始 100，首曲扣 37，次曲从 63 开始；再扣 63 时，是否立即失败取决于清零规则。暂停后恢复同次挑战，主动退出或进程中断记为未完成，再挑战从第一首开始。禁止暂停的段位在曲中切到后台时，当前曲目以零血失败结算，整场记为失败。
+4. 开启「清零立即失败」时，第一次归零就播放 LIVE FAILED 并结束，包括最后一键。关闭时，零血仍继续判键和切歌，直到最后一曲打完，最终为零血时播放 LIVE FAILED 并结算失败；最后一首完成且剩余生命大于零即通关。例：初始 100，首曲扣 37，次曲从 63 开始；再扣 63 时，是否立即失败取决于清零规则。暂停后恢复同次挑战，主动退出或进程中断记为未完成，再挑战从第一首开始。禁止暂停的段位在曲中切到后台或失去焦点（通知栏、来电浮层）时，当前曲目以零血失败结算，整场记为失败。
 5. 段位结算显示通过或失败、逐曲表现、剩余生命，以及失败所在曲目。首次通过授予段位牌，可当场佩戴。玩家可拥有多个自定义段位，并自行选择个人页和首页展示哪两块奖牌。
 
 ## 五、成就与历史统计
