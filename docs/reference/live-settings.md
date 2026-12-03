@@ -45,6 +45,7 @@
 | 判定时机 / 多押分配 | `UseLegacyJudgeTiming` / `UseFramePressMatching` | 旧判定时机会锁定为逐帧分配 | 下次开局 |
 | 音符流速 | `NoteSpeed` | 步进 0.1 | 下次开局 |
 | 长条条身不透明度 | `LongNoteBodyOpacity` | 0–100%，每步 10%。默认 100% 使用皮肤原有的不透明度，0% 隐藏条身 | 下次开局 |
+| 引导线不透明度 | `GuideOpacity` | 0–100%，每步 10%，默认 60%。作用于 SUS 引导线和 NextRUSH 引导连线，和谱面自带的透明度相乘；0% 隐藏引导线。旧存档的 `GuideAlpha` 会被读入，其中 0 视为默认值 | 下次开局 |
 | 同时线 | `UseSimultaneousPushingLine` | 开 / 关 | 下次开局（构建运行时谱面时读取） |
 | 显示准度条 | `ShowAccuracyBar` | 默认关。手动演奏时，判定线下显示最近 24 次命中的位置，指针标出最新一击。左早右晚，九档次数按普通点按的时间窗累计。练习跳转及重开会清空统计 | 下次开局 |
 | 准度条高度 | `AccuracyBarHeight` | 0–100%，每步 5%。100% 为默认位置，靠近判定线；0% 靠近屏幕安全区域底部 | 下次开局 |
@@ -74,7 +75,7 @@
 | --- | --- | --- |
 | `Brightness` | float | 背景亮度 |
 | `LaneTransparent` | float | 轨道透明度 |
-| `GuideAlpha` / `JudgeLineAlpha` | float | 引导线和判定线的不透明度 |
+| `JudgeLineAlpha` | float | 判定线的不透明度 |
 | `UseCutIn` | bool | 是否播放 cut-in |
 | `UseVibration` | bool | 打击震动 |
 | `UseAllPerfectEffect` | bool | AP 特效 |

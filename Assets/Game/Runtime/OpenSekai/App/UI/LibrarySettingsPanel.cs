@@ -328,7 +328,7 @@ namespace OpenSekai.App.UI
 
         private void BuildGameplayPage(RectTransform content)
         {
-            LibrarySettingRows.Section notes = _rows.AddSection(content, "音符", 3, 0f, RightColumn, 0f);
+            LibrarySettingRows.Section notes = _rows.AddSection(content, "音符", 4, 0f, RightColumn, 0f);
             _rows.AddStepper(notes, "音符流速",
                 () => _settings.NoteSpeed,
                 value => { _settings.NoteSpeed = value; SaveSettings(); },
@@ -336,6 +336,10 @@ namespace OpenSekai.App.UI
             _rows.AddStepper(notes, "长条条身不透明度",
                 () => _settings.LongNoteBodyOpacity,
                 value => { _settings.LongNoteBodyOpacity = value; SaveSettings(); },
+                0f, 1f, 0.1f, "0.0", Percent);
+            _rows.AddStepper(notes, "引导线不透明度",
+                () => _settings.GuideOpacity,
+                value => { _settings.GuideOpacity = value; SaveSettings(); },
                 0f, 1f, 0.1f, "0.0", Percent);
             _rows.AddSwitch(notes, "同时线",
                 () => _settings.UseSimultaneousPushingLine,
@@ -358,7 +362,7 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(feedback, "减法分数",
                 () => _settings.UseSubtractiveScore,
                 value => { _settings.UseSubtractiveScore = value; SaveSettings(); });
-            SetContentRows(content, 3, 5);
+            SetContentRows(content, 4, 5);
         }
 
         private void BuildTimingPage(RectTransform content)

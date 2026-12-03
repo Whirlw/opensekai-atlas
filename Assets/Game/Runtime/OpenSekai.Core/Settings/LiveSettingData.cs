@@ -102,7 +102,22 @@ namespace Sekai
 			set => LongNoteBodyOpacity = value == 0f ? 1f : value;
 		}
 
-		public float GuideAlpha { get; set; }
+		public const float DEFAULT_GUIDE_OPACITY = 0.6f;
+
+		private float _guideOpacity = DEFAULT_GUIDE_OPACITY;
+
+		public float GuideOpacity
+		{
+			get => _guideOpacity;
+			set => _guideOpacity = System.Math.Clamp(value, 0f, 1f);
+		}
+
+		// Older files used zero to select the default. The new setting allows fully hidden guides.
+		[JsonProperty("GuideAlpha")]
+		private float LegacyGuideAlpha
+		{
+			set => GuideOpacity = value == 0f ? DEFAULT_GUIDE_OPACITY : value;
+		}
 
 		public float JudgeLineAlpha { get; set; }
 
@@ -263,7 +278,6 @@ namespace Sekai
 		public LiveSettingData()
 		{
 			ShowsRoomId = true;
-			GuideAlpha = 0.6f;
 			JudgeLineAlpha = 1f;
 			AutoSaveIntervalIndex = 0;
 			ScoreMakerPreviewModeIndex = 0;
@@ -317,11 +331,6 @@ namespace Sekai
 				default:
 					return "WORD_3DMV";
 			}
-		}
-
-		public float GetGuideAlpha()
-		{
-			return GuideAlpha == 0f ? 0.6f : GuideAlpha;
 		}
 
 		public float GetJudgeLineAlpha()

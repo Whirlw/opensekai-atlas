@@ -74,6 +74,21 @@ namespace OpenSekai.Tests.EditMode.Settings
             Assert.That(nextPlay.LongNoteBodyOpacity, Is.Zero);
         }
 
+        [TestCase("{}", 0.6f)]
+        [TestCase("{\"GuideAlpha\":0}", 0.6f)]
+        [TestCase("{\"GuideAlpha\":0.3}", 0.3f)]
+        public void GuideOpacityKeepsLegacyAlphaAndCanBeHidden(string json, float expected)
+        {
+            File.WriteAllText(_path, json);
+            var store = new LiveSettingsStore(_path);
+            var settings = store.Load();
+            Assert.That(settings.GuideOpacity, Is.EqualTo(expected));
+            settings.GuideOpacity = 0f;
+            Assert.That(store.Save(settings), Is.True);
+            var nextPlay = new LiveSettingsStore(_path).CaptureSnapshot().ToLegacyData();
+            Assert.That(nextPlay.GuideOpacity, Is.Zero);
+        }
+
         [Test]
         public void BackgroundBrightnessDefaultsToFullAndPersistsIndependentlyOfMovieBrightness()
         {

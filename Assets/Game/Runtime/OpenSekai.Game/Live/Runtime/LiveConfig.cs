@@ -278,7 +278,7 @@ namespace Sekai.Live
 		{
 			LiveSettingData liveSettingData = LiveSettingsStore.Shared.Load();
 			LongNoteAlpha = liveSettingData.LongNoteBodyOpacity;
-			GuideAlpha = liveSettingData.GetGuideAlpha();
+			GuideAlpha = liveSettingData.GuideOpacity;
 			JudgeLineAlpha = liveSettingData.GetJudgeLineAlpha();
 			SetNoteSkinAssetBundleName(Mathf.Clamp(liveSettingData.NoteSkinIndex, 0, 1));
 			SetNoteEffectName(liveSettingData.NoteEffect);
@@ -443,7 +443,7 @@ namespace Sekai.Live
 			CutinBundleName = "effect_asset/live/cutin/default";
 			FeverBundleName = "effect_asset/live/fever/0";
 			LongNoteAlpha = 1f;
-			GuideAlpha = 0.6f;
+			GuideAlpha = LiveSettingData.DEFAULT_GUIDE_OPACITY;
 			JudgeLineAlpha = 1f;
 			TimelineBundleNames = new[] { "camera", "character", "effect", "light", "stage", "penlight" };
 			SpawnPosition = new Vector2(0f, 5.46f);
