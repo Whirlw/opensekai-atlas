@@ -98,7 +98,7 @@ namespace OpenSekai.App.UI
             music._heldAt = float.NegativeInfinity;
             music._gain = 1f;
             music.StartSource();
-            music._source.volume = Volume();
+            AudioSourceGain.Apply(music._source, Volume());
         }
 
         /// <summary>Removes the player and every hold; for tests.</summary>
@@ -168,7 +168,7 @@ namespace OpenSekai.App.UI
             }
 
             // Squared gain, like the previews, so the fade sounds even.
-            _source.volume = Volume() * _gain * _gain;
+            AudioSourceGain.Apply(_source, Volume(), _gain * _gain);
         }
 
         private static void DropDestroyedHolders()
@@ -223,6 +223,6 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private static float Volume() => Mathf.Clamp01(ApplicationLocalSettings.LoadFromStorage().MenuMusicVolume);
+        private static float Volume() => Mathf.Clamp(ApplicationLocalSettings.LoadFromStorage().MenuMusicVolume, 0f, AudioSourceGain.MAX_VOLUME);
     }
 }

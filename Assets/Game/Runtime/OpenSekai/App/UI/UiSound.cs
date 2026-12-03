@@ -53,11 +53,11 @@ namespace OpenSekai.App.UI
             {
                 if (_volume == null)
                 {
-                    _volume = Mathf.Clamp01(ApplicationLocalSettings.LoadFromStorage().UiVolume);
+                    _volume = Mathf.Clamp(ApplicationLocalSettings.LoadFromStorage().UiVolume, 0f, AudioSourceGain.MAX_VOLUME);
                 }
                 return _volume.Value;
             }
-            set => _volume = Mathf.Clamp01(value);
+            set => _volume = Mathf.Clamp(value, 0f, AudioSourceGain.MAX_VOLUME);
         }
 
         internal static void Play(UiCue cue)

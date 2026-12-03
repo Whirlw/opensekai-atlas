@@ -442,21 +442,21 @@ namespace OpenSekai.App.UI
             _rows.AddStepper(volume, "音乐音量",
                 () => _localSettings.LiveVolume.Bgm,
                 value => { _localSettings.LiveVolume.Bgm = value; SaveLocal(); },
-                0f, 1f, 0.1f, "0.0", Percent);
+                0f, AudioSourceGain.MAX_VOLUME, 0.1f, "0.0", Percent);
             _rows.AddStepper(volume, "音效音量",
                 () => _localSettings.LiveVolume.Se,
                 value => { _localSettings.LiveVolume.Se = value; SaveLocal(); },
-                0f, 1f, 0.1f, "0.0", Percent);
+                0f, AudioSourceGain.MAX_VOLUME, 0.1f, "0.0", Percent);
             // Menu pages only; each step plays at the new level, so the row is its own preview.
             _rows.AddStepper(volume, "界面音量",
                 () => _localSettings.UiVolume,
                 value => { _localSettings.UiVolume = value; UiSound.Volume = value; SaveLocal(); },
-                0f, 1f, 0.1f, "0.0", Percent);
+                0f, AudioSourceGain.MAX_VOLUME, 0.1f, "0.0", Percent);
             // The menu music plays behind this panel and reads the setting every frame, so a step is heard at once.
             _rows.AddStepper(volume, "主界面音乐",
                 () => _localSettings.MenuMusicVolume,
                 value => { _localSettings.MenuMusicVolume = value; SaveLocal(); },
-                0f, 1f, 0.1f, "0.0", Percent);
+                0f, AudioSourceGain.MAX_VOLUME, 0.1f, "0.0", Percent);
 
             LibrarySettingRows.Section music = _rows.AddSection(content, "音乐", 1, RightColumn, 0f, 0f);
             // Preview and live music alike; a playing preview follows the switch at once.

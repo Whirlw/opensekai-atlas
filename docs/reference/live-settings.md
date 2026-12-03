@@ -51,10 +51,10 @@
 | 显示 FAST / LATE | `ShowFastLate` | 默认关。开启后，GREAT、GOOD、BAD 上方显示 FAST（偏早）或 LATE（偏晚） | 下次开局 |
 | 显示划键方向提示 | `ShowFlickMiss` | 默认关。有方向的划键划错方向时，在 GREAT 上方显示方向错误图标。旧存档的两个开关均继承原快慢提示设置 | 下次开局 |
 | 帧率 | `FrameRateLimit` | 跟随屏幕 / 90 / 120 / 144 / 165 / 185 / 240。Android 选不超过该值、分辨率不变的最高刷新率模式；屏幕没有 90 Hz 模式时会落到更低档（常见为 60 Hz） | **立即**（`FramerateUtility.ApplyFrameRateLimit`） |
-| 音乐音量 | `ApplicationLocalSettings.LiveVolume` | 0–1 | **立即**（`SoundManager.SetupVolume`） |
-| 音效音量 | `ApplicationLocalSettings.LiveVolume.Se` | 0–100% | 立即 |
-| 界面音量 | `ApplicationLocalSettings.UiVolume` | 0–100% | 立即 |
-| 主界面音乐 | `ApplicationLocalSettings.MenuMusicVolume` | 0–100%，默认 60%。只管主界面背景音乐（`MenuMusic`），不影响试听和演奏 | 立即 |
+| 音乐音量 | `ApplicationLocalSettings.LiveVolume` | 0–200%，每步 10%。超过 100% 的部分由 `AudioSourceGain` 放大采样，响的曲子可能削顶；试听也用这一项 | **立即**（`SoundManager.SetupVolume`） |
+| 音效音量 | `ApplicationLocalSettings.LiveVolume.Se` | 0–200% | 立即 |
+| 界面音量 | `ApplicationLocalSettings.UiVolume` | 0–200% | 立即 |
+| 主界面音乐 | `ApplicationLocalSettings.MenuMusicVolume` | 0–200%，默认 60%。只管主界面背景音乐（`MenuMusic`），不影响试听和演奏 | 立即 |
 | 响度平均 | `ApplicationLocalSettings.LoudnessNormalization` | 用于试听和演奏 | 正在播放的试听立即生效 |
 | 播放 2D MV | `CustomMusicScoreLiveBackgroundMode`（`UsesCustomMusicScore2DMVBackground`） | 默认开。关闭后带 2D MV 的谱面也不播视频，改用封面场景、资源包背景或选用的动态背景 | 下次开局 |
 | 2D MV 亮度 | `MovieBrightness` | 0–100%，每步 10%，默认 100% | 下次开局 |

@@ -15,8 +15,8 @@ namespace Sekai
 		internal void Set(float master, float bgm, float se)
 		{
 			_master = Mathf.Clamp01(master);
-			_bgm = Mathf.Clamp01(bgm);
-			_se = Mathf.Clamp01(se);
+			_bgm = Mathf.Clamp(bgm, 0f, AudioSourceGain.MAX_VOLUME);
+			_se = Mathf.Clamp(se, 0f, AudioSourceGain.MAX_VOLUME);
 		}
 	}
 }

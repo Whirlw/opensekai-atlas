@@ -732,6 +732,8 @@ namespace CriWare
 				? LatencyCapture.ReserveMixProbe(requestSequence) : null;
 			PlaybackState state = RentPlaybackState(clipCount, id, mixTicket != null);
 			AudioSource[] sources = state.Sources;
+			// Above 100% the sources stay at their layer's share and the object's filter adds the rest.
+			float boost = AudioSourceGain.SetBoost(state.GameObject, _volume);
 			float primaryStartTimeSeconds = 0f;
 			int sourceIndex = 0;
 			for (int i = 0; i < clips.Length; i++)
@@ -750,7 +752,7 @@ namespace CriWare
 				source.pitch = 1f;
 				source.spatialBlend = 0f;
 				source.clip = clip;
-				source.volume = Mathf.Max(0f, _volume * clips[i].VolumeScale);
+				source.volume = Mathf.Max(0f, _volume * clips[i].VolumeScale / boost);
 				bool canSeek = startTimeSeconds > 0f && startTimeSeconds < clip.length;
 				source.time = canSeek ? startTimeSeconds : 0f;
 				if (sourceIndex == 0 && canSeek)
@@ -1136,12 +1138,13 @@ namespace CriWare
 
 			if (state.Sources != null)
 			{
+				float boost = AudioSourceGain.SetBoost(state.GameObject, _volume);
 				for (int i = 0; i < state.Sources.Length; i++)
 				{
 					AudioSource source = state.Sources[i];
 					if (source != null)
 					{
-						source.volume = Mathf.Max(0f, _volume);
+						source.volume = Mathf.Max(0f, _volume / boost);
 					}
 				}
 			}

@@ -212,7 +212,7 @@ namespace OpenSekai.App.UI
 
             float step = Time.unscaledDeltaTime / FADE;
             _fade = Mathf.Clamp01(_fade + (_stopping ? -step : step));
-            _source.volume = MusicVolume() * _fade * _fade;
+            AudioSourceGain.Apply(_source, MusicVolume(), _fade * _fade);
             if (_stopping && _fade <= 0f)
             {
                 _source.Stop();
@@ -270,7 +270,7 @@ namespace OpenSekai.App.UI
         {
             ApplicationLocalSettings settings = ApplicationLocalSettings.LoadFromStorage();
             ApplicationLocalSettings.VolumeSettings music = settings.LiveVolume ?? settings.SystemVolume;
-            return Mathf.Clamp01(music?.Bgm ?? 1f);
+            return Mathf.Clamp(music?.Bgm ?? 1f, 0f, AudioSourceGain.MAX_VOLUME);
         }
     }
 }
