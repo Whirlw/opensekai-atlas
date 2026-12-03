@@ -112,8 +112,9 @@ namespace OpenSekai.App.UI
             try
             {
                 await UniTask.Delay(SETTLE_MILLISECONDS, DelayType.UnscaledDeltaTime, PlayerLoopTiming.Update, token);
-                LiveBundleBuildData config = ResourceCatalog.LiveBundleConfig.Load();
-                MusicScore score = await Task.Run(() => RuntimeChartConverter.Convert(PackDemoChart.Empty(), config), token);
+                // The settings read Screen.dpi, which the Editor allows on the main thread only: build them before the worker.
+                var conversion = new ChartConversionSettings(ResourceCatalog.LiveBundleConfig.Load());
+                MusicScore score = await Task.Run(() => RuntimeChartConverter.Convert(PackDemoChart.Empty(), conversion, true, false), token);
                 token.ThrowIfCancellationRequested();
                 LiveSettingData settings = LiveSettingsStore.Shared.CaptureSnapshot().ToLegacyData();
                 settings.LiveBackgroundId = stageId;
