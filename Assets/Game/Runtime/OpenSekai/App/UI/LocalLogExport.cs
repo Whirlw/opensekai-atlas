@@ -40,6 +40,8 @@ namespace OpenSekai.App.UI
             return true;
 #elif UNITY_ANDROID
             return await OpenSekai.App.Library.AndroidDocumentPicker.SaveAsync(archive) != null;
+#elif UNITY_IOS
+            return await OpenSekai.App.Library.IosDocumentPicker.ExportAsync(archive);
 #else
             await Task.CompletedTask;
             throw new PlatformNotSupportedException();

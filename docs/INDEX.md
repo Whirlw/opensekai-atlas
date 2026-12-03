@@ -41,6 +41,7 @@
 
 - [运维与构建](operations/README.md)
 - [Android 构建](operations/android-build.md)
+- [iOS 构建（自签安装，不上架）](operations/ios-build.md)
 - [Android 延迟基线采集](operations/android-latency-p0.md)
 - [Android 日志采集](operations/android-logs.md)
 - [真机性能](operations/android-performance.md)

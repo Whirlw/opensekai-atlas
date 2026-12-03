@@ -30,7 +30,7 @@ namespace OpenSekai.App.UI
             }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
-            PickAndroidZipAsync(onPicked).Forget(onError ?? Debug.LogException);
+            PickMobileZipAsync(onPicked).Forget(onError ?? Debug.LogException);
 #elif UNITY_IOS && !UNITY_EDITOR
             if (NativeFilePicker.IsFilePickerBusy())
             {
@@ -38,8 +38,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            NativeFilePicker.PickFile(path => onPicked(string.IsNullOrEmpty(path) ? null : path),
-                "application/zip", "application/x-zip-compressed", "application/octet-stream");
+            PickMobileZipAsync(onPicked).Forget(onError ?? Debug.LogException);
 #elif UNITY_EDITOR
             // Two filters so an exported .oskp (a zip under another name) stays selectable.
             string path = EditorUtility.OpenFilePanelWithFilters(
@@ -50,10 +49,14 @@ namespace OpenSekai.App.UI
 #endif
         }
 
-#if UNITY_ANDROID && !UNITY_EDITOR
-        private static async UniTask PickAndroidZipAsync(Action<string> onPicked)
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        private static async UniTask PickMobileZipAsync(Action<string> onPicked)
         {
+#if UNITY_ANDROID
             string path = await AndroidDocumentPicker.OpenSongPackageAsync();
+#else
+            string path = await IosDocumentPicker.OpenSongPackageAsync();
+#endif
             try
             {
                 onPicked(path);

@@ -1,14 +1,17 @@
 using System;
 using System.IO;
 using System.Linq;
+using Sekai.EditorTools;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 namespace OpenSekai.EditorTools
 {
     /// <summary>
-    /// Entry point for `unity build --execute-method OpenSekai.EditorTools.CliBuild.PerformBuild`.
+    /// Entry points for `unity build --execute-method OpenSekai.EditorTools.CliBuild.PerformBuild`
+    /// (Android APK) and `PerformIosBuild` (Xcode project, see docs/operations/ios-build.md).
     /// Keeps the command-line and in-editor builds on the same scene list and options.
     /// </summary>
     public static class CliBuild
@@ -21,10 +24,35 @@ namespace OpenSekai.EditorTools
         };
 
         private const string DEFAULT_OUTPUT_PATH = "Builds/Android/OpenSekaiAtlas.apk";
+        private const string DEFAULT_IOS_OUTPUT_PATH = "Builds/iOS/Xcode";
+
+        /// <summary>The iOS build is side-loaded only, so it reuses the Android package name.</summary>
+        internal const string IOS_BUNDLE_IDENTIFIER = "io.github.opensekai";
 
         public static void PerformBuild()
         {
-            string outputPath = ResolveOutputPath();
+            Build(BuildTarget.Android, ResolveOutputPath(DEFAULT_OUTPUT_PATH));
+        }
+
+        /// <summary>
+        /// Exports the Xcode project. The bundles in StreamingAssets are built per platform, so they
+        /// are rebuilt for iOS first; an Android build afterwards needs them rebuilt again (the
+        /// editor's Build button does that by itself).
+        /// </summary>
+        public static void PerformIosBuild()
+        {
+            if (string.IsNullOrEmpty(PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.iOS)))
+            {
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, IOS_BUNDLE_IDENTIFIER);
+            }
+
+            PlayerSettings.iOS.buildNumber = PlayerSettings.Android.bundleVersionCode.ToString();
+            OpenSekaiAssetBundleBuildPipeline.BuildForTarget(BuildTarget.iOS, true);
+            Build(BuildTarget.iOS, ResolveOutputPath(DEFAULT_IOS_OUTPUT_PATH));
+        }
+
+        private static void Build(BuildTarget target, string outputPath)
+        {
             string directory = Path.GetDirectoryName(outputPath);
             if (!string.IsNullOrEmpty(directory))
             {
@@ -38,13 +66,13 @@ namespace OpenSekai.EditorTools
                     "Missing build scenes: " + string.Join(", ", _scenes.Except(scenes)));
             }
 
-            Debug.Log("[CliBuild] building " + scenes.Length + " scenes -> " + outputPath);
+            Debug.Log("[CliBuild] building " + scenes.Length + " scenes for " + target + " -> " + outputPath);
 
             var options = new BuildPlayerOptions
             {
                 scenes = scenes,
                 locationPathName = outputPath,
-                target = BuildTarget.Android,
+                target = target,
                 options = BuildOptions.None,
             };
 
@@ -61,7 +89,7 @@ namespace OpenSekai.EditorTools
             EditorApplication.Exit(0);
         }
 
-        private static string ResolveOutputPath()
+        private static string ResolveOutputPath(string fallback)
         {
             string[] args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length - 1; i++)
@@ -72,7 +100,7 @@ namespace OpenSekai.EditorTools
                 }
             }
 
-            return DEFAULT_OUTPUT_PATH;
+            return fallback;
         }
     }
 }

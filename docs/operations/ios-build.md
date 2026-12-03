@@ -1,0 +1,81 @@
+# iOS 构建（自签安装，不上架）
+
+iOS 只出未签名的 `.ipa`，自己签名安装，不进 App Store，也不在发布页分发。Android 仍是唯一的发行平台，见
+[ADR 0006](../decisions/0006-android-only.md) 的「修订」。
+
+## 为什么走 GitHub Actions
+
+编译 iOS 必须用 macOS 上的 Xcode。项目在 Windows 上开发，所以分两步在 Actions 里完成
+（`.github/workflows/ios-build.yml`）：
+
+1. **export**（`ubuntu-latest`）：用 game-ci 的 iOS 编辑器镜像执行 `OpenSekai.EditorTools.CliBuild.PerformIosBuild`。
+   它先按 iOS 重建 `Assets/StreamingAssets/data` 的资源包，再导出 Xcode 工程。`AssetBundlePackagingVerifier`
+   会核对工程的 `Data/Raw/data` 里资源包数量是否齐全。
+2. **ipa**（`macos-latest`）：`xcodebuild archive` 时关闭签名，把 `Payload/*.app` 打包成
+   `OpenSekaiAtlas-unsigned.ipa`，作为 Actions 产物上传，保留 14 天。
+
+仓库是公开的，macOS 运行器不计费。
+
+## 第一次运行前
+
+在仓库的 Settings → Secrets and variables → Actions 里配置这两个 secret：
+
+| Secret | 内容 |
+| --- | --- |
+| `UNITY_EMAIL` | Unity 账号邮箱 |
+| `UNITY_PASSWORD` | Unity 账号密码 |
+
+缺任何一个时，export 作业会直接报错退出。
+
+Personal 许可证用账号在容器里激活（`game-ci/unity-builder@v6`）。不要用 `UNITY_LICENSE`：从自己电脑复制的
+`Unity_lic.ulf` 绑定了那台机器，在 CI 容器里会报 `Machine bindings don't match`，而 Unity 已经不支持
+Personal 许可证的手动激活。如果账号开了两步验证，命令行激活可能失败，可以单独注册一个不开两步验证的
+Unity 账号给 CI 用。
+
+## 出包
+
+Actions 页选 `ios-build` → Run workflow，选分支后运行。两个作业跑完后，在本次运行页面下载
+`OpenSekaiAtlas-unsigned-ipa`。下载的 zip 里就是 `.ipa`。
+
+## 安装
+
+ipa 没有签名，安装方式取决于手上的账号和机型：
+
+- **免费 Apple ID**：用 Sideloadly（Windows 可用）、AltStore 或 SideStore 签名安装，7 天后要重签。
+  免费账号同时最多装 3 个自签 App。
+- **付费开发者账号**：同样的工具签名，证书有效期内不用重签。
+- **TrollStore 支持的机型和系统版本**：直接安装未签名的 ipa。
+
+Bundle ID 是 `io.github.opensekai`，和 Android 包名一致。Sideloadly 这类工具签名时可能会改掉它，不影响使用。
+版本号取 `bundleVersion`，Build 号取 `AndroidBundleVersionCode`。
+
+## iOS 版和 Android 版的差异
+
+| 功能 | iOS 版 |
+| --- | --- |
+| 网页服务器、「网页」「评论 · 网页」按钮、段位里的「打开来源网页」 | 不提供，按钮隐藏（`ServerChartDownloads.IsAvailable`）。曲包请先用浏览器下载，再在曲库导入 |
+| 曲包、资源包导入 | 系统文件选择器（`IosDocumentPicker`）。`.oskp` 由 `IosPlistBuildStep` 在 Info.plist 中声明为 zip 的一种 |
+| 档案备份导出、日志导出 | 系统导出面板，可以存到「文件」App 或 iCloud 云盘 |
+| 高刷 | `IosPlistBuildStep` 写入 `CADisableMinimumFrameDurationOnPhone`，ProMotion 机型可以跑到 120 Hz |
+| 音频输出调优、触摸探针、Android 图片解码 | 只在 Android 上生效，iOS 走默认路径。延迟用游戏内校准调整 |
+
+opensekai.com 和 Sonolus 服务器都在游戏内浏览和下载，两个平台都能用。
+
+## 在本机导出 Xcode 工程（可选）
+
+要先在 Unity Hub 里为 6000.6.7f1 安装 iOS Build Support，然后执行
+`-executeMethod OpenSekai.EditorTools.CliBuild.PerformIosBuild -buildOutput Builds/iOS/Xcode`。
+
+导出会用 iOS 的资源包覆盖 `Assets/StreamingAssets/data`。之后出 Android 包之前，先运行
+`OpenSekai/AssetBundles/Build Asset Bundles And Info` 重建，或者直接用编辑器的 Build 按钮，它会自动重建。
+导出的工程仍然要拿到 Mac 上编译。
+
+## 排查
+
+- **export 报 `AndroidPlatformIconKind` 之类的编译错误**：iOS 镜像没有装 Android 模块，Editor 代码里直接用到 Android 模块
+  类型的地方要包在 `#if UNITY_ANDROID` 里（参照 `BrandIconExporter`）。
+- **export 报 `Machine bindings don't match`**：说明 Unity 读到了机器绑定的 `.ulf`。确认 workflow 没有传
+  `UNITY_LICENSE`，激活用的是 `UNITY_EMAIL` 和 `UNITY_PASSWORD`。
+- **export 磁盘空间不足**：先检查 `free-disk-space` 这一步有没有正常执行。
+- **xcodebuild 报签名错误**：确认命令带着 `CODE_SIGNING_ALLOWED=NO`。项目没有开自动签名
+  （`appleEnableAutomaticSigning: 0`），不要在 ProjectSettings 里填 Team ID。

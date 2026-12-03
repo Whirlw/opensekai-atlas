@@ -33,6 +33,22 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
+        /// Whether chart websites can be opened at all. The iOS build has no embedded browser, so
+        /// every entry that leads to one is hidden there.
+        /// </summary>
+        public static bool IsAvailable
+        {
+            get
+            {
+#if UNITY_IOS && !UNITY_EDITOR
+                return false;
+#else
+                return true;
+#endif
+            }
+        }
+
+        /// <summary>
         /// Opens a chart website in the system WebView (its own Android activity, with a back
         /// button in its bar). Downloads started there are picked up and imported on return.
         /// </summary>
@@ -56,6 +72,8 @@ namespace OpenSekai.App.UI
                 plugin.CallStatic("open", url, title ?? string.Empty);
             }
             catch (Exception e) { Current.Report("无法打开谱面服务器：" + e.Message); }
+#elif UNITY_IOS && !UNITY_EDITOR
+            Current.Report("iOS 版不支持网页浏览。");
 #else
             Application.OpenURL(url);
             Current.Report("已在系统浏览器中打开。下载曲包后，请在曲库点「导入」。");

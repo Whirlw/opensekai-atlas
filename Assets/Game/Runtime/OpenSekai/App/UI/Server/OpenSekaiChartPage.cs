@@ -92,6 +92,7 @@ namespace OpenSekai.App.UI
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Forward);
             LibraryWidgets.Outline((Image)web.targetGraphic, height * 0.5f);
             LibraryWidgets.Place((RectTransform)web.transform, right, right, new Vector2(-(rightInset + height + 16f), 0f), new Vector2(WEB_WIDTH, height));
+            web.gameObject.SetActive(ServerChartDownloads.IsAvailable);
 
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
             RectTransform main = LibraryUi.CreateRect("Main", Root);

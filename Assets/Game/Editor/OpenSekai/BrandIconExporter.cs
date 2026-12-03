@@ -106,6 +106,9 @@ namespace OpenSekai.EditorTools
 
             PlayerSettings.SetIcons(NamedBuildTarget.Standalone, standalone, IconKind.Any);
 
+#if UNITY_ANDROID
+            // AndroidPlatformIconKind comes from the Android module, which the iOS build image does
+            // not install; run this menu with Android as the active target.
             // Android 8+ (the project's floor is API 26) always uses the adaptive icon: a full-bleed
             // back layer and the emblem in front, which the launcher masks to its own shape.
             PlatformIcon[] adaptive = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, AndroidPlatformIconKind.Adaptive);
@@ -115,6 +118,7 @@ namespace OpenSekai.EditorTools
             }
 
             PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, AndroidPlatformIconKind.Adaptive, adaptive);
+#endif
         }
     }
 }

@@ -1,0 +1,117 @@
+# Unsigned iOS build, run by hand from the Actions tab. Not for the App Store: sign the .ipa yourself
+# (Sideloadly, AltStore, SideStore, or TrollStore without signing). See docs/operations/ios-build.md.
+#
+# Unity exports the Xcode project on Linux (game-ci's iOS image), then a macOS runner compiles it
+# without signing and packs Payload/*.app into an .ipa.
+#
+# A Personal license is activated with the Unity account (UNITY_EMAIL, UNITY_PASSWORD). A .ulf copied
+# from a desktop is bound to that machine and fails in the container with "Machine bindings don't
+# match", so UNITY_LICENSE is deliberately not passed here.
+name: ios-build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    steps:
+      - name: Check for Unity account secrets
+        run: |
+          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
+            echo "::error::UNITY_EMAIL and UNITY_PASSWORD must be set. See docs/operations/ios-build.md."
+            exit 1
+          fi
+
+      # The iOS editor image and the IL2CPP output do not fit in a stock runner's free space.
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          swap-storage: false
+
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Cache Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: library-ios-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: library-ios-
+
+      # v6 wraps game-ci/cli, which activates a Personal seat through the account and carries the
+      # Unity 6.6 shared-memory fix ("Insufficient shared memory available").
+      - name: Export the Xcode project
+        uses: game-ci/unity-builder@v6
+        with:
+          unityVersion: auto
+          targetPlatform: iOS
+          buildMethod: OpenSekai.EditorTools.CliBuild.PerformIosBuild
+          customParameters: -buildOutput build/iOS/Xcode
+          versioning: None
+
+      # upload-artifact drops the executable bit that the project's build scripts need.
+      - name: Pack the Xcode project
+        run: sudo tar -czf xcode-project.tar.gz -C build/iOS Xcode
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xcode-project
+          path: xcode-project.tar.gz
+          retention-days: 1
+
+  ipa:
+    needs: export
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: xcode-project
+
+      - name: Unpack the Xcode project
+        run: tar -xzf xcode-project.tar.gz
+
+      - name: Build without signing
+        working-directory: Xcode
+        run: |
+          xcodebuild \
+            -project Unity-iPhone.xcodeproj \
+            -scheme Unity-iPhone \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/OpenSekaiAtlas.xcarchive" \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM=""
+
+      - name: Pack the ipa
+        run: |
+          app=$(find "$RUNNER_TEMP/OpenSekaiAtlas.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' | head -n 1)
+          if [ -z "$app" ]; then
+            echo "::error::The archive holds no .app."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/OpenSekaiAtlas-unsigned.ipa" Payload)
+          ls -lh "$GITHUB_WORKSPACE/OpenSekaiAtlas-unsigned.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenSekaiAtlas-unsigned-ipa
+          path: OpenSekaiAtlas-unsigned.ipa
+          retention-days: 14

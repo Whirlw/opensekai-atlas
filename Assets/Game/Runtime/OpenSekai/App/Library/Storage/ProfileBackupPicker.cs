@@ -30,6 +30,19 @@ namespace OpenSekai.App.Library
                 return true;
             }
             finally { Directory.Delete(directory, true); }
+#elif UNITY_IOS
+            string directory = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                string file = Path.Combine(directory, "OpenSekai-Player.zip");
+                var copy = await store.WriteBackupCopyAsync(file, cancel);
+                if (!await IosDocumentPicker.ExportAsync(file)) return false;
+                cancel.ThrowIfCancellationRequested();
+                store.MarkBackupSaved(copy.Directory, copy.Bytes);
+                return true;
+            }
+            finally { Directory.Delete(directory, true); }
 #else
             throw new PlatformNotSupportedException();
 #endif
@@ -43,6 +56,11 @@ namespace OpenSekai.App.Library
             return string.IsNullOrEmpty(path) ? null : await store.PreviewBackupAsync(path, cancel);
 #elif UNITY_ANDROID
             string path = await AndroidDocumentPicker.OpenPlayerBackupAsync();
+            if (path == null) return null;
+            try { return await store.PreviewBackupAsync(path, cancel); }
+            finally { File.Delete(path); }
+#elif UNITY_IOS
+            string path = await IosDocumentPicker.OpenZipAsync();
             if (path == null) return null;
             try { return await store.PreviewBackupAsync(path, cancel); }
             finally { File.Delete(path); }
