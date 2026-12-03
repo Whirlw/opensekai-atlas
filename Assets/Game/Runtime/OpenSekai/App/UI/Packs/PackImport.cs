@@ -33,8 +33,14 @@ namespace OpenSekai.App.UI
 
             try
             {
+#if UNITY_IOS && !UNITY_EDITOR
+                // iOS filters by type identifier, not MIME type.
+                NativeFilePicker.PickFile(path => onPicked(string.IsNullOrEmpty(path) ? null : path),
+                    OpenSekai.App.Library.IosDocumentPicker.ZIP_TYPE);
+#else
                 NativeFilePicker.PickFile(path => onPicked(string.IsNullOrEmpty(path) ? null : path),
                     "application/zip", "application/x-zip-compressed", "application/octet-stream");
+#endif
             }
             catch (Exception e)
             {

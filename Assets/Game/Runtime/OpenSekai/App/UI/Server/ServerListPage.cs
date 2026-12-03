@@ -225,6 +225,7 @@ namespace OpenSekai.App.UI
 
                 string what = sonolus ? "游戏内浏览 · 高级搜索 · 下载"
                     : native ? "游戏内浏览 · 筛选 · 下载"
+                    : !ServerChartDownloads.IsAvailable ? "iOS 版不支持网页浏览"
                     : Application.platform == RuntimePlatform.Android ? "曲包下载后自动导入" : "网页浏览 · 曲包下载";
                 RectTransform chip = ServerWidgets.Chip(content, what, native ? LibraryIcon.Search : LibraryIcon.Download,
                     HomeTheme.Colors.Chip, LibraryTheme.Colors.TextSecondary, out float chipWidth, 44f);
@@ -312,7 +313,7 @@ namespace OpenSekai.App.UI
             _confirming = false;
             _modal.Title.text = entry.Name;
             _modal.Subtitle.text = (entry.Kind == ServerKind.Sonolus ? "Sonolus 服务器" : "网页服务器") + "  ·  " + entry.DisplayAddress;
-            bool web = entry.Kind == ServerKind.WebView && OpenSekaiSiteClient.IsSite(entry.Address);
+            bool web = ServerChartDownloads.IsAvailable && entry.Kind == ServerKind.WebView && OpenSekaiSiteClient.IsSite(entry.Address);
             float button = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
             _web.gameObject.SetActive(web);
             // 打开, then 在网页中打开 for opensekai.com, 编辑 and 从列表中移除, one row each.

@@ -306,9 +306,14 @@ namespace OpenSekai.App.UI
                     Push(browse);
                     FinishStepsAsync(browse, browse.Steps).Forget();
                 }
-                else
+                else if (ServerChartDownloads.IsAvailable)
                 {
                     ServerChartDownloads.Open(entry.Address, entry.Name);
+                }
+                else
+                {
+                    ShowToast("iOS 版不支持网页服务器。请在浏览器下载曲包后，从曲库导入。");
+                    UiSound.Play(UiCue.Error);
                 }
 
                 return;

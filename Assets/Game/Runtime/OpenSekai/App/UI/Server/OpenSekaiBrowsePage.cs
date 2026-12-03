@@ -82,6 +82,8 @@ namespace OpenSekai.App.UI
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Forward);
             LibraryWidgets.Outline((Image)web.targetGraphic, height * 0.5f);
             LibraryWidgets.Place((RectTransform)web.transform, right, right, new Vector2(-(rightInset + height + 16f), 0f), new Vector2(WEB_WIDTH, height));
+            web.gameObject.SetActive(ServerChartDownloads.IsAvailable);
+            float webSpace = ServerChartDownloads.IsAvailable ? WEB_WIDTH + 16f : 0f;
 
             _search = LibraryWidgets.TextField("Search", bar, height, "搜索曲名、谱师或标签", LibraryIcon.Search);
             _search.characterLimit = 100;
@@ -89,7 +91,7 @@ namespace OpenSekai.App.UI
             searchRect.anchorMin = new Vector2(0.5f, 0.5f);
             searchRect.anchorMax = right;
             searchRect.offsetMin = new Vector2(16f, -height * 0.5f);
-            searchRect.offsetMax = new Vector2(-(rightInset + height + 16f + WEB_WIDTH + 16f), height * 0.5f);
+            searchRect.offsetMax = new Vector2(-(rightInset + height + 16f + webSpace), height * 0.5f);
             _search.onSubmit.AddListener(Search);
             _search.onEndEdit.AddListener(text =>
             {

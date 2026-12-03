@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -140,9 +141,13 @@ namespace Sekai.EditorTools
 
         public int callbackOrder => 0;
 
+        /// <summary>Where an exported Xcode project keeps StreamingAssets/data.</summary>
+        private const string IOS_STREAMING_DATA_RELATIVE_PATH = "Data/Raw/data";
+
         public void OnPostprocessBuild(BuildReport report)
         {
-            if (report.summary.platform != BuildTarget.Android)
+            BuildTarget platform = report.summary.platform;
+            if (platform != BuildTarget.Android && platform != BuildTarget.iOS)
             {
                 return;
             }
@@ -151,6 +156,12 @@ namespace Sekai.EditorTools
             if (expected <= 0)
             {
                 // The preprocess step did not run (or found nothing); it already reported that.
+                return;
+            }
+
+            if (platform == BuildTarget.iOS)
+            {
+                VerifyXcodeProject(report.summary.outputPath, expected);
                 return;
             }
 
@@ -166,6 +177,21 @@ namespace Sekai.EditorTools
             }
 
             throw new BuildFailedException(message);
+        }
+
+        private static void VerifyXcodeProject(string projectPath, int expected)
+        {
+            string data = Path.Combine(projectPath ?? string.Empty, IOS_STREAMING_DATA_RELATIVE_PATH);
+            int packaged = Directory.Exists(data)
+                ? Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories).Count(path => !path.EndsWith(".meta", StringComparison.OrdinalIgnoreCase))
+                : 0;
+            if (packaged < expected)
+            {
+                throw new BuildFailedException(
+                    "AssetBundle packaging is broken: " + expected + " files were expected under " + IOS_STREAMING_DATA_RELATIVE_PATH +
+                    " of the Xcode project but it contains " + packaged + ". The player would start without sound effects and without " +
+                    "the stage background. Rebuild the bundles for iOS and export again.");
+            }
         }
 
         /// <summary>

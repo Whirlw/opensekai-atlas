@@ -33,6 +33,16 @@
 - 编辑器的文件对话框只在 Windows/macOS/Linux 编辑器可用；一旦哪天有非编辑器宿主需要导包，要重新实现
   `LibraryImport` 的 `#else` 分支（该分支现在直接返回 `null`，会走移动端的默认目录回退）。
 
+## 修订（2026-12-03）：iOS 自签构建
+
+增加一条不发行的 iOS 构建：GitHub Actions 导出 Xcode 工程并编译出未签名的 `.ipa`，由玩家自己签名安装，
+不上架，也不放到发布页。流程和功能差异见 [iOS 构建](../operations/ios-build.md)。
+
+- 发行平台、性能基线和真机验收清单仍然只有 Android，iOS 构建不作为门禁。
+- Android 内嵌浏览器（`MiniWebView`）在 iOS 上不实现，相关入口隐藏。
+- 文件选择和导出走 NativeFilePicker（`IosDocumentPicker`），`LibraryImport`、`ProfileBackupPicker`、
+  `LocalLogExport` 各加了 iOS 分支。
+
 ## 备选方案
 
 - **保留 Windows Player 但标「未验收」**：会把一个从没测过的产物留在发布面上，且每次重构都要为它维护分支，
