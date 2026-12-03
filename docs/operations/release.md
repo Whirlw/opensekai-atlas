@@ -3,7 +3,7 @@
 > 目的：把「从当前源码打一个能发到 GitHub Releases 的包」这件事固定下来，包括版本号、签名、校验和与说明模板。
 > 适用读者：要发版或做发布验证的人。
 > 前置条件：读过 [Android 构建](android-build.md)，本机已装 Unity 6000.6.7f1 与 Android Build Support。
-> 最后更新：2026-12-03（v1 签名文件挪到包的最前面；Release 自动附上未签名的 iOS ipa）
+> 最后更新：2026-12-03（v1 签名文件挪到包的最前面；Release 自动附上未签名的 iOS ipa；release notes 自动写网盘链接）
 
 ## 概述
 
@@ -38,7 +38,10 @@ aapt2 dump badging Builds/Release/OpenSekai.apk |
 # 5. 生成校验和并写进 release notes
 Get-FileHash Builds/Release/OpenSekai.apk -Algorithm SHA256
 
-# 6. 发布 Release（上传 APK）后，Actions 的 ios-build 自动构建 ipa 并挂到同一个 Release
+# 6. 把 APK 以 OpenSekaiAtlas-<tag>.apk 为名传进网盘的发布文件夹（见「网盘镜像」）
+# 7. 发布 Release（上传 APK）后，Actions 的 release-mirrors 往 notes 里写网盘链接，
+#    ios-build 自动构建 ipa 并挂到同一个 Release
+gh run list --workflow release-mirrors.yml --limit 1
 gh run list --workflow ios-build.yml --limit 1
 ```
 
@@ -109,6 +112,27 @@ Release 发布（`published`）后，`.github/workflows/ios-build.yml` 会从这
 - 草稿 Release 不会触发，正式发布后才会。
 - ipa 没有经过真机测试，不进上面的发布前检查。详见 [iOS 构建](ios-build.md)。
 
+### 网盘镜像
+
+GitHub 在国内下载慢，所以 APK 另外放一份到网盘。网盘只是镜像，以 Releases 页面和 SHA-256 为准。
+
+链接写进 release notes 是自动的；把 APK 传到网盘目前是手动的。
+
+1. 每个网盘建一个固定的发布文件夹，给**文件夹**开一个永久有效的分享链接。以后每次只往里面加文件，链接不变。百度建分享时的「以知识库分享」不用勾：普通文件夹分享也能看到后来加进去的文件（2026-12-03 测过）。勾上会多出订阅和问答，问答要有人管。
+2. 把链接存进仓库变量 `RELEASE_MIRRORS`（Settings → Secrets and variables → Actions → Variables），每行一个网盘，格式是 `名称|链接|提取码`，没有提取码就留空：
+
+   ```text
+   百度网盘|https://pan.baidu.com/s/xxxxxxxx|abcd
+   夸克网盘（需安装客户端）|https://pan.quark.cn/s/xxxxxxxx|
+   ```
+
+3. 每次发版前，把 APK 以 `OpenSekaiAtlas-<tag>.apk` 为名传进这些文件夹。notes 里会提示玩家找带 tag 的文件名。旧版本可以留着。
+4. Release 发布（`published`）后，`.github/workflows/release-mirrors.yml` 在 notes 里写一节「网盘下载」：列出链接，并提醒玩家用 notes 上方的 SHA-256 核对文件。这一节夹在 `<!-- release-mirrors -->` 和 `<!-- /release-mirrors -->` 之间，重跑时原地替换，并且总排在 iOS 一节前面（ios-build 重跑时会丢掉它自己标记之后的内容）。
+
+- 改了变量或想给旧 Release 补上：Actions → `release-mirrors` → Run workflow，`release_tag` 填 tag。
+- 变量为空时这个工作流什么都不改。哪一行的链接不是 `https://` 开头，工作流就报错，notes 也不改。
+- 目前放百度网盘和夸克网盘：百度几乎人人有账号，但非会员限速严重；夸克的大文件要装客户端才能下，但限速轻。两家都没有方便的上传接口，所以上传保持手动。123 云盘考察过，没有采用：它的开放接口要付费开通「开发者权益包」才能调用，2026-12-01 起免费用户也不再有每月下载流量，而且在国外访问不稳定（GitHub 的运行器同样在国外）。以后要加网盘，往变量里加一行即可；要做自动上传，先确认那家网盘有能从国外稳定调用的上传接口。
+
 ### release notes 模板
 
 ```markdown
@@ -131,7 +155,7 @@ Release 发布（`published`）后，`.github/workflows/ios-build.yml` 会从这
 - …
 ```
 
-iOS 那一节由 Actions 追加，不用写进模板。
+「网盘下载」和 iOS 两节由 Actions 追加，不用写进模板。
 
 ## 示例
 

@@ -250,7 +250,7 @@ namespace OpenSekai.App.UI
         {
             ApplicationLocalSettings settings = ApplicationLocalSettings.LoadFromStorage();
             ApplicationLocalSettings.VolumeSettings music = settings.LiveVolume ?? settings.SystemVolume;
-            return Mathf.Clamp01(music?.Bgm ?? 1f);
+            return Mathf.Clamp(music?.Bgm ?? 1f, 0f, AudioSourceGain.MAX_VOLUME);
         }
 
         private AudioSource TakeSource()
@@ -327,7 +327,7 @@ namespace OpenSekai.App.UI
                 _gain = Mathf.MoveTowards(_gain, Target, step);
                 // Squared gain sounds closer to an even fade than a linear ramp of the amplitude.
                 // The setting is read each frame, so turning 响度平均 on or off is heard at once.
-                Source.volume = volume * LoudnessNormalization.GainFor(_lufs) * _gain * _gain;
+                AudioSourceGain.Apply(Source, volume, LoudnessNormalization.GainFor(_lufs) * _gain * _gain);
                 return Source.isPlaying && !(Target <= 0f && _gain <= 0f);
             }
         }

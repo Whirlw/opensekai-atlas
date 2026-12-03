@@ -6,8 +6,10 @@ using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.App.UI;
 using OpenSekai.Shared.Playback;
+using OpenSekai.Shared.Scoring;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace OpenSekai.Tests.EditMode
@@ -243,6 +245,86 @@ namespace OpenSekai.Tests.EditMode
             Find<Button>(page, "Back").onClick.Invoke();
             Assert.That(closed, Is.True);
             Assert.That(page.IsOpen, Is.False);
+        }
+
+        [Test]
+        public void AManualRunTurnsToItsTimingPageAndAnAutoRunHasNone()
+        {
+            ResultPage page = Create();
+            PlayResult played = SettlementSamples.Create(SettlementExample.FirstClear);
+            page.Show(played, null, _accent);
+            Assert.That(page.HasTimingPage, Is.True);
+            Assert.That(page.Page, Is.EqualTo(ResultPage.SUMMARY_PAGE));
+            Assert.That(page.Timing.Root.gameObject.activeSelf, Is.False, "the timing page is not drawn under 总评");
+
+            page.ShowPage(ResultPage.TIMING_PAGE, false);
+
+            Assert.That(page.Page, Is.EqualTo(ResultPage.TIMING_PAGE));
+            Assert.That(page.Timing.Root.gameObject.activeSelf, Is.True);
+            Assert.That(Find<RectTransform>(page, "Summary").gameObject.activeSelf, Is.False);
+            Assert.That(page.Timing.Bins, Is.GreaterThan(0).And.Matches<int>(bins => bins % 2 == 1), "a centre bin for on time");
+            Assert.That(Text(page, "统计键数"), Is.EqualTo(ResultCopy.Number(played.Timing.Count)));
+            int drawn = page.GetComponentsInChildren<TextMeshProUGUI>()
+                .Where(label => label.name.StartsWith("Count", StringComparison.Ordinal))
+                .Sum(label => int.Parse(label.text, System.Globalization.NumberStyles.AllowThousands,
+                    System.Globalization.CultureInfo.InvariantCulture));
+            Assert.That(drawn, Is.EqualTo(played.Timing.Count), "every hit is in a bar");
+            Assert.That(Text(page, "滑反"), Is.EqualTo("—"), "a chart without flicks has nothing to swipe the wrong way");
+
+            page.Show(SettlementSamples.Create(SettlementExample.SameChartFullCombo), null, _accent);
+            page.ShowPage(ResultPage.TIMING_PAGE, false);
+            Assert.That(Text(page, "滑反"), Is.EqualTo("3"));
+
+            page.Show(SettlementSamples.Create(SettlementExample.Auto), null, _accent);
+
+            Assert.That(page.HasTimingPage, Is.False);
+            Assert.That(page.Page, Is.EqualTo(ResultPage.SUMMARY_PAGE), "a new run starts on 总评");
+            Assert.That(Find<RectTransform>(page, "PageTabs").gameObject.activeSelf, Is.False);
+            page.ShowPage(ResultPage.TIMING_PAGE, false);
+            Assert.That(page.Page, Is.EqualTo(ResultPage.SUMMARY_PAGE));
+        }
+
+        [Test]
+        public void ASidewaysSwipeTurnsThePageAndAnUpwardOneDoesNot()
+        {
+            ResultPage page = Create();
+            page.Show(SettlementSamples.Create(SettlementExample.FirstClear), null, _accent);
+
+            Swipe(page, new Vector2(0f, 800f));
+            Assert.That(page.Page, Is.EqualTo(ResultPage.SUMMARY_PAGE));
+            Swipe(page, new Vector2(-800f, 0f));
+            Assert.That(page.Page, Is.EqualTo(ResultPage.TIMING_PAGE), "a finger moving left brings in the page on the right");
+            Swipe(page, new Vector2(-800f, 0f));
+            Assert.That(page.Page, Is.EqualTo(ResultPage.TIMING_PAGE), "there is no third page");
+            Swipe(page, new Vector2(800f, 0f));
+            Assert.That(page.Page, Is.EqualTo(ResultPage.SUMMARY_PAGE));
+        }
+
+        [TestCase(12.4f, 40, "整体偏晚 12 ms，可把设置里的判定延迟调大 12 ms")]
+        [TestCase(-9.6f, 40, "整体偏早 10 ms，可把设置里的判定延迟调小 10 ms")]
+        [TestCase(3f, 40, "整体准时，判定延迟不用调整")]
+        [TestCase(20f, 10, "命中较少，还看不出偏向")]
+        [TestCase(20f, 0, "")]
+        public void TheAdviceFollowsTheMeanOfEnoughHits(float mean, int hits, string advice)
+        {
+            var timing = new HitTimingSummary(Enumerable.Repeat(mean, hits).ToArray(), new byte[hits], 8f);
+            Assert.That(ResultTimingView.AdviceFor(null, timing), Is.EqualTo(advice));
+            PlayResult faster = SettlementSamples.Create(SettlementExample.FirstClear).WithRate(1.5d, 1.5d, true);
+            if (hits >= ResultTimingView.ADVICE_MIN_HITS)
+                Assert.That(ResultTimingView.AdviceFor(faster, timing), Is.Empty, "at another rate an offset is in the chart's time");
+        }
+
+        /// <summary>A drag on the page by <paramref name="by"/> screen units, in three moves.</summary>
+        private static void Swipe(ResultPage page, Vector2 by)
+        {
+            var from = new Vector2(1200f, 500f);
+            var data = new PointerEventData(null) { pointerId = 1, pressPosition = from, position = from };
+            page.OnBeginDrag(data);
+            data.position = from + by * 0.1f;
+            page.OnDrag(data);
+            data.position = from + by;
+            page.OnDrag(data);
+            page.OnEndDrag(data);
         }
 
         private ResultPage Create() => ResultPage.Create(_canvas.transform, null, "返回曲库");

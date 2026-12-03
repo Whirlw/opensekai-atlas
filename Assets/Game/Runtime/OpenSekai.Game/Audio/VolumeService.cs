@@ -10,13 +10,13 @@ namespace Sekai
 
 		internal float Bgm => _master * _bgm;
 		internal float SoundEffect => _master * _se;
-		internal float Note => SoundEffect * .4f; // -8 dB, applied after note limiting.
+		internal float Note => SoundEffect * SoundManager.NOTE_GAIN; // Applied after note limiting.
 
 		internal void Set(float master, float bgm, float se)
 		{
 			_master = Mathf.Clamp01(master);
-			_bgm = Mathf.Clamp01(bgm);
-			_se = Mathf.Clamp01(se);
+			_bgm = Mathf.Clamp(bgm, 0f, AudioSourceGain.MAX_VOLUME);
+			_se = Mathf.Clamp(se, 0f, AudioSourceGain.MAX_VOLUME);
 		}
 	}
 }

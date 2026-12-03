@@ -42,19 +42,21 @@
 | 音频延迟 | `AudioLatencyMs` | 毫秒，正值让背景音乐提前播放 | 下次开局 |
 | 画面延迟 | `VisualLatencyMs` | 毫秒，正值让音符提前到线 | 下次开局 |
 | 判定延迟 | `JudgeOffsetMs` | 毫秒，正值让手动判定窗口推迟 | 下次开局 |
+| 通过预览进行详细设置 | `NoteSpeed`、`NoteShowRate`（音符出现位置）、上面三个延迟 | 「延迟校准」组底部的插图卡片（`TimingPreviewEntry`），点按钮打开「预览调整」，见下文 | 点「确定」后保存，下次开局生效 |
 | 判定时机 / 多押分配 | `UseLegacyJudgeTiming` / `UseFramePressMatching` | 旧判定时机会锁定为逐帧分配 | 下次开局 |
 | 音符流速 | `NoteSpeed` | 步进 0.1 | 下次开局 |
 | 长条条身不透明度 | `LongNoteBodyOpacity` | 0–100%，每步 10%。默认 100% 使用皮肤原有的不透明度，0% 隐藏条身 | 下次开局 |
+| 引导线不透明度 | `GuideOpacity` | 0–100%，每步 10%，默认 60%。作用于 SUS 引导线和 NextRUSH 引导连线，和谱面自带的透明度相乘；0% 隐藏引导线。旧存档的 `GuideAlpha` 会被读入，其中 0 视为默认值 | 下次开局 |
 | 同时线 | `UseSimultaneousPushingLine` | 开 / 关 | 下次开局（构建运行时谱面时读取） |
 | 显示准度条 | `ShowAccuracyBar` | 默认关。手动演奏时，判定线下显示最近 24 次命中的位置，指针标出最新一击。左早右晚，九档次数按普通点按的时间窗累计。练习跳转及重开会清空统计 | 下次开局 |
 | 准度条高度 | `AccuracyBarHeight` | 0–100%，每步 5%。100% 为默认位置，靠近判定线；0% 靠近屏幕安全区域底部 | 下次开局 |
 | 显示 FAST / LATE | `ShowFastLate` | 默认关。开启后，GREAT、GOOD、BAD 上方显示 FAST（偏早）或 LATE（偏晚） | 下次开局 |
 | 显示划键方向提示 | `ShowFlickMiss` | 默认关。有方向的划键划错方向时，在 GREAT 上方显示方向错误图标。旧存档的两个开关均继承原快慢提示设置 | 下次开局 |
 | 帧率 | `FrameRateLimit` | 跟随屏幕 / 90 / 120 / 144 / 165 / 185 / 240。Android 选不超过该值、分辨率不变的最高刷新率模式；屏幕没有 90 Hz 模式时会落到更低档（常见为 60 Hz） | **立即**（`FramerateUtility.ApplyFrameRateLimit`） |
-| 音乐音量 | `ApplicationLocalSettings.LiveVolume` | 0–1 | **立即**（`SoundManager.SetupVolume`） |
-| 音效音量 | `ApplicationLocalSettings.LiveVolume.Se` | 0–100% | 立即 |
-| 界面音量 | `ApplicationLocalSettings.UiVolume` | 0–100% | 立即 |
-| 主界面音乐 | `ApplicationLocalSettings.MenuMusicVolume` | 0–100%，默认 60%。只管主界面背景音乐（`MenuMusic`），不影响试听和演奏 | 立即 |
+| 音乐音量 | `ApplicationLocalSettings.LiveVolume` | 0–200%，每步 10%。超过 100% 的部分由 `AudioSourceGain` 放大采样，响的曲子可能削顶；试听也用这一项 | **立即**（`SoundManager.SetupVolume`） |
+| 音效音量 | `ApplicationLocalSettings.LiveVolume.Se` | 0–200% | 立即 |
+| 界面音量 | `ApplicationLocalSettings.UiVolume` | 0–200% | 立即 |
+| 主界面音乐 | `ApplicationLocalSettings.MenuMusicVolume` | 0–200%，默认 60%。只管主界面背景音乐（`MenuMusic`），不影响试听和演奏 | 立即 |
 | 响度平均 | `ApplicationLocalSettings.LoudnessNormalization` | 用于试听和演奏 | 正在播放的试听立即生效 |
 | 播放 2D MV | `CustomMusicScoreLiveBackgroundMode`（`UsesCustomMusicScore2DMVBackground`） | 默认开。关闭后带 2D MV 的谱面也不播视频，改用封面场景、资源包背景或选用的动态背景 | 下次开局 |
 | 2D MV 亮度 | `MovieBrightness` | 0–100%，每步 10%，默认 100% | 下次开局 |
@@ -68,13 +70,22 @@
 | `NoteSeIndex` | 历史字段 | 内置打击音统一使用 `live/tap_se/live_se_key` |
 | `NoteEffect` | 0 / 1 | `effect_asset/live/tap_effect/0|1` |
 
+### 预览调整
+
+「判定」页的「通过预览进行详细设置」打开一张卡片，左边是设置，右边是一条正在播放的轨道。卡片里的改动先只作用于预览，点「确定」才保存；「取消」、关闭按钮和返回键都不保存。卡片打开期间，主界面音乐和试听会暂停（`AudioListener.pause`），关闭后继续。
+
+- 轨道以 120 BPM 播放合成的敲击声（木鱼似的短促敲击，每小节第一拍略高，峰值归一到满幅），音量跟随「音乐」设置，每拍有一个音符到线。音符的透视、流速与打歌画面使用同一套换算（`LiveConfig.GetNoteViewProgress`、`NoteDisplayOffsetTimeFor`），外观使用当前资源包的点按音符（`notes.notes_2`），并像打歌的 `note-slide.shader` 一样把音符平躺在轨道上（`LaneSlide`：顶点 x 乘以 `1 − ly / 8.42`，两个文件的 `LaneDepth` 要一起改）；资源包没有替换这个槽位时，使用所选内置套装的音符。轨道底板、分道线和判定线也和打歌一样：取打歌画面 `LaneView` 的三层，资源包的 `lane.base`、`lane.dividers`、`lane.judgeLine` 槽位替换对应的层（`LaneView.Describe`），透明度跟随轨道透明度和判定线透明度设置；读不到打歌画面的轨道时，改画预览自带的简易轨道。
+- 音符流速可按 ±0.01、±0.1、±1 调整，范围 0.5–12。音符出现位置是轨道上方被遮住的比例，0–80，对应 `NoteShowRate = 1 − 值/100`，打歌时由 `NoteShowRateView` 绘制遮挡。三个延迟可按 ±1、±10 ms 调整，取值范围和 `TimingCompensation` 相同。
+- 点击轨道按打歌的方式判定：使用触摸事件自带的时间戳，时钟由 `AudioClockDrift` 校准到节拍声的采样位置，匹配 ±125 ms 内最近的音符。命中的音符立即消失，并按判定档播放打击音（Perfect / Great / Good 用资源包当前配置的 `audio.perfect` / `audio.great` / `audio.good`，没有则用内置音效，Bad 不发声，和打歌一致；音量为音效设置的 `SoundManager.NOTE_GAIN` 倍）。原位置留下一个描边框，框住按下那一刻音符的可见部分（点早时在判定线上方，点晚时在下方），误差毫秒数写在框内，框和数字的颜色表示对应的判定档。负数表示点早，正数表示点晚。
+- 「点击误差」显示最近 16 次命中的平均误差和标准差。满 4 次后，「修正判定延迟」会把平均值加到判定延迟上。改动任一延迟都会清空统计。计算见 `TapCalibration`。
+
 ### 其余常用字段（无界面入口）
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | `Brightness` | float | 背景亮度 |
 | `LaneTransparent` | float | 轨道透明度 |
-| `GuideAlpha` / `JudgeLineAlpha` | float | 引导线和判定线的不透明度 |
+| `JudgeLineAlpha` | float | 判定线的不透明度 |
 | `UseCutIn` | bool | 是否播放 cut-in |
 | `UseVibration` | bool | 打击震动 |
 | `UseAllPerfectEffect` | bool | AP 特效 |

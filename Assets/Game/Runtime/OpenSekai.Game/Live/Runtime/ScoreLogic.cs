@@ -45,6 +45,7 @@ namespace Sekai.Core.Live
 		public LiveScore Score => _score;
 
 		private LiveScore _score;
+		private readonly HitTimingLog _timings = new();
 		private readonly HashSet<NoteBase> _flicks = new();
 		private readonly HashSet<NoteBase> _holdPoints = new();
 
@@ -123,6 +124,9 @@ namespace Sekai.Core.Live
 			_score.rank = ScoreRank.D;
 		}
 
+		/// <summary>The offsets of the hits judged so far, the ones the accuracy bar shows; a practice jump starts it again.</summary>
+		public HitTimingSummary SummarizeTimings() => _timings.Summarize(LiveConfig.OnTimeWindowHalfSeconds * 1000f);
+
 		public virtual void Setup(LiveBootDataBase bootData, MusicScore musicScore)
 		{
 			_score = default;
@@ -139,6 +143,7 @@ namespace Sekai.Core.Live
 			}
 			_score.totalComboCount = totalCombo;
 			RemainingNoteCount = totalCombo;
+			_timings.Reset(totalCombo);
 			_dan = (bootData as FreeLiveBootData)?.DanSong;
 			_score.life = _dan?.StartingLife ?? musicScore?.InitialLife
 				?? (_liveBundleBuildData != null && _liveBundleBuildData.Life > 0 ? _liveBundleBuildData.Life : 1000);
@@ -207,6 +212,7 @@ namespace Sekai.Core.Live
 					break;
 			}
 
+			RecordTiming(note);
 			if (note != null && note.Description == NoteResultDescription.Fast)
 			{
 				_score.fastCount++;
@@ -219,6 +225,14 @@ namespace Sekai.Core.Live
 			{
 				_score.flickCount++;
 			}
+		}
+
+		/// <summary>Keeps the hit's offset for the result page, by the same rule the accuracy bar draws it.</summary>
+		private void RecordTiming(NoteBase note)
+		{
+			if (note?.TimingSample is not float sample || note.IsSkip || !AccuracyBarView.RecordsInputTime(note.Category)
+				|| AccuracyBarView.GradeBand(note.Result) is not int grade) return;
+			_timings.Add((sample - note.MusicScoreInfo.time) * 1000f, grade);
 		}
 
 		public virtual int CalculateAddScore(NoteBase note, float factor = 1f)

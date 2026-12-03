@@ -251,7 +251,7 @@ namespace OpenSekai.App.UI
                 _clip.SetData(samples, 0);
                 _source.clip = _clip;
                 _source.loop = loop;
-                _source.volume = SoundManager.Instance.GetEffectVolume(MaterialPackAudio.Cue(item.Slot));
+                AudioSourceGain.Apply(_source, SoundManager.Instance.GetEffectVolume(MaterialPackAudio.Cue(item.Slot)));
                 _source.Play();
                 _playingUntil = Time.unscaledTime + (loop ? Mathf.Max(LOOP_AUDITION_ROUNDS * _clip.length, LOOP_AUDITION_SECONDS) : _clip.length) + 0.05f;
                 return true;

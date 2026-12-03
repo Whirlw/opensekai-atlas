@@ -205,6 +205,9 @@ namespace OpenSekai.EditorTools.Screenshots
         public int life = 820;
         public string message = "找不到音乐文件。";
 
+        /// <summary>Turn to the 延迟统计 page before the capture.</summary>
+        public bool timing;
+
         /// <summary>
         /// A named preset: default (first clear) | fc | ap (new chart, tier up) | outside | auto |
         /// failed | retired | savefailed | loaderror.

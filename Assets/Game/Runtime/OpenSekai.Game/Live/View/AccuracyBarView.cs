@@ -133,7 +133,8 @@ namespace Sekai.Live
         internal static bool RecordsInputTime(NoteCategory category)
             => category is NoteCategory.Normal or NoteCategory.Long or NoteCategory.Flick;
 
-        private static int? GradeBand(NoteResult result) => result switch
+        /// <summary>0 PERFECT to 3 BAD; nothing for a grade without an input time.</summary>
+        internal static int? GradeBand(NoteResult result) => result switch
         {
             NoteResult.Perfect => 0,
             NoteResult.Great => 1,

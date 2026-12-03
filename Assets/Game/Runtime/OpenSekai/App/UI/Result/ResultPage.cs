@@ -112,6 +112,7 @@ namespace OpenSekai.App.UI
             transform.SetAsLastSibling();
             SetCover(cover);
             Bind(result);
+            BindPages(result);
             BindRanking();
             BindUnlocks();
             ApplyAccent();
@@ -210,6 +211,8 @@ namespace OpenSekai.App.UI
         {
             _timeline.TryCancel();
             _timeline = default;
+            _pageMotion.Stop();
+            EndSwipe();
             _unlock.Hide();
             gameObject.SetActive(false);
         }
@@ -226,6 +229,8 @@ namespace OpenSekai.App.UI
         private void OnDestroy()
         {
             _timeline.TryCancel();
+            _pageMotion.Stop();
+            _timing?.Dispose();
             _unlock?.Dispose();
         }
 

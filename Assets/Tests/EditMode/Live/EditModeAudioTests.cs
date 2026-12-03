@@ -109,5 +109,31 @@ namespace OpenSekai.Tests.EditMode.Live
                 Object.DestroyImmediate(clip);
             }
         }
+
+        [Test]
+        public void VolumeAboveFullGoesThroughTheFilterAndFadesStayOnTheSource()
+        {
+            var owner = new GameObject("VolumeBoost");
+            try
+            {
+                AudioSource source = owner.AddComponent<AudioSource>();
+                AudioSourceGain.Apply(source, .5f);
+                Assert.That(source.volume, Is.EqualTo(.5f).Within(.0001f));
+                Assert.That(owner.GetComponent<AudioSourceGain>(), Is.Null);
+
+                AudioSourceGain.Apply(source, 1.6f, .25f);
+                Assert.That(source.volume, Is.EqualTo(.25f).Within(.0001f));
+                Assert.That(owner.GetComponent<AudioSourceGain>(), Is.Not.Null);
+                Assert.That(AudioSourceGain.SetBoost(owner, 3f), Is.EqualTo(AudioSourceGain.MAX_VOLUME));
+
+                AudioSourceGain.Apply(source, .8f);
+                Assert.That(source.volume, Is.EqualTo(.8f).Within(.0001f));
+                Assert.That(AudioSourceGain.SetBoost(owner, .8f), Is.EqualTo(1f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
     }
 }

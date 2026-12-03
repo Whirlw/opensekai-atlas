@@ -395,6 +395,13 @@ namespace OpenSekai.EditorTools.Screenshots
                 resultPage.PrepareCapture();
             }
             else yield return new WaitForSecondsRealtime(1.1f);
+            if (panel == "result" && shot.result != null && shot.result.timing)
+            {
+                // 延迟统计, as a swipe leaves it once its bars have grown.
+                resultPage.ShowPage(ResultPage.TIMING_PAGE, false);
+                yield return null;
+                yield return null;
+            }
             if (panel == "result" && shot.to.HasValue)
             {
                 try { yield return DrawSequence(shot, resultPage.SeekCapture); }
@@ -470,10 +477,11 @@ namespace OpenSekai.EditorTools.Screenshots
                     totalScore = played.Score, rank = played.Rank, maxCombo = played.MaxCombo,
                     totalComboCount = played.TotalCombo, perfectCount = played.Perfect, greatCount = played.Great,
                     goodCount = played.Good, badCount = played.Bad, missCount = played.Miss,
-                    autoCount = played.AutoCount, life = played.Life
+                    autoCount = played.AutoCount, life = played.Life,
+                    flickCount = played.WrongFlicks, flickJudgments = played.FlickNotes
                 };
                 return new PlayResult(played.Kind, played.IsAuto, packageDirectory, title, played.PlayLevel, counts,
-                    settlement: played.Settlement, difficulty: played.Difficulty);
+                    settlement: played.Settlement, difficulty: played.Difficulty).WithTiming(played.Timing);
             }
             Enum.TryParse(sample.rank, true, out ScoreRank rank);
             var score = new LiveScore

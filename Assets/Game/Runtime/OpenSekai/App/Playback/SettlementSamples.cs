@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using OpenSekai.App.Library;
 using OpenSekai.Shared.Playback;
+using OpenSekai.Shared.Scoring;
 using Sekai.Core.Live;
 
 namespace OpenSekai.App.Playback
@@ -85,8 +86,41 @@ namespace OpenSekai.App.Playback
                 reached = AchievementIndex.NewlyReached(before, AchievementIndex.Build(prior, null).Snapshot());
             }
             var receipt = board.Evaluate(record, state, mode, reached);
-            return new PlayResult(kind, mode == RankingEligibility.Auto, string.Empty, title, level,
-                score, settlement: receipt, difficulty: "master");
+            bool auto = mode == RankingEligibility.Auto;
+            // A run with GREATs swiped a few flicks the wrong way. Only the page sees them, so the record
+            // and the achievements it reaches stay as they were.
+            LiveScore shown = score;
+            if (score.greatCount > 0) (shown.flickJudgments, shown.perfectFlicks, shown.flickCount) = (40, 37, 3);
+            return new PlayResult(kind, auto, string.Empty, title, level, shown, settlement: receipt, difficulty: "master")
+                .WithTiming(auto ? HitTimingSummary.Empty
+                    : SampleTiming(score.perfectCount + score.greatCount + score.goodCount + score.badCount, (int)example,
+                        score.greatCount + score.goodCount + score.badCount == 0));
+        }
+
+        /// <summary>
+        /// A run's worth of offsets leaning a little late, the way a phone's touch delay usually leaves them,
+        /// graded by the 普通 note's windows. The same example always draws the same offsets.
+        /// </summary>
+        /// <param name="perfectOnly">An ALL PERFECT run: every hit inside the PERFECT window.</param>
+        internal static HitTimingSummary SampleTiming(int hits, int seed, bool perfectOnly)
+        {
+            var random = new Random(9173 + seed);
+            var offsets = new float[hits];
+            var grades = new byte[hits];
+            for (int i = 0; i < hits; i++)
+            {
+                // Box–Muller: a normal spread around a 14 ms lean.
+                double u = 1d - random.NextDouble();
+                double v = random.NextDouble();
+                double normal = Math.Sqrt(-2d * Math.Log(u)) * Math.Cos(2d * Math.PI * v);
+                double limit = perfectOnly ? 41d : 124d;
+                float offset = (float)Math.Max(-limit, Math.Min(limit, perfectOnly ? 6d + 11d * normal : 14d + 21d * normal));
+                float distance = Math.Abs(offset);
+                offsets[i] = offset;
+                grades[i] = (byte)(distance <= 41.7f ? 0 : distance <= 83.3f ? 1 : distance <= 108.3f ? 2 : 3);
+            }
+
+            return new HitTimingSummary(offsets, grades, 1000f / 120f);
         }
 
         private static CustomMusicScorePlayHistoryRecord Record(string id, string key, string title, int level,

@@ -20,6 +20,9 @@ namespace Sekai
 		public const int UI_PRIORITY = 64;
 		public const int NOTE_PRIORITY = 128;
 
+		/// <summary>The live's hit sounds play at the sound effect volume times this (-2 dB).</summary>
+		public const float NOTE_GAIN = .8f;
+
 		private CriAtomExPlayer _soundEffectPlayer;
 		private CriAtomExPlayer _ingameBgmPlayer;
 		private CriAtomExAcb _packageAudio;

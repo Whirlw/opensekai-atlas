@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using OpenSekai.Shared.Scoring;
 using Sekai.Core.Live;
 using Sekai.Live;
 using UnityEngine;
@@ -416,6 +417,38 @@ namespace OpenSekai.Tests.EditMode.Live
             Assert.That(board.Log.Where(e => e.StartsWith("J")).All(e => e.EndsWith(" Auto")), Is.True, string.Join(" | ", board.Log));
             Assert.That(board.Score.totalScore, Is.EqualTo(1000000));
             Assert.That(board.Score.autoCount, Is.EqualTo(3));
+        }
+
+        /// <summary>
+        /// Each press and release leaves its offset for the result page's 延迟统计, as the accuracy bar
+        /// draws it; a key that timed out has no input time, and a restart starts the log again.
+        /// </summary>
+        [Test]
+        public void PressesAndReleasesLeaveTheirOffsetsForTheResultPage()
+        {
+            NormalNote tail = Tail();
+            LongNote bar = Bar(tail);
+            var tap = Named(new NormalNote(Info(2.0f), 3, 8, 8, NoteCategory.Normal, 1f, NoteType.Default, 0f), "tap");
+            var missed = Named(new NormalNote(Info(2.5f), 4, 0, 0, NoteCategory.Normal, 1f, NoteType.Default, 0f), "missed");
+            Recorder board = Arrange(false, bar, tap, missed);
+
+            Frame(0.4f);
+            Frame(0.52f, Sample(1, 4.5f, 0.52f, InputTouchPhase.Began));
+            Hold(0.54f, 1.48f);
+            Frame(1.48f, Sample(1, 4.5f, 1.48f, InputTouchPhase.Ended));
+            for (float t = 1.5f; t < 1.95f - 1e-4f; t += 0.05f) Frame(t);
+            Frame(1.95f, Sample(2, 8f, 1.95f, InputTouchPhase.Began));
+            for (float t = 2.0f; t < 3.0f; t += 0.05f) Frame(t);
+
+            Assert.That(board.Log.Where(e => e.StartsWith("J")),
+                Is.EqualTo(new[] { "J bar Perfect", "J tail Perfect", "J tap Great", "J missed Miss" }), string.Join(" | ", board.Log));
+            HitTimingSummary timing = board.SummarizeTimings();
+            Assert.That(timing.Offsets, Is.EqualTo(new[] { 20f, -20f, -50f }).Within(1f), "head late, release and tap early");
+            Assert.That(timing.Early, Is.EqualTo(2));
+            Assert.That(timing.Late, Is.EqualTo(1));
+
+            board.Setup(null, _harness.Logic.Session.MusicScore);
+            Assert.That(board.SummarizeTimings().IsEmpty, Is.True, "a restart starts the log again");
         }
 
         [Test]

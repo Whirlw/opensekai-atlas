@@ -381,6 +381,8 @@
 
 左封面右内容的顺序为奖项大字（FC 金色、AP 棱镜色并带光晕）→ 评级字母和分数 → 判定条 → 本局积分与 Ranking Score 卡 → 右下「重试」。开场约 2.5 秒（升级时约 3.3 秒），点屏幕跳过。
 
+手动演奏的结算右侧有两页，「重试」左边的页签「总评 / 延迟统计」或横滑切换，封面列和操作行不动。翻页不整页平移：离开的一页漂移 120 单位并淡出，进来的一页反向漂入，免得奖项光晕在列边被切断；跟手、松手判定沿用首页翻页的 18% 与快拨速度。「延迟统计」上面是偏早、偏晚、平均偏移、标准差、滑反（方向划错、PERFECT 降成 GREAT 的划键，即局内的 FLICK MISS；谱面没有划键时写 `—`）、统计键数的数字条，下面是 8 ms 一柱的命中偏移分布：柱按多数命中的判定档上色，峰值柱不透明、数字加粗，刻度负数用 `TimingEarly`（冷）、正数用 `TimingLate`（暖），白线是本局平均。柱子在第一次翻过去时从中间向两边长出（0.45 秒，错开 0.02 秒）。命中够 30 次时右上给一句判定延迟的调整建议，变速游玩不给。自动演奏和没能开局的结算没有这一页。
+
 [普通](../images/ui-style/result.jpg) · [FULL COMBO](../images/ui-style/result-full-combo.jpg) · [失败](../images/ui-style/result-failed.jpg) · [自动](../images/ui-style/result-auto.jpg) · [成绩未保存](../images/ui-style/result-save-failed.jpg) · [没能开局](../images/ui-style/result-load-error.jpg)
 
 ### 服务器

@@ -117,10 +117,12 @@ namespace OpenSekai.App.UI
             BuildChartColumn(root);
             RectTransform results = LibraryUi.CreateRect("Results", root);
             LibraryWidgets.Inset(results, RIGHT_LEFT, BOTTOM, MARGIN, TOP);
-            BuildHero(results);
-            BuildJudgements(results);
-            BuildContribution(results);
-            BuildActions(results);
+            _summaryPage = LibraryUi.CreateRect("Summary", results);
+            LibraryUi.Stretch(_summaryPage);
+            BuildHero(_summaryPage);
+            BuildJudgements(_summaryPage);
+            BuildContribution(_summaryPage);
+            BuildPager(results, BuildActions(results));
             // Last, so it draws over everything; at the top right, clear of the award mark and the score.
             _unlock = new AchievementUnlockPopup(root, 18f, MARGIN);
         }
@@ -355,7 +357,8 @@ namespace OpenSekai.App.UI
                 new Vector2(TEXT_LEFT, -STATUS_TOP - STATUS_HEIGHT * 0.5f), new Vector2(SAVE_WIDTH, SAVE_HEIGHT));
         }
 
-        private void BuildActions(RectTransform results)
+        /// <returns>The row 重试 stands in; the page tabs go at its other end.</returns>
+        private RectTransform BuildActions(RectTransform results)
         {
             const float RETRY_WIDTH = 300f;
             RectTransform actions = LibraryUi.CreateRect("Actions", results);
@@ -371,6 +374,7 @@ namespace OpenSekai.App.UI
             TextMeshProUGUI retryLabel = retry.GetComponentInChildren<TextMeshProUGUI>();
             _retryIcon = LibraryWidgets.Icon(retry.transform, LibraryIcon.Refresh, LibraryTheme.Colors.TextOnAccent, 26f);
             LayoutRetryLabel(retryLabel);
+            return actions;
         }
 
         // ---------------------------------------------------------------- binding

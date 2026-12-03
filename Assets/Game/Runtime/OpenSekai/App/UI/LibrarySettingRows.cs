@@ -26,6 +26,12 @@ namespace OpenSekai.App.UI
         private const float SWITCH_HEIGHT = 36f;
         private const float KNOB = 28f;
 
+        /// <summary>Step buttons on each side of a step grid's value.</summary>
+        internal const int GRID_SLOTS = 3;
+        private const float GRID_BUTTON = 64f;
+        private const float GRID_VALUE = 120f;
+        private const float GRID_GAP = 6f;
+
         private readonly List<Action> _refreshers = new List<Action>();
         private readonly List<Action<Color32>> _accentListeners = new List<Action<Color32>>();
         private readonly List<IDisposable> _motions = new List<IDisposable>();
@@ -130,6 +136,28 @@ namespace OpenSekai.App.UI
             }
 
             /// <summary>
+            /// Next line of the group without a label, <paramref name="height"/> tall, for a control of its own;
+            /// the group grows to hold it.
+            /// </summary>
+            internal RectTransform AddBlock(string name, float height)
+            {
+                RectTransform block = LibraryUi.CreateRect("Block-" + name, _group);
+                LibraryWidgets.TopStrip(block, 0f, 0f, _height, height);
+                if (_count > 0)
+                {
+                    Image divider = LibraryUi.CreateImage("Divider", block, LibraryTheme.Colors.Hairline);
+                    divider.raycastTarget = false;
+                    LibraryWidgets.TopStrip(divider.rectTransform, LABEL_INSET, 0f, 0f, 1f);
+                }
+
+                _count++;
+                _height += height;
+                _lastRow = block;
+                _group.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(_group.rect.height, _height));
+                return block;
+            }
+
+            /// <summary>
             /// Makes the line added last taller by <paramref name="extra"/>; the group grows with it, so
             /// the lines added after it start lower.
             /// </summary>
@@ -226,6 +254,62 @@ namespace OpenSekai.App.UI
             _refreshers.Add(() => value.text = display != null
                 ? display(get())
                 : get().ToString(format, CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>
+        /// A value between graded − and + buttons, the finest step next to it (−1 −0.1 −0.01 value +0.01
+        /// +0.1 +1). The group is as wide for two steps as for three, so the values of a section line up.
+        /// </summary>
+        /// <param name="steps">Step sizes, finest first; at most <see cref="GRID_SLOTS"/>.</param>
+        internal void AddStepGrid(
+            Section section, string label, Func<float> get, Action<float> set,
+            float min, float max, float[] steps, Func<float, string> display)
+        {
+            RectTransform row = section.AddRow(label, out TextMeshProUGUI labelText);
+            float width = GRID_BUTTON * GRID_SLOTS * 2f + GRID_VALUE + GRID_GAP * GRID_SLOTS * 2f;
+            labelText.rectTransform.offsetMax = new Vector2(-(width + CONTROL_INSET * 2f), 0f);
+            RectTransform group = ControlGroup(row, width);
+
+            Image field = LibraryWidgets.Panel("Value", group, LibraryTheme.Radius.Pill(CONTROL_HEIGHT), LibraryTheme.Colors.ControlActive);
+            Vector2 center = new Vector2(0.5f, 0.5f);
+            LibraryWidgets.Place(field.rectTransform, center, center, Vector2.zero, new Vector2(GRID_VALUE, CONTROL_HEIGHT));
+            TextMeshProUGUI value = LibraryWidgets.Label(
+                "Text", field.transform, string.Empty, 28f, LibraryTheme.Colors.TextPrimary, FontStyles.Normal, TextAlignmentOptions.Center);
+            LibraryUi.UseCondensedFont(value);
+            LibraryUi.Stretch(value.rectTransform);
+
+            float finest = steps[0];
+            for (int i = 0; i < steps.Length && i < GRID_SLOTS; i++)
+            {
+                float step = steps[i];
+                string size = step.ToString("0.###", CultureInfo.InvariantCulture);
+                float x = (GRID_VALUE + GRID_BUTTON) * 0.5f + GRID_GAP + i * (GRID_BUTTON + GRID_GAP);
+                GridButton(group, "-" + size, -x, () => Step(-step));
+                GridButton(group, "+" + size, x, () => Step(step));
+            }
+
+            void Step(float delta)
+            {
+                // Round to the finest step so repeated float additions never drift off the grid.
+                float before = get();
+                set(Mathf.Clamp(Mathf.Round((before + delta) / finest) * finest, min, max));
+                Refresh(true);
+                UiSound.Play(Mathf.Approximately(before, get()) ? UiCue.Blocked : UiCue.Press);
+            }
+
+            _refreshers.Add(() => value.text = display(get()));
+        }
+
+        private static void GridButton(RectTransform group, string label, float x, Action onClick)
+        {
+            Button button = LibraryWidgets.PillButton(
+                label, group, label, () => onClick(), GRID_BUTTON, CONTROL_HEIGHT,
+                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 22f, sound: UiCue.None);
+            LibraryWidgets.Outline(button.targetGraphic as Image, CONTROL_HEIGHT * 0.5f);
+            LibraryUi.UseCondensedFont(button.GetComponentInChildren<TextMeshProUGUI>());
+            Vector2 center = new Vector2(0.5f, 0.5f);
+            LibraryWidgets.Place((RectTransform)button.transform, center, center, new Vector2(x, 0f),
+                new Vector2(GRID_BUTTON, CONTROL_HEIGHT));
         }
 
         /// <summary>A − field + group for whole milliseconds: tap to type, or nudge by one.</summary>

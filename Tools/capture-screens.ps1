@@ -68,6 +68,7 @@
 #                 tier up) | outside (record outside the Best 30) | auto | failed | retired |
 #                 savefailed | loaderror. Each shows where its opening settles.
 #   -ResultAt     Seconds into the result page's opening, one frame each, instead of the settled page.
+#   -ResultTiming Also capture each -Result sample on its 延迟统计 page (result-<name>-timing), bars grown.
 #   -HomePage     The home page at rest (the splash's last frame).
 #   -Packs        The resource pack part, read-only: hand-over frames, overview, a pack and its
 #                 preview, category pages, one slot's choices, the built-in note skin.
@@ -124,6 +125,7 @@ param(
     [switch]$SettingsTrace,
     [string]$Result,
     [string[]]$ResultAt,
+    [switch]$ResultTiming,
     [switch]$HomePage,
     [switch]$Server,
     [switch]$Packs,
@@ -263,6 +265,11 @@ if ($Request) {
             if (-not $presets.ContainsKey($name)) { throw "Unknown -Result preset '$name'." }
             $shot = @{ kind = 'result'; name = "result-$name"; result = $presets[$name] }
             Add-TimedShot $shot $resultTimes
+            if ($ResultTiming) {
+                $timing = $presets[$name].Clone()
+                $timing.timing = $true
+                [void]$shots.Add(@{ kind = 'result'; name = "result-$name-timing"; result = $timing })
+            }
         }
     }
     if ($infoTimes -or $liveTimes -or $finishTimes) {
