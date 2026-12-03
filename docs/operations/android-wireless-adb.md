@@ -93,7 +93,7 @@ $env:ADB = (Get-Command adb -CommandType Application).Source
   ```
 
 - **对比**：USB 和无线两种方式测出的功耗不能直接比较，记录数据时写明连接方式。
-- **帧时间**：SurfaceFlinger 的时间戳由手机记录，连接方式不影响数值。但电脑端每隔几百毫秒发一次 adb 命令来轮询，在 Wi-Fi 下往返抖动更大，可能漏读环形缓冲。连续采样要把循环放在一条 `adb shell` 里，在手机上跑，写法参照 [ui-entry-device-pair.ps1](../../TestResults/ui-entry-device-pair.ps1)。
+- **帧时间**：SurfaceFlinger 的时间戳由手机记录，连接方式不影响数值。但电脑端每隔几百毫秒发一次 adb 命令来轮询，在 Wi-Fi 下往返抖动更大，可能漏读环形缓冲。连续采样要把循环放在一条 `adb shell` 里，在手机上跑：先对游戏图层采一次 `dumpsys SurfaceFlinger --latency '<图层名>'`，接着 `input tap`，再重复若干次 `sleep 0.26; dumpsys SurfaceFlinger --latency '<图层名>'`，整段输出取回电脑后再解析。图层名用 `dumpsys SurfaceFlinger --list` 查，取 `SurfaceView[io.github.opensekai/…](BLAST)#…` 那一行。
 - **装包和推文件**：走 Wi-Fi 比 USB 慢。安装 APK 尽量在切换前用 USB 完成。
 - **长时间录制**：屏幕熄灭或 Wi-Fi 省电可能让连接断开，录制时保持屏幕点亮。`read-android-logs.ps1` 断开时保留已采集的部分，报告标为 `incomplete`，并给出重连命令。
 

@@ -84,6 +84,9 @@ function Get-HeadingAnchors([string]$Path) {
 
 $markdown = @(Get-Item -LiteralPath (Join-Path $root README.md))
 $markdown += Get-ChildItem -LiteralPath (Join-Path $root docs), (Join-Path $root Tools/fixtures) -File -Recurse -Filter '*.md'
+# Link targets inside the repository, by path relative to the root, with where they are linked from.
+# A target that exists on this machine but is git-ignored is missing from every other checkout.
+$linkedFiles = [System.Collections.Generic.Dictionary[string, System.Collections.Generic.List[string]]]::new([StringComparer]::Ordinal)
 foreach ($file in $markdown) {
     $relative = $file.FullName.Substring($root.Length + 1)
     $lineNumber = 0
@@ -110,14 +113,40 @@ foreach ($file in $markdown) {
             $target = [IO.Path]::GetFullPath($target)
             if (!(Test-Path -LiteralPath $target)) {
                 $issues.Add("${relative}:${lineNumber}: missing link target $destination")
+                continue
             }
-            elseif ($parts.Count -eq 2 -and $parts[1] -and $target.EndsWith('.md', [StringComparison]::OrdinalIgnoreCase)) {
+            if ($path -and $target.StartsWith($root + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+                $key = $target.Substring($root.Length + 1).Replace('\', '/')
+                if (!$linkedFiles.ContainsKey($key)) { $linkedFiles[$key] = [System.Collections.Generic.List[string]]::new() }
+                $linkedFiles[$key].Add("${relative}:${lineNumber}: git-ignored link target $destination")
+            }
+            if ($parts.Count -eq 2 -and $parts[1] -and $target.EndsWith('.md', [StringComparison]::OrdinalIgnoreCase)) {
                 $id = [uri]::UnescapeDataString($parts[1])
                 if ($id -notmatch '^L[1-9][0-9]*(?:-L[1-9][0-9]*)?$' -and !(Get-HeadingAnchors $target).Contains($id)) {
                     $issues.Add("${relative}:${lineNumber}: missing heading $destination")
                 }
             }
         }
+    }
+}
+
+# Tracked files are never reported by check-ignore, so the evidence files under TestResults/review-* pass.
+# Paths go in as arguments, a batch at a time: piped to git on Windows each line would end in a carriage
+# return. core.quotePath=false keeps non-ASCII paths unescaped, so they come back as they went in.
+if ($linkedFiles.Count -gt 0 -and (Get-Command git -ErrorAction SilentlyContinue)) {
+    $outputEncoding = [Console]::OutputEncoding
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    try {
+        $keys = @($linkedFiles.Keys)
+        for ($start = 0; $start -lt $keys.Count; $start += 100) {
+            $batch = $keys[$start..([Math]::Min($start + 99, $keys.Count - 1))]
+            foreach ($key in @(git -C $root -c core.quotePath=false check-ignore -- @batch 2>$null)) {
+                if ($linkedFiles.ContainsKey($key)) { foreach ($where in $linkedFiles[$key]) { $issues.Add($where) } }
+            }
+        }
+    }
+    finally {
+        [Console]::OutputEncoding = $outputEncoding
     }
 }
 
@@ -303,3 +332,6 @@ if ($issues.Count -gt 0) {
     $issues | ForEach-Object { Write-Host $_ }
     exit 1
 }
+# GitHub Actions ends a pwsh step with `exit $LASTEXITCODE`, and git check-ignore leaves 1 behind when
+# nothing is ignored.
+exit 0
