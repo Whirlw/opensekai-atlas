@@ -18,7 +18,7 @@ namespace OpenSekai.EditorTools
         private const string LAUNCHER_GRADLE = "launcher/build.gradle";
 
         // Unity writes the keystore into `signingConfigs { release { ... keyPassword '...' } }`.
-        private static readonly Regex RELEASE_KEY_PASSWORD = new Regex(
+        private static readonly Regex _releaseKeyPassword = new Regex(
             @"(signingConfigs\s*\{\s*release\s*\{[^}]*?^([ \t]*)keyPassword[^\r\n]*)",
             RegexOptions.Multiline | RegexOptions.Singleline);
 
@@ -66,7 +66,7 @@ namespace OpenSekai.EditorTools
                 return false;
             }
 
-            Match match = RELEASE_KEY_PASSWORD.Match(gradle);
+            Match match = _releaseKeyPassword.Match(gradle);
             if (!match.Success)
             {
                 return false;

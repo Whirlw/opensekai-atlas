@@ -56,10 +56,10 @@ namespace OpenSekai.Tests.EditMode.Structure
         [Test]
         public void ReportsAGradleFileWithoutAReleaseSigningConfig()
         {
-            const string debugOnly = "android {\n    buildTypes {\n        debug {\n            signingConfig signingConfigs.debug\n        }\n    }\n}\n";
+            const string DEBUG_ONLY = "android {\n    buildTypes {\n        debug {\n            signingConfig signingConfigs.debug\n        }\n    }\n}\n";
 
-            Assert.That(ReleaseSigningGradleStep.TryEnableV1AndV2(debugOnly, out string result), Is.False);
-            Assert.That(result, Is.EqualTo(debugOnly));
+            Assert.That(ReleaseSigningGradleStep.TryEnableV1AndV2(DEBUG_ONLY, out string result), Is.False);
+            Assert.That(result, Is.EqualTo(DEBUG_ONLY));
         }
     }
 }
