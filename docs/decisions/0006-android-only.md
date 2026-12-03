@@ -35,8 +35,8 @@
 
 ## 修订（2026-12-03）：iOS 自签构建
 
-增加一条不发行的 iOS 构建：GitHub Actions 导出 Xcode 工程并编译出未签名的 `.ipa`，由玩家自己签名安装，
-不上架，也不放到发布页。流程和功能差异见 [iOS 构建](../operations/ios-build.md)。
+增加一条 iOS 构建：GitHub Actions 导出 Xcode 工程并编译出未签名的 `.ipa`，由玩家自己签名安装，不上架。
+每个 GitHub Release 自动附上这个 ipa，并注明没有经过真机测试。流程和功能差异见 [iOS 构建](../operations/ios-build.md)。
 
 - 发行平台、性能基线和真机验收清单仍然只有 Android，iOS 构建不作为门禁。
 - Android 内嵌浏览器（`MiniWebView`）在 iOS 上不实现，相关入口隐藏。

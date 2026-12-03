@@ -3,11 +3,11 @@
 > 目的：把「从当前源码打一个能发到 GitHub Releases 的包」这件事固定下来，包括版本号、签名、校验和与说明模板。
 > 适用读者：要发版或做发布验证的人。
 > 前置条件：读过 [Android 构建](android-build.md)，本机已装 Unity 6000.6.7f1 与 Android Build Support。
-> 最后更新：2026-12-03（核对 v1 签名要给 apksigner 加 `--min-sdk-version 23`）
+> 最后更新：2026-12-03（Release 自动附上未签名的 iOS ipa）
 
 ## 概述
 
-本项目是纯开源项目：**只从 GitHub 发布源码与 APK，不上架任何应用商店**。因此没有 AAB、Play Core、商店审核与商店签名流程，需要保证的是另外三件事：
+本项目是纯开源项目：**只从 GitHub 发布源码与 APK，不上架任何应用商店**。每个 Release 还会由 Actions 自动附上一个未签名的 iOS ipa（见[iOS 安装包](#ios-安装包)），它不是正式支持的平台。因此没有 AAB、Play Core、商店审核与商店签名流程，需要保证的是另外三件事：
 
 1. 同一个包名下的签名保持稳定，用户才能「下载新 APK → 直接覆盖安装」，不用卸载（卸载会清掉曲库与历史记录）。
 2. 每个发布包都能被独立重建，并且有校验和可以对照。
@@ -36,6 +36,9 @@ aapt2 dump badging Builds/Release/OpenSekai.apk |
 
 # 5. 生成校验和并写进 release notes
 Get-FileHash Builds/Release/OpenSekai.apk -Algorithm SHA256
+
+# 6. 发布 Release（上传 APK）后，Actions 的 ios-build 自动构建 ipa 并挂到同一个 Release
+gh run list --workflow ios-build.yml --limit 1
 ```
 
 ## 详细说明
@@ -79,6 +82,19 @@ APK 同时带 v1（JAR）和 v2 签名。minSdk 26 时 Android Gradle 插件默�
 4. `aapt2 dump badging` 里 `sdkVersion:'26'`、`targetSdkVersion:'36'`、`native-code:'arm64-v8a'`、权限只有 `INTERNET`。
 5. 用同构建配置的 APK 比较字节数。0.6.0 发布包为 95,176,430 字节（90.77 MiB）。 [Android 构建](android-build.md#060-发布包)
 
+### iOS 安装包
+
+Release 发布（`published`）后，`.github/workflows/ios-build.yml` 会从这个 Release 的 tag 构建未签名的 ipa，
+上传为 `OpenSekaiAtlas-<tag>-unsigned.ipa`，并在 release notes 末尾追加一节「iOS（未签名，需要自签安装）」，
+写明字节数、SHA-256、构建提交和安装说明。这一节以 `<!-- ios-build -->` 开头，重跑时整节替换，所以手写的说明
+要放在它前面。
+
+- 构建要一小时左右，macOS 运行器排队时更久。失败或排不上机器时，在 Actions 里对这次运行点 Re-run failed jobs。
+- 想给一个已有的 Release 补传或重传 ipa：Actions → `ios-build` → Run workflow，`release_tag` 填 tag（例如 `v1.0.2`）。
+  workflow 用所选分支上的版本，代码用 tag 上的版本。v1.0.1 及更早的 tag 没有 iOS 构建入口，补不了。
+- 草稿 Release 不会触发，正式发布后才会。
+- ipa 没有经过真机测试，不进上面的发布前检查。详见 [iOS 构建](ios-build.md)。
+
 ### release notes 模板
 
 ```markdown
@@ -100,6 +116,8 @@ APK 同时带 v1（JAR）和 v2 签名。minSdk 26 时 Android Gradle 插件默�
 ### 已知问题
 - …
 ```
+
+iOS 那一节由 Actions 追加，不用写进模板。
 
 ## 示例
 
