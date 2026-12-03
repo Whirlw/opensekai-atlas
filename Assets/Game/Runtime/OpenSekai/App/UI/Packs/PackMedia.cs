@@ -30,12 +30,15 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _playLoad;
         private AudioClip _clip;
         private uint _builtinPlayback;
+        private const int LOOP_AUDITION_ROUNDS = 3;
+        private const float LOOP_AUDITION_SECONDS = 2f;
         private float _playingUntil;
 
         internal PackMedia(GameObject host)
         {
             _source = host.AddComponent<AudioSource>();
             _source.playOnAwake = false;
+            _source.priority = SoundManager.UI_PRIORITY;
             _source.spatialBlend = 0f;
             _source.ignoreListenerPause = true;
         }
@@ -60,6 +63,7 @@ namespace OpenSekai.App.UI
                 string path = store.IconPath(pack);
                 Texture2D texture = await DecodeAsync(path, pack.Icon.Hash, pack.Icon.File, token);
                 if (texture == null) return null;
+                texture = Shrink(texture, MAX_ICON_SIZE);
                 // Another request for the same icon may have finished while this one decoded.
                 if (_icons.TryGetValue(key, out cached) && cached != null)
                 {
@@ -96,7 +100,7 @@ namespace OpenSekai.App.UI
             string key = item.Media.Hash;
             if (!_previewTextures.TryGetValue(key, out UniTask<Texture2D> load))
             {
-                load = DecodeAsync(item.Path, item.Media.Hash, item.File, CancellationToken.None).Preserve();
+                load = DecodeAsync(item.Path, item.Media.Hash, item.File, CancellationToken.None, ReservePreview).Preserve();
                 _previewTextures[key] = load;
             }
 
@@ -113,11 +117,24 @@ namespace OpenSekai.App.UI
             string bundle = LiveConfig.GetNoteBundleName(Mathf.Clamp(set - 1, 0, 1));
             string name = BuiltinNoteResource(slot);
             if (name == null) return null;
-            Sprite sprite = AssetBundleUtility.LoadAsset<Sprite>(bundle, name);
-            if (sprite != null) return sprite;
+            // Each resource is loaded once for the process: every load takes another reference on the bundle,
+            // and a texture resource would get a new sprite per preview (R-C-g8). The cache is read first.
+            string key = bundle + "/" + name;
+            if (_builtinSprites.TryGetValue(key, out Sprite sprite) && sprite != null) return sprite;
+            sprite = AssetBundleUtility.LoadAsset<Sprite>(bundle, name);
+            if (sprite != null)
+            {
+                _builtinSprites[key] = sprite;
+                return sprite;
+            }
             Texture2D texture = AssetBundleUtility.LoadAsset<Texture2D>(bundle, name);
-            return texture == null ? null : Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f);
+            if (texture == null) return null;
+            sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f);
+            _builtinSprites[key] = sprite;
+            return sprite;
         }
+
+        private static readonly Dictionary<string, Sprite> _builtinSprites = new Dictionary<string, Sprite>(StringComparer.Ordinal);
 
         private static string BuiltinNoteResource(string slot)
         {
@@ -165,6 +182,24 @@ namespace OpenSekai.App.UI
 
             _previewTextures.Clear();
             _loadedPreview.Clear();
+            _previewBytes = 0;
+        }
+
+        /// <summary>
+        /// What one preview card may decode in all. A pack's PNGs compress far better than the 32 MB
+        /// archive limit suggests, and a group can list hundreds of them: past this the tiles show
+        /// as not previewable instead of decoding into an out-of-memory kill (R-I7).
+        /// </summary>
+        internal const long PREVIEW_DECODE_BUDGET = 2L * MaterialPackResolver.MAX_DECODED_BYTES;
+
+        private long _previewBytes;
+
+        internal void ReservePreview(int width, int height)
+        {
+            long bytes = (long)width * height * 4;
+            if (_previewBytes + bytes > PREVIEW_DECODE_BUDGET)
+                throw new InvalidDataException($"预览图合计超出 {PREVIEW_DECODE_BUDGET / (1024 * 1024)} MB，其余不再预览。");
+            _previewBytes += bytes;
         }
 
         private static async UniTaskVoid ReleaseWhenDone(UniTask<Texture2D> load)
@@ -196,22 +231,29 @@ namespace OpenSekai.App.UI
             var cancellation = new CancellationTokenSource();
             _playLoad = cancellation;
             PlayingKey = key;
+            MenuMusic.Hold(_source, true);
             PlaybackChanged?.Invoke();
             try
             {
+                // A hold slot plays only its loop frames in a live, over and over; the audition plays the
+                // same, a few rounds, rather than the whole file the live never plays (X-C6).
+                bool loop = MaterialPackAudio.UsesLoop(item.Slot);
+                int start = loop ? audio.Start : 0;
                 var (wave, samples) = await Task.Run(() =>
                 {
                     byte[] bytes = MaterialPackArchive.ReadVerified(item.Path, audio.Hash);
                     MaterialPackWave read = MaterialPackWave.Read(bytes);
-                    return (read, read.Decode(bytes, 0, read.Frames));
+                    return (read, read.Decode(bytes, start, loop ? audio.End : read.Frames));
                 }, cancellation.Token);
                 if (cancellation.IsCancellationRequested || _playLoad != cancellation) return true;
-                _clip = AudioClip.Create(item.File, wave.Frames, wave.Channels, wave.Rate, false);
+                int frames = samples.Length / wave.Channels;
+                _clip = AudioClip.Create(item.File, frames, wave.Channels, wave.Rate, false);
                 _clip.SetData(samples, 0);
                 _source.clip = _clip;
-                _source.volume = PreviewVolume();
+                _source.loop = loop;
+                _source.volume = SoundManager.Instance.GetEffectVolume(MaterialPackAudio.Cue(item.Slot));
                 _source.Play();
-                _playingUntil = Time.unscaledTime + _clip.length + 0.05f;
+                _playingUntil = Time.unscaledTime + (loop ? Mathf.Max(LOOP_AUDITION_ROUNDS * _clip.length, LOOP_AUDITION_SECONDS) : _clip.length) + 0.05f;
                 return true;
             }
             catch (OperationCanceledException)
@@ -247,7 +289,7 @@ namespace OpenSekai.App.UI
             {
                 sound.LoadSoundBundle(LiveConfig.BUILTIN_HIT_SOUND_BUNDLE, false);
                 sound.LoadSoundBundle(LiveConfig.LIVE_COMMON_SOUND_BUNDLE, false);
-                _builtinPlayback = sound.PlaySE(MaterialPackAudio.Cue(slot), PreviewVolume());
+                _builtinPlayback = sound.PlaySE(MaterialPackAudio.Cue(slot));
             }
             catch (Exception e)
             {
@@ -257,6 +299,7 @@ namespace OpenSekai.App.UI
 
             if (_builtinPlayback == 0) return false;
             PlayingKey = key;
+            MenuMusic.Hold(_source, true);
             _playingUntil = Time.unscaledTime + 4f;
             PlaybackChanged?.Invoke();
             return true;
@@ -283,6 +326,7 @@ namespace OpenSekai.App.UI
 
             bool changed = PlayingKey != null;
             PlayingKey = null;
+            MenuMusic.Hold(_source, false);
             if (changed) PlaybackChanged?.Invoke();
         }
 
@@ -309,19 +353,59 @@ namespace OpenSekai.App.UI
             _icons.Clear();
         }
 
-        private static float PreviewVolume()
-        {
-            ApplicationLocalSettings settings = ApplicationLocalSettings.LoadFromStorage();
-            float se = settings.LiveVolume?.Se ?? 1f;
-            return Mathf.Clamp01(se);
-        }
-
-        private static async UniTask<Texture2D> DecodeAsync(string path, string hash, string name, CancellationToken token)
+        private static async UniTask<Texture2D> DecodeAsync(string path, string hash, string name, CancellationToken token,
+            Action<int, int> reserve = null)
         {
             if (string.IsNullOrEmpty(path)) return null;
             byte[] bytes = await Task.Run(() => MaterialPackArchive.ReadVerified(path, hash), token);
             token.ThrowIfCancellationRequested();
+            if (reserve != null)
+            {
+                var (width, height) = MaterialPackTexture.Dimensions(bytes, name);
+                reserve(width, height);
+            }
+            await DecodeTurn(token);
             return MaterialPackTexture.Decode(bytes, name);
+        }
+
+        // An icon draws at most this large; the pack may ship it at up to 2048² (R-C-g2).
+        private const int MAX_ICON_SIZE = 256;
+        private static int _decodeFrame = -1;
+
+        /// <summary>
+        /// One full decode per rendered frame: a page of icons or a preview grid otherwise decodes all
+        /// of them in the frame their reads finish (R-C-g1, R-C-g2).
+        /// </summary>
+        private static async UniTask DecodeTurn(CancellationToken token)
+        {
+            if (!Application.isPlaying) return;
+            while (_decodeFrame == Time.frameCount) await UniTask.Yield(PlayerLoopTiming.Update, token);
+            _decodeFrame = Time.frameCount;
+        }
+
+        /// <summary>
+        /// A copy no larger than <paramref name="max"/> on either side, made on the GPU; the full-size
+        /// texture is released. The original is kept when the device cannot convert.
+        /// </summary>
+        private static Texture2D Shrink(Texture2D source, int max)
+        {
+            int longest = Mathf.Max(source.width, source.height);
+            if (longest <= max) return source;
+            float scale = (float)max / longest;
+            var small = new Texture2D(Mathf.Max(1, Mathf.RoundToInt(source.width * scale)),
+                Mathf.Max(1, Mathf.RoundToInt(source.height * scale)), TextureFormat.RGBA32, false)
+            {
+                name = source.name,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+            };
+            if (!Graphics.ConvertTexture(source, small))
+            {
+                UnityEngine.Object.Destroy(small);
+                return source;
+            }
+            MaterialPackTexture.Release(source);
+            return small;
         }
 
         internal static bool IsMediaFailure(Exception e) =>

@@ -1,6 +1,6 @@
 # NextRUSH+ 兼容基线
 
-核对日期为 2026-11-18。源码锁定为 `1f086fb6fcc56fcb38cbf9eba6b98dbefc630316`，许可为 MIT，版权归 Kyle Chang（2025）。兼容清单依据 play 模式的注册表、输入字段和实际加载逻辑。 [固定源码及许可证](https://github.com/UntitledCharts/sonolus-next-rush-engine/tree/1f086fb6fcc56fcb38cbf9eba6b98dbefc630316)
+核对日期为 2026-11-18。本文是实体、字段和取值范围的出处，运行时怎么用这些字段见 [原生加载](native-next-rush.md)。源码锁定为 `1f086fb6fcc56fcb38cbf9eba6b98dbefc630316`，许可为 MIT，版权归 Kyle Chang（2025）。兼容清单依据 play 模式的注册表、输入字段和实际加载逻辑。 [固定源码及许可证](https://github.com/UntitledCharts/sonolus-next-rush-engine/tree/1f086fb6fcc56fcb38cbf9eba6b98dbefc630316)
 
 ## 实体分类
 
@@ -14,17 +14,17 @@
 | `DamageNote`、`TransientHiddenDamageTickNote` | 独立伤害键和隐藏伤害点均已接入。隐藏点可沿连接路径附着 |
 | `Fake` 系列 | 32 个 Normal/Critical 组合及 Anchor、Damage、隐藏 Tick、隐藏 Damage Tick 的 Fake 版本均已接入。Fake 只影响几何和显示 |
 | `#TIMESCALE_CHANGE` | 编译链接事件，供原生分组轨迹求值 |
-| `Stage`、`CameraChange`、`StageTransformChange`、`StageMaskChange`、`StagePivotChange`、`StageStyleChange` | P5 |
-| `Skill`、`FeverChance`、`FeverStart` | 约定忽略。保留原始实体，只校验 LevelData 语法 |
+| `Stage`、`CameraChange`、`StageTransformChange`、`StageMaskChange`、`StagePivotChange`、`StageStyleChange` | 动态舞台暂缓（P5），预检报不支持 |
+| `Skill`、`FeverChance`、`FeverStart`、`EditorGroupFolder`、`EditorStageFolder` | 约定忽略。保留原始实体，只校验 LevelData 语法 |
 | `StaticStage`、`_InputManager`、`SlideManager`、`ConnectorSfxManager`、`SlotGlowEffect`、`SlotEffect`、`ComboJudge`、`JudgmentAccuracy`、`DamageFlash`、`ParticleManager` | 引擎生成，作为 LevelData 输入时拒绝 |
 | 其余名称 | 未知输入，拒绝 |
 
-| Normal/Critical 后缀 | 已接入基础运行时 | 待 P4 |
-| --- | --- | --- |
-| 独立 | Tap、Flick、Trace、TraceFlick、Release | |
-| Head | Tap、Flick、Trace、TraceFlick、Release | |
-| Tail | Tap、Flick、Trace、TraceFlick、Release | |
-| 中间或独立接触键 | Tick | |
+| Normal/Critical 后缀 | 已接入 |
+| --- | --- |
+| 独立 | Tap、Flick、Trace、TraceFlick、Release |
+| Head | Tap、Flick、Trace、TraceFlick、Release |
+| Tail | Tap、Flick、Trace、TraceFlick、Release |
+| 中间或独立接触键 | Tick |
 
 候选实体仍需通过字段、值域与引用图检查。预检报告 `NextRushCompatibility.Analyze` 可直接用于不可播放的谱面，提供 revision、每个实体类型的数量、分类及预检阻塞原因。成功编译后的 `RuntimeChartDefinition.NextRushCompatibility` 保留该报告。
 
@@ -35,7 +35,7 @@
 | 实体 | 输入字段 | OpenSekai 当前处理 |
 | --- | --- | --- |
 | LevelData | `bgmOffset`、`entities` | P1 支持有符号偏移，换算规则见 [音乐偏移与演奏时序](native-next-rush.md#音乐偏移与演奏时序) |
-| Initialization | `revision=1`、`initialLife=1000`、`firstCamera` | 记录有效 revision，按 `initialLife` 初始化生命。相机引用需指向 CameraChange，实际使用待 P5 |
+| Initialization | `revision=1`、`initialLife=1000`、`firstCamera` | 接受 revision 0、1、2，缺省为 1；`initialLife` 接受非负 32 位整数，缺省为 1000，用法见 [当前兼容范围](native-next-rush.md#当前兼容范围)。相机引用需指向 CameraChange，实际使用待 P5 |
 | #BPM_CHANGE | `#BEAT`、`#BPM`、可选数值 `meter` | 至少一个事件，BPM 为正，同拍多事件拒绝。OpenSekai 将第 0 拍定为 0 秒，首事件之前沿用首个 BPM。固定版本的 NextRUSH+ 将拍数交给 Sonolus 的 `BeatToTime`；[官方接口说明](https://wiki.sonolus.com/engine-specs/functions/beat-to-time) 未说明首事件之前的规则。客户端对照点为第 4 拍首次设为 90 BPM、背景音乐偏移为 0 时，第 3 拍在 OpenSekai 为 2 秒，Sonolus 实测值待补。`meter` 保留在原谱中 |
 | #TIMESCALE_GROUP | `first`、`forceNoteSpeed` | 编译各组独立轨迹，保留 `editorName`、`editorHidden` 编辑器元数据 |
 | #TIMESCALE_CHANGE | `#BEAT`、`#TIMESCALE`、`#TIMESCALE_SKIP`、`#TIMESCALE_GROUP`、`#TIMESCALE_EASE=0`、`transitionStyle=0`、`hideNotes`、`next` | 已接入分组轨迹。Life Reset Button 附带的 `editorLane` 作为编辑器元数据保留 |

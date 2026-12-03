@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using LitMotion;
 using TMPro;
 using UnityEngine;
@@ -19,30 +20,34 @@ namespace OpenSekai.App.UI
         private const float LENGTH = 2.1f;
         private const int RAYS = 12;
         private const int SPARKS = 18;
+
+        /// <summary>The ring's size, which <see cref="DanScreen.ShapesForEntry"/> draws ahead.</summary>
+        internal const float RING_RADIUS = 200f;
+        internal const float RING_THICKNESS = 6f;
         private const float IMPACT = 0.62f;
         private const float SHINE_AT = 1.2f;
         private const float BUTTON_HEIGHT = 84f;
 
-        private readonly RectTransform _root;
-        private readonly Image _scrim;
-        private readonly RectTransform _rays;
-        private readonly CanvasGroup _rayGroup;
+        private RectTransform _root;
+        private Image _scrim;
+        private RectTransform _rays;
+        private CanvasGroup _rayGroup;
         private readonly Image[] _rayImages = new Image[RAYS];
-        private readonly Image _halo;
-        private readonly Image _ring;
-        private readonly Image _flash;
+        private Image _halo;
+        private Image _ring;
+        private Image _flash;
         private readonly RectTransform[] _sparks = new RectTransform[SPARKS];
         private readonly Image[] _sparkImages = new Image[SPARKS];
         private readonly Vector2[] _sparkPaths = new Vector2[SPARKS];
-        private readonly MedalPlate _plate;
-        private readonly CanvasGroup _plateGroup;
-        private readonly RectTransform _copy;
-        private readonly CanvasGroup _copyGroup;
-        private readonly TextMeshProUGUI _eyebrow;
-        private readonly TextMeshProUGUI _title;
-        private readonly TextMeshProUGUI _note;
-        private readonly CanvasGroup _buttons;
-        private readonly Button _equip;
+        private MedalPlate _plate;
+        private CanvasGroup _plateGroup;
+        private RectTransform _copy;
+        private CanvasGroup _copyGroup;
+        private TextMeshProUGUI _eyebrow;
+        private TextMeshProUGUI _title;
+        private TextMeshProUGUI _note;
+        private CanvasGroup _buttons;
+        private Button _equip;
         private readonly Action _onEquip;
         private readonly Action _onClose;
         private MotionHandle _motion;
@@ -51,10 +56,20 @@ namespace OpenSekai.App.UI
         private bool _impacted;
         private bool _equipped;
 
-        internal DanAwardCeremony(RectTransform parent, Action onEquip, Action onClose)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal DanAwardCeremony(RectTransform parent, Action onEquip, Action onClose, bool stepwise = false)
         {
             _onEquip = onEquip;
             _onClose = onClose;
+            Steps = Build(parent);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the ceremony is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(RectTransform parent)
+        {
             _root = LibraryUi.CreateRect("DanAward", parent);
             LibraryUi.Stretch(_root);
             _scrim = LibraryUi.CreateImage("Scrim", _root, LibraryTheme.Colors.Ground);
@@ -85,8 +100,11 @@ namespace OpenSekai.App.UI
                 _rayImages[i] = ray;
             }
 
-            _ring = LibraryWidgets.Shape("Ring", _root, LibraryShapes.Ring(200f, 6f), Color.clear);
-            LibraryWidgets.Place(_ring.rectTransform, center, center, focus, new Vector2(400f, 400f));
+            yield return null;
+            _ring = LibraryWidgets.Shape("Ring", _root, LibraryShapes.Ring(RING_RADIUS, RING_THICKNESS), Color.clear);
+            LibraryWidgets.Place(_ring.rectTransform, center, center, focus, new Vector2(RING_RADIUS * 2f, RING_RADIUS * 2f));
+
+            yield return null;
 
             var random = new System.Random(20261122);
             for (int i = 0; i < SPARKS; i++)
@@ -102,6 +120,7 @@ namespace OpenSekai.App.UI
                 _sparkImages[i] = spark;
             }
 
+            yield return null;
             _plate = new MedalPlate(_root, "Plate", new Vector2(760f, 160f), glow: true);
             LibraryWidgets.Place(_plate.Root, center, center, focus, _plate.Root.sizeDelta);
             _plateGroup = _plate.Root.gameObject.AddComponent<CanvasGroup>();
@@ -111,6 +130,7 @@ namespace OpenSekai.App.UI
             _flash.raycastTarget = false;
             LibraryWidgets.Place(_flash.rectTransform, center, center, focus, new Vector2(1200f, 700f));
 
+            yield return null;
             _copy = LibraryUi.CreateRect("Copy", _root);
             LibraryWidgets.Place(_copy, center, new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(1400f, 200f));
             _copyGroup = _copy.gameObject.AddComponent<CanvasGroup>();
@@ -155,7 +175,7 @@ namespace OpenSekai.App.UI
 
             for (int i = 0; i < SPARKS; i++) _sparkImages[i].color = i % 3 == 0 ? DanCopy.Pass : (Color32)light;
             _title.text = "取得「" + model.Definition.Label + "」";
-            _note.text = model.NewlyAwarded ? "首次通过，段位牌已收入个人信息，可以随时佩戴展示" : "再次通过这个段位，段位牌已在你的收藏中";
+            _note.text = model.NewlyAwarded ? "首次通过段位，已取得段位牌。可在个人信息中佩戴。" : "再次通过段位。已拥有对应的段位牌。";
             _equipped = model.Equipped;
             BindEquip();
             _root.gameObject.SetActive(true);

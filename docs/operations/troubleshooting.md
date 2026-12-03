@@ -86,14 +86,6 @@ adb shell screencap -p /sdcard/x.png
 adb pull /sdcard/x.png .\x.png
 ```
 
-### 构建产物本机起不来
-
-**症状**：`Builds/.../OpenSekaiLite.exe` 启动即退，`-logFile` 也不生成文件。
-
-**原因**：Unity 玩家默认把 `Player.log` 写到 `%LOCALAPPDATA%\Unity\...`；在受限环境（不可写该目录）里会直接失败。
-
-**处理**：在普通桌面环境运行，或改用真机/CI 验证。
-
 ## 详细说明
 
 ### 常用日志位置
@@ -102,7 +94,8 @@ adb pull /sdcard/x.png .\x.png
 | --- | --- |
 | 编辑器 | `%LOCALAPPDATA%\Unity\Editor\Editor.log` |
 | 玩家（Android） | `adb logcat -s Unity` |
-| 游戏自身 | `%LOCALAPPDATA%Low\OpenSekai\Open Sekai Atlas\OpenSekaiLogs\` |
+| 游戏自身（编辑器里运行） | `%USERPROFILE%\AppData\LocalLow\OpenSekai\OpenSekai\logs\`（`Application.persistentDataPath/logs`，见 `LocalLogs.cs`） |
+| 游戏自身（真机） | 用 [Android 日志采集](android-logs.md) 的脚本读取 |
 
 ## 示例
 
@@ -115,7 +108,7 @@ Get-Content $log -Tail 2000 | Select-String -Pattern 'error CS|Exception|Excepti
 
 ## 常见问题与故障排查
 
-- 上表没覆盖到的现象：先看 [重构日志](../changelog/2026-11-refactor-log.md)，其中记录了大量一次性事故。
+- 上表没覆盖到的现象：[重构日志](../changelog/2026-11-refactor-log.md) 只有摘要，完整过程看 git 历史。
 
 ## 相关文档
 

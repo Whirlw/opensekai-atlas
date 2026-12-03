@@ -88,7 +88,18 @@ namespace Sekai.Core.Live
 
 		public static void OnUpdate(LiveViewBase[] views, float musicTime)
 		{
-			ForEach(views, view => view.OnUpdate(musicTime));
+			// Per frame or per judgment: a plain loop, no closure (R-B-g1).
+			if (views == null) return;
+			foreach (LiveViewBase view in views)
+				if (view != null) view.OnUpdate(musicTime);
+		}
+
+		internal static void OnUpdate(LiveViewBase[] views, float musicTime, float chartTime)
+		{
+			// Per frame or per judgment: a plain loop, no closure (R-B-g1).
+			if (views == null) return;
+			foreach (LiveViewBase view in views)
+				if (view != null) view.OnUpdateFrame(musicTime, chartTime);
 		}
 
 		public static void CreateNotePool(LiveViewBase[] views, Dictionary<(NoteCategory, NoteType), int> notePoolCount)
@@ -96,29 +107,66 @@ namespace Sekai.Core.Live
 			ForEach(views, view => view.CreateNotePool(notePoolCount));
 		}
 
+		/// <summary>Each view's <see cref="LiveViewBase.SetupSteps"/> in turn, a piece per step.</summary>
+		public static IEnumerable<object> SetupSteps(LiveViewBase[] views, BaseLiveController controller)
+		{
+			if (views == null) yield break;
+			foreach (LiveViewBase view in views)
+			{
+				if (view == null) continue;
+				foreach (object step in view.SetupSteps(controller)) yield return step;
+			}
+		}
+
+		/// <summary>Each view's <see cref="LiveViewBase.CreateNotePoolSteps"/> in turn, a piece per step.</summary>
+		public static IEnumerable<object> CreateNotePoolSteps(LiveViewBase[] views, Dictionary<(NoteCategory, NoteType), int> notePoolCount)
+		{
+			if (views == null) yield break;
+			foreach (LiveViewBase view in views)
+			{
+				if (view == null) continue;
+				foreach (object step in view.CreateNotePoolSteps(notePoolCount)) yield return step;
+			}
+		}
+
 		public static void SpawnNote(LiveViewBase[] views, NoteBase note)
 		{
-			ForEach(views, view => view.SpawnNote(note));
+			// Per frame or per judgment: a plain loop, no closure (R-B-g1).
+			if (views == null) return;
+			foreach (LiveViewBase view in views)
+				if (view != null) view.SpawnNote(note);
 		}
 
 		public static void UnspawnNote(LiveViewBase[] views, NoteBase note)
 		{
-			ForEach(views, view => view.UnspawnNote(note));
+			// Per frame or per judgment: a plain loop, no closure (R-B-g1).
+			if (views == null) return;
+			foreach (LiveViewBase view in views)
+				if (view != null) view.UnspawnNote(note);
 		}
 
 		public static void JudgmentNote(LiveViewBase[] views, NoteBase note)
 		{
-			ForEach(views, view => view.JudgmentNote(note));
+			// Per frame or per judgment: a plain loop, no closure (R-B-g1).
+			if (views == null) return;
+			foreach (LiveViewBase view in views)
+				if (view != null) view.JudgmentNote(note);
 		}
 
 		public static void JudgmentText(LiveViewBase[] views, NoteBase note)
 		{
-			ForEach(views, view => view.JudgmentText(note));
+			// Per frame or per judgment: a plain loop, no closure (R-B-g1).
+			if (views == null) return;
+			foreach (LiveViewBase view in views)
+				if (view != null) view.JudgmentText(note);
 		}
 
 		public static void InputLane(LiveViewBase[] views, int lane)
 		{
-			ForEach(views, view => view.InputLane(lane));
+			// Per frame or per judgment: a plain loop, no closure (R-B-g1).
+			if (views == null) return;
+			foreach (LiveViewBase view in views)
+				if (view != null) view.InputLane(lane);
 		}
 
 		public static void Unpicked(LiveViewBase[] views, int lane, ref LiveTouch touch)
@@ -139,7 +187,10 @@ namespace Sekai.Core.Live
 
 		public static void UpdateCombo(LiveViewBase[] views, LiveScore score)
 		{
-			ForEach(views, view => view.UpdateCombo(score));
+			// Per frame or per judgment: a plain loop, no closure (R-B-g1).
+			if (views == null) return;
+			foreach (LiveViewBase view in views)
+				if (view != null) view.UpdateCombo(score);
 		}
 
 		public static void SetupScore(LiveViewBase[] views, LiveScore score)
@@ -170,7 +221,10 @@ namespace Sekai.Core.Live
 
 		public static void UpdateLife(LiveViewBase[] views, LiveScore score)
 		{
-			ForEach(views, view => view.UpdateLife(score));
+			// Per frame or per judgment: a plain loop, no closure (R-B-g1).
+			if (views == null) return;
+			foreach (LiveViewBase view in views)
+				if (view != null) view.UpdateLife(score);
 		}
 
 		public static void Result(LiveViewBase[] views, int result)

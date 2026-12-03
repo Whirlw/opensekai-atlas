@@ -55,6 +55,21 @@ namespace OpenSekai.EditorTools.Screenshots
                     UnityEngine.Object.Destroy(gallery);
                 }
 
+                List<string> drawn = DrawnIds();
+                for (int page = 0; page * GALLERY_ROWS < drawn.Count; page++)
+                {
+                    foreach (float time in new[] { _specialTimes[1], _specialTimes[3] })
+                    {
+                        MedalClock.Held = time;
+                        gallery = BuildSpecialGallery(drawn.Skip(page * GALLERY_ROWS).Take(GALLERY_ROWS).ToList());
+                        yield return null;
+                        yield return null;
+                        yield return Capture(shot, stem + "-drawn" + (page + 1) + "-" + Mathf.RoundToInt(time * 100f),
+                            "the other medals drawn their own way, part " + (page + 1), null, time);
+                        UnityEngine.Object.Destroy(gallery);
+                    }
+                }
+
                 gallery = BuildAvatarGallery();
                 yield return null;
                 yield return Capture(shot, stem + "-avatars", "the achievements' avatars", null);
@@ -236,20 +251,28 @@ namespace OpenSekai.EditorTools.Screenshots
             "FCLVL-11", "FCLVL-12", "FCLVL-13", "FCLVL-14", "APLVL-11", "APLVL-12", "APLVL-13", "APLVL-14", "PRISM-01", "ENCORE-01", "CODA-01"
         };
 
-        private static GameObject BuildSpecialGallery()
+        private const int GALLERY_ROWS = 11;
+
+        /// <summary>Every medal drawn its own way but the 特殊 ones, which have their gallery: each series' levels in order.</summary>
+        private static List<string> DrawnIds() => AchievementGoals.All
+            .Where(goal => SpecialPlateArt.Has(goal.Id) && Array.IndexOf(_specialIds, goal.Id) < 0).Select(goal => goal.Id).ToList();
+
+        private static GameObject BuildSpecialGallery() => BuildSpecialGallery(_specialIds);
+
+        /// <summary>A row per medal: its disc reached and not, its plate (the picker's and the profile's), locked, as a thumbnail and as a chip.</summary>
+        private static GameObject BuildSpecialGallery(IReadOnlyList<string> ids)
         {
             RectTransform root = GalleryRoot("Special gallery", out GameObject host);
-            for (int i = 0; i < _specialIds.Length; i++)
+            for (int i = 0; i < ids.Count; i++)
             {
                 float top = 16f + i * 96f;
-                string id = _specialIds[i];
+                string id = ids[i];
                 AddDisc(root, id, AchievementState.Unlocked, 64f, top + 48f, 72f, false);
                 AddDisc(root, id, AchievementState.InProgress, 160f, top + 48f, 72f, true);
                 AddMedal(root, LookOf(id), 230f, top + 8f, new Vector2(400f, 80f), false);
-                AddMedal(root, LookOf(id), 680f, top + 17f, new Vector2(488f, 62f), false);
-                AddMedal(root, LookOf(id), 1206f, top + 18f, new Vector2(258f, 60f), true);
-                AddThumb(root, id, 1506f, top + 27f);
-                AddChip(root, LookOf(id), 1632f, top + 30f);
+                AddMedal(root, LookOf(id), 680f, top + 18f, new Vector2(258f, 60f), true);
+                AddThumb(root, id, 980f, top + 27f);
+                AddChip(root, LookOf(id), 1106f, top + 30f);
             }
 
             return host;
@@ -289,7 +312,7 @@ namespace OpenSekai.EditorTools.Screenshots
         internal static PlayerProfileStore BuildMaster(string root)
         {
             var store = new PlayerProfileStore(root);
-            store.SetAppearance("Atlas", "halo");
+            store.SetAppearance("Atlas", "wave");
             DateTime start = DateTime.UtcNow.AddDays(-30);
             int n = 0;
             void Play(string title, int level, string difficulty, bool perfect)

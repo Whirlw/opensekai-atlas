@@ -6,7 +6,7 @@ Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。
 
 本项目基于上游 [cubeww/OpenSekai](https://github.com/cubeww/OpenSekai) 进行大规模重构与扩展。
 
-**当前项目版本 0.8.0** · [Android 下载](https://github.com/Whirlw/opensekai-atlas/releases) · [游玩指南](docs/guides/play-a-chart.md)
+**当前项目版本 1.0.0** · [Android 下载](https://github.com/Whirlw/opensekai-atlas/releases) · [游玩指南](docs/guides/play-a-chart.md)
 
 ## 游戏功能
 
@@ -14,7 +14,7 @@ Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。
 - **结算与本地成绩**。结算显示分数、评级、最大连击和判定分布。手动完成的成绩保存在本地。
 - **游戏内找谱**。添加 Sonolus 服务器后，可以浏览推荐栏目、用关键词或高级筛选找谱，在详情页试听、查看评论和排行榜，再下载、更新或直接开打。未下载的谱面可临时游玩，打完可直接保存到曲库。也可以添加网页下载站。
 - **管理自己的曲库**。导入、导出或删除曲包，按标题、等级或最近修改排序，切换网格或栏目视图。曲库会记住排序、分组和视图。支持 Open Sekai 曲包（`.oskp` 或符合该曲包格式的 `.zip`），桌面编辑器中也可以导入文件夹。
-- **自定义手感和画面**。调节音符流速、判定延迟、同时押线、2D MV 亮度、音乐与音效音量，选择音符皮肤、打击音与打击特效。帧率可跟随屏幕，也可设为 120、144、165、185 或 240 FPS，实际表现取决于设备。
+- **自定义手感和画面**。调节音符流速、判定延迟、同时押线、2D MV 亮度、音乐与音效音量，选择音符皮肤、打击音与打击特效。帧率可跟随屏幕，也可设为 90、120、144、165、185 或 240 FPS，实际表现取决于设备。
 
 ## 开始游玩
 
@@ -24,11 +24,11 @@ Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。
 
 ## 谱面兼容性
 
-游戏支持 Open Sekai 曲包，以及受支持的 Sonolus 谱面。NextRUSH+ 谱面由本地引擎加载，支持变速、弯曲长条、装饰引导线和伤害键。Sonolus 服务器上的谱面能否游玩取决于其引擎和使用的谱面特性。 [NextRUSH+ 兼容清单](docs/architecture/next-rush-compatibility.md) · [曲包格式](docs/architecture/chart-package.md)
+游戏支持 Open Sekai 曲包，以及 Next SEKAI、Next RUSH 和 NextRUSH+ 的普通谱。可从 Next SEKAI 官方服直接游玩或下载到曲库。遇到动态舞台或非零音符高度时，游戏会提示原因。本地引擎支持变速、弯曲长条、装饰引导线和伤害键。 [服务器游玩与下载](docs/guides/server-chart-downloads.md) · [NextRUSH+ 兼容清单](docs/architecture/next-rush-compatibility.md) · [曲包格式](docs/architecture/chart-package.md)
 
 ## 从源码运行
 
-用 **Unity 6000.6.7f1** 打开仓库，打开 `Assets/Game/Scenes/Library.unity` 并点击 Play。 [环境与运行](docs/getting-started/build-and-run.md) · [Android 构建](docs/operations/android-build.md) · [开发文档](docs/README.md)
+用 **Unity 6000.6.7f1** 打开仓库，打开 `Assets/Game/Scenes/Library.unity` 并点击 Play。 [环境与运行](docs/getting-started/build-and-run.md) · [Android 构建](docs/operations/android-build.md) · [开发文档](docs/README.md) · [参与贡献与提 issue](CONTRIBUTING.md)
 
 ## 许可
 

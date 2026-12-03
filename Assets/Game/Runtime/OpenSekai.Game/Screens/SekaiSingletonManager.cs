@@ -33,7 +33,6 @@ namespace Sekai
 			FramerateUtility.SetFrameRate();
 			EnsureEventSystem();
 			TextMeshProUtility.SetupBuiltinFontAsset();
-			AssetBundleMetaManager.Instance.Initialize();
 			SoundUtility.SetupGlobalSeSettings(GlobalSeSettings.Normal);
 		}
 
@@ -74,6 +73,7 @@ namespace Sekai
 			{
 				// The process can be killed while paused: get what we have onto disk first.
 				LiveTrace.Flush();
+				LocalLogs.FlushSystem();
 				return;
 			}
 

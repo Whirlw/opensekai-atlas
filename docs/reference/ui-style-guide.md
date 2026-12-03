@@ -3,13 +3,13 @@
 > 目的：记录打歌画面以外全部界面的美术风格、数值和现成部件，写新界面时照着做就能和现有界面一致。
 > 适用读者：写界面的开发者（含 AI 助手）、画界面素材的美术。
 > 前置条件：能读 C#；知道界面由代码构建，见 [页面系统](../architecture/screen-system.md)。
-> 最后更新：2026-11-24
+> 最后更新：2026-11-28
 
 ## 概述
 
-范围是开屏、首页、曲库、开局前的加载与曲目信息页、结算、服务器、资源包、个人信息、段位、成就、设置，以及它们的弹卡和提示。打歌画面、HUD 和收尾演出不在范围内；局内的暂停卡用的是同一套弹卡，按 [弹卡](#弹卡librarymodal) 做。
+范围是开屏、首页、曲库、开局前的加载与曲目信息页、结算、服务器、资源包、个人信息、段位、成就、商店、剪辑、设置，以及它们的弹卡和提示。打歌画面、HUD 和收尾演出不在范围内；局内的暂停卡用的是同一套弹卡，按 [弹卡](#弹卡librarymodal) 做。
 
-数值以代码为准。本文的颜色和尺寸抄自 `LibraryTheme.cs` 和 `HomeTheme.cs`，改了代码要同步改这里。没有特别说明时，路径都相对 `Assets/Game/Runtime/OpenSekai/App/UI/`，尺寸单位是 1920×1080 参考分辨率下的画布单位，颜色的百分比是不透明度。
+数值以代码为准。本文的颜色抄自 `UiPalette.cs` 与 `UiThemeCatalog.cs`（`Assets/Game/Runtime/OpenSekai.Game/Shared/UI/`），尺寸抄自 `LibraryTheme.cs` 和 `HomeTheme.cs`，改了代码要同步改这里。没有特别说明时，路径都相对 `Assets/Game/Runtime/OpenSekai/App/UI/`，尺寸单位是 1920×1080 参考分辨率下的画布单位，颜色的百分比是不透明度。
 
 截图中的歌曲、人名、网址和封面都是为本项目虚构和自绘的，可以放心引用。更新办法见 [截图](#截图)。
 
@@ -35,12 +35,39 @@
 | Canvas | `ScreenSpaceCamera`，每个部分自带一台正交相机，同一时刻只开一台 |
 | CanvasScaler | 参考 1920×1080，`MatchWidthOrHeight = 0.5` |
 | 手机 2800×1272 的实际画布 | 约 2136×971 单位，高度比参考少 |
-| 相机 depth | 曲库 100、首页 101、服务器 102、资源包 103、个人信息 104、段位 105、成就 106，新页面往后排 |
+| 相机 depth | 曲库 100、首页 101、服务器 102、资源包 103、个人信息 104、段位 105、成就 106、商店 107、剪辑 108，新页面往后排 |
 | 页边距 | 左右 64（`Spacing.PAGE_MARGIN`），这也是避开刘海和圆角的办法，没有另做安全区 |
 
 竖向空间紧：设计时按高 872～1080 单位检查。弹卡用 `LibraryModal`，它会自动缩短以适应矮屏；整页布局从底部往上排，让多出来或少掉的高度落在中间的留白。
 
 ## 颜色
+
+### 颜色预设
+
+会随主题变的颜色全部放在一份颜色预设里：`UiPalette`（`Assets/Game/Runtime/OpenSekai.Game/Shared/UI/UiPalette.cs`），当前使用的那份是 `UiTheme.Current`。`LibraryTheme.Colors` 和 `HomeTheme.Colors` 里的底色、面、文字、状态、默认强调色和四个部分色都是它的只读视图，写界面时照旧用这两个类，不直接碰 `UiTheme`。下面各表的值是默认预设的值。
+
+- **白色叠层只有一个来源**：`Control`、`ControlActive`、`Hairline`、`Chip`、`CardHighlight` 都是 `Overlay`（默认白色）按固定不透明度得到的；其他不透明度用 `LibraryTheme.Colors.Overlay(alpha)`。投影和压暗用 `Shade(alpha)`（默认黑色）。不要写 `new Color32(255, 255, 255, n)`。
+- **不随主题变的颜色**不进预设：难度、ALL PERFECT / FULL COMBO、Ranked、玩法模式、评级、判定、名次，以及奖牌、成就、头像自己的配色。打歌画面里资源包能替换的部分也不归预设管。
+- **不要把主题色存进 `static readonly` 字段**，那样换预设后还是旧颜色；需要别名就写成属性（`private static Color32 Tint => HomeTheme.Colors.Violet;`）。
+- 代码构建的页面在构建时读颜色，换预设后要重建才会变；prefab 里的图形挂 `UiPaletteTint`，启用时和换预设时自己更新（曲目信息页由生成器挂好）。
+
+### 主题
+
+商店卖 12 套主题（`Sekai.UiThemes` 是价目表，`Themes/UiThemeCatalog.cs` 是它们的样子）。一套主题 = 一份颜色预设 + 一份皮肤（`UiSkin`）。
+
+| 主题 | id | 价格 | 改了什么 |
+| --- | --- | --- | --- |
+| 樱霞 · 薄荷 · 琥珀 · 深海 · 暮紫 · 绯红 · 石墨 · 极夜 | `sakura` `mint` `amber` `abyss` `dusk` `crimson` `graphite` `midnight` | 3000 | 只换色 |
+| 切面 | `facet` | 10000 | 角一刀切平（`UiCorner.Cut`），圆角 ×0.6，按钮的角是高度的 0.3 |
+| 方块 | `block` | 10000 | 圆角最大 6，描边 2 单位 |
+| 票根 | `ticket` | 10000 | 四角各咬掉一个圆（`Scoop`），圆角 ×0.55 |
+| 叶片 | `leaf` | 10000 | 左上、右下大圆角，另两角近乎直角（`Leaf`），圆角 ×1.25 |
+
+- **配色不是逐个颜色写的**：底色、面和文字由默认预设整体转到主题的色相（`UiThemeCatalog.Tinted`，再给一个饱和度倍数和暗部明度倍数），所以每套主题各层之间的明度台阶和默认外观一样；手工挑的只有强调色、三个部分色和字标色。金色在所有主题里都是金币的金色。
+- **皮肤只改默认模版**：`LibraryTheme.Radius` 里的具名圆角（`CHIP` / `COVER_SMALL` / `ROW` / `PANEL` / `CARD`、`HomeTheme.Layout` 的两个）、药丸（`Radius.Pill(height)`，按钮、输入框、标签、分段、开关都走它）和 `LibraryWidgets.Outline` 的描边粗细。用字面半径画的东西（插画、奖牌、头像、圆点、圆盘）不变。
+- **写新界面时**：框用具名圆角，药丸用 `Radius.Pill(height)`，不要写 `height * 0.5f`。切角的皮肤会把这些值返回成负数（`LibraryShapes` 按符号决定怎么切），拿它做布局运算前先取绝对值，放大缩小用 `Radius.Grow`。
+- **换主题的时机**：`UiThemeCatalog.Apply(id)` 换颜色和皮肤；页面在构建时读它们，所以商店里点「使用」后 `HomeScreen.Rebuild()` 把首页、各部分和曲库整个重建，再回到商店。启动和打歌回来时 `LibraryEntryPoint` 按存档（`LiveSettingData.UiThemeId`）应用。金币被收回、主题不再拥有时，和动态背景一样退回默认。
+- 加一套主题：在 `Sekai.UiThemes` 加 id 和价格，在 `UiThemeCatalog.Build` 加它的样子，在 `ShopCopy.Theme` 加名字和说明。id 不改名、不复用。
 
 ### 底色与面
 
@@ -59,7 +86,7 @@
 | `CoverPlaceholder` | `#252C38` | 没有封面时的底 |
 | `Scrim` | `#06080C` 77% | 弹卡后面的遮罩 |
 
-曲库右侧的成绩卡和谱面详情页的内容卡要透出背景光晕，用 `#10141B` 72%。
+曲库右侧的成绩卡和谱面详情页的内容卡要透出背景光晕，用 `CardGlass`（`#10141B` 72%）。
 
 ### 文字
 
@@ -78,7 +105,7 @@
 | --- | --- | --- |
 | `Warning` | `#F5C451` | 缺少音频等不致命的问题 |
 | `Danger` / `DangerSurface` | `#F58080` / 同色 14% | 删除、失败、错误原因 |
-| 成功 | `#7BD88F` | 已下载、剩余生命充足（`DanCopy.Life`） |
+| `Success` | `#7BD88F` | 已下载、已拥有、剩余生命充足 |
 | 通过 | `#FFCE78` | 段位通过（`DanCopy.Pass`） |
 
 ### 强调色与光晕
@@ -200,7 +227,7 @@
 
 | 角色 | 底 | 字 | 用在 |
 | --- | --- | --- | --- |
-| 主按钮（有封面） | 封面强调色 | `TextOnAccent` Bold | 开始演奏、游玩、再玩一次 |
+| 主按钮（有封面） | 封面强调色 | `TextOnAccent` Bold | 开始演奏、游玩、重试 |
 | 主按钮（无封面） | `TextPrimary` | `TextOnAccent` Bold | 添加服务器、保存、开始挑战、导出备份 |
 | 次按钮 | `Control` + 描边 | `TextPrimary` | 取消、下载、试听 |
 | 危险 | `DangerSurface` | `Danger` | 删除、卸载、清空 |
@@ -243,7 +270,7 @@
 ![设置弹卡](../images/ui-style/settings.jpg)
 
 - 标题区高 112，内边距 40，右上角 64 的关闭圆钮；点遮罩等于关闭。不能随手关掉的（导入中、准备挑战）传 `onClose: null`。
-- 常用尺寸：确认 / 操作 780×380～492 · 单列内容 940～1120 宽 · 双列表单 1240×860～900 · 设置 1360×880 · 编辑器与大预览 1500～1640 宽。
+- 常用尺寸：确认 / 操作 780×380～492 · 单列内容 940～1120 宽 · 双列表单 1240×860～900 · 设置 1360×700（标题栏带标签页） · 编辑器与大预览 1500～1640 宽。
 - 内容高度不定时用 `FitToBody`。按钮高 76，贴弹卡底边。
 - 打开：遮罩和卡片 0.22 秒淡入，卡片从 0.96 弹到 1。关闭是立即的，这样连续换卡不会重叠。
 
@@ -270,7 +297,7 @@
 - **切换部分**：卡片放大铺满并过渡到 `Ground`，目标页从同色幕布里升起；返回时反过来。两页之间永远隔着一块纯 `Ground`。[中途一帧](../images/ui-style/home-handoff.jpg)
 - **待机动画**要轻：光点、地球仪、卡扇、徽章上下浮动 8 单位。放进自己的子 Canvas，避免整页重批。
 - 较长的演出（开屏、结算、段位认定、成就解锁）写成**时间的纯函数**，用一条 LitMotion 推进。点屏幕跳到结尾，截图工具能停在任意帧。
-- 首页和服务器、资源包、个人、段位、成就都用 `HomeMotion.Scheduler`（不受 `timeScale` 影响，截图时可换成手动时钟），新页面也用它。持有的 `MotionHandle` 在重播、隐藏和销毁时取消，见 [动画入口规范](../coding-standards/11-animation.md)。
+- 首页和服务器、资源包、个人、段位、成就、商店、剪辑都用 `HomeMotion.Scheduler`（不受 `timeScale` 影响，截图时可换成手动时钟），新页面也用它。持有的 `MotionHandle` 在重播、隐藏和销毁时取消，见 [动画入口规范](../coding-standards/11-animation.md)。
 
 ## 音效
 
@@ -300,26 +327,29 @@
 - 引用界面上的名字用「」。中文和英文、数字之间留空格。
 - 时间一周内写相对时间（刚刚、3 小时前、2 天前），更早写 `2026-11-18`。
 - 英文只用在眉题、判定、难度、评级和专有名词（Best 30、Ranking Score）。
+- 跨页面的用词查阅[玩家可见术语](glossary.md#玩家可见术语)。
 - 一个部分的文案集中放在 `*Copy.cs`（`ResultCopy`、`DanCopy`、`ProfileCopy`、`AchievementCopy`）。
 
 ## 插画与徽章
 
-![七个评级的徽章](../images/ui-style/ranking-badges.jpg)
+![个人评级徽章](../images/ui-style/ranking-badges.jpg)
 
 共同的语言：**几何形 + 染色面 + 实线 + 菱形 + 光点**。画法都是纯数学（有向距离场或三角网格），不依赖 Unity 类型，能在后台线程画、能测试。
 
 | 东西 | 代码 | 规则 |
 | --- | --- | --- |
 | 品牌标 | `Home/BrandArt.cs` | 「A」是透视轨道，横杠是判定线，环是轨道。不改比例，不加字 |
-| 首页插画 | `Home/HomeCards.cs`、`HomePlayerCards.cs` | 只用现成形状拼：地球仪、卡扇、段位牌、奖牌。右侧 280×280 |
-| 评级徽章 | `Result/RankingCrestArt.cs` | 六边形。高一级保留低一级的全部元素再加一层 |
-| 奖牌 | `Medals/MedalArt.cs` | 长方形，和评级区分开。初阶 → 进阶 → 高阶 → 星阶 → 虹阶逐级加框线和菱形，虹阶走棱镜色 |
-| 特殊奖牌 | `Medals/SpecialPlateArt.cs` | 整块单独画，会动 |
-| 奖牌图案、头像 | `Medals/MedalEmblemArt.cs`、`Profile/AvatarArt.cs` | 扁平，主色加同色浅调，白色只留给「亮着」的那一处 |
+| 首页插画 | `Home/HomeCards.cs`、`HomePlayerCards.cs`、`HomeShopArt.cs`、`HomeClipArt.cs`、`HomeMultiplayerCard.cs` | 只用现成形状拼：地球仪、卡扇、段位牌、奖牌、小店、剪辑波形、多人房间。小卡在右侧 280×280；主卡的插画铺满右半张卡、越出上下边 |
+| 评级徽章 | `Result/RankingCrestArt.cs` | 六边形。到银河为止每级加一样东西；星海起换质感（加粗的平涂外框、切面星），每级只多一样自己的东西 |
+| 成就奖牌 | `Medals/SpecialPlateArt.cs` 与各系列的 `SpecialPlateArt.<系列>.cs` | 长方形，和评级区分开。成就奖牌不再分全局的阶：每个系列一套自己的牌面、边框和图案。寻常成就最高一级也只到中档的丰富程度（皆传、真·皆传和三块特殊奖牌是极高难度的成就，特效丰富是有意的，不作参照）；级与级差别要大，低级明显更简单、配色更素（只降低对比度：提亮暗部、把明暗压平，色相和饱和度不变，不调暗也不变灰），每升一级同时多一样东西、对比度向系列的完整配色走一步（细则见 [成就奖牌绘制简报](medal-art-brief.md)）。只有稀有的（原虹阶及以上，`AchievementGoal.MedalRare`）会动，其余整块静止；例外是皆传、真·皆传的 VII、VIII，各有一个简单的动态（皆传一道沿框跑的光，真·皆传框上的颜色缓缓流动）。皆传、真·皆传按难度各分三段：I–VI（Lv.26–31，不算难，按寻常成就画：金色菱形与紫色晶石（比 VII 的水晶粗朴），每级多一颗）、VII–X（Lv.32 起才见难度：每级一座峰或一块晶体；VIII 起配色逐级向 α 过渡）、Lv.36–39（人类极限，最隆重的一套，四级各是一幅画）：α 把 X 的一排峰与晶体聚成一座主峰、一块巨晶；ω 是换成危险色、不断变色的 α，套着一道断开的限制环；第 13 级换成全新主题，皆传是一颗翻滚着等离子的太阳、真·皆传是银河系，图案代替等级字母；第 14 级更像彩蛋：没有牌，整块奖牌就是屏幕上撕开的一道裂缝，皆传的裂缝里是纯黑、真·皆传的是白光，碎屑不断被吸进去，等级是不停变换的乱码。除旧版奖牌（五万键之路等）沿用下一行的阶框外，所有成就系列都已单独画出；段位牌仍用自己的五种模板 |
+| 段位奖牌 | `Medals/MedalArt.cs` | 玩家自建的段位用现成模版：初阶 → 进阶 → 高阶 → 星阶 → 虹阶逐级加框线和菱形，虹阶走棱镜色，都不动 |
+| 奖牌图案、头像 | `Medals/MedalEmblemArt.cs`、`Profile/AvatarArt.cs` | 扁平，主色加同色浅调，白色只留给「亮着」的那一处。头像越难得颜色越全，见下文 |
 
-新增或升级一档时：从现有那一档长出来，保持比例和配色，先出一张离线对照图再接进游戏。走过的弯路：斜面金属、宝石、翅膀都因为像另一个产品被否了。
+新增或升级一档时：从现有那一档长出来，保持比例和配色，先出一张离线对照图再接进游戏。走过的弯路：斜面金属、宝石、翅膀都因为像另一个产品被否了。成就奖牌的离线对照图用 `pwsh -NoProfile -File Tools/medal-lab.ps1 -Series <系列> -Out <png>` 出：不开 Unity，把一个系列每一级在奖励面板、个人信息、选择器（含未取得）、首页小牌、奖励缩略图、图案和圆盘上的样子画在一张图里，会动的再按几个时刻画出动态，并报告顶点数、牌面亮度与彩度、边框亮度和越界。
 
 奖牌面的算法：面 = `Card` 向主色混 26%，左侧色带 27%，描边 75%；未取得时主色向 `TextMuted` 混 75%。头像：底 = `Surface` 向主色混 16%，从上往下一层 36% 的主色渐隐，描边 82%。
+
+头像的配色随得到的难度逐级变全。免费的、1000 金币的和高阶及以下奖牌给的只用主色和它的浅调；3000 金币的和星阶奖牌给的，画里的东西用它本来的颜色（石墨、黄铜、胡桃木、镀铬、纸、黄月亮），主色退到底和一两处点缀，整张两到三个色相；10000 金币的和虹阶、特殊奖牌给的是全彩，多半画一层自己的天空（`AvatarArt.Backdrop`，自下而上两色渐变）盖住底和渐隐，只有描边还是主色。折光之眼连描边也换成白昼折光奖牌那样的渐变边：外圈一道线、里面紧贴一道细线，都从顶部的红经过五色渐变到底部的紫，上面再叠一层和奖牌边框一样的白色渐变，左边最白，过了中线就淡没（`AvatarArt.DrawRim`，画在头像遮罩外面）。眼里的细节也只用光：天上一暖一冷两团光晕和五色的小光点，彩带上下各一道淡淡的光弧（两颗菱形落在弧顶），中心一个十字星芒，横向穿出彩带、在两个眼角各闪一下，竖向只到彩带里，中间的白环外再围一圈光点。第七束光的细节也跟着舞台走：每道彩色光束中间一根亮线，光里飘着几粒尘，空中散着六片各一色的彩纸（不落在同色的光束里），光从票根顶边漫出来、正中闪一下，票根里印一道细金线，票根下面一排七盏脚灯，颜色和光束一一对应。无瑕星图也按虹阶全彩画：深蓝夜空里的黄铜星盘，外圈刻度、四正方位各一颗菱形，背后一道玫红到青的银河，星座连线用银色，每颗星按真实恒星的颜色各发各的光（`_starHues`）。Ranker 是一顶王冠悬在一枚小的寰宇徽章上方，取「排在最前面的人」的意思：王冠三个尖，每个尖从尖顶到底边中点切成明暗两半（和徽章的切面星同一种画法），尖顶各一颗白色宝石，底下一条冠带镶三颗菱形；王冠从左到右走加深的 ALL PERFECT 粉—紫—青（`AvatarArt.Sweep`）。下面的徽章是寰宇徽章的简化：压暗的牌面、左上受光的斜面金属边和中心一颗星，不画外框、光芒和轨道。天上一团粉、一团青的光，周围散几颗四角星。两张的小星点都用 `AvatarArt.Specks` 撒。材质色是 `AvatarArt` 里的共用色（`_graphite`、`_silver`、`_gold`、`_cream`、`_rose`、`_cyan` 等），新画的头像先从里面挑。
 
 对照图：[奖牌各阶](../images/ui-style/medal-tiers.jpg) · [普通系列](../images/ui-style/medal-series.jpg) · [特殊奖牌](../images/ui-style/medal-special.jpg) · [头像](../images/ui-style/avatars.jpg) · [评级升级动画](../images/ui-style/ranking-upgrade.jpg)
 
@@ -331,7 +361,7 @@
 
 开屏：音符落到判定线，轨道收拢成品牌标，字标淡入，标飞进首页左上角。时间线见 [首页、开屏与品牌标](../architecture/home-and-brand.md)。[落下](../images/ui-style/splash-fall.jpg) · [命中](../images/ui-style/splash-hit.jpg) · [字标](../images/ui-style/splash-wordmark.jpg)
 
-首页两页，每页一张主卡（占宽 58.5%）加右侧上下两张小卡，间距 24。卡片的固定结构：英文眉题（部分色）→ 大标题 → 一句说明 → 底部状态；右侧是插画。主卡文字压在一块实心底上，向右渐隐进插画。背景是三团缓慢漂移的品牌色极光加上升的光点。[第二页](../images/ui-style/home-player.jpg) · [滑动中](../images/ui-style/home-swipe.jpg) · [关于](../images/ui-style/about.jpg)
+首页三页，底部页签是「更多」「游玩」「个人」，开在「游玩」。每页一张主卡（占宽 58.5%）加右侧上下两张小卡，间距 24。卡片的固定结构：英文眉题（部分色）→ 大标题 → 一句说明 → 底部状态；右侧是插画。主卡文字压在一块实心底上，向右渐隐进插画。背景是三团缓慢漂移的品牌色极光加上升的光点。[第二页](../images/ui-style/home-player.jpg) · [滑动中](../images/ui-style/home-swipe.jpg) · [关于](../images/ui-style/about.jpg)
 
 ### 曲库
 
@@ -349,7 +379,7 @@
 
 ![结算 ALL PERFECT](../images/ui-style/result-all-perfect.jpg)
 
-左封面右内容：奖项大字（FC 金色、AP 棱镜色并带光晕）→ 评级字母和分数 → 判定条 → 成绩分与 Ranking Score 卡 → 右下「再玩一次」。开场约 2.5 秒（升级时约 3.3 秒），点屏幕跳过。
+左封面右内容的顺序为奖项大字（FC 金色、AP 棱镜色并带光晕）→ 评级字母和分数 → 判定条 → 本局积分与 Ranking Score 卡 → 右下「重试」。开场约 2.5 秒（升级时约 3.3 秒），点屏幕跳过。
 
 [普通](../images/ui-style/result.jpg) · [FULL COMBO](../images/ui-style/result-full-combo.jpg) · [失败](../images/ui-style/result-failed.jpg) · [自动](../images/ui-style/result-auto.jpg) · [成绩未保存](../images/ui-style/result-save-failed.jpg) · [没能开局](../images/ui-style/result-load-error.jpg)
 
@@ -367,15 +397,25 @@
 
 ![个人信息 Best 30](../images/ui-style/profile-best30.jpg)
 
-左资料卡：头像、昵称、Ranking Score 与评级、佩戴的奖牌。右边列表，前三名用金银铜色。[历史](../images/ui-style/profile-history.jpg) · [编辑资料](../images/ui-style/profile-edit.jpg) · [合并预览](../images/ui-style/profile-import.jpg) · [选择奖牌](../images/ui-style/profile-medals.jpg) · [评级徽章](../images/ui-style/ranking-gallery.jpg)
+左资料卡：头像、昵称、Ranking Score 与个人评级、佩戴的奖牌。右边列表，前三名用金银铜色。[历史](../images/ui-style/profile-history.jpg) · [编辑资料](../images/ui-style/profile-edit.jpg) · [合并预览](../images/ui-style/profile-import.jpg) · [选择奖牌](../images/ui-style/profile-medals.jpg) · [评级徽章](../images/ui-style/ranking-gallery.jpg)
 
 ### 段位
 
-左段位列表，右详情；右侧的光和描边用该段位牌的颜色。[段位](../images/ui-style/dan.jpg) · [编辑](../images/ui-style/dan-editor.jpg) · [选择等级](../images/ui-style/dan-grades.jpg) · [粘贴](../images/ui-style/dan-paste.jpg) / [出错](../images/ui-style/dan-paste-error.jpg) · [删除确认](../images/ui-style/dan-delete.jpg) · [准备](../images/ui-style/dan-prepare.jpg) · [曲间休息](../images/ui-style/dan-rest.jpg) · [通过](../images/ui-style/dan-result-pass.jpg) · [认定演出](../images/ui-style/dan-award.jpg) · [未通过](../images/ui-style/dan-result-fail.jpg)
+左段位列表，右详情；右侧的光和描边用该段位牌的颜色。[段位](../images/ui-style/dan.jpg) · [编辑](../images/ui-style/dan-editor.jpg) · [选择段位牌等级](../images/ui-style/dan-grades.jpg) · [粘贴](../images/ui-style/dan-paste.jpg) / [出错](../images/ui-style/dan-paste-error.jpg) · [删除确认](../images/ui-style/dan-delete.jpg) · [准备](../images/ui-style/dan-prepare.jpg) · [曲间休息](../images/ui-style/dan-rest.jpg) · [通过](../images/ui-style/dan-result-pass.jpg) · [认定演出](../images/ui-style/dan-award.jpg) · [未通过](../images/ui-style/dan-result-fail.jpg)
 
 ### 成就
 
 左进度环与统计，右列表。可解锁的行呼吸发光、描边染该成就的颜色；未达成的用进度条。[全部](../images/ui-style/achievements.jpg) · [特殊](../images/ui-style/achievements-special.jpg) · [奖励卡](../images/ui-style/achievements-reward.jpg) · [解锁动画](../images/ui-style/achievements-claim.jpg) · [顶部提示卡](../images/ui-style/achievements-popup.jpg)
+
+### 剪辑
+
+部分色是 Violet。首页「更多」页的主卡是多人模式，还没做：卡片按主卡的规格画（96 号大标题、三行功能说明、底部「即将推出」状态），右半张是一间房，四条倾斜的轨道各属一个座位，三位玩家各选一个难度演奏同一首歌：音符落到判定线、判定字升起、头像下的分数实时增长，第四条空着，座位上的加号在呼吸；点一下整张卡左右抖、提示条说还在路上。剪辑小卡是一段波形：剪辑括号框住保留的部分，播放头按练习模板依次以 0.5x、0.7x、1x 走过，每遍之后歇一下。
+
+剪辑页是「资料卡 + 列表」：左边「我的剪辑」按谱面分组，每段一行，写起止时间、模板与序列，右上角是时长；右边是编辑卡，从上到下是谱面（整行点开选谱）、开始 → 结束与时长、「练习设置」两个开关、练习序列（输入框下面把每一步画成小块，读不出来时输入框描红并写出原因，右端是播放几遍、一轮约多少秒）、模板（点一下套用，右边起名后存为模板），底部是删除、保存或更新剪辑、「选取片段」与「开始练习」。时间可以写 `62.5` 或 `1:02.5`。曲库里没有了的谱面，谱面行变红并提示重新选择。从这页开始的练习结束后，回到这页原来的剪辑上。截图用 `capture-screens.ps1 -MorePage`。
+
+### 商店
+
+部分色是 Gold，和金币一致；三类商品各用一个品牌色：头像 Violet、主题 Rose、动态背景 Periwinkle（`ShopCopy.Tint`）。首页卡片是一间小店：金白条纹遮阳棚、挂着的招牌上转着商店的金币、亮灯的橱窗和半开的门，头像、主题、动态背景三样商品绕着它转。金币（`ShopCoin`）照真币画：左上亮右下暗的凸边、下沉的币面和浮雕星，光扫过时边上闪一下。转动时币面变窄并移向转过来的一侧，另一侧露出有厚度的边，边上是垂直于币面的边齿（站着转的硬币，边齿在屏幕上是横跨边沿的短线，越近上下两端越密越淡）；边朝左时迎光偏亮，朝右时偏暗。小于 64 的金币省掉凸边渐变、边齿和闪光，只留实心的边。左钱包卡：会转的金币（和首页招牌同一个节奏）、余额、金币支出与已兑换件数、兑换记录。设置左侧的刷新按钮和曲库共用样式。点击会清除临时金币并全量重算；余额不足时从最近的兑换开始撤销，收回对应商品，正在使用的头像、主题和动态背景退回默认。主题在兑换卡里和动态背景一样用「使用 / 换回默认」，用上以后整个界面立刻重建成新主题并回到商店。右边是分类标签和四列商品格（`ShopTile`）：上半是商品画面，下面是名称、类别小标签和价格；余额不够时价格变灰，已拥有时描边和底染该商品的颜色、价格换成绿色「已拥有」；正在使用的动态背景在画面右上角加一枚白底深字的「使用中」。点开是兑换卡：左大图，右说明和「价格 / 金币余额 / 兑换后余额」三行，主按钮「兑换」，余额不足或已拥有时按钮写明原因且不可点。已拥有的主题和动态背景用「使用」或「换回默认」。已兑换的头像在「编辑资料」中选择并保存。商品画面全部由形状拼出（`ShopPreview`）：头像是该头像，主题是一张小页面配三枚色块（用该主题自己的底色、卡片色、强调色和切角方式画，不受当前主题影响），动态背景是轨道与判定线，再在轨道尽头加上各自的标志：星轨隧道是三道圆环和卫星，棱镜回廊是方框套菱形框，深空巡航是带环的行星和几颗星，极光平原是三条光带。在售的动态背景有四个：深空巡航、星轨隧道、棱镜回廊 3000 金币，极光平原 10000 金币；只有棱镜回廊用 ALL PERFECT 棱镜色。打歌背景不能抢注意力，宁可偏暗。画法和清单见[游戏内背景重做计划](../plans/live-backgrounds.md)。在售主题有 12 套，见[主题](#主题)。一类还没有商品时，显示该类的空货架和「即将上架」。在售头像按价格分三档：1000 的是原有的六个；3000 的六个（耳机、麦克风、节拍器、磁带、应援棒、小军鼓）比成就头像多几层：零件各有明暗、一道高光、实物该有的小部件，零件用各自材质的颜色；10000 的六个（星冠、水晶音符、银河唱片、日冕、星鲸、凤羽）是全彩，各有自己的天空，另加一层慢速动态（`AvatarArt.DrawMotion`，单独一张画布逐帧重画）：火花轮流闪、唱片转、光沿棱边走、余烬上飘。「编辑资料」里尚未兑换的头像透明度 45%（成就未解锁的是 30%），右下角是金币角标而不是锁。截图用 `capture-screens.ps1 -ShopPage`，最后两张是全部在售头像在两个时刻的图鉴。
 
 ## 写一个新界面
 
@@ -431,7 +471,7 @@ internal sealed class ExamplePanel : IDisposable
 
 ### 自查
 
-- [ ] 没有字面颜色、没有 PNG 切图、没有直接设 `characterSpacing`
+- [ ] 没有字面颜色、没有存进静态字段的主题色、没有 PNG 切图、没有直接设 `characterSpacing`
 - [ ] 一块区域只有一个实心按钮，危险操作要点两次
 - [ ] 外部文本关了富文本，超长会省略
 - [ ] 每个可点的东西有按下反馈和声音，触控区不小于 44
@@ -447,10 +487,10 @@ internal sealed class ExamplePanel : IDisposable
 | --- | --- |
 | 曲库顶栏的返回、刷新、设置圆钮没有描边，其余页面的圆钮有；`AddSettingsButton` 在所有页面都没有 | 用 `ServerWidgets.IconButton`，带描边 |
 | 14、15、16、17、19、21、22、24、25 等字号散落在各处，没有常量 | 取「文字」一节的档位 |
-| 成功绿 `#7BD88F`、名次金、成绩卡底色 `#10141B` 72% 各处重复写字面值 | 先提进主题再用 |
+| 名次金银铜在 `ProfileView` 里写字面值 | 先提进主题再用 |
 | 个人历史的 AP / FC 标签用自己的一对颜色（`ProfileCopy`） | 用 `AllPerfectStops` / `FullCombo*` 同色系 |
 | 内容大卡的圆角 30 在 `ProfileView`、`DanView`、`AchievementView` 里各有一份常量，`Card()` 也各写了一遍；资源包的演示卡和类别卡用 26 | 新页面用 `HomeTheme.Layout.CARD_RADIUS`，能用 `HomeCardFrame` 就用 |
-| 取色和难度色在 `MusicInfoView` 有第二份（程序集隔离） | 改一处要同步另一处 |
+| 封面取色的算法在 `MusicInfoView` 有第二份（程序集隔离）；颜色本身已经共用 `UiPalette` | 改算法要同步另一处 |
 
 ## 截图
 
@@ -459,17 +499,17 @@ internal sealed class ExamplePanel : IDisposable
 更新步骤：
 
 ```powershell
-powershell -File Tools/new-sample-workspace.ps1
+pwsh -NoProfile -File Tools/new-sample-workspace.ps1
 ```
 
 在 Unity 里打开新工作区一次，等导入完成，然后在该目录里：
 
 ```powershell
-powershell -File Tools/capture-screens.ps1 -StyleGuide -OutDir TestResults/screenshots/style-guide
+pwsh -NoProfile -File Tools/capture-screens.ps1 -StyleGuide -OutDir TestResults/screenshots/style-guide
 ```
 
 ```powershell
-powershell -File Tools/export-style-guide-images.ps1 -Source TestResults/screenshots/style-guide
+pwsh -NoProfile -File Tools/export-style-guide-images.ps1 -Source TestResults/screenshots/style-guide
 ```
 
 把 `docs/images/ui-style/` 拷回主工作区提交。参数和示例内容的细节见 [截图工具](../operations/screenshot-tools.md#示例工作区)，录宣传片也用这个工作区。

@@ -87,6 +87,38 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(bindings.Single(x => x.Slot == "audio.long").Source, Is.Null);
         }
 
+        [Test]
+        public async Task UninstallDeletesTheRevisionsFilesRightAwayAndKeepsTheIndexReadable()
+        {
+            var kept = await _store.ImportAsync(SAMPLE);
+            var removed = await _store.ImportAsync(Repack(s => s.Replace("opensekai.sound-check", "another")));
+            string folder = MaterialPackResolver.VersionPath(Path.Combine(_root, "installed"), removed);
+            Assert.That(Directory.Exists(folder), Is.True);
+            _store.Uninstall(removed.PackId, removed.Digest, _store.List().Revision);
+            // Not at some later write: the uninstall card says the files are deleted (R-C-g6).
+            Assert.That(Directory.Exists(folder), Is.False);
+            Assert.That(Directory.Exists(MaterialPackResolver.VersionPath(Path.Combine(_root, "installed"), kept)), Is.True);
+            File.WriteAllText(Path.Combine(_root, "state.json"), "{");
+            Assert.That(new MaterialPackStore(_root).List().Installed.Single().Digest, Is.EqualTo(kept.Digest));
+        }
+
+        [Test]
+        public async Task AnIndexNeitherGenerationReadsCanBeSetAsideAndStartedOver()
+        {
+            await _store.ImportAsync(SAMPLE);
+            _store.SaveSelection(new MaterialAudioSelection(), _store.List().Revision);
+            File.WriteAllText(Path.Combine(_root, "state.json"), "{");
+            File.WriteAllText(Path.Combine(_root, "state.json.bak"), "{");
+            Assert.That(() => new MaterialPackStore(_root), Throws.InstanceOf<Exception>());
+            string aside = MaterialPackStore.SetAside(_root);
+            // Nothing is deleted: the broken index and the files it named are kept for recovery (R-C-g7).
+            Assert.That(File.Exists(Path.Combine(aside, "state.json")), Is.True);
+            Assert.That(Directory.Exists(Path.Combine(aside, "installed")), Is.True);
+            var fresh = new MaterialPackStore(_root);
+            Assert.That(fresh.List().Installed, Is.Empty);
+            Assert.That((await fresh.ImportAsync(SAMPLE)).PackId, Is.Not.Empty);
+        }
+
         [TestCase("Case")]
         [TestCase("Duplicate")]
         [TestCase("Range")]
@@ -117,6 +149,8 @@ namespace OpenSekai.Tests.EditMode
             catch (InvalidDataException) { }
             Assert.That(_store.List().Revision, Is.EqualTo(1));
             Assert.That(_store.List().Installed.Single().Digest, Is.EqualTo(a.Digest));
+            // A refused pack leaves neither staged files nor an unindexed revision behind (X-C10).
+            AssertDirectories(a);
         }
 
         [Test]
@@ -130,12 +164,27 @@ namespace OpenSekai.Tests.EditMode
             try { await _store.ImportAsync(updated, cancel.Token); Assert.Fail("已取消的导入应终止"); }
             catch (OperationCanceledException) { }
             Assert.That(_store.List().Revision, Is.EqualTo(2));
+            AssertDirectories(original);
+            await _store.ImportAsync(SAMPLE);
+            AssertDirectories(original);
             var revision = await _store.ImportAsync(updated);
             Assert.That(revision.PackId, Is.EqualTo(original.PackId));
             Assert.That(revision.Digest, Is.Not.EqualTo(original.Digest));
             Assert.That(_store.List().Installed.Count, Is.EqualTo(2));
             Assert.That(_store.Resolve(_store.List().Audio).Single(x => x.Slot == "audio.tap").Source,
                 Is.EqualTo(original.GroupReference("clicks")));
+            AssertDirectories(original, revision);
+        }
+
+        /// <summary>Nothing is staged, and installed/ holds exactly the folders of <paramref name="packs"/>.</summary>
+        private void AssertDirectories(params InstalledMaterialPack[] packs)
+        {
+            string staging = Path.Combine(_root, "staging");
+            Assert.That(!Directory.Exists(staging) || Directory.GetFileSystemEntries(staging).Length == 0, Is.True, "staging is empty");
+            string installed = Path.Combine(_root, "installed");
+            var folders = Directory.GetDirectories(installed).SelectMany(Directory.GetDirectories)
+                .Select(d => Path.GetFileName(Path.GetDirectoryName(d)) + "/" + Path.GetFileName(d));
+            Assert.That(folders, Is.EquivalentTo(packs.Select(p => p.PackId + "/" + p.Digest)));
         }
 
         [Test]
@@ -149,6 +198,72 @@ namespace OpenSekai.Tests.EditMode
             Assert.DoesNotThrow(() => MaterialPackResolver.Resolve(new[] { pack }, selection, _root));
             slots["audio.perfect"].Hash = new string('0', 64);
             Assert.Throws<InvalidDataException>(() => MaterialPackResolver.Resolve(new[] { pack }, selection, _root));
+        }
+
+        [Test]
+        public async Task ManifestNamesMayBeDecomposedButNotHuge()
+        {
+            Directory.CreateDirectory(_root);
+            // macOS stores "ジ" decomposed (シ + combining voiced mark); such a pack used to be refused (X-C7).
+            const string DECOMPOSED = "sound/ジ.wav";
+            string path = Repack(json => json.Replace("sound/click.wav", DECOMPOSED));
+            using (var zip = ZipFile.Open(path, ZipArchiveMode.Update))
+            {
+                var original = zip.GetEntry("sound/click.wav");
+                using (var from = original.Open())
+                using (var to = zip.CreateEntry(DECOMPOSED).Open()) from.CopyTo(to);
+                original.Delete();
+            }
+            Assert.That((await _store.ImportAsync(path)).Groups[0].Slots["audio.tap"].File, Is.EqualTo(DECOMPOSED));
+
+            // Names shown on every row of the pack page have a length limit (X-C8).
+            try
+            {
+                await _store.ImportAsync(Repack(json => json.Replace("\"Short click\"", "\"" + new string('x', 129) + "\"")));
+                Assert.Fail("a 129-character group name should be refused");
+            }
+            catch (InvalidDataException e) { Assert.That(e.Message, Does.Contain("128")); }
+        }
+
+        [Test]
+        public async Task AComboGroupMayCarryOnlyALayout()
+        {
+            Directory.CreateDirectory(_root);
+            var pack = await _store.ImportAsync(Repack(json =>
+            {
+                var manifest = JObject.Parse(json);
+                ((JArray)manifest["groups"]).Add(new JObject { ["id"] = "placement", ["category"] = "combo",
+                    ["layout"] = new JObject { ["scale"] = new JArray(1.5, 1.5) } });
+                return manifest.ToString();
+            }));
+            Assert.That(pack.Groups.Single(g => g.Id == "placement").Layout, Is.Not.Null);
+        }
+
+        [Test]
+        public async Task ImageCategoriesShareOneTotalTextureBudget()
+        {
+            Directory.CreateDirectory(_root);
+            var pack = await _store.ImportAsync(MixedPack());
+            // 2800² RGBA is just under one category's 32 MB; three fit in the 96 MB total, four do not (X-C4).
+            var configuration = new MaterialPackConfiguration();
+            var categories = new (string group, MaterialGroupSelection selection)[]
+            {
+                ("numbers", configuration.Combo), ("labels", configuration.Judgment), ("effects", configuration.HitFx), ("keys", configuration.Notes)
+            };
+            for (int i = 0; i < categories.Length; i++)
+            {
+                foreach (var sprite in pack.Groups.Single(g => g.Id == categories[i].group).Sprites.Values)
+                {
+                    if (sprite.File == null) continue;
+                    sprite.Width = sprite.Height = 2800;
+                    sprite.Hash = new string((char)('a' + i), 64);
+                }
+            }
+            for (int i = 0; i < 3; i++) categories[i].selection.Groups.Add(pack.GroupReference(categories[i].group));
+            Assert.DoesNotThrow(() => MaterialPackResolver.Validate(new[] { pack }, configuration, _root));
+            configuration.Notes.Groups.Add(pack.GroupReference("keys"));
+            Assert.That(() => MaterialPackResolver.Validate(new[] { pack }, configuration, _root),
+                Throws.InstanceOf<InvalidDataException>().With.Message.Contains("合计"));
         }
 
         [Test]

@@ -8,13 +8,13 @@
 
 ## 切换两套上游打击音
 
-在 **Enable audio ZIP...** 中打开本地目录 `LocalPacks/upstream-audio/32c91d9/hit-sounds/`。选择 `custom01.zip` 后，下一局使用上游第一套打击音；选择 `custom02.zip` 后，下一局使用第二套。旧设置里的打击音编号可以保持原值。两个包各含一个 `audio` 组，覆盖下表从 `tap` 到 `traceCritical` 的全部 13 个槽。倒数、结算和语音继续走各自的内置回退。
+在 **Enable audio ZIP...** 中打开本地目录 `LocalPacks/upstream-audio/32c91d9/hit-sounds/`。选择 `custom01.zip` 后，下一局使用上游第一套打击音；选择 `custom02.zip` 后，下一局使用第二套。旧设置里的打击音编号可以保持原值。两个包各含一个 `audio` 组，覆盖下表从 `tap` 到 `traceCritical` 的全部 13 个槽。倒数和结算继续走各自的内置回退。
 
 清单依据上游 `LiveConfig.GetNoteSeName` 的套装编号、`TapEffectView` 和 `LongTapEffectView` 引用的 cue，以及 `LiveSoundDefine` 的实际字符串生成。每个 cue 对应一段 WAV，叠层音效按 ACB 的各层音量混合，两套共用同一导出增益。普通与 critical 长按的 `loopFrames` 取自各自音库，以采样帧计，右端不包含在循环内。生成脚本、ACB、WAV 和两个 ZIP 均位于本地 `LocalPacks`。[上游固定版本](https://github.com/cubeww/OpenSekai/tree/32c91d90c7e18135fef1a214144cce3fb756b3e5)
 
 ## 制包与调用
 
-ZIP 根目录放 UTF-8 的 `pack.json`。音效文件使用 16 位 PCM WAV、44.1 或 48 kHz、单声道或双声道。清单中的路径使用正斜杠，大小写与 ZIP 条目一致。同包可另放 PNG 和独立的 COMBO、判定文字、判定特效、音符皮肤、轨道和背景组。以下是只替换普通长按音的完整清单，ZIP 中还需有 `sounds/hold.wav`。
+ZIP 根目录放 UTF-8 的 `pack.json`。音效文件使用 16 位 PCM WAV、44.1 或 48 kHz、单声道或双声道。标有「循环」的长按与摩擦持续槽在局内只播 `loopFrames` 区间并反复循环，区间之前的起音不会播出，资源包页的试听也只循环播放这一段。清单中的路径使用正斜杠，大小写与 ZIP 条目一致。同包可另放 PNG 和独立的 COMBO、判定文字、判定特效、音符皮肤、轨道和背景组。以下是只替换普通长按音的完整清单，ZIP 中还需有 `sounds/hold.wav`。
 
 ```json
 {
@@ -30,6 +30,27 @@ ZIP 根目录放 UTF-8 的 `pack.json`。音效文件使用 16 位 PCM WAV、44.
   ]
 }
 ```
+
+### 随包预设的音效来源
+
+在 v1 清单的 `extensions["opensekai.preset"].categories.audio` 中，可以为单个槽位指定来源。例如，下面的第二套以 `sounds-2` 为主组，倒计时由补充组 `sounds-common` 提供，空击始终使用玩家的内置音效。Perfect 随玩家选择的主组切换。
+
+```json
+{
+  "groups": ["sounds-2", "sounds-common"],
+  "overrides": { "audio.tap": null }
+}
+```
+
+如果 Perfect 也要固定，可将同一对象中的 `overrides` 改为：
+
+```json
+{ "audio.tap": null, "audio.perfect": "sounds-1" }
+```
+
+键须为已注册的音效槽位。字符串须为本包内实际提供该槽位的音效组 ID，可以填写主组和补充组以外的组。游戏在应用预设时将该 ID 绑定到预设所属的安装修订。省略的槽位依次查找主组、补充组，最后回退到内置音效。省略整个 `overrides` 或填写 `{}` 均沿用这一查找顺序。
+
+从「资源包」页导入样包，在详情页的「音效」类别里逐组试听。把该预设载入混搭后，复制过来的逐槽选择会保留：在混搭里调整组的顺序或启用别的组都不影响它们，只有停用某个组时，指向该组的逐槽选择才随之移除，保存提示会写明移除了几项。界面还不能单独新建或修改逐槽选择。[最小测试包](../../Tools/fixtures/material-audio-preset.zip)
 
 从 Unity 主线程调用管理接口。单独导入只增加可选修订，显式保存才改变之后的开局。组引用由 `GroupReference` 生成，包含包 ID、内容摘要和组 ID。同类别列表中先提供该槽的组优先，逐槽指定的优先级更高，值为 `null` 表示强制使用内置音效。
 
@@ -49,20 +70,18 @@ long revision = store.SaveSelection(state.Audio, state.Revision);
 
 ## 已接入的音效槽
 
-下表的名称都以 `audio.` 开头。某个打击音槽位缺失或其 WAV 读取失败时，游戏播放内置 `live_se_key` 的同名 cue。所有槽均沿用原播放入口的音量与触发时机。
+槽位名都以 `audio.` 开头，和内置 cue 一一对应，对照表和各 cue 在局内的用途见 [音频需求表](audio-spec.md#音符音效)。某个打击音槽位缺失或其 WAV 读取失败时，游戏播放内置 `live_se_key` 的同名 cue。所有槽均沿用原播放入口的音量与触发时机。换包后按下表验收：
 
-| 槽位后缀 | 使用处和内置 cue | 验收场景 |
-| --- | --- | --- |
-| `tap` | `TapEffectView.Unpicked`，`se_live_tap` | 点空轨道 |
-| `perfect`、`great`、`good`、`critical` | `TapEffectView`、`LiveSoundDefine.NextRushCue`，对应 `se_live_perfect/great/good/critical` | 普通与 critical 音符、不同判定档 |
-| `long`、`longCritical` | `LongTapEffectView`、`NextRushConnectorAudio`，`se_live_long` / `se_live_long_critical` | 按住超过 WAV 时长、松手、重试 |
-| `connect`、`connectCritical` | 连接点，`se_live_connect` / `se_live_connect_critical` | 长条中继 |
-| `flick`、`flickCritical` | 划键，`se_live_flick` / `se_live_flick_critical` | 普通与 critical 划键及摩擦划键 |
-| `trace`、`traceCritical` | 摩擦判定与摩擦保持，`se_live_trace` / `se_live_trace_critical` | 同一 WAV 单次使用全长，保持时使用循环区间 |
-| `countdown` | `CountdownView`，`SE_LIVE_COUNT_DOWN` | 倒数 |
-| `clear`、`fullCombo`、`allPerfect` | `LiveResultView.Execute`，`se_live_clear/full_combo/all_perfect` | 三种成功结果 |
-| `startVoice` | `LiveFrontView`，`se_live_start` | 原设置启用开始语音 |
-| `finishVoice`、`clearVoice`、`fullComboVoice`、`allPerfectVoice` | `LiveResultView.PlayEndVoice`，`se_live_end_finish/clear/perfect/all_perfect` | 启用结束语音后触发失败、耗尽、Clear、FC、AP |
+| 槽位后缀 | 验收场景 |
+| --- | --- |
+| `tap` | 点空轨道 |
+| `perfect`、`great`、`good`、`critical` | 普通与 critical 音符、不同判定档 |
+| `long`、`longCritical` | 按住超过 WAV 时长、松手、重试；NextRUSH 连接条也走这两个槽 |
+| `connect`、`connectCritical` | 长条中继 |
+| `flick`、`flickCritical` | 普通与 critical 划键及摩擦划键 |
+| `trace`、`traceCritical` | 同一 WAV 单次使用全长，保持时使用循环区间 |
+| `countdown` | 倒数 |
+| `clear`、`fullCombo`、`allPerfect` | 三种成功结果 |
 
 ## 已核对的图像入口
 

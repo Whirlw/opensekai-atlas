@@ -40,22 +40,27 @@ namespace OpenSekai.App.UI
             if (_play == null || _hold != null || data.button != PointerEventData.InputButton.Left) return;
             _pointer = data.pointerId;
             _hold = StartCoroutine(Hold(data));
+            LibraryUi.PageHidden += OnPageHidden;
         }
 
         private IEnumerator Hold(PointerEventData data)
         {
             yield return new WaitForSecondsRealtime(0.7f);
             _hold = null;
+            LibraryUi.PageHidden -= OnPageHidden;
             if (!data.dragging && data.eligibleForClick) LongPressed?.Invoke(_play);
         }
 
         public void OnPointerUp(PointerEventData data) { if (data.pointerId == _pointer) Cancel(); }
         public void OnPointerExit(PointerEventData data) { if (data.pointerId == _pointer) Cancel(); }
         private void OnDisable() => Cancel();
+        private void OnCanvasHierarchyChanged() { if (_hold != null && !LibraryUi.IsOnShownCanvas(this)) Cancel(); }
+        private void OnPageHidden(Canvas root) { if (root == LibraryUi.RootCanvasOf(this)) Cancel(); }
         private void Cancel()
         {
             if (_hold != null) StopCoroutine(_hold);
             _hold = null;
+            LibraryUi.PageHidden -= OnPageHidden;
         }
     }
 }

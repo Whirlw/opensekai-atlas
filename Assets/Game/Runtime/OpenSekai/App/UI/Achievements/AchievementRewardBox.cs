@@ -21,6 +21,7 @@ namespace OpenSekai.App.UI
         private readonly Image _trophy;
         private readonly MedalEmblemView _art;
         private readonly SpecialMedalView _special;
+        private readonly MedalFrames.CompactFrame _compact = new();
 
         internal MedalThumb(Transform parent, string name, Vector2 size)
         {
@@ -63,8 +64,7 @@ namespace OpenSekai.App.UI
             bool framed = look.Tier > MedalTiers.LOWEST && (!special || _special.Art.KeepsTierFrame);
             _rim.enabled = !framed && !special;
             _rim.color = HomeTheme.Colors.WithAlpha(light, 190);
-            _frame.enabled = framed;
-            if (framed) _frame.sprite = MedalFrames.Compact(look.Tier, _size);
+            _compact.Show(_frame, framed, look.Tier, _size);
             _frame.color = MedalArt.IsPrismatic(look.Tier) ? Color.white : Color.Lerp(look.Color, Color.white, 0.3f);
             bool drawn = look.Art != null;
             _art.Show(look.Art, light, _size.y * 0.74f);
@@ -76,18 +76,19 @@ namespace OpenSekai.App.UI
             float half = _size.x / _size.y * 0.5f;
             _special.Draw(_size, new PlateSpace(half * 2f, true, -half, half, half));
         }
+
     }
 
     /// <summary>
     /// What a goal gives, in a box at the end of its row: the medal, the avatar or both, dimmed with
-    /// a lock until the goal is reached and checked once it is unlocked. A tap shows it large
+    /// a lock until the goal is reached (a coin alone keeps its color, under the lock) and checked once it is unlocked. A tap shows it large
     /// (<see cref="AchievementRewardPanel"/>).
     /// </summary>
     internal sealed class AchievementRewardBox
     {
         internal const float SIZE = 124f;
 
-        private const float RADIUS = 18f;
+        private static float RADIUS => LibraryTheme.Radius.ROW;
         private const float CAPTION = 26f;
         private const float BADGE = 28f;
 
@@ -100,6 +101,7 @@ namespace OpenSekai.App.UI
         private readonly MedalThumb _medal;
         private readonly RectTransform _avatarSlot;
         private readonly TextMeshProUGUI _caption;
+        private readonly RectTransform _coin;
         private readonly Image _badge;
         private readonly Image _lock;
         private readonly Image _check;
@@ -126,6 +128,10 @@ namespace OpenSekai.App.UI
             _content = content.gameObject.AddComponent<CanvasGroup>();
             _content.blocksRaycasts = false;
             _medal = new MedalThumb(content, "Medal", _medalSize);
+            // The 商店's coin, at rest. Outside the content's fade: see through, its stacked layers wash
+            // out grey; the lock and the plain box already say it is not reached yet.
+            _coin = new ShopCoin(Root, "Coin", 46f, glow: false).Root;
+            LibraryWidgets.Place(_coin, center, center, new Vector2(0f, CAPTION * 0.5f), new Vector2(46f, 46f));
             _avatarSlot = LibraryUi.CreateRect("AvatarSlot", content);
             _caption = LibraryWidgets.Label("RewardCaption", Root, string.Empty, 15f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                 TextAlignmentOptions.Center);
@@ -150,8 +156,7 @@ namespace OpenSekai.App.UI
             string avatarId = progress.Goal.AvatarId;
             bool medal = progress.Goal.GivesMedal;
             bool avatar = avatarId != null;
-            Root.gameObject.SetActive(medal || avatar);
-            if (!medal && !avatar) return;
+            _coin.gameObject.SetActive(!medal && !avatar);
 
             _tint = look.Tint;
             Vector2 center = new Vector2(0.5f, 0.5f);
@@ -180,7 +185,7 @@ namespace OpenSekai.App.UI
                 _avatarSlot.localScale = new Vector3(size / 76f, size / 76f, 1f);
             }
 
-            _caption.text = AchievementCopy.RewardKinds(progress);
+            _caption.text = "+" + ProfileCopy.Number(progress.Goal.CoinReward) + " 金币";
             AchievementState state = progress.State;
             bool unlocked = state == AchievementState.Unlocked;
             bool under = state == AchievementState.InProgress;

@@ -27,6 +27,18 @@ namespace OpenSekai.App.UI
             return Shape(name, parent, LibraryShapes.RoundedRect(radius), color);
         }
 
+        internal static RectTransform CoinIcon(Transform parent, float size)
+        {
+            var face = Panel("Coin", parent, size * 0.5f, HomeTheme.Colors.Gold);
+            Vector2 center = new Vector2(0.5f, 0.5f);
+            Place(face.rectTransform, center, center, Vector2.zero, Vector2.one * size);
+            var rim = Shape("Rim", face.transform, LibraryShapes.Ring(size * 0.41f, size * 0.025f),
+                new Color32(160, 103, 39, 255));
+            Place(rim.rectTransform, center, center, Vector2.zero, Vector2.one * (size * 0.82f));
+            Icon(face.transform, LibraryIcon.Star, new Color32(135, 83, 30, 255), size * 0.45f);
+            return face.rectTransform;
+        }
+
         internal static Image Icon(Transform parent, LibraryIcon icon, Color32 color, float size)
         {
             Image image = LibraryUi.CreateImage(icon + "Icon", parent, color);
@@ -37,21 +49,53 @@ namespace OpenSekai.App.UI
             return image;
         }
 
-        internal static void Outline(Image panel, float radius)
+        /// <summary>
+        /// A hairline around <paramref name="panel"/>. Under a skin of its own the line follows the corner the
+        /// panel was really given, which for a pill or a named radius is not the number the caller knows.
+        /// </summary>
+        /// <param name="parent">Where the line goes; the panel itself unless the panel masks its children.</param>
+        internal static Image Outline(Image panel, float radius, Transform parent = null)
         {
-            Image outline = Shape("Outline", panel.transform, LibraryShapes.Ring(radius, 1f), LibraryTheme.Colors.Hairline);
+            UiSkin skin = UiSkin.Current;
+            if (skin != UiSkin.Default && LibraryShapes.TryGetFrameRadius(panel.sprite, out float framed))
+            {
+                radius = framed;
+            }
+
+            Image outline = Shape("Outline", parent ?? panel.transform, LibraryShapes.Ring(radius, skin.OutlineWidth), LibraryTheme.Colors.Hairline);
             LibraryUi.Stretch(outline.rectTransform);
+            return outline;
         }
 
         internal static Image Shadow(RectTransform parent, float radius, float blur, float drop, byte opacity)
         {
-            Image shadow = Shape("Shadow", parent, LibraryShapes.Shadow(radius, blur), new Color32(0, 0, 0, opacity));
+            Image shadow = Shape("Shadow", parent, LibraryShapes.Shadow(radius, blur), LibraryTheme.Colors.Shade(opacity));
             Inset(shadow.rectTransform, -blur, -blur - drop, -blur, -blur + drop);
             shadow.transform.SetAsFirstSibling();
             return shadow;
         }
 
         /// <summary>Single-line label that ends in an ellipsis when it does not fit.</summary>
+        /// <summary>How far a judgement grade's name and count sit to the right of its <see cref="JudgeBar"/>.</summary>
+        internal const float JUDGE_BAR_INSET = 14f;
+
+        /// <summary>
+        /// The bar of a judgement grade's color that stands to the left of its name and count,
+        /// <paramref name="x"/> from the parent's left edge and inset from its top and bottom.
+        /// </summary>
+        internal static Image JudgeBar(Transform parent, int grade, float x, float bottom, float top)
+        {
+            Image bar = Panel("JudgeBar" + grade, parent, 2f, LibraryTheme.Colors.Judgements[grade]);
+            bar.raycastTarget = false;
+            RectTransform rect = bar.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 0.5f);
+            rect.offsetMin = new Vector2(x, bottom);
+            rect.offsetMax = new Vector2(x + 4f, -top);
+            return bar;
+        }
+
         internal static TextMeshProUGUI Label(
             string name, Transform parent, string text, float fontSize, Color32 color,
             FontStyles style = FontStyles.Normal, TextAlignmentOptions alignment = TextAlignmentOptions.Left)
@@ -70,7 +114,7 @@ namespace OpenSekai.App.UI
             Color32 background, Color32 foreground, float fontSize = LibraryTheme.FontSize.BODY,
             FontStyles style = FontStyles.Normal, UiCue sound = UiCue.Press)
         {
-            Image image = Panel(name, parent, height * 0.5f, background);
+            Image image = Panel(name, parent, LibraryTheme.Radius.Pill(height), background);
             image.raycastTarget = true;
             image.rectTransform.sizeDelta = new Vector2(width, height);
 
@@ -97,7 +141,7 @@ namespace OpenSekai.App.UI
             string name, Transform parent, float height, string placeholderText, LibraryIcon? icon = null,
             float fontSize = LibraryTheme.FontSize.BODY)
         {
-            Image background = Panel(name, parent, height * 0.5f, LibraryTheme.Colors.Control);
+            Image background = Panel(name, parent, LibraryTheme.Radius.Pill(height), LibraryTheme.Colors.Control);
             background.raycastTarget = true;
             Outline(background, height * 0.5f);
             float left = 22f;
@@ -132,7 +176,7 @@ namespace OpenSekai.App.UI
             input.lineType = TMP_InputField.LineType.SingleLine;
             input.caretColor = LibraryTheme.Colors.TextPrimary;
             input.customCaretColor = true;
-            input.selectionColor = new Color32(157, 184, 255, 96);
+            input.selectionColor = LibraryTheme.Colors.Selection;
             input.onSelect.AddListener(_ => background.color = LibraryTheme.Colors.ControlActive);
             input.onDeselect.AddListener(_ => background.color = LibraryTheme.Colors.Control);
             background.gameObject.SetActive(true);
@@ -209,15 +253,36 @@ namespace OpenSekai.App.UI
             }
 
             Play(_pressScale, LibraryTheme.Motion.FAST, LibraryTheme.Motion.ENTER_EASE);
+            LibraryUi.PageHidden -= OnPageHidden;
+            LibraryUi.PageHidden += OnPageHidden;
         }
 
         public void OnPointerUp(PointerEventData eventData)
         {
+            LibraryUi.PageHidden -= OnPageHidden;
             Play(1f, LibraryTheme.Motion.STANDARD, LibraryTheme.Motion.SELECT_EASE);
         }
 
-        private void OnDisable()
+        private void OnDisable() => Release();
+
+        // A page hidden with its canvas switched off: let go of a press as if the control were disabled.
+        private void OnCanvasHierarchyChanged()
         {
+            if (_pressMotion.IsActive() || (_target != null && _target.localScale != Vector3.one))
+            {
+                if (!LibraryUi.IsOnShownCanvas(this)) Release();
+            }
+        }
+
+        // A page hidden with only its camera switched off, while this was held.
+        private void OnPageHidden(Canvas root)
+        {
+            if (root == LibraryUi.RootCanvasOf(this)) Release();
+        }
+
+        private void Release()
+        {
+            LibraryUi.PageHidden -= OnPageHidden;
             _pressMotion.TryCancel();
             _pressMotion = default;
             if (_target != null)

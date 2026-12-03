@@ -18,7 +18,7 @@ namespace OpenSekai.App.UI
         internal const string RANKED_BANNER = "-Ranked-";
         internal const string UNRANKED_BANNER = "-Unranked-";
 
-        private const string REFRESH_LABEL = "刷新Ranked状态";
+        internal const string REFRESH_LABEL = "刷新 Ranked 状态";
         private const float CARD_WIDTH = 1120f;
         private const float COPY_WIDTH = 136f;
         private const float FOOTER_HEIGHT = 56f;
@@ -34,35 +34,49 @@ namespace OpenSekai.App.UI
         private readonly Transform _parent;
         private readonly Func<SongPackageItem, UniTask<RankCheck>> _checkRank;
         private readonly HashSet<string> _refreshing = new(StringComparer.Ordinal);
-        private readonly LibraryModal _modal;
-        private readonly RectTransform _links;
-        private readonly ScrollRect _scroll;
-        private readonly RectTransform _content;
-        private readonly LinkRow _first;
-        private readonly LinkRow _second;
-        private readonly RectTransform _banner;
-        private readonly CanvasGroup _bannerGroup;
-        private readonly Image _glow;
-        private readonly Image _band;
-        private readonly Image _topLine;
-        private readonly Image _bottomLine;
-        private readonly TextMeshProUGUI _bannerText;
-        private readonly TextMeshProUGUI _note;
-        private readonly UnityEngine.UI.Button _refresh;
-        private readonly TextMeshProUGUI _refreshLabel;
+        private LibraryModal _modal;
+        private RectTransform _links;
+        private ScrollRect _scroll;
+        private RectTransform _content;
+        private LinkRow _first;
+        private LinkRow _second;
+        private RectTransform _banner;
+        private CanvasGroup _bannerGroup;
+        private Image _glow;
+        private Image _band;
+        private Image _topLine;
+        private Image _bottomLine;
+        private TextMeshProUGUI _bannerText;
+        private TextMeshProUGUI _note;
+        private UnityEngine.UI.Button _refresh;
+        private TextMeshProUGUI _refreshLabel;
         private LibraryRankRulesPanel _rules;
         private MotionHandle _bannerMotion;
         private bool? _shownRanked;
+        private Sprite _rankedBand;
+        private Sprite _unrankedBand;
 
-        internal LibraryChartInfoPanel(Transform parent, Func<SongPackageItem, UniTask<RankCheck>> checkRank)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal LibraryChartInfoPanel(Transform parent, Func<SongPackageItem, UniTask<RankCheck>> checkRank, bool stepwise = false)
         {
             _parent = parent;
             _checkRank = checkRank;
+            Steps = Build(parent);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the card is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(Transform parent)
+        {
             RectTransform root = LibraryUi.CreateRect("LibraryChartInfo", parent);
             LibraryUi.Stretch(root);
             _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, 0f), "谱面详情", Hide, withSubtitle: true);
             _modal.Subtitle.richText = false;
             RectTransform body = _modal.Body;
+
+            yield return null;
 
             // The banner: a band that fades out toward both sides, edged by two hairlines, the
             // verdict large in the middle.
@@ -85,12 +99,14 @@ namespace OpenSekai.App.UI
             LibraryWidgets.BottomStrip(_bottomLine.rectTransform, 0f, 0f, 8f, 2f);
             _bannerText = LibraryWidgets.Label(
                 "Verdict", _banner, string.Empty, BANNER_FONT_SIZE, Color.white, FontStyles.Bold, TextAlignmentOptions.Center);
-            LibraryUi.UseSpacedCondensedFont(_bannerText, 6f * 100f / BANNER_FONT_SIZE);
+            LibraryUi.UseSpacedCondensedFont(_bannerText, 6f * 100f / BANNER_FONT_SIZE, bakedLetters: true);
             _bannerText.overflowMode = TextOverflowModes.Overflow;
             LibraryUi.Stretch(_bannerText.rectTransform);
 
             _note = PackWidgets.UserLabel("Note", body, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
             _note.textWrappingMode = TextWrappingModes.Normal;
+
+            yield return null;
 
             _links = LibraryUi.CreateRect("Links", body);
             _content = PackWidgets.Scroll(_links, out _scroll);
@@ -111,6 +127,26 @@ namespace OpenSekai.App.UI
                 new Vector2(RULES_WIDTH, FOOTER_HEIGHT));
 
             root.gameObject.SetActive(false);
+            PrepareBandsAsync().Forget();
+        }
+
+        private async UniTask PrepareBandsAsync()
+        {
+            try
+            {
+                _unrankedBand = await LibraryShapes.DitheredBandAsync(UNRANKED_BAND_OPACITY);
+                if (_band == null) return;
+                if (_shownRanked == false) SetBand(_unrankedBand);
+                _rankedBand = await LibraryShapes.DitheredBandAsync(RANKED_BAND_OPACITY);
+                if (_band != null && _shownRanked == true) SetBand(_rankedBand);
+            }
+            catch (OperationCanceledException) { }
+        }
+
+        private void SetBand(Sprite sprite)
+        {
+            _band.sprite = sprite;
+            _band.enabled = sprite != null;
         }
 
         internal bool IsOpen => _modal.IsOpen;
@@ -125,14 +161,14 @@ namespace OpenSekai.App.UI
             SongPackageSource source = item?.Source;
             if (source == null)
             {
-                _first.Bind("来源", "未记录下载地址", copyable: false);
+                _first.Bind("来源", "未记录来源链接", copyable: false);
                 _second.Hide();
             }
             else
             {
                 bool web = source.IsWeb;
                 _first.Bind(web ? "来源网页" : "Sonolus 服务器", source.PageUrl ?? source.SonolusServerUrl);
-                _second.Bind(web ? "下载直链" : "Sonolus 关卡", source.DownloadUrl ?? source.SonolusLevelUrl);
+                _second.Bind(web ? "曲包下载链接" : "Sonolus 谱面", source.DownloadUrl ?? source.SonolusLevelUrl);
             }
 
             _refresh.gameObject.SetActive(item?.RankKey != null);
@@ -174,7 +210,7 @@ namespace OpenSekai.App.UI
         /// <param name="problem">The refresh failure message, if any.</param>
         internal void ShowRank(string problem)
         {
-            bool ranked = LibraryModel.IsRanked(Item);
+            bool ranked = !LibraryModes.Unranked && LibraryModel.IsRanked(Item);
             _bannerText.text = ranked ? RANKED_BANNER : UNRANKED_BANNER;
             _bannerText.enableVertexGradient = ranked;
             if (ranked)
@@ -190,7 +226,7 @@ namespace OpenSekai.App.UI
             }
 
             Color32 tint = ranked ? LibraryTheme.Colors.Ranked : new Color32(255, 255, 255, 255);
-            _band.sprite = LibraryShapes.DitheredBand(ranked ? RANKED_BAND_OPACITY : UNRANKED_BAND_OPACITY);
+            SetBand(ranked ? _rankedBand : _unrankedBand);
             _band.color = tint;
             _topLine.color = _bottomLine.color = WithAlpha(tint, ranked ? (byte)210 : (byte)40);
             _glow.enabled = ranked;
@@ -220,7 +256,8 @@ namespace OpenSekai.App.UI
         /// <summary>The line under the banner: why the chart is or is not Ranked.</summary>
         internal static string RankNote(SongPackageItem item)
         {
-            if (item?.Source == null) return "未记录下载地址，不能参与 Ranked";
+            if (LibraryModes.Unranked) return "当前模式的成绩按 Unranked 记录";
+            if (item?.Source == null) return "未记录来源链接，无法核验 Ranked 状态";
             if (LibraryModel.IsRanked(item)) return "已与发布版本核对，成绩可计入 Best 30";
             if (item.RankKey == null) return "此来源不提供 Ranked 谱面";
             ChartRankCache.Verdict verdict = ChartRankCache.Read(item.RankKey);
@@ -268,6 +305,11 @@ namespace OpenSekai.App.UI
             {
                 RankCheck result = await _checkRank(item);
                 problem = result.Reason;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // Whatever went wrong, the card says 暂时无法更新 and the button can be tried again (X-G9).
+                Debug.LogWarning("[Ranked] Could not refresh " + key + ": " + exception.Message);
             }
             finally
             {
@@ -330,7 +372,7 @@ namespace OpenSekai.App.UI
                 _url.overflowMode = TextOverflowModes.Overflow;
                 Button copy = LibraryWidgets.PillButton("Copy", _root, "复制", () =>
                 {
-                    GUIUtility.systemCopyBuffer = _url.text;
+                    ClipboardImport.Copy(_url.text);
                     _copyLabel.text = "已复制";
                     copied(this);
                 }, COPY_WIDTH, 54f, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Success);

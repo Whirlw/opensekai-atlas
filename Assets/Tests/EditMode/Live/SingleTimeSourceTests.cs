@@ -31,8 +31,6 @@ namespace OpenSekai.Tests.EditMode.Live
 			"TapEffectView.cs",
 			// The capture exports the frame as a correlation key. Durations use realtime seconds.
 			"LatencyCapture.cs",
-			// The home page waits for a rendered frame before building the hidden library.
-			"HomeScreen.cs",
 		};
 
 		private static IEnumerable<FileInfo> RuntimeSources()
@@ -76,6 +74,8 @@ namespace OpenSekai.Tests.EditMode.Live
 		public void JudgingNeverCountsEngineFrames()
 		{
 			var offenders = new List<string>();
+			string interfaceRoot = Path.GetFullPath(Path.Combine(Application_dataPath(), "Game", "Runtime", "OpenSekai", "App", "UI"))
+				+ Path.DirectorySeparatorChar;
 			foreach (FileInfo file in RuntimeSources())
 			{
 				if (Array.IndexOf(_frameCountUsers, file.Name) >= 0)
@@ -83,7 +83,21 @@ namespace OpenSekai.Tests.EditMode.Live
 					continue;
 				}
 
+				// Interface pages spread their building over rendered frames on purpose (one step per
+				// frame, so a tap stays under budget). They judge nothing, so the frame is the right unit.
+				if (Path.GetFullPath(file.FullName).StartsWith(interfaceRoot, StringComparison.OrdinalIgnoreCase))
+				{
+					continue;
+				}
+
 				string text = File.ReadAllText(file.FullName);
+				if (file.Name == "BaseLiveController.cs")
+				{
+					// Autoplay samples its DSP clock once per rendered frame. Only the cache check
+					// and stamp may read the frame counter; all timing calculations are still checked.
+					text = text.Replace("if (_noteClockFrame != Time.frameCount)", string.Empty)
+						.Replace("_noteClockFrame = Time.frameCount;", string.Empty);
+				}
 				if (text.Contains("Time.frameCount"))
 				{
 					offenders.Add(file.Name);

@@ -32,11 +32,11 @@ namespace OpenSekai.App.Server
         }
 
         public string Id { get; }
-        public ServerKind Kind { get; }
+        public ServerKind Kind { get; internal set; }
         public string Name { get; internal set; }
 
         /// <summary>For Sonolus, the server's base address; for a website, the HTTPS page it opens on.</summary>
-        public string Address { get; }
+        public string Address { get; internal set; }
 
         internal JObject AdvancedSearch { get; set; }
 
@@ -91,42 +91,13 @@ namespace OpenSekai.App.Server
         /// <param name="error">Why it was refused, for the UI.</param>
         public ServerEntry TryAdd(ServerKind kind, string name, string address, out string error)
         {
-            error = null;
-            string normalized;
-            if (kind == ServerKind.Sonolus)
+            string normalized = Normalize(kind, address, null, out error);
+            if (normalized == null)
             {
-                if (!SonolusServerAddress.TryParse(address, out SonolusServerAddress parsed, out _, out error))
-                {
-                    return null;
-                }
-
-                normalized = parsed.BaseUrl;
-            }
-            else
-            {
-                normalized = NormalizeWebAddress(address, out error);
-                if (normalized == null)
-                {
-                    return null;
-                }
+                return null;
             }
 
-            foreach (ServerEntry existing in _servers)
-            {
-                if (existing.Kind == kind && SameAddress(existing.Address, normalized))
-                {
-                    error = "已经添加过这个服务器：" + existing.Name;
-                    return null;
-                }
-            }
-
-            string title = string.IsNullOrWhiteSpace(name) ? HostOf(normalized) : name.Trim();
-            if (title.Length > 40)
-            {
-                title = title.Substring(0, 40);
-            }
-
-            var entry = new ServerEntry("user-" + Guid.NewGuid().ToString("N").Substring(0, 12), kind, title, normalized);
+            var entry = new ServerEntry("user-" + Guid.NewGuid().ToString("N").Substring(0, 12), kind, TitleOf(name, normalized), normalized);
             var updated = new List<ServerEntry>(_servers) { entry };
             if (!TrySave(updated, out error))
             {
@@ -162,6 +133,42 @@ namespace OpenSekai.App.Server
             }
 
             entry.Name = title;
+            RaiseChanged();
+            return true;
+        }
+
+        /// <summary>
+        /// Changes a saved server's type, name and address in place, keeping its place in the list.
+        /// Its saved filters stay only while it is still the same server.
+        /// </summary>
+        public bool TryUpdate(ServerEntry entry, ServerKind kind, string name, string address, out string error)
+        {
+            int index = _servers.IndexOf(entry);
+            if (index < 0)
+            {
+                error = "服务器已不在列表中。";
+                return false;
+            }
+
+            string normalized = Normalize(kind, address, entry, out error);
+            if (normalized == null)
+            {
+                return false;
+            }
+
+            string title = TitleOf(name, normalized);
+            JObject search = entry.Kind == kind && SameAddress(entry.Address, normalized) ? entry.AdvancedSearch : null;
+            var updated = new List<ServerEntry>(_servers);
+            updated[index] = new ServerEntry(entry.Id, kind, title, normalized) { AdvancedSearch = search };
+            if (!TrySave(updated, out error))
+            {
+                return false;
+            }
+
+            entry.Kind = kind;
+            entry.Name = title;
+            entry.Address = normalized;
+            entry.AdvancedSearch = search;
             RaiseChanged();
             return true;
         }
@@ -251,6 +258,47 @@ namespace OpenSekai.App.Server
             }
 
             return uri.AbsoluteUri;
+        }
+
+        /// <summary>The address as saved, or null with the reason: unusable, or already in the list (other than <paramref name="self"/>).</summary>
+        private string Normalize(ServerKind kind, string address, ServerEntry self, out string error)
+        {
+            error = null;
+            string normalized;
+            if (kind == ServerKind.Sonolus)
+            {
+                if (!SonolusServerAddress.TryParse(address, out SonolusServerAddress parsed, out _, out error))
+                {
+                    return null;
+                }
+
+                normalized = parsed.BaseUrl;
+            }
+            else
+            {
+                normalized = NormalizeWebAddress(address, out error);
+                if (normalized == null)
+                {
+                    return null;
+                }
+            }
+
+            foreach (ServerEntry existing in _servers)
+            {
+                if (existing != self && existing.Kind == kind && SameAddress(existing.Address, normalized))
+                {
+                    error = "已经添加过这个服务器：" + existing.Name;
+                    return null;
+                }
+            }
+
+            return normalized;
+        }
+
+        private static string TitleOf(string name, string address)
+        {
+            string title = string.IsNullOrWhiteSpace(name) ? HostOf(address) : name.Trim();
+            return title.Length > 40 ? title.Substring(0, 40) : title;
         }
 
         private static string HostOf(string address) =>

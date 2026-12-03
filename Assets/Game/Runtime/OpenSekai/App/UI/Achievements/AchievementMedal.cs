@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using OpenSekai.App.Library;
 using TMPro;
 using UnityEngine;
@@ -42,12 +44,25 @@ namespace OpenSekai.App.UI
         private readonly MedalEmblemView _emblem;
         private readonly Mask _discMask;
         private readonly VectorGraphic _special;
+        private readonly Dictionary<string, SpecialPlateArt> _arts = new Dictionary<string, SpecialPlateArt>(StringComparer.Ordinal);
+        private SpecialPlateArt _shownArt;
         private readonly VectorGraphic _specialMotion;
         private readonly RectTransform _shine;
         private readonly Image _check;
         private readonly Image _checkIcon;
         private readonly Image _flash;
         private Color32 _tint;
+
+        internal static void PrepareShapes(LibraryShapes.RoundPreload shapes, float size, bool withRing)
+        {
+            float disc = DiscSize(size, withRing);
+            shapes.Add(size * 0.5f, size * RING_STROKE);
+            shapes.Add(disc * 0.5f);
+            shapes.Add(disc * 0.5f, Mathf.Max(1.5f, disc * 0.035f));
+            shapes.Add(disc * 0.39f, Mathf.Max(1f, disc * 0.014f));
+        }
+
+        private static float DiscSize(float size, bool withRing) => withRing ? size * (1f - 2f * (RING_STROKE + RING_GAP)) : size;
 
         /// <param name="withRing">Draws the progress ring around the disc; the disc shrinks to make room.</param>
         internal AchievementMedal(Transform parent, string name, float size, bool withRing = true)
@@ -68,7 +83,7 @@ namespace OpenSekai.App.UI
             _track.gameObject.SetActive(withRing);
             _arc.gameObject.SetActive(withRing);
 
-            float disc = withRing ? size * (1f - 2f * (RING_STROKE + RING_GAP)) : size;
+            float disc = DiscSize(size, withRing);
             _body = LibraryUi.CreateRect("MedalBody", Root);
             _body.sizeDelta = new Vector2(disc, disc);
             _special = VectorGraphic.Create("MedalSpecial", _body);
@@ -165,7 +180,7 @@ namespace OpenSekai.App.UI
             Color32 tint = look.Tint;
             _tint = tint;
             Color32 dim = LibraryTheme.Colors.TextMuted;
-            SpecialPlateArt special = lit ? SpecialPlateArt.Create(look.Emblem) : null;
+            SpecialPlateArt special = lit ? Art(look.Emblem) : null;
             BindSpecial(special);
             SetGlow(unlocked ? 0.25f : 0f);
             _track.color = HomeTheme.Colors.Chip;
@@ -193,7 +208,7 @@ namespace OpenSekai.App.UI
 
             bool drawn = look.Glyph == AchievementGlyph.Emblem;
             Color ink = lit ? (Color)DanStyles.Light(tint) : (Color)HomeTheme.Colors.WithAlpha(dim, 210);
-            _emblem.Show(drawn ? look.Emblem : null, ink, _body.sizeDelta.x * (special != null ? 0.5f : 0.46f), !lit);
+            _emblem.Show(drawn ? look.Emblem : null, ink, _body.sizeDelta.x * (special != null ? 0.5f : 0.46f), !lit, disc: true);
             _emblem.Root.anchoredPosition = new Vector2(0f, captioned ? _body.sizeDelta.x * 0.07f : 0f);
 
             Color32 light = Color.Lerp(tint, Color.white, 0.35f);
@@ -208,6 +223,21 @@ namespace OpenSekai.App.UI
             SetCheck(1f);
         }
 
+        /// <summary>
+        /// The drawing of <paramref name="emblem"/> with a disc, or null. Kept per medal: a row scrolled past
+        /// and back made its plate's whole geometry again on every bind (X-E7). Not shared between medals,
+        /// as a drawing keeps the layout of the size it last drew at.
+        /// </summary>
+        private SpecialPlateArt Art(string emblem)
+        {
+            if (string.IsNullOrEmpty(emblem)) return null;
+            if (_arts.TryGetValue(emblem, out SpecialPlateArt art)) return art;
+            art = SpecialPlateArt.Create(emblem);
+            if (art != null && !art.HasDisc) art = null;
+            _arts[emblem] = art;
+            return art;
+        }
+
         private void BindSpecial(SpecialPlateArt special)
         {
             _discMask.showMaskGraphic = special == null;
@@ -215,13 +245,17 @@ namespace OpenSekai.App.UI
             _inner.enabled = special == null;
             if (special == null)
             {
+                _shownArt = null;
                 _special.Hide();
                 _specialMotion.Hide();
                 return;
             }
 
+            // The same drawing again: its mesh is already there.
+            if (ReferenceEquals(special, _shownArt)) return;
+            _shownArt = special;
             _special.Show((mesh, time) => special.Disc(mesh), _body.sizeDelta.x);
-            _specialMotion.Show(special.DiscMotion, _body.sizeDelta.x, true);
+            _specialMotion.Show(special.Animated ? special.DiscMotion : null, _body.sizeDelta.x, true);
         }
 
         /// <param name="strength">0 hides the glow behind the medal, 1 is full.</param>

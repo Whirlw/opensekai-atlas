@@ -40,17 +40,17 @@ namespace OpenSekai.App.UI
             [MaterialCategories.HIT_FX] = new CategoryInfo(MaterialCategories.HIT_FX, "打击特效", "HIT EFFECTS",
                 "打击、长按、轨道反馈与演出", HomeTheme.Colors.Violet, "特效 1", "特效 2"),
             [MaterialCategories.AUDIO] = new CategoryInfo(MaterialCategories.AUDIO, "音效", "SOUNDS",
-                "打击、循环、倒数、结算与语音", HomeTheme.Colors.Periwinkle, "默认音效"),
+                "打击、循环、倒数与结算", HomeTheme.Colors.Periwinkle, "默认音效"),
             [MaterialCategories.JUDGMENT] = new CategoryInfo(MaterialCategories.JUDGMENT, "判定文字", "JUDGMENT",
                 "判定文字与快慢提示", HomeTheme.Colors.Rose),
-            [MaterialCategories.COMBO] = new CategoryInfo(MaterialCategories.COMBO, "COMBO", "COMBO COUNTER",
+            [MaterialCategories.COMBO] = new CategoryInfo(MaterialCategories.COMBO, "连击计数器", "COMBO COUNTER",
                 "标签、数字与光晕", HomeTheme.Colors.Violet),
             [MaterialCategories.LANE] = new CategoryInfo(MaterialCategories.LANE, "轨道", "LANE",
                 "轨道底板、分道线、判定线", HomeTheme.Colors.Periwinkle),
             [MaterialCategories.BACKGROUND] = new CategoryInfo(MaterialCategories.BACKGROUND, "背景", "BACKGROUND",
                 "整组背景图层", HomeTheme.Colors.Rose),
             [MaterialCategories.HUD] = new CategoryInfo(MaterialCategories.HUD, "界面", "HUD",
-                "分数、生命、暂停、倒数与 AUTO", HomeTheme.Colors.Violet),
+                "分数、生命值、暂停、倒数与 AUTO", HomeTheme.Colors.Violet),
             [MaterialCategories.RESULT_FX] = new CategoryInfo(MaterialCategories.RESULT_FX, "结算特效", "RESULT FX",
                 "结算模板部件与整段演出", HomeTheme.Colors.Periwinkle),
         };
@@ -102,11 +102,6 @@ namespace OpenSekai.App.UI
             ["audio.clear"] = new SlotInfo("通关", "倒数与结算"),
             ["audio.fullCombo"] = new SlotInfo("FULL COMBO", "倒数与结算"),
             ["audio.allPerfect"] = new SlotInfo("ALL PERFECT", "倒数与结算"),
-            ["audio.startVoice"] = new SlotInfo("开场语音", "语音"),
-            ["audio.finishVoice"] = new SlotInfo("终了语音", "语音"),
-            ["audio.clearVoice"] = new SlotInfo("通关语音", "语音"),
-            ["audio.fullComboVoice"] = new SlotInfo("FULL COMBO 语音", "语音"),
-            ["audio.allPerfectVoice"] = new SlotInfo("ALL PERFECT 语音", "语音"),
         };
 
         private static readonly Dictionary<string, string> _noteHeads = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -139,7 +134,7 @@ namespace OpenSekai.App.UI
             // HUD.
             ["score"] = "分数", ["life"] = "生命", ["add"] = "加分", ["auto"] = "AUTO", ["continuous"] = "连续自动",
             ["countdown"] = "倒数", ["layout"] = "布局", ["base"] = "底板", ["gaugeBase"] = "进度槽", ["gauge"] = "进度填充",
-            ["rankPlate"] = "评级底板", ["skill"] = "技能高亮", ["normalGauge"] = "普通填充", ["damageGauge"] = "受伤填充",
+            ["rankPlate"] = "成绩评级底板", ["skill"] = "技能高亮", ["normalGauge"] = "普通填充", ["damageGauge"] = "受伤填充",
             ["icon"] = "心形", ["pause"] = "暂停", ["pauseDisabled"] = "暂停（禁用）", ["skip"] = "跳过", ["label"] = "标识",
             ["shade"] = "遮罩", ["text"] = "文字", ["ring"] = "圆环", ["marker"] = "分数线", ["line"] = "线条",
             ["digit"] = "数字", ["outline"] = "描边", ["plus"] = "正号", ["minus"] = "负号", ["rank"] = "评级",
@@ -205,10 +200,13 @@ namespace OpenSekai.App.UI
                 string rest = slot.Substring(ARROW.Length);
                 bool critical = rest.StartsWith("crtcl_", StringComparison.Ordinal);
                 if (critical) rest = rest.Substring("crtcl_".Length);
+                bool down = rest.EndsWith("_down", StringComparison.Ordinal);
+                if (down) rest = rest.Substring(0, rest.Length - "_down".Length);
                 bool diagonal = rest.EndsWith("_diagonal", StringComparison.Ordinal);
                 if (diagonal) rest = rest.Substring(0, rest.Length - "_diagonal".Length);
                 string width = rest.TrimStart('0');
-                return new SlotInfo((critical ? "CRITICAL " : string.Empty) + (diagonal ? "斜划箭头" : "直划箭头") + " · 宽 " + width,
+                string label = down ? (diagonal ? "斜下划箭头" : "直下划箭头") : (diagonal ? "斜划箭头" : "直划箭头");
+                return new SlotInfo((critical ? "CRITICAL " : string.Empty) + label + " · 宽 " + width,
                     critical ? "CRITICAL 方向箭头" : "方向箭头");
             }
 

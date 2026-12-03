@@ -3,7 +3,7 @@
 > 目的：为 13 个内置打击音和 5 个共享演出音提供选材与署名建议。
 > 适用读者：要做音频替换的人、发版前做合规检查的人。
 > 前置条件：读过 [音频素材替换](audio-replacement.md)、[素材来源清单](asset-provenance.md)。
-> 最后更新：2026-11-25
+> 最后更新：2026-12-02
 
 ## 结论先说
 
@@ -61,10 +61,10 @@
 
 ## 三、无论走哪条路线都要做的事
 
-1. 每个随包音频在 `docs/reference/audio-credits.md` 中占一行，登记 bundle、cue、来源、作者、授权、链接、日期和改动。
-2. **CC BY 的作品必须能被用户看到署名**：在「设置」或关于页放一段致谢文本（本项目已有 `docs` 与仓库 README，可在游戏内加一个只读面板）。只写在仓库里通常被认为不够。
-3. **保留原始下载件**：放到 `LocalPacks/audio-sources/`（不进 git），只把处理后的成品入库，便于将来复核授权链条。
-4. 运行 `Tools/audit-audio-provenance.ps1`，核对 `docs/reference/audio-cues.csv` 中每个随包 cue 的署名记录。
+登记署名和运行 `Tools/audit-audio-provenance.ps1` 见 [导入](audio-replacement.md#导入) 第 4–5 步。此外：
+
+1. **CC BY 的作品必须能被用户看到署名**：在「设置」或关于页放一段致谢文本。只写在仓库里通常被认为不够。
+2. **保留原始下载件**：放到 `LocalPacks/audio-sources/`（不进 git），只把处理后的成品入库，便于将来复核授权链条。
 
 ## 四、按 cue 的取材建议（如果去库里找）
 
@@ -76,8 +76,6 @@
 | `se_live_flick` | whoosh / 纸张划过 / 快速挥动 | 反转（swell→cut）更像「划出去」 |
 | `se_live_connect` | 铃、玻璃、双音提示 | 加 0.2 s 短混响 |
 | `se_live_perfect / great / good` | 同一素材三个亮度 | 用同一个源，改低通截止（8k / 4k / 1.5k Hz）保证是一家人 |
-| `se_live_clear / full_combo / all_perfect / end_*` | 上行琶音、镲片、欢呼类 | 与判定音同调性（同一基音或五度关系），避免结算时突兀 |
+| `se_live_clear / full_combo / all_perfect` | 上行琶音、镲片、欢呼类 | 与判定音同调性（同一基音或五度关系），避免结算时突兀 |
 
-## 随包素材
-
-`AudioSource/live_se_key` 提供全部 13 个打击音，外部资源包可以逐项覆盖。`AudioSource/live_se_common` 提供倒计时、过场和三种结算音。替换素材后按导入说明更新运行时 WAV 和署名记录。[音频素材替换](audio-replacement.md)
+随包目录和导入步骤见 [音频外部音源包](audio-replacement.md)。

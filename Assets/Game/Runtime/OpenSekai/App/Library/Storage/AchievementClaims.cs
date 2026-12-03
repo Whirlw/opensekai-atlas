@@ -7,8 +7,7 @@ using Newtonsoft.Json;
 namespace OpenSekai.App.Library
 {
     /// <summary>
-    /// The goals the player unlocked and when, the one thing about achievements that is saved;
-    /// progress follows from the records. A goal counts as unlocked only while it is also reached.
+    /// Permanent reward claims and the retry starts used to calculate progress.
     /// </summary>
     [JsonObject(MemberSerialization.OptIn)]
     internal sealed class AchievementClaims
@@ -29,7 +28,14 @@ namespace OpenSekai.App.Library
             public string Source;
             [JsonProperty(Required = Required.Always)]
             public DateTimeOffset Time;
+
+            internal static bool IsValid(string id, string scoreKey, string sourceId, string source) =>
+                !string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(scoreKey) &&
+                !string.IsNullOrWhiteSpace(sourceId) && source is ("pause" or "result" or "perfect");
         }
+
+        internal long CoinRewards => _times.Keys.Concat(_times.Keys.SelectMany(Successors)).Distinct(StringComparer.Ordinal)
+            .Sum(id => (long)(AchievementGoals.Find(id)?.CoinReward ?? 0));
 
         internal int Count => _times.Count;
         internal int RetryCount => _retryStarts.Count;
@@ -46,16 +52,17 @@ namespace OpenSekai.App.Library
             return next;
         }
 
-        internal AchievementClaims WithoutRetry(string id)
+        internal AchievementClaims AfterHistoryDeletion(CustomMusicScorePlayHistoryRecord deleted)
         {
+            // A missing selection clears the journal. A selected legacy row can itself have no ID.
+            if (deleted != null && (deleted.RecordId == null || !_retryStarts.ContainsKey(deleted.RecordId))) return this;
             var next = Copy();
-            if (id == null) next._retryStarts.Clear();
-            else next._retryStarts.Remove(id);
+            if (deleted == null) next._retryStarts.Clear();
+            else next._retryStarts.Remove(deleted.RecordId);
             return next;
         }
 
-        // Legacy keys stay intact for old medal slots and for backup merges. Only a supported,
-        // previously claimed entitlement can grandfather a new goal.
+        // A legacy claim also unlocks its corresponding current goals.
         internal IReadOnlyList<AchievementProgress> Apply(RankingHistory history)
         {
             var legacy = LegacyRewards(history);
@@ -74,26 +81,18 @@ namespace OpenSekai.App.Library
             }).ToArray());
         }
 
-        internal IReadOnlyList<string> WithoutLegacyUnlocks(IReadOnlyList<string> reached, RankingHistory history)
+        internal IReadOnlyList<string> WithoutUnlocks(IReadOnlyList<string> reached)
         {
-            if (!AchievementGoals.Legacy.Any(goal => _times.ContainsKey(goal.Id))) return reached;
-            var inherited = LegacyRewards(history).SelectMany(goal => Successors(goal.Id)).ToHashSet();
-            return Array.AsReadOnly(reached.Where(id => !inherited.Contains(id)).ToArray());
+            if (_times.Count == 0) return reached;
+            var inherited = _times.Keys.SelectMany(Successors).ToHashSet();
+            return Array.AsReadOnly(reached.Where(id => !_times.ContainsKey(id) && !inherited.Contains(id)).ToArray());
         }
 
         internal AchievementProgress[] LegacyRewards(RankingHistory history) => history.ReadLegacyAchievements()
             .Select(WithClaim).Where(goal => goal.State == AchievementState.Unlocked).ToArray();
 
-        internal IReadOnlyList<AchievementProgress> Rewards(RankingHistory history)
-        {
-            var legacy = LegacyRewards(history);
-            // The inherited HIT plate keeps its original appearance and slot key. A separately
-            // claimed modern plate (for example in a merged backup) is also an owned reward.
-            var inheritedHits = legacy.Where(row => row.Metric == AchievementMetric.ManualHits)
-                .SelectMany(row => Successors(row.Id)).ToHashSet();
-            return Apply(history).Where(row => !inheritedHits.Contains(row.Id) || _times.ContainsKey(row.Id))
-                .Concat(legacy).ToArray();
-        }
+        internal IReadOnlyList<AchievementProgress> Rewards(RankingHistory history) =>
+            Apply(history).Concat(LegacyRewards(history).Where(row => row.Goal.AvatarId != null)).ToArray();
 
         private AchievementProgress WithClaim(AchievementProgress goal) =>
             goal.WithClaim(_times.TryGetValue(goal.Id, out var time) ? time : (DateTimeOffset?)null);
@@ -119,15 +118,6 @@ namespace OpenSekai.App.Library
             return next;
         }
 
-        /// <summary>Removes claims that lost their supporting history. Unknown IDs survive.</summary>
-        internal AchievementClaims WithoutUnreached(RankingHistory history)
-        {
-            var next = Copy();
-            foreach (var goal in Apply(history).Concat(history.ReadLegacyAchievements()))
-                if (!goal.ReachedAtUtc.HasValue) next._times.Remove(goal.Id);
-            return next;
-        }
-
         /// <summary>Adds what <paramref name="incoming"/> has unlocked; the local time stands where both do. Returns how many are new.</summary>
         internal int Merge(AchievementClaims incoming)
         {
@@ -140,9 +130,8 @@ namespace OpenSekai.App.Library
             AchievementClaims claims;
             try { claims = ProfileBackupArchive.Parse(json).ToObject<AchievementClaims>(); }
             catch (JsonException e) { throw new InvalidDataException("Invalid achievement archive.", e); }
-            if (claims._retryStarts == null || claims._retryStarts.Any(pair => string.IsNullOrWhiteSpace(pair.Key) ||
-                pair.Value == null || string.IsNullOrWhiteSpace(pair.Value.ScoreKey) || string.IsNullOrWhiteSpace(pair.Value.SourceId) ||
-                pair.Value.Source is not ("pause" or "result") || pair.Value.Time == default))
+            if (claims._retryStarts == null || claims._retryStarts.Any(pair => pair.Value == null || pair.Value.Time == default ||
+                !RetryStart.IsValid(pair.Key, pair.Value.ScoreKey, pair.Value.SourceId, pair.Value.Source)))
                 throw new InvalidDataException("Invalid retry start.");
             if (claims._times.Keys.Any(string.IsNullOrWhiteSpace)) throw new InvalidDataException("Invalid unlocked achievement.");
             return claims;

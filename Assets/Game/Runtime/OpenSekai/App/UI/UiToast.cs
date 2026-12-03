@@ -31,7 +31,7 @@ namespace OpenSekai.App.UI
             _group = _toast.gameObject.AddComponent<CanvasGroup>();
             _group.blocksRaycasts = false;
             LibraryWidgets.Shadow(_toast, HEIGHT * 0.5f, 30f, 10f, 140);
-            Image surface = LibraryWidgets.Panel("Surface", _toast, HEIGHT * 0.5f, LibraryTheme.Colors.SurfaceRaised);
+            Image surface = LibraryWidgets.Panel("Surface", _toast, LibraryTheme.Radius.Pill(HEIGHT), LibraryTheme.Colors.SurfaceRaised);
             LibraryUi.Stretch(surface.rectTransform);
             LibraryWidgets.Outline(surface, HEIGHT * 0.5f);
             _icon = LibraryWidgets.Icon(_toast, LibraryIcon.Info, iconColor, 26f);

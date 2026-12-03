@@ -268,19 +268,17 @@ foreach ($entry in $lineLimits) {
 }
 
 # Every file below reaches Resources directly for a reason; anything else must go through
-# ResourceCatalog (fixed assets) or ResourceLoader (dynamic keys) so the path stays in one place.
+# ResourceCatalog (fixed assets) so the path stays in one place. A key computed at runtime is
+# the only reason to load directly, and the file then joins this list with that reason.
 $resourcesAllowlist = @{
     'Assets/Game/Runtime/OpenSekai.Game/Assets/ResourceCatalog.cs' = 'the typed catalog'
-    'Assets/Game/Runtime/OpenSekai.Game/Assets/ResourceLoader.cs' = 'dynamic loader'
     'Assets/Game/Runtime/OpenSekai.Game/Assets/AssetBundleUtility.cs' = 'bundle-then-Resources fallback'
-    'Assets/Game/Runtime/OpenSekai.Game/Assets/AssetManager.cs' = 'asset manager'
     'Assets/Game/Runtime/OpenSekai.Game/Screens/ScreenLayerData.cs' = 'page prefab named by data'
     'Assets/Game/Runtime/OpenSekai.Game/Screens/DialogService.cs' = 'dialog prefab named by the caller'
     'Assets/Game/Runtime/OpenSekai.Game/Screens/ScreenBlurController.cs' = 'serialized blur prefab path'
     'Assets/Game/Runtime/OpenSekai.Game/Live/View/LiveViewFactory.cs' = 'view prefab chosen by config'
     'Assets/Game/Runtime/OpenSekai.Game/Live/View/LiveResultView.cs' = 'result prefab name'
     'Assets/Game/Runtime/OpenSekai.Game/Data/WordingManager.cs' = 'wording table path'
-    'Assets/Game/Runtime/OpenSekai.Game/UI/UIAtlasImageLoader.cs' = 'atlas and sprite names'
     'Assets/Game/Runtime/OpenSekai.Game/Rendering/CameraUtility.cs' = 'camera prefab by path'
     'Assets/Game/Runtime/OpenSekai/App/UI/UiSound.cs' = 'interface sound clip named by its cue'
 }
@@ -294,7 +292,7 @@ foreach ($file in Get-ChildItem -LiteralPath $runtimeRoot -Recurse -File -Filter
     }
 }
 if ($resourcesOffenders.Count -gt 0) {
-    $issues.Add('Direct Resources.Load in a file that is not on the allowlist; use ResourceCatalog or ResourceLoader,')
+    $issues.Add('Direct Resources.Load in a file that is not on the allowlist; use ResourceCatalog,')
     $issues.Add('or add the file to $resourcesAllowlist in Tools/verify-structure.ps1 with the reason it must stay dynamic:')
     $resourcesOffenders | ForEach-Object { $issues.Add("  $_") }
 }

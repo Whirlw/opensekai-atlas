@@ -43,7 +43,7 @@
 4. **成立**。服务直接查 Shared 库和历史键，替换组合根的 Packages 无法覆盖这两步。[PlayService:102](../../../Assets/Game/Runtime/OpenSekai/App/Playback/PlayService.cs#L102)
 5. **成立**。下载导入在后台执行的阶段会回调 progress；当前 UI 消费端用 Volatile.Write，潜在问题在其他调用方的线程预期。[SongPackageManager:266](../../../Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs#L266) [ServerChartDownloads:125](../../../Assets/Game/Runtime/OpenSekai/App/UI/ServerChartDownloads.cs#L125)
 6. **部分成立**。SUS 转换返回对象被丢弃，异常仍会中断安装。能返回空谱的输入缺少与开局同等的可玩性检查，不能推成任意语法错误均能安装。[SongPackageManager:290](../../../Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs#L290) [ChartFileReader:24](../../../Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/ChartFileReader.cs#L24)
-7. **部分成立**。备份有同步解压、导出成功后才删临时目录以及静态状态，恢复路径另有 finally。未找到正常产品调用，属于休眠代码风险。[BackupService:82](../../../Assets/Game/Runtime/OpenSekai/CustomMusicScoreManager/Services/BackupService.cs#L82) [BackupService:117](../../../Assets/Game/Runtime/OpenSekai/CustomMusicScoreManager/Services/BackupService.cs#L117)
+7. **部分成立**。备份有同步解压、导出成功后才删临时目录以及静态状态，恢复路径另有 finally。未找到正常产品调用，属于休眠代码风险。`BackupService:82`、`BackupService:117`（该类已于 2026-12 作为休眠死代码整体删除）
 8. **部分成立**。I/O 错误返回空串并记 warning；最终历史键为空会跳过写入，缓存命中时仍可有有效的键。[SongPackageHash:17](../../../Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageHash.cs#L17) [CustomMusicScorePlayHistoryStorage:42](../../../Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomMusicScorePlayHistoryStorage.cs#L42)
 9. **两项成立**。HUD 的 OnGUI 建样式并格式化文字，仅在该诊断界面生效。评论时间戳只检查正数，超过 DateTimeOffset 范围可抛标准异常。[PerformanceHud](../../../Assets/Game/Runtime/OpenSekai/App/Diagnostics/PerformanceHud.cs) [SonolusModels:546](../../../Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusModels.cs#L546)
 
@@ -114,7 +114,7 @@
 7. **误报**。WhenCovered 注册一次性回调，InvokeCovered 在调用前取走并清空，释放时还会 Drop curtain。正常反复 boot 不会积累该订阅。[LibraryLoadingOverlay:295](../../../Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs#L295) [LibraryLoadingOverlay:311](../../../Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs#L311)
 8. **条件成立**。按钮显隐依赖子层级顺序，只有层级夹杂其他节点时产生错位；长按启动定位使用的根与随后启动的长按对象有别，视觉后果取决于 prefab 结构。[UIPartsDialogButtonGroup](../../../Assets/Game/Runtime/OpenSekai.Game/UI/UIPartsDialogButtonGroup.cs) [TouchEffect:59](../../../Assets/Game/Runtime/OpenSekai.Game/UI/TouchEffect.cs#L59)
 9. **条件成立**。Awake 仅在 refreshColorWhenAwake 为真时读调色板，随后无条件 ResetInteraction。关闭该选项且外部未赋默认色时会写透明色。[GraphicButtonTapEffect:55](../../../Assets/Game/Runtime/OpenSekai.Game/UI/GraphicButtonTapEffect.cs#L55)
-10. **成立**。LoadAsync 同步 Load，返回的元素固定 null，没有检查取消令牌。[UIAtlasImageLoader:75](../../../Assets/Game/Runtime/OpenSekai.Game/UI/UIAtlasImageLoader.cs#L75)
+10. **成立**。LoadAsync 同步 Load，返回的元素固定 null，没有检查取消令牌。`UIAtlasImageLoader:75`（该类已于 2026-12 随无人加载的兑换商店 prefab 一起删除）
 11. **部分成立**。能定位到 ScreenBlurController 和 ScreenCameraStack 整体写 cullingMask。是否需要恢复取决于相机所有权，共用相机才有互相覆盖的问题。[ScreenBlurController:384](../../../Assets/Game/Runtime/OpenSekai.Game/Screens/ScreenBlurController.cs#L384) [ScreenCameraStack:57](../../../Assets/Game/Runtime/OpenSekai.Game/Screens/ScreenCameraStack.cs#L57)
 
 ### M08 平台与资源
@@ -123,7 +123,7 @@
 2. **成立，触发条件比原文窄**。新版 HCA、非次立体声通道且 extraCount>0 时，合计 csCount=128 可通过检查。第一次迭代会读长度 128 数组的下标 128；同为 128 频带但 extraCount=0 不进循环。[HcaDecoder:483](../../../Assets/Game/Runtime/OpenSekai.Game/Platform/AcbDecoder/HcaDecoder.cs#L483) [HcaDecoder:532](../../../Assets/Game/Runtime/OpenSekai.Game/Platform/AcbDecoder/HcaDecoder.cs#L532) [HcaDecoder:1053](../../../Assets/Game/Runtime/OpenSekai.Game/Platform/AcbDecoder/HcaDecoder.cs#L1053)
 3. **部分成立**。直接 IMDCT 和整段交错 PCM 分配可造成较高成本。按 48 kHz、180 秒、双声道、float32 算，输出约 69 MB；实际运算、阻塞和是否走该解码器均依音源而定。[HcaDecoder](../../../Assets/Game/Runtime/OpenSekai.Game/Platform/AcbDecoder/HcaDecoder.cs) [CriAtomShim:124](../../../Assets/Game/Runtime/OpenSekai.Game/Platform/CriWare/CriAtomShim.cs#L124)
 4. **部分成立**。守卫 LateUpdate 及播放器辅助路径会找监听器并产生结果数组。每次播放精确调用次数随分支变化。[CriAtomShim:1452](../../../Assets/Game/Runtime/OpenSekai.Game/Platform/CriWare/CriAtomShim.cs#L1452) [CriAtomShim:1531](../../../Assets/Game/Runtime/OpenSekai.Game/Platform/CriWare/CriAtomShim.cs#L1531)
-5. **成立，严重度依可达性**。资源和平台目录合计 192 行 throw null，CP 子目录为 53 行。未实施的兼容 API 不能一概列为当前 P1。[InputManager](../../../Assets/Game/Runtime/OpenSekai.Game/Platform/InputManager.cs) [UnityWebRequestClient](../../../Assets/Game/Runtime/OpenSekai.Game/Platform/CP/UnityWebRequestClient.cs)
+5. **成立，严重度依可达性**。资源和平台目录合计 192 行 throw null，CP 子目录为 53 行。未实施的兼容 API 不能一概列为当前 P1。[InputManager](../../../Assets/Game/Runtime/OpenSekai.Game/Platform/InputManager.cs) `UnityWebRequestClient`（2026-12 已作为死代码删除）
 6. **部分成立**。StartCategoryDownload 无传输就回进度 1 和成功。单包 DownloadAssetBundle(Async) 却区分 CheckNeedsDownload 的 Error/Success，本地资源加载也会检查结果。[AssetBundleManager:404](../../../Assets/Game/Runtime/OpenSekai.Game/Assets/AssetBundleManager.cs#L404) [AssetManager:352](../../../Assets/Game/Runtime/OpenSekai.Game/Assets/AssetManager.cs#L352)
 7. **成立**。AssetManager.OnDestroy 只 ForceDisposeAll，隐藏父类清理。其影响是单例生命周期与基类契约脱节。[AssetManager:312](../../../Assets/Game/Runtime/OpenSekai.Game/Assets/AssetManager.cs#L312) [SingletonMonoBehaviour:108](../../../Assets/Game/Runtime/OpenSekai.Game/Platform/CP/SingletonMonoBehaviour.cs#L108)
 8. **成立**。行字段读取检查起始字节，多字节字段仍可能超出剩余长度。具体抛出的标准异常取决于读函数，截断输入未统一成 AcbException。[CriUtfTable](../../../Assets/Game/Runtime/OpenSekai.Game/Platform/AcbDecoder/CriUtfTable.cs)
@@ -139,7 +139,7 @@
 5. **部分成立**。LiveContext 的组装入口读取旧单例，随后把依赖交给本局。modules.md 限定的是 App 内的读点；这里属于 Game，未见所称的程序集逆向依赖。[LiveContext:53](../../../Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/LiveContext.cs#L53)
 6. **部分成立**。启用追踪会逐行记日志并刷新，采集启用后可保留 262144 个样本的备用缓冲。31 MB 是依布局估算，普通未启用诊断的打歌不承担全部成本。[LiveTrace](../../../Assets/Game/Runtime/OpenSekai.Game/Shared/Diagnostics/LiveTrace.cs) [LatencyCapture:76](../../../Assets/Game/Runtime/OpenSekai.Game/Shared/Diagnostics/LatencyCapture.cs#L76)
 7. **成立（兼容层）**。SkillData 等有 throw null，LiveEventData 构造与传入的技能、特写数据不对称。与技能范围一并判断优先级。[SkillData](../../../Assets/Game/Runtime/OpenSekai.Game/Data/SkillData.cs) [CutinData](../../../Assets/Game/Runtime/OpenSekai.Game/Data/CutinData.cs) [LiveEventData](../../../Assets/Game/Runtime/OpenSekai.Game/Data/LiveEventData.cs)
-8. **部分成立**。Data 目录中确有 UI MonoBehaviour 和回调绑定。回调能否在实际卸载后访问失效对象还需核调用者、销毁时机。[MaterialExchangeHeaderCeilItem](../../../Assets/Game/Runtime/OpenSekai.Game/Data/MaterialExchangeHeaderCeilItem.cs)
+8. **部分成立**。Data 目录中确有 UI MonoBehaviour 和回调绑定。回调能否在实际卸载后访问失效对象还需核调用者、销毁时机。`MaterialExchangeHeaderCeilItem`（该类与其 prefab 已于 2026-12 作为无人加载的死代码删除）
 9. **成立（风格）**。枚举大小写和 MasterMusic 的公有字段可直接观察；调整序列化名称前需要考虑现有资产。[MasterMusic](../../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterMusic.cs)
 10. **成立（风格）**。公共参数使用下划线前缀。[SusRuntimeConverter](../../../Assets/Game/Runtime/OpenSekai.Game/Shared/Conversion/SusRuntimeConverter.cs) [LiveSettingsStore:19](../../../Assets/Game/Runtime/OpenSekai.Game/Shared/Settings/LiveSettingsStore.cs#L19)
 

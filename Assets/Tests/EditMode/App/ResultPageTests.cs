@@ -26,7 +26,7 @@ namespace OpenSekai.Tests.EditMode
         {
             _previousVolume = UiSound.Volume;
             UiSound.Volume = 0f;
-            _previousHistory = CustomMusicScorePlayHistoryStorage.Ranking;
+            _previousHistory = CustomMusicScorePlayHistoryStorage.RankingOverride;
             _historyRoot = Path.Combine(Path.GetTempPath(), "OpenSekai-ResultPage-" + Guid.NewGuid().ToString("N"));
             CustomMusicScorePlayHistoryStorage.Ranking = new RankingHistory(
                 Path.Combine(_historyRoot, "PlayHistory.jsonl"), new PlayHistorySummaryCache());
@@ -39,7 +39,7 @@ namespace OpenSekai.Tests.EditMode
         public void TearDown()
         {
             UnityEngine.Object.DestroyImmediate(_canvas);
-            CustomMusicScorePlayHistoryStorage.Ranking = _previousHistory;
+            CustomMusicScorePlayHistoryStorage.RankingOverride = _previousHistory;
             UiSound.Volume = _previousVolume;
             if (Directory.Exists(_historyRoot)) Directory.Delete(_historyRoot, true);
         }
@@ -72,9 +72,9 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [TestCase(SettlementExample.FirstClear, "0  →  267", "267", "第 1 名", "基础 267")]
-        [TestCase(SettlementExample.SameChartFullCombo, "267  →  272", "267  →  272", "第 1 名", "基础 267   FC 奖励 +5")]
-        [TestCase(SettlementExample.NewChartAllPerfectTierUp, "7,790  →  7,850", "310", "第 1 名", "基础 300   AP 奖励 +10")]
-        [TestCase(SettlementExample.OutsideBest30, "谱面新纪录在 Best 30 之外，总分持平", "167  →  172", "榜外", "基础 167   FC 奖励 +5")]
+        [TestCase(SettlementExample.SameChartFullCombo, "267  →  272", "267  →  272", "第 1 名", "基础 267   全连奖励 +5")]
+        [TestCase(SettlementExample.NewChartAllPerfectTierUp, "7,790  →  7,850", "310", "第 1 名", "基础 300   全 Perfect 奖励 +10")]
+        [TestCase(SettlementExample.OutsideBest30, "谱面新纪录在 Best 30 之外，总分持平", "167  →  172", "榜外", "基础 167   全连奖励 +5")]
         public void TheContributionLinesDescribeTheRanking(
             SettlementExample example, string standing, string best, string position, string breakdown)
         {
@@ -158,14 +158,71 @@ namespace OpenSekai.Tests.EditMode
         public void ALoadErrorShowsItsReasonAndTheCurrentTotal()
         {
             ResultPage page = Create();
-            page.Show(PlayResult.FromLoadError("Broken", false, string.Empty, "找不到音频文件。"), null, _accent);
+            page.Show(PlayResult.FromLoadError("Broken", false, string.Empty, "找不到音乐文件。"), null, _accent);
             page.Skip();
 
-            Assert.That(Text(page, "Body"), Is.EqualTo("找不到音频文件。"));
+            Assert.That(Text(page, "Body"), Is.EqualTo("找不到音乐文件。"));
             Assert.That(Find<RectTransform>(page, "Judgements").gameObject.activeSelf, Is.False);
             Assert.That(Text(page, "Total"), Is.EqualTo("0"));
-            Assert.That(Text(page, "Status"), Is.EqualTo("曲包没能载入，本局没有开始"));
+            Assert.That(Text(page, "Status"), Is.EqualTo("无法加载曲包，本局未开始"));
             Assert.That(Find<Button>(page, "Retry").GetComponentInChildren<TextMeshProUGUI>().text, Is.EqualTo("重试"));
+        }
+
+        [Test]
+        public void ARunAtAnotherRateIsMarkedInTheColorOfItsJudgementWindows()
+        {
+            ResultPage page = Create();
+            page.Show(SettlementSamples.Create(SettlementExample.FirstClear), null, _accent);
+            page.Skip();
+            Assert.That(Find<RectTransform>(page, "Rate").gameObject.activeSelf, Is.False, "1x is not marked");
+
+            page.Show(SettlementSamples.Create(SettlementExample.FirstClear).WithRate(2d, 2d, true), null, _accent);
+            page.Skip();
+            var label = Find<RectTransform>(page, "Rate").GetComponentInChildren<TextMeshProUGUI>(true);
+            Assert.That(Find<RectTransform>(page, "Rate").gameObject.activeSelf, Is.True);
+            Assert.That(label.text, Is.EqualTo("2x"));
+            Assert.That((Color32)label.color, Is.EqualTo(RateCopy.WindowsFollow));
+
+            page.Show(SettlementSamples.Create(SettlementExample.FirstClear).WithRate(0.7d, 1d, false), null, _accent);
+            page.Skip();
+            Assert.That(ChipText(page, "Rate"), Is.EqualTo("0.7x–1x"), "a practice that changed its rate shows the span");
+            Assert.That((Color32)label.color, Is.EqualTo(RateCopy.WindowsKept));
+        }
+
+        [Test]
+        public void ThePlayModesAreMarkedAfterManualAndWrapWhenTheLineIsFull()
+        {
+            ResultPage page = Create();
+            page.Show(SettlementSamples.Create(SettlementExample.FirstClear), null, _accent);
+            page.Skip();
+            foreach (string mode in new[] { "Practice", "ConstantScroll", "Death", "Perfect" })
+                Assert.That(Find<RectTransform>(page, "Mode-" + mode).gameObject.activeSelf, Is.False, mode);
+
+            page.Show(SettlementSamples.Create(SettlementExample.FirstClear).WithModes(true, true, false, false).WithRate(0.7d, 1d, true),
+                null, _accent);
+            page.Skip();
+            Assert.That(ChipText(page, "Mode-Practice"), Is.EqualTo("练习"));
+            Assert.That(ChipText(page, "Mode-ConstantScroll"), Is.EqualTo("无变速"));
+            Assert.That(Find<RectTransform>(page, "Mode-Death").gameObject.activeSelf, Is.False);
+            var first = Find<RectTransform>(page, "Kind");
+            var rate = Find<RectTransform>(page, "Rate");
+            Assert.That(rate.gameObject.activeSelf, Is.True);
+            Assert.That(rate.anchoredPosition.y, Is.LessThan(first.anchoredPosition.y), "the fifth chip goes to a second line");
+            Assert.That(rate.anchoredPosition.x, Is.Zero);
+
+            page.Show(SettlementSamples.Create(SettlementExample.FirstClear).WithModes(false, false, true, false), null, _accent);
+            page.Skip();
+            Assert.That(ChipText(page, "Mode-Death"), Is.EqualTo("死亡"));
+            Assert.That(Find<RectTransform>(page, "Mode-Practice").gameObject.activeSelf, Is.False);
+        }
+
+        [Test]
+        public void RatesAreWrittenShort()
+        {
+            Assert.That(RateCopy.Format(2d), Is.EqualTo("2x"));
+            Assert.That(RateCopy.Format(0.75d), Is.EqualTo("0.75x"));
+            Assert.That(RateCopy.Format(1.2d, 1.2d), Is.EqualTo("1.2x"));
+            Assert.That(RateCopy.IsPlain(1d), Is.True);
         }
 
         [Test]

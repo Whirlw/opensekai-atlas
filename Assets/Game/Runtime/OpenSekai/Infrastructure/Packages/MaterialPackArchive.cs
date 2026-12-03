@@ -20,8 +20,10 @@ namespace OpenSekai.Infrastructure.Packages
         {
             using var file = File.OpenRead(zipPath);
             if (file.Length > MAX_ARCHIVE_BYTES + 1024 * 1024) throw new InvalidDataException("资源包 ZIP 过大。");
+            CheckDirectory(file);
+            file.Position = 0;
             using var zip = new ZipArchive(file, ZipArchiveMode.Read);
-            if (zip.Entries.Count > 256) throw new InvalidDataException("资源包最多支持 256 项。");
+            if (zip.Entries.Count > MAX_ENTRIES) throw new InvalidDataException("资源包最多支持 256 项。");
             var files = new SortedSet<string>(StringComparer.Ordinal);
             var paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var entries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -48,10 +50,64 @@ namespace OpenSekai.Infrastructure.Packages
                     throw new InvalidDataException("资源包文件超过大小限制 " + name);
                 if (!directory) files.Add(name);
             }
-            if (!files.Contains("pack.json")) throw new InvalidDataException("包根缺少 pack.json。");
+            if (!files.Contains("pack.json")) throw new InvalidDataException("资源包根目录缺少 pack.json。");
             SafeZipExtractor.Extract(zip, stage, _ => token.ThrowIfCancellationRequested(), available);
             return Inspect(stage, files, token);
         }
+
+        internal const int MAX_ENTRIES = 256;
+        // 256 headers with long names and extra fields still fit; ZipArchive reads it all into memory.
+        internal const long MAX_DIRECTORY_BYTES = 1024 * 1024;
+
+        /// <summary>
+        /// Reads the entry count and central directory size from the end record (and its ZIP64 form)
+        /// before ZipArchive builds an entry object for every header (R-C-g4).
+        /// </summary>
+        internal static void CheckDirectory(Stream file)
+        {
+            const int END_SIZE = 22;
+            int tail = (int)Math.Min(file.Length, END_SIZE + ushort.MaxValue);
+            if (tail < END_SIZE) throw new InvalidDataException("资源包不是有效的 ZIP。");
+            var buffer = new byte[tail];
+            file.Position = file.Length - tail;
+            ReadExactly(file, buffer, 0, tail);
+            int end = -1;
+            for (int i = tail - END_SIZE; i >= 0; i--)
+                if (Read32(buffer, i) == 0x06054b50u) { end = i; break; }
+            if (end < 0) throw new InvalidDataException("资源包不是有效的 ZIP。");
+            ulong count = Read16(buffer, end + 10);
+            ulong size = Read32(buffer, end + 12);
+            if (count == ushort.MaxValue || size == uint.MaxValue)
+            {
+                // A ZIP64 locator sits right before the end record and points at the ZIP64 end record.
+                if (end < 20 || Read32(buffer, end - 20) != 0x07064b50u) throw new InvalidDataException("资源包不是有效的 ZIP。");
+                ulong at = Read64(buffer, end - 20 + 8);
+                if (at > (ulong)file.Length - 56) throw new InvalidDataException("资源包不是有效的 ZIP。");
+                var record = new byte[56];
+                file.Position = (long)at;
+                ReadExactly(file, record, 0, record.Length);
+                if (Read32(record, 0) != 0x06064b50u) throw new InvalidDataException("资源包不是有效的 ZIP。");
+                count = Read64(record, 32);
+                size = Read64(record, 40);
+            }
+            if (count > MAX_ENTRIES) throw new InvalidDataException("资源包最多支持 256 项。");
+            if (size > MAX_DIRECTORY_BYTES) throw new InvalidDataException("资源包的 ZIP 目录过大。");
+        }
+
+        private static void ReadExactly(Stream stream, byte[] buffer, int offset, int count)
+        {
+            while (count > 0)
+            {
+                int read = stream.Read(buffer, offset, count);
+                if (read <= 0) throw new InvalidDataException("资源包不是有效的 ZIP。");
+                offset += read;
+                count -= read;
+            }
+        }
+
+        private static ulong Read16(byte[] b, int i) => (ulong)(b[i] | b[i + 1] << 8);
+        private static uint Read32(byte[] b, int i) => (uint)(b[i] | b[i + 1] << 8 | b[i + 2] << 16 | b[i + 3] << 24);
+        private static ulong Read64(byte[] b, int i) => Read32(b, i) | (ulong)Read32(b, i + 4) << 32;
 
         /// <summary>
         /// Re-reads an installed revision's own files and manifest, for an index written before

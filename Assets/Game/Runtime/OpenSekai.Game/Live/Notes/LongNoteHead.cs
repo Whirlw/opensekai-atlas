@@ -40,6 +40,11 @@ namespace Sekai.Live
 			_bar = bar;
 		}
 
+		internal void SkipForPractice()
+		{
+			_result = (NoteResult.Auto, NoteResultDescription.None);
+		}
+
 		internal void Reset()
 		{
 			_result = (NoteResult.None, NoteResultDescription.None);
@@ -69,6 +74,7 @@ namespace Sekai.Live
 			// NoteBase's JudgeInfo setter is protected, so this uses its one public write. It is the same
 			// assignment: the head's own object carries the head's own verdict.
 			Identity.SetJudgeInfoForDecoration(_result.result);
+			Identity.TimingSample = _bar.TimingSample;
 			Identity.NativeStyle = _bar.NativeStyle;
 			Identity.NativeEffectKind = _bar.NativeEffectKind;
 			Identity.HasNextRushHit = _bar.HasNextRushHit = _bar.IsNextRush && updateScore;
@@ -154,6 +160,7 @@ namespace Sekai.Live
 				return false;
 			}
 
+			_bar.TimingSample = touch.musicTime;
 			var judgeInfo = LiveConfig.CalculateLongStartNoteResult(_bar, touch.musicTime);
 			Settle(_bar.HeadResultUpdater != null ? _bar.HeadResultUpdater(judgeInfo) : judgeInfo);
 			return true;
@@ -176,9 +183,7 @@ namespace Sekai.Live
 			float now = MusicScore.CurrentFrameInfo.time;
 			foreach (NoteBase note in _bar.JudgedPoints)
 			{
-				if (note != null
-					&& now - note.MusicScoreInfo.time >= -OpenSekai.Shared.Live.LongEndJudgement.EARLY_GOOD_MS / 1000f
-					&& now - note.MusicScoreInfo.time <= OpenSekai.Shared.Live.LongEndJudgement.LATE_GOOD_MS / 1000f)
+				if (note != null && OpenSekai.Shared.Live.LongEndJudgement.Accepts(now - note.MusicScoreInfo.time))
 				{
 					if (note is HoldPointNote { UsesHoldPointJudgment: true } point) point.ObserveBarContact(now);
 					else note.Judgment(ref touch, lane);

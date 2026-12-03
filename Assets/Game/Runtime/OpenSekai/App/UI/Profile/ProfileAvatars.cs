@@ -11,7 +11,8 @@ namespace OpenSekai.App.UI
     /// drawing: a disc in the avatar's color with one emblem in the middle, built from the
     /// library's shapes or drawn by <see cref="AvatarArt"/>, so no image ships with it. Ids are never renamed or reused. An id this
     /// table does not know (a newer version's, or one from a backup) is kept as it is and drawn as
-    /// the default. Some are given by achievements (<see cref="PlayerProfileStore.OwnsAvatar"/>).
+    /// the default. Some are given by achievements and some are sold in the 商店
+    /// (<see cref="ShopAvatars"/>); <see cref="PlayerProfileStore.OwnsAvatar"/> says which a player has.
     /// </summary>
     internal static class ProfileAvatars
     {
@@ -51,20 +52,33 @@ namespace OpenSekai.App.UI
             internal LibraryIcon Icon { get; }
         }
 
+        /// <summary>In the picker's order: the free ones, then what the 商店 sells by price, then the achievements'.</summary>
         private static readonly Avatar[] _all =
         {
             new Avatar(DEFAULT_ID, new Color32(182, 146, 255, 255), Emblem.Icon, LibraryIcon.User),
+            new Avatar("wave", new Color32(124, 200, 245, 255), Emblem.Icon, LibraryIcon.Wave),
+            new Avatar("heart", new Color32(242, 128, 160, 255), Emblem.Icon, LibraryIcon.Heart),
+            new Avatar("globe", new Color32(157, 184, 255, 255), Emblem.Icon, LibraryIcon.Globe),
+            new Avatar("trophy", new Color32(245, 196, 81, 255), Emblem.Icon, LibraryIcon.Trophy),
+            new Avatar("play", new Color32(123, 216, 143, 255), Emblem.Icon, LibraryIcon.Play),
             new Avatar("note", new Color32(255, 140, 186, 255), Emblem.Note),
             new Avatar("flick", new Color32(122, 182, 255, 255), Emblem.Flick),
             new Avatar("hexagon", new Color32(255, 198, 112, 255), Emblem.Hexagon),
             new Avatar("diamond", new Color32(110, 214, 192, 255), Emblem.Diamond),
             new Avatar("halo", new Color32(194, 174, 255, 255), Emblem.Halo),
-            new Avatar("wave", new Color32(124, 200, 245, 255), Emblem.Icon, LibraryIcon.Wave),
-            new Avatar("heart", new Color32(242, 128, 160, 255), Emblem.Icon, LibraryIcon.Heart),
-            new Avatar("globe", new Color32(157, 184, 255, 255), Emblem.Icon, LibraryIcon.Globe),
-            new Avatar("trophy", new Color32(245, 196, 81, 255), Emblem.Icon, LibraryIcon.Trophy),
             new Avatar("orbit", new Color32(242, 176, 222, 255), Emblem.Orbit),
-            new Avatar("play", new Color32(123, 216, 143, 255), Emblem.Icon, LibraryIcon.Play),
+            new Avatar("headphones", new Color32(110, 196, 255, 255), Emblem.Art),
+            new Avatar("microphone", new Color32(186, 140, 255, 255), Emblem.Art),
+            new Avatar("metronome", new Color32(255, 184, 92, 255), Emblem.Art),
+            new Avatar("cassette", new Color32(96, 210, 196, 255), Emblem.Art),
+            new Avatar("penlights", new Color32(255, 120, 190, 255), Emblem.Art),
+            new Avatar("snare_drum", new Color32(255, 128, 108, 255), Emblem.Art),
+            new Avatar("star_crown", new Color32(255, 206, 96, 255), Emblem.Art),
+            new Avatar("crystal_note", new Color32(150, 220, 255, 255), Emblem.Art),
+            new Avatar("galaxy_record", new Color32(150, 120, 255, 255), Emblem.Art),
+            new Avatar("corona", new Color32(255, 150, 110, 255), Emblem.Art),
+            new Avatar("star_whale", new Color32(90, 200, 230, 255), Emblem.Art),
+            new Avatar("phoenix_feather", new Color32(255, 96, 110, 255), Emblem.Art),
             new Avatar("beat", new Color32(110, 200, 255, 255), Emblem.Beat),
             new Avatar("crest", new Color32(255, 176, 96, 255), Emblem.Crest),
             new Avatar("sparkle", new Color32(206, 158, 255, 255), Emblem.Sparkle),
@@ -106,7 +120,8 @@ namespace OpenSekai.App.UI
 
     /// <summary>
     /// One avatar disc at a fixed size: a dark disc washed with the avatar's color from below, a
-    /// rim in that color and the emblem. <see cref="SetAvatar"/> redraws it for another id.
+    /// rim in that color and the emblem; the full-color emblems paint a sky of their own over the
+    /// disc and its wash. <see cref="SetAvatar"/> redraws it for another id.
     /// </summary>
     internal sealed class ProfileAvatarView
     {
@@ -116,7 +131,17 @@ namespace OpenSekai.App.UI
         private readonly Image _wash;
         private readonly Image _rim;
         private readonly RectTransform _emblem;
+
+        /// <summary>The rim an avatar draws for itself in place of <see cref="_rim"/>; made the first time one needs it.</summary>
+        private VectorGraphic _ownRim;
+
         private string _id;
+
+        internal static void PrepareShapes(LibraryShapes.RoundPreload shapes, float size)
+        {
+            shapes.Add(size * 0.5f);
+            shapes.Add(size * 0.5f, Mathf.Max(2f, size * 0.025f));
+        }
 
         internal ProfileAvatarView(Transform parent, string name, float size, bool glow = true)
         {
@@ -163,6 +188,7 @@ namespace OpenSekai.App.UI
             _wash.color = HomeTheme.Colors.WithAlpha(color, 92);
             _rim.color = HomeTheme.Colors.WithAlpha(color, 210);
             _glow.color = HomeTheme.Colors.WithAlpha(color, 56);
+            ShowRim(avatar);
             for (int i = _emblem.childCount - 1; i >= 0; i--)
             {
                 GameObject child = _emblem.GetChild(i).gameObject;
@@ -306,6 +332,14 @@ namespace OpenSekai.App.UI
                     string id = avatar.Id;
                     VectorMesh.Ink ink = SpecialMedalView.ToInk((Color)color);
                     art.Show((mesh, time) => AvatarArt.Draw(mesh, id, ink), s);
+                    if (AvatarArt.Moves(id))
+                    {
+                        // Redrawn every frame, so on a canvas of its own: the page around it is not batched again.
+                        VectorGraphic motion = VectorGraphic.Create("ArtMotion", _emblem, ownCanvas: true);
+                        LibraryUi.Stretch(motion.rectTransform);
+                        motion.Show((mesh, time) => AvatarArt.DrawMotion(mesh, id, ink, time), s, animated: true);
+                    }
+
                     break;
                 }
                 default:
@@ -316,6 +350,27 @@ namespace OpenSekai.App.UI
                     break;
                 }
             }
+        }
+
+        /// <summary>The plain rim in the avatar's color, or the one the avatar draws itself, over the disc's edge and past it.</summary>
+        private void ShowRim(ProfileAvatars.Avatar avatar)
+        {
+            bool own = avatar.Kind == ProfileAvatars.Emblem.Art && AvatarArt.HasRim(avatar.Id);
+            _rim.enabled = !own;
+            if (!own)
+            {
+                if (_ownRim != null) _ownRim.Hide();
+                return;
+            }
+
+            if (_ownRim == null)
+            {
+                _ownRim = VectorGraphic.Create("OwnRim", Root);
+                LibraryUi.Stretch(_ownRim.rectTransform);
+            }
+
+            string id = avatar.Id;
+            _ownRim.Show((mesh, time) => AvatarArt.DrawRim(mesh, id), _size);
         }
 
         private Image Block(string name, Color32 color, float radius, Vector2 size)

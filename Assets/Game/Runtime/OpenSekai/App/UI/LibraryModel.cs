@@ -231,7 +231,7 @@ namespace OpenSekai.App.UI
             {
                 return singer;
             }
-            return string.IsNullOrWhiteSpace(singer) ? "谱面 " + charter : singer + " · 谱面 " + charter;
+            return string.IsNullOrWhiteSpace(singer) ? "谱面作者 " + charter : singer + " · 谱面作者 " + charter;
         }
 
         internal static bool IsPlayable(SongPackageItem item)

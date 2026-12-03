@@ -11,7 +11,7 @@
 
 | 用途 | 字体 | 位置 | 许可 |
 | --- | --- | --- | --- |
-| 曲库页面（`LibraryScreen`） | Noto Sans SC 子集 | `Assets/Game/Resources/Fonts/NotoSansSC-UI.ttf` | SIL OFL 1.1（`OFL.txt` 同目录） |
+| 曲库页面（`LibraryScreen`） | 思源黑体 SC Medium（`SourceHanSansSC-Medium SDF_Dynamic`） | `Assets/Game/Resources/Fonts/SourceHanSansSC-Medium.otf` | SIL OFL 1.1（`OFL.txt` 同目录） |
 | 打歌与其余 UI | 思源黑体 Source Han Sans SC（Medium / Bold） | `Assets/Game/Resources/Fonts/SourceHanSansSC-{Medium,Bold}.otf` | SIL OFL 1.1 |
 
 TMP 侧有 4 个字体资产（`Assets/Graphics/Resources/font/`）：
@@ -105,10 +105,10 @@ TMP 的 `TextOverflowModes.Ellipsis` 只做 `HasCharacter('…')`，不会自己
 
 ```powershell
 # 资产在磁盘上变脏（有了保存拦截后一般不会发生）：还原（只会动真正脏了的条目）
-powershell -NoProfile -ExecutionPolicy Bypass -File Tools/restore-generated-assets.ps1
+pwsh -NoProfile -File Tools/restore-generated-assets.ps1
 
 # 确实要重新烘（菜单 OpenSekai/Dev/Fonts/Build Source Han Sans Assets 之后）
-powershell -NoProfile -ExecutionPolicy Bypass -File Tools/verify-structure.ps1 -UpdateGeneratedAssets
+pwsh -NoProfile -File Tools/verify-structure.ps1 -UpdateGeneratedAssets
 ```
 
 `Tools/verify-structure.ps1` 发现任一条目与清单不符就返回 1，CI 的 `structure` 作业也会跑它，所以误提交会被拦住。第二条命令把新哈希写回清单，**清单要和字体资产一起提交**——这样"重新烘过字"是一次可见的改动，而不是混在别的提交里。要新增受管资产，往清单里加一行路径即可。

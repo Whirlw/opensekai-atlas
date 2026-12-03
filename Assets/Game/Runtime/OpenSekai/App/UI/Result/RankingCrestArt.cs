@@ -5,15 +5,20 @@ namespace OpenSekai.App.UI
 {
     /// <summary>
     /// The Ranking Score crests from 新星 up, grown from the plain 星尘 badge: the same tinted
-    /// hexagon, solid outline, fine inner line and center diamond, in the same flat colors, with
-    /// each tier adding to the one below it. The diamond lights into a star, gains diagonal points,
-    /// a ring, four small diamonds on the ring and short rays (see <see cref="Heart"/>). Around the
-    /// plaque, a row of diamonds runs out of each flank, one at 流星 and three by 星海; 银河 adds an
-    /// outer frame, 星海 diamonds on the frame's corners, 天穹 sun rays and a second inner line, and
-    /// 寰宇 the ALL PERFECT prism on every stroke, a second frame, an orbit like the brand mark's and
-    /// a fourth flank diamond.
-    /// The hexagon shrinks a little as the ornaments grow, so every crest fits the space a badge is
-    /// given (a caption sits above it and text beside it on most pages).
+    /// hexagon, solid outline, fine inner line and center diamond. Up to 银河 each tier adds one
+    /// thing in the same flat color: the diamond lights into a star, gains diagonal points and a
+    /// ring (see <see cref="Heart"/>), a diamond and then two run out of each flank, and 银河 adds
+    /// an outer frame. From 星海 up a tier is told by what it is made of rather than by how much is
+    /// on it: the outline thickens into a wide flat band, the star is cut in facets,
+    /// and each tier has one thing of its own. 星海 has a diamond on the frame's top and bottom
+    /// corners, 天穹 a turning sun of tapered rays and a second inner line, and 寰宇 the ALL PERFECT
+    /// prism on its band and star over a dark plaque, with fine lines in white, a diamond on every
+    /// corner and a still six-pointed flare through them. 寰宇 is also the one crest that holds a
+    /// sky: its plaque is a night with two clouds of the prism and a scatter of stars, its star is
+    /// a compass rose of eight points inside a ticked dial, fine needles run out between the
+    /// flare's points, and a pair of rings like the brand mark's orbit circles it.
+    /// The hexagon shrinks a little up to 银河 and holds that size above it, so every crest fits the
+    /// space a badge is given (a caption sits above it and text beside it on most pages).
     ///
     /// The badge moves some parts on its own, so they are separate layers: the rays turn, one flank
     /// is drawn for the badge to mirror and slide out, and the orbit is cut into the half behind the
@@ -27,7 +32,7 @@ namespace OpenSekai.App.UI
     {
         internal enum Layer
         {
-            /// <summary>Thin sun rays behind everything; the badge turns them slowly. 天穹 and up.</summary>
+            /// <summary>Tapered rays behind everything: 天穹's sun, which the badge turns slowly, and 寰宇's still flare.</summary>
             Rays,
 
             /// <summary>The far half of the orbits, behind the plaque. 寰宇 only.</summary>
@@ -50,19 +55,40 @@ namespace OpenSekai.App.UI
 
         // The plain badge's proportions, against the badge's size.
         private const float RING_STROKE = 0.045f;
+
+        /// <summary>The outline from 星海 up: a wider flat band.</summary>
+        private const float WIDE_STROKE = 0.06f;
+
         private const float INNER_SCALE = 0.8f;
         private const float INNER_STROKE = 0.02f;
         private const float ROUNDING = 0.035f;
 
         private const float PI = (float)Math.PI;
         private const float TAU = PI * 2f;
-        private const float SIXTH = PI / 3f;
 
         private static readonly Rgb _white = new Rgb(255, 255, 255);
         private static readonly Rgb _surface = new Rgb(21, 26, 34);
 
         /// <summary>The ALL PERFECT pill's stops: pink, violet, cyan.</summary>
         private static readonly Rgb[] _prism = { new Rgb(255, 146, 214), new Rgb(186, 158, 255), new Rgb(112, 224, 255) };
+
+        /// <summary>The same prism at full strength, for 寰宇's solid shapes: the pill's stops wash out against a dark plaque.</summary>
+        private static readonly Rgb[] _prismDeep = { new Rgb(255, 104, 198), new Rgb(158, 118, 255), new Rgb(58, 204, 255) };
+
+        /// <summary>寰宇's plaque, before its tint: darker than the surface, so the prism stands off it.</summary>
+        private static readonly Rgb _night = new Rgb(12, 14, 34);
+
+        /// <summary>
+        /// The stars of 寰宇's plaque, in badge units: between the heart's dial and the inner line,
+        /// clear of the star's points. The first two are sparkles and glint; the rest are dots.
+        /// </summary>
+        private static readonly SkyStar[] _skyStars =
+        {
+            new SkyStar(-0.17f, 0.19f, 0.02f), new SkyStar(0.13f, -0.22f, 0.017f),
+            new SkyStar(0.2f, 0.14f, 0.008f), new SkyStar(-0.23f, -0.08f, 0.009f), new SkyStar(0.24f, -0.1f, 0.007f),
+            new SkyStar(-0.1f, -0.25f, 0.007f), new SkyStar(0.08f, 0.27f, 0.008f), new SkyStar(-0.25f, 0.07f, 0.006f),
+            new SkyStar(0.25f, 0.05f, 0.005f), new SkyStar(-0.07f, 0.26f, 0.005f)
+        };
 
         private static readonly Design[] _designs = BuildDesigns();
 
@@ -76,6 +102,9 @@ namespace OpenSekai.App.UI
 
         /// <summary>寰宇 strokes run through the ALL PERFECT prism instead of one color.</summary>
         internal static bool IsPrismatic(int tier) => Get(tier).Prismatic;
+
+        /// <summary>Degrees a second the badge turns the rays: 天穹's sun turns, 寰宇's flare stays on the corners.</summary>
+        internal static float RaySpeed(int tier) => Get(tier).Flare ? 0f : 5f;
 
         internal static bool Has(int tier, Layer layer)
         {
@@ -117,11 +146,11 @@ namespace OpenSekai.App.UI
             var points = new List<Point>();
             float s = design.HexScale;
             points.Add(new Point(0.13f * s, 0.12f * s));
-            if (design.Studs)
+            if (design.Studs > 0)
             {
                 float radius = design.FrameRadius;
                 points.Add(new Point(0f, -radius));
-                points.Add(new Point(-radius * 0.866f, radius * 0.5f));
+                points.Add(design.Studs >= 6 ? new Point(-radius * 0.866f, radius * 0.5f) : new Point(0f, radius));
             }
 
             if (design.Side.Length > 0)
@@ -129,6 +158,13 @@ namespace OpenSekai.App.UI
                 float first = design.SideRoot + design.Side[0].Offset;
                 points.Add(new Point(first, 0f));
                 points.Add(new Point(-first, 0f));
+            }
+
+            if (design.Sky)
+            {
+                // The two largest stars of the plaque's sky.
+                points.Add(new Point(_skyStars[0].X, _skyStars[0].Y));
+                points.Add(new Point(_skyStars[1].X, _skyStars[1].Y));
             }
 
             return points.ToArray();
@@ -198,13 +234,18 @@ namespace OpenSekai.App.UI
         /// The ALL PERFECT prism, pink through violet to cyan. Positions past 1 come back down, so
         /// a prism running round a closed stroke has no seam.
         /// </summary>
-        internal static Rgb Prism(float position)
+        internal static Rgb Prism(float position) => Prism(_prism, position);
+
+        /// <summary>The prism 寰宇's band, star and orbit are drawn in: <see cref="Prism(float)"/> at full strength.</summary>
+        internal static Rgb DeepPrism(float position) => Prism(_prismDeep, position);
+
+        private static Rgb Prism(Rgb[] stops, float position)
         {
             float wrapped = position - (float)Math.Floor(position);
             float t = 1f - Math.Abs(wrapped * 2f - 1f);
-            float scaled = t * (_prism.Length - 1);
-            int stop = Math.Min((int)scaled, _prism.Length - 2);
-            return Rgb.Lerp(_prism[stop], _prism[stop + 1], scaled - stop);
+            float scaled = t * (stops.Length - 1);
+            int stop = Math.Min((int)scaled, stops.Length - 2);
+            return Rgb.Lerp(stops[stop], stops[stop + 1], scaled - stop);
         }
 
         private static Design Get(int tier) => _designs[Math.Max(FIRST_TIER, Math.Min(TOP_TIER, tier))];
@@ -224,28 +265,24 @@ namespace OpenSekai.App.UI
                 Frames = 1,
                 Side = new[] { new SideDiamond(0.08f, 0.036f), new SideDiamond(0.15f, 0.024f) }, SideReach = 0.19f
             };
-            designs[4] = new Design(4, 0.86f)
+            // From here up the plaque holds 银河's size and no tier carries more than two flank diamonds.
+            designs[4] = new Design(4, 0.88f)
             {
-                Frames = 1, Studs = true,
-                Side = new[] { new SideDiamond(0.08f, 0.038f), new SideDiamond(0.155f, 0.027f), new SideDiamond(0.215f, 0.018f) },
-                SideReach = 0.25f
+                Frames = 1, Studs = 2, Faceted = true,
+                Side = new[] { new SideDiamond(0.085f, 0.044f), new SideDiamond(0.165f, 0.026f) }, SideReach = 0.2f
             };
-            designs[5] = new Design(5, 0.84f)
+            designs[5] = new Design(5, 0.88f)
             {
-                Frames = 1, Studs = true, Rays = 16, DoubleLine = true,
-                Side = new[] { new SideDiamond(0.08f, 0.04f), new SideDiamond(0.16f, 0.029f), new SideDiamond(0.225f, 0.02f) },
-                SideReach = 0.27f
+                Frames = 1, Studs = 2, Faceted = true, Rays = 12, DoubleLine = true,
+                Side = new[] { new SideDiamond(0.085f, 0.044f), new SideDiamond(0.165f, 0.026f) }, SideReach = 0.2f
             };
-            designs[6] = new Design(6, 0.82f)
+            designs[6] = new Design(6, 0.88f)
             {
-                Frames = 2, Studs = true, Rays = 24, DoubleLine = true, Prismatic = true,
-                Orbits = new[] { new Orbit(0.64f, 0.15f, -0.24f) },
-                Side = new[]
-                {
-                    new SideDiamond(0.085f, 0.042f), new SideDiamond(0.165f, 0.03f), new SideDiamond(0.23f, 0.022f),
-                    new SideDiamond(0.28f, 0.014f)
-                },
-                SideReach = 0.31f
+                Frames = 1, Studs = 6, Faceted = true, Rays = 12, Flare = true, DoubleLine = true, Prismatic = true,
+                Sky = true, Compass = true,
+                // A pair of rings in one plane: the brand mark's orbit, and a finer one inside it.
+                Orbits = new[] { new Orbit(0.64f, 0.15f, -0.24f), new Orbit(0.55f, 0.112f, -0.24f) },
+                Side = new[] { new SideDiamond(0.085f, 0.044f) }, SideReach = 0.13f
             };
             return designs;
         }
@@ -277,24 +314,79 @@ namespace OpenSekai.App.UI
             // The plain badge's plaque: a tinted fill with a solid outline, and a fine line at four fifths.
             float r = Length(x, y);
             Rgb fill = Rgb.Add(ink.Fill, ink.Glow, 0.16f * Gauss(r, 0.3f * s));
-            paint = paint.Over(Paint.Of(fill, Cover(hex, pixel)));
-            float inner = Hexagon(x, y, radius * INNER_SCALE, ROUNDING * s * INNER_SCALE);
-            float innerLine = Math.Max(inner, -inner - INNER_STROKE * s);
-            paint = paint.Over(Paint.Of(ink.Stroke(angle), Cover(innerLine, pixel) * 0.36f));
-            if (d.DoubleLine)
+            if (d.Sky)
             {
-                float second = Hexagon(x, y, radius * 0.86f, ROUNDING * s * 0.86f);
-                paint = paint.Over(Paint.Of(ink.Stroke(angle + 0.5f), Cover(Math.Abs(second) - 0.004f * s, pixel) * 0.28f));
+                fill = Clouds(fill, x, y, s);
             }
 
-            if (-hex > RING_STROKE * s + pixel)
+            paint = paint.Over(Paint.Of(fill, Cover(hex, pixel)));
+            float inner = Hexagon(x, y, radius * INNER_SCALE, ROUNDING * s * INNER_SCALE);
+            if (d.Sky && inner < 0f)
+            {
+                paint = paint.Over(Stars(ink, x, y, pixel));
+            }
+
+            float innerLine = Math.Max(inner, -inner - INNER_STROKE * s);
+            paint = paint.Over(Paint.Of(ink.Line, Cover(innerLine, pixel) * 0.36f));
+            float stroke = d.RingStroke * s;
+            if (d.DoubleLine)
+            {
+                // Midway between the inner line and the band.
+                float between = d.Faceted ? 0.83f : 0.86f;
+                float second = Hexagon(x, y, radius * between, ROUNDING * s * between);
+                paint = paint.Over(Paint.Of(ink.Line, Cover(Math.Abs(second) - 0.004f * s, pixel) * 0.28f));
+            }
+
+            if (-hex > stroke + pixel)
             {
                 paint = paint.Over(Heart(d, ink, x, y, angle, pixel));
             }
 
-            float ring = Math.Max(hex, -hex - RING_STROKE * s);
+            float ring = Math.Max(hex, -hex - stroke);
             paint = paint.Over(Paint.Of(ink.Stroke(angle), Cover(ring, pixel)));
             return paint;
+        }
+
+        /// <summary>寰宇's night: a cloud of the prism's pink low on the left and one of its cyan high on the right.</summary>
+        private static Rgb Clouds(Rgb fill, float x, float y, float s)
+        {
+            fill = Rgb.Add(fill, _prismDeep[0], 0.2f * Gauss(Length(x + 0.17f * s, y + 0.15f * s), 0.19f * s));
+            return Rgb.Add(fill, _prismDeep[2], 0.17f * Gauss(Length(x - 0.18f * s, y - 0.14f * s), 0.19f * s));
+        }
+
+        /// <summary>The stars of 寰宇's night: white dots with a pale halo, the first two four-pointed.</summary>
+        private static Paint Stars(Ink ink, float x, float y, float pixel)
+        {
+            Paint paint = default;
+            for (int i = 0; i < _skyStars.Length; i++)
+            {
+                SkyStar star = _skyStars[i];
+                float dx = x - star.X;
+                float dy = y - star.Y;
+                float reach = star.Size * 3f;
+                if (Math.Abs(dx) > reach || Math.Abs(dy) > reach)
+                {
+                    continue;
+                }
+
+                float r = Length(dx, dy);
+                paint = paint.Over(Paint.Of(ink.Line, 0.4f * Gauss(r, star.Size * 1.4f)));
+                float shape = i < 2 ? Star4(dx, dy, star.Size, 1f) : r - star.Size;
+                paint = paint.Over(Paint.Of(_white, Cover(shape, pixel) * (i < 2 ? 0.95f : 0.8f)));
+            }
+
+            return paint;
+        }
+
+        /// <summary>
+        /// A four-pointed star cut like a compass rose: each point is split down its middle, one
+        /// half in <paramref name="color"/> and the other lighter.
+        /// </summary>
+        private static Rgb Facet(Rgb color, float x, float y, float pixel)
+        {
+            float toAxis = Math.Min(Math.Abs(x), Math.Abs(y));
+            float lit = Clamp01(0.5f + (x * y > 0f ? toAxis : -toAxis) / pixel);
+            return Rgb.Lerp(color, _white, 0.55f * lit);
         }
 
         /// <summary>The outer frame line(s) and their corner diamonds, around the plaque.</summary>
@@ -307,16 +399,17 @@ namespace OpenSekai.App.UI
             {
                 float radius = frame + i * 0.032f * s;
                 float line = Math.Abs(Hexagon(x, y, radius, ROUNDING * s)) - (i == 0 ? 0.007f : 0.004f) * s;
-                paint = paint.Over(Paint.Of(ink.Stroke(angle + i * 0.35f), Cover(line, pixel) * (i == 0 ? 0.75f : 0.5f)));
+                paint = paint.Over(Paint.Of(ink.Line, Cover(line, pixel) * (i == 0 ? 0.75f : 0.5f)));
             }
 
-            if (!d.Studs)
+            if (d.Studs == 0)
             {
                 return paint;
             }
 
-            // Only the nearest corner can be under the pixel: corners sit 60° apart.
-            float corner = (float)Math.Round((angle - PI * 0.5f) / SIXTH) * SIXTH + PI * 0.5f;
+            // Only the nearest studded corner can be under the pixel: from the top, every corner or every third.
+            float between = TAU / d.Studs;
+            float corner = (float)Math.Round((angle - PI * 0.5f) / between) * between + PI * 0.5f;
             float cx = x - (float)Math.Cos(corner) * frame;
             float cy = y - (float)Math.Sin(corner) * frame;
             return paint.Over(Diamond(ink, cx, cy, 0.036f * s, pixel, corner));
@@ -339,58 +432,58 @@ namespace OpenSekai.App.UI
         // ---------------------------------------------------------------- the heart
 
         /// <summary>
-        /// The plain badge's diamond, grown one step per tier: 新星 lights a four-pointed star behind
-        /// it, 流星 adds short diagonal points, 银河 a ring round the star, 星海 four small diamonds
-        /// riding the ring, 天穹 short rays outside it, and 寰宇 a second ring, all in the prism.
+        /// The plain badge's diamond, grown one step per tier up to 银河: 新星 lights a four-pointed
+        /// star behind it, 流星 adds short diagonal points and 银河 a ring round the star. From 星海
+        /// up nothing more is added: the star is larger and cut in facets. 寰宇's runs the prism, and
+        /// is a compass rose: the diagonal points grow to a second faceted star, inside a ticked dial.
         /// </summary>
         private static Paint Heart(Design d, Ink ink, float x, float y, float angle, float pixel)
         {
             float s = d.HexScale;
             int tier = d.Tier;
             float r = Length(x, y);
-            Paint paint = Paint.Of(ink.Glow, (0.3f + 0.04f * tier) * Gauss(r, 0.15f * s));
-
-            if (tier >= 5)
-            {
-                // Short rays between the ring and the inner line, long and short in turn.
-                float step = TAU / 16f;
-                float turn = angle - PI * 0.5f;
-                float index = (float)Math.Round(turn / step);
-                float offset = Math.Abs(turn - index * step) * r - 0.0045f * s;
-                bool isLong = ((int)index & 1) == 0;
-                float reach = (isLong ? 0.27f : 0.235f) * s;
-                float ray = Cover(offset, pixel) * Smooth(reach, reach - 0.02f * s, r) * Smooth(0.18f * s, 0.2f * s, r);
-                paint = paint.Over(Paint.Of(ink.Stroke(angle), ray * (isLong ? 0.75f : 0.45f)));
-            }
+            // No brighter above 银河: more glow only blurs the crest.
+            Paint paint = Paint.Of(ink.Glow, (0.3f + 0.04f * Math.Min(tier, 3)) * Gauss(r, 0.15f * s));
 
             if (tier >= 3)
             {
                 float ring = Math.Abs(r - 0.15f * s) - 0.006f * s;
-                paint = paint.Over(Paint.Of(ink.Stroke(angle), Cover(ring, pixel) * 0.8f));
-                if (tier >= 6)
+                paint = paint.Over(Paint.Of(ink.Line, Cover(ring, pixel) * 0.8f));
+            }
+
+            if (d.Compass)
+            {
+                // A dial round the ring: a second fine circle, and ticks between the two wherever no point of the rose crosses.
+                float outer = Math.Abs(r - 0.205f * s) - 0.004f * s;
+                paint = paint.Over(Paint.Of(ink.Line, Cover(outer, pixel) * 0.5f));
+                float step = TAU / 24f;
+                float index = (float)Math.Round(angle / step);
+                if ((((int)index % 3) + 3) % 3 != 0)
                 {
-                    float outer = Math.Abs(r - 0.185f * s) - 0.0035f * s;
-                    paint = paint.Over(Paint.Of(ink.Stroke(angle + PI), Cover(outer, pixel) * 0.55f));
+                    float across = Math.Abs(angle - index * step) * r - 0.004f * s;
+                    float along = Math.Abs(r - 0.18f * s) - 0.013f * s;
+                    paint = paint.Over(Paint.Of(ink.Line, Cover(Math.Max(across, along), pixel) * 0.7f));
                 }
             }
 
             if (tier >= 2)
             {
                 Rotate(x, y, PI * 0.25f, out float rx, out float ry);
-                paint = paint.Over(Paint.Of(ink.Stroke(angle + 1f), Cover(Star4(rx, ry, 0.12f * s, 1.1f), pixel) * 0.6f));
+                if (d.Compass)
+                {
+                    // The diagonal points grow into the rose's second four, cut in facets like the first.
+                    Rgb rose = Facet(ink.Stroke(angle + 1f), rx, ry, pixel);
+                    paint = paint.Over(Paint.Of(rose, Cover(Star4(rx, ry, 0.175f * s, 1.1f), pixel) * 0.92f));
+                }
+                else
+                {
+                    paint = paint.Over(Paint.Of(ink.Stroke(angle + 1f), Cover(Star4(rx, ry, 0.12f * s, 1.1f), pixel) * 0.6f));
+                }
             }
 
-            paint = paint.Over(Paint.Of(ink.Stroke(angle), Cover(Star4(x, y, 0.22f * s, 1.12f), pixel)));
-
-            if (tier >= 4)
-            {
-                // Four diamonds riding the ring between the star's points.
-                float corner = (float)Math.Round((angle - PI * 0.25f) / (PI * 0.5f)) * (PI * 0.5f) + PI * 0.25f;
-                float cx = x - (float)Math.Cos(corner) * 0.15f * s;
-                float cy = y - (float)Math.Sin(corner) * 0.15f * s;
-                paint = paint.Over(Diamond(ink, cx, cy, 0.028f * s, pixel, corner));
-            }
-
+            float star = (d.Faceted ? 0.25f : 0.22f) * s;
+            Rgb color = d.Faceted ? Facet(ink.Stroke(angle), x, y, pixel) : ink.Stroke(angle);
+            paint = paint.Over(Paint.Of(color, Cover(Star4(x, y, star, 1.12f), pixel)));
             return paint.Over(Diamond(ink, x, y, 0.07f * s, pixel, angle));
         }
 
@@ -405,7 +498,7 @@ namespace OpenSekai.App.UI
             float along = x - d.SideRoot;
             float line = Math.Abs(y) - 0.0045f;
             float fade = Smooth(d.SideReach, d.SideReach * 0.55f, along) * Smooth(-0.01f, 0.02f, along);
-            Paint paint = Paint.Of(ink.Stroke(along * 9f), Cover(line, pixel) * fade * 0.8f);
+            Paint paint = Paint.Of(ink.Line, Cover(line, pixel) * fade * 0.8f);
             for (int i = 0; i < d.Side.Length; i++)
             {
                 SideDiamond diamond = d.Side[i];
@@ -417,9 +510,16 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- rays and orbits
 
-        /// <summary>Thin sun rays, long and short in turn, beyond the plaque.</summary>
+        /// <summary>
+        /// Solid rays from behind the plaque, each tapering to a point and cut down its middle like
+        /// the heart's star. 天穹's sun has long and short in turn; 寰宇's flare has one through
+        /// every corner, the top and bottom ones longest, and a fine needle between each pair.
+        /// </summary>
         private static Paint Rays(Design d, Ink ink, float x, float y, float pixel)
         {
+            // Where a ray is at its full width: under the plaque for the sun, and at the frame's corners for the flare,
+            // which shows only past them.
+            float root = d.Flare ? 0.44f : 0.34f;
             float r = Length(x, y);
             if (r < 0.3f || r > 0.66f)
             {
@@ -429,12 +529,18 @@ namespace OpenSekai.App.UI
             float angle = (float)Math.Atan2(y, x) - PI * 0.5f;
             float step = TAU / d.Rays;
             float index = (float)Math.Round(angle / step);
-            float offset = Math.Abs(angle - index * step) * r;
-            bool isLong = ((int)index & 1) == 0;
-            float reach = isLong ? 0.64f : 0.56f;
-            float line = offset - (isLong ? 0.006f : 0.0045f);
-            float alpha = Cover(line, pixel) * Smooth(reach, reach - 0.12f, r) * Smooth(0.34f, 0.44f, r);
-            return Paint.Of(ink.Stroke(angle + PI * 0.5f), alpha * (isLong ? 0.8f : 0.5f));
+            float across = (angle - index * step) * r;
+            int place = (((int)index % d.Rays) + d.Rays) % d.Rays;
+            // The flare's twelve: top and bottom, the four other corners, and a needle through the middle of each side.
+            bool isLong = d.Flare ? place % 6 == 0 : place % 2 == 0;
+            bool isNeedle = d.Flare && place % 2 != 0;
+            float reach = isLong ? 0.64f : isNeedle ? 0.535f : d.Flare ? 0.6f : 0.55f;
+            float half = (isLong ? 0.036f : isNeedle ? 0.013f : 0.026f) * Clamp01((reach - r) / (reach - root));
+            float lit = Clamp01(0.5f + across / pixel);
+            Rgb color = Rgb.Lerp(ink.Stroke(angle + PI * 0.5f), _white, 0.5f * lit);
+            // Past the tip the width is nothing, which on its own would still half cover the middle line.
+            float wedge = Math.Max(Math.Abs(across) - half, r - reach);
+            return Paint.Of(color, Cover(wedge, pixel) * (isLong ? 0.95f : isNeedle ? 0.8f : 0.7f));
         }
 
         /// <summary>The orbit lines, cut into the half behind the plaque and the half in front.</summary>
@@ -445,7 +551,7 @@ namespace OpenSekai.App.UI
             {
                 Orbit orbit = d.Orbits[i];
                 Rotate(x, y, orbit.Tilt, out float u, out float v);
-                float line = Math.Abs(Ellipse(u, v, orbit.RadiusX, orbit.RadiusY)) - (i == 0 ? 0.0065f : 0.005f);
+                float line = Math.Abs(Ellipse(u, v, orbit.RadiusX, orbit.RadiusY)) - (i == 0 ? 0.009f : 0.006f);
                 if (line > pixel)
                 {
                     continue;
@@ -454,7 +560,7 @@ namespace OpenSekai.App.UI
                 float near = Smooth(pixel, -pixel, v);
                 float share = front ? near : 1f - near;
                 float hue = (float)Math.Atan2(v / orbit.RadiusY, u / orbit.RadiusX);
-                paint = paint.Over(Paint.Of(ink.Stroke(hue + i), Cover(line, pixel) * share * (i == 0 ? 0.85f : 0.65f)));
+                paint = paint.Over(Paint.Of(ink.Stroke(hue + i), Cover(line, pixel) * share * (i == 0 ? 0.95f : 0.65f)));
             }
 
             return paint;
@@ -620,13 +726,16 @@ namespace OpenSekai.App.UI
         {
             private readonly bool _prismatic;
 
-            /// <summary>Strokes and solid shapes.</summary>
+            /// <summary>The tier's color.</summary>
             internal readonly Rgb Base;
 
             /// <summary>Hearts of diamonds and stars.</summary>
             internal readonly Rgb Light;
 
-            /// <summary>The plaque, as on the plain badge: the surface with a fifth of the color.</summary>
+            /// <summary>Fine lines: the tier's color, or for 寰宇 a pale violet, as a thin line cannot carry the prism.</summary>
+            internal readonly Rgb Line;
+
+            /// <summary>The plaque, as on the plain badge: the surface with a fifth of the color. 寰宇's is darker.</summary>
             internal readonly Rgb Fill;
 
             internal readonly Rgb Glow;
@@ -637,12 +746,13 @@ namespace OpenSekai.App.UI
                 Rgb tone = _prismatic ? _prism[1] : color;
                 Base = color;
                 Light = Rgb.Lerp(color, _white, 0.65f);
-                Fill = Rgb.Lerp(_surface, tone, 0.22f);
+                Line = _prismatic ? Rgb.Lerp(tone, _white, 0.4f) : color;
+                Fill = _prismatic ? Rgb.Lerp(_night, tone, 0.14f) : Rgb.Lerp(_surface, tone, 0.22f);
                 Glow = tone;
             }
 
-            /// <summary>A stroke's color; 寰宇's runs round the prism with <paramref name="angle"/> (radians).</summary>
-            internal Rgb Stroke(float angle) => _prismatic ? Prism(angle / TAU) : Base;
+            /// <summary>A solid shape's color; 寰宇's runs round the prism with <paramref name="angle"/> (radians).</summary>
+            internal Rgb Stroke(float angle) => _prismatic ? DeepPrism(angle / TAU) : Base;
         }
 
         /// <summary>Premultiplied color, composited front over back.</summary>
@@ -712,15 +822,47 @@ namespace OpenSekai.App.UI
             }
         }
 
+        /// <summary>One star of 寰宇's plaque: where it is in badge units, and its radius.</summary>
+        private readonly struct SkyStar
+        {
+            internal readonly float X;
+            internal readonly float Y;
+            internal readonly float Size;
+
+            internal SkyStar(float x, float y, float size)
+            {
+                X = x;
+                Y = y;
+                Size = size;
+            }
+        }
+
         private sealed class Design
         {
             internal readonly int Tier;
             internal readonly float HexScale;
             internal int Frames;
-            internal bool Studs;
+
+            /// <summary>Diamonds on the frame's corners, evenly round from the top: 2 or 6.</summary>
+            internal int Studs;
+
+            /// <summary>The outline is a wide flat band and the heart's star is cut in facets.</summary>
+            internal bool Faceted;
+
             internal bool DoubleLine;
             internal int Rays;
+
+            /// <summary>The rays are a still flare through the corners rather than a turning sun.</summary>
+            internal bool Flare;
+
             internal bool Prismatic;
+
+            /// <summary>The plaque holds a night sky: clouds of the prism and a scatter of stars.</summary>
+            internal bool Sky;
+
+            /// <summary>The heart is a compass rose of eight faceted points inside a ticked dial.</summary>
+            internal bool Compass;
+
             internal Orbit[] Orbits = Array.Empty<Orbit>();
             internal SideDiamond[] Side = Array.Empty<SideDiamond>();
 
@@ -735,6 +877,9 @@ namespace OpenSekai.App.UI
 
             /// <summary>Circumradius of the plaque, as the plain badge's hexagon sits in its square.</summary>
             internal float Radius => 0.5f * HexScale - 0.005f;
+
+            /// <summary>The outline's width against the plaque's size.</summary>
+            internal float RingStroke => Faceted ? WIDE_STROKE : RING_STROKE;
 
             internal float FrameRadius => Radius + 0.05f * HexScale;
 

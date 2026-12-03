@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -19,7 +20,7 @@ namespace OpenSekai.App.UI
     /// write goes through <see cref="PlayerProfileStore"/> on the main thread; the page only shows
     /// what the store returns.
     /// </summary>
-    public sealed class ProfileScreen : MonoBehaviour
+    public sealed class ProfileScreen : HomePageScreen
     {
         private const int HISTORY_PAGE = 50;
         private const string THUMBNAIL_DIRECTORY = "JacketThumbnails";
@@ -48,7 +49,11 @@ namespace OpenSekai.App.UI
         private ProfileImportPanel _import;
         private ProfileDeletePanel _deletion;
         private MedalPicker _medals;
+        private AchievementRewardPanel _achievementReward;
+        private DanRewardPanel _danReward;
         private RankingBadgeGallery _badges;
+        private Coroutine _warmBadges;
+        private Coroutine _warmMedals;
         private ProfileImportPreview _preview;
         private PlayerProfileStore _previewStore;
         private CancellationTokenSource _operation;
@@ -89,17 +94,13 @@ namespace OpenSekai.App.UI
         internal int HistoryCount { get; private set; }
         internal bool HistoryBackedUp { get; private set; }
 
-        internal bool IsEditorOpen => _editor.IsOpen;
-
-        internal bool IsImportPreviewOpen => _import.IsOpen;
-
         /// <param name="loadPackages">The installed packages, for jackets; called each time the page comes up.</param>
-        internal static ProfileScreen Create(Func<IReadOnlyList<SongPackageItem>> loadPackages)
+        internal static ProfileScreen Create(Func<IReadOnlyList<SongPackageItem>> loadPackages, bool deferBuild = false)
         {
             var host = new GameObject("ProfileScreen");
             ProfileScreen screen = host.AddComponent<ProfileScreen>();
             screen._loadPackages = loadPackages;
-            screen.Build();
+            screen.BeginLayout(screen.Build(), deferBuild);
             return screen;
         }
 
@@ -107,9 +108,22 @@ namespace OpenSekai.App.UI
 
         /// <summary>Brings the part on screen (reading the profile again) or takes it off.</summary>
         /// <param name="animate">Coming on: rise out of the ground-colored curtain.</param>
-        internal void SetPresented(bool presented, bool animate)
+        private void Update() => View?.ContinueListBinding();
+
+        internal override void SetPresented(bool presented, bool animate)
         {
+            FinishBuild();
             _presented = presented;
+            if (_warmBadges != null)
+            {
+                StopCoroutine(_warmBadges);
+                _warmBadges = null;
+            }
+            if (_warmMedals != null)
+            {
+                StopCoroutine(_warmMedals);
+                _warmMedals = null;
+            }
             _curtainMotion.TryCancel();
             _curtainMotion = default;
             _curtain.gameObject.SetActive(false);
@@ -123,22 +137,29 @@ namespace OpenSekai.App.UI
                 _editor.Close();
                 _deletion.Close();
                 _medals.Close();
+                _achievementReward?.Close();
+                _danReward?.Close();
                 _badges.Close();
                 _busy.Hide();
                 DiscardPreview();
                 _toast.Hide();
                 _unlock.Hide();
             }
-
-            _canvasRoot.SetActive(presented);
+            // The camera, not the canvas: once shown or drawn ahead the canvas stays on (12.1).
+            using (FrameSpans.Measure("profile.canvas")) ShowCanvas(presented);
             if (!presented)
             {
                 return;
             }
 
-            LoadPackages();
-            Reload();
-            _badges.Warm();
+            if (animate && Application.isPlaying) View.DeferListBinding();
+            using (FrameSpans.Measure("profile.packages")) LoadPackages();
+            using (FrameSpans.Measure("profile.reload")) Reload();
+            if (Application.isPlaying && isActiveAndEnabled)
+            {
+                _warmBadges = StartCoroutine(_badges.Warm());
+                if (Snapshot != null) _warmMedals = StartCoroutine(_medals.Warm(Medals, Snapshot.WornMedals));
+            }
             if (!animate)
             {
                 return;
@@ -151,7 +172,7 @@ namespace OpenSekai.App.UI
                 .WithScheduler(HomeMotion.Scheduler)
                 .WithOnComplete(() => _curtain.gameObject.SetActive(false))
                 .Bind(alpha => _curtain.color = WithAlpha(LibraryTheme.Colors.Ground, alpha));
-            View.PlayEnter();
+            using (FrameSpans.Measure("profile.enter")) View.PlayEnter();
         }
 
         /// <summary>Lowers the curtain over the page, then runs <paramref name="onCovered"/>.</summary>
@@ -216,6 +237,14 @@ namespace OpenSekai.App.UI
                 return true;
             }
 
+            if (IsMedalRewardOpen)
+            {
+                _achievementReward?.Close();
+                _danReward?.Close();
+                UiSound.Play(UiCue.Close);
+                return true;
+            }
+
             if (_medals.IsOpen)
             {
                 _medals.Close();
@@ -243,7 +272,7 @@ namespace OpenSekai.App.UI
 
         internal void OpenSettings()
         {
-            if (_settings == null) _settings = LibrarySettingsPanel.Create(ModalLayer, null);
+            if (_settings == null) _settings = LibrarySettingsPanel.Create(ModalLayer, null, Store, Reload);
             _settings.transform.SetAsLastSibling();
             _settings.Show();
         }
@@ -254,7 +283,8 @@ namespace OpenSekai.App.UI
 
         internal bool IsMedalPickerOpen => _medals.IsOpen;
 
-        internal bool IsBadgeGalleryOpen => _badges.IsOpen;
+        /// <summary>A long-pressed medal's 成就奖励 or 段位奖励 is showing over the picker.</summary>
+        internal bool IsMedalRewardOpen => (_achievementReward?.IsOpen ?? false) || (_danReward?.IsOpen ?? false);
 
         internal RankingBadgeGallery BadgeGallery => _badges;
 
@@ -264,8 +294,7 @@ namespace OpenSekai.App.UI
         /// </summary>
         internal void OpenBadges()
         {
-            Best30Snapshot best = Snapshot?.Best30;
-            _badges.Open(best != null ? best.Total : (long?)null);
+            _badges.Open(Snapshot?.RankingScore);
         }
 
         /// <summary>A medal slot on the player's card: choose which medal to wear in it, or none.</summary>
@@ -278,19 +307,67 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            if (Medals.Count == 0)
-            {
-                UiSound.Play(UiCue.Blocked);
-                ShowToast("通过段位挑战或解锁成就后，就能在这里佩戴奖牌");
-                return;
-            }
-
             _medals.Open(Medals, Snapshot.WornMedals, slot);
         }
 
-        private bool WearMedal(int slot, string key)
+        /// <summary>
+        /// A long-pressed medal in the picker: the 成就奖励 of the achievement that gave it, or the
+        /// 段位奖励 of the 段位 it was passed for, over the picker.
+        /// </summary>
+        internal void ShowMedalReward(Medal medal)
         {
-            if (string.Equals(key, Snapshot?.WornMedals[slot]?.Key, StringComparison.Ordinal)) return true;
+            if (medal.Kind == MedalKind.Achievement)
+            {
+                _achievementReward.Open(medal.Achievement);
+                return;
+            }
+
+            IReadOnlyList<DanAttempt> attempts;
+            try
+            {
+                attempts = Store.ReadDanHistory();
+            }
+            catch (Exception exception) when (exception is IOException || exception is InvalidDataException || exception is UnauthorizedAccessException)
+            {
+                Debug.LogWarning("[Profile] Could not read the 段位 history: " + exception.Message);
+                UiSound.Play(UiCue.Error);
+                ShowToast("段位记录读取失败，请重试");
+                return;
+            }
+
+            _danReward.Open(medal, attempts);
+        }
+
+        private void RefreshRewards(int? medalSlot = null)
+        {
+            if (IsBusy) { ShowToast("备份完成后可以刷新"); return; }
+            try
+            {
+                if (medalSlot.HasValue) Store.RefreshMedals();
+                else Store.RefreshRanking();
+                Reload(true);
+                if (Snapshot == null) { ShowToast(LoadError); return; }
+                if (medalSlot.HasValue) _medals.Refresh(Medals, Snapshot.WornMedals, medalSlot.Value);
+                else OpenBadges();
+                DataChanged?.Invoke(false);
+                ShowToast(medalSlot.HasValue ? "已刷新奖牌" : "已按 Best 30 重算个人评级");
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("[Profile] Could not refresh rewards: " + exception.Message);
+                ShowToast(medalSlot.HasValue ? "奖牌刷新失败，请重试" : "个人评级刷新失败，请重试");
+            }
+        }
+
+        /// <returns>The medal in each slot after the choice, or null when it was refused.</returns>
+        private IReadOnlyList<Medal> WearMedal(int slot, string key)
+        {
+            if (string.Equals(key, Snapshot?.WornMedals[slot]?.Key, StringComparison.Ordinal))
+            {
+                // Nothing to change; 不佩戴 on an empty slot still answers (X-F7).
+                if (key == null) ShowToast("这一块还没有佩戴奖牌");
+                return Snapshot?.WornMedals;
+            }
             try
             {
                 Store.WearMedal(slot, key);
@@ -299,14 +376,14 @@ namespace OpenSekai.App.UI
             {
                 UiSound.Play(UiCue.Blocked);
                 ShowToast("备份正在进行，完成后再更换奖牌");
-                return false;
+                return null;
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
-                Debug.LogWarning("[Profile] Could not wear the medal: " + exception.Message);
+                Debug.LogWarning("[Profile] Could not save medal selection: " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                ShowToast("保存失败：文件无法写入");
-                return false;
+                ShowToast("奖牌佩戴设置保存失败，请重试");
+                return null;
             }
 
             Reload(true);
@@ -314,7 +391,7 @@ namespace OpenSekai.App.UI
             Medal worn = Snapshot?.WornMedals[slot];
             ShowToast(worn != null ? "已佩戴「" + MedalCopy.Name(worn) + "」" : "已卸下奖牌");
             DataChanged?.Invoke(false);
-            return true;
+            return Snapshot?.WornMedals;
         }
 
         // ---------------------------------------------------------------- data
@@ -525,7 +602,7 @@ namespace OpenSekai.App.UI
 
         private void UpdateGlow()
         {
-            Color32 tier = RankingTiers.Color(Snapshot?.Best30.TierId ?? 0);
+            Color32 tier = RankingTiers.Color(Snapshot?.RankingTier ?? 0);
             _tierGlow.color = new Color(tier.r / 255f, tier.g / 255f, tier.b / 255f, 0.16f);
         }
 
@@ -540,7 +617,8 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            _editor.Open(Snapshot.Appearance, Store.ReadAchievements(), Store.OwnsAvatar);
+            var goals = Store.RewardAchievements();
+            _editor.Open(Snapshot.Appearance, goals, id => Store.OwnsAvatarFromRewards(id, goals));
         }
 
         private bool SaveAppearance(string nickname, string avatarId)
@@ -571,7 +649,7 @@ namespace OpenSekai.App.UI
             {
                 Debug.LogWarning("[Profile] Could not save the profile: " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                ShowToast("保存失败：文件无法写入");
+                ShowToast("个人资料保存失败，请重试");
                 return false;
             }
 
@@ -638,7 +716,7 @@ namespace OpenSekai.App.UI
         {
             var cancellation = new CancellationTokenSource();
             _operation = cancellation;
-            _busy.Show("正在导出…", "打包头像、昵称与全部游玩记录", "准备完成后会打开系统的保存位置", () => cancellation.Cancel());
+            _busy.Show("正在导出备份…", "打包头像、昵称与全部游玩记录", "准备完成后会打开系统的保存位置", () => cancellation.Cancel());
             try
             {
                 bool saved = await ProfileBackupPicker.ExportAsync(cancellation.Token, Store);
@@ -648,7 +726,8 @@ namespace OpenSekai.App.UI
                 {
                     Reload(true);
                     UiSound.Play(UiCue.Success);
-                    ShowToast("个人档案已导出");
+                    int skipped = Store.LastExportSkippedRows;
+                    ShowToast(skipped > 0 ? "备份已导出，跳过 " + skipped + " 条无法读取的记录" : "备份已导出");
                     if (thenClear && _presented && HistoryBackedUp && HistoryCount > 0)
                     {
                         _deletion.ShowClear(HistoryCount, true, () => ApplyDeletion(null), ExportThenClear);
@@ -656,12 +735,12 @@ namespace OpenSekai.App.UI
                 }
                 else
                 {
-                    ShowToast("已取消导出");
+                    ShowToast("已取消导出备份");
                 }
             }
             catch (OperationCanceledException)
             {
-                if (this != null) ShowToast("已取消导出");
+                if (this != null) ShowToast("已取消导出备份");
             }
             catch (Exception exception)
             {
@@ -732,7 +811,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            long before = Snapshot?.Best30.Total ?? 0L;
+            long before = Snapshot?.RankingScore ?? 0L;
             _import.SetWorking(true);
             PlayerProfileSnapshot result;
             try
@@ -764,7 +843,7 @@ namespace OpenSekai.App.UI
             _import.Close();
             Reload();
             UiSound.Play(UiCue.Success);
-            long after = result?.Best30.Total ?? before;
+            long after = result?.RankingScore ?? before;
             string score = after != before
                 ? " · Ranking Score " + ProfileCopy.Number(before) + " → " + ProfileCopy.Number(after)
                 : " · Ranking Score 保持 " + ProfileCopy.Number(after);
@@ -772,6 +851,7 @@ namespace OpenSekai.App.UI
             ShowToast(preview.Added > 0
                 ? "已合并 " + ProfileCopy.Number(preview.Added) + " 局" + (dan > 0 ? "与段位记录" : string.Empty) + score
                 : dan > 0 ? "已合并备份中的段位与挑战记录"
+                : preview.PurchasesAdded > 0 ? "已合并 " + preview.PurchasesAdded + " 笔兑换记录"
                 : preview.RestoresAppearance ? "已恢复备份中的头像与昵称" : "已合并备份中解锁的成就");
             // One card for every goal the merged history reaches; a backup merged twice reaches nothing new.
             if (_unlock.Bind(preview.ReachedAchievementIds, "合并备份后可解锁")) _unlock.Play();
@@ -815,11 +895,22 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- building
 
-        private void Build()
+        internal override LibraryShapes.RoundPreload ShapesForEntry()
+        {
+            var shapes = new LibraryShapes.RoundPreload();
+            ProfileAvatarView.PrepareShapes(shapes, ProfileView.AVATAR_SIZE);
+            ProfileEditPanel.PrepareShapes(shapes);
+            AchievementRewardPanel.PrepareShapes(shapes);
+            return shapes;
+        }
+
+        private IEnumerator<object> Build()
         {
             _camera = CreateCamera();
+            _camera.enabled = false;
             _camera.transform.SetParent(transform, false);
             _canvasRoot = new GameObject("ProfileCanvas", typeof(RectTransform));
+            _canvasRoot.SetActive(false);
             _canvasRoot.transform.SetParent(transform, false);
             Canvas canvas = _canvasRoot.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -832,6 +923,13 @@ namespace OpenSekai.App.UI
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             _raycaster = _canvasRoot.AddComponent<GraphicRaycaster>();
+            _raycaster.enabled = false;
+            // Set up while inactive, so the scaler's OnEnable sees its settings and sizes the canvas now;
+            // then active with the canvas off, so each piece pays for its first layout in the build step
+            // that makes it and showing the page only switches the canvas on.
+            _canvasRoot.SetActive(true);
+            canvas.enabled = false;
+            PageCanvas = canvas;
 
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);
@@ -841,27 +939,45 @@ namespace OpenSekai.App.UI
             AddGlow(root, "GlowViolet", HomeTheme.Colors.Violet, 0.12f, new Vector2(1f, 0f), new Vector2(-320f, 160f), 1600f);
             AddGlow(root, "GlowRose", HomeTheme.Colors.Rose, 0.06f, new Vector2(0.65f, 1f), new Vector2(0f, 60f), 1100f);
 
+            yield return null;
             View = new ProfileView(root, this);
+            foreach (var step in View.Build()) yield return step;
             ModalLayer = LibraryUi.CreateRect("Modals", root);
             LibraryUi.Stretch(ModalLayer);
-            _editor = new ProfileEditPanel(ModalLayer, SaveAppearance);
+            yield return null;
+            _editor = new ProfileEditPanel(ModalLayer, SaveAppearance, deferTiles: true);
+            yield return null;
+            foreach (var step in _editor.BuildTiles()) yield return step;
             _busy = new ProfileBusyPanel(ModalLayer);
+            yield return null;
             _import = new ProfileImportPanel(ModalLayer);
+            yield return null;
             _deletion = new ProfileDeletePanel(ModalLayer);
-            _medals = new MedalPicker(ModalLayer, WearMedal);
-            _badges = new RankingBadgeGallery(ModalLayer);
+            yield return null;
+            _medals = new MedalPicker(ModalLayer, WearMedal, slot => RefreshRewards(slot), ShowMedalReward);
+            yield return null;
+            while (_medals.PrepareNextTile()) yield return null;
+            // The cards a long-pressed medal shows, built step by step like 成就's.
+            _achievementReward = new AchievementRewardPanel(ModalLayer);
+            yield return null;
+            foreach (var step in _achievementReward.Build()) yield return step;
+            _danReward = new DanRewardPanel(ModalLayer);
+            yield return null;
+            foreach (var step in _danReward.Build()) yield return step;
+            _badges = new RankingBadgeGallery(ModalLayer, () => RefreshRewards(), deferTiles: true);
+            yield return null;
+            foreach (var step in _badges.BuildTiles()) yield return step;
             _toast = new UiToast(root, 48f, HomeTheme.Colors.Violet);
-            _unlock = new AchievementUnlockPopup(root, 18f);
+            yield return null;
+            _unlock = new AchievementUnlockPopup(root, 18f, stepwise: true);
+            while (_unlock.Steps.MoveNext()) yield return null;
+            yield return null;
             _thumbnails = new JacketThumbnails(Path.Combine(Application.temporaryCachePath, THUMBNAIL_DIRECTORY));
 
             _curtain = LibraryUi.CreateImage("Curtain", root, LibraryTheme.Colors.Ground);
             LibraryUi.Stretch(_curtain.rectTransform);
             _curtain.raycastTarget = true;
             _curtain.gameObject.SetActive(false);
-
-            _camera.enabled = false;
-            _raycaster.enabled = false;
-            _canvasRoot.SetActive(false);
         }
 
         private static Image AddGlow(RectTransform root, string name, Color32 tint, float alpha, Vector2 anchor, Vector2 position, float size)
@@ -897,8 +1013,9 @@ namespace OpenSekai.App.UI
             return camera;
         }
 
-        private void OnDestroy()
+        protected override void OnDestroy()
         {
+            base.OnDestroy();
             ObserveHistory(null);
             _curtainMotion.TryCancel();
             _operation?.Cancel();
@@ -913,6 +1030,8 @@ namespace OpenSekai.App.UI
             _import?.Dispose();
             _deletion?.Dispose();
             _medals?.Dispose();
+            _achievementReward?.Dispose();
+            _danReward?.Dispose();
             _badges?.Dispose();
             _thumbnails?.Dispose();
             if (_camera != null)

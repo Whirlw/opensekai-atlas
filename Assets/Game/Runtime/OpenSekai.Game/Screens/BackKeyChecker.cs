@@ -10,9 +10,6 @@ namespace Sekai
 	{
 		private Action<List<RaycastResult>> _onBackKey;
 
-		public CustomButton BackButton { get; set; }
-		public bool EnableQuit { get; set; }
-
 		public void Initialize(Action<List<RaycastResult>> _onBackKey)
 		{
 			this._onBackKey = _onBackKey;

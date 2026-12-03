@@ -1,20 +1,28 @@
+#Requires -Version 7.0
 param(
     [string]$Layer = '',
     [string]$Package = 'io.github.opensekai',
-    [string]$Activity = 'com.opensekai.CustomUnityPlayerActivity'
+    [string]$Activity = 'com.opensekai.CustomUnityPlayerActivity',
+    [string]$Device,
+    [string]$Adb
 )
 
 # Measures on-device frame pacing through SurfaceFlinger. The Unity surface reports
-# (desiredPresentTime, actualPresentTime, frameReadyTime) in nanoseconds, newest first.
-$adbCandidates = @(
-    'C:\Program Files\Unity\Hub\Editor\2022.3.62f3\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools\adb.exe',
-    'adb'
-)
-$adb = $adbCandidates | Where-Object { if ($_ -eq 'adb') { $null -ne (Get-Command adb -ErrorAction SilentlyContinue) } else { Test-Path $_ } } | Select-Object -First 1
-if (-not $adb) { throw 'adb not found' }
+# (desiredPresentTime, actualPresentTime, frameReadyTime) in nanoseconds, one row per frame.
+# The timestamps come from the device, so measuring over USB or Wi-Fi does not change them.
+$ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'lib/AndroidAdb.psm1') -Force
+$null = Resolve-AdbPath -Adb $Adb
+$target = @('-s', (Select-AdbDevice -Device $Device).Serial)
+
+function Invoke-DeviceShell([string[]]$Command) {
+    $result = Invoke-Adb ($target + @('shell') + $Command)
+    if (-not $result.Ok) { throw "adb shell $($Command -join ' ') failed. $($result.ErrorText)" }
+    $result.Output -split '\r?\n'
+}
 
 if (-not $Layer) {
-    $list = & $adb shell dumpsys SurfaceFlinger --list 2>&1
+    $list = Invoke-DeviceShell @('dumpsys', 'SurfaceFlinger', '--list')
     $match = $list | Select-String -Pattern "SurfaceView\[$([regex]::Escape($Package))/" | Select-Object -Last 1
     if (-not $match) { throw "SurfaceView layer for $Package not found; is the app in the foreground?" }
     $raw = $match.Line
@@ -24,7 +32,7 @@ if (-not $Layer) {
 }
 
 function Get-Stats([string]$label) {
-    $dump = & $adb shell "dumpsys SurfaceFlinger --latency '$Layer'" 2>&1
+    $dump = Invoke-DeviceShell @("dumpsys SurfaceFlinger --latency '$Layer'")
     $rows = @($dump | Where-Object { $_ -match '^\d+\s+\d+\s+\d+' })
     if ($rows.Count -lt 2) { return "$label : no frames" }
 
@@ -32,8 +40,8 @@ function Get-Stats([string]$label) {
     $times = @($times | Where-Object { $_ -gt 0 })
     if ($times.Count -lt 2) { return "$label : no frames" }
 
-    # SurfaceFlinger prints newest first, so ascending order is the reverse.
-    [array]::Reverse($times)
+    # Row order differs between devices (newest first on some, oldest first on others), so sort.
+    $times = @($times | Sort-Object)
     $n = $times.Count
     $span = ($times[$n - 1] - $times[0]) / 1e9
     $fps = ($n - 1) / $span

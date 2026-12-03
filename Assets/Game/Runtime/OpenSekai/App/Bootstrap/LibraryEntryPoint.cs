@@ -6,6 +6,7 @@ using UnityEngine.Scripting;
 using SekaiSceneManager = Sekai.SceneManager;
 using OpenSekai.Shared.Settings;
 using CriWare;
+using OpenSekai.App.Playback;
 using OpenSekai.App.UI;
 using Sekai.Core.Live;
 using Sekai.UI;
@@ -28,10 +29,15 @@ namespace OpenSekai.App.Bootstrap
             TextMeshProUtility.SetupBuiltinFontAsset();
             GarbageCollector.GCMode = GarbageCollector.Mode.Enabled;
 
-            AssetBundleMetaManager.Instance.Initialize();
             SoundUtility.SetupGlobalSeSettings(GlobalSeSettings.Normal);
 
+            // The home page shows the profile on its first frame, and its first read of each file is slow,
+            // so the profile gets ready on worker threads while the bundles and the splash get ready.
+            OpenSekai.App.Library.PlayerProfileStore.Local.Preload();
+
             LiveSettingData settings = LiveSettingsStore.Shared.Load();
+            // Before anything is built: pages read the theme's colors and shapes while they build.
+            UiThemeCatalog.ApplySaved(settings.UiThemeId);
             FramerateUtility.ApplyFrameRateLimit(settings.FrameRateLimit);
         }
 
@@ -40,7 +46,7 @@ namespace OpenSekai.App.Bootstrap
             if (!await PackagedBundleStartup.WaitForReadyAsync(this)) return;
             ApplicationLocalSettings settings = ApplicationLocalSettings.LoadFromStorage();
             SoundManager.Instance.SetupVolume(
-                1f, settings.SystemVolume.Bgm, settings.SystemVolume.Se, settings.SystemVolume.Voice);
+                1f, settings.SystemVolume.Bgm, settings.LiveVolume.Se, settings.SystemVolume.Voice);
 
             // A delivered sound pack lives in StreamingAssets/sound; it replaces the cue sheets.
             SoundManager.Instance.LoadExternalSoundPack();
@@ -64,6 +70,9 @@ namespace OpenSekai.App.Bootstrap
             // The composition root for this scene: everything the page needs is assembled here and
             // handed over, so no App-layer type has to reach for a singleton.
             AppContext context = AppContext.CreateDefault();
+            // Lives as long as this scene; starting a live holds it down before the scene goes.
+            PlayService playback = context.Playback;
+            MenuMusic.Attach(gameObject, () => playback.IsStarting, ResourceCatalog.MenuMusic.Load());
             bool coldStart = !returningFromTransition;
             HomeScreen.Create(context, coldStart, settings.PlayStartupAnimation);
             Debug.Log("[Library] Player library started (" + (coldStart ? "home page" : "library after a live") + ").");

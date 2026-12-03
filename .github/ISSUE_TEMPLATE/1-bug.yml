@@ -1,0 +1,57 @@
+name: 问题反馈
+description: 游戏崩溃、判定异常、谱面显示错误、界面出错等
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！信息越完整，越快能定位问题。提交前请先搜索一下有没有相同的 issue。
+  - type: input
+    id: version
+    attributes:
+      label: 游戏版本
+      description: 在「关于」页可以看到，例如 0.8.0
+      placeholder: 0.8.0
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 设备型号与 Android 版本
+      placeholder: 例如 小米 14，Android 15
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 你看到的现象，以及你原本期望的结果。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从打开游戏开始，一步一步写下怎么触发这个问题。偶发问题请写大概的出现频率。
+      placeholder: |
+        1. 在曲库选择……
+        2. 点击……
+        3. 出现……
+    validations:
+      required: true
+  - type: input
+    id: chart
+    attributes:
+      label: 相关谱面链接（可选）
+      description: 和某张谱面有关时，贴上它的 Sonolus 或 opensekai.com 链接。
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志（可选）
+      description: 抓日志的方法见 docs/operations/android-logs.md。
+      render: text
+  - type: textarea
+    id: media
+    attributes:
+      label: 截图或录屏（可选）
+      description: 可以直接把图片或视频拖进这里。

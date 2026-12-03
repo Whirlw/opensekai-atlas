@@ -22,6 +22,11 @@ namespace OpenSekai.App.UI
         private const float COVER_SIZE = 420f;
         private const float RIGHT_LEFT = MARGIN + COVER_SIZE + 72f;
         private const float CHIP_HEIGHT = 36f;
+        private const float CHIP_GAP = 10f;
+
+        /// <summary>The 游玩模式 marked after 手动 / 自动, in the mode card's order.</summary>
+        private static readonly LibraryMode[] _playModes =
+            { LibraryMode.Practice, LibraryMode.ConstantScroll, LibraryMode.Death, LibraryMode.Perfect };
         private const float HERO_HEIGHT = 240f;
         private const float STRIP_HEIGHT = 120f;
         private const float CARD_HEIGHT = 280f;
@@ -50,6 +55,8 @@ namespace OpenSekai.App.UI
         private TextMeshProUGUI _title;
         private Chip _kindChip;
         private Chip _modeChip;
+        private Chip _rateChip;
+        private Chip[] _playModeChips;
 
         private GameObject _scoreHero;
         private RectTransform _award;
@@ -86,7 +93,6 @@ namespace OpenSekai.App.UI
         private Button _saveRetry;
 
         private Image _retryBackground;
-        private TextMeshProUGUI _retryLabel;
         private Image _retryIcon;
         private AchievementUnlockPopup _unlock;
 
@@ -176,6 +182,10 @@ namespace OpenSekai.App.UI
 
             _kindChip = new Chip(column, "Kind", infoTop + 156f, CHIP_HEIGHT);
             _modeChip = new Chip(column, "Mode", infoTop + 156f, CHIP_HEIGHT);
+            _playModeChips = new Chip[_playModes.Length];
+            for (int i = 0; i < _playModes.Length; i++)
+                _playModeChips[i] = new Chip(column, "Mode-" + _playModes[i], infoTop + 156f, CHIP_HEIGHT);
+            _rateChip = new Chip(column, "Rate", infoTop + 156f, CHIP_HEIGHT);
         }
 
         private void BuildHero(RectTransform results)
@@ -248,14 +258,20 @@ namespace OpenSekai.App.UI
             Vector2 topLeft = new Vector2(0f, 1f);
             for (int i = 0; i < _judgeNames.Length; i++)
             {
-                TextMeshProUGUI name = Caption(grades, "JudgeName" + i, _judgeNames[i]);
-                LibraryWidgets.Place(name.rectTransform, topLeft, topLeft, new Vector2(i * JUDGE_WIDTH, 0f), new Vector2(JUDGE_WIDTH, 24f));
+                // Each grade is named in its own color behind a bar of it, so the five are told apart at a glance.
+                float x = i * JUDGE_WIDTH + LibraryWidgets.JUDGE_BAR_INSET;
+                float width = JUDGE_WIDTH - LibraryWidgets.JUDGE_BAR_INSET;
+                LibraryWidgets.JudgeBar(grades, i, i * JUDGE_WIDTH, 4f, 3f);
+                TextMeshProUGUI name = LibraryWidgets.Label("JudgeName" + i, grades, _judgeNames[i], 20f, LibraryTheme.Colors.Judgements[i]);
+                LibraryUi.UseSpacedCondensedFont(name, 2f);
+                name.overflowMode = TextOverflowModes.Overflow;
+                LibraryWidgets.Place(name.rectTransform, topLeft, topLeft, new Vector2(x, 0f), new Vector2(width, 26f));
                 _judges[i] = Number(grades, "Judge" + i, 40f, TextAlignmentOptions.Left);
-                LibraryWidgets.Place(_judges[i].rectTransform, Vector2.zero, Vector2.zero, new Vector2(i * JUDGE_WIDTH, -4f), new Vector2(JUDGE_WIDTH, 52f));
+                LibraryWidgets.Place(_judges[i].rectTransform, Vector2.zero, Vector2.zero, new Vector2(x, -4f), new Vector2(width, 52f));
             }
 
-            // Right side: 总物量 against the edge, 最大连击 before it.
-            _totalNotes = Column(strip.transform, "Notes", "总物量", CARD_PADDING, COLUMN);
+            // Right side: 总键数 against the edge, 最大连击 before it.
+            _totalNotes = Column(strip.transform, "Notes", "总键数", CARD_PADDING, COLUMN);
             RectTransform combo = LibraryUi.CreateRect("Combo", strip.transform);
             LibraryUi.Stretch(combo);
             _comboColumn = combo.gameObject;
@@ -293,14 +309,14 @@ namespace OpenSekai.App.UI
 
         private void BuildPoints(RectTransform section)
         {
-            TextMeshProUGUI caption = Caption(section, "Caption", "本次成绩分");
+            TextMeshProUGUI caption = Caption(section, "Caption", "本局积分");
             TopLeft(caption.rectTransform, 0f, 26f, 300f, 26f);
             _points = Number(section, "Points", 84f, TextAlignmentOptions.BottomLeft);
             TopLeft(_points.rectTransform, 0f, 52f, 300f, 96f);
             _breakdown = LibraryWidgets.Label("Breakdown", section, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
             TopLeft(_breakdown.rectTransform, 0f, BREAKDOWN_TOP, 420f, 32f);
 
-            Row(section, "Best", "该谱最佳", 176f, out _bestValue);
+            Row(section, "Best", "最高积分", 176f, out _bestValue);
             _recordTag = new Chip(section, "Record", 178f, TAG_HEIGHT);
             _recordTag.Set(ResultCopy.NEW_RECORD, LibraryTheme.Colors.DefaultAccent);
             Row(section, "Position", "Best 30", 222f, out _positionValue);
@@ -347,13 +363,14 @@ namespace OpenSekai.App.UI
             _blocks.Add(new Block(actions, 0.24f));
 
             Button retry = LibraryWidgets.PillButton(
-                "Retry", actions, "再玩一次", Retry, RETRY_WIDTH, BUTTON_HEIGHT,
+                "Retry", actions, "重试", Retry, RETRY_WIDTH, BUTTON_HEIGHT,
                 LibraryTheme.Colors.DefaultAccent, LibraryTheme.Colors.TextOnAccent, 26f, FontStyles.Bold, UiCue.Retry);
             LibraryWidgets.Place((RectTransform)retry.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                 Vector2.zero, new Vector2(RETRY_WIDTH, BUTTON_HEIGHT));
             _retryBackground = (Image)retry.targetGraphic;
-            _retryLabel = retry.GetComponentInChildren<TextMeshProUGUI>();
+            TextMeshProUGUI retryLabel = retry.GetComponentInChildren<TextMeshProUGUI>();
             _retryIcon = LibraryWidgets.Icon(retry.transform, LibraryIcon.Refresh, LibraryTheme.Colors.TextOnAccent, 26f);
+            LayoutRetryLabel(retryLabel);
         }
 
         // ---------------------------------------------------------------- binding
@@ -379,16 +396,48 @@ namespace OpenSekai.App.UI
             _level.text = result.PlayLevel > 0 ? "LV " + result.PlayLevel : string.Empty;
             _kindChip.Set(result.KindText, KindColor(result));
             _modeChip.Set(ResultCopy.Mode(result), LibraryTheme.Colors.TextSecondary);
-            _modeChip.Layout(_kindChip.Layout(0f) + 10f);
+            // The chips run on in one line and wrap under the first when the column is full.
+            float x = _modeChip.Layout(_kindChip.Layout(0f) + 10f);
+            float row = 0f;
+            void Next(Chip chip)
+            {
+                float end = chip.Layout(x + CHIP_GAP, row);
+                if (end > COVER_SIZE && x > 0f)
+                {
+                    row += CHIP_HEIGHT + CHIP_GAP;
+                    end = chip.Layout(0f, row);
+                }
+                x = end;
+            }
+            for (int i = 0; i < _playModes.Length; i++)
+            {
+                LibraryMode mode = _playModes[i];
+                bool on = mode switch
+                {
+                    LibraryMode.Practice => result.IsPractice,
+                    LibraryMode.ConstantScroll => result.ConstantScroll,
+                    LibraryMode.Death => result.DeathMode,
+                    _ => result.PerfectMode
+                };
+                _playModeChips[i].SetShown(on);
+                if (!on) continue;
+                _playModeChips[i].Set(LibraryModes.Title(mode), LibraryModes.Tint(mode));
+                Next(_playModeChips[i]);
+            }
+            _rateChip.SetShown(result.HasRate);
+            if (result.HasRate)
+            {
+                _rateChip.Set(RateCopy.Format(result.RateLow, result.RateHigh), RateCopy.Color(result.JudgmentFollowsRate));
+                Next(_rateChip);
+            }
 
             bool hasScore = result.HasScore;
             _scoreHero.SetActive(hasScore);
             _errorHero.SetActive(!hasScore);
             _strip.SetActive(hasScore);
-            SetRetryLabel(hasScore ? "再玩一次" : "重试");
             if (!hasScore)
             {
-                _errorBody.text = string.IsNullOrWhiteSpace(result.Message) ? "曲包无法载入。" : result.Message;
+                _errorBody.text = string.IsNullOrWhiteSpace(result.Message) ? "无法加载曲包。" : result.Message;
                 return;
             }
 
@@ -433,6 +482,7 @@ namespace OpenSekai.App.UI
             _points.text = counted ? ResultCopy.Number(0) : finalPoints;
             _points.color = counted ? LibraryTheme.Colors.TextPrimary : LibraryTheme.Colors.TextMuted;
             _breakdown.text = ResultCopy.Breakdown(_ranking);
+            if (_ranking.CoinReward > 0) _breakdown.text += "   金币 +" + ResultCopy.Number(_ranking.CoinReward);
             RectTransform breakdown = _breakdown.rectTransform;
             breakdown.anchoredPosition = new Vector2(Mathf.Ceil(_points.GetPreferredValues(finalPoints).x) + 20f, -BREAKDOWN_TOP);
 
@@ -556,14 +606,13 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>Icon and label sit together as one centered group, whatever the label's length.</summary>
-        private void SetRetryLabel(string text)
+        private void LayoutRetryLabel(TextMeshProUGUI label)
         {
             const float ICON = 26f;
             const float ICON_GAP = 10f;
-            _retryLabel.text = text;
-            float group = ICON + ICON_GAP + Mathf.Ceil(_retryLabel.GetPreferredValues(text).x);
+            float group = ICON + ICON_GAP + Mathf.Ceil(label.GetPreferredValues(label.text).x);
             _retryIcon.rectTransform.anchoredPosition = new Vector2(-group * 0.5f + ICON * 0.5f, 0f);
-            LibraryWidgets.Inset(_retryLabel.rectTransform, ICON + ICON_GAP, 0f, 0f, 0f);
+            LibraryWidgets.Inset(label.rectTransform, ICON + ICON_GAP, 0f, 0f, 0f);
         }
 
         /// <summary>One color per letter, running pink to violet to cyan.</summary>

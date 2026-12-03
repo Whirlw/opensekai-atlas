@@ -160,7 +160,14 @@ namespace OpenSekai.Infrastructure.Packages
         /// </summary>
         public string ClearedPreset { get; internal set; }
 
-        public bool ChangesConfiguration => Categories.Count > 0 || Overrides.Count > 0 || ClearedPreset != null;
+        /// <summary>
+        /// 混搭 categories whose remaining groups would go over the decoded budget once this revision's
+        /// groups stop hiding them. They go back to the built-in set instead of refusing the uninstall.
+        /// </summary>
+        public List<string> ResetCategories { get; } = new();
+
+        public bool ChangesConfiguration => Categories.Count > 0 || Overrides.Count > 0 || ClearedPreset != null
+            || ResetCategories.Count > 0;
     }
 
     /// <summary>
@@ -260,9 +267,57 @@ namespace OpenSekai.Infrastructure.Packages
 
     public sealed class MaterialPackStore
     {
+        private static readonly object _sharedGate = new();
         private static MaterialPackStore _shared;
-        public static MaterialPackStore Shared => _shared ??= new MaterialPackStore(
-            Path.Combine(Application.persistentDataPath, "material-packs"), ReadLegacyBuiltin);
+
+        public static MaterialPackStore Shared => OpenShared(Path.Combine(Application.persistentDataPath, "material-packs"));
+
+        /// <summary>
+        /// Opens the shared store away from Unity's thread, where reading and checking the index
+        /// would hold a frame. Call on Unity's thread: the paths are read here.
+        /// </summary>
+        internal static Task<MaterialPackStore> OpenSharedAsync()
+        {
+            if (_shared != null) return Task.FromResult(_shared);
+            string root = Path.Combine(Application.persistentDataPath, "material-packs");
+            // The legacy read below goes through the settings store, whose path is Unity's too.
+            _ = LiveSettingsStore.Shared;
+            return Task.Run(() => OpenShared(root));
+        }
+
+        /// <summary>
+        /// Moves an index that neither generation can read, with the files it described, into a
+        /// <c>broken-*</c> folder beside it, so the next open starts empty and imports work again. Nothing
+        /// is deleted: the folder keeps them for recovery (R-C-g7). Only while no store has the root open.
+        /// </summary>
+        internal static string SetAside(string root)
+        {
+            lock (_sharedGate)
+            {
+                if (_shared != null && string.Equals(_shared._root, root, StringComparison.Ordinal))
+                    throw new InvalidOperationException("资源包索引正在使用。");
+                string aside = Path.Combine(root, "broken-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture));
+                Directory.CreateDirectory(aside);
+                foreach (string name in new[] { "state.json", "state.json.bak" })
+                {
+                    string path = Path.Combine(root, name);
+                    if (File.Exists(path)) File.Move(path, Path.Combine(aside, name));
+                }
+                string installed = Path.Combine(root, "installed");
+                if (Directory.Exists(installed)) Directory.Move(installed, Path.Combine(aside, "installed"));
+                return aside;
+            }
+        }
+
+        /// <summary><see cref="SetAside"/> for the shared index; the next <see cref="Shared"/> opens an empty one.</summary>
+        public static string SetAsideShared() => SetAside(Path.Combine(Application.persistentDataPath, "material-packs"));
+
+        // One store per process: a second one would clear the first one's staging directory.
+        private static MaterialPackStore OpenShared(string root)
+        {
+            lock (_sharedGate) return _shared ??= new MaterialPackStore(root, ReadLegacyBuiltin);
+        }
+
         private readonly string _root;
         private readonly object _gate = new();
         private MaterialPackState _state;
@@ -356,7 +411,7 @@ namespace OpenSekai.Infrastructure.Packages
                 foreach (var group in pack.Groups)
                 {
                     if (group?.Slots == null || string.IsNullOrEmpty(group.Id) || !ids.Add(group.Id))
-                        throw new InvalidDataException("资源包组索引无效。");
+                        throw new InvalidDataException("资源组索引无效。");
                     if (group.Category is not ("audio" or "combo" or "judgment" or "hitFx" or "notes" or "lane" or "hud" or "resultFx" or "background") || group.Sprites == null
                         || (group.Category == "background" ? group.Background?.IsValid() != true || group.Sprites.Count != 0 : group.Background != null)
                         || group.Layout != null && (group.Category != "combo" || !group.Layout.IsValid())
@@ -426,13 +481,16 @@ namespace OpenSekai.Infrastructure.Packages
             try
             {
                 var pack = await Task.Run(() => MaterialPackArchive.Unpack(zipPath, stage, available, token), token);
-                foreach (string path in Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories))
+                // Every image is checked through on the worker, not decoded on Unity's thread (R-C-g1).
+                await Task.Run(() =>
                 {
-                    if (!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) continue;
-                    byte[] bytes = await Task.Run(() => File.ReadAllBytes(path), token);
-                    token.ThrowIfCancellationRequested();
-                    MaterialPackTexture.Release(MaterialPackTexture.Decode(bytes, Path.GetFileName(path)));
-                }
+                    foreach (string path in Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories))
+                    {
+                        if (!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) continue;
+                        token.ThrowIfCancellationRequested();
+                        MaterialPackTexture.Verify(File.ReadAllBytes(path), Path.GetFileName(path));
+                    }
+                }, token);
                 return await Task.Run(() =>
                 {
                     token.ThrowIfCancellationRequested();
@@ -695,7 +753,7 @@ namespace OpenSekai.Infrastructure.Packages
         /// <summary>What <see cref="Uninstall(string,string,long)"/> would take out, without changing anything.</summary>
         public MaterialUninstallImpact PreviewUninstall(string packId, string digest)
         {
-            lock (_gate) return Remove(Copy(_state), packId, digest);
+            lock (_gate) return Remove(Copy(_state), packId, digest, InstalledRoot);
         }
 
         public long Uninstall(string packId, string digest, long expectedRevision) => Uninstall(packId, digest, expectedRevision, out _);
@@ -711,13 +769,32 @@ namespace OpenSekai.Infrastructure.Packages
             {
                 CheckWritable(expectedRevision);
                 var next = Copy(_state);
-                impact = Remove(next, packId, digest);
+                impact = Remove(next, packId, digest, InstalledRoot);
                 MaterialPackResolver.Validate(next.Installed, next.MixConfiguration(), InstalledRoot);
-                return Commit(next);
+                long revision = Commit(next);
+                SettleBackup();
+                return revision;
             }
         }
 
-        private static MaterialUninstallImpact Remove(MaterialPackState next, string packId, string digest)
+        /// <summary>
+        /// The backup generation still names the revision just uninstalled, and so keeps its files until
+        /// some later write. Once the new index is on disk the backup becomes it too, and the files go
+        /// now, as the uninstall card says (R-C-g6). A failure leaves both for the next commit.
+        /// </summary>
+        private void SettleBackup()
+        {
+            try
+            {
+                AtomicFile.Sync(StatePath);
+                AtomicFile.WriteAllText(StatePath + ".bak", JsonConvert.SerializeObject(_state), durable: true);
+                CollectOrphans(_state, _state);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        private static MaterialUninstallImpact Remove(MaterialPackState next, string packId, string digest, string installedRoot)
         {
             var pack = next.FindPack(packId, digest) ?? throw new InvalidDataException("找不到已安装的资源包修订。");
             var impact = new MaterialUninstallImpact { Pack = pack };
@@ -738,6 +815,41 @@ namespace OpenSekai.Infrastructure.Packages
             {
                 impact.ClearedPreset = pack.Preset?.Name ?? PackLabel(pack);
                 next.Preset = MaterialPresetChoice.Builtin(next.Preset.GetBuiltinSets());
+            }
+            // A fallback group the removed one covered now binds its own images. When that goes over
+            // the budget the category starts over from the built-in set; the uninstall is not refused (R-C-g5).
+            var mix = next.MixConfiguration();
+            foreach (string category in MaterialCategories.All)
+            {
+                try { MaterialPackResolver.Describe(next.Installed, category, mix.Get(category), installedRoot); }
+                catch (InvalidDataException)
+                {
+                    var selection = next.Selection(category);
+                    selection.Groups.Clear();
+                    selection.Overrides.Clear();
+                    impact.ResetCategories.Add(category);
+                }
+            }
+            // Each category may be within its own budget and the images still go past the total one together
+            // (recheck of R-C-g5). The categories the removal changed start over from the built-in set, the
+            // last first, until the whole configuration passes; the others are as the player left them.
+            var changed = impact.Categories.Where(c => !impact.ResetCategories.Contains(c)).ToList();
+            while (true)
+            {
+                try
+                {
+                    MaterialPackResolver.Validate(next.Installed, next.MixConfiguration(), installedRoot);
+                    break;
+                }
+                catch (InvalidDataException) when (changed.Count > 0)
+                {
+                    string category = changed[changed.Count - 1];
+                    changed.RemoveAt(changed.Count - 1);
+                    var selection = next.Selection(category);
+                    selection.Groups.Clear();
+                    selection.Overrides.Clear();
+                    impact.ResetCategories.Add(category);
+                }
             }
             return impact;
         }
@@ -908,6 +1020,8 @@ namespace OpenSekai.Infrastructure.Packages
             if (!Empty(configuration.Hud)) bindings.Hud = MaterialPackResolver.ResolveHud(installed, configuration.Hud, root);
             if (!Empty(configuration.Lane)) bindings.Lane = MaterialPackResolver.ResolveLane(installed, configuration.Lane, root);
             if (!Empty(configuration.Background)) bindings.Background = MaterialPackResolver.ResolveBackground(installed, configuration.Background, root);
+            MaterialPackResolver.CheckTotalTextureBudget(new[] { bindings.Combo, bindings.Judgment, bindings.HitFx, bindings.Notes,
+                bindings.ResultFx, bindings.Hud, bindings.Lane }, bindings.Background);
             if (configuration.Combo.Groups.Count > 0)
             {
                 var layouts = installed.SelectMany(p => p.Groups.Where(g => g.Layout != null)

@@ -1,4 +1,5 @@
 using System.Globalization;
+using OpenSekai.App.Playback;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -9,6 +10,12 @@ namespace OpenSekai.App.UI
     internal static class DanWidgets
     {
         internal const int NUMBER_DIGITS = 6;
+
+        /// <summary>Room the full-screen 段位 pages (rest, result) leave above their title bar, so it does not crowd the screen's edge.</summary>
+        internal const float PAGE_TOP = 28f;
+
+        /// <summary>Room those pages leave below their lowest line.</summary>
+        internal const float PAGE_BOTTOM = 64f;
 
         /// <summary>A rounded field that takes digits only (so never a negative number), centered.</summary>
         internal static TMP_InputField NumberField(Transform parent, string name, float height, float fontSize = 24f)
@@ -28,7 +35,7 @@ namespace OpenSekai.App.UI
         /// <summary>A tall rounded field whose text wraps and scrolls, for pasting a shared 段位.</summary>
         internal static TMP_InputField MultiLineField(Transform parent, string name, string placeholder, float fontSize)
         {
-            const float RADIUS = 18f;
+            float RADIUS = LibraryTheme.Radius.ROW;
             Image background = LibraryWidgets.Panel(name, parent, RADIUS, LibraryTheme.Colors.Control);
             background.raycastTarget = true;
             LibraryWidgets.Outline(background, RADIUS);
@@ -59,7 +66,7 @@ namespace OpenSekai.App.UI
             input.richText = false;
             input.caretColor = LibraryTheme.Colors.TextPrimary;
             input.customCaretColor = true;
-            input.selectionColor = new Color32(157, 184, 255, 96);
+            input.selectionColor = LibraryTheme.Colors.Selection;
             input.onSelect.AddListener(_ => background.color = LibraryTheme.Colors.ControlActive);
             input.onDeselect.AddListener(_ => background.color = LibraryTheme.Colors.Control);
             background.gameObject.SetActive(true);
@@ -191,8 +198,6 @@ namespace OpenSekai.App.UI
             if (_value != null) _value.text = value ?? string.Empty;
         }
 
-        internal void SetNumberColor(Color32 color) => _number.color = color;
-
         private void OpenDownloadPage() => ServerChartDownloads.Open(_downloadPage, "谱面来源");
 
         private void PlaceTag(float valueWidth)
@@ -201,6 +206,37 @@ namespace OpenSekai.App.UI
             Vector2 size = _tag.sizeDelta;
             LibraryWidgets.Place(_tag, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-right, 0f), size);
         }
+    }
+
+    /// <summary>A pill reading 识别码 and a course's <see cref="DanCopy.Fingerprint"/>, so two players can tell they hold the same 段位.</summary>
+    internal sealed class DanFingerprint
+    {
+        internal const float WIDTH = 176f;
+        internal const float HEIGHT = 40f;
+
+        private readonly TextMeshProUGUI _code;
+
+        internal DanFingerprint(Transform parent)
+        {
+            Image pill = LibraryWidgets.Panel("Fingerprint", parent, HEIGHT * 0.5f, LibraryTheme.Colors.Control);
+            LibraryWidgets.Outline(pill, HEIGHT * 0.5f);
+            Root = pill.rectTransform;
+            Root.sizeDelta = new Vector2(WIDTH, HEIGHT);
+            TextMeshProUGUI caption = LibraryWidgets.Label("Caption", Root, "识别码", 15f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
+            LibraryWidgets.Inset(caption.rectTransform, 18f, 0f, 0f, 0f);
+            _code = LibraryWidgets.Label("Code", Root, string.Empty, 20f, LibraryTheme.Colors.TextSecondary, FontStyles.Normal,
+                TextAlignmentOptions.Right);
+            LibraryUi.UseSpacedCondensedFont(_code, 4f);
+            _code.richText = false;
+            _code.overflowMode = TextOverflowModes.Overflow;
+            LibraryWidgets.Inset(_code.rectTransform, 76f, 0f, 18f, 0f);
+        }
+
+        internal RectTransform Root { get; }
+
+        internal string Text => _code.text;
+
+        internal void Bind(DanDefinition definition) => _code.text = DanCopy.Fingerprint(definition);
     }
 
     /// <summary>Five columns, PERFECT to MISS, each with its colored name over a number.</summary>

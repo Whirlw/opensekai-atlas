@@ -31,7 +31,7 @@ namespace OpenSekai.Tests.EditMode
             _previousVolume = UiSound.Volume;
             UiSound.Volume = 0f;
             _root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "OpenSekai-Achievements-" + Guid.NewGuid().ToString("N"))).FullName;
-            _previousHistory = CustomMusicScorePlayHistoryStorage.Ranking;
+            _previousHistory = CustomMusicScorePlayHistoryStorage.RankingOverride;
             CustomMusicScorePlayHistoryStorage.Ranking = new RankingHistory(Path.Combine(_root, "results", "PlayHistory.jsonl"),
                 new PlayHistorySummaryCache());
             ResultPage.ForgetCelebrations();
@@ -53,7 +53,7 @@ namespace OpenSekai.Tests.EditMode
 
             _screens.Clear();
 
-            CustomMusicScorePlayHistoryStorage.Ranking = _previousHistory;
+            CustomMusicScorePlayHistoryStorage.RankingOverride = _previousHistory;
             UiSound.Volume = _previousVolume;
             if (Directory.Exists(_root)) Directory.Delete(_root, true);
         }
@@ -85,7 +85,7 @@ namespace OpenSekai.Tests.EditMode
                 Is.EqualTo("2M"));
 
             var charts = new AchievementProgress("fc_lv30_5", AchievementMetric.FullComboCharts, 30, 5);
-            Assert.That(AchievementCopy.For(charts).Goal, Is.EqualTo("在 5 张 Lv.30 及以上的谱面取得 FULL COMBO"));
+            Assert.That(AchievementCopy.For(charts).Goal, Is.EqualTo("在 5 张 Lv.30 及以上的谱面取得全连"));
             Assert.That(AchievementCopy.For("someday").Title, Is.EqualTo("新成就"), "an unknown id without its progress still has a name");
         }
 
@@ -226,7 +226,11 @@ namespace OpenSekai.Tests.EditMode
             PlayerProfileStore store = FourFullCombos();
             store.UnlockAchievement("FC-01");
             AchievementScreen screen = Open(store);
-            Assert.That(Rows(screen), Is.EqualTo(screen.Series.Count));
+            int visible = Rows(screen);
+            Assert.That(visible, Is.InRange(1, screen.Series.Count - 1));
+            var last = screen.Filtered().Last();
+            Assert.That(screen.View.FindRow(last.Steps[0].Id).Series, Is.SameAs(last));
+            Assert.That(Rows(screen), Is.LessThanOrEqualTo(visible + 1), "scrolling reuses offscreen rows");
             Assert.That(screen.Series.Count, Is.LessThan(screen.Items.Count), "levels share a row");
             Assert.That(Text(screen.gameObject, "Count"), Is.EqualTo("1"), "高阶全连 is unlocked");
             Assert.That(Text(screen.gameObject, "Total"), Is.EqualTo("/ " + screen.Items.Count));
@@ -235,7 +239,7 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(Text(screen.gameObject, "StatValue1"), Is.EqualTo("4"));
 
             screen.SetFilter(AchievementCategory.Technique);
-            Assert.That(Rows(screen), Is.EqualTo(screen.Series.Count(item => AchievementCopy.For(item.Steps[0]).Category == AchievementCategory.Technique)));
+            Assert.That(Rows(screen), Is.EqualTo(Math.Min(visible, screen.Filtered().Count)));
             int chartGoals = screen.Items.Count(item => AchievementCopy.For(item).Category == AchievementCategory.Technique);
             Assert.That(Text(screen.gameObject, "FilterCount"), Is.EqualTo("已解锁 1 / " + chartGoals));
 
@@ -274,11 +278,50 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void ReopeningWithUnchangedProgressKeepsTheBoundPage()
+        {
+            PlayerProfileStore store = FourFullCombos();
+            AchievementScreen screen = Open(store);
+            var bound = screen.Series;
+            // Every opening after the first used to read and bind the page again (X-E2).
+            for (int i = 0; i < 2; i++)
+            {
+                screen.SetPresented(false, false);
+                screen.SetPresented(true, false);
+                Assert.That(screen.Series, Is.SameAs(bound));
+                Assert.That(screen.IsEntryPrepared, Is.True);
+            }
+
+            screen.SetPresented(false, false);
+            store.History.Submit(FullCombo(20, 30), null, out _);
+            screen.SetPresented(true, false);
+            Assert.That(screen.Series, Is.Not.SameAs(bound), "a new play is read");
+            Assert.That(screen.PlayCount, Is.EqualTo(5));
+            screen.SetPresented(false, false);
+        }
+
+        [Test]
+        public void SwitchingTheTabBeforeTheBurstStillCountsTheUnlock()
+        {
+            PlayerProfileStore store = FourFullCombos();
+            AchievementScreen screen = Open(store);
+            Tap(screen.View.FindRow("FC-01"));
+            // Before the medal bursts the list is rebound: the summary still follows (R-E-g3).
+            screen.SetFilter(AchievementCategory.Technique);
+            Assert.That(Text(screen.gameObject, "FilterCount"), Does.StartWith("已解锁 1 / "));
+            screen.View.Bind();
+            Assert.That(Text(screen.gameObject, "Count"), Is.EqualTo("1"));
+            Assert.That(screen.Recent.Select(goal => goal.Id), Does.Contain("FC-01"));
+            screen.SetPresented(false, false);
+        }
+
+        [Test]
         public void AnAchievementWithoutAnotherLevelStaysUnlockedAtTheEndOfTheList()
         {
             PlayerProfileStore store = FourFullCombos();
-            foreach (var pair in new[] { "expert", "hard", "easy", "normal", "master" }.Select((difficulty, index) => (difficulty, index)))
-                store.History.Submit(FullCombo(9 + pair.index, 20, true, pair.difficulty), null, out _);
+            (string difficulty, int level)[] charts = { ("expert", 27), ("hard", 21), ("easy", 12), ("normal", 19), ("master", 32) };
+            for (int i = 0; i < charts.Length; i++)
+                store.History.Submit(FullCombo(9 + i, charts[i].level, true, charts[i].difficulty), null, out _);
             store.UnlockAchievement("FC-01");
             AchievementScreen screen = Open(store);
             AchievementRow row = screen.View.FindRow("PRISM-01");
@@ -299,7 +342,8 @@ namespace OpenSekai.Tests.EditMode
             foreach (AchievementProgress goal in screen.Items)
             {
                 Assert.That(goal.Goal.AvatarId == null || !string.IsNullOrEmpty(goal.Goal.AvatarName), Is.True, goal.Id);
-                Assert.That(AchievementCopy.RewardKinds(goal).Length > 0, Is.EqualTo(goal.Goal.GivesMedal || goal.Goal.AvatarId != null), goal.Id);
+                Assert.That(goal.Goal.CoinReward, Is.Positive, goal.Id);
+                Assert.That(AchievementCopy.Received(goal), Does.Contain(ProfileCopy.Number(goal.Goal.CoinReward) + " 金币"), goal.Id);
             }
 
             screen.ShowReward(screen.Items.Single(goal => goal.Id == "FC-03"));

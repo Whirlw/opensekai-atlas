@@ -99,7 +99,7 @@ Ranked 曲包带金色的「RANKED」标签，AP / FC 的曲包带彩色徽章�
 
 默认自动模式使用 Auto 判定：
 
-1. **默认连击为 0**：`ScoreLogic.UpdateCombo` 里 `effectiveResult < NoteResult.Great` 就把连击清零，而 `NoteResult.Auto`
+1. **默认连击为 0**：`ScoreLogic.UpdateCombo` 里 `effectiveResult < NoteResult.Great` 就把连击清零，（开启「自动假 Perfect」时 Auto 按 Perfect 计入连击），而默认的 `NoteResult.Auto`
    低于这个门槛。
 2. **判定计数全 0**：`UpdateNoteResult` 对 Auto 只累加 `autoCount`，手动评级的计数保持为 0。
 3. **不写历史**：只有已安装谱面的手动完成成绩保存到本地。临时游玩后下载曲包时，先前的成绩不会补写。
@@ -119,7 +119,7 @@ Perfect 和 Auto 得到音符基分的 100%，Great 得 85%，Good 得 50%，Bad
 ### 历史记录
 
 写盘位置与曲包同级的 `PlayHistory.jsonl`，每行一条 JSON，包含分数、判定分布、清关类型、
-`chartHash`（谱面文件 SHA-256）、`rulesVersion`（当前 2）、`sessionId`。
+`chartHash`（谱面文件 SHA-256）、`rulesVersion`（当前值见 `PlaySessionContext.RULES_VERSION`）、`sessionId`。
 
 ## 示例
 

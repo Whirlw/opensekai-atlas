@@ -70,11 +70,5 @@ namespace UnityEngine.UI
 				}
 			}
 		}
-
-		private IEnumerator GetRegexMatchedTagCollection(string line, out int lineLengthWithoutTags)
-		{
-			lineLengthWithoutTags = string.IsNullOrEmpty(line) ? 0 : line.Length;
-			return System.Array.Empty<object>().GetEnumerator();
-		}
 	}
 }

@@ -21,6 +21,95 @@ namespace OpenSekai.Tests.EditMode.Packages
             new(100, new DanDamage(0, 1, 3, 6, 10), _songs, "双曲", "diamond", "#526dc8", MedalTiers.TOP, "ω");
 
         [Test]
+        public void CourseRulesAndSongRatesRoundTripWithoutChangingLegacyIdentity()
+        {
+            var legacy = Definition();
+            var same = new DanDefinition(legacy.InitialLife, legacy.Damage, legacy.Songs, legacy.Label, legacy.Emblem,
+                legacy.Color, songRates: new[] { 1f, 1f });
+            Assert.That(same.ShareText, Is.EqualTo(legacy.ShareText));
+            Assert.That(same.Id, Is.EqualTo(legacy.Id));
+            var options = new DanDefinition(legacy.InitialLife, legacy.Damage, legacy.Songs, legacy.Label, legacy.Emblem,
+                legacy.Color, allowPause: false, failOnZero: false, restEnabled: false, restSeconds: 2.5f,
+                songRates: new[] { 0.5f, 4f });
+            var restored = DanDefinition.Parse(options.ShareText);
+            Assert.That(restored.SongRates, Is.EqualTo(new[] { 0.5f, 4f }));
+            Assert.That(restored.RestSeconds, Is.EqualTo(2.5f));
+            Assert.That(restored.RestEnabled || restored.AllowPause || restored.FailOnZero, Is.False);
+            Assert.That(restored.Id, Is.EqualTo(options.Id).And.Not.EqualTo(legacy.Id));
+        }
+
+        [TestCase("allowPause", "1")]
+        [TestCase("failOnZero", "null")]
+        [TestCase("restEnabled", "\"off\"")]
+        [TestCase("restSeconds", "-1")]
+        [TestCase("songRates", "[1]")]
+        [TestCase("songRates", "[0,1]")]
+        [TestCase("songRates", "[1,3073]")]
+        public void InvalidRulePayloadIsRejected(string field, string value)
+        {
+            var original = Definition().ShareText.Split('\n');
+            var body = JObject.Parse(original[1]);
+            body[field] = JToken.Parse(value);
+            Assert.Throws<DanFieldException>(() => DanDefinition.Parse(original[0] + "\n" + body));
+        }
+
+        [Test]
+        public void AZeroLifeCheckpointCanContinueOnlyInFinishAllMode()
+        {
+            var old = Definition();
+            var dan = new DanDefinition(1, old.Damage, old.Songs, old.Label, old.Emblem, old.Color, failOnZero: false);
+            var prefix = DanAttempt.Begin(dan).Append(dan, Row(1, 0, PlayResultKind.Completed));
+            prefix.Validate(dan);
+            var end = prefix.Append(dan, Row(0, 0, PlayResultKind.Failed));
+            end.Validate(dan);
+            Assert.That(end.Outcome, Is.EqualTo(DanOutcome.Failed));
+            // A no-pause course fails a song the app left in the background, even one that plays on at 0 life.
+            var background = DanAttempt.Begin(dan).Append(dan, Row(1, 0, PlayResultKind.Failed));
+            background.Validate(dan);
+            Assert.That(background.Outcome, Is.EqualTo(DanOutcome.Failed));
+            Assert.Throws<InvalidDataException>(() => DanAttempt.Begin(dan).Append(dan, Row(1, 1, PlayResultKind.Failed)).Validate(dan));
+            Assert.Throws<InvalidDataException>(() => DanAttempt.Begin(old).Append(old, Row(old.InitialLife, 0, PlayResultKind.Completed)).Validate(old));
+        }
+
+        [Test]
+        public void DanRestExcludesTimeBetweenBackgroundAndResume()
+        {
+            var service = new DanChallengeService();
+            typeof(DanChallengeService).GetProperty(nameof(service.RestRemaining)).SetValue(service, 50f);
+            typeof(DanChallengeService).GetProperty(nameof(service.Phase)).SetValue(service, DanPhase.BetweenSongs);
+            service.UpdateRest(1);
+            service.SetApplicationPaused(true, 2);
+            service.UpdateRest(10);
+            service.SetApplicationPaused(false, 100);
+            service.UpdateRest(101);
+            Assert.That(service.RestRemaining, Is.EqualTo(47));
+        }
+
+        [Test]
+        public void DanRestCountsTheFullForegroundIntervalAtFourFramesPerSecond()
+        {
+            double remaining = DanChallengeService.REST_SECONDS;
+            for (int frame = 0; frame < 200; frame++)
+                remaining = DanChallengeService.RestAfterFrame(remaining, 0.25f);
+            Assert.That(remaining, Is.Zero);
+        }
+
+        [Test]
+        public void FingerprintIgnoresSpacingAndFieldOrderButNotContent()
+        {
+            var dan = Definition();
+            var body = JObject.Parse(dan.ShareText.Split('\n')[1]);
+            var shuffled = new JObject(body.Properties().Reverse());
+            ((JObject)shuffled["style"])["label"] = "  双曲  ";
+            shuffled["restSeconds"] = 50.0;
+            string spaced = "  " + DanDefinition.PREFIX + "  \r\n" + shuffled.ToString(Newtonsoft.Json.Formatting.Indented) + "\n\n";
+            var copy = DanDefinition.Parse(spaced);
+            Assert.That(OpenSekai.App.UI.DanCopy.Fingerprint(dan), Does.Match("^[0-9A-F]{6}$"));
+            Assert.That(OpenSekai.App.UI.DanCopy.Fingerprint(copy), Is.EqualTo(OpenSekai.App.UI.DanCopy.Fingerprint(dan)));
+            Assert.That(OpenSekai.App.UI.DanCopy.Fingerprint(Definition("三曲")), Is.Not.EqualTo(OpenSekai.App.UI.DanCopy.Fingerprint(dan)));
+        }
+
+        [Test]
         public void ShareRoundTripCanonicalizesWrappersButPreservesSongOrderAndStyle()
         {
             var dan = Definition();
@@ -78,6 +167,32 @@ namespace OpenSekai.Tests.EditMode.Packages
             finally { Directory.Delete(root, true); }
         }
 
+        [Test]
+        public void ARememberedAudioHashFollowsTheFileAndCanBeWarmedOffThread()
+        {
+            string root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Dan-" + Guid.NewGuid().ToString("N"))).FullName;
+            try
+            {
+                var manager = new SongPackageManager(Path.Combine(root, "library"));
+                var entry = manager.CreateNewEntry();
+                File.WriteAllText(entry.AudioPath, "first audio");
+                string reference = DanLibrarySong.ReferenceFor(manager.RescanItems().Single());
+
+                Assert.That(DanLibrarySong.WarmAudioHashes(new[] { reference, _songs[1], null }, manager).Wait(5000), Is.True);
+                Assert.That(DanLibrarySong.AudioHashOf(entry.AudioPath), Is.EqualTo(SongPackageHash.Compute(entry.AudioPath)));
+
+                // The same size, so only the write time says the file is another one.
+                File.WriteAllText(entry.AudioPath, "other audio");
+                File.SetLastWriteTimeUtc(entry.AudioPath, DateTime.UtcNow.AddSeconds(5));
+                Assert.That(DanLibrarySong.AudioHashOf(entry.AudioPath), Is.EqualTo(SongPackageHash.Compute(entry.AudioPath)));
+                Assert.That(DanLibrarySong.TryParse(reference, out var song) && song.MatchesAudio(entry.AudioPath), Is.False);
+
+                File.Delete(entry.AudioPath);
+                Assert.That(DanLibrarySong.AudioHashOf(entry.AudioPath), Is.Empty);
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
         [TestCase("initialLife", "0")]
         [TestCase("damage.great", "-1")]
         [TestCase("damage.miss", "null")]
@@ -100,6 +215,30 @@ namespace OpenSekai.Tests.EditMode.Packages
 
         private static DanSongResult Row(int start, int life, PlayResultKind kind) =>
             new("sample-key", "sample title", kind, 42, start, new LiveScore { life = life, missCount = 1 });
+
+        [Test]
+        public void OnlyAnAttemptWithNoSongPlayedCanBeTakenBack()
+        {
+            string root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Dan-" + Guid.NewGuid().ToString("N"))).FullName;
+            try
+            {
+                var store = new PlayerProfileStore(Path.Combine(root, "player"));
+                var dan = Definition();
+                // A first song that never starts leaves no 0-song 中断 behind (R-D-g1).
+                var unplayed = DanAttempt.Begin(dan);
+                store.SaveDanAttempt(dan, unplayed);
+                var played = DanAttempt.Begin(dan).Append(dan, Row(100, 63, PlayResultKind.Completed));
+                store.SaveDanAttempt(dan, played);
+                store.DiscardUnplayedDanAttempt(unplayed.Id);
+                store.DiscardUnplayedDanAttempt(played.Id);
+                Assert.That(new PlayerProfileStore(Path.Combine(root, "player")).ReadDanHistory().Select(a => a.Id),
+                    Is.EqualTo(new[] { played.Id }));
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
 
         [TestCase(0, DanOutcome.Failed)]
         [TestCase(1, DanOutcome.Passed)]

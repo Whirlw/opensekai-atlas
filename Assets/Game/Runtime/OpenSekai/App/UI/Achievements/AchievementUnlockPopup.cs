@@ -34,18 +34,18 @@ namespace OpenSekai.App.UI
         private const float MIN_WIDTH = 620f;
         private const float MAX_WIDTH = 980f;
 
-        private readonly RectTransform _card;
-        private readonly CanvasGroup _group;
+        private RectTransform _card;
+        private CanvasGroup _group;
         private readonly float _top;
         private readonly float _x;
-        private readonly Image _glow;
-        private readonly Image _outline;
-        private readonly RectTransform _shine;
-        private readonly RectTransform _medalRow;
+        private Image _glow;
+        private Image _outline;
+        private RectTransform _shine;
+        private RectTransform _medalRow;
         private readonly AchievementMedal[] _medals = new AchievementMedal[MAX_MEDALS];
-        private readonly TextMeshProUGUI _eyebrow;
-        private readonly TextMeshProUGUI _title;
-        private readonly TextMeshProUGUI _line;
+        private TextMeshProUGUI _eyebrow;
+        private TextMeshProUGUI _title;
+        private TextMeshProUGUI _line;
         private int _count;
         private MotionHandle _motion;
 
@@ -55,10 +55,20 @@ namespace OpenSekai.App.UI
         /// When set, the card sits this far from the right edge instead of in the middle, for a page
         /// whose top center is taken (the result page's award mark).
         /// </param>
-        internal AchievementUnlockPopup(RectTransform parent, float top, float? right = null)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal AchievementUnlockPopup(RectTransform parent, float top, float? right = null, bool stepwise = false)
         {
             _top = top;
             _x = right.HasValue ? -right.Value : 0f;
+            Steps = Build(parent, top, right);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the card is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(RectTransform parent, float top, float? right)
+        {
             _card = LibraryUi.CreateRect("AchievementUnlock", parent);
             Vector2 anchor = right.HasValue ? Vector2.one : new Vector2(0.5f, 1f);
             LibraryWidgets.Place(_card, anchor, anchor, new Vector2(_x, -top), new Vector2(MIN_WIDTH, HEIGHT));
@@ -73,7 +83,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_glow.rectTransform, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(PAD + MEDAL * 0.5f, 0f),
                 new Vector2(360f, 360f));
             LibraryWidgets.Shadow(_card, HEIGHT * 0.5f, 36f, 12f, 170);
-            Image surface = LibraryWidgets.Panel("UnlockSurface", _card, HEIGHT * 0.5f, LibraryTheme.Colors.SurfaceRaised);
+            Image surface = LibraryWidgets.Panel("UnlockSurface", _card, LibraryTheme.Radius.Pill(HEIGHT), LibraryTheme.Colors.SurfaceRaised);
             LibraryUi.Stretch(surface.rectTransform);
             surface.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             Image wash = LibraryWidgets.Shape("UnlockWash", surface.transform, HomeShapes.FadeRight(), HomeTheme.Colors.WithAlpha(gold, 34));
@@ -87,16 +97,19 @@ namespace OpenSekai.App.UI
             _outline = LibraryWidgets.Shape("UnlockOutline", _card, LibraryShapes.Ring(HEIGHT * 0.5f, 1.5f), HomeTheme.Colors.WithAlpha(gold, 150));
             LibraryUi.Stretch(_outline.rectTransform);
 
+            yield return null;
             _medalRow = LibraryUi.CreateRect("UnlockMedals", _card);
             LibraryWidgets.Place(_medalRow, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(PAD, 0f), new Vector2(MEDAL, MEDAL));
             // Built back to front: the first medal ends up on top.
             for (int i = MAX_MEDALS - 1; i >= 0; i--)
             {
+                yield return null;
                 _medals[i] = new AchievementMedal(_medalRow, "UnlockMedal" + i, MEDAL, withRing: false);
                 LibraryWidgets.Place(_medals[i].Root, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
                     new Vector2(MEDAL * 0.5f + i * MEDAL_STEP, 0f), new Vector2(MEDAL, MEDAL));
             }
 
+            yield return null;
             _eyebrow = LibraryWidgets.Label("UnlockEyebrow", _card, "成就可解锁  ·  ACHIEVEMENT READY", 17f, gold, FontStyles.Bold);
             LibraryUi.SetLetterSpacing(_eyebrow, 2f);
             _title = PackWidgets.UserLabel("UnlockTitle", _card, string.Empty, 30f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);

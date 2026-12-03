@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -15,6 +16,46 @@ namespace OpenSekai.App.UI
         internal Color32[] Pixels { get; }
         internal int Width { get; }
         internal int Height { get; }
+    }
+
+    /// <summary>
+    /// Full-size pixel arrays of decoded jackets, kept for the next one. A 740 px cover is 2.2 MB, and a page of
+    /// them each made fresh outran the incremental collector, so a blocking collection stopped the main thread
+    /// for 50–70 ms. Covers from one site are mostly one size, so most rentals find an array of the right length.
+    /// Any thread.
+    /// </summary>
+    internal static class PixelArrays
+    {
+        private const int KEPT = 4;
+        private static readonly List<Color32[]> _kept = new List<Color32[]>();
+
+        /// <summary>An array of exactly <paramref name="length"/> pixels; its contents are left over.</summary>
+        internal static Color32[] Rent(int length)
+        {
+            lock (_kept)
+            {
+                for (int i = _kept.Count - 1; i >= 0; i--)
+                {
+                    Color32[] array = _kept[i];
+                    if (array.Length != length) continue;
+                    _kept.RemoveAt(i);
+                    return array;
+                }
+            }
+
+            return new Color32[length];
+        }
+
+        /// <summary>Gives back an array nothing reads any more; past the limit the oldest is dropped.</summary>
+        internal static void Return(Color32[] array)
+        {
+            if (array == null) return;
+            lock (_kept)
+            {
+                if (_kept.Count == KEPT) _kept.RemoveAt(0);
+                _kept.Add(array);
+            }
+        }
     }
 
     /// <summary>

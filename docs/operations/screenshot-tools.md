@@ -3,7 +3,7 @@
 > 目的：不上真机，直接把打歌画面、曲目信息页、曲库、设置页、结算页渲染成 PNG，用来快速检查素材改动（音符皮肤、HUD、判定特效、界面）。
 > 适用读者：美术、改界面/素材的开发者、写回归的测试者。
 > 前置条件：工程能在 Unity 6000.6.7f1 里打开且无编译错误；用户数据目录里至少装有一首曲包（或用 `Tools/fixtures/` 里的样例）。
-> 最后更新：2026-11-25
+> 最后更新：2026-12-02
 
 ## 概述
 
@@ -46,8 +46,9 @@
 | `-Finish` | 最后一个音符判完后的秒数，可多个（拍收尾演出） | — |
 | `-FinishAnimation` | 收尾演出：`allperfect` / `fullcombo` / `clear` / `finish` / `none` | `allperfect` |
 | `-PlainAuto` | 打歌画面显示原始自动游玩（AUTO、不计连击），不加时显示 PERFECT + 连击 | 关 |
+| `-Theme` | 所有截图用哪套界面主题：`sakura` / `mint` / `amber` / `abyss` / `dusk` / `crimson` / `graphite` / `midnight` / `facet` / `block` / `ticket` / `leaf`。只在本次运行里生效，不读也不改本机保存的主题 | 默认外观 |
 | `-Library` | 拍曲库页 | 关 |
-| `-Settings` | 拍设置页 | 关 |
+| `-Settings` | 拍设置页的六个标签页：`settings.png`（游玩）和 `settings-timing` / `-display` / `-sound` / `-developer` / `-logs` | 关 |
 | `-SettingsTrace` | 拍设置页里的「追踪选项」子页 | 关 |
 | `-Result` | 拍结算页，可逗号分隔多个样例：`default`（首次通关）/ `fc`（同谱刷新）/ `ap`（新谱挤入第 30 名并跨档）/ `outside`（榜外谱刷新）/ `auto` / `failed` / `retired` / `savefailed` / `loaderror`。除 `loaderror` 外都取后端的 `SettlementSamples`，只换上当前选中曲包的封面和曲名。默认拍动画结束后的定格 | — |
 | `-ResultAt` | 结算页开场时间线上的秒数，可多个，每个时间拍一帧（如 `-Result ap -ResultAt 2.45,2.7` 拍升级动画） | — |
@@ -56,7 +57,9 @@
 | `-ProfilePage` | 拍首页第二页与个人信息（用临时目录里的样例档案，不读也不改本机档案）：第二页、滑动中途、个人信息卡放大两帧、点进个人页、Best 30、全部历史、编辑资料卡、评级徽章弹窗、备份合并预览、返回后停在第二页，最后是新档案的卡片与页面。样例曲目优先取已安装曲包（带封面），不足时补虚构曲名 | 关 |
 | `-DanPage` | 拍段位页（用临时目录里的样例段位，不读也不改本机档案）：首页第二页的段位卡与放大一帧、未挑战 / 已通过并佩戴 / 失败两次的段位、删除确认卡、编辑、选择等级与新建、粘贴分享文本与链接错误、准备卡与准备失败、曲间休息页、通过的结算与授牌特效三帧（0.45 s、0.75 s、2.1 s）、失败与中途放弃的结算，再是佩戴两块奖牌的个人页与选择奖牌卡，最后是全部奖牌阶位（段位牌、其他奖牌、未取得及小尺寸）和 34 个等级的对照 | 关 |
 | `-AchievementsPage` | 拍成就页（用临时目录里的样例档案，不读也不改本机档案）：首页第二页的成就卡、奖牌未点亮一帧与有成就可解锁时的四帧（0.11 s 到 2.4 s）、卡片放大一帧、全部成就与练习曲库 / 单谱技巧 / 稳定发挥 / 段位组曲 / 特殊奖牌五个筛选、单项与双项奖励弹窗、高阶全连解锁动画的七帧（0.2 s 到 1.9 s）和解锁后的列表、点击解锁初获段位的过程与排序后的列表、左滑查看前一等级、一到八级的星星对照、单项提示卡、三项合并的提示卡、提示卡落下中途（0.3 s）、返回后停在第二页，最后是新档案的成就页 | 关 |
-| `-MedalsPage` | 拍成就的奖牌与头像（样例档案在临时目录）：28 个系列的普通奖牌、11 块特殊奖牌在各尺寸下的四个动画时刻、18 个成就头像，再到首页、个人信息、选择奖牌、编辑资料、成就页和奖励弹窗里各拍一遍。动画由 `MedalClock.Held` 定格 | 关 |
+| `-ShopPage` | 拍商店页（用临时目录里的样例档案，不读也不改本机档案）：首页第二页的商店卡三帧、卡片放大一帧、在售商品（头像、主题和动态背景）与主题一栏、样例商品（已兑换两件）的全部与头像 / 主题 / 动态背景三个分类、可兑换 / 已拥有 / 金币不足三种兑换卡、一次兑换的落定前后、四个在售动态背景各自在兑换卡里实时播放的一张、返回后停在第二页，新档案的商店页、钱包金币停在转动中的四个角度，最后是全部在售头像在两个时刻的图鉴（动态层用 `MedalClock` 定格） | 关 |
+| `-MorePage` | 拍首页「更多」页与剪辑页（剪辑和模板放在临时目录，不读也不改本机的）：「更多」页在三个时刻的卡片、点多人模式卡弹出的提示、剪辑卡放大一帧、什么都没存时的剪辑页，再换上样例（已安装谱面上的剪辑和一段谱面已不在曲库的剪辑）：选中第一段、新建剪辑、读不出来的练习序列、找不到的谱面、删除确认卡、选谱卡，最后返回停在「更多」页 | 关 |
+| `-MedalsPage` | 拍成就的奖牌与头像（样例档案在临时目录）：28 个系列的普通奖牌、11 块特殊奖牌在各尺寸下的四个动画时刻、其余已单独画的成就奖牌（每页 11 行、两个时刻，文件名 `medals-drawn<页>-<时刻>`）、18 个成就头像，再到首页、个人信息、选择奖牌、编辑资料、成就页和奖励弹窗里各拍一遍。动画由 `MedalClock.Held` 定格 | 关 |
 | `-RankingTiers` | 拍 Ranking Score 的七个评级（用临时目录里的空档案，不读也不改本机档案）：首页第二页的个人信息卡在每个评级下各一张（星空的待机动画停在同一时刻），再拍一张各评级徽章在 200 / 148 / 118 / 58 单位下的对照，每档升级动画并排的三帧（展开到 0.12、0.3、0.55），以及个人页徽章打开的「评级徽章」弹窗（样例分数 8,405，落在银河）静止一张、寰宇重播蓄力和展开各一张。拍摄前会等所有徽章在后台画完 | 关 |
 | `-Sample` | 先装入示例曲库（虚构曲目、自绘封面、成绩、服务器和资源包），后面的截图都显示它；顺带拍一张空的服务器列表。只能在[示例工作区](#示例工作区)里用 | 关 |
 | `-StyleGuide` | 在示例工作区拍打歌以外的全部界面，给[界面美术风格指南](../reference/ui-style-guide.md)配图。等于 `-Sample` 加上曲库各状态和所有界面类开关 | 关 |
@@ -76,7 +79,7 @@
 在工程根目录运行，下面的命令会导出七次独立的评级升级、一次「三曲耐久」授牌和一次「全连达人」解锁：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File Tools/capture-screens.ps1 -Clip tier-upgrade,dan-award,achievement-unlock -Width 3840 -Height 2160 -Fps 60 -TimeoutSec 3600
+pwsh -NoProfile -File Tools/capture-screens.ps1 -Clip tier-upgrade,dan-award,achievement-unlock -Width 3840 -Height 2160 -Fps 60 -TimeoutSec 3600
 ```
 
 `-Intro`、`-Live`、`-Info`、`-Finish`、`-ResultAt` 都接受秒数区间，可以用逗号混排单帧和多段区间。在 PowerShell 里直接调用脚本时，给区间列表加引号，例如 `./Tools/capture-screens.ps1 -Intro '0..3.1,1.0' -Result ap -ResultAt '0..3.4'`。打歌、信息页和收尾仍需 `-Package`。区间内的打歌时间必须位于谱面的可播放范围内。
@@ -164,7 +167,7 @@ powershell -ExecutionPolicy Bypass -File Tools/capture-screens.ps1 -Clip tier-up
 
 | 字段 | 适用 | 含义 | 默认 |
 | --- | --- | --- | --- |
-| `kind` | 全部 | `clip` / `live` / `info` / `finish` / `library` / `settings` / `settings-trace` / `result` / `actions` / `loading` / `return` / `home` / `intro` / `handoff` / `about` / `achievements` / `medals` / `ranking` / `sample` / `library-states` | — |
+| `kind` | 全部 | `clip` / `live` / `info` / `finish` / `library` / `settings` / `settings-trace` / `result` / `actions` / `loading` / `return` / `home` / `intro` / `handoff` / `about` / `achievements` / `shop` / `medals` / `ranking` / `sample` / `library-states` | — |
 | `name` | 全部 | `kind: "clip"` 时填上表中的动画名；其余类型为文件名前缀 | 等于 `kind` |
 | `package` | live / info / finish | 曲包（匹配规则同 `-Package`） | — |
 | `difficulty` | live / info / finish | 难度覆盖 | 曲包自带 |
@@ -250,6 +253,22 @@ unity command script eval_file --project-path . --result-only -- --file Temp/Ope
 
 `start.cs` 内容就是上面那行 `ScreenshotSession.Start(...)`，前面加 `return`。
 
+### 脚本没覆盖的状态（用 eval 手动摆）
+
+请求里没有的画面（例如九宫格加练习模式、某个标签的特写），在开着的编辑器里用 eval 摆出状态，再渲染相机：
+
+1. 编辑器没开时，先 `Start-Process "C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Unity.exe" -ArgumentList '-projectPath', <工程路径>` 启动，然后 `unity status --until-ready`。
+2. 进 Play：`unity command editor.playmode start`，等几秒让首页建好。
+3. 把 C# 片段写进临时目录的 `.cs` 文件，用 `unity command script eval_file --result-only -- --file <路径>` 执行，用 `return` 返回结果。
+   - eval 编在单独的程序集里，`internal` 成员（例如 `HomeScreen.Current`、`LibraryScreen._presenter` / `_view`、`LibraryModes`、`LibraryTheme.Colors`）都要通过反射拿。
+   - 找对象用 `FindAnyObjectByType`（`FindFirstObjectByType` 在 eval 里报过时）。
+   - 曲库的几个入口：`HomeScreen.ShowLibraryImmediately()`、presenter 的 `SetViewMode` / `Select` / `SetSearch`、`LibraryModes.Toggle` 之后调 view 的 `RefreshModes`。
+4. 截图：`unity command capture screenshot` 拍出来是全黑，不要用。把 `Camera.allCameras` 按 `depth` 排序，逐个 `Render()` 到同一张 `RenderTexture`，然后 `ReadPixels` 并 `EncodeToPNG`。
+   - RenderTexture 的宽高比要和 `Screen.width/height` 一致；看细节时可以按整数倍放大分辨率。
+   - 要裁出某个元素时，用它的 `GetWorldCorners` 和根画布的 `worldCamera` 换算到屏幕坐标。
+   - 曲库里缺少想看的数据时（比如没有 Ranked 谱面），可以在 eval 里临时把对应元素 `SetActive(true)` 再拍。交出截图时要说明这一点。
+5. 收尾：`unity command editor.playmode stop`，再跑 `Tools/restore-generated-assets.ps1` 还原被 TextMeshPro 改写的字体资产。`SetViewMode` 这类调用会存进玩家偏好，结束后改回去，或者说明改了什么。截图放在 `TestResults/screenshots/`，不要提交。
+
 ## 示例工作区
 
 截图会进仓库、文档或宣传片时，画面里不能有第三方的封面和谱面。示例工作区是工程的一份副本，有自己的数据目录，里面只有为本项目虚构的内容：
@@ -265,22 +284,22 @@ unity command script eval_file --project-path . --result-only -- --file Temp/Ope
 做一个并打开：
 
 ```powershell
-powershell -File Tools/new-sample-workspace.ps1
+pwsh -NoProfile -File Tools/new-sample-workspace.ps1
 ```
 
 脚本用 `git worktree` 建副本（默认在工程旁边，名为 `<工程>-sample`），把公司名改成 `OpenSekaiSample`，并复制包缓存。第一次在 Unity 里打开要导入几分钟。副本只含已提交的文件。之后在副本目录里运行：
 
 ```powershell
-powershell -File Tools/capture-screens.ps1 -StyleGuide -OutDir TestResults/screenshots/style-guide
+pwsh -NoProfile -File Tools/capture-screens.ps1 -StyleGuide -OutDir TestResults/screenshots/style-guide
 ```
 
 这一条拍 181 张（2800x1272），要几分钟。录宣传片时先用 `-Sample` 装入内容，再在编辑器里播放 `Library.unity` 录制。
 
 保护措施：
 
-- 示例内容只在公司名为 `OpenSekaiSample` 的工程里安装，示例服务器也只在那里应答。在普通工程里用 `-Sample` 会报错，不会写入你的曲库。
-- `Tools/export-style-guide-images.ps1` 只接受装过示例曲库的那次输出。
-- 副本里的 `ProjectSettings.asset` 是有意改过的，不要从副本提交它。
+- 示例内容只在公司名为 `OpenSekaiSample` 的工程里安装，示例服务器也只在那里应答。在普通工程里用 `-Sample` 或 `-StyleGuide`，脚本启动前就会报错退出，不会改动你的曲库和曲库偏好。
+- `Tools/export-style-guide-images.ps1` 从当次 `report.json` 读取示例曲库安装状态，并校验每张源 PNG 的 SHA-256。缺少校验值的旧截图需要重新运行 `-StyleGuide`。
+- 副本里的 `ProjectSettings.asset` 是有意改过的。脚本在副本里给它设了 `skip-worktree`，副本里的 `git status`、`git add -A`、`git commit -a` 都不会带上它。
 - 加曲目时封面要自己画，不临摹任何已有的封面、标志或角色。
 
 用完先关掉它的编辑器，再 `git worktree remove --force <路径>`；数据在 `%USERPROFILE%/AppData/LocalLow/OpenSekaiSample`，可以整个删除。
@@ -290,41 +309,41 @@ powershell -File Tools/capture-screens.ps1 -StyleGuide -OutDir TestResults/scree
 改了音符皮肤，看真机分辨率下中段和高潮各一帧：
 
 ```powershell
-powershell -File Tools/capture-screens.ps1 -Live 45,92.5 -Package DEINOS
+pwsh -NoProfile -File Tools/capture-screens.ps1 -Live 45,92.5 -Package DEINOS
 ```
 
 改了信息页（`MusicInfoView` / `FrontUIView.prefab`，布局由菜单 `OpenSekai/Art/Rebuild Music Info Page` 生成），看整段动画：
 
 ```powershell
-powershell -File Tools/capture-screens.ps1 -Info 0.15,0.3,0.5,0.8,1.5,2.5,2.7,2.9 -Package DEINOS -Difficulty append
+pwsh -NoProfile -File Tools/capture-screens.ps1 -Info 0.15,0.3,0.5,0.8,1.5,2.5,2.7,2.9 -Package DEINOS -Difficulty append
 ```
 
 改了 HUD 或判定字，同时看两种分辨率：
 
 ```powershell
-powershell -File Tools/capture-screens.ps1 -Live 30 -Package DEINOS -OutDir TestResults/screenshots/hud-2800
+pwsh -NoProfile -File Tools/capture-screens.ps1 -Live 30 -Package DEINOS -OutDir TestResults/screenshots/hud-2800
 ```
 
 ```powershell
-powershell -File Tools/capture-screens.ps1 -Live 30 -Package DEINOS -Width 1750 -Height 795 -OutDir TestResults/screenshots/hud-1750
+pwsh -NoProfile -File Tools/capture-screens.ps1 -Live 30 -Package DEINOS -Width 1750 -Height 795 -OutDir TestResults/screenshots/hud-1750
 ```
 
 改了收尾演出：
 
 ```powershell
-powershell -File Tools/capture-screens.ps1 -Finish 1.3,1.6,2,3 -FinishAnimation fullcombo -Package Test3
+pwsh -NoProfile -File Tools/capture-screens.ps1 -Finish 1.3,1.6,2,3 -FinishAnimation fullcombo -Package Test3
 ```
 
 改了曲库/设置/结算界面：
 
 ```powershell
-powershell -File Tools/capture-screens.ps1 -Library -Settings -SettingsTrace -Result failed -Width 1750 -Height 795
+pwsh -NoProfile -File Tools/capture-screens.ps1 -Library -Settings -SettingsTrace -Result failed -Width 1750 -Height 795
 ```
 
 一次全拍：
 
 ```powershell
-powershell -File Tools/capture-screens.ps1 -All -Package DEINOS -Difficulty expert -Finish 2.5
+pwsh -NoProfile -File Tools/capture-screens.ps1 -All -Package DEINOS -Difficulty expert -Finish 2.5
 ```
 
 参考耗时（编辑器已打开，2800x1272）：上面这条一次全拍实测约 45 秒，其中 `finish` 要把整首 DEINOS（约 175 s）快进完；只拍界面类几秒钟。

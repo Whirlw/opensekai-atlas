@@ -93,7 +93,7 @@ namespace OpenSekai.Tests.PlayMode
                         foreach (var type in new[] { NoteType.Default, NoteType.Critical })
                         {
                             string name = category + (type == NoteType.Default ? "Note" : "CrtNote");
-                            var prefab = AssetBundleUtility.LoadAsset<GameObject>(LiveConfig.NoteBundleName, name, false);
+                            var prefab = AssetBundleUtility.LoadAsset<GameObject>(LiveConfig.NoteBundleName, name);
                             var pool = Child<NotePool>(host);
                             pool.Setup(1, prefab, 1, prepared.Notes);
                             var builtin = Child<NotePool>(host);
@@ -104,7 +104,10 @@ namespace OpenSekai.Tests.PlayMode
                             for (int width = 1; width <= widths; width++)
                             {
                                 Check(new VisibleNote(1, width, category, type));
-                                if (widths > 1) Check(new VisibleNote(1, width, category, type) { Direction = NoteDirection.Left });
+                                if (widths > 1)
+                                    foreach (var direction in new[] { NoteDirection.Left, NoteDirection.Down,
+                                        NoteDirection.DownLeft, NoteDirection.DownRight })
+                                        Check(new VisibleNote(1, width, category, type) { Direction = direction });
                             }
 
                             void Check(NoteBase note)
@@ -118,6 +121,18 @@ namespace OpenSekai.Tests.PlayMode
                                     var reference = expected[i].sprite;
                                     if (reference == null) continue;
                                     string key = "notes." + reference.name;
+                                    if (note.Direction >= NoteDirection.Down && expected[i].flipY)
+                                    {
+                                        string width = (note.LaneEnd - note.LaneStart + 1).ToString("00");
+                                        string weight = note.Type == NoteType.Critical ? "crtcl_" : "";
+                                        string angle = note.Direction == NoteDirection.Down ? "" : "_diagonal";
+                                        Assert.That(reference.name, Is.EqualTo("notes_flick_arrow_" + weight + width + angle));
+                                        bool hasDown = group.Sprites.ContainsKey(key + "_down");
+                                        if (hasDown) key += "_down";
+                                        Assert.That(actual[i].sprite.name, Is.EqualTo(key.Substring("notes.".Length)));
+                                        Assert.That(actual[i].flipY, Is.EqualTo(!hasDown));
+                                        Assert.That(actual[i].flipX, Is.EqualTo(note.Direction == NoteDirection.DownRight));
+                                    }
                                     if (!group.Sprites.TryGetValue(key, out var slot))
                                     {
                                         Assert.That(actual[i].sprite, Is.SameAs(reference), key);
@@ -193,7 +208,7 @@ namespace OpenSekai.Tests.PlayMode
                                 builtin.Setup(null, file, 1, guide: kind == "guide");
                                 CheckConnectorLayout(builtin, line, kind == "guide", group.Sprites[key]);
                             }
-                            CheckTexture(group.Sprites[key].File, material.mainTexture, AssetBundleUtility.LoadAsset<Texture>(LiveConfig.NoteBundleName, file, false), key);
+                            CheckTexture(group.Sprites[key].File, material.mainTexture, AssetBundleUtility.LoadAsset<Texture>(LiveConfig.NoteBundleName, file), key);
                             seen.Add(key);
                         }
                         Assert.That(seen, Is.EquivalentTo(group.Sprites.Keys), group.Id);

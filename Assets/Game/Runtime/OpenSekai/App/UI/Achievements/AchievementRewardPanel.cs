@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using OpenSekai.App.Library;
 using TMPro;
 using UnityEngine;
@@ -17,29 +18,49 @@ namespace OpenSekai.App.UI
         private const float PAD = 40f;
         private const float FOOTER = 84f;
         private const float AVATAR = 220f;
+        private const float COIN = 134f;
         private const float COLUMN_GAP = 48f;
 
         private static readonly Vector2 _medalSize = new Vector2(640f, 136f);
 
         private readonly RectTransform _root;
         private readonly LibraryModal _modal;
-        private readonly Item _medalItem;
-        private readonly Item _avatarItem;
-        private readonly MedalPlate _medal;
-        private readonly ProfileAvatarView _avatar;
-        private readonly Image _footer;
-        private readonly Image _footerIcon;
-        private readonly TextMeshProUGUI _state;
+        private Item _medalItem;
+        private Item _coinItem;
+        private Item _avatarItem;
+        private MedalPlate _medal;
+        private ProfileAvatarView _avatar;
+        private Image _footer;
+        private Image _footerIcon;
+        private TextMeshProUGUI _state;
+
+        internal static void PrepareShapes(LibraryShapes.RoundPreload shapes)
+        {
+            ProfileAvatarView.PrepareShapes(shapes, AVATAR);
+            ShopCoin.PrepareShapes(shapes, COIN);
+        }
 
         internal AchievementRewardPanel(RectTransform layer)
         {
             _root = LibraryUi.CreateRect("AchievementReward", layer);
+            _root.gameObject.SetActive(false);
             LibraryUi.Stretch(_root);
             _modal = new LibraryModal(_root, new Vector2(WIDTH, HEIGHT), "成就奖励", Close, withSubtitle: true);
+        }
+
+        internal IEnumerable<object> Build()
+        {
             RectTransform stage = LibraryUi.CreateRect("Stage", _modal.Body);
             LibraryWidgets.Inset(stage, 0f, FOOTER + 16f, 0f, 0f);
+            _coinItem = new Item(stage, "CoinItem");
+            // The 商店's coin, at rest.
+            RectTransform coin = new ShopCoin(_coinItem.Picture, "Coin", COIN, glow: false).Root;
+            Vector2 middle = new Vector2(0.5f, 0.5f);
+            LibraryWidgets.Place(coin, middle, middle, Vector2.zero, new Vector2(COIN, COIN));
+            yield return null;
             _medalItem = new Item(stage, "MedalItem");
             _medal = new MedalPlate(_medalItem.Picture, "RewardMedal", _medalSize, glow: true);
+            yield return null;
             _avatarItem = new Item(stage, "AvatarItem");
             _avatar = new ProfileAvatarView(_avatarItem.Picture, "RewardAvatar", AVATAR);
 
@@ -49,7 +70,6 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_footerIcon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(26f, 0f), new Vector2(28f, 28f));
             _state = LibraryWidgets.Label("RewardState", _footer.transform, string.Empty, 21f, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.Inset(_state.rectTransform, 72f, 0f, 24f, 0f);
-            _root.gameObject.SetActive(false);
         }
 
         internal bool IsOpen => _modal.IsOpen;
@@ -67,6 +87,12 @@ namespace OpenSekai.App.UI
             float body = WIDTH - PAD * 2f;
             float medalWidth = avatar ? body - AVATAR - COLUMN_GAP : _medalSize.x;
             float left = avatar && medal ? -(medalWidth + COLUMN_GAP + AVATAR) * 0.5f : 0f;
+            _coinItem.Root.gameObject.SetActive(!medal && !avatar);
+            if (!medal && !avatar)
+            {
+                _coinItem.Place(0f, body, 1f);
+                _coinItem.Bind(ProfileCopy.Number(progress.Goal.CoinReward) + " 金币", string.Empty);
+            }
             _medalItem.Root.gameObject.SetActive(medal);
             if (medal)
             {
@@ -74,7 +100,7 @@ namespace OpenSekai.App.UI
                 _medal.SetLook(plate);
                 _medal.SetLocked(false);
                 _medalItem.Place(avatar ? left + medalWidth * 0.5f : 0f, medalWidth, Mathf.Min(1f, (medalWidth - 60f) / _medalSize.x));
-                _medalItem.Bind("奖牌「" + (progress.Goal.MedalDisplayName ?? look.Title) + "」", MedalCopy.Tier(progress.Goal.MedalTier) + "奖牌，可以佩戴在个人信息页和首页");
+                _medalItem.Bind("奖牌「" + (progress.Goal.MedalDisplayName ?? look.Title) + "」", MedalCopy.Rarity(progress.Goal) + "奖牌，可以佩戴在个人信息页和首页");
                 if (unlocked) _medal.Shine(0.25f);
             }
 
@@ -93,6 +119,7 @@ namespace OpenSekai.App.UI
                 : state == AchievementState.Claimable ? "目标已达成，点击这项成就解锁后领取"
                 : AchievementCopy.IsOneShot(progress) ? "尚未达成，解锁成就后领取"
                 : "尚未达成（" + AchievementCopy.Count(progress) + "），解锁成就后领取";
+            if (medal || avatar) _state.text = ProfileCopy.Number(progress.Goal.CoinReward) + " 金币  ·  " + _state.text;
             _modal.Open();
         }
 
@@ -100,7 +127,7 @@ namespace OpenSekai.App.UI
 
         public void Dispose()
         {
-            _medal.Dispose();
+            _medal?.Dispose();
             _modal.Dispose();
         }
 

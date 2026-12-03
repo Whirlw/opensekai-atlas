@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using OpenSekai.Shared.Diagnostics;
 using Sekai;
 using TMPro;
 using UnityEngine;
@@ -11,8 +14,6 @@ namespace OpenSekai.App.UI
     internal static class LibraryUi
     {
         private static readonly Action<TMP_TextInfo> _evenLetterGaps = EvenLetterGaps;
-        private static readonly Color32 _buttonColor = new Color32(54, 67, 80, 255);
-        private static readonly Color32 _accentColor = new Color32(72, 148, 214, 255);
         private static readonly string[] _cjkFontCandidates =
         {
             "Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC",
@@ -22,9 +23,115 @@ namespace OpenSekai.App.UI
         private static TMP_FontAsset _cjkFontAsset;
         private static TMP_FontAsset _boldCjkFontAsset;
         private static TMP_FontAsset _condensedFontAsset;
+        private static TMP_FontAsset _bakedCondensed;
         private static bool _cjkFontResolved;
 
+        private const string CONDENSED_WARM_CHARACTERS =
+            " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
+
+        /// <summary>
+        /// Signs the pages build into their numbers and captions (4 × 2, −12 ms, 1–3, A → B). None
+        /// is in the baked atlases, and a glyph added after start-up costs a long frame each time.
+        /// </summary>
+        private const string SYMBOL_WARM_CHARACTERS = "×−–—→←↑↓·…•±°";
+
+        /// <summary>
+        /// The outermost canvas above <paramref name="component"/>, or null. The pages hide by switching
+        /// this one off and leave their objects active, so OnDisable does not mark a page going away:
+        /// a part that must stop or let go then reads this canvas instead.
+        /// </summary>
+        internal static Canvas RootCanvasOf(Component component)
+        {
+            Canvas root = null;
+            for (Transform parent = component.transform; parent != null; parent = parent.parent)
+            {
+                if (parent.TryGetComponent(out Canvas canvas)) root = canvas;
+            }
+
+            return root;
+        }
+
+        /// <summary>
+        /// Runs a part's build to the end. A part that can build in pieces takes <c>stepwise</c>: its
+        /// owner then advances <c>Steps</c> one piece per build step, and everyone else gets it whole.
+        /// </summary>
+        internal static void RunSteps(IEnumerator<object> steps)
+        {
+            while (steps.MoveNext()) { }
+        }
+
+        /// <summary>False while the page holding <paramref name="component"/> is hidden (see <see cref="IsShown"/>).</summary>
+        internal static bool IsOnShownCanvas(Component component)
+        {
+            // A card that hides by switching its own canvas off (LibraryModal's stayAwake) is not drawn either.
+            Canvas root = null;
+            for (Transform parent = component.transform; parent != null; parent = parent.parent)
+            {
+                if (!parent.TryGetComponent(out Canvas canvas)) continue;
+                if (!canvas.enabled) return false;
+                root = canvas;
+            }
+
+            return root == null || IsShown(root);
+        }
+
+        /// <summary>
+        /// True while the outermost canvas <paramref name="root"/> is drawn. A page hides either by switching
+        /// its canvas off or, once drawn ahead, by switching off only the camera that draws it.
+        /// </summary>
+        /// <summary>
+        /// The canvases from <paramref name="component"/> up to its root, innermost first, for a per-frame
+        /// <see cref="IsChainShown"/>. Rebuild it when the hierarchy changes (OnTransformParentChanged,
+        /// OnCanvasHierarchyChanged).
+        /// </summary>
+        internal static Canvas[] CanvasChainOf(Component component)
+        {
+            var chain = new List<Canvas>(2);
+            for (Transform parent = component.transform; parent != null; parent = parent.parent)
+            {
+                if (parent.TryGetComponent(out Canvas canvas)) chain.Add(canvas);
+            }
+
+            return chain.ToArray();
+        }
+
+        /// <summary><see cref="IsOnShownCanvas"/> over a chain from <see cref="CanvasChainOf"/>.</summary>
+        internal static bool IsChainShown(Canvas[] chain)
+        {
+            for (int i = 0; i < chain.Length; i++)
+            {
+                if (chain[i] == null || !chain[i].enabled) return false;
+            }
+
+            return chain.Length == 0 || IsShown(chain[chain.Length - 1]);
+        }
+
+        internal static bool IsShown(Canvas root) =>
+            root.enabled && (root.renderMode != RenderMode.ScreenSpaceCamera || root.worldCamera == null || root.worldCamera.enabled);
+
+        /// <summary>
+        /// A page that hides by switching only its camera off says so here, since none of its components
+        /// hears that as a change to their canvas. A gesture in progress listens while it lasts and lets go
+        /// when the outermost canvas named is its own.
+        /// </summary>
+        internal static event Action<Canvas> PageHidden;
+
+        internal static void RaisePageHidden(Canvas root) => PageHidden?.Invoke(root);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetPageHidden() => PageHidden = null;
+
         internal static void UseCondensedFont(TextMeshProUGUI label)
+        {
+            TMP_FontAsset condensed = ResolveCondensedFont();
+            if (condensed != null)
+            {
+                label.font = condensed;
+                label.fontStyle &= ~FontStyles.Bold;
+            }
+        }
+
+        private static TMP_FontAsset ResolveCondensedFont()
         {
             if (_condensedFontAsset == null)
             {
@@ -40,16 +147,18 @@ namespace OpenSekai.App.UI
                 }
             }
 
-            if (_condensedFontAsset != null)
-            {
-                label.font = _condensedFontAsset;
-                label.fontStyle &= ~FontStyles.Bold;
-            }
+            return _condensedFontAsset;
         }
 
-        internal static void UseSpacedCondensedFont(TextMeshProUGUI label, float spacing)
+        internal static void UseSpacedCondensedFont(TextMeshProUGUI label, float spacing, bool bakedLetters = false)
         {
-            UseCondensedFont(label);
+            // The shipped atlas already contains the full Latin alphabet used by fixed captions.
+            if (bakedLetters && (_bakedCondensed != null || ResourceCatalog.CondensedLatinFont.TryLoad(out _bakedCondensed)))
+            {
+                label.font = _bakedCondensed;
+                label.fontStyle &= ~FontStyles.Bold;
+            }
+            else UseCondensedFont(label);
             SetLetterSpacing(label, spacing);
         }
 
@@ -200,6 +309,164 @@ namespace OpenSekai.App.UI
             return EnsureRequiredGlyphs(_cjkFontAsset);
         }
 
+        private static readonly HashSet<uint>[] _bakedGlyphs = new HashSet<uint>[GlyphWarmCache.FONT_COUNT];
+        private static string[] _keptGlyphs;
+
+        /// <summary>
+        /// Where the glyph cache lives. Null leaves it to the player's data folder, and to nothing
+        /// in the editor, where the fonts already keep what they add and tests must not write there.
+        /// </summary>
+        internal static string GlyphCachePath { get; set; }
+
+        /// <summary>
+        /// Adds the glyphs of <paramref name="text"/>, and those earlier sessions had to add, to the
+        /// page fonts ahead of the labels that will show them. Added in one batch they cost a
+        /// fraction of what the same glyphs cost when each label adds its own in the frame it
+        /// first draws.
+        /// </summary>
+        internal static void WarmGlyphs(string text)
+        {
+            TMP_FontAsset[] fonts = PageFonts();
+            for (int i = 0; i < fonts.Length; i++)
+            {
+                if (_bakedGlyphs[i] != null || fonts[i] == null) continue;
+                // What the font holds before anything is warmed is not worth keeping in the cache.
+                _bakedGlyphs[i] = new HashSet<uint>();
+                foreach (TMP_Character character in fonts[i].characterTable) _bakedGlyphs[i].Add(character.unicode);
+            }
+
+            _keptGlyphs ??= GlyphWarmCache.Read(ResolveGlyphCachePath());
+            string cjk = SYMBOL_WARM_CHARACTERS + text;
+            fonts[0]?.TryAddCharacters(cjk + _keptGlyphs[0]);
+            fonts[1]?.TryAddCharacters(cjk + _keptGlyphs[1]);
+            // Numbers and Latin captions use the condensed face, built at run time with an empty atlas.
+            fonts[2]?.TryAddCharacters(CONDENSED_WARM_CHARACTERS + SYMBOL_WARM_CHARACTERS + _keptGlyphs[2]);
+            // TMP looks the ellipsis up in a label's own font first, without fallbacks. The baked condensed
+            // face falls back to the bold base font and the live front view uses it directly, so that font
+            // adds the glyph at the first such label, and its first kerning lookup stalls that frame's
+            // render by about 80 ms on device. Here the stall lands in the unseen frame.
+            EnsureRequiredGlyphs(ResourceCatalog.BoldBaseFont.Load());
+        }
+
+        /// <summary>Main-thread time the stepwise glyph adds may take in one frame.</summary>
+        private const double GLYPH_FRAME_BUDGET_MS = 6.0;
+
+        /// <summary>Glyphs one font update adds: each costs about 1.8 ms on a Dimensity 8100, plus about 3 ms an update.</summary>
+        private const int GLYPHS_PER_UPDATE = 3;
+
+        /// <summary>
+        /// Adds the glyphs of text that arrived at run time (a server's chart titles, names and tags)
+        /// to the page fonts before the labels that show it draw, a few each frame. A label adding its
+        /// own glyphs does it in the frame it first draws or scrolls in, all of them at once (a page of
+        /// new titles took over a second); here no frame spends more than about
+        /// <see cref="GLYPH_FRAME_BUDGET_MS"/>. Glyphs a font holds already cost nothing.
+        /// </summary>
+        /// <param name="regular">Text regular labels will show.</param>
+        /// <param name="bold">Text bold labels will show (titles).</param>
+        internal static async UniTask AddGlyphsAsync(string regular, string bold, CancellationToken cancellationToken)
+        {
+            TMP_FontAsset[] fonts = PageFonts();
+            var work = new List<(TMP_FontAsset Font, string Glyphs)>();
+            Missing(fonts[0], regular, work);
+            Missing(fonts[1], bold, work);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            foreach ((TMP_FontAsset font, string glyphs) in work)
+            {
+                if (watch.Elapsed.TotalMilliseconds >= GLYPH_FRAME_BUDGET_MS)
+                {
+                    await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
+                    watch.Restart();
+                }
+
+                using (FrameSpans.Measure("glyphs.add")) font.TryAddCharacters(glyphs);
+            }
+        }
+
+        // The characters of text the font lacks, in groups of GLYPHS_PER_UPDATE, surrogate pairs kept whole.
+        private static void Missing(TMP_FontAsset font, string text, List<(TMP_FontAsset, string)> work)
+        {
+            if (font == null || string.IsNullOrEmpty(text)) return;
+            var seen = new HashSet<int>();
+            var group = new System.Text.StringBuilder();
+            int count = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                int code = char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1])
+                    ? char.ConvertToUtf32(text[i], text[++i])
+                    : text[i];
+                bool blank = code <= char.MaxValue && (char.IsWhiteSpace((char)code) || char.IsControl((char)code) || char.IsSurrogate((char)code));
+                if (blank || !seen.Add(code) || font.HasCharacter(code)) continue;
+                group.Append(char.ConvertFromUtf32(code));
+                if (++count < GLYPHS_PER_UPDATE) continue;
+                work.Add((font, group.ToString()));
+                group.Clear();
+                count = 0;
+            }
+
+            if (count > 0) work.Add((font, group.ToString()));
+        }
+
+        /// <summary>Writes down what the fonts added since <see cref="WarmGlyphs"/>, if anything is new.</summary>
+        internal static void SaveGlyphCache()
+        {
+            string path = ResolveGlyphCachePath();
+            if (_keptGlyphs == null || path == null) return;
+
+            TMP_FontAsset[] fonts = PageFonts();
+            var glyphs = new string[GlyphWarmCache.FONT_COUNT];
+            bool changed = false;
+            for (int i = 0; i < glyphs.Length; i++)
+            {
+                var added = new System.Text.StringBuilder();
+                if (fonts[i] != null && _bakedGlyphs[i] != null)
+                {
+                    foreach (TMP_Character character in fonts[i].characterTable)
+                    {
+                        if (!_bakedGlyphs[i].Contains(character.unicode)) added.Append(char.ConvertFromUtf32((int)character.unicode));
+                    }
+                }
+
+                glyphs[i] = GlyphWarmCache.Merge(_keptGlyphs[i], added.ToString(), GlyphWarmCache.MAX_GLYPHS);
+                changed |= glyphs[i] != _keptGlyphs[i];
+            }
+
+            if (!changed) return;
+            try
+            {
+                GlyphWarmCache.Write(path, glyphs);
+                _keptGlyphs = glyphs;
+            }
+            catch (Exception exception) when (exception is System.IO.IOException || exception is UnauthorizedAccessException)
+            {
+                Debug.LogWarning("[LibraryUi] Could not save the glyph cache: " + exception.Message);
+            }
+        }
+
+        /// <summary>
+        /// How many characters the page fonts hold now. It only grows, and a frame in which it
+        /// grew spent time adding glyphs. Loads nothing, so it is cheap enough to ask every frame.
+        /// </summary>
+        internal static int LoadedGlyphCount => CountOf(_cjkFontAsset) + CountOf(_boldCjkFontAsset) + CountOf(_condensedFontAsset);
+
+        private static int CountOf(TMP_FontAsset font) => font != null ? font.characterTable.Count : 0;
+
+        private static TMP_FontAsset[] PageFonts()
+        {
+            TMP_FontAsset medium = ResolveCjkFont();
+            if (_boldCjkFontAsset == null)
+            {
+                _boldCjkFontAsset = EnsureRequiredGlyphs(ResourceCatalog.BoldDynamicFont.Load());
+            }
+
+            return new[] { medium, _boldCjkFontAsset, ResolveCondensedFont() };
+        }
+
+        private static string ResolveGlyphCachePath()
+        {
+            if (GlyphCachePath != null) return GlyphCachePath;
+            return Application.isEditor ? null : System.IO.Path.Combine(Application.persistentDataPath, "glyph-cache.txt");
+        }
+
         /// <summary>Horizontal ellipsis, the only character TMP asks for that no label spells out.</summary>
         private const char ELLIPSIS_CHARACTER = '\u2026';
 
@@ -313,6 +580,7 @@ namespace OpenSekai.App.UI
         internal static TextMeshProUGUI CreateText(
             string name, Transform parent, string value, float fontSize, FontStyles style, TextAlignmentOptions alignment)
         {
+            // Initialize TMP before parenting: hidden panels measure their labels during construction.
             GameObject go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
             go.transform.SetParent(parent, false);
             TextMeshProUGUI text = go.GetComponent<TextMeshProUGUI>();
@@ -346,34 +614,6 @@ namespace OpenSekai.App.UI
                 text.font = font;
             }
             text.fontStyle = style;
-        }
-
-        internal static Button CreateButton(
-            string name, Transform parent, string label, UnityEngine.Events.UnityAction onClick, float width, float height)
-        {
-            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-            go.transform.SetParent(parent, false);
-            RectTransform rect = (RectTransform)go.transform;
-            rect.sizeDelta = new Vector2(width, height);
-
-            Image image = go.GetComponent<Image>();
-            image.color = _buttonColor;
-
-            Button button = go.GetComponent<Button>();
-            button.targetGraphic = image;
-            button.transition = Selectable.Transition.ColorTint;
-            ColorBlock colors = button.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = new Color32(220, 238, 255, 255);
-            colors.pressedColor = new Color32(180, 213, 242, 255);
-            colors.disabledColor = new Color32(120, 126, 132, 120);
-            button.colors = colors;
-            button.onClick.AddListener(onClick);
-
-            TextMeshProUGUI text = CreateText("Label", rect, label, 24f, FontStyles.Bold, TextAlignmentOptions.Center);
-            text.color = _accentColor;
-            Stretch(text.rectTransform);
-            return button;
         }
 
         internal static void Stretch(RectTransform rect)

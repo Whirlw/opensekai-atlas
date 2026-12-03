@@ -83,8 +83,10 @@ namespace OpenSekai.App.Playback
 
             string pinned = Path.Combine(_directory, _prepared.Count.ToString(CultureInfo.InvariantCulture));
             var (copy, hash) = await Task.Run(() => Pin(local, pinned, librarySong, token), token);
-            var clip = await PackageAudio.LoadClipAsync(copy, token);
-            if (clip == null) throw new InvalidDataException("曲目音频无法解码。");
+            // Opened as a stream only to see that the music reads: the full decode ran on Unity's thread
+            // for every song before the first could start, and was thrown away at once (X-D4).
+            var clip = await PackageAudio.LoadClipAsync(copy, token, stream: true);
+            if (clip == null) throw new InvalidDataException("无法读取曲目的音乐文件。");
             UnityEngine.Object.Destroy(clip);
             string title = copy.Manifest.scoreTitle;
             var original = SongPackageStorage.LoadEntry(local);
@@ -108,7 +110,7 @@ namespace OpenSekai.App.Playback
             if (File.Exists(package.VideoPath)) File.Copy(package.VideoPath, copy.VideoPath);
             token.ThrowIfCancellationRequested();
             if (!RuntimeChartLoader.Load(copy, _config, true, false).HasPlayableNotes)
-                throw new InvalidDataException("该谱面无法手动游玩。");
+                throw new InvalidDataException("该谱面没有可手动演奏的音符。");
             string hash = SongPackageHash.Compute(copy.ScorePath);
             if (string.IsNullOrEmpty(hash)) throw new IOException("无法确认谱面版本。");
             if (reference != null && (hash != reference.ScoreKey || !reference.MatchesAudio(copy.AudioPath)))

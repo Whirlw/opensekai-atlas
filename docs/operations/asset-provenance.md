@@ -4,11 +4,11 @@
 
 > 目的：登记仓库里每一类素材的来源与许可，发布任何二进制之前用它确认仓库不含无授权素材。代码是 MIT，字体是 OFL，其余贴图与音效必须是自制、CC0 或买断授权。每次增删素材都更新这里，数字用文末命令重新生成，不要凭记忆写。
 >
-> **现状（2026-11-16，0.5.0）**：代码 MIT、字体 OFL，音频 / 界面音效 / 音符皮肤 / HUD / 判定特效 / 背景均为自制或 CC0。`Tools/audit-audio-provenance.ps1` 输出 `AUDIT OK`。
+> **现状（2026-11-16，0.5.0）**：代码 MIT、字体 OFL，音效 / 音符皮肤 / HUD / 判定特效 / 背景均为自制或 CC0（打击音由 AI 生成后手工编辑，以 CC0 发布；部分演出音含 Freesound 的 CC0 素材，见 [音频署名](../reference/audio-credits.md)）。主界面音乐是 Suno 生成，条款为「限本项目」。`Tools/audit-audio-provenance.ps1` 输出 `AUDIT OK`。
 
 ## 判定口径
 
-- **来源只有三类**：`MIT`（本项目代码）、`OFL`（可随包分发的开源字体）、`自制` / `CC0`（音频与美术）。
+- **来源只有四类**：`MIT`（本项目代码）、`OFL`（可随包分发的开源字体）、`自制` / `CC0`（音频与美术）、`限本项目`（生成工具条款不允许公开再授权的音乐，文件旁必须放 `LICENSE-AUDIO.txt`，见 [音频署名](../reference/audio-credits.md)）。
 - **状态**：`现行` / `保留` / `已删`。任何新增素材都必须先在这里登记来源与许可。
 - 替换美术时统一用**同 GUID 重画**：只覆盖 PNG 字节，保留 `.meta`、`.asset`（切片矩形、九宫格边界、pivot）、GUID 与 prefab 引用。所以换图不需要改 prefab、不需要改代码，也不引入引用丢失。
 - 图集里的精灵走 `Tools/apply-atlas-art.ps1`：按精灵 `m_Rect` 与 `m_RD.texture` 的 GUID 定位到真正的图集 PNG，再用 `CompositingMode.SourceCopy` 贴进去。**不要用编辑器里的 `OpenSekai/Paint Kit/2. Apply painted sprites`** —— 它会打印 `applied 157, failed 0` 却不动像素。
@@ -24,6 +24,7 @@
 | 打击音 live_se_key | `Assets/StreamingAssets/sound/live/tap_se/live_se_key` | 13 | 2.23 MB | AI 生成后由作者手动编辑，CC0-1.0 | 现行 |
 | 共享演出音 | `Assets/StreamingAssets/sound/live/sound/live_se/common` | 5 | 2.36 MB | 自制与 CC0 素材，详见音频署名 | 现行 |
 | CRI 音频负载 | 全仓 | 0 | 0 | 已删除 | 已删 |
+| 主界面音乐 | `Assets/Game/Resources/Music` | 1 | 3.11 MB | Suno 生成，`限本项目`，许可见同目录 `LICENSE-AUDIO.txt`，详见音频署名 | 现行 |
 | 界面音效 zen | `Assets/Game/Resources/UiSound/Zen` | 19 | 0.07 MB | CC0-1.0，uisfx「zen」包（github.com/romainsimon/uisfx），许可见同目录 `LICENSE-AUDIO.txt` | 现行 |
 | live 背景 2dmode | `Assets/Game/AssetBundles/resources/startapp/live/2dmode` | 2 | 2.61 MB | 自制（`ArtSource/Backgrounds`） | 现行 |
 | 加载背景 longLoading | `Assets/Graphics/Resources/loading` | 0 | 0 | 已删除（页面不存在） | 已删 |
@@ -31,15 +32,16 @@
 | 通用背景 commonbg | `Assets/Graphics/Resources/commonbg` | 0 | 0 | 已删除 | 已删 |
 | live UI 预制 | `Assets/Graphics/Resources/live` | 10 | 3.82 MB | 自制（画包 `new_effects`） | 现行 |
 | HUD sprite | `Assets/Graphics/Sprites` | 14 | 0.09 MB | 自制（画包 `new_hud` + 程序化替身） | 现行 |
-| 图集精灵 | `Assets/Graphics/Textures/sactx-*.png` | 153 | 5.2 MB | 自制 / CC0 | 现行 |
-| 示例封面 | `ArtSource/SampleCovers` | 22 | 2.4 MB | 自制，`ArtSource/Tools/SampleCovers/render_covers.js` 用几何图形画出；只用于截图和宣传片，不进安装包 | 现行 |
+| 图集精灵 | `Assets/Graphics/Textures/sactx-*.png` | — | — | 自制 / CC0 | 已删除，精灵迁入 SpriteAtlases（见[材质包导入](material-pack-import.md)） |
+| 示例封面 | `ArtSource/SampleCovers` | 22 | 2.4 MB | 自制，用几何图形画出（生成脚本不在仓库里）；只用于截图和宣传片，不进安装包 | 现行 |
 | 打歌素材 | `ArtSource` 下的五个打歌素材目录 | 218 | 14.57 MB | 自制，`ArtSource/Tools/render.ps1` 按界面风格绘制，两套皮肤各含紫色 Damage 键身和节点。字形取自 Barlow Condensed（OFL）。预览目录另存 3 张示例工作区截图和 3 张音符预览 | 现行 |
 | 文档截图 | `docs/images/ui-style` | 81 | 6.2 MB | 自制界面与示例封面的截图，不含第三方素材，见[截图工具](screenshot-tools.md#示例工作区) | 现行 |
 | 应用图标 | `Assets/Graphics/Icons` | 3 | 0.95 MB | 程序生成（`BrandArt`，菜单 `OpenSekai/Brand/Export App Icons`；原 398 B 占位图已删） | 现行 |
 | 字体 | `Assets/Game/Resources/Fonts` | 5 | 32.07 MB | OFL（思源黑体 SC；Barlow Condensed SemiBold，许可见 `BarlowCondensed-OFL.txt`） | 保留 |
+| 补字字体 | `Assets/Graphics/Fonts` | 3 | 0.06 MB | OFL（Noto Sans Armenian Bold，取自 notofonts，许可见 `NotoSansArmenian-OFL.txt`）。只把 ֎ 烘进 128×128 的静态 SDF 图集，挂在 TMP Settings 的全局后备字体上，用作真·皆传第 13 级的文字等级；静态图集不引用 ttf，ttf 不进安装包 | 现行 |
 | 代码 | `Assets/Game/Runtime` | 796 | 2.12 MB | MIT | 保留 |
 
-字体 33 MB 与代码 2 MB 按许可保留；其余素材均为自制或 CC0。
+字体 33 MB 与代码 2 MB 按许可保留；主界面音乐按「限本项目」条款随包；其余素材均为自制或 CC0。
 
 ## 维护规则
 
@@ -48,15 +50,15 @@
 3. **新增第三方代码**：只允许放进 `Assets/Vendor/`，并在本表登记包名、版本与许可；不要改写成项目自有代码。
 4. **发布前**：跑下面三条命令，全部通过才推 GitHub / 出 APK。
 
-## 复查用的三条命令
+## 复查用的命令
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File Tools/audit-asset-provenance.ps1   # 分组体积与许可
-powershell -NoProfile -ExecutionPolicy Bypass -File Tools/audit-audio-provenance.ps1   # 音频应有 18 条署名
-powershell -NoProfile -ExecutionPolicy Bypass -File Tools/audit-atlas-coverage.ps1     # 图集还有多少精灵未被画包覆盖
+pwsh -NoProfile -File Tools/audit-asset-provenance.ps1   # 分组体积与许可
+pwsh -NoProfile -File Tools/audit-audio-provenance.ps1   # 音频应有 18 条署名
+pwsh -NoProfile -File Tools/audit-dead-assets.ps1        # 删资产前：识别按名字加载等存活路径
 ```
 
-前两条应分别给出分组表与 `AUDIT OK`；第三条的「未覆盖」列应为 0 或与预期一致，遇到非零先确认是脚本按 `m_Name` 匹配造成的假阳性（见 `material-pack-import.md` 的坑表），再看像素。
+前两条应分别给出分组表与 `AUDIT OK`。旧的图集覆盖率脚本（`audit-atlas-coverage.ps1`）只扫已删除的 `sactx-*` 图集页，不再使用。
 
 ## 相关文档
 

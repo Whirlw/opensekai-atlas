@@ -24,6 +24,7 @@ namespace Sekai.Core.Live
 		private int _cursor;
 		private (double spawn, NextRushConnectorSound sound)[] _manualOrder;
 		private readonly int[] _reserved = new int[2];
+		private int _audioGeneration = NoteAudioBus.Generation;
 		internal Func<string, uint> Play = cue =>
 		{
 			var sound = SoundManager.Instance;
@@ -31,7 +32,7 @@ namespace Sekai.Core.Live
 		};
 		internal Action<uint> Stop = handle => SoundManager.Instance.StopSE(handle);
 
-		internal void Update(MusicScore score, float now, bool auto, List<LiveLogic.InputTmp> inputs, double displayLead = 0)
+		internal void Update(MusicScore score, float now, double viewTime, bool auto, List<LiveLogic.InputTmp> inputs, double displayLead = 0)
 		{
 			var sounds = score?.ConnectorSounds;
 			if (_sounds != sounds || now < _previous)
@@ -75,7 +76,7 @@ namespace Sekai.Core.Live
 					}
 					if (!hold.HasSlot) { _pending.RemoveAt(i--); continue; }
 					bool held = channel >= 0 && !finished && now < sound.End + TailGrace(sound.Head)
-						&& IsHeld(ref hold, now);
+						&& IsHeld(ref hold, now, viewTime);
 					if (held && !hold.Held) _owner[channel] = sound;
 					if (!held && channel >= 0 && _owner[channel] == sound) _owner[channel] = null;
 					if (finished)
@@ -90,9 +91,18 @@ namespace Sekai.Core.Live
 					}
 				}
 			}
+			if (_audioGeneration != NoteAudioBus.Generation)
+			{
+				// The new output device stopped both loops; voice the current owners again (R-B-g6).
+				_audioGeneration = NoteAudioBus.Generation;
+				Array.Clear(_playing, 0, _playing.Length);
+				Array.Clear(_handles, 0, _handles.Length);
+			}
 			for (int channel = 0; channel < 2; channel++)
 			{
 				var sound = _owner[channel];
+				if (sound != null && LiveConfig.HasVisualLatency && sound.Head.UsesTraceFeedback && viewTime < sound.Head.VisualTargetTime)
+					sound = null;
 				if (auto && sound != null && (now >= sound.End || sound.AutoStyle.NativeScroll.SampleFrame(now).Hidden))
 					sound = null;
 				SetPlaying(channel, sound);
@@ -121,15 +131,21 @@ namespace Sekai.Core.Live
 			}
 		}
 
-		private bool IsHeld(ref ManualHold hold, float now)
+		private bool IsHeld(ref ManualHold hold, float now, double viewTime)
 		{
 			var sound = hold.Sound;
 			var head = sound.Head;
 			bool began = false;
 			if (!hold.Ready)
 			{
-				if (now >= sound.Start && (hold.TouchedHead || !head.HasJudgment))
-					began = hold.Ready = true;
+				bool timedTrace = LiveConfig.HasVisualLatency && head.UsesTraceFeedback;
+				bool headAtLine = timedTrace ? viewTime >= head.VisualTargetTime : now >= sound.Start;
+				if (headAtLine && (hold.TouchedHead || !head.HasJudgment || timedTrace && head.HasTimedTraceFeedback))
+				{
+					hold.Ready = true;
+					// A deferred rub still needs a finger on the bar when its picture reaches the line.
+					began = !timedTrace;
+				}
 				else if (_previous > sound.Start + .125f
 					|| head is FrictionFlickNote { IsTailFlickOwner: true, HasCapturedPress: true }
 					|| (head is LongNote or NormalNote { IsIndependentRelease: false } or FlickNote)

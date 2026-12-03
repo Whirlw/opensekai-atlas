@@ -59,6 +59,18 @@ namespace Sekai
 		public float Brightness { get; set; }
 		public float MovieBrightness { get; set; }
 
+		/// <summary>The stage from <see cref="LiveStages"/> that plays behind the lane; null is the default stage.</summary>
+		public string LiveBackgroundId { get; set; }
+
+		/// <summary>
+		/// The interface theme from <see cref="UiThemes"/> in use; null is the default look. Kept here, beside
+		/// the stage, because both are things the shop sells and the same store takes them back.
+		/// </summary>
+		public string UiThemeId { get; set; }
+
+		/// <summary>False holds a moving stage on one frame.</summary>
+		public bool LiveBackgroundMotion { get; set; } = true;
+
 		public float LaneTransparent { get; set; }
 
 		public bool UseCutIn { get; set; }
@@ -75,7 +87,20 @@ namespace Sekai
 
 		public LiveModeType LiveMode { get; set; }
 
-		public float NoteAlpha { get; set; }
+		private float _longNoteBodyOpacity = 1f;
+
+		public float LongNoteBodyOpacity
+		{
+			get => _longNoteBodyOpacity;
+			set => _longNoteBodyOpacity = System.Math.Clamp(value, 0f, 1f);
+		}
+
+		// Older files used zero to select the default. The new setting allows a fully hidden body.
+		[JsonProperty("NoteAlpha")]
+		private float LegacyNoteAlpha
+		{
+			set => LongNoteBodyOpacity = value == 0f ? 1f : value;
+		}
 
 		public float GuideAlpha { get; set; }
 
@@ -92,6 +117,10 @@ namespace Sekai
 		public bool IsMirror { get; set; }
 
 		public MVQualityType QualityType { get; set; }
+
+		public bool ShowAccuracyBar { get; set; }
+
+		public float AccuracyBarHeight { get; set; } = 1f;
 
 		public bool ShowFastLate { get; set; }
 
@@ -123,6 +152,8 @@ namespace Sekai
 		/// depend on the frame rate. Legacy judge timing always uses the old way, since it flattens timestamps.
 		/// </summary>
 		public bool UseFramePressMatching { get; set; }
+
+		public bool PreferNoteFaceOnSameBeat { get; set; }
 
 		public bool? UseVSync { get; set; }
 
@@ -194,12 +225,20 @@ namespace Sekai
 			}
 		}
 
+		/// <summary>
+		/// The 「播放 2D MV」 switch: false plays a chart that ships a 2D MV over its usual background instead.
+		/// Stored as <see cref="CustomMusicScoreLiveBackgroundMode"/>, which older saves already hold.
+		/// </summary>
 		[JsonIgnore]
 		public bool UsesCustomMusicScore2DMVBackground
 		{
 			get
 			{
 				return (CustomMusicScoreLiveBackgroundMode ?? CUSTOM_MUSIC_SCORE_BACKGROUND_MODE2_DMV) == CUSTOM_MUSIC_SCORE_BACKGROUND_MODE2_DMV;
+			}
+			set
+			{
+				CustomMusicScoreLiveBackgroundMode = value ? CUSTOM_MUSIC_SCORE_BACKGROUND_MODE2_DMV : CUSTOM_MUSIC_SCORE_BACKGROUND_MODE_JACKET;
 			}
 		}
 
@@ -224,7 +263,6 @@ namespace Sekai
 		public LiveSettingData()
 		{
 			ShowsRoomId = true;
-			NoteAlpha = 1f;
 			GuideAlpha = 0.6f;
 			JudgeLineAlpha = 1f;
 			AutoSaveIntervalIndex = 0;
@@ -237,6 +275,7 @@ namespace Sekai
 			FrameRateLimit = 0;
 			UseLegacyJudgeTiming = false;
 			UseFramePressMatching = false;
+			PreferNoteFaceOnSameBeat = true;
 			NoteEffect = 0;
 			_noteShowRate = 0f;
 			FeverEffectTypeIndex = 0;
@@ -278,11 +317,6 @@ namespace Sekai
 				default:
 					return "WORD_3DMV";
 			}
-		}
-
-		public float GetNoteAlpha()
-		{
-			return NoteAlpha == 0f ? 1f : NoteAlpha;
 		}
 
 		public float GetGuideAlpha()

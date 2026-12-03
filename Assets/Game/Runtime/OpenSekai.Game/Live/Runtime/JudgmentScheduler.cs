@@ -10,6 +10,7 @@ namespace Sekai.Core.Live
 	{
 		private readonly LiveLogic _logic;
 		private readonly System.Func<bool> _hasDanLife;
+		private readonly System.Func<bool> _comboIntact;
 		private readonly LiveSessionState _session;
 		private readonly LiveInputRouter _input;
 		private readonly LiveNoteFrame _noteFrame;
@@ -35,6 +36,7 @@ namespace Sekai.Core.Live
 			LiveNoteFrame noteFrame, LivePresentationBridge presentation)
 		{
 			_logic = logic;
+			_comboIntact = () => !_session.ComboBroken;
 			_hasDanLife = () => _session.ScoreLogic?.Score.life > 0;
 			_session = session;
 			_input = input;
@@ -62,7 +64,7 @@ namespace Sekai.Core.Live
 					tick.SettleFromCompletedTail();
 			}
 			if (!_session.IsAuto && _logic.Result < 3)
-				_logic.ConnectorAudio.Update(_session.MusicScore, Frame.time, false, _input.ActiveInputs, _session.NoteDisplayTimeOffset);
+				_logic.ConnectorAudio.Update(_session.MusicScore, Frame.time, _presentation.ViewTime, false, _input.ActiveInputs, _session.NoteDisplayTimeOffset);
 
 			// Returns the frame's inputs and forgets the touches that ended. It runs after every channel
 			// has read them, including the release that a lift feeds.
@@ -622,11 +624,19 @@ namespace Sekai.Core.Live
 				&& (note is not (LongHoldCombo or NextRushHiddenTickNote) || _session.IsAuto);
 			var cue = playSound ? LiveSoundDefine.NextRushCue(note.NativeEffectKind,
 				_session.IsAuto ? NoteResult.Auto : note.Result) : null;
-			if (cue != null && _session.Views != null)
+			if (cue != null && note.HasTimedTraceFeedback && !note.IsSkip)
+				_presentation.NativeTraceSound(_session.Views, note, cue);
+			else if (cue != null && _session.Views != null)
 				foreach (var view in _session.Views) view?.NativeHitSound(note, cue);
 
 			// Avoidance and autoplay count towards the result without playing a Friction hit effect.
-			if (note is NextRushHiddenTickNote || note is NextRushDamageNote && note.Result != NoteResult.Miss) return;
+			if (note is NextRushHiddenTickNote) return;
+			if (note is NextRushDamageNote && note.Result != NoteResult.Miss)
+			{
+				// Avoidance has no feedback animation to schedule the key's removal on the view clock.
+				if (note.IsVisible && LiveConfig.HasVisualLatency) note.JudgmentViewTime = note.VisualTargetTime;
+				return;
+			}
 
 			// A marker that is not drawn is silent by construction: the half beat points inside a bar
 			// must never talk for the player. Everything else still shows its judgement, a Miss
@@ -659,20 +669,28 @@ namespace Sekai.Core.Live
 			}
 
 			_session.ScoreLogic?.UpdateCombo(note);
-			_presentation.UpdateCombo(_session.Views, _session.ScoreLogic?.Score ?? default);
+			if (_session.BootData is FreeLiveBootData { Death: true } && note.HasJudgment
+				&& note.Result != NoteResult.None && _session.Score.combo == 0)
+				_session.ComboBroken = true;
+			// Auto and Pass are the answers of notes that carry no grade of their own; only a real
+			// grade below PERFECT ends a 完美 run.
+			if (!_session.IsAuto && _session.BootData is FreeLiveBootData { Perfect: true } && note.HasJudgment
+				&& note.Result is NoteResult.Great or NoteResult.Good or NoteResult.Bad or NoteResult.Miss)
+				_session.PerfectBroken = true;
+			_presentation.UpdateCombo(_session.Views, note, _session.ScoreLogic?.Score ?? default);
 		}
 
 		private void OnUpdateScore(NoteBase note)
 		{
 			int addScore = _session.ScoreLogic?.CalculateAddScore(note, _session.SkillLogic?.ScoreFactor(note) ?? 1f) ?? 0;
 			if (_session.ScoreLogic?.UseSubtractiveScore != true)
-				_presentation.UpdateScore(_session.Views, _session.Score, addScore);
+				_presentation.UpdateScore(_session.Views, _session.Score, addScore, note);
 		}
 
 		private void OnDamage(NoteBase note)
 		{
 			_session.ScoreLogic?.Damage(note);
-			_presentation.UpdateLife(_session.Views, _session.ScoreLogic?.Score ?? default);
+			_presentation.UpdateLife(_session.Views, note, _session.ScoreLogic?.Score ?? default);
 		}
 
 		private (NoteResult result, NoteResultDescription description) OnUpdateResult((NoteResult result, NoteResultDescription description) result)
@@ -711,7 +729,8 @@ namespace Sekai.Core.Live
 			note.OnUpdateCombo = OnUpdateCombo;
 			note.OnUpdateScore = OnUpdateScore;
 			note.OnDamage = OnDamage;
-			note.CanPublishResult = _session.BootData is FreeLiveBootData { DanSong: not null } ? _hasDanLife : null;
+			note.CanPublishResult = _session.BootData is FreeLiveBootData { DanSong: { FailOnZero: true } } ? _hasDanLife
+				: _session.BootData is FreeLiveBootData { Death: true } ? _comboIntact : null;
 			note.OnUpdateResult = OnUpdateResult;
 			note.CalcTimeOffset = _noteFrame.CalcTimeOffset;
 			if (note.NativeScroll == null)

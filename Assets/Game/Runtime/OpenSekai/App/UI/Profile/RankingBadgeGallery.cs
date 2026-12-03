@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using LitMotion;
 using OpenSekai.Shared.Playback;
@@ -32,25 +33,34 @@ namespace OpenSekai.App.UI
         /// <summary>How long a replay runs on once the tier shows: the reveal, then the flare dying away.</summary>
         private const float REPLAY_TAIL = RankingBadge.UPGRADE_BURST + 0.2f;
 
-        private const string HINT = "点按徽章可以重播它的升级特效";
+        private const string HINT = "点按徽章重播评级升级特效";
 
         private readonly LibraryModal _modal;
         private readonly Tile[] _tiles;
         private MotionHandle _replay;
         private Tile _replaying;
 
-        internal RankingBadgeGallery(RectTransform layer)
+        internal RankingBadgeGallery(RectTransform layer, Action refresh = null, bool deferTiles = false)
         {
             RectTransform root = LibraryUi.CreateRect("RankingBadges", layer);
             LibraryUi.Stretch(root);
             _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "评级徽章", Close, withSubtitle: true);
+            if (refresh != null) _modal.AddRefreshButton(refresh);
             _tiles = new Tile[RankingTiers.Count];
+            root.gameObject.SetActive(false);
+            if (!deferTiles)
+                foreach (var step in BuildTiles()) { }
+        }
+
+        internal IEnumerable<object> BuildTiles()
+        {
             for (int tier = 0; tier < _tiles.Length; tier++)
             {
-                _tiles[tier] = new Tile(_modal.Body, tier, _tiles.Length, this);
+                var tile = new Tile(_modal.Body, tier, _tiles.Length, this);
+                _tiles[tier] = tile;
+                tile.Rest();
+                yield return null;
             }
-
-            root.gameObject.SetActive(false);
         }
 
         internal bool IsOpen => _modal.IsOpen;
@@ -60,12 +70,17 @@ namespace OpenSekai.App.UI
 
         internal int Count => _tiles.Length;
 
-        /// <summary>Starts drawing every tier's crest, so the card opens with them already in.</summary>
-        internal void Warm()
+        /// <summary>Pick up completed worker drawings while the gallery is hidden, one crest per frame.</summary>
+        internal System.Collections.IEnumerator Warm()
         {
             foreach (Tile tile in _tiles)
             {
-                tile.Badge.Warm(tile.Tier);
+                while (!tile.Badge.IsSettled)
+                {
+                    yield return null;
+                    if (IsOpen) continue; // Visible badges have their own animation clocks.
+                    tile.Badge.Advance(1f);
+                }
             }
         }
 
@@ -184,7 +199,7 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.TopStrip(name.rectTransform, 8f, 8f, 252f, 42f);
                 TextMeshProUGUI latin = LibraryWidgets.Label("Latin", Root, RankingTiers.LatinName(tier), 16f, LibraryTheme.Colors.TextMuted,
                     alignment: TextAlignmentOptions.Center);
-                LibraryUi.UseSpacedCondensedFont(latin, 3f);
+                LibraryUi.UseSpacedCondensedFont(latin, 3f, bakedLetters: true);
                 LibraryWidgets.TopStrip(latin.rectTransform, 8f, 8f, 296f, 22f);
                 TextMeshProUGUI start = LibraryWidgets.Label("Start", Root, ProfileCopy.Number(RankingTiers.Start(tier)) + " 分起", 19f,
                     LibraryTheme.Colors.TextSecondary, alignment: TextAlignmentOptions.Center);

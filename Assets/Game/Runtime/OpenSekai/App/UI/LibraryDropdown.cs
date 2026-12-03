@@ -57,7 +57,7 @@ namespace OpenSekai.App.UI
         /// <param name="height">Height of the button.</param>
         internal static LibraryDropdown Create(Transform parent, RectTransform overlay, string caption, float width, float height)
         {
-            Image background = LibraryWidgets.Panel("Dropdown-" + caption, parent, height * 0.5f, LibraryTheme.Colors.Control);
+            Image background = LibraryWidgets.Panel("Dropdown-" + caption, parent, LibraryTheme.Radius.Pill(height), LibraryTheme.Colors.Control);
             background.raycastTarget = true;
             background.rectTransform.sizeDelta = new Vector2(width, height);
             LibraryWidgets.Outline(background, height * 0.5f);
@@ -124,6 +124,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
+            LibraryUi.PageHidden -= OnPageHidden;
             KillTween();
             _popup.SetActive(false);
             _background.color = LibraryTheme.Colors.Control;
@@ -138,8 +139,21 @@ namespace OpenSekai.App.UI
             Close();
         }
 
+        // The page went away with its canvas switched off rather than its objects.
+        private void OnCanvasHierarchyChanged()
+        {
+            if (IsOpen && !LibraryUi.IsOnShownCanvas(this)) Close();
+        }
+
+        // The page went away with only its camera switched off, while the list was open.
+        private void OnPageHidden(Canvas root)
+        {
+            if (root == LibraryUi.RootCanvasOf(this)) Close();
+        }
+
         private void OnDestroy()
         {
+            LibraryUi.PageHidden -= OnPageHidden;
             KillTween();
             if (_popup != null)
             {
@@ -193,6 +207,8 @@ namespace OpenSekai.App.UI
 
             _popup.transform.SetAsLastSibling();
             _popup.SetActive(true);
+            LibraryUi.PageHidden -= OnPageHidden;
+            LibraryUi.PageHidden += OnPageHidden;
             _background.color = LibraryTheme.Colors.ControlActive;
             if (_chevron != null)
             {
@@ -218,7 +234,7 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(root);
             _popup = root.gameObject;
 
-            Image backdrop = LibraryUi.CreateImage("Backdrop", root, new Color32(8, 10, 14, 90));
+            Image backdrop = LibraryUi.CreateImage("Backdrop", root, HomeTheme.Colors.WithAlpha(LibraryTheme.Colors.Scrim, 90));
             LibraryUi.Stretch(backdrop.rectTransform);
             Button backdropButton = backdrop.gameObject.AddComponent<Button>();
             backdropButton.targetGraphic = backdrop;

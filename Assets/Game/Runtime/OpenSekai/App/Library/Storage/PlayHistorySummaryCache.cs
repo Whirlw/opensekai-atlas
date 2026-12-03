@@ -19,7 +19,8 @@ namespace OpenSekai.App.Library
 	/// </summary>
 	internal sealed class PlayHistorySummaryCache
 	{
-		private const int SNAPSHOT_VERSION = 2;
+		// 4: failed and abandoned runs count as plays (X-D1).
+		private const int SNAPSHOT_VERSION = 4;
 
 		private Dictionary<string, CustomMusicScorePlayHistorySummary> _summaries;
 		private IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> _view;
@@ -121,7 +122,8 @@ namespace OpenSekai.App.Library
 				var summaries = new Dictionary<string, CustomMusicScorePlayHistorySummary>(StringComparer.Ordinal);
 				foreach (KeyValuePair<string, Entry> pair in snapshot.summaries)
 				{
-					if (string.IsNullOrEmpty(pair.Key) || pair.Value?.best == null)
+					// A package played only to a fail or an exit has plays but no best.
+					if (string.IsNullOrEmpty(pair.Key) || pair.Value == null || pair.Value.best == null && pair.Value.playCount <= 0)
 					{
 						continue;
 					}

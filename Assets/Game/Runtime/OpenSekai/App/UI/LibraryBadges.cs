@@ -94,14 +94,19 @@ namespace OpenSekai.App.UI
         }
     }
 
-    /// <summary>The RANKED tag on a ranked chart's cell: gold letters in a gold hairline. Hidden otherwise.</summary>
+    /// <summary>
+    /// The RANKED tag on a ranked chart's cell: gold letters in a gold hairline. Hidden otherwise.
+    /// While Ranked is off it greys out; over a jacket it keeps its own backing, so it still reads.
+    /// </summary>
     internal sealed class LibraryRankedTag
     {
         internal const string TEXT = "RANKED";
         private const float PADDING = 10f;
         private const float LETTER_SPACING = 1.5f;
 
-        internal LibraryRankedTag(Transform parent, float height, float fontSize, Color32 background)
+        /// <param name="overPicture">The tag sits on a jacket: greyed out, it keeps <paramref name="background"/>
+        /// instead of the translucent control fill, which the art would show through.</param>
+        internal LibraryRankedTag(Transform parent, float height, float fontSize, Color32 background, bool overPicture = false)
         {
             Image panel = LibraryWidgets.Panel("Ranked", parent, LibraryTheme.Radius.CHIP, background);
             Root = panel.rectTransform;
@@ -119,6 +124,13 @@ namespace OpenSekai.App.UI
                 LibraryTheme.Colors.Ranked, LibraryTheme.Colors.Ranked);
             LibraryUi.Stretch(label.rectTransform);
 
+            var tint = Root.gameObject.AddComponent<LibraryRankedTint>();
+            tint.Label = label;
+            tint.Ring = ring;
+            tint.Background = panel;
+            tint.NormalBackground = background;
+            tint.MutedBackground = overPicture ? background : LibraryTheme.Colors.Control;
+            tint.NormalRing = line;
             Width = Mathf.Ceil(label.GetPreferredValues(TEXT).x) + PADDING * 2f;
             Root.sizeDelta = new Vector2(Width, height);
             Root.gameObject.SetActive(false);
@@ -133,4 +145,26 @@ namespace OpenSekai.App.UI
 
         internal void Show(bool ranked) => Root.gameObject.SetActive(ranked);
     }
+    internal sealed class LibraryRankedTint : MonoBehaviour
+    {
+        internal Image Background;
+        internal Image Ring;
+        internal TextMeshProUGUI Label;
+        internal Color NormalBackground;
+        internal Color MutedBackground;
+        internal Color NormalRing;
+
+        private void OnEnable() => Refresh();
+
+        internal void Refresh()
+        {
+            if (Label == null) return;
+            bool muted = LibraryModes.Unranked;
+            Label.enableVertexGradient = !muted;
+            Label.color = muted ? LibraryTheme.Colors.TextMuted : Color.white;
+            Ring.color = muted ? LibraryTheme.Colors.Hairline : NormalRing;
+            Background.color = muted ? MutedBackground : NormalBackground;
+        }
+    }
+
 }

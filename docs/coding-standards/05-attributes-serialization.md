@@ -74,6 +74,22 @@ public bool IsPlayerDead { get => isPlayerDead; set => isPlayerDead = value; }
 
 改成属性后，至少有 `get`/`set` 两个可以下钩子的位置。
 
+### 例外：纯数据结构体
+
+`[Serializable]` 的纯数据结构体（无行为、只被序列化）可以用 public 字段，因为 Unity 序列化结构体时这是标准写法：
+
+```csharp
+[Serializable]
+public struct PlayerStats
+{
+    public int movementSpeed;
+    public int hitPoints;
+    public bool hasHealthPotion;
+}
+```
+
+本篇禁止的是在 `MonoBehaviour` 和普通类上用 public 字段把状态直接暴露给外部改。判断口径：**纯数据载体可以用 public 字段，有行为的类一律 `private` + 属性。**
+
 ### `[SerializeField]` 不是越多越好
 
 只序列化**真正需要在 Inspector 调或需要存盘**的字段。序列化会带来：

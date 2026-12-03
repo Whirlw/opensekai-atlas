@@ -4,6 +4,46 @@ namespace Sekai
 	{
 		public OpenSekai.Shared.Playback.DanLiveSong DanSong { get; set; }
 
+		public OpenSekai.Shared.Playback.PracticePlan Practice { get; set; }
+
+		internal double PracticeMinimum { get; private set; }
+		internal double PracticeMaximum { get; private set; }
+
+		public bool ResolvePracticeRange(double audioLengthSeconds)
+		{
+			var notes = LiveMusicData.ChartNoteBounds(MusicData.MusicScore);
+			PracticeMinimum = System.Math.Min(0, MusicData.AudioToChartTime(0));
+			PracticeMaximum = MusicData.AudioToChartTime(audioLengthSeconds);
+			if (!float.IsNaN(notes.first))
+			{
+				PracticeMinimum = System.Math.Min(PracticeMinimum, notes.first);
+				// Let the last note be judged when the chart continues past the audio.
+				PracticeMaximum = System.Math.Max(PracticeMaximum, notes.last +
+					OpenSekai.Shared.Live.Simulation.LiveTimelineSpan.RUN_OUT_SECONDS);
+			}
+			return System.Math.Max(Practice.StartSeconds, PracticeMinimum) <
+				System.Math.Min(Practice.EndSeconds ?? PracticeMaximum, PracticeMaximum);
+		}
+
+		/// <summary>
+		/// Replaces the range estimated at load with the one the live reads from its timeline, in chart
+		/// seconds: from the moment an ordinary live's info page is gone to the moment its result
+		/// effect plays, so a practice bar runs over exactly what a normal play does.
+		/// </summary>
+		internal void AlignPracticeRange(double startChartSeconds, double resultEffectChartSeconds)
+		{
+			PracticeMinimum = startChartSeconds;
+			PracticeMaximum = System.Math.Max(startChartSeconds, resultEffectChartSeconds);
+		}
+
+		public bool Death { get; set; }
+
+		/// <summary>The chart's speed changes were left out (无变速); only recorded, for the result page.</summary>
+		public bool ConstantScroll { get; set; }
+
+		/// <summary>Any judgement below PERFECT starts the song over, without a failure.</summary>
+		public bool Perfect { get; set; }
+
 		public string RetrySourceId { get; set; }
 		public string RetrySource { get; set; }
 		public System.Action<string, string, string, string> RecordRetryStart { get; set; }

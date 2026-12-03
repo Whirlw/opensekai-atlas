@@ -8,37 +8,32 @@ using UnityEngine.UI;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// Which card grows over the page when the home page hands over. The first three are on the
-    /// first page, the other three on the second; the order is each page's hero card, then the
-    /// top and the bottom card on its right.
+    /// Cards in left-to-right page order. Each page starts with its large hero card.
     /// </summary>
     internal enum HomeDestination
     {
+        Multiplayer,
+        Clips,
+        Dan,
         Library,
         Server,
         Packs,
         Profile,
-        Dan,
+        Shop,
         Achievements
     }
 
     /// <summary>
-    /// The home page: the brand in the header, two pages of three cards side by side, and a
-    /// footer. The first page is the library card beside the 服务器 and 资源包 cards; swiping left
-    /// (or the footer's tabs, or the arrow on the screen's edge) brings in the second page with 个人信息
-    /// beside 段位 and 成就. A finger has to move <see cref="HomeTheme.Motion.SWIPE_SLOP"/> sideways
-    /// before the touch stops being a tap on the card under it. The entrance, the hand-over to a
-    /// part (its card grows over the page) and the return (the card shrinks back) are pure
-    /// functions of time, so the splash can drive the entrance from its own timeline and a
-    /// screenshot can stop at any frame.
+    /// The home menu opens on the library. Swiping right reveals the 更多 page (多人模式, 剪辑 and
+    /// 段位), while swiping left reveals the profile, shop and achievement cards.
     /// </summary>
     internal sealed class HomeView : IDisposable, IHomeSwipeTarget
     {
-        internal const int PAGE_COUNT = 2;
-        private const int CARDS_PER_PAGE = 3;
+        internal const int PAGE_COUNT = 3;
+        internal const int CARDS_PER_PAGE = 3;
         private const int NO_POINTER = int.MinValue;
         private const float RUBBER = 0.3f;
-        private static readonly string[] _pageNames = { "游玩", "个人" };
+        private static readonly string[] _pageNames = { "更多", "游玩", "个人" };
 
         private readonly RectTransform _root;
         private readonly CanvasGroup _group;
@@ -47,13 +42,16 @@ namespace OpenSekai.App.UI
         private readonly CanvasGroup _footer;
         private readonly CanvasGroup _chrome;
         private readonly RectTransform[] _pages = new RectTransform[PAGE_COUNT];
-        private readonly HomeSlot[] _slots = new HomeSlot[PAGE_COUNT * CARDS_PER_PAGE];
+        private readonly HomeSlot[] _slots = new HomeSlot[(int)HomeDestination.Achievements + 1];
         private readonly HomeLibraryCard _library;
         private readonly HomeFeatureCard _server;
         private readonly HomeFeatureCard _packs;
         private readonly HomeProfileCard _profile;
         private readonly HomeFeatureCard _dan;
+        private readonly HomeFeatureCard _shop;
         private readonly HomeFeatureCard _achievements;
+        private readonly HomeMultiplayerCard _multiplayer;
+        private readonly HomeFeatureCard _clips;
         private HomeMedalArt _medal;
         private readonly HomePageTabs _tabs;
         private readonly HomeEdgeHandle _next;
@@ -83,9 +81,10 @@ namespace OpenSekai.App.UI
         /// <param name="openProfile">The 个人信息 card was tapped.</param>
         /// <param name="openDan">The 段位 card was tapped.</param>
         /// <param name="openAchievements">The 成就 card was tapped.</param>
+        /// <param name="openClips">The 剪辑 card was tapped.</param>
         internal HomeView(RectTransform parent, Action openLibrary, Action openAbout, Action openSettings, Action<string> comingSoon,
             Action openServer = null, Action openPacks = null, Action openProfile = null, Action openDan = null,
-            Action openAchievements = null)
+            Action openAchievements = null, Action openClips = null, Action openShop = null)
         {
             _root = LibraryUi.CreateRect("Home", parent);
             LibraryUi.Stretch(_root);
@@ -125,9 +124,9 @@ namespace OpenSekai.App.UI
                 _pages[i] = LibraryUi.CreateRect("Page" + i, track);
             }
 
-            _server = new HomeFeatureCard(Slot(0, 1).Rect, "ServerCard", "SERVER", "服务器", "浏览社区谱面 · 下载后自动导入",
+            _server = new HomeFeatureCard(Slot(1, 1).Rect, "ServerCard", "SERVER", "服务器", "浏览社区谱面 · 下载后自动导入",
                 HomeTheme.Colors.Periwinkle, root => new HomeGlobeArt(root), () => openServer?.Invoke(), available: openServer != null);
-            _packs = new HomeFeatureCard(Slot(0, 2).Rect, "PacksCard", "RESOURCE PACKS", "资源包", "音符皮肤 · 打击音效 · 判定与界面",
+            _packs = new HomeFeatureCard(Slot(1, 2).Rect, "PacksCard", "RESOURCE PACKS", "资源包", "音符皮肤 · 打击音效 · 判定与界面",
                 HomeTheme.Colors.Rose, root => new HomeStackArt(root),
                 () =>
                 {
@@ -135,9 +134,9 @@ namespace OpenSekai.App.UI
                     else comingSoon?.Invoke("资源包");
                 },
                 available: openPacks != null, status: openPacks != null ? "管理资源" : null);
-            _library = new HomeLibraryCard(Slot(0, 0).Rect, openLibrary);
+            _library = new HomeLibraryCard(Slot(1, 0).Rect, openLibrary);
 
-            _dan = new HomeFeatureCard(Slot(1, 1).Rect, "DanCard", "DAN", "段位", "多曲连打 · 生命延续 · 段位牌",
+            _dan = new HomeFeatureCard(Slot(0, 2).Rect, "DanCard", "DAN", "段位", "多曲连打 · 生命延续 · 段位牌",
                 HomeTheme.Colors.Violet, root => new HomePlateArt(root),
                 () =>
                 {
@@ -145,7 +144,15 @@ namespace OpenSekai.App.UI
                     else comingSoon?.Invoke("段位");
                 },
                 available: openDan != null, status: openDan != null ? "开始挑战" : null);
-            _achievements = new HomeFeatureCard(Slot(1, 2).Rect, "AchievementsCard", "ACHIEVEMENTS", "成就", "练习 · 技巧 · 段位 · 特殊奖牌",
+            _shop = new HomeFeatureCard(Slot(2, 1).Rect, "ShopCard", "SHOP", "商店", "头像 · 主题 · 动态背景",
+                LibraryTheme.Colors.DefaultAccent, root => new HomeShopArt(root),
+                () =>
+                {
+                    if (openShop != null) openShop();
+                    else comingSoon?.Invoke("商店");
+                },
+                available: openShop != null, status: openShop != null ? "用金币兑换" : null);
+            _achievements = new HomeFeatureCard(Slot(2, 2).Rect, "AchievementsCard", "ACHIEVEMENTS", "成就", "练习 · 技巧 · 段位 · 特殊奖牌",
                 HomeTheme.Colors.Gold, root => _medal = new HomeMedalArt(root),
                 () =>
                 {
@@ -153,24 +160,32 @@ namespace OpenSekai.App.UI
                     else comingSoon?.Invoke("成就");
                 },
                 available: openAchievements != null, status: openAchievements != null ? "查看进度" : null);
-            _profile = new HomeProfileCard(Slot(1, 0).Rect, () => openProfile?.Invoke());
+            _profile = new HomeProfileCard(Slot(2, 0).Rect, () => openProfile?.Invoke());
 
-            Bind(0, 0, _library);
-            Bind(0, 1, _server);
-            Bind(0, 2, _packs);
-            Bind(1, 0, _profile);
-            Bind(1, 1, _dan);
-            Bind(1, 2, _achievements);
+            // Not built yet: the card only says so.
+            _multiplayer = new HomeMultiplayerCard(Slot(0, 0).Rect, () => comingSoon?.Invoke("多人模式"));
+            _clips = new HomeFeatureCard(Slot(0, 1).Rect, "ClipsCard", "CLIPS", "剪辑",
+                "保存谱面片段 · 套用练习模板", HomeTheme.Colors.Rose, root => new HomeClipArt(root),
+                () => openClips?.Invoke(), available: openClips != null, status: "管理剪辑");
+            Bind(0, 0, _multiplayer);
+            Bind(0, 1, _clips);
+            Bind(0, 2, _dan);
+            Bind(1, 0, _library);
+            Bind(1, 1, _server);
+            Bind(1, 2, _packs);
+            Bind(2, 0, _profile);
+            Bind(2, 1, _shop);
+            Bind(2, 2, _achievements);
 
             RectTransform chrome = LibraryUi.CreateRect("Chrome", _root);
             LibraryWidgets.Inset(chrome, 0f, HomeTheme.Layout.FOOTER_HEIGHT, 0f, HomeTheme.Layout.HEADER_HEIGHT);
             _chrome = chrome.gameObject.AddComponent<CanvasGroup>();
-            _next = new HomeEdgeHandle(chrome, true, () => TurnTo(1, true));
-            _previous = new HomeEdgeHandle(chrome, false, () => TurnTo(0, true));
+            _next = new HomeEdgeHandle(chrome, true, () => TurnTo(_page + 1, true));
+            _previous = new HomeEdgeHandle(chrome, false, () => TurnTo(_page - 1, true));
 
             _toast = new UiToast(_root, HomeTheme.Layout.FOOTER_HEIGHT, HomeTheme.Colors.Violet);
 
-            ApplyPage(0f);
+            SettleOn(PageOf(HomeDestination.Library));
             ApplyEnter(EnterDuration);
         }
 
@@ -179,8 +194,9 @@ namespace OpenSekai.App.UI
 
         internal RectTransform Root => _root;
 
-        /// <summary>The page on screen once it settles: 0 the first, 1 the second.</summary>
+        /// <summary>The physical page index after the home pager settles.</summary>
         internal int Page => _page;
+        internal bool IsPageSettled => !_swiping && !_pageMotion.IsActive && Mathf.Approximately(_pageProgress, _page);
 
         /// <summary>Seconds from the start of the entrance until everything has settled.</summary>
         internal static float EnterDuration =>
@@ -208,6 +224,8 @@ namespace OpenSekai.App.UI
 
         internal void SetProfile(HomeProfileSummary summary) => _profile.SetSummary(summary);
 
+        internal void SetShopStatus(string status) => _shop.SetStatus(status);
+
         /// <summary>The 段位 card's chip: how many courses there are and how many are passed.</summary>
         internal void SetDanStatus(string status) => _dan.SetStatus(status);
 
@@ -226,7 +244,7 @@ namespace OpenSekai.App.UI
             {
                 if (Mathf.Abs(i / CARDS_PER_PAGE - _pageProgress) < 1f)
                 {
-                    _slots[i].Card.Tick(time);
+                    _slots[i]?.Card.Tick(time);
                 }
             }
 
@@ -279,7 +297,7 @@ namespace OpenSekai.App.UI
             _expansion = amount;
             int targetIndex = (int)target;
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
-            float bleed = HomeTheme.Layout.HERO_RADIUS + 8f;
+            float bleed = Mathf.Abs(HomeTheme.Layout.HERO_RADIUS) + 8f;
             var bleedMin = new Vector2(-margin - bleed, -HomeTheme.Layout.FOOTER_HEIGHT - bleed);
             var bleedMax = new Vector2(margin + bleed, HomeTheme.Layout.HEADER_HEIGHT + bleed);
 
@@ -290,6 +308,7 @@ namespace OpenSekai.App.UI
             for (int i = 0; i < _slots.Length; i++)
             {
                 HomeSlot slot = _slots[i];
+                if (slot == null) continue;
                 bool isTarget = i == targetIndex;
                 slot.Apply(isTarget ? amount : 0f, bleedMin, bleedMax);
                 IHomeCard card = slot.Card;
@@ -424,18 +443,16 @@ namespace OpenSekai.App.UI
 
         private void ApplyHandles()
         {
-            float progress = Mathf.Clamp01(_pageProgress);
-            _next.Apply(1f - progress, _time);
-            _previous.Apply(progress, _time);
+            _next.Apply(Mathf.Clamp01(PAGE_COUNT - 1f - _pageProgress), _time);
+            _previous.Apply(Mathf.Clamp01(_pageProgress), _time);
         }
 
         private void ApplyInteractable()
         {
-            bool settled = !_swiping && !_pageMotion.IsActive && Mathf.Approximately(_pageProgress, _page);
-            bool usable = settled && !(_expansion > 0f);
+            bool usable = IsPageSettled && !(_expansion > 0f);
             for (int i = 0; i < _slots.Length; i++)
             {
-                _slots[i].Card.Interactable = usable && i / CARDS_PER_PAGE == _page;
+                if (_slots[i] != null) _slots[i].Card.Interactable = usable && i / CARDS_PER_PAGE == _page;
             }
         }
 
@@ -557,7 +574,10 @@ namespace OpenSekai.App.UI
             _server.Dispose();
             _packs.Dispose();
             _dan.Dispose();
+            _shop.Dispose();
             _achievements.Dispose();
+            _multiplayer.Dispose();
+            _clips.Dispose();
         }
 
         private void Run(float from, float to, float duration, Action<float> apply, Action onDone, Ease ease)
@@ -638,7 +658,7 @@ namespace OpenSekai.App.UI
 
             string version = "v" + Application.version;
             const float CHIP_HEIGHT = 34f;
-            Image chip = LibraryWidgets.Panel("Version", header, CHIP_HEIGHT * 0.5f, HomeTheme.Colors.Chip);
+            Image chip = LibraryWidgets.Panel("Version", header, LibraryTheme.Radius.Pill(CHIP_HEIGHT), HomeTheme.Colors.Chip);
             TextMeshProUGUI chipLabel = LibraryWidgets.Label(
                 "Label", chip.transform, version, 20f, LibraryTheme.Colors.TextMuted, FontStyles.Normal, TextAlignmentOptions.Center);
             LibraryUi.UseSpacedCondensedFont(chipLabel, 6f);
@@ -660,7 +680,7 @@ namespace OpenSekai.App.UI
         internal static TextMeshProUGUI CreateWordmark(string name, Transform parent, float fontSize, float spacing,
             TextAlignmentOptions alignment = TextAlignmentOptions.Left)
         {
-            const string TEXT = "OPEN SEKAI <color=" + HomeTheme.Colors.WORDMARK_ACCENT_HEX + ">ATLAS</color>";
+            string TEXT = "OPEN SEKAI <color=" + HomeTheme.Colors.WordmarkAccentHex + ">ATLAS</color>";
             TextMeshProUGUI label = LibraryWidgets.Label(name, parent, TEXT, fontSize, LibraryTheme.Colors.TextPrimary, alignment: alignment);
             label.richText = true;
             LibraryUi.UseSpacedCondensedFont(label, spacing);

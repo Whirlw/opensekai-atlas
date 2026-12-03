@@ -194,47 +194,7 @@ namespace Yuumix.OdinToolkits.Core.Editor
 
 ## 逐段导读
 
-| 示例里的位置 | 演示的规则 | 细则 |
-| --- | --- | --- |
-| `const int MAX_COUNT = 100;` | 常量全大写 + 下划线 | [03](03-naming.md) |
-| `static int _sharedCount;` | 静态私有字段同样 `_` 前缀 | [03](03-naming.md) |
-| `#region Serialized Fields` | 序列化字段单独成区域，放最前 | [06](06-regions-editorconfig.md) |
-| `[SerializeField] bool isPlayerDead;` | 私有字段 + `[SerializeField]`，字段名 camelCase | [05](05-attributes-serialization.md) |
-| `[Tooltip]` 与 `[SerializeField]` 分两行 | 一行一个特性 | [05](05-attributes-serialization.md) |
-| `int _elapsedTimeInDays;` | 私有字段 `_` + camelCase | [03](03-naming.md) |
-| `public int MaxHealthReadOnly => _maxHealth;` | 只读属性用表达式体 | [03](03-naming.md) |
-| `public int Health { get; private set; }` | 外部只读、内部可写时用私有 setter | [03](03-naming.md) |
-| `public void SetMaxHealth(...) => ...` | 单语句方法用表达式体 | 本文 |
-| `event Action<int>` | 用泛型委托，不自造委托类型 | [04](04-events.md) |
-| `RaiseDoorOpened()` + `?.Invoke()` | 触发方法 `Raise` 前缀 + 空值检查 | [04](04-events.md) |
-| `OdinToolkitsCodeStyleExample_OnDoorOpened()` | 订阅方法 `类名_事件名` | [04](04-events.md) |
-| `SetInitialPosition(float x, float y, float z)` | 参数名要能看出含义，不用 `a`/`b` | [03](03-naming.md) |
-| `IsNewPosition(...) => ...` | 布尔方法以 `Is`/`Has`/`Can` 开头 | [03](03-naming.md) |
-| `switch` / 双层 `for` | 嵌套层级 ≤ 3 | [08](08-code-smells.md) |
-| `#region Nested type` | 嵌套类型单独成区域 | [06](06-regions-editorconfig.md) |
-| `struct CustomEventArgs` | 多参数事件用 struct 打包 | [04](04-events.md) |
-| `[Serializable] struct PlayerStats` | 纯数据载体用 public 字段 | 见下方注 |
-
-## 一处需要说清楚的例外
-
-示例末尾的 `PlayerStats` 用的是 **public 字段**：
-
-```csharp
-[Serializable]
-public struct PlayerStats
-{
-    public int movementSpeed;
-    public int hitPoints;
-    public bool hasHealthPotion;
-}
-```
-
-这看起来和 [05 篇](05-attributes-serialization.md) 的"禁止 public 字段序列化"矛盾，其实管的是两件事（整理者注，非原文）：
-
-- Unity 序列化**结构体**要求字段可见，`public` 字段 + `[Serializable]` 是标准写法；
-- 05 篇禁止的是**在 `MonoBehaviour` / 普通类上**用 `public` 字段把状态直接暴露给外部改。
-
-判断口径：**纯数据载体（无行为、只被序列化）可以用 public 字段；有行为的类一律 `private` + 属性。**
+示例里各处写法的细则分别在：命名（常量、`_` 前缀字段、属性、布尔方法、参数名）见 [03](03-naming.md)，事件的声明、触发、订阅和参数打包见 [04](04-events.md)，特性换行、序列化字段和末尾 `PlayerStats` 的 public 字段例外见 [05](05-attributes-serialization.md#例外纯数据结构体)，区域划分见 [06](06-regions-editorconfig.md)，嵌套层级见 [08](08-code-smells.md)。只有一条规则在本文：单语句方法用表达式体。
 
 ## 一处按意图更正
 

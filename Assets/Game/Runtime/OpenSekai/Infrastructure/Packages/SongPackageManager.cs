@@ -32,7 +32,6 @@ namespace OpenSekai.Infrastructure.Packages
         }
 		private const string EXPORT_DIRECTORY_NAME = "Exports";
 
-		private const int JACKET_TEXTURE_SIZE = 740;
 
 		private readonly HashSet<string> _audioExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 		{
@@ -41,24 +40,12 @@ namespace OpenSekai.Infrastructure.Packages
 			".wav"
 		};
 
-		private readonly HashSet<string> _jacketExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-		{
-			".png",
-			".jpg",
-			".jpeg"
-		};
-
 		private readonly HashSet<string> _scoreExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 		{
 			".json",
 			".txt",
 			".sus",
 			".gz"
-		};
-
-		private readonly HashSet<string> _videoExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-		{
-			".mp4"
 		};
 
 		/// <summary>
@@ -265,11 +252,25 @@ namespace OpenSekai.Infrastructure.Packages
 
         /// <summary>Call on Unity's main thread. Extraction reports progress on a worker thread;
         /// callbacks that access Unity objects must dispatch to the main thread. Publication resumes on Unity's context.</summary>
-        public async Task<SongPackage> ImportDownloadedZipAsync(string zipPath, string downloadId, Action<float> progress = null,
-            SongPackageSource source = null)
-        {
+        public Task<SongPackage> ImportDownloadedZipAsync(string zipPath, string downloadId, Action<float> progress = null,
+            SongPackageSource source = null) =>
             // A deterministic receipt allows a completed download to be acknowledged after a process restart.
-            string receipt = "server-" + long.Parse(downloadId).ToString();
+            ImportReceiptZipAsync(zipPath, "server-" + long.Parse(downloadId).ToString(), progress, source);
+
+        /// <summary>
+        /// Installs a chart downloaded from opensekai.com inside the game into <c>opensekai-&lt;id&gt;</c>,
+        /// its own folder, so it never meets an Android download's receipt. Returns the installed
+        /// package when that folder already holds one.
+        /// </summary>
+        internal Task<SongPackage> ImportOpenSekaiZipAsync(string zipPath, long chartId, SongPackageSource source) =>
+            ImportReceiptZipAsync(zipPath, OpenSekaiReceipt(chartId), null, source);
+
+        internal static string OpenSekaiReceipt(long chartId) =>
+            "opensekai-" + (chartId > 0 ? chartId : throw new ArgumentOutOfRangeException(nameof(chartId))).ToString();
+
+        private async Task<SongPackage> ImportReceiptZipAsync(string zipPath, string receipt, Action<float> progress,
+            SongPackageSource source)
+        {
             string installed = RequirePackageDirectory(Path.Combine(RootDirectory, receipt));
             if (File.Exists(Path.Combine(installed, SongPackageStorage.MANIFEST_FILE_NAME)))
             {
@@ -280,37 +281,80 @@ namespace OpenSekai.Infrastructure.Packages
             string staging = ImportStagingPath(Guid.NewGuid());
             try
             {
-                // Android's StatFs query uses JNI. Capture it on Unity's thread before Task.Run.
-                long? availableBytes = SafeZipExtractor.GetAvailableBytes(staging);
-                var prepared = await Task.Run(() =>
-                {
-                    SafeZipExtractor.Extract(zipPath, staging, progress, availableBytes);
-                    string folder = FindEntryRoot(staging);
-                    if (folder == null) throw new InvalidDataException("曲包缺少 manifest.json。");
-                    var manifest = ReadImportManifest(Path.Combine(folder, SongPackageStorage.MANIFEST_FILE_NAME));
-                    var entry = new SongPackage(folder, manifest);
-                    string score = entry.ScorePath;
-                    if (!File.Exists(score)) throw new InvalidDataException("曲包缺少谱面文件。");
-                    bool native = RuntimeChartLoader.IsNextRushChart(entry);
-                    bool needsSusConversion = !native && !Path.GetExtension(score).Equals(".json", StringComparison.OrdinalIgnoreCase);
-                    if (native) NextRushChartLoader.ReadFile(score);
-                    else if (!needsSusConversion && ChartFileReader.Read(entry) == null) throw new InvalidDataException("谱面内容无效。");
-                    manifest.importedAtUtc = DateTimeOffset.UtcNow;
-                    WriteManifest(folder, manifest);
-                    source?.WriteWeb(folder);
-                    return (entry, needsSusConversion);
-                });
-                // SUS conversion loads the game's resource configuration and must stay on Unity's thread.
-                if (prepared.needsSusConversion) ChartFileReader.Read(prepared.entry);
+                SongPackage prepared = await PrepareZipAsync(zipPath, staging, progress, source);
                 RequirePackageDirectory(installed);
                 Directory.CreateDirectory(RootDirectory);
-                Directory.Move(prepared.entry.RootDirectory, installed);
-                return Track(new SongPackage(installed, prepared.entry.Manifest));
+                Directory.Move(prepared.RootDirectory, installed);
+                return Track(new SongPackage(installed, prepared.Manifest));
             }
             finally
             {
                 if (Directory.Exists(staging)) Directory.Delete(staging, true);
             }
+        }
+
+        /// <summary>
+        /// Puts the publisher's newer package in place of the installed one in <paramref name="directory"/>,
+        /// keeping the folder, so the library keeps its place for it. The new package is unpacked and
+        /// checked first; the old one is moved aside only for the swap and restored if that fails.
+        /// </summary>
+        internal async Task<SongPackage> ReplaceWithZipAsync(string zipPath, string directory, SongPackageSource source)
+        {
+            string installed = RequirePackageDirectory(directory);
+            if (!File.Exists(Path.Combine(installed, SongPackageStorage.MANIFEST_FILE_NAME)))
+                throw new InvalidDataException("要更新的曲包已不在曲库中。");
+            string staging = ImportStagingPath(Guid.NewGuid());
+            string retired = ImportStagingPath(Guid.NewGuid());
+            try
+            {
+                SongPackage prepared = await PrepareZipAsync(zipPath, staging, null, source);
+                RequirePackageDirectory(installed);
+                Directory.Move(installed, retired);
+                try
+                {
+                    Directory.Move(prepared.RootDirectory, installed);
+                }
+                catch
+                {
+                    Directory.Move(retired, installed);
+                    throw;
+                }
+
+                return Track(new SongPackage(installed, prepared.Manifest));
+            }
+            finally
+            {
+                if (Directory.Exists(staging)) Directory.Delete(staging, true);
+                DeleteOwnedTree(retired);
+            }
+        }
+
+        // Unpacks and checks a downloaded package in staging, ready to be moved into the library.
+        private async Task<SongPackage> PrepareZipAsync(string zipPath, string staging, Action<float> progress, SongPackageSource source)
+        {
+            // Android's StatFs query uses JNI. Capture it on Unity's thread before Task.Run.
+            long? availableBytes = SafeZipExtractor.GetAvailableBytes(staging);
+            var prepared = await Task.Run(() =>
+            {
+                SafeZipExtractor.Extract(zipPath, staging, progress, availableBytes);
+                string folder = FindEntryRoot(staging);
+                if (folder == null) throw new InvalidDataException("曲包缺少 manifest.json。");
+                var manifest = ReadImportManifest(Path.Combine(folder, SongPackageStorage.MANIFEST_FILE_NAME));
+                var entry = new SongPackage(folder, manifest);
+                string score = entry.ScorePath;
+                if (!File.Exists(score)) throw new InvalidDataException("曲包缺少谱面文件。");
+                bool native = RuntimeChartLoader.IsNextRushChart(entry);
+                bool needsSusConversion = !native && !Path.GetExtension(score).Equals(".json", StringComparison.OrdinalIgnoreCase);
+                if (native) NextRushChartLoader.ReadFile(score);
+                else if (!needsSusConversion && ChartFileReader.Read(entry) == null) throw new InvalidDataException("谱面内容无效。");
+                manifest.importedAtUtc = DateTimeOffset.UtcNow;
+                WriteManifest(folder, manifest);
+                source?.WriteWeb(folder);
+                return (entry, needsSusConversion);
+            });
+            // SUS conversion loads the game's resource configuration and must stay on Unity's thread.
+            if (prepared.needsSusConversion) ChartFileReader.Read(prepared.entry);
+            return prepared.entry;
         }
 		public string ExportZip(SongPackage entry, string destinationPath = null)
 		{
@@ -404,18 +448,6 @@ namespace OpenSekai.Infrastructure.Packages
 				(manifest, fileName) => manifest.audioFileName = fileName);
 		}
 
-		public SongPackage ReplaceJacketFile(SongPackage entry, string sourcePath)
-		{
-			return ReplaceEntryFile(
-				entry,
-				sourcePath,
-				"jacket",
-				_jacketExtensions,
-				manifest => manifest.jacketFileName,
-				(manifest, fileName) => manifest.jacketFileName = fileName,
-				ResizeAndWriteJacketFile);
-		}
-
 		public SongPackage ReplaceScoreFile(SongPackage entry, string sourcePath)
 		{
 			if (entry == null || string.IsNullOrEmpty(sourcePath) || !File.Exists(sourcePath))
@@ -467,17 +499,6 @@ namespace OpenSekai.Infrastructure.Packages
 			PublishEntryFile(entry, destination, manifest, temporary => File.Copy(sourcePath, temporary));
 			DeleteExistingScoreFiles(entry.RootDirectory, previous, destination);
 			return Track(SongPackageStorage.LoadEntry(entry.RootDirectory));
-		}
-
-		public SongPackage ReplaceVideoFile(SongPackage entry, string sourcePath)
-		{
-			return ReplaceEntryFile(
-				entry,
-				sourcePath,
-				"video",
-				_videoExtensions,
-				manifest => manifest.videoFileName,
-				(manifest, fileName) => manifest.videoFileName = fileName);
 		}
 
 		private void WriteDefaultScore(string directory, SongPackageManifest manifest)
@@ -586,40 +607,6 @@ namespace OpenSekai.Infrastructure.Packages
 			finally
 			{
 				File.Delete(temporary);
-			}
-		}
-
-		private void ResizeAndWriteJacketFile(string sourcePath, string destinationPath, string extension)
-		{
-			byte[] sourceBytes = File.ReadAllBytes(sourcePath);
-			Texture2D sourceTexture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-			if (!sourceTexture.LoadImage(sourceBytes))
-			{
-				UnityEngine.Object.Destroy(sourceTexture);
-				throw new InvalidOperationException("不支持的封面图片数据。");
-			}
-
-			RenderTexture previous = RenderTexture.active;
-			RenderTexture renderTexture = RenderTexture.GetTemporary(JACKET_TEXTURE_SIZE, JACKET_TEXTURE_SIZE, 0, RenderTextureFormat.ARGB32);
-			Texture2D resizedTexture = new Texture2D(JACKET_TEXTURE_SIZE, JACKET_TEXTURE_SIZE, TextureFormat.RGBA32, false);
-			try
-			{
-				Graphics.Blit(sourceTexture, renderTexture);
-				RenderTexture.active = renderTexture;
-				resizedTexture.ReadPixels(new Rect(0f, 0f, JACKET_TEXTURE_SIZE, JACKET_TEXTURE_SIZE), 0, 0);
-				resizedTexture.Apply(false, false);
-
-				byte[] resizedBytes = extension.Equals(".png", StringComparison.OrdinalIgnoreCase)
-					? resizedTexture.EncodeToPNG()
-					: resizedTexture.EncodeToJPG(95);
-				File.WriteAllBytes(destinationPath, resizedBytes);
-			}
-			finally
-			{
-				RenderTexture.active = previous;
-				RenderTexture.ReleaseTemporary(renderTexture);
-				UnityEngine.Object.Destroy(sourceTexture);
-				UnityEngine.Object.Destroy(resizedTexture);
 			}
 		}
 

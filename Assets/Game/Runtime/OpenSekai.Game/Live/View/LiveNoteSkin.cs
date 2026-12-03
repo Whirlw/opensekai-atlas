@@ -14,13 +14,14 @@ namespace Sekai
             internal Vector4 Slice;
         }
 
-        private readonly Dictionary<Sprite, Part> _parts = new();
+        private readonly Dictionary<(Sprite, bool), Part> _parts = new();
 
-        internal Part ResolvePart(Sprite reference)
+        internal Part ResolvePart(Sprite reference, bool down = false)
         {
             if (reference == null) return null;
-            if (_parts.TryGetValue(reference, out var part)) return part;
-            if (TryGetBinding("notes." + reference.name, out var b))
+            if (_parts.TryGetValue((reference, down), out var part)) return part;
+            string name = down ? reference.name + "_down" : reference.name;
+            if (TryGetBinding("notes." + name, out var b))
             {
                 var slot = b.slot;
                 var r = slot.NoteSlice;
@@ -32,14 +33,14 @@ namespace Sekai
                 var border = Vector4.Scale(reference.border, new Vector4(ratio.x, ratio.y, ratio.x, ratio.y));
                 float ppu = reference.pixelsPerUnit * ratio.x;
                 var sprite = Sprite.Create(b.texture, rect, pivot, ppu, 0, SpriteMeshType.FullRect, border);
-                sprite.name = reference.name;
+                sprite.name = name;
                 Vector2 scale = Pair(slot.Scale, Vector2.one);
                 var offset = Pair(slot.Position, Vector2.zero) * LiveConfig.widthX;
                 part = new Part { Sprite = sprite, Scale = scale, Offset = offset,
                     Slice = new Vector4((rect.y + pivot.y * rect.height) / slot.Height,
                         slot.Height / rect.height * reference.rect.height / reference.pixelsPerUnit * scale.y, offset.y, 0) };
             }
-            _parts.Add(reference, part);
+            _parts.Add((reference, down), part);
             return part;
         }
 
@@ -77,6 +78,8 @@ namespace Sekai
         private Vector2 _scale;
         private Vector3 _rawPosition, _rawScale;
         private bool _placed;
+        private Vector3 _placedPosition;
+        private Vector3 _placedScale;
 
         internal NoteSkinRenderer(SpriteRenderer renderer, Transform root)
         {
@@ -85,10 +88,12 @@ namespace Sekai
             _usesSlice = renderer.sharedMaterial != null && renderer.sharedMaterial.HasProperty(_sliceProperty);
         }
 
-        internal void Bind(LiveNoteSkin skin)
+        internal void Bind(LiveNoteSkin skin, SpriteRenderer downArrow)
         {
             _reference = _renderer.sprite;
-            _part = skin.ResolvePart(_reference);
+            _part = _renderer == downArrow ? skin.ResolvePart(_reference, down: true) : null;
+            if (_part != null) _renderer.flipY = false;
+            else _part = skin.ResolvePart(_reference);
             if (_part == null) return;
             Vector2 size = _renderer.size;
             _renderer.sprite = _part.Sprite;
@@ -100,14 +105,23 @@ namespace Sekai
             SetSlice(_part.Slice);
         }
 
+        /// <summary>
+        /// Puts the part where the skin wants it, on top of the pose the note's own movement wrote. A
+        /// component the movement left alone still holds the placed value and keeps its raw one, so
+        /// each component is written at most once a frame and only when it changes (X-B7).
+        /// </summary>
         internal void Place()
         {
             if (_part == null || (_part.Offset == Vector2.zero && _scale == Vector2.one)) return;
             var t = _renderer.transform;
-            _rawScale = t.localScale;
-            _rawPosition = t.localPosition;
-            t.localScale = Vector3.Scale(_rawScale, new Vector3(_scale.x, _scale.y, 1));
-            t.localPosition = _rawPosition + (Vector3)_part.Offset * (_root ? _rawScale.y : 1);
+            Vector3 position = t.localPosition;
+            Vector3 scale = t.localScale;
+            if (!_placed || scale != _placedScale) _rawScale = scale;
+            if (!_placed || position != _placedPosition) _rawPosition = position;
+            _placedScale = Vector3.Scale(_rawScale, new Vector3(_scale.x, _scale.y, 1));
+            _placedPosition = _rawPosition + (Vector3)_part.Offset * (_root ? _rawScale.y : 1);
+            if (scale != _placedScale) t.localScale = _placedScale;
+            if (position != _placedPosition) t.localPosition = _placedPosition;
             _placed = true;
         }
 

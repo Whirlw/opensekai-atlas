@@ -55,6 +55,40 @@ namespace OpenSekai.Tests.EditMode
             if (Directory.Exists(_root)) Directory.Delete(_root, true);
         }
 
+        [TestCase(600d, 700d)]
+        [TestCase(-700d, -600d)]
+        public async System.Threading.Tasks.Task PracticeOutsideSongIsRejectedBeforeSceneTransition(double start, double end)
+        {
+            var plan = new PracticePlan(start, end, new PracticeTemplate("range", new[] { PracticeStep.Play(1) }),
+                (_, __) => { });
+            var request = new PlayRequest(_fixtureDirectory, false, SceneManager.Scene.Library) { Practice = plan };
+            var result = await _service.StartAsync(request, CancellationToken.None);
+            Assert.That(result.Started, Is.False);
+            Assert.That(result.Message, Does.Contain("片段"));
+            Assert.That(_boot.PublishCount, Is.Zero);
+            Assert.That(_audio.ReleaseCount, Is.EqualTo(1));
+        }
+
+        // A full-song practice opens with the song info page like an ordinary live (7a6f0e48); only the range picker skips it.
+        [TestCase(PracticePlanKind.Practice, true)]
+        [TestCase(PracticePlanKind.Pick, false)]
+        [TestCase(PracticePlanKind.Clip, true)]
+        public async System.Threading.Tasks.Task PracticeBootShowsTheStartEffectExceptForTheRangePicker(PracticePlanKind kind, bool showInfo)
+        {
+            var plan = new PracticePlan(0, 1, new PracticeTemplate("warmup", new[] { PracticeStep.Play(0.7f) }),
+                (_, __) => { }, kind: kind);
+            var request = new PlayRequest(_fixtureDirectory, false, SceneManager.Scene.Library) { Practice = plan };
+
+            var started = await _service.StartAsync(request, CancellationToken.None);
+
+            Assert.That(started.Started, Is.True, started.Message);
+            var boot = (FreeLiveBootData)_boot.State.Boot;
+            Assert.That(boot.Practice, Is.SameAs(plan));
+            Assert.That(boot.CustomMusicScoreRanked, Is.False);
+            Assert.That(boot.MusicData.PlayStartEffectEnabled, Is.EqualTo(showInfo));
+            Assert.That(new LiveContext(boot, PlayMode.None, "attempt", "chart", 1, _playHistory).PlayHistory, Is.Null);
+        }
+
         [Test]
         public async System.Threading.Tasks.Task MaterialSelectionFollowsTheBootAndReleasesOnFailedTransition()
         {
@@ -201,7 +235,7 @@ namespace OpenSekai.Tests.EditMode
             using var cancellation = new CancellationTokenSource();
             string progress = null;
             var start = _service.StartAsync(Request(), cancellation.Token, value => progress = value);
-            Assert.That(progress, Is.EqualTo("正在读取谱面..."));
+            Assert.That(progress, Is.EqualTo("正在读取谱面…"));
             Assert.That(start.Status, Is.EqualTo(UniTaskStatus.Pending));
             Assert.That(_service.IsStarting, Is.True);
             cancellation.Cancel();
@@ -355,7 +389,7 @@ namespace OpenSekai.Tests.EditMode
                     Assert.That(boot.MusicData.TotalNoteCount, Is.Zero);
                 }
                 else Assert.That(result.Message, Is.EqualTo(hasFakeKey
-                    ? "此谱面仅含装饰，请选择自动游玩。" : "没有可游玩的音符。"));
+                    ? "此谱面仅含装饰，请选择「自动演奏」。" : "没有可游玩的音符。"));
             }
             finally { Directory.Delete(directory, true); }
         }
@@ -404,6 +438,8 @@ namespace OpenSekai.Tests.EditMode
                 OnRegister?.Invoke();
                 return UniTask.FromResult(Result);
             }
+
+            public UniTask<double> PreparePracticeAsync(CancellationToken cancellationToken) => UniTask.FromResult(40d);
 
             public void Release() => ReleaseCount++;
         }

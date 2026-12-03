@@ -7,7 +7,7 @@ namespace OpenSekai.App.UI
     internal static class ResultCopy
     {
         internal const string NEW_RECORD = "新纪录";
-        internal const string TIER_UP = "评级提升";
+        internal const string TIER_UP = "个人评级提升";
         internal const string NOT_SAVED = "成绩未保存";
 
         internal static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
@@ -33,7 +33,7 @@ namespace OpenSekai.App.UI
             }
         }
 
-        internal static string Mode(PlayResult result) => result.IsAuto ? "自动演奏" : "手动演奏";
+        internal static string Mode(PlayResult result) => result.IsAuto ? LibraryModes.AUTO_TITLE : LibraryModes.MANUAL_TITLE;
 
         /// <summary>Why this run adds nothing to the Ranking Score; null when it takes part.</summary>
         internal static string Exclusion(PlayResult result, RankingSettlement ranking)
@@ -41,16 +41,17 @@ namespace OpenSekai.App.UI
             switch (ranking.Eligibility)
             {
                 case RankingEligibility.Eligible: return null;
-                case RankingEligibility.Auto: return "自动演奏不计入 Ranking Score";
+                case RankingEligibility.Auto: return LibraryModes.AUTO_TITLE + "不计入 Ranking Score";
                 case RankingEligibility.Incomplete:
-                    return result.Kind == PlayResultKind.Retired ? "中途退出，本局不计入 Ranking Score" : "未能完成，本局不计入 Ranking Score";
+                    return result.Kind == PlayResultKind.Retired ? "中途退出，本局不计入 Ranking Score" : "本局未通关，不计入 Ranking Score";
                 case RankingEligibility.TestPlay: return "测试游玩不计入 Ranking Score";
+                case RankingEligibility.Practice: return "练习不计入 Ranking Score 与最佳成绩";
                 case RankingEligibility.MissingChart: return "谱面缺少标识，本局无法计入";
                 case RankingEligibility.UnknownRules: return "计分规则无法识别，本局无法计入";
                 case RankingEligibility.InvalidChart: return "谱面难度或满分无效，本局无法计入";
-                case RankingEligibility.BelowRankC: return "未达到 C 评级，本局不计入 Ranking Score";
-                case RankingEligibility.Unranked: return "谱面未确认 Ranked，本局不计入 Ranking Score";
-                case RankingEligibility.LoadError: return "曲包没能载入，本局没有开始";
+                case RankingEligibility.BelowRankC: return "成绩评级未达到 C 级，本局不计入 Ranking Score";
+                case RankingEligibility.Unranked: return "本局成绩为 Unranked，不计入 Ranking Score";
+                case RankingEligibility.LoadError: return "无法加载曲包，本局未开始";
                 default: return "本局不计入 Ranking Score";
             }
         }
@@ -67,11 +68,11 @@ namespace OpenSekai.App.UI
         /// <summary>Base points, then the full combo or all perfect bonus when there is one.</summary>
         internal static string Breakdown(RankingSettlement ranking)
         {
-            if (ranking.Eligibility != RankingEligibility.Eligible) return "本局不计分";
+            if (ranking.Eligibility != RankingEligibility.Eligible) return "本局未获得积分";
             string text = "基础 " + Number(ranking.BasePoints);
             if (ranking.Bonus <= 0) return text;
-            string award = ranking.Award == ClearAward.AllPerfect ? "AP" : "FC";
-            return text + "   " + award + " 奖励 +" + Number(ranking.Bonus);
+            string award = ranking.Award == ClearAward.AllPerfect ? "全 Perfect 奖励" : "全连奖励";
+            return text + "   " + award + " +" + Number(ranking.Bonus);
         }
 
         /// <summary>This chart's best points after the run, with where it came from when it moved.</summary>

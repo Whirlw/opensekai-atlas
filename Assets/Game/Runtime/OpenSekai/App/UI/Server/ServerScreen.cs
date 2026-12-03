@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 using LitMotion;
 using LitMotion.Extensions;
 using OpenSekai.App.Server;
 using OpenSekai.App.Playback;
+using OpenSekai.Infrastructure.OpenSekaiSite;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Diagnostics;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
 using UnityEngine.UI;
@@ -13,13 +16,14 @@ namespace OpenSekai.App.UI
 {
     /// <summary>
     /// The 服务器 part of the app: the list of saved servers, and for a Sonolus server its level
-    /// home page, searches and level pages, all drawn by the game. A website server opens in the
-    /// system WebView instead. Like the home page and the library it builds its own camera and
-    /// canvas and shares the Library scene with them; only one of the three is drawn at a time.
+    /// home page, searches and level pages, all drawn by the game. So is opensekai.com, through its
+    /// JSON API; any other website server opens in the system WebView instead. Like the home page
+    /// and the library it builds its own camera and canvas and shares the Library scene with them;
+    /// only one of the three is drawn at a time.
     /// The home page decides when it comes and goes (<see cref="SetPresented"/>,
     /// <see cref="PlayExit"/>); inside, pages stack and slide.
     /// </summary>
-    public sealed class ServerScreen : MonoBehaviour
+    public sealed class ServerScreen : HomePageScreen
     {
         private const float PUSH_OFFSET = 64f;
 
@@ -41,6 +45,8 @@ namespace OpenSekai.App.UI
         private Color _accent;
         private UiToast _toast;
         private bool _presented;
+        private ServerPage _exitPage;
+        private HomeDestination? _exitTo;
 
         /// <summary>The list page's back button (and back from it): leave the server part.</summary>
         internal event Action BackRequested;
@@ -81,7 +87,8 @@ namespace OpenSekai.App.UI
         /// <summary>Above the modals: dropdown lists.</summary>
         internal RectTransform Overlay { get; private set; }
 
-        internal ServerRegistry Registry { get; private set; }
+        /// <summary>The saved servers; tests swap in one kept in a temporary folder.</summary>
+        internal ServerRegistry Registry { get; set; }
         internal SonolusLevelInstaller Installer { get; private set; }
         internal RemoteCovers Covers { get; private set; }
         internal SonolusPreviewPlayer Preview { get; private set; }
@@ -89,13 +96,13 @@ namespace OpenSekai.App.UI
         /// <summary>Accent of the current cover, for buttons and selection.</summary>
         internal Color32 Accent => (Color32)_accent;
 
-        internal Sprite CurrentCover => (Top as SonolusLevelPage)?.Cover;
+        internal Sprite CurrentCover => (Top as SonolusLevelPage)?.Cover ?? (Top as OpenSekaiChartPage)?.Cover;
 
-        internal static ServerScreen Create()
+        internal static ServerScreen Create(bool deferBuild = false)
         {
             var host = new GameObject("ServerScreen");
             ServerScreen screen = host.AddComponent<ServerScreen>();
-            screen.Build();
+            screen.BeginLayout(screen.Build(), deferBuild);
             return screen;
         }
 
@@ -103,8 +110,9 @@ namespace OpenSekai.App.UI
 
         /// <summary>Brings the server part on screen (on the list page) or takes it off.</summary>
         /// <param name="animate">Coming on: rise out of the ground-colored curtain.</param>
-        internal void SetPresented(bool presented, bool animate)
+        internal override void SetPresented(bool presented, bool animate)
         {
+            FinishBuild();
             _presented = presented;
             _curtainMotion.TryCancel();
             _curtainMotion = default;
@@ -116,7 +124,8 @@ namespace OpenSekai.App.UI
                 _settings?.Hide();
                 _result?.Hide();
             }
-            _canvasRoot.SetActive(presented);
+            // The camera, not the canvas: once shown or drawn ahead the canvas stays on (12.1).
+            ShowCanvas(presented);
             if (!presented)
             {
                 Preview.Stop(false);
@@ -125,14 +134,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            if (_pages.Count == 0)
-            {
-                Push(new ServerListPage(this), false);
-            }
-            else
-            {
-                Top.OnShown();
-            }
+            Top.OnShown();
 
             if (!animate)
             {
@@ -203,6 +205,11 @@ namespace OpenSekai.App.UI
                 return true;
             }
 
+            if (top != null && top == _exitPage)
+            {
+                return false;
+            }
+
             if (_pages.Count > 1)
             {
                 UiSound.Play(UiCue.Back);
@@ -249,7 +256,7 @@ namespace OpenSekai.App.UI
         /// <summary>Goes back one page; from the list page, leaves the server part.</summary>
         internal void Back()
         {
-            if (_pages.Count <= 1)
+            if (_pages.Count <= 1 || Top == _exitPage)
             {
                 BackRequested?.Invoke();
                 return;
@@ -267,6 +274,12 @@ namespace OpenSekai.App.UI
 
             ServerPage leaving = Top;
             _pages.RemoveAt(_pages.Count - 1);
+            if (leaving == _exitPage)
+            {
+                _exitPage = null;
+                _exitTo = null;
+            }
+
             leaving.OnHidden();
             ServerPage showing = Top;
             showing.Root.gameObject.SetActive(true);
@@ -285,7 +298,19 @@ namespace OpenSekai.App.UI
             if (entry.Kind == ServerKind.WebView)
             {
                 UiSound.Play(UiCue.Forward);
-                ServerChartDownloads.Open(entry.Address, entry.Name);
+                // opensekai.com has a JSON API, so the game browses it itself; other sites open in the WebView.
+                if (OpenSekaiSiteClient.IsSite(entry.Address))
+                {
+                    OpenSekaiBrowsePage browse;
+                    using (FrameSpans.Measure("os.browse.build")) browse = new OpenSekaiBrowsePage(this, new OpenSekaiSession(entry), stepwise: true);
+                    Push(browse);
+                    FinishStepsAsync(browse, browse.Steps).Forget();
+                }
+                else
+                {
+                    ServerChartDownloads.Open(entry.Address, entry.Name);
+                }
+
                 return;
             }
 
@@ -300,6 +325,30 @@ namespace OpenSekai.App.UI
             Push(new SonolusBrowsePage(this, new SonolusSession(entry, address)));
         }
 
+        internal void OpenOpenSekaiChart(OpenSekaiSession session, OpenSekaiChart chart)
+        {
+            if (chart == null)
+            {
+                return;
+            }
+
+            UiSound.Play(UiCue.Forward);
+            OpenSekaiChartPage page;
+            using (FrameSpans.Measure("os.chart.build")) page = new OpenSekaiChartPage(this, session, chart, stepwise: true);
+            Push(page);
+            FinishStepsAsync(page, page.Steps).Forget();
+        }
+
+        // A page's remaining build steps, one a frame while it slides in; stops if the page is left first.
+        private static async UniTaskVoid FinishStepsAsync(ServerPage page, IEnumerator<object> steps)
+        {
+            do
+            {
+                await UniTask.Yield(PlayerLoopTiming.Update);
+            }
+            while (!page.IsDisposed && page.Root != null && steps.MoveNext());
+        }
+
         internal void OpenLevel(SonolusSession session, SonolusLevel level)
         {
             if (level == null)
@@ -309,6 +358,88 @@ namespace OpenSekai.App.UI
 
             UiSound.Play(UiCue.Forward);
             Push(new SonolusLevelPage(this, session, level));
+        }
+
+        /// <summary>
+        /// Opens a level by its link, on a saved server's session when one matches. With
+        /// <paramref name="leaveOnBack"/>, back from the level leaves the server part (to
+        /// <see cref="ExitDestination"/>) instead of going to the page under it, as when it was
+        /// opened from outside the server part; off screen, it is put on top without sliding in.
+        /// </summary>
+        internal void OpenLevelLink(SonolusServerAddress address, string levelName, bool leaveOnBack, HomeDestination? leaveTo = null,
+            Func<string, System.Threading.CancellationToken, Cysharp.Threading.Tasks.UniTask<SonolusLevelDetails>> getDetails = null)
+        {
+            FinishBuild();
+            ServerEntry entry = null;
+            foreach (ServerEntry saved in Registry.Servers)
+            {
+                if (saved.Kind == ServerKind.Sonolus && SonolusServerAddress.TryParse(saved.Address, out SonolusServerAddress savedAddress, out _, out _)
+                    && savedAddress.Equals(address))
+                {
+                    entry = saved;
+                    break;
+                }
+            }
+
+            entry ??= new ServerEntry("link:" + address.Key, ServerKind.Sonolus, address.Host, address.BaseUrl);
+            var level = SonolusLevel.From(new Newtonsoft.Json.Linq.JObject { ["name"] = levelName });
+            var page = new SonolusLevelPage(this, new SonolusSession(entry, address), level, getDetails);
+            _exitPage = leaveOnBack ? page : null;
+            _exitTo = leaveOnBack ? leaveTo : null;
+            if (_presented)
+            {
+                UiSound.Play(UiCue.Forward);
+                Push(page);
+                return;
+            }
+
+            ServerPage previous = Top;
+            _pages.Add(page);
+            if (previous != null) previous.Root.gameObject.SetActive(false);
+            page.Root.gameObject.SetActive(true);
+            page.Group.alpha = 1f;
+            page.Root.anchoredPosition = Vector2.zero;
+        }
+
+        /// <summary>Where back from a level opened from outside leaves to; null for the home page or when none is open.</summary>
+        internal HomeDestination? ExitDestination => _exitPage != null ? _exitTo : null;
+
+        /// <summary>True while a level opened from outside is in the pages.</summary>
+        internal bool HasExitPage => _exitPage != null;
+
+        /// <summary>Off screen, takes away the level opened from outside, leaving the pages as they were before it.</summary>
+        internal void DropExitPage()
+        {
+            if (_exitPage == null) return;
+            int at = _pages.IndexOf(_exitPage);
+            _exitPage = null;
+            _exitTo = null;
+            if (at <= 0) return;
+            for (int i = _pages.Count - 1; i >= at; i--)
+            {
+                ServerPage page = _pages[i];
+                _pages.RemoveAt(i);
+                page.Dispose();
+            }
+
+            Top.Root.gameObject.SetActive(true);
+            Top.Group.alpha = 1f;
+            Top.Root.anchoredPosition = Vector2.zero;
+        }
+
+        /// <summary>True while a card is open over the pages (settings, a result, a form).</summary>
+        internal bool HasOpenCard
+        {
+            get
+            {
+                if (ModalLayer == null) return false;
+                foreach (Transform child in ModalLayer)
+                {
+                    if (child.gameObject.activeSelf) return true;
+                }
+
+                return false;
+            }
         }
 
         internal void RequestPlay(string packageDirectory, string title, TemporarySongPackage temporary = null)
@@ -354,7 +485,7 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- building
 
-        private void Build()
+        private IEnumerator<object> Build()
         {
             Registry = ServerRegistry.Shared;
             Installer = SonolusLevelInstaller.Shared;
@@ -362,8 +493,10 @@ namespace OpenSekai.App.UI
             Preview = gameObject.AddComponent<SonolusPreviewPlayer>();
 
             _camera = CreateCamera();
+            _camera.enabled = false;
             _camera.transform.SetParent(transform, false);
             _canvasRoot = new GameObject("ServerCanvas", typeof(RectTransform));
+            _canvasRoot.SetActive(false);
             _canvasRoot.transform.SetParent(transform, false);
             Canvas canvas = _canvasRoot.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -376,7 +509,15 @@ namespace OpenSekai.App.UI
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             _raycaster = _canvasRoot.AddComponent<GraphicRaycaster>();
+            _raycaster.enabled = false;
+            // Set up while inactive, so the scaler's OnEnable sees its settings and sizes the canvas now;
+            // then active with the canvas off, so each piece pays for its first layout in the build step
+            // that makes it and showing the page only switches the canvas on.
+            _canvasRoot.SetActive(true);
+            canvas.enabled = false;
+            PageCanvas = canvas;
 
+            yield return null;
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);
             LibraryUi.Stretch(background.rectTransform);
@@ -396,6 +537,7 @@ namespace OpenSekai.App.UI
             _accent = (Color)palette.Accent;
             ApplyGlow();
 
+            yield return null;
             PageHost = LibraryUi.CreateRect("Pages", root);
             LibraryUi.Stretch(PageHost);
             _pagesGroup = PageHost.gameObject.AddComponent<CanvasGroup>();
@@ -414,10 +556,10 @@ namespace OpenSekai.App.UI
             {
                 ServerChartDownloads.Current.StatusChanged += OnWebDownloadStatus;
             }
-
-            _camera.enabled = false;
-            _raycaster.enabled = false;
-            _canvasRoot.SetActive(false);
+            yield return null;
+            var list = new ServerListPage(this);
+            _pages.Add(list);
+            foreach (var step in list.Build()) yield return step;
         }
 
         private void OnWebDownloadStatus(string message)
@@ -493,8 +635,9 @@ namespace OpenSekai.App.UI
             return camera;
         }
 
-        private void OnDestroy()
+        protected override void OnDestroy()
         {
+            base.OnDestroy();
             if (ServerChartDownloads.Current != null)
             {
                 ServerChartDownloads.Current.StatusChanged -= OnWebDownloadStatus;
@@ -534,6 +677,7 @@ namespace OpenSekai.App.UI
         protected ServerScreen Screen { get; }
         internal RectTransform Root { get; }
         internal CanvasGroup Group { get; }
+        internal bool IsDisposed => _disposed;
 
         /// <summary>The page became the top page.</summary>
         internal virtual void OnShown()

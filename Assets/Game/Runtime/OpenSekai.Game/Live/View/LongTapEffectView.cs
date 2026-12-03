@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using Sekai.Live;
 using System.Collections.Generic;
 using UnityEngine;
@@ -102,17 +103,33 @@ namespace Sekai
 
 		public void Setup(LiveHitEffectSkin skin = null, bool autoplay = false)
 		{
+			foreach (var step in BuildEffects(skin, autoplay, LiveConfig.EffectBundleName)) { }
+		}
+
+		/// <summary>The prefabs <see cref="BuildEffects"/> loads.</summary>
+		internal static IReadOnlyList<string> PrefabNames { get; } = new[]
+		{
+			LivePrefabDefine.FX_LONG_HOLD_GEN,
+			LivePrefabDefine.FX_LONG_HOLD_AURA,
+			LivePrefabDefine.FX_CRITICAL_LONG_HOLD_GEN,
+			LivePrefabDefine.FX_CRITICAL_LONG_HOLD_AURA,
+		};
+
+		internal IEnumerable<object> BuildEffects(LiveHitEffectSkin skin, bool autoplay, string effectBundle)
+		{
 			_autoplay = autoplay;
 			_tapKeeps = new EffectPair[10];
 			_criticalTapKeeps = new EffectPair[10];
 			for (int i = 0; i < _tapKeeps.Length; i++)
 			{
-				_tapKeeps[i] = new EffectPair(LiveConfig.EffectBundleName, LivePrefabDefine.FX_LONG_HOLD_GEN, LivePrefabDefine.FX_LONG_HOLD_AURA, transform, skin);
-				_criticalTapKeeps[i] = new EffectPair(LiveConfig.EffectBundleName, LivePrefabDefine.FX_CRITICAL_LONG_HOLD_GEN, LivePrefabDefine.FX_CRITICAL_LONG_HOLD_AURA, transform, skin);
+				_tapKeeps[i] = new EffectPair(effectBundle, LivePrefabDefine.FX_LONG_HOLD_GEN, LivePrefabDefine.FX_LONG_HOLD_AURA, transform, skin);
+				_criticalTapKeeps[i] = new EffectPair(effectBundle, LivePrefabDefine.FX_CRITICAL_LONG_HOLD_GEN, LivePrefabDefine.FX_CRITICAL_LONG_HOLD_AURA, transform, skin);
+				yield return null;
 			}
 
-			Warmup(_tapKeeps);
-			Warmup(_criticalTapKeeps);
+			using (FrameSpans.Measure("fx.warmup")) Warmup(_tapKeeps);
+			yield return null;
+			using (FrameSpans.Measure("fx.warmup")) Warmup(_criticalTapKeeps);
 		}
 
 		public void Add(INote note)
@@ -195,10 +212,29 @@ namespace Sekai
 			}
 		}
 
+		// A new output device makes the note bus stop every voice, the hold loops too. A bar still held
+		// asks for its loop again on the next frame instead of staying silent until it is let go (R-B-g6).
+		private int _audioGeneration = NoteAudioBus.Generation;
+
 		private void OnDisable() => Silence();
+
+		internal void RequestLoopsAgain()
+		{
+			foreach (var pair in _longNotes.Values)
+			{
+				if (pair == null || !pair.SoundRequested) continue;
+				pair.PlaybackId = 0;
+				pair.SoundRequested = false;
+			}
+		}
 
 		public void Excute(float time)
 		{
+			if (_audioGeneration != NoteAudioBus.Generation)
+			{
+				_audioGeneration = NoteAudioBus.Generation;
+				if (_longNotes != null) RequestLoopsAgain();
+			}
 			foreach (var entry in _nativeHolds)
 				UpdateNativeHold(entry.Key, entry.Value, time);
 			foreach (var entry in _longNotes)
@@ -216,7 +252,9 @@ namespace Sekai
 					Vector2 lanes = note is LongNote bar ? bar.ViewLanes(time) : new Vector2(note.LaneStartF, note.LaneEndF);
 					RenderPair(pair, lanes.x, lanes.y, note is NoteBase styled ? styled.NativeStyle : 0);
 
-					if (!_autoplay && !pair.SoundRequested)
+					// Bars here never carry a NativeConnector (those are _nativeHolds, voiced by
+					// NextRushConnectorAudio), so autoplay voices them too (R-I9).
+					if (note.State != NoteState.Done && !pair.SoundRequested)
 					{
 						pair.SoundRequested = true;
 						string cue = HoldCueName(note);
@@ -227,7 +265,7 @@ namespace Sekai
 								+ " sound=" + (cue == null ? "none" : "start"));
 					}
 				}
-				else if (note.ShowsAsReleased || _autoplay && (pair.Gen?.IsPlaying == true || pair.Aura?.IsPlaying == true))
+				else if (note.ShowsAsReleased || (_autoplay || LiveConfig.HasVisualLatency && note is LongNote ended && time >= ended.VisualTailTime) && (pair.Gen?.IsPlaying == true || pair.Aura?.IsPlaying == true))
 				{
 					pair.Gen?.ReleaseHold();
 					pair.Aura?.ReleaseHold();
@@ -235,15 +273,24 @@ namespace Sekai
 
 				// The sound only stops once the bar is really let go: the grey window is grace,
 				// and a finger coming back inside it should not restart the hold from silence.
-				if (note.State == NoteState.Release)
+				// Autoplay never lets go: its bar ends when its picture leaves the hold.
+				if (note.State == NoteState.Release || LiveConfig.HasVisualLatency && note.State == NoteState.Done && pair.SoundRequested
+					|| _autoplay && !held && pair.SoundRequested)
 				{
 					pair.StopSound();
 				}
 			}
 		}
 
-		private bool IsHeldForVisuals(INote note, float time)
+		internal bool IsHeldForVisuals(INote note, float time)
 		{
+			if (LiveConfig.HasVisualLatency && note is LongNote held && held.TailNote != null)
+			{
+				if (time >= held.VisualTailTime) return false;
+				if (time < held.VisualTargetTime && held.Category is NoteCategory.Friction or NoteCategory.FrictionLong) return false;
+				if (_autoplay) return time >= held.VisualTargetTime && (held.NativeConnector != null || !held.IsDecorativeBar);
+				if (held.State == NoteState.Done) return time >= held.VisualTargetTime && held.WasHoldingWhenTerminated;
+			}
 			if (!_autoplay) return LiveUtility.IsBeingHeldForEffect(note, time);
 			// Native guide carriers can contain playable segments. Their segment decides visibility.
 			return note is LongNote bar && bar.State != NoteState.Done
@@ -253,7 +300,7 @@ namespace Sekai
 
 		private void UpdateNativeHold(LongNote note, NativeHold hold, float time)
 		{
-			if (note.State == NoteState.Done
+			if (note.State == NoteState.Done && !note.KeepsBarVisual(time)
 				|| !note.TryConnectorPresentation(time, out var segment, out float left, out float right)
 				|| segment.IsDamage || !segment.HasActiveInterval
 				|| !segment.IsFake && !IsHeldForVisuals(note, time))

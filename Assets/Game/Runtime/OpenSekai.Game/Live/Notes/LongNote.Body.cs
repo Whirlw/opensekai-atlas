@@ -40,7 +40,7 @@ namespace Sekai.Live
 			{
 				bool covered = _fingerOnIt;
 
-				if (_bar.State == NoteState.Scrolling && currentTime - _bar.MusicScoreInfo.time > LiveConfig.JudgeTime)
+				if (_bar.State == NoteState.Scrolling && currentTime - _bar.MusicScoreInfo.time > LiveConfig.ScaledJudgeTime)
 				{
 					if (!covered)
 					{
@@ -192,7 +192,7 @@ namespace Sekai.Live
 				}
 
 				if ((_bar.State == NoteState.Last && _fingerOnIt)
-					|| now - _bar.MusicScoreInfo.time <= LiveConfig.JudgeTime)
+					|| now - _bar.MusicScoreInfo.time <= LiveConfig.ScaledJudgeTime)
 				{
 					_bar.SetStateUnnotice(_fingerOnIt && HoldHasBegun(now) ? NoteState.Input : NoteState.Scrolling);
 				}

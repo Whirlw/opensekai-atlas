@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using OpenSekai.App.Playback;
 using OpenSekai.Charts;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Live.Conversion;
 using OpenSekai.MaterialPacks;
+using OpenSekai.Shared.Diagnostics;
 using OpenSekai.Shared.Settings;
 using Sekai;
 using Sekai.Core.Live;
@@ -109,7 +111,7 @@ namespace OpenSekai.App.UI
             IsLoading = false;
             if (_current != null)
             {
-                UnityEngine.Object.Destroy(_current.gameObject);
+                Retire(_current);
                 _current = null;
             }
         }
@@ -117,12 +119,8 @@ namespace OpenSekai.App.UI
         public void Dispose()
         {
             Stop();
-            if (_texture != null)
-            {
-                _texture.Release();
-                UnityEngine.Object.Destroy(_texture);
-                _texture = null;
-            }
+            ReleaseTexture(_texture);
+            _texture = null;
         }
 
         private async UniTaskVoid StartAsync(MaterialPackConfiguration configuration, CancellationTokenSource cancellation)
@@ -132,24 +130,51 @@ namespace OpenSekai.App.UI
             Changed?.Invoke();
             MaterialAudioPreparation material = null;
             FreeLiveBootData boot = null;
+            RenderTexture target = null;
             try
             {
                 await UniTask.Delay(SETTLE_MILLISECONDS, DelayType.UnscaledDeltaTime, PlayerLoopTiming.Update, token);
                 MaterialPackStore store = _store() ?? throw new InvalidDataException("资源包尚未就绪。");
-                material = new MaterialAudioPreparation(store.Bind(configuration), null);
+                var bindings = await Task.Run(() => store.Bind(configuration), token);
+                token.ThrowIfCancellationRequested();
+                // Converting the chart is the boot's main cost; the play service converts on a worker too.
+                LiveBundleBuildData config = ResourceCatalog.LiveBundleConfig.Load();
+                MusicScore score = await Task.Run(() => RuntimeChartConverter.Convert(PackDemoChart.Build(), config), token);
+                token.ThrowIfCancellationRequested();
+                material = new MaterialAudioPreparation(bindings, null);
                 var diagnostics = new List<string>();
                 await material.PrepareAsync(diagnostics, token);
                 token.ThrowIfCancellationRequested();
-                boot = CreateBoot(material);
-                material = null;
-                EnsureTexture();
+                using (FrameSpans.Measure("demo.boot"))
+                {
+                    LiveSettingData settings = LiveSettingsStore.Shared.CaptureSnapshot()
+                        .WithBuiltinSets(material.Builtin.Notes - 1, material.Builtin.HitFx - 1, material.Builtin.Audio - 1)
+                        .ToLegacyData();
+                    boot = CreateBoot(settings, score, PackDemoChart.TITLE, material);
+                    material = null;
+                    target = TextureForScreen();
+                }
                 FreeLiveBootData owned = boot;
                 // The demo owns the boot from here on, and releases it even when it fails to start.
                 boot = null;
-                LiveDemoController next = LiveDemoController.Create(_parent, _stagePosition, owned, _texture);
+                LiveDemoController next = await LiveDemoController.CreateAsync(_parent, _stagePosition, owned, target, token);
+                // Stop() or a newer Show() may have come while the demo started: one that is no longer
+                // wanted is not attached, or it keeps rendering and holds LiveDemoController.Current (X-C2).
+                if (token.IsCancellationRequested || _pending != cancellation)
+                {
+                    Retire(next);
+                    return;
+                }
                 next.Audible = _audible;
-                if (_current != null) UnityEngine.Object.Destroy(_current.gameObject);
+                if (_current != null) Retire(_current);
                 _current = next;
+                // The old demo rendered into the old texture until now; only then is it let go (X-C1).
+                if (target != _texture)
+                {
+                    ReleaseTexture(_texture);
+                    _texture = target;
+                }
+                target = null;
                 MissingFiles = diagnostics.Count;
                 Error = null;
                 if (diagnostics.Count > 0) Debug.LogWarning("[PackDemo] " + string.Join("\n", diagnostics));
@@ -158,16 +183,24 @@ namespace OpenSekai.App.UI
             {
             }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or InvalidOperationException
-                or UnityException or ArgumentException or NullReferenceException)
+                or UnityException)
             {
                 // A demo is only a demo: say why, and keep the page working.
                 Debug.LogWarning("[PackDemo] " + e);
                 Error = e is InvalidDataException or IOException ? e.Message : "演示暂时无法播放。";
             }
+            catch (Exception e)
+            {
+                // Anything else is a bug in the live the demo runs: still keep the page working, but log
+                // it as an error and name it, instead of passing it off as an unplayable pack (X-C9).
+                Debug.LogException(e);
+                Error = "演示出错（" + e.GetType().Name + "）。";
+            }
             finally
             {
                 if (boot != null) Release(boot);
                 else if (material != null) Release(material);
+                if (target != null && target != _texture) ReleaseTexture(target);
                 if (_pending == cancellation)
                 {
                     _pending = null;
@@ -179,41 +212,55 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private void EnsureTexture()
+        /// <summary>
+        /// The current texture while it still fits the screen, otherwise a new one; the current one stays
+        /// alive for the demo still rendering into it until the new demo replaces that demo.
+        /// </summary>
+        private RenderTexture TextureForScreen()
         {
             int height = TEXTURE_HEIGHT;
             int width = Mathf.Max(1, Mathf.RoundToInt(height * ScreenAspect()));
-            if (_texture != null && _texture.width == width && _texture.height == height) return;
-            if (_texture != null)
-            {
-                _texture.Release();
-                UnityEngine.Object.Destroy(_texture);
-            }
+            if (_texture != null && _texture.width == width && _texture.height == height) return _texture;
+            var texture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { name = "PackDemo", antiAliasing = 1 };
+            texture.Create();
+            return texture;
+        }
 
-            _texture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { name = "PackDemo", antiAliasing = 1 };
-            _texture.Create();
+        // Destroy waits for the end of the frame; deactivating first stops its cameras this frame, before
+        // the texture they render into is released.
+        private static void Retire(LiveDemoController demo)
+        {
+            // Its texture may be released right after; a camera still pointed at it makes that an error.
+            if (demo.BaseCamera != null) demo.BaseCamera.targetTexture = null;
+            demo.gameObject.SetActive(false);
+            UnityEngine.Object.Destroy(demo.gameObject);
+        }
+
+        private static void ReleaseTexture(RenderTexture texture)
+        {
+            if (texture == null) return;
+            texture.Release();
+            UnityEngine.Object.Destroy(texture);
         }
 
         private static float ScreenAspect() =>
             UnityEngine.Screen.height > 0 ? (float)UnityEngine.Screen.width / UnityEngine.Screen.height : 16f / 9f;
 
         /// <summary>
-        /// A live's boot for the demo chart: autoplay shown as PERFECT with combo, no info page, the
-        /// jacket background, the player's own settings otherwise, and the configuration's built-in
-        /// sets and pack skins.
+        /// A live's boot for a demo of <paramref name="chart"/>: autoplay shown as PERFECT with combo, no info
+        /// page, the jacket background, <paramref name="settings"/> otherwise, and the pack skins of
+        /// <paramref name="material"/> (null: the built-in ones, as the shop's stage demo has them).
         /// </summary>
-        private static FreeLiveBootData CreateBoot(MaterialAudioPreparation material)
+        internal static FreeLiveBootData CreateBoot(LiveSettingData settings, ChartDocument chart, string title, MaterialAudioPreparation material) =>
+            CreateBoot(settings, RuntimeChartConverter.Convert(chart, ResourceCatalog.LiveBundleConfig.Load()), title, material);
+
+        /// <summary>As the overload above, for a chart already converted.</summary>
+        internal static FreeLiveBootData CreateBoot(LiveSettingData settings, MusicScore score, string title, MaterialAudioPreparation material)
         {
-            MaterialBuiltinSelection builtin = material.Builtin;
-            LiveSettingData settings = LiveSettingsStore.Shared.CaptureSnapshot()
-                .WithBuiltinSets(builtin.Notes - 1, builtin.HitFx - 1, builtin.Audio - 1)
-                .ToLegacyData();
             settings.CustomMusicScoreMusicInfoDisplayMode = LiveSettingData.MUSIC_INFO_DISPLAY_MODE_SKIP;
             settings.CustomMusicScoreAutoFakePerfectMode = LiveSettingData.AUTO_FAKE_PERFECT_MODE_FAKE_PERFECT;
             settings.CustomMusicScoreLiveBackgroundMode = LiveSettingData.CUSTOM_MUSIC_SCORE_BACKGROUND_MODE_JACKET;
 
-            LiveBundleBuildData config = ResourceCatalog.LiveBundleConfig.Load();
-            MusicScore score = RuntimeChartConverter.Convert(PackDemoChart.Build(), config);
             var difficulty = new MasterMusicDifficulty
             {
                 id = MasterMusicDifficulty.INVALID_ID,
@@ -227,24 +274,24 @@ namespace OpenSekai.App.UI
             {
                 LiveEventData = new LiveEventData(Array.Empty<IngameLotterySkill>(), Array.Empty<IngameComboCutin>(), 0, true),
                 LiveSettingData = settings,
-                MaterialAudio = material.Audio,
-                ComboSkin = material.Combo,
-                JudgmentSkin = material.Judgment,
-                HitFxSkin = material.HitFx,
-                BackgroundSkin = material.Background,
-                ResultFxSkin = material.ResultFx,
-                HudSkin = material.Hud,
-                LaneSkin = material.Lane,
-                NoteSkin = material.Notes,
+                MaterialAudio = material?.Audio,
+                ComboSkin = material?.Combo,
+                JudgmentSkin = material?.Judgment,
+                HitFxSkin = material?.HitFx,
+                BackgroundSkin = material?.Background,
+                ResultFxSkin = material?.ResultFx,
+                HudSkin = material?.Hud,
+                LaneSkin = material?.Lane,
+                NoteSkin = material?.Notes,
                 MVQualityType = settings.QualityType,
                 MusicCategory = MusicCategory.image,
                 IsAuto = true,
                 IsCustomMusicScore = true,
                 IsOfficialMusicScore = false,
                 canSkipDisplayMusicInfo = true,
-                CustomMusicScoreTitle = PackDemoChart.TITLE
+                CustomMusicScoreTitle = title
             };
-            boot.MusicData.Music = new MasterMusic { id = 0, title = PackDemoChart.TITLE, fillerSec = 0f };
+            boot.MusicData.Music = new MasterMusic { id = 0, title = title, fillerSec = 0f };
             boot.MusicData.Difficulty = difficulty;
             boot.MusicData.Score = new MasterPlayLevelScore { liveType = LiveType.solo.ToString(), playLevel = PackDemoChart.LEVEL };
             boot.MusicData.IsTestPlay = false;
@@ -285,6 +332,22 @@ namespace OpenSekai.App.UI
         private const double BPM = 150d;
         private const int BEAT = 480;
         private const int BAR = BEAT * 4;
+
+        /// <summary>A chart with no notes: the lanes stay empty, as the shop's stage demo wants them.</summary>
+        internal static ChartDocument Empty() => Document(new List<ChartNote>(), BAR);
+
+        private static ChartDocument Document(List<ChartNote> notes, long ticks) => new ChartDocument
+        {
+            NoteList = notes,
+            MusicScoreTicksMax = ticks,
+            MusicScoreEventDataList = new List<ChartEvent>
+            {
+                new ChartEvent { id = 1, eventType = ChartEventType.BPM, ticks = 0, changeValue = BPM },
+                new ChartEvent { id = 2, eventType = ChartEventType.HighSpeed, ticks = 0, changeValue = 1d },
+                new ChartEvent { id = 3, eventType = ChartEventType.SeVolume, ticks = 0, changeValue = 1d },
+                new ChartEvent { id = 4, eventType = ChartEventType.TimeSignature, ticks = 0, changeValue = "4/4" },
+            }
+        };
 
         internal static ChartDocument Build()
         {
@@ -340,19 +403,7 @@ namespace OpenSekai.App.UI
             Tap(BAR * 8, 1, 4, true);
             Tap(BAR * 8, 7, 10, true);
 
-            var document = new ChartDocument
-            {
-                NoteList = notes,
-                MusicScoreTicksMax = BAR * 9,
-                MusicScoreEventDataList = new List<ChartEvent>
-                {
-                    new ChartEvent { id = 1, eventType = ChartEventType.BPM, ticks = 0, changeValue = BPM },
-                    new ChartEvent { id = 2, eventType = ChartEventType.HighSpeed, ticks = 0, changeValue = 1d },
-                    new ChartEvent { id = 3, eventType = ChartEventType.SeVolume, ticks = 0, changeValue = 1d },
-                    new ChartEvent { id = 4, eventType = ChartEventType.TimeSignature, ticks = 0, changeValue = "4/4" },
-                }
-            };
-            return document;
+            return Document(notes, BAR * 9);
 
             ChartNote Add(long ticks, int left, int right, NoteCategory category, ChartNote.NoteBaseType kind, bool critical,
                 NoteDirection direction = NoteDirection.Default, ChartNote previous = null, bool skip = false)

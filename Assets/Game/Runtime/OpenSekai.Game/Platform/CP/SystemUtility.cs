@@ -8,14 +8,6 @@ namespace CP
 {
 	public static class SystemUtility
 	{
-		public static void GCCollect(int iteration = 8)
-		{
-			for (var i = 0; i < Math.Max(1, iteration); i++)
-			{
-				GC.Collect();
-			}
-		}
-
 		public static void SafeCallback(Action action)
 		{
 			action?.Invoke();
@@ -46,37 +38,12 @@ namespace CP
 			return action != null ? action(param1) : default;
 		}
 
-		public static Type GetTypeByClassName(string className)
-		{
-			if (string.IsNullOrEmpty(className))
-			{
-				return null;
-			}
-
-			foreach (var assembly in UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies())
-			{
-				var type = assembly.GetType(className);
-				if (type != null)
-				{
-					return type;
-				}
-			}
-
-			return null;
-		}
-
 		public static void StopCoroutine(MonoBehaviour executor, IEnumerator coroutine)
 		{
 			if (executor != null && coroutine != null)
 			{
 				executor.StopCoroutine(coroutine);
 			}
-		}
-
-		public static void StopRefCoroutine(MonoBehaviour executor, ref IEnumerator coroutine)
-		{
-			StopCoroutine(executor, coroutine);
-			coroutine = null;
 		}
 
 		public static IEnumerator WaitForSeconds(float duration)
@@ -103,63 +70,6 @@ namespace CP
 			}
 
 			callback?.Invoke();
-		}
-
-		public static void DelayInboke(float delay, Action callback)
-		{
-			// TODO: schedule this through a shared coroutine runner.
-			callback?.Invoke();
-		}
-
-		public static void DelayInboke(int frameCount, Action callback)
-		{
-			// TODO: support frame-delayed invocation.
-			callback?.Invoke();
-		}
-
-		private static IEnumerator WaitForSecondsCore(float delay, Action callback)
-		{
-			if (delay > 0f)
-			{
-				yield return new UnityEngine.WaitForSeconds(delay);
-			}
-
-			callback?.Invoke();
-		}
-
-		private static IEnumerator WaitForSecondsCore(int frameCount, Action callback)
-		{
-			for (var i = 0; i < frameCount; i++)
-			{
-				yield return null;
-			}
-
-			callback?.Invoke();
-		}
-
-		public static void InvertedBytes(ref byte[] bytes, int bufferSize)
-		{
-			if (bytes == null)
-			{
-				return;
-			}
-
-			Array.Reverse(bytes, 0, Math.Min(bufferSize, bytes.Length));
-		}
-
-		public static void InvertedBytesAB(ref byte[] bytes, int bufferSize, int offset = 0)
-		{
-			if (bytes == null || offset < 0 || offset >= bytes.Length)
-			{
-				return;
-			}
-
-			Array.Reverse(bytes, offset, Math.Min(bufferSize, bytes.Length - offset));
-		}
-
-		public static void ApplicationQuit()
-		{
-			Application.Quit();
 		}
 
 		public static string ToDebugString<T>(this T target, BindingFlags bindingFlags = BindingFlags.Instance | BindingFlags.Public)

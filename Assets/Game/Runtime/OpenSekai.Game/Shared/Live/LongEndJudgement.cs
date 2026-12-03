@@ -22,20 +22,33 @@ namespace OpenSekai.Shared.Live
         public const float LATE_GREAT_MS = 133.3f;
         public const float LATE_GOOD_MS = 141.7f;
 
+        /// <summary>The early edge of the window on the music clock, 125 ms at 1×.</summary>
+        public static float EarlyGoodSeconds => EARLY_GOOD_MS / 1000f * LiveConfig.PracticeWindowScale;
+
+        /// <summary>The late edge of the window on the music clock, 141.7 ms at 1×.</summary>
+        public static float LateGoodSeconds => LATE_GOOD_MS / 1000f * LiveConfig.PracticeWindowScale;
+
         public static bool Accepts(float offsetSeconds)
         {
-            float ms = offsetSeconds * 1000f;
+            float ms = RealMilliseconds(offsetSeconds);
             return ms >= -EARLY_GOOD_MS && ms <= LATE_GOOD_MS;
         }
 
         /// <summary>Whether a release at this offset lands in the Perfect band.</summary>
         public static bool IsPerfect(float offsetSeconds)
         {
-            float ms = offsetSeconds * 1000f;
+            float ms = RealMilliseconds(offsetSeconds);
             return ms >= -EARLY_PERFECT_MS && ms <= LATE_PERFECT_MS;
         }
 
-        public static bool IsPast(float offsetSeconds) => offsetSeconds * 1000f > LATE_GOOD_MS;
+        public static bool IsPast(float offsetSeconds) => RealMilliseconds(offsetSeconds) > LATE_GOOD_MS;
+
+        /// <summary>
+        /// The offset on the music clock turned into milliseconds of real time. The table is in real time, so
+        /// at a song rate other than 1× (段位变速, practice with 判定跟随倍速 off) it stretches with the rate
+        /// exactly like the press windows in <see cref="LiveConfig.GetJudgeWindow"/>.
+        /// </summary>
+        private static float RealMilliseconds(float offsetSeconds) => offsetSeconds * 1000f / LiveConfig.PracticeWindowScale;
 
         public static (NoteResult result, NoteResultDescription description) EvaluateHit(float offsetSeconds)
         {
@@ -56,7 +69,7 @@ namespace OpenSekai.Shared.Live
                 return NoteResult.None;
             }
 
-            float ms = offsetSeconds * 1000f;
+            float ms = RealMilliseconds(offsetSeconds);
             bool early = ms < 0f;
             float magnitude = early ? -ms : ms;
 

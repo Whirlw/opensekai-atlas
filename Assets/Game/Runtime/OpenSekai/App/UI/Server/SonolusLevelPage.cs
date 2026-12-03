@@ -13,7 +13,7 @@ namespace OpenSekai.App.UI
 {
     /// <summary>
     /// One level of a Sonolus server, laid out like the library's detail side: the cover and the
-    /// buttons that act on it on the left (游玩, 下载 / 更新, 试听), the title, credits and tags on
+    /// buttons that act on it on the left (临时游玩 / 游玩, 下载 / 更新, 试听), the title, credits and tags on
     /// the right, and three tabs under them: 简介 (the description), 社区 (comments, paged) and
     /// 排行榜 (each leaderboard the server lists, paged). 游玩 downloads first when the level is
     /// not in the library yet, then hands the package to the library to start.
@@ -26,7 +26,11 @@ namespace OpenSekai.App.UI
         private const float SMALL_HEIGHT = 72f;
         private const float TAB_WIDTH = 168f;
         private const float TAB_HEIGHT = 60f;
-        private static readonly Color32 _cardColor = new Color32(16, 20, 27, 184);
+        private const float TAGS_TOP = 272f;
+        private const float TAG_ROW_GAP = 10f;
+        private const float TAG_GAP = 10f;
+        private const int MAX_TAG_ROWS = 3;
+        private static Color32 CardColor => LibraryTheme.Colors.CardGlass;
         private static readonly Color32 _gold = new Color32(245, 206, 110, 255);
 
         private readonly SonolusSession _session;
@@ -40,6 +44,10 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI _artists;
         private readonly TextMeshProUGUI _author;
         private readonly RectTransform _tags;
+        private readonly RectTransform _tabBar;
+        private readonly RectTransform _panel;
+        private readonly List<(RectTransform Chip, float Width)> _tagChips = new List<(RectTransform, float)>();
+        private float _flowedWidth = -1f;
         private readonly Button _play;
         private readonly Button _download;
         private readonly Button _preview;
@@ -62,6 +70,7 @@ namespace OpenSekai.App.UI
         private readonly ServerStatusView _detailStatus;
 
         private bool _presented;
+        private bool _autoPreview;
         private string _detailError;
         private CancellationTokenSource _detailLoad;
         private CancellationTokenSource _coverLoad;
@@ -120,7 +129,7 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_cover.rectTransform);
 
             float y = COVER + 32f;
-            _play = ServerWidgets.LabelledButton(left, "Play", "游玩", LibraryIcon.Play, Play, COVER, PLAY_HEIGHT,
+            _play = ServerWidgets.LabelledButton(left, "Play", "临时游玩", LibraryIcon.Play, Play, COVER, PLAY_HEIGHT,
                 LibraryTheme.Colors.DefaultAccent, LibraryTheme.Colors.TextOnAccent, UiCue.None, 26f);
             LibraryWidgets.Place((RectTransform)_play.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -y), new Vector2(COVER, PLAY_HEIGHT));
             y += PLAY_HEIGHT + 16f;
@@ -135,7 +144,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place((RectTransform)_preview.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(half + 16f, -y), new Vector2(half, SMALL_HEIGHT));
             y += SMALL_HEIGHT + 22f;
 
-            _progressTrack = LibraryWidgets.Panel("Progress", left, 3f, new Color32(255, 255, 255, 31));
+            _progressTrack = LibraryWidgets.Panel("Progress", left, 3f, LibraryTheme.Colors.Overlay(31));
             LibraryWidgets.Place(_progressTrack.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -y), new Vector2(COVER, 6f));
             _progressFill = LibraryWidgets.Panel("Fill", _progressTrack.transform, 3f, LibraryTheme.Colors.DefaultAccent);
             _progressFill.rectTransform.anchorMin = Vector2.zero;
@@ -164,15 +173,22 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(_title.rectTransform, 0f, 0f, 54f, 120f);
 
             _artists = CreditLine(right, "艺术家", 184f);
-            _author = CreditLine(right, "谱面", 222f);
+            _author = CreditLine(right, "谱面作者", 222f);
 
+            // Tags wrap onto up to MAX_TAG_ROWS rows; the tabs and the panel move down with them.
             _tags = LibraryUi.CreateRect("Tags", right);
-            LibraryWidgets.TopStrip(_tags, 0f, 0f, 272f, 40f);
             _tags.gameObject.AddComponent<RectMask2D>();
+            right.gameObject.AddComponent<ResizeWatch>().Changed = () =>
+            {
+                if (!Mathf.Approximately(_tags.rect.width, _flowedWidth))
+                {
+                    FlowTags();
+                }
+            };
 
             RectTransform tabBar = LibraryUi.CreateRect("Tabs", right);
-            LibraryWidgets.TopStrip(tabBar, 0f, 0f, 336f, TAB_HEIGHT);
-            Image track = LibraryWidgets.Panel("Track", tabBar, TAB_HEIGHT * 0.5f, LibraryTheme.Colors.Control);
+            _tabBar = tabBar;
+            Image track = LibraryWidgets.Panel("Track", tabBar, LibraryTheme.Radius.Pill(TAB_HEIGHT), LibraryTheme.Colors.Control);
             LibraryWidgets.Outline(track, TAB_HEIGHT * 0.5f);
             LibraryWidgets.Place(track.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(TAB_WIDTH * 3f + 8f, TAB_HEIGHT));
             string[] tabNames = { "简介", "社区", "排行榜" };
@@ -182,8 +198,9 @@ namespace OpenSekai.App.UI
                 _tabs[i] = new Tab(track.transform, tabNames[i], i, () => SelectTab(index, true));
             }
 
-            Image panel = LibraryWidgets.Panel("Panel", right, LibraryTheme.Radius.PANEL, _cardColor);
-            LibraryWidgets.Inset(panel.rectTransform, 0f, 0f, 0f, 336f + TAB_HEIGHT + 20f);
+            Image panel = LibraryWidgets.Panel("Panel", right, LibraryTheme.Radius.PANEL, CardColor);
+            _panel = panel.rectTransform;
+            LayoutBelowTags(1);
             LibraryWidgets.Outline(panel, LibraryTheme.Radius.PANEL);
             RectTransform inner = LibraryUi.CreateRect("Inner", panel.transform);
             LibraryWidgets.Inset(inner, 32f, 12f, 20f, 12f);
@@ -233,11 +250,14 @@ namespace OpenSekai.App.UI
             _presented = true;
             UpdateStatusVisibility();
             UpdateActions();
+            _autoPreview = true;
+            TryAutoPreview();
         }
 
         internal override void OnHidden()
         {
             _presented = false;
+            _autoPreview = false;
             UpdateStatusVisibility();
             Screen.Preview.Stop();
         }
@@ -290,7 +310,7 @@ namespace OpenSekai.App.UI
             bool tagged = false;
             foreach (SonolusTag tag in _level.Tags)
             {
-                tagged |= string.Equals(tag.Title?.Trim(), difficulty, StringComparison.OrdinalIgnoreCase);
+                tagged |= SonolusLevelInstaller.DifficultyNamed(tag.Title) == difficulty;
             }
 
             if (tagged)
@@ -311,31 +331,69 @@ namespace OpenSekai.App.UI
         private void BuildTags()
         {
             Clear(_tags);
-            float x = 0f;
-            if (ChartRankCache.IsSbuga(_session.Address))
+            _tagChips.Clear();
+            if (ChartRankCache.IsSbuga(_session.Address) || _level.NextSekaiPublished == true)
             {
                 var chip = ServerWidgets.Chip(_tags, "Ranked", LibraryIcon.Trophy, LibraryTheme.Colors.Control,
                     LibraryTheme.Colors.TextSecondary, out float width);
-                x = PlaceChip(_tags, chip, x, width);
+                _tagChips.Add((chip, width));
             }
             foreach (SonolusTag tag in _level.Tags)
             {
                 string text = SonolusText.Localize(tag.Title, _session.Address);
                 LibraryIcon? icon = ServerWidgets.IconFor(tag.Icon) ?? (string.IsNullOrEmpty(text) ? (LibraryIcon?)LibraryIcon.Tag : null);
-                if (tag.Icon == "trophy" && ChartRankCache.UntitledKey(_session.Address, _level.Name) != null
-                    && ChartRankCache.IsStaffPick(_level))
+                // UntitledCharts' staff ratings (Staff Pick, Spotlight) make a level Ranked on its main server.
+                string rating = ChartRankCache.StaffRating(tag);
+                if (rating != null)
                 {
-                    text = "Ranked · 精选";
-                }
-                else if (string.IsNullOrEmpty(text) && tag.Icon == "trophy")
-                {
-                    text = "精选";
+                    text = ChartRankCache.UntitledKey(_session.Address, _level.Name) != null ? "Ranked · " + rating : rating;
                 }
 
                 RectTransform chip = ServerWidgets.Chip(_tags, text ?? string.Empty, icon, LibraryTheme.Colors.Control,
                     LibraryTheme.Colors.TextSecondary, out float width);
-                x = PlaceChip(_tags, chip, x, width);
+                _tagChips.Add((chip, width));
             }
+
+            FlowTags();
+        }
+
+        // Lays the tags out in rows across the strip's width, a tag starting the next row when it
+        // does not fit. Runs again when the width changes: it is unknown before the canvas sizes.
+        private void FlowTags()
+        {
+            float limit = _tags.rect.width;
+            _flowedWidth = limit;
+            float x = 0f;
+            int row = 0;
+            foreach ((RectTransform chip, float natural) in _tagChips)
+            {
+                bool clamped = limit > 0f && natural > limit;
+                float width = clamped ? limit : natural;
+                chip.sizeDelta = new Vector2(width, chip.sizeDelta.y);
+                chip.GetComponentInChildren<TextMeshProUGUI>().overflowMode = clamped ? TextOverflowModes.Ellipsis : TextOverflowModes.Overflow;
+                if (x > 0f && limit > 0f && x + width > limit)
+                {
+                    row++;
+                    x = 0f;
+                }
+
+                chip.anchorMin = new Vector2(0f, 1f);
+                chip.anchorMax = new Vector2(0f, 1f);
+                chip.pivot = new Vector2(0f, 1f);
+                chip.anchoredPosition = new Vector2(x, -row * (ServerWidgets.CHIP_HEIGHT + TAG_ROW_GAP));
+                x += width + TAG_GAP;
+            }
+
+            LayoutBelowTags(Mathf.Min(row + 1, MAX_TAG_ROWS));
+        }
+
+        private void LayoutBelowTags(int rows)
+        {
+            float height = rows * ServerWidgets.CHIP_HEIGHT + (rows - 1) * TAG_ROW_GAP;
+            LibraryWidgets.TopStrip(_tags, 0f, 0f, TAGS_TOP, height);
+            float tabTop = TAGS_TOP + height + 24f;
+            LibraryWidgets.TopStrip(_tabBar, 0f, 0f, tabTop, TAB_HEIGHT);
+            LibraryWidgets.Inset(_panel, 0f, 0f, 0f, tabTop + TAB_HEIGHT + 20f);
         }
 
         private static float PlaceChip(RectTransform row, RectTransform chip, float x, float width)
@@ -381,6 +439,7 @@ namespace OpenSekai.App.UI
                 _detailStatus.Hide();
                 bool coverChanged = details.Level.Cover?.Url != _level.Cover?.Url;
                 ShowLevel(details.Level);
+                TryAutoPreview();
                 ShowDescription();
                 SetupBoards();
                 if (coverChanged || !_cover.enabled)
@@ -420,7 +479,7 @@ namespace OpenSekai.App.UI
             Clear(_descriptionContent);
             string description = _details?.Description;
             TextMeshProUGUI body = ServerWidgets.Paragraph(_descriptionContent, "Description",
-                string.IsNullOrWhiteSpace(description) ? "作者没有写简介。" : description.Trim(),
+                string.IsNullOrWhiteSpace(description) ? "作者没有写简介。" : SonolusText.Localize(description.Trim(), _session.Address),
                 22f, string.IsNullOrWhiteSpace(description) ? LibraryTheme.Colors.TextMuted : LibraryTheme.Colors.TextSecondary);
             body.lineSpacing = 18f;
 
@@ -493,7 +552,7 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- download and play
 
-        private SonolusInstallState InstallState => Screen.Installer.StateOf(_session.Address, _level);
+        private SonolusInstallState InstallState => Screen.Installer.PlayableStateOf(_session.Address, _level);
 
         private void UpdateActions()
         {
@@ -502,7 +561,9 @@ namespace OpenSekai.App.UI
             SonolusInstallState state = InstallState;
 
             Color32 accent = _accent;
-            ServerWidgets.SetLabelledButton(_play, installing && _preparingPlay ? "准备游玩…" : "游玩", LibraryIcon.Play,
+            string playLabel = state == SonolusInstallState.Missing ? "临时游玩" : "游玩";
+            if (installing && _preparingPlay) playLabel = "准备临时游玩…";
+            ServerWidgets.SetLabelledButton(_play, playLabel, LibraryIcon.Play,
                 supported ? accent : LibraryTheme.Colors.ControlActive, supported ? LibraryTheme.Colors.TextOnAccent : LibraryTheme.Colors.TextMuted);
             _play.interactable = !installing && (supported && _details != null || state != SonolusInstallState.Missing);
 
@@ -512,7 +573,7 @@ namespace OpenSekai.App.UI
             }
             else if (state == SonolusInstallState.Installed)
             {
-                ServerWidgets.SetLabelledButton(_download, "已下载", LibraryIcon.Check, LibraryTheme.Colors.Control, new Color32(123, 216, 143, 255));
+                ServerWidgets.SetLabelledButton(_download, "已下载", LibraryIcon.Check, LibraryTheme.Colors.Control, LibraryTheme.Colors.Success);
             }
             else if (state == SonolusInstallState.Outdated)
             {
@@ -534,21 +595,27 @@ namespace OpenSekai.App.UI
             }
 
             _progressTrack.gameObject.SetActive(false);
-            if (!supported)
+            if (_details == null && _level.EngineName == null)
+            {
+                // Opened from a link, so nothing is known about the level until its details arrive.
+                // The reason and 重试 are on the status panel beside it.
+                SetState(_detailError != null ? "没能读取谱面信息。" : "正在读取谱面信息…", _detailError != null ? LibraryTheme.Colors.Danger : LibraryTheme.Colors.TextMuted);
+            }
+            else if (!supported)
             {
                 SetState(reason, LibraryTheme.Colors.Warning);
             }
             else if (state == SonolusInstallState.Installed)
             {
-                SetState("已在曲库中，可离线游玩。", LibraryTheme.Colors.TextMuted);
+                SetState("曲包已加入曲库，可离线游玩。", LibraryTheme.Colors.TextMuted);
             }
             else if (state == SonolusInstallState.Outdated)
             {
-                SetState("服务器上的谱面已更新，点“更新”替换曲库中的旧版本。", LibraryTheme.Colors.Warning);
+                SetState("服务器上的谱面已更新。点「更新」替换曲库中的旧曲包。", LibraryTheme.Colors.Warning);
             }
             else
             {
-                SetState(_details == null ? "正在读取谱面信息…" : "直接游玩仅暂存；点击下载可加入曲库。", LibraryTheme.Colors.TextMuted);
+                SetState(_details == null ? "正在读取谱面信息…" : "「临时游玩」只暂存数据。「下载」将曲包加入曲库。", LibraryTheme.Colors.TextMuted);
             }
         }
 
@@ -565,7 +632,8 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            string installed = Screen.Installer.FindInstalled(_session.Address, _level.Name);
+            // A copy whose files were deleted since is not played: it is downloaded again (X-G2).
+            string installed = Screen.Installer.FindPlayableInstalled(_session.Address, _level.Name)?.RootDirectory;
             if (installed != null)
             {
                 UiSound.Play(UiCue.Start);
@@ -606,7 +674,7 @@ namespace OpenSekai.App.UI
             if (state == SonolusInstallState.Installed)
             {
                 UiSound.Play(UiCue.Blocked);
-                Screen.ShowToast("已在曲库中");
+                Screen.ShowToast("曲包已在曲库中");
                 return;
             }
 
@@ -629,15 +697,16 @@ namespace OpenSekai.App.UI
 
         private void StartInstall(bool temporary)
         {
+            string action = temporary ? "临时游玩" : InstallState == SonolusInstallState.Outdated ? "更新" : "下载";
             _preparingPlay = temporary;
             _install = new CancellationTokenSource();
             UpdateActions();
             _progressTrack.gameObject.SetActive(true);
-            SetProgress(0f, "准备下载…");
-            InstallAsync(temporary, _install.Token).Forget();
+            SetProgress(0f, "准备" + action + "…");
+            InstallAsync(temporary, action, _install.Token).Forget();
         }
 
-        private async UniTaskVoid InstallAsync(bool temporary, CancellationToken cancellationToken)
+        private async UniTaskVoid InstallAsync(bool temporary, string action, CancellationToken cancellationToken)
         {
             try
             {
@@ -656,7 +725,7 @@ namespace OpenSekai.App.UI
                     FinishInstall();
                     Screen.RaiseLibraryChanged();
                     UiSound.Play(UiCue.Success);
-                    Screen.ShowToast("“" + _level.Title + "”已加入曲库");
+                    Screen.ShowToast("「" + _level.Title + "」的曲包已加入曲库");
                 }
             }
             catch (OperationCanceledException)
@@ -669,7 +738,7 @@ namespace OpenSekai.App.UI
             catch (Exception exception)
             {
                 Debug.LogException(exception);
-                Fail("下载失败：" + exception.Message);
+                Fail(action + "失败：" + exception.Message);
             }
         }
 
@@ -700,8 +769,37 @@ namespace OpenSekai.App.UI
             SetState(message + "  " + Mathf.RoundToInt(progress * 100f) + "%", LibraryTheme.Colors.TextSecondary);
         }
 
+        /// <summary>
+        /// Starts the preview once each time the page is shown. When the list entry carries no
+        /// music it waits for the details; once the player presses 试听 it leaves the preview alone.
+        /// </summary>
+        private void TryAutoPreview()
+        {
+            if (!_autoPreview || !_presented)
+            {
+                return;
+            }
+
+            SonolusPreviewPlayer preview = Screen.Preview;
+            if (preview.IsPlaying || preview.IsLoading)
+            {
+                _autoPreview = false;
+                return;
+            }
+
+            if (_level.Preview == null && _level.Bgm == null)
+            {
+                return;
+            }
+
+            _autoPreview = false;
+            preview.Play(_session.Address, _level);
+            ServerWidgets.SetLabelledButton(_preview, "加载试听…", LibraryIcon.Wave, LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
+        }
+
         private void TogglePreview()
         {
+            _autoPreview = false;
             SonolusPreviewPlayer preview = Screen.Preview;
             if (preview.IsPlaying || preview.IsLoading)
             {
@@ -714,13 +812,13 @@ namespace OpenSekai.App.UI
             if (_level.Preview == null && _level.Bgm == null)
             {
                 UiSound.Play(UiCue.Blocked);
-                Screen.ShowToast("服务器没有提供试听音频");
+                Screen.ShowToast("服务器未提供可试听的音乐");
                 return;
             }
 
             UiSound.Play(UiCue.Press);
             preview.Play(_session.Address, _level);
-            ServerWidgets.SetLabelledButton(_preview, "加载中…", LibraryIcon.Wave, LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
+            ServerWidgets.SetLabelledButton(_preview, "加载试听…", LibraryIcon.Wave, LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
         }
 
         private void OnPreviewState(bool playing)
@@ -1042,7 +1140,7 @@ namespace OpenSekai.App.UI
             _recordCount++;
             RectTransform row = ServerWidgets.ListItem(_recordsContent, "Record", 64f);
             Image background = LibraryWidgets.Panel("Background", row, 14f,
-                _recordCount % 2 == 1 ? LibraryTheme.Colors.Control : new Color32(255, 255, 255, 6));
+                _recordCount % 2 == 1 ? LibraryTheme.Colors.Control : LibraryTheme.Colors.Overlay(6));
             LibraryUi.Stretch(background.rectTransform);
 
             int position = _recordCount;
@@ -1100,6 +1198,14 @@ namespace OpenSekai.App.UI
             source.Cancel();
             source.Dispose();
             source = null;
+        }
+
+        /// <summary>Tells the page when the right column changes size, so the tags can wrap again.</summary>
+        private sealed class ResizeWatch : MonoBehaviour
+        {
+            internal Action Changed;
+
+            private void OnRectTransformDimensionsChange() => Changed?.Invoke();
         }
 
         /// <summary>One of the 简介 / 社区 / 排行榜 segments.</summary>

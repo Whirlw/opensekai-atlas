@@ -724,30 +724,6 @@ namespace OpenSekai.Tests.EditMode.Live
 
 
 
-        private static Sekai.Core.Live.LiveLogic NewLogic(params NoteBase[] notes)
-
-        {
-
-            var logic = new Sekai.Core.Live.LiveLogic(null);
-
-            var list = logic.Input.JudgmentNotes;
-
-            foreach (var note in notes)
-
-            {
-
-                list.Add(note);
-
-            }
-
-
-
-            return logic;
-
-        }
-
-
-
         private static void Cover(Sekai.Core.Live.LiveLogic logic, params Sekai.Core.Live.LiveLogic.InputTmp[] inputs)
 
         {

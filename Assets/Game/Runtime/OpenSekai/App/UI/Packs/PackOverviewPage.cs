@@ -25,29 +25,32 @@ namespace OpenSekai.App.UI
         private const float ROW_HEIGHT = 116f;
         private const float GRID_GAP = 22f;
 
-        private readonly TextMeshProUGUI _subtitle;
-        private readonly ModeCard _mode;
-        private readonly TextMeshProUGUI _listCaption;
-        private readonly TextMeshProUGUI _listCount;
-        private readonly RectTransform _list;
-        private readonly ScrollRect _listScroll;
+        private TextMeshProUGUI _subtitle;
+        private ModeCard _mode;
+        private TextMeshProUGUI _listCaption;
+        private TextMeshProUGUI _listCount;
+        private RectTransform _list;
+        private ScrollRect _listScroll;
         private readonly List<GameObject> _rows = new List<GameObject>();
         private readonly List<CategoryTile> _tiles = new List<CategoryTile>();
-        private readonly RectTransform _grid;
-        private readonly PackDemoView _demo;
-        private readonly TextMeshProUGUI _hint;
-        private readonly RectTransform _body;
-        private readonly ServerStatusView _status;
+        private RectTransform _grid;
+        private PackDemoView _demo;
+        private TextMeshProUGUI _hint;
+        private RectTransform _body;
+        private ServerStatusView _status;
         private readonly CancellationTokenSource _icons = new CancellationTokenSource();
         private MotionHandle _enter;
         private bool? _listedPresets;
 
-        internal PackOverviewPage(PackScreen screen) : base(screen, "PackOverview")
+        internal PackOverviewPage(PackScreen screen) : base(screen, "PackOverview") { }
+
+        internal IEnumerable<object> Build()
         {
+            var screen = Screen;
             RectTransform bar = ServerWidgets.TopBar(Root, "资源包", screen.Back, screen.OpenSettings, out _, out _subtitle, out float rightInset);
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
             const float IMPORT_WIDTH = 220f;
-            Button import = ServerWidgets.LabelledButton(bar, "Import", "导入 ZIP", LibraryIcon.Add, screen.Import, IMPORT_WIDTH, height,
+            Button import = ServerWidgets.LabelledButton(bar, "Import", "导入资源包", LibraryIcon.Add, screen.Import, IMPORT_WIDTH, height,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.Place((RectTransform)import.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-rightInset, 0f),
                 new Vector2(IMPORT_WIDTH, height));
@@ -63,6 +66,7 @@ namespace OpenSekai.App.UI
             left.pivot = new Vector2(0f, 0.5f);
             left.offsetMin = Vector2.zero;
             left.offsetMax = new Vector2(LEFT_WIDTH, 0f);
+            yield return null;
             _mode = new ModeCard(left, screen);
             LibraryWidgets.TopStrip(_mode.Root, 0f, 0f, 0f, MODE_HEIGHT);
 
@@ -83,6 +87,7 @@ namespace OpenSekai.App.UI
             IReadOnlyList<string> categories = MaterialCategories.All;
             for (int i = 0; i < categories.Count; i++)
             {
+                yield return null;
                 var tile = new CategoryTile(_grid, categories[i], screen.OpenCategory);
                 int row = i / 3;
                 int column = i % 3;
@@ -94,6 +99,7 @@ namespace OpenSekai.App.UI
                 _tiles.Add(tile);
             }
 
+            yield return null;
             _demo = new PackDemoView(right, screen.Demo, HomeTheme.Colors.Rose);
             LibraryUi.Stretch(_demo.Root);
 
@@ -104,7 +110,6 @@ namespace OpenSekai.App.UI
             RectTransform statusArea = LibraryUi.CreateRect("Status", Root);
             LibraryWidgets.Inset(statusArea, margin, 76f, margin, LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
             _status = new ServerStatusView(statusArea);
-            Refresh();
         }
 
         /// <summary>预设 plays the chosen preset; 混搭 shows its categories instead.</summary>
@@ -147,8 +152,8 @@ namespace OpenSekai.App.UI
             _enter.TryCancel();
             _icons.Cancel();
             _icons.Dispose();
-            _status.Dispose();
-            _demo.Dispose();
+            _status?.Dispose();
+            _demo?.Dispose();
         }
 
         private static void Rise(HomeCardFrame card, float progress)
@@ -165,6 +170,17 @@ namespace OpenSekai.App.UI
                 _body.gameObject.SetActive(false);
                 _subtitle.text = string.Empty;
                 _hint.text = string.Empty;
+                if (Screen.IndexUnreadable)
+                {
+                    // Neither index generation reads: retrying cannot help, and imports are blocked too.
+                    _status.ShowError((Screen.LoadError ?? "无法读取资源包。")
+                        + "\n重置会把损坏的索引和已安装的文件移到一旁保存，然后以空索引重新开始，资源包需要重新导入。", () =>
+                    {
+                        Screen.ResetIndex();
+                        Refresh();
+                    }, "重置索引");
+                    return;
+                }
                 _status.ShowError(Screen.LoadError ?? "无法读取资源包。", () =>
                 {
                     Screen.Reload();
@@ -278,9 +294,8 @@ namespace OpenSekai.App.UI
             }
             else
             {
-                Image badge = LibraryWidgets.Panel("Badge", row, 22f, HomeTheme.Colors.WithAlpha(HomeTheme.Colors.Rose, 38));
-                LibraryWidgets.Place(badge.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 0f), new Vector2(ICON, ICON));
-                LibraryWidgets.Icon(badge.transform, LibraryIcon.Bundle, HomeTheme.Colors.Rose, 50f);
+                RectTransform badge = PackWidgets.BuiltinBadge(row, ICON);
+                LibraryWidgets.Place(badge, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 0f), new Vector2(ICON, ICON));
             }
 
             Button info = PackWidgets.SmallIconButton(row, "Info", LibraryIcon.ChevronRight, () => Screen.OpenPack(pack), 52f, UiCue.None);
@@ -375,14 +390,14 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.Place(caption.rectTransform, Vector2.zero, Vector2.zero, new Vector2(pad, pad - 14f), new Vector2(180f, 26f));
 
                 // The switch: the current mode filled, the other one a tap away.
-                Image track = LibraryWidgets.Panel("Switch", content, SWITCH_HEIGHT * 0.5f, HomeTheme.Colors.Chip);
+                Image track = LibraryWidgets.Panel("Switch", content, LibraryTheme.Radius.Pill(SWITCH_HEIGHT), HomeTheme.Colors.Chip);
                 track.raycastTarget = false;
                 LibraryWidgets.Place(track.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-pad, pad - 10f),
                     new Vector2(SWITCH_WIDTH, SWITCH_HEIGHT));
                 string[] labels = { "预设", "混搭" };
                 for (int i = 0; i < 2; i++)
                 {
-                    Image segment = LibraryWidgets.Panel("Segment" + i, track.transform, (SWITCH_HEIGHT - 8f) * 0.5f, HomeTheme.Colors.Rose);
+                    Image segment = LibraryWidgets.Panel("Segment" + i, track.transform, LibraryTheme.Radius.Pill(SWITCH_HEIGHT - 8f), HomeTheme.Colors.Rose);
                     segment.raycastTarget = false;
                     segment.rectTransform.anchorMin = new Vector2(i * 0.5f, 0f);
                     segment.rectTransform.anchorMax = new Vector2((i + 1) * 0.5f, 1f);

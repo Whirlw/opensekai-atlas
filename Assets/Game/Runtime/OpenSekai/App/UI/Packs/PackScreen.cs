@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using LitMotion;
 using Newtonsoft.Json;
@@ -21,7 +22,7 @@ namespace OpenSekai.App.UI
     /// scene, the home page decides when it comes and goes, and inside it pages stack and slide.
     /// Every confirmed choice is saved at once and applies from the next new live.
     /// </summary>
-    public sealed class PackScreen : MonoBehaviour
+    public sealed class PackScreen : HomePageScreen
     {
         private const float PUSH_OFFSET = 64f;
 
@@ -38,8 +39,11 @@ namespace OpenSekai.App.UI
         private PackImportPanel _importPanel;
         private CancellationTokenSource _importCancel;
         private CancellationTokenSource _backfill;
+        private const float PICK_CALLBACK_GRACE_SECONDS = 2f;
         private bool _picking;
+        private float _pickIdleSince = -1f;
         private bool _presented;
+        private Task<(MaterialPackStore Store, MaterialPackState State)> _entryRead;
 
         /// <summary>The overview's back button (and back from it): leave the part.</summary>
         internal event Action BackRequested;
@@ -59,6 +63,9 @@ namespace OpenSekai.App.UI
 
         internal string LoadError { get; private set; }
 
+        /// <summary>True when the index itself could not be read (not a passing IO error): only a reset helps.</summary>
+        internal bool IndexUnreadable { get; private set; }
+
         internal PackMedia Media { get; private set; }
 
         internal PackPreviewPanel Preview { get; private set; }
@@ -71,20 +78,43 @@ namespace OpenSekai.App.UI
 
         internal PackPage Top => _pages.Count > 0 ? _pages[_pages.Count - 1] : null;
 
-        internal static PackScreen Create()
+        internal static PackScreen Create(MaterialPackStore store = null, bool deferBuild = false)
         {
             var host = new GameObject("PackScreen");
             PackScreen screen = host.AddComponent<PackScreen>();
-            screen.Build();
+            screen.Store = store;
+            screen.BeginLayout(screen.Build(), deferBuild);
             return screen;
         }
 
         // ---------------------------------------------------------------- presentation
 
+        /// <summary>
+        /// While the home card expands, the index is read on a worker thread, so the frame the part
+        /// appears in does not wait for it.
+        /// </summary>
+        internal override bool PrepareSelectedEntry(Vector2 canvasSize, double deadline)
+        {
+            _entryRead ??= ReadEntryAsync();
+            return base.PrepareSelectedEntry(canvasSize, deadline) && _entryRead.IsCompleted;
+        }
+        private Task<(MaterialPackStore Store, MaterialPackState State)> ReadEntryAsync()
+        {
+            Task<MaterialPackStore> open = Store != null ? Task.FromResult(Store) : MaterialPackStore.OpenSharedAsync();
+            return Task.Run(async () =>
+            {
+                MaterialPackStore store = await open.ConfigureAwait(false);
+                return (store, store.List());
+            });
+        }
+
         /// <summary>Brings the part on screen (reading the current configuration) or takes it off.</summary>
         /// <param name="animate">Coming on: rise out of the ground-colored curtain.</param>
-        internal void SetPresented(bool presented, bool animate)
+        internal override void SetPresented(bool presented, bool animate)
         {
+            FinishBuild();
+            Task<(MaterialPackStore Store, MaterialPackState State)> read = _entryRead;
+            _entryRead = null;
             _presented = presented;
             _curtainMotion.TryCancel();
             _curtainMotion = default;
@@ -98,26 +128,23 @@ namespace OpenSekai.App.UI
                 Media.Stop();
                 _toast.Hide();
                 _backfill?.Cancel();
+                // Leaving the part ends an import as the back key does; its result would land on a
+                // page nobody sees, opening the pack there (X-C3).
+                _importCancel?.Cancel();
                 Top?.OnHidden();
                 Demo.Stop();
             }
-
-            _canvasRoot.SetActive(presented);
+            // The camera, not the canvas: once shown or drawn ahead the canvas stays on (12.1).
+            ShowCanvas(presented);
             if (!presented)
             {
                 return;
             }
 
-            Reload(notify: false);
-            if (_pages.Count == 0)
-            {
-                Push(new PackOverviewPage(this), false);
-            }
-            else
-            {
-                foreach (PackPage page in _pages) page.OnStateChanged();
-                Top.OnShown();
-            }
+            Reload(notify: false, read != null && read.IsCompleted ? read : null);
+            foreach (PackPage page in _pages)
+                if (page != Top) page.OnStateChanged();
+            Top.OnShown();
 
             RefreshDemo();
             BackfillAsync().Forget();
@@ -127,6 +154,7 @@ namespace OpenSekai.App.UI
             }
 
             _curtain.gameObject.SetActive(true);
+            _curtain.raycastTarget = false;
             _curtain.transform.SetAsLastSibling();
             _curtainMotion = LMotion.Create(1f, 0f, LibraryTheme.Motion.SLOW)
                 .WithEase(LibraryTheme.Motion.FADE_EASE)
@@ -168,7 +196,7 @@ namespace OpenSekai.App.UI
         /// </summary>
         internal bool TryHandleBack()
         {
-            if (_curtainMotion.IsActive() || _pushMotion.IsActive())
+            if ((_curtainMotion.IsActive() && _curtain.raycastTarget) || _pushMotion.IsActive())
             {
                 return true;
             }
@@ -260,28 +288,6 @@ namespace OpenSekai.App.UI
             Slide(leaving, showing, false, () => leaving.Dispose());
         }
 
-        /// <summary>Drops pages above the overview at once, for a pack that is gone.</summary>
-        internal void PopToRoot()
-        {
-            while (_pages.Count > 1)
-            {
-                PackPage page = Top;
-                _pages.RemoveAt(_pages.Count - 1);
-                page.OnHidden();
-                page.Dispose();
-            }
-
-            Top?.Root.gameObject.SetActive(true);
-            if (Top != null)
-            {
-                Top.Group.alpha = 1f;
-                Top.Root.anchoredPosition = Vector2.zero;
-                Top.OnShown();
-            }
-
-            RefreshDemo();
-        }
-
         /// <summary>Open the resource group list. A null revision identifies the built-in bundle.</summary>
         internal void OpenPack(InstalledMaterialPack pack)
         {
@@ -308,19 +314,30 @@ namespace OpenSekai.App.UI
         // ---------------------------------------------------------------- state
 
         /// <summary>Reads the configuration and the installed packs again and redraws every page.</summary>
-        internal void Reload(bool notify = true)
+        /// <param name="read">The index as <see cref="PrepareSelectedEntry"/> already read it, instead of reading here.</param>
+        internal void Reload(bool notify = true, Task<(MaterialPackStore Store, MaterialPackState State)> read = null)
         {
             try
             {
-                Store ??= MaterialPackStore.Shared;
-                State = Store.List();
+                if (read != null)
+                {
+                    (Store, State) = read.GetAwaiter().GetResult();
+                }
+                else
+                {
+                    Store ??= MaterialPackStore.Shared;
+                    State = Store.List();
+                }
+
                 LoadError = null;
+                IndexUnreadable = false;
             }
-            catch (Exception e) when (e is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+            catch (Exception e) when (IsReadFailure(e))
             {
                 Debug.LogWarning("[PackScreen] " + e);
                 State = null;
                 LoadError = PackImport.DescribeOpen(e);
+                IndexUnreadable = Store == null && e is InvalidDataException or JsonException;
             }
 
             if (!notify) return;
@@ -505,6 +522,26 @@ namespace OpenSekai.App.UI
             return true;
         }
 
+        /// <summary>Sets the unreadable index aside and opens an empty one (R-C-g7).</summary>
+        internal void ResetIndex()
+        {
+            try
+            {
+                string aside = MaterialPackStore.SetAsideShared();
+                Debug.LogWarning("[PackScreen] unreadable index moved to " + aside);
+                Reload();
+                if (State != null) ShowToast("已重置资源包索引，原文件保存在 " + Path.GetFileName(aside));
+            }
+            catch (Exception e) when (IsWriteFailure(e))
+            {
+                Debug.LogWarning("[PackScreen] " + e);
+                ShowToast("无法重置资源包索引：" + e.Message);
+            }
+        }
+
+        private static bool IsReadFailure(Exception e) =>
+            e is IOException or InvalidDataException or JsonException or UnauthorizedAccessException;
+
         private static bool IsWriteFailure(Exception e) =>
             e is InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException or JsonException;
 
@@ -532,6 +569,7 @@ namespace OpenSekai.App.UI
             }
 
             _picking = true;
+            _pickIdleSince = -1f;
             UiSound.Play(UiCue.Open);
             PackImport.PickZip(path =>
             {
@@ -546,7 +584,7 @@ namespace OpenSekai.App.UI
             });
         }
 
-        private async UniTaskVoid RunImport(string path)
+        internal async UniTask RunImport(string path)
         {
             var cancellation = new CancellationTokenSource();
             _importCancel = cancellation;
@@ -564,16 +602,25 @@ namespace OpenSekai.App.UI
                 InstalledMaterialPack installed = State?.FindPack(pack.PackId, pack.Digest);
                 string name = PackWidgets.PackName(installed ?? pack);
                 bool sibling = !duplicate && State != null && State.Installed.Count(p => p.PackId == pack.PackId) > 1;
-                ShowToast(duplicate ? "已安装过相同内容：" + name
-                    : sibling ? "已导入 " + name + " 的新修订，当前选择仍使用原修订"
-                    : "已导入 " + name + "，可在下方选用");
+                ShowToast(duplicate ? "已安装相同的资源包「" + name + "」"
+                    : sibling ? "已安装资源包「" + name + "」的新修订，当前选择仍使用原修订"
+                    : "已安装资源包「" + name + "」，可在下方选用");
                 if (installed != null && Top is PackOverviewPage) OpenPack(installed);
             }
             catch (Exception e) when (e is OperationCanceledException || IsWriteFailure(e) || e is ArgumentException)
             {
-                if (this == null) return;
+                if (this == null || e is OperationCanceledException && !_presented) return;
                 UiSound.Play(e is OperationCanceledException ? UiCue.Cancel : UiCue.Error);
                 ShowToast(PackImport.DescribeImport(e));
+            }
+            catch (Exception e)
+            {
+                // Anything else (an out-of-memory on a crafted archive included) still ends the import
+                // with a message instead of a panel that never closes (R-C-g4).
+                Debug.LogException(e);
+                if (this == null) return;
+                UiSound.Play(UiCue.Error);
+                ShowToast("导入失败：无法读取这个资源包。");
             }
             finally
             {
@@ -631,12 +678,14 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- building
 
-        private void Build()
+        private IEnumerator<object> Build()
         {
             Media = new PackMedia(gameObject);
             _camera = CreateCamera();
+            _camera.enabled = false;
             _camera.transform.SetParent(transform, false);
             _canvasRoot = new GameObject("PackCanvas", typeof(RectTransform));
+            _canvasRoot.SetActive(false);
             _canvasRoot.transform.SetParent(transform, false);
             Canvas canvas = _canvasRoot.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -649,7 +698,15 @@ namespace OpenSekai.App.UI
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             _raycaster = _canvasRoot.AddComponent<GraphicRaycaster>();
+            _raycaster.enabled = false;
+            // Set up while inactive, so the scaler's OnEnable sees its settings and sizes the canvas now;
+            // then active with the canvas off, so each piece pays for its first layout in the build step
+            // that makes it and showing the page only switches the canvas on.
+            _canvasRoot.SetActive(true);
+            canvas.enabled = false;
+            PageCanvas = canvas;
 
+            yield return null;
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);
             LibraryUi.Stretch(background.rectTransform);
@@ -663,19 +720,21 @@ namespace OpenSekai.App.UI
             _pagesGroup = PageHost.gameObject.AddComponent<CanvasGroup>();
             ModalLayer = LibraryUi.CreateRect("Modals", root);
             LibraryUi.Stretch(ModalLayer);
+            yield return null;
             Preview = new PackPreviewPanel(this);
+            yield return null;
             Demo = new PackDemo(transform, () => Store);
             _importPanel = new PackImportPanel(ModalLayer);
             _toast = new UiToast(root, 48f, HomeTheme.Colors.Rose);
+            yield return null;
+            var overview = new PackOverviewPage(this);
+            _pages.Add(overview);
+            foreach (var step in overview.Build()) yield return step;
 
             _curtain = LibraryUi.CreateImage("Curtain", root, LibraryTheme.Colors.Ground);
             LibraryUi.Stretch(_curtain.rectTransform);
             _curtain.raycastTarget = true;
             _curtain.gameObject.SetActive(false);
-
-            _camera.enabled = false;
-            _raycaster.enabled = false;
-            _canvasRoot.SetActive(false);
         }
 
         private static void AddGlow(RectTransform root, string name, Color32 tint, float alpha, Vector2 anchor, Vector2 position, float size)
@@ -689,6 +748,12 @@ namespace OpenSekai.App.UI
         private void Update()
         {
             if (_presented) Media.Tick();
+            if (!_picking) return;
+            // A picker that closed without calling back would leave every write blocked as "importing"
+            // until a restart; two seconds after it closed, the pick is over either way (X-C10).
+            if (PackImport.PickerBusy) _pickIdleSince = -1f;
+            else if (_pickIdleSince < 0f) _pickIdleSince = Time.unscaledTime;
+            else if (Time.unscaledTime - _pickIdleSince > PICK_CALLBACK_GRACE_SECONDS) _picking = false;
         }
 
         private void Slide(PackPage from, PackPage to, bool forward, Action onDone = null)
@@ -750,8 +815,9 @@ namespace OpenSekai.App.UI
             return camera;
         }
 
-        private void OnDestroy()
+        protected override void OnDestroy()
         {
+            base.OnDestroy();
             _curtainMotion.TryCancel();
             _pushMotion.TryCancel();
             _importCancel?.Cancel();

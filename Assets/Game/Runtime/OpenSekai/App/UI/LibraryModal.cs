@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using System;
 using LitMotion;
 using LitMotion.Extensions;
@@ -18,6 +19,9 @@ namespace OpenSekai.App.UI
         private readonly CanvasGroup _group;
         private readonly RectTransform _card;
         private readonly FitCard _fit;
+        private readonly Canvas _canvas;
+        private readonly GraphicRaycaster _raycaster;
+        private bool _open;
         private MotionHandle _openMotion;
 
         internal RectTransform Root { get; }
@@ -33,15 +37,30 @@ namespace OpenSekai.App.UI
         /// <param name="root">Full-screen rect the modal owns (scrim and card are built under it).</param>
         /// <param name="size">Card size; the height shrinks to fit a short screen.</param>
         /// <param name="onClose">Close button and scrim tap; null leaves both inert and hides the button.</param>
-        internal LibraryModal(RectTransform root, Vector2 size, string title, Action onClose, bool withSubtitle = false)
+        /// <param name="scrimCloses">False keeps a tap beside the card from closing it, for cards where work would be lost.</param>
+        /// <param name="stayAwake">
+        /// Hide by switching a canvas of the card's own off instead of deactivating it. Waking a deactivated card
+        /// rebuilds every graphic in it, and a scroll view in it forces that rebuild in its first LateUpdate
+        /// (37 ms for 编辑资料 on a Dimensity 8100). The owner keeps <paramref name="root"/> active: the card is
+        /// built awake, and opening only switches the canvas on.
+        /// </param>
+        internal LibraryModal(RectTransform root, Vector2 size, string title, Action onClose, bool withSubtitle = false, bool scrimCloses = true,
+            bool stayAwake = false)
         {
             Root = root;
+            if (stayAwake)
+            {
+                _canvas = root.gameObject.AddComponent<Canvas>();
+                _canvas.enabled = false;
+                _raycaster = root.gameObject.AddComponent<GraphicRaycaster>();
+                _raycaster.enabled = false;
+            }
             _group = root.gameObject.AddComponent<CanvasGroup>();
 
             Image scrim = LibraryUi.CreateImage("Scrim", root, LibraryTheme.Colors.Scrim);
             LibraryUi.Stretch(scrim.rectTransform);
             scrim.raycastTarget = true;
-            if (onClose != null)
+            if (onClose != null && scrimCloses)
             {
                 Button scrimButton = scrim.gameObject.AddComponent<Button>();
                 scrimButton.transition = Selectable.Transition.None;
@@ -99,7 +118,18 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Inset(Body, padding, padding, padding, header);
         }
 
-        internal bool IsOpen => Root.gameObject.activeSelf;
+        internal bool IsOpen => _canvas != null ? _open && Root.gameObject.activeInHierarchy : Root.gameObject.activeSelf;
+
+        internal void AddRefreshButton(Action refresh)
+        {
+            var close = (RectTransform)CloseButton.transform;
+            float width = close.sizeDelta.x + 16f;
+            var button = ServerWidgets.IconButton(_card, "Refresh", LibraryIcon.Refresh, () => refresh(), size: close.sizeDelta.x);
+            LibraryWidgets.Place((RectTransform)button.transform, close.anchorMin, close.pivot,
+                close.anchoredPosition - new Vector2(width, 0f), close.sizeDelta);
+            Title.rectTransform.offsetMax -= new Vector2(width, 0f);
+            if (Subtitle != null) Subtitle.rectTransform.offsetMax -= new Vector2(width, 0f);
+        }
 
         /// <summary>Fits the card to its content. The callback receives the available body width and height.</summary>
         internal void FitToBody(Func<Vector2, float> measureHeight)
@@ -108,11 +138,29 @@ namespace OpenSekai.App.UI
             _fit.Fit();
         }
 
+        /// <summary>Changes the card's size, as the constructor's <c>size</c> set it.</summary>
+        internal void Resize(Vector2 size)
+        {
+            _fit.Preferred = size;
+            _fit.Fit();
+        }
+
         /// <param name="sound">Played as the card springs in.</param>
         internal void Open(UiCue sound = UiCue.Open)
         {
             UiSound.Play(sound);
-            Root.gameObject.SetActive(true);
+            using (FrameSpans.Measure("modal.open", Root.name))
+            {
+                if (!Root.gameObject.activeSelf) Root.gameObject.SetActive(true);
+                if (_canvas != null)
+                {
+                    _open = true;
+                    _canvas.enabled = true;
+                    _raycaster.enabled = true;
+                    // An awake card misses the fit its activation used to give it.
+                    _fit.Fit();
+                }
+            }
             Root.SetAsLastSibling();
 
             _openMotion.TryCancel();
@@ -134,7 +182,15 @@ namespace OpenSekai.App.UI
             _openMotion = default;
             _group.alpha = 1f;
             _card.localScale = Vector3.one;
-            Root.gameObject.SetActive(false);
+            if (_canvas == null)
+            {
+                Root.gameObject.SetActive(false);
+                return;
+            }
+
+            _open = false;
+            _canvas.enabled = false;
+            _raycaster.enabled = false;
         }
 
         public void Dispose()

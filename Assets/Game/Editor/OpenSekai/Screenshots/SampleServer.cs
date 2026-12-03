@@ -212,7 +212,7 @@ namespace OpenSekai.EditorTools.Screenshots
             ["options"] = new JArray(
                 Select("staff_pick", "精选", "off", ("off", "不限"), ("true", "仅精选谱面"), ("false", "仅非精选谱面")),
                 Slider("min_rating", "最低等级", 1), Slider("max_rating", "最高等级", 40),
-                Text("title_includes", "标题包含"), Text("author_includes", "谱师名称包含"),
+                Text("title_includes", "标题包含"), Text("author_includes", "谱面作者名称包含"),
                 new JObject { ["query"] = "liked", ["name"] = "只看收藏", ["type"] = "toggle", ["def"] = false },
                 Select("sort_by", "排序方式", "published_at", ("published_at", "发布时间"), ("rating", "等级"), ("likes", "点赞数")),
                 new JObject

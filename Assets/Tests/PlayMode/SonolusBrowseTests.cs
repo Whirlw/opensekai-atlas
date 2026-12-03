@@ -57,6 +57,66 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ManySearchTagsWrapInsideTheirRowAndPushTheNextRowDown()
+        {
+            // Next SEKAI's 包含标签 / 排除标签 list every tag the server knows.
+            var values = new JArray(Enumerable.Range(1, 24).Select(i => new JObject { ["name"] = "tag" + i, ["title"] = "Tag number " + i }));
+            var info = SonolusLevelsInfo.From(new JObject
+            {
+                ["searches"] = new JArray(new JObject
+                {
+                    ["type"] = "advanced",
+                    ["title"] = "#ADVANCED",
+                    ["options"] = new JArray(
+                        new JObject { ["query"] = "tags", ["name"] = "Include tags", ["type"] = "multi", ["values"] = values },
+                        new JObject { ["query"] = "author", ["name"] = "Author", ["type"] = "text" })
+                })
+            });
+            var screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                using var panel = new SonolusSearchPanel(screen, SonolusServerAddress.Parse("example.com"), null);
+                panel.SetSearch(info.Searches.Single());
+                Transform root = screen.ModalLayer.Find("AdvancedSearch");
+                var tagRow = (RectTransform)root.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == "Row-Include tags");
+                var authorRow = (RectTransform)root.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == "Row-Author");
+                var chipArea = (RectTransform)tagRow.Find("Chips");
+                var chips = chipArea.Cast<RectTransform>().ToList();
+                Assert.That(chips, Has.Count.EqualTo(24));
+
+                Rect area = WorldRect(chipArea);
+                Rect row = WorldRect(tagRow);
+                foreach (RectTransform chip in chips)
+                {
+                    Rect bounds = WorldRect(chip);
+                    string name = chip.GetComponentInChildren<TMP_Text>().text;
+                    Assert.That(bounds.xMin, Is.GreaterThanOrEqualTo(area.xMin - 0.5f), name + " stays right of the label");
+                    Assert.That(bounds.xMax, Is.LessThanOrEqualTo(area.xMax + 0.5f), name + " is not cut off on the right");
+                    Assert.That(bounds.yMin, Is.GreaterThanOrEqualTo(row.yMin - 0.5f), name + " is inside its row");
+                }
+
+                Assert.That(chips.Select(chip => Mathf.Round(chip.anchoredPosition.y)).Distinct().Count(), Is.GreaterThan(1), "the tags wrap");
+                Assert.That(WorldRect(authorRow).yMax, Is.LessThanOrEqualTo(row.yMin + 0.5f), "the next row starts below the last line of tags");
+                var group = (RectTransform)tagRow.parent;
+                Assert.That(WorldRect(group).yMin, Is.LessThanOrEqualTo(WorldRect(authorRow).yMin + 0.5f), "the group holds every row");
+                Assert.That(WorldRect((RectTransform)group.parent).yMin, Is.LessThanOrEqualTo(WorldRect(group).yMin), "the list scrolls down to the last row");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+            yield return null;
+        }
+
+        private static Rect WorldRect(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+        }
+
+        [UnityTest]
         public IEnumerator DetailErrorFollowsTheSelectedTabAndRetryLoadsIt()
         {
             var first = new UniTaskCompletionSource<SonolusLevelDetails>();
@@ -95,6 +155,103 @@ namespace OpenSekai.Tests.PlayMode
                 UnityEngine.Object.Destroy(screen.gameObject);
             }
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator DetailTagsRenderTheirTextAndWrapAboveTheTabs()
+        {
+            var address = SonolusServerAddress.Parse("https://coconut.sonolus.com/next-sekai");
+            var session = new SonolusSession(new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl), address);
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var item = new JObject
+            {
+                ["name"] = "test",
+                ["author"] = "##:LandiaMite#1454780",
+                ["tags"] = new JArray(
+                    new JObject { ["title"] = "269", ["icon"] = "heartHollow" },
+                    new JObject { ["title"] = "28", ["icon"] = "comment" },
+                    new JObject { ["title"] = "##TIME_RELATIVE:" + (now - 5 * 3_600_000L) },
+                    new JObject { ["title"] = "#EPILEPSY", ["icon"] = "warning" },
+                    new JObject { ["title"] = "#EXPLICIT", ["icon"] = "warning" },
+                    new JObject { ["title"] = "#MASTER" },
+                    new JObject { ["title"] = "#MULTI_FINGER" },
+                    new JObject { ["title"] = "#GIMMICK" },
+                    new JObject { ["title"] = "Dynamic Stages" },
+                    new JObject { ["title"] = "NCP 26.11" },
+                    new JObject { ["title"] = "CotW", ["icon"] = "medal" },
+                    new JObject { ["title"] = "#LONG_VERSION" },
+                    new JObject { ["title"] = "6+ Input" },
+                    new JObject { ["title"] = "##LOCALIZE:{\"en\":\"Next Charting Party 25.12 Finalist\"}" },
+                    new JObject { ["title"] = "#COLLABORATION" })
+            };
+            var details = SonolusLevelDetails.From(new JObject { ["item"] = item });
+            var screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                using var page = new SonolusLevelPage(screen, session, details.Level, (_, __) => UniTask.FromResult(details));
+                yield return null;
+
+                var right = (RectTransform)page.Root.Find("Main/Right");
+                var tags = (RectTransform)right.Find("Tags");
+                Assert.That(tags.rect.width, Is.GreaterThan(0f));
+                var chips = tags.Cast<RectTransform>().Where(chip => chip.gameObject.activeSelf).ToList();
+                var labels = chips.Select(chip => chip.GetComponentInChildren<TMP_Text>().text).ToList();
+                Assert.That(labels, Is.SupersetOf(new[] { "5 小时前", "光敏警告", "MASTER", "多指", "特殊机制", "动态舞台", "本周谱面", "长版" }));
+                Assert.That(right.Find("Credit-谱面作者").GetComponent<TMP_Text>().text, Is.EqualTo("LandiaMite#1454780"));
+
+                float rowStep = ServerWidgets.CHIP_HEIGHT;
+                Assert.That(chips.Sum(chip => chip.rect.width), Is.GreaterThan(tags.rect.width), "the tags are too many for one row");
+                Assert.That(chips.Select(chip => chip.anchoredPosition.y).Distinct().Count(), Is.GreaterThan(1), "the tags wrap onto a second row");
+                foreach (RectTransform chip in chips)
+                {
+                    Assert.That(chip.anchoredPosition.x + chip.rect.width, Is.LessThanOrEqualTo(tags.rect.width + 0.5f), labels[chips.IndexOf(chip)]);
+                    Assert.That(-chip.anchoredPosition.y + rowStep, Is.LessThanOrEqualTo(tags.rect.height + 0.5f), "every row is inside the tag strip");
+                }
+
+                var tabs = (RectTransform)right.Find("Tabs");
+                Assert.That(-tabs.anchoredPosition.y, Is.GreaterThanOrEqualTo(-tags.anchoredPosition.y + tags.rect.height), "the tabs sit below the last row");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator UninstalledDetailsDistinguishListeningTemporaryPlayAndDownload()
+        {
+            var address = SonolusServerAddress.Parse("example.invalid");
+            var session = new SonolusSession(new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl), address);
+            var item = new JObject
+            {
+                ["name"] = Guid.NewGuid().ToString("N"),
+                ["engine"] = new JObject { ["name"] = SonolusLevelInstaller.SUPPORTED_ENGINE },
+                ["data"] = new JObject { ["url"] = "/chart" },
+                ["bgm"] = new JObject { ["url"] = "/music" }
+            };
+            var details = SonolusLevelDetails.From(new JObject { ["item"] = item });
+            var screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                using var page = new SonolusLevelPage(screen, session, details.Level, (_, __) => UniTask.FromResult(details));
+                page.OnShown();
+                var actions = page.Root.Find("Main/Left");
+                Assert.That(screen.Preview.IsLoading, Is.True, "opening the details starts the preview");
+                Assert.That(actions.Find("Preview").GetComponentInChildren<TMP_Text>().text, Is.EqualTo("加载试听…"));
+                Assert.That(MenuMusic.IsHeldBy(screen.Preview), Is.False, "the menu music plays on while the preview downloads");
+                yield return null;
+
+                Assert.That(actions.Find("Play").GetComponentInChildren<TMP_Text>().text, Is.EqualTo("临时游玩"));
+                Assert.That(actions.Find("Download").GetComponentInChildren<TMP_Text>().text, Is.EqualTo("下载"));
+                Assert.That(actions.Find("State").GetComponent<TMP_Text>().text, Does.Contain("曲包加入曲库"));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
         }
 
         [UnityTest]

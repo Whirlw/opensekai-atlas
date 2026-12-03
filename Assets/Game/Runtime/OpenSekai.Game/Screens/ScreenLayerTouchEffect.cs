@@ -207,14 +207,6 @@ namespace Sekai
 			_playTapEffectIndex = Wrap(_playTapEffectIndex + 1, 0, touchEffects.Length);
 		}
 
-		private void EndTapEffect(int fingerId)
-		{
-			if (_touchEffectMap != null && _touchEffectMap.TryGetValue(fingerId, out var touchEffect))
-			{
-				touchEffect.StopTapEffect();
-			}
-		}
-
 		private void EndAllTapEffect()
 		{
 			if (touchEffects == null)

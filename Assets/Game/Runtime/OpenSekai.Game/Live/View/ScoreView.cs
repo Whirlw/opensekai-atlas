@@ -103,11 +103,6 @@ namespace Sekai
 			Clear();
 		}
 
-		public void ChangeScoreCalculator(ScoreGauge newCalculator)
-		{
-			_scoreGaugeCalculator = newCalculator ?? ScoreGauge.Standard;
-		}
-
 		public void SetupScore(LiveScore score)
 		{
 			UpdateScore(ref score, 0);

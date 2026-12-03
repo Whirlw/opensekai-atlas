@@ -15,7 +15,7 @@
 
 ## 决定
 
-- **发行平台只有 Android**（IL2CPP、仅 ARM64、minSdk 26、targetSdk 36）。
+- **发行平台只有 Android**（IL2CPP、仅 ARM64、minSdk 26；targetSdk 在 ProjectSettings 里设为自动，随构建环境选择，决定时为 36）。
 - Windows/macOS/Linux 只作为**开发时的编辑器宿主**：编辑器里的鼠标回落、编辑器文件对话框仍然保留，因为
   调试要用它们。
 - 与桌面 Player 绑定的东西全部删除或标注为不做：

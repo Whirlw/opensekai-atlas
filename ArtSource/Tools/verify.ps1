@@ -349,7 +349,9 @@ foreach ($n in @('bg_scoreGauge', 138, 34, 28, 72), @('bg_lifeGauge', 139, 34, 2
     $q = Pic $(if ($n[0] -eq 'ui_scorerank_plate') { 'Backgrounds' } else { 'HUD' }) "$($n[0]).png"
     $edge = [Math]::Min((Contrast ($q.Luminance($n[1], $n[3], 2, 2, $stage)) $stage), (Contrast ($q.Luminance($n[1], $n[4], 2, 2, $stage)) $stage))
     $colour = $q.Saturation($n[1], $n[2])
-    Check "$($n[0]) stands clear of the stage" ($edge -ge 4) ('edge {0:N2}' -f $edge)
+    # The cover card stands behind the lane and is held back on purpose; it only has to stay visible.
+    $floor = if ($n[0] -eq 'bg_2dmode_window_nml') { 2.5 } else { 4 }
+    Check "$($n[0]) stands clear of the stage" ($edge -ge $floor) ('edge {0:N2}' -f $edge)
     if ($n[0] -ne 'bg_2dmode_window_nml') {
         Check "$($n[0]) keeps its HUD colour" ($colour -ge 0.5) ('saturation {0:N2}' -f $colour)
     }

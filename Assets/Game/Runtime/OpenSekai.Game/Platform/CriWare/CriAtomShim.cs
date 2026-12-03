@@ -6,6 +6,7 @@ using AcbDecoder;
 using UnityEngine;
 using UnityEngine.Networking;
 using OpenSekai.Shared.Diagnostics;
+using OpenSekai.Shared.Audio;
 using OpenSekai.Shared.Live.Simulation;
 using Sekai;
 
@@ -51,11 +52,6 @@ namespace CriWare
 			public int numRelatedWaveforms;
 		}
 
-		public static bool RegisterAcf(CriFsBinder binder, string path)
-		{
-			// The compatibility layer decodes ACB/HCA directly, so ACF data is not needed.
-			return !string.IsNullOrEmpty(path);
-		}
 	}
 
 	public sealed class CriAtomExAcb
@@ -64,6 +60,7 @@ namespace CriWare
 		private readonly Dictionary<string, List<CueEntry>> _entriesByCueName = new Dictionary<string, List<CueEntry>>(StringComparer.Ordinal);
 		private readonly Dictionary<string, AudioClip> _clipsByCueName = new Dictionary<string, AudioClip>(StringComparer.Ordinal);
 		private readonly Dictionary<AcbEntry, AudioClip> _clipsByEntry = new Dictionary<AcbEntry, AudioClip>();
+		private readonly Dictionary<string, CueAudioClip[]> _cueLayers = new(StringComparer.Ordinal);
 		private readonly Dictionary<string, AudioClip> _externalClipsByCueName = new Dictionary<string, AudioClip>(StringComparer.Ordinal);
 
 		private CriAtomExAcb()
@@ -178,23 +175,6 @@ namespace CriWare
 				&& (_entriesByCueName.ContainsKey(_cueName) || _externalClipsByCueName.ContainsKey(_cueName));
 		}
 
-		public bool GetCueInfo(string _cueName, out CriAtomEx.CueInfo cueInfo)
-		{
-			cueInfo = default(CriAtomEx.CueInfo);
-			if (!string.IsNullOrEmpty(_cueName) && _externalClipsByCueName.TryGetValue(_cueName, out AudioClip clip))
-			{
-				cueInfo = CreateCueInfo(_cueName, clip);
-				return true;
-			}
-			if (string.IsNullOrEmpty(_cueName) || !_entriesByCueName.TryGetValue(_cueName, out List<CueEntry> entries) || entries.Count == 0)
-			{
-				return false;
-			}
-
-			cueInfo = CreateCueInfo(_cueName, entries);
-			return true;
-		}
-
 		public CriAtomEx.CueInfo[] GetCueInfoList()
 		{
 			CriAtomEx.CueInfo[] cueInfos = new CriAtomEx.CueInfo[_entriesByCueName.Count + _externalClipsByCueName.Count];
@@ -250,9 +230,16 @@ namespace CriWare
 
 		internal CueAudioClip[] GetOrCreateAudioClips(string _cueName)
 		{
+			if (string.IsNullOrEmpty(_cueName)) return Array.Empty<CueAudioClip>();
+			if (_cueLayers.TryGetValue(_cueName, out var cached))
+			{
+				bool valid = true;
+				foreach (var layer in cached) valid &= layer.Clip != null;
+				if (valid) return cached;
+			}
 			if (!string.IsNullOrEmpty(_cueName) && _externalClipsByCueName.TryGetValue(_cueName, out AudioClip externalClip))
 			{
-				return new[] { new CueAudioClip(externalClip, 1f) };
+				return _cueLayers[_cueName] = new[] { new CueAudioClip(externalClip, 1f) };
 			}
 			if (string.IsNullOrEmpty(_cueName) || !_entriesByCueName.TryGetValue(_cueName, out List<CueEntry> entries) || entries.Count == 0)
 			{
@@ -273,62 +260,9 @@ namespace CriWare
 					clips.Add(new CueAudioClip(clip, cueEntry.VolumeScale));
 				}
 			}
-			return clips.ToArray();
-		}
-
-		internal int PreloadAllAudioClips()
-		{
-			if (_acbFile == null)
-			{
-				return 0;
-			}
-
-			int count = 0;
-			foreach (AcbEntry entry in _acbFile.Entries)
-			{
-				try
-				{
-					if (_clipsByEntry.ContainsKey(entry))
-					{
-						continue;
-					}
-
-					string clipName = string.IsNullOrEmpty(entry.Name) ? "ACB Audio" : entry.Name;
-					AudioClip clip = DecodeEntryToAudioClip(entry, clipName);
-					RegisterDecodedClip(entry, clip);
-					count++;
-				}
-				catch (Exception exception)
-				{
-					Debug.LogException(exception);
-				}
-			}
-			return count;
-		}
-
-		internal int PreloadAudioClips(IEnumerable<string> cueNames)
-		{
-			if (cueNames == null)
-			{
-				return 0;
-			}
-
-			int count = 0;
-			foreach (string _cueName in cueNames)
-			{
-				try
-				{
-					if (GetOrCreateAudioClips(_cueName).Length > 0)
-					{
-						count++;
-					}
-				}
-				catch (Exception exception)
-				{
-					Debug.LogException(exception);
-				}
-			}
-			return count;
+			var result = clips.ToArray();
+			if (result.Length == entries.Count) _cueLayers[_cueName] = result;
+			return result;
 		}
 
 		private AudioClip DecodeEntryToAudioClip(AcbEntry entry, string clipName)
@@ -534,7 +468,7 @@ namespace CriWare
 
 		public CriAtomExPlayback Start() => Start(0);
 
-		internal CriAtomExPlayback Start(int requestSequence, bool loop = false)
+		internal CriAtomExPlayback Start(int requestSequence, bool loop = false, int priority = SoundManager.UI_PRIORITY, double dspTime = 0)
 		{
 			if (!Application.isPlaying || _acb == null || string.IsNullOrEmpty(_cueName))
 			{
@@ -543,7 +477,7 @@ namespace CriWare
 			}
 
 			CriAtomExAcb.CueAudioClip[] clips = _acb.GetOrCreateAudioClips(_cueName);
-			_currentPlayback = CriAtomAudioRuntime.Play(clips, _volume, _startTimeMs / 1000f, requestSequence, loop);
+			_currentPlayback = CriAtomAudioRuntime.Play(clips, _volume, _startTimeMs / 1000f, requestSequence, loop, priority, dspTime);
 			_startTimeMs = 0L;
 			return _currentPlayback;
 		}
@@ -599,11 +533,6 @@ namespace CriWare
 			return CriAtomAudioRuntime.GetStatus(id);
 		}
 
-		public long GetTime()
-		{
-			return CriAtomAudioRuntime.GetTimeMs(id);
-		}
-
 		public void GetTimeAndScaleSyncedWithAudio(out long playbackTime, out float timeScale)
 		{
 			CriAtomAudioRuntime.GetTimeAndScaleSyncedWithAudio(id, out playbackTime, out timeScale);
@@ -627,6 +556,7 @@ namespace CriWare
 
 	internal static class CriAtomAudioRuntime
 	{
+		internal static NoteAudioBus NoteBus { get; private set; }
 		private sealed class PlaybackState
 		{
 						private GameObject _gameObject;
@@ -686,6 +616,11 @@ namespace CriWare
 			public int LastObservedSamples = -1;
 			public readonly AudioClockDrift Drift = new AudioClockDrift();
 			public float RateScale = 1f;
+			// A practice proxy stores SourceStride original frames in each playable frame.
+			public int SourceStride = 1;
+			public AudioClip OriginalClip;
+			public float SongRate => PrimarySource.pitch * SourceStride;
+			public float SongLength => (OriginalClip != null ? OriginalClip : PrimarySource.clip).length;
 
 			// Set while the app itself is paused (backgrounded, screen off). Independent of Paused,
 			// which is the game's own pause: the OS stops the audio whether or not the game asked.
@@ -716,6 +651,7 @@ namespace CriWare
 			if (_root == null)
 			{
 				// A new play session may share the old domain, but never its playback objects.
+				NoteBus = null;
 				_playbacks.Clear();
 				_freeStates.Clear();
 				_freeProbeStates.Clear();
@@ -733,6 +669,23 @@ namespace CriWare
 			return true;
 		}
 
+		private static void EnsureNoteBus()
+		{
+			if (NoteBus != null) return;
+			var host = new GameObject("Note audio");
+			host.transform.SetParent(_root.transform, false);
+			NoteBus = host.AddComponent<NoteAudioBus>();
+			NoteBus.Initialize();
+		}
+
+		/// <summary>Creates the note bus and decodes the cue's samples before the first note needs them (R-B-g2).</summary>
+		internal static void PrewarmNoteClips(CriAtomExAcb.CueAudioClip[] clips)
+		{
+			if (clips == null || clips.Length == 0 || !EnsureInitialized()) return;
+			EnsureNoteBus();
+			NoteBus.Prewarm(clips);
+		}
+
 		public static CriAtomExPlayback Play(AudioClip clip, float _volume, float startTimeSeconds)
 		{
 			if (clip == null)
@@ -744,11 +697,20 @@ namespace CriWare
 		}
 
 		public static CriAtomExPlayback Play(CriAtomExAcb.CueAudioClip[] clips, float _volume, float startTimeSeconds,
-			int requestSequence = 0, bool loop = false)
+			int requestSequence = 0, bool loop = false, int priority = SoundManager.UI_PRIORITY, double dspTime = 0)
 		{
 			if (clips == null || clips.Length == 0 || !EnsureInitialized())
 			{
 				return CriAtomExPlayback.Invalid;
+			}
+
+			if (priority == SoundManager.NOTE_PRIORITY)
+			{
+				EnsureNoteBus();
+				NoteBus.SetVolume(_volume);
+				uint mixed = NoteBus.Play(clips, loop, dspTime, requestSequence);
+				if (mixed != 0) return new CriAtomExPlayback(mixed);
+				// External callers can register streaming clips whose PCM Unity cannot expose.
 			}
 
 			uint id = AllocatePlaybackId();
@@ -784,6 +746,8 @@ namespace CriWare
 				source.Stop();
 				source.playOnAwake = false;
 				source.loop = loop;
+				source.priority = priority;
+				source.pitch = 1f;
 				source.spatialBlend = 0f;
 				source.clip = clip;
 				source.volume = Mathf.Max(0f, _volume * clips[i].VolumeScale);
@@ -798,6 +762,8 @@ namespace CriWare
 			}
 
 			state.PrimarySource = sources[0];
+			state.SourceStride = 1;
+			state.OriginalClip = null;
 			state.Stopped = false;
 			state.InUse = true;
 			state.BaseTimeSeconds = primaryStartTimeSeconds;
@@ -895,6 +861,7 @@ namespace CriWare
 			}
 
 			state.InUse = false;
+			state.OriginalClip = null;
 			state.Stopped = true;
 			if (state.MixProbe != null)
 				state.MixProbe.Disarm();
@@ -924,8 +891,19 @@ namespace CriWare
 			}
 		}
 
+		internal static void StopNotes()
+		{
+			NoteBus?.StopAll();
+			var ids = new List<uint>();
+			foreach (var item in _playbacks)
+				if (item.Value.PrimarySource != null && item.Value.PrimarySource.priority == SoundManager.NOTE_PRIORITY)
+					ids.Add(item.Key);
+			foreach (uint id in ids) Stop(id);
+		}
+
 		public static CriAtomExPlayback.Status GetStatus(uint id)
 		{
+			if (NoteBus != null && NoteBus.TryGetClip(id, out _)) return CriAtomExPlayback.Status.Playing;
 			if (id == 0 || !_playbacks.TryGetValue(id, out PlaybackState state))
 			{
 				return CriAtomExPlayback.Status.Stop;
@@ -963,16 +941,6 @@ namespace CriWare
 			return CriAtomExPlayback.Status.PlayEnd;
 		}
 
-		public static long GetTimeMs(uint id)
-		{
-			if (id == 0 || !_playbacks.TryGetValue(id, out PlaybackState state) || state.PrimarySource == null)
-			{
-				return 0L;
-			}
-
-			return (long)(GetMonotonicPlaybackTimeSeconds(state) * 1000f);
-		}
-
 		public static void GetTimeAndScaleSyncedWithAudio(uint id, out long playbackTime, out float timeScale)
 		{
 			playbackTime = -1L;
@@ -984,7 +952,7 @@ namespace CriWare
 
 			ReconcileWithAudio(state, id);
 			playbackTime = (long)(GetMonotonicPlaybackTimeSeconds(state) * 1000f);
-			timeScale = state.PrimarySource.pitch;
+			timeScale = state.SongRate;
 			if (timeScale <= 0f)
 			{
 				timeScale = 1f;
@@ -993,6 +961,7 @@ namespace CriWare
 
 		internal static void StopUsingClips(HashSet<AudioClip> clips)
 		{
+			NoteBus?.StopUsingClips(clips);
 			var ids = new List<uint>();
 			foreach (var item in _playbacks)
 				if (item.Value.PrimarySource != null && clips.Contains(item.Value.PrimarySource.clip))
@@ -1002,6 +971,7 @@ namespace CriWare
 
 		public static void Stop(uint id)
 		{
+			NoteBus?.Stop(id);
 			if (id == 0 || !_playbacks.TryGetValue(id, out PlaybackState state))
 			{
 				return;
@@ -1084,6 +1054,13 @@ namespace CriWare
 				return;
 			}
 
+			if (float.IsNaN(pitch) || float.IsInfinity(pitch) || pitch <= 0f) return;
+			pitch = Mathf.Clamp(pitch, 0.01f, 3f);
+			// The stopwatch counts from the previous anchor. Changing its multiplier without
+			// moving the anchor would rescale everything already played.
+			state.BaseTimeSeconds = GetMonotonicPlaybackTimeSeconds(state);
+			state.BaseStopwatchTicks = Stopwatch.GetTimestamp();
+			ResetDriftWindow(state);
 			if (state.Sources != null)
 			{
 				for (int i = 0; i < state.Sources.Length; i++)
@@ -1091,10 +1068,63 @@ namespace CriWare
 					AudioSource source = state.Sources[i];
 					if (source != null)
 					{
-						source.pitch = Mathf.Max(0.1f, pitch);
+						source.pitch = pitch;
 					}
 				}
 			}
+		}
+
+		private static int ClipFrame(AudioClip clip, double songSeconds, int stride)
+		{
+			double frame = Math.Round(songSeconds * clip.frequency / stride);
+			return (int)Math.Clamp(frame, 0d, clip.samples - 1d);
+		}
+
+		internal static void SetPracticePitch(uint id, float rate, PracticeAudioBank bank)
+		{
+			if (!_playbacks.TryGetValue(id, out PlaybackState state)) return;
+			var source = state.PrimarySource;
+			if (source == null || (state.OriginalClip ?? source.clip) != bank.Original) return;
+
+			AudioClip clip = bank.Select(rate, out int stride);
+			float position = GetMonotonicPlaybackTimeSeconds(state);
+			bool changeClip = source.clip != clip;
+			if (changeClip)
+			{
+				source.Stop();
+				source.clip = clip;
+				source.timeSamples = ClipFrame(clip, position, stride);
+			}
+			source.pitch = rate / stride;
+			state.SourceStride = stride;
+			state.OriginalClip = bank.Original;
+			state.BaseTimeSeconds = position;
+			state.BaseStopwatchTicks = Stopwatch.GetTimestamp();
+			ResetDriftWindow(state);
+			if (changeClip)
+			{
+				source.Play();
+				if (state.Paused) source.Pause();
+			}
+		}
+
+		// Every layer of a cue stops on the same mixer clock, even while the main thread stalls.
+		internal static double ScheduleEnd(uint id, double endSeconds)
+		{
+			if (!_playbacks.TryGetValue(id, out PlaybackState state) || state.PrimarySource == null
+				|| state.Paused || state.Sources == null) return double.PositiveInfinity;
+
+			AudioSource primary = state.PrimarySource;
+			if (primary.clip == null) return double.PositiveInfinity;
+			// Use the actual sample cursor here. The monotonic presentation clock may be slewing.
+			double cursorSeconds = (double)primary.timeSamples * state.SourceStride / primary.clip.frequency;
+			double remaining = Math.Max(0d, endSeconds - cursorSeconds);
+			double stopAt = AudioSettings.dspTime + remaining / state.SongRate;
+			foreach (AudioSource source in state.Sources)
+			{
+				if (source != null && source.clip != null) source.SetScheduledEndTime(stopAt);
+			}
+			return stopAt;
 		}
 
 		public static void SetVolume(uint id, float _volume)
@@ -1134,7 +1164,7 @@ namespace CriWare
 				return state.SuspendedTimeSeconds;
 			}
 
-			float pitch = state.PrimarySource.pitch;
+			float pitch = state.SongRate;
 			if (pitch <= 0f)
 			{
 				pitch = 1f;
@@ -1146,7 +1176,7 @@ namespace CriWare
 			AudioClip clip = state.PrimarySource.clip;
 			if (clip != null && clip.length > 0f)
 			{
-				playbackTimeSeconds = Mathf.Min(playbackTimeSeconds, clip.length);
+				playbackTimeSeconds = Mathf.Min(playbackTimeSeconds, state.SongLength);
 			}
 
 			return Mathf.Max(0f, playbackTimeSeconds);
@@ -1168,8 +1198,7 @@ namespace CriWare
 					continue;
 				}
 
-				int samples = (int)Math.Round((double)timeSeconds * clip.frequency);
-				source.timeSamples = Mathf.Clamp(samples, 0, clip.samples - 1);
+				source.timeSamples = ClipFrame(clip, timeSeconds, state.SourceStride);
 			}
 		}
 
@@ -1223,12 +1252,12 @@ namespace CriWare
 				return;
 			}
 
-			float audioSeconds = (float)samples / clip.frequency;
+			float audioSeconds = (float)((double)samples * state.SourceStride / clip.frequency);
 			float clockSeconds = GetMonotonicPlaybackTimeSeconds(state);
 			if (LatencyCapture.Active)
 				LatencyCapture.Record("audio_sample", noteId: (int)id, song: clockSeconds, note: audioSeconds,
 					value: (clockSeconds - audioSeconds) * 1000d);
-			if (clip.length > 0f && clockSeconds >= clip.length)
+			if (state.SongLength > 0f && clockSeconds >= state.SongLength)
 			{
 				// The clock is clamped at the end of the clip, so the offset there is meaningless.
 				return;
@@ -1243,7 +1272,7 @@ namespace CriWare
 		private static void ApplyDriftCorrection(PlaybackState state, uint id, long now, float clockSeconds, float audioSeconds,
 			AudioClockCorrection correction)
 		{
-			float pitch = state.PrimarySource.pitch;
+			float pitch = state.SongRate;
 			if (pitch <= 0f)
 			{
 				pitch = 1f;
@@ -1317,7 +1346,7 @@ namespace CriWare
 						// arrives (0.9 s on a test device). Freezing at the clock would then skip that
 						// much music on return; freeze where the audio actually stopped instead.
 						float clock = GetMonotonicPlaybackTimeSeconds(state);
-						float audio = state.PrimarySource.time;
+						float audio = state.PrimarySource.time * state.SourceStride;
 						state.SuspendedTimeSeconds = clock - audio > SUSPEND_FREEZE_THRESHOLD_SECONDS && audio > 0f
 							? audio
 							: clock;
@@ -1382,14 +1411,14 @@ namespace CriWare
 
 			AudioSource source = state.PrimarySource;
 			float clock = GetMonotonicPlaybackTimeSeconds(state);
-			float audio = source.time;
+			float audio = source.time * state.SourceStride;
 			LiveTrace.Write(LiveTraceCategory.Audio, string.Concat("sync ", reason, " id=", id.ToString(),
 				" clock=", clock.ToString("F3"), " audio=", audio.ToString("F3"),
 				" diff=", ((clock - audio) * 1000f).ToString("F0"), "ms paused=", state.Paused ? "1" : "0",
 				" playing=", source.isPlaying ? "1" : "0"));
 		}
 
-		private static uint AllocatePlaybackId()
+		internal static uint AllocatePlaybackId()
 		{
 			if (_nextPlaybackId == 0)
 			{

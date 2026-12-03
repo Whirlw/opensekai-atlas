@@ -7,7 +7,7 @@ namespace Sekai
     public sealed class LiveHudSkin : LiveSpriteSkin
     {
         private readonly Dictionary<string, MaterialSpriteSlot> _layouts = new();
-        public void BindLayout(string key, MaterialSpriteSlot layout) => _layouts.Add(key, layout);
+        public void BindLayout(string key, MaterialSpriteSlot layout) => _layouts[key] = layout;
         internal MaterialSpriteSlot Layout(string key) => _layouts.TryGetValue(key, out var spec) ? spec : null;
 
         internal Texture2D Ring(string key, out MaterialSpriteSlot spec)

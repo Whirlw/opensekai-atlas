@@ -18,6 +18,7 @@ using OpenSekai.Shared.Audio;
 using OpenSekai.Live.Conversion;
 using Sekai.Core;
 using Sekai.Core.Live;
+using OpenSekai.Shared.Diagnostics;
 
 namespace OpenSekai.App.Playback
 {
@@ -31,18 +32,25 @@ namespace OpenSekai.App.Playback
         private readonly IPackageAudioRegistrar _audio;
         private readonly ILiveDeckSelection _deckSelection;
         private readonly IPlayHistoryRecorder _playHistory;
-        private readonly Func<MaterialPackStore> _materialStore;
+        private Func<Task<MaterialPackStore>> _materialStore;
         private bool _releaseOnSceneExit;
 
         /// <summary>The process-wide service, wired to the retained singletons.</summary>
         public static PlayService Instance { get; } = CreateDefault(SongPackageManager.Shared, LiveSettingsStore.Shared);
 
-        internal static PlayService CreateDefault(SongPackageManager packages, LiveSettingsStore settings) => new PlayService(
-            packages, settings, new LegacyPlayBootPublisher(),
-            new LegacyPlaySurface(),
-            new LegacyPackageAudioRegistrar(packages),
-            new LegacyLiveDeckSelection(),
-            new Library.CustomScorePlayHistoryRecorder(), () => MaterialPackStore.Shared);
+        internal static PlayService CreateDefault(SongPackageManager packages, LiveSettingsStore settings)
+        {
+            var service = new PlayService(
+                packages, settings, new LegacyPlayBootPublisher(),
+                new LegacyPlaySurface(),
+                new LegacyPackageAudioRegistrar(packages),
+                new LegacyLiveDeckSelection(),
+                new Library.CustomScorePlayHistoryRecorder());
+            // The first start of a run reads and checks the resource pack index (~110 ms on a Dimensity
+            // 8100); off Unity's thread it no longer holds the loading overlay's fade-in.
+            service._materialStore = MaterialPackStore.OpenSharedAsync;
+            return service;
+        }
 
         public bool IsStarting { get; private set; }
 
@@ -61,7 +69,7 @@ namespace OpenSekai.App.Playback
             _audio = audio ?? throw new ArgumentNullException(nameof(audio));
             _deckSelection = deckSelection ?? throw new ArgumentNullException(nameof(deckSelection));
             _playHistory = playHistory ?? throw new ArgumentNullException(nameof(playHistory));
-            _materialStore = materialStore;
+            if (materialStore != null) _materialStore = () => Task.FromResult(materialStore());
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -70,8 +78,12 @@ namespace OpenSekai.App.Playback
             Instance.ReleaseStartLock();
         }
 
-        public async UniTask<PlayStartResult> StartAsync(
-            PlayRequest request, CancellationToken cancellationToken, Action<string> progress = null)
+        public UniTask<PlayStartResult> StartAsync(
+            PlayRequest request, CancellationToken cancellationToken, Action<string> progress = null) =>
+            StartAsync(request, cancellationToken, progress, null, null);
+
+        internal async UniTask<PlayStartResult> StartAsync(PlayRequest request, CancellationToken cancellationToken,
+            Action<string> progress, MaterialPackStore previewStore, PlaybackSettingsSnapshot previewSettings)
         {
             if (IsStarting)
             {
@@ -101,7 +113,7 @@ namespace OpenSekai.App.Playback
                 {
                     return Result(PlayStartStatus.Failed, "曲库界面尚未就绪。");
                 }
-                progress?.Invoke("正在读取谱面...");
+                progress?.Invoke("正在读取谱面…");
                 await UniTask.DelayFrame(1, cancellationToken: cancellationToken);
                 if (request.DanSong == null && !await _surface.PrepareLiveLoadingAsync(cancellationToken))
                 {
@@ -109,10 +121,15 @@ namespace OpenSekai.App.Playback
                 }
 
                 SongPackage cached = temporary?.Metadata ?? _packages.FindCachedItem(request.PackageDirectory)?.Entry;
-                PlaybackSettingsSnapshot settings = _settings.CaptureSnapshot();
-                if (_materialStore != null)
+                PlaybackSettingsSnapshot settings = previewSettings ?? _settings.CaptureSnapshot();
+                if (previewStore != null || _materialStore != null)
                 {
-                    try { material = new MaterialAudioPreparation(_materialStore()); }
+                    try
+                    {
+                        MaterialPackStore store = previewStore ?? await _materialStore();
+                        cancellationToken.ThrowIfCancellationRequested();
+                        using (FrameSpans.Measure("play.material")) material = new MaterialAudioPreparation(store);
+                    }
                     catch (Exception e) when (e is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
                     {
                         materialDiagnostics.Add("资源包索引：" + e.Message);
@@ -124,22 +141,22 @@ namespace OpenSekai.App.Playback
                     settings = settings.WithBuiltinSets(material.Builtin.Notes - 1, material.Builtin.HitFx - 1, material.Builtin.Audio - 1);
                 LiveBundleBuildData config = ResourceCatalog.LiveBundleConfig.Load();
                 if (config == null) throw new InvalidOperationException("Live bundle configuration is missing.");
-                var conversion = new ChartConversionSettings(config);
+                var conversion = new ChartConversionSettings(config, request.ConstantScroll);
                 var (entry, chart, chartHash) = await Task.Run(
                     () => PrepareChart(request, cached, conversion, settings, cancellationToken), cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!IsRequestSceneReady(request))
-                    return Result(PlayStartStatus.Failed, "曲库状态已变化，请重新开始游玩。");
+                    return Result(PlayStartStatus.Failed, "当前界面已切换，请返回后重试。");
                 if (chart == null || !chart.HasPlayableNotes)
                 {
                     if (chart?.NextRush == null || chart.Score?.HasVisualNotes != true)
                         return Result(PlayStartStatus.Failed, "没有可游玩的音符。");
                     if (!request.IsAuto)
-                        return Result(PlayStartStatus.Failed, "此谱面仅含装饰，请选择自动游玩。");
+                        return Result(PlayStartStatus.Failed, "此谱面仅含装饰，请选择「自动演奏」。");
                 }
                 _surface.BeginSession(chartHash);
                 cancellationToken.ThrowIfCancellationRequested();
-                progress?.Invoke("正在加载音频...");
+                progress?.Invoke("正在加载音乐…");
                 audioRegistrationStarted = true;
                 if (temporary != null)
                 {
@@ -147,30 +164,41 @@ namespace OpenSekai.App.Playback
                 }
                 else if (!await _audio.RegisterAsync(entry, cancellationToken))
                 {
-                    return Result(PlayStartStatus.Failed, "无法加载音频文件。");
+                    return Result(PlayStartStatus.Failed, "无法加载音乐文件。");
                 }
                 cancellationToken.ThrowIfCancellationRequested();
+                double audioDuration = request.Practice != null || request.DanSong is { Rate: not 1f } ? await _audio.PreparePracticeAsync(cancellationToken) : 0;
                 if (material != null) await material.PrepareAsync(materialDiagnostics, cancellationToken);
-                PlaySession session = PlaySession.FromChart(request, entry, chart, config, settings, material?.Audio, material?.Combo, material?.Judgment, material?.HitFx, material?.Notes, material?.Lane, material?.Background, material?.Hud, material?.ResultFx);
-                FreeLiveBootData boot = LegacyLiveBootAdapter.Create(session, _deckSelection.SelectedDeckId);
+                PlaySession session;
+                FreeLiveBootData boot;
+                using (FrameSpans.Measure("play.session"))
+                {
+                    session = PlaySession.FromChart(request, entry, chart, config, settings, material?.Audio, material?.Combo, material?.Judgment, material?.HitFx, material?.Notes, material?.Lane, material?.Background, material?.Hud, material?.ResultFx);
+                    boot = LegacyLiveBootAdapter.Create(session, _deckSelection.SelectedDeckId);
+                }
+                if (boot.Practice != null && !boot.ResolvePracticeRange(audioDuration))
+                    return Result(PlayStartStatus.Failed, "练习片段超出谱面与歌曲的范围，请调整起止时间。");
                 boot.CustomMusicScoreKey = chartHash;
-                boot.CustomMusicScoreRanked = request.DanRanked ?? temporary?.Ranked ??
-                    ((await ChartRankLookup.ReadInstalledAsync(SongPackageSource.Read(entry), entry))?.Matches(chartHash, entry.Manifest.playLevel) == true);
+                boot.Death = request.Death;
+                boot.ConstantScroll = request.ConstantScroll;
+                boot.Perfect = request.Perfect;
+                boot.CustomMusicScoreRanked = !request.ConstantScroll && !request.IsAuto && request.Practice == null && (request.DanRanked ?? temporary?.Ranked ??
+                    ((await ChartRankLookup.ReadInstalledAsync(SongPackageSource.Read(entry), entry))?.Matches(chartHash, entry.Manifest.playLevel) == true));
                 boot.DanSong = request.DanSong;
                 boot.RecordRetryStart = OpenSekai.App.Library.PlayerProfileStore.Local.RecordRetryStart;
                 if (!string.IsNullOrEmpty(chartHash) && request.RetryFrom?.ScoreKey == chartHash &&
-                    request.RetryFrom.Eligibility is not (RankingEligibility.TestPlay or RankingEligibility.Auto))
+                    request.RetryFrom.Eligibility is not (RankingEligibility.TestPlay or RankingEligibility.Auto or RankingEligibility.Practice))
                 {
                     boot.RetrySourceId = request.RetryFrom.PlayId;
                     boot.RetrySource = "result";
                 }
                 cancellationToken.ThrowIfCancellationRequested();
-                string message = request.IsAuto ? "正在开始自动游玩..." : "正在开始游玩...";
+                string message = request.IsAuto ? "正在开始自动演奏…" : "正在开始游玩…";
                 progress?.Invoke(message);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!IsRequestSceneReady(request))
                 {
-                    return Result(PlayStartStatus.Failed, "曲库状态已变化，请重新开始游玩。");
+                    return Result(PlayStartStatus.Failed, "当前界面已切换，请返回后重试。");
                 }
 
                 _surface.SubscribeSceneExit(ReleaseStartLock);
@@ -180,11 +208,14 @@ namespace OpenSekai.App.Playback
                 // builds its own context, so the App-side implementation travels through the Game's
                 // registration slot, never through a Game -> App reference.
                 PlayHistoryRecorder.Current = _playHistory;
-                _boot.Publish(boot);
+                using (FrameSpans.Measure("play.publish")) _boot.Publish(boot);
                 bootPublished = true;
-                _surface.ForceFinishTransition();
-                if (request.DanSong != null) _surface.EnterCore();
-                else _surface.PushLiveLoading();
+                using (FrameSpans.Measure("play.enter"))
+                {
+                    _surface.ForceFinishTransition();
+                    if (request.DanSong != null) _surface.EnterCore();
+                    else _surface.PushLiveLoading();
+                }
                 transitionAccepted = true;
                 if (materialDiagnostics.Count > 0)
                     Debug.LogWarning("[MaterialPack] 使用内置资源：" + string.Join(" / ", materialDiagnostics));
@@ -250,7 +281,7 @@ namespace OpenSekai.App.Playback
             SongPackage entry = cached ?? SongPackageStorage.LoadEntry(request.PackageDirectory);
             if (entry == null) throw new InvalidDataException("无法加载曲包信息。");
             if (temporary == null && !File.Exists(entry.ScorePath)) throw new InvalidDataException("找不到谱面文件。");
-            if (temporary == null && !File.Exists(entry.AudioPath)) throw new InvalidDataException("找不到音频文件。");
+            if (temporary == null && !File.Exists(entry.AudioPath)) throw new InvalidDataException("找不到音乐文件。");
             token.ThrowIfCancellationRequested();
             var chart = temporary == null
                 ? RuntimeChartLoader.Load(entry, config, settings.ShowSimultaneousLine, settings.IsMirror)
@@ -261,7 +292,7 @@ namespace OpenSekai.App.Playback
 
         private static async UniTask RegisterTemporaryAudio(TemporarySongPackage package, CancellationToken token)
         {
-            if (package.Audio == null) throw new InvalidDataException("临时音频已释放，请返回服务器重新游玩。");
+            if (package.Audio == null) throw new InvalidDataException("临时游玩的音乐已释放，请返回服务器再点「临时游玩」。");
             var sound = SoundManager.Instance;
             sound.IngameBgmGain = 1f;
             PackageAudio.RegisterClip(package.Metadata, package.Audio, ownsClip: false);

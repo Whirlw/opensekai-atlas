@@ -93,27 +93,6 @@ namespace Sekai.Live
 			NoteArray = noteArray;
 		}
 
-		public float GetTimeSignature(int barIndex)
-		{
-			if (musicScoreInfoArray == null)
-			{
-				return 4f;
-			}
-
-			float timeSignature = 4f;
-			foreach (MusicScoreInfo info in musicScoreInfoArray)
-			{
-				if (info.bar > barIndex)
-				{
-					break;
-				}
-
-				timeSignature = info.timeSignature;
-			}
-
-			return timeSignature;
-		}
-
 		public void Update(float time)
 		{
 			GetMusicScoreInfoFromTime(time, out CurrentFrameInfo);
@@ -130,21 +109,6 @@ namespace Sekai.Live
 			MusicScoreInfo info = musicScoreInfoArray[index];
 			float barDuration = GetBarDuration(info);
 			return info.time + barDuration * (bar - info.bar) + barDuration * (barProgress - info.barProgress);
-		}
-
-		public int GetCurrentBar(float currentTimeMs)
-		{
-			if (musicScoreInfoArray == null || musicScoreInfoArray.Length == 0)
-			{
-				return 0;
-			}
-
-			int index = FindScoreInfoIndexForTime(currentTimeMs);
-			MusicScoreInfo info = musicScoreInfoArray[index];
-			float elapsedSec = (currentTimeMs - info.time) / 1000f;
-			float barDuration = GetBarDuration(info);
-			int elapsedBars = barDuration <= 0f ? 0 : (int)Math.Floor(elapsedSec / barDuration);
-			return info.bar + elapsedBars;
 		}
 
 		public static MusicScoreInfo GenerateNoteMusicScoreInfo(int bar, float barProgress, MusicScoreInfo[] musicScoreInfos)
@@ -236,62 +200,6 @@ namespace Sekai.Live
 			}
 		}
 
-		public List<string> CompareWith(MusicScore other, float tolerance = 0.001f)
-		{
-			List<string> differences = new List<string>();
-			if (other == null)
-			{
-				differences.Add("other is null");
-				return differences;
-			}
-
-			int thisInfoCount = musicScoreInfoArray?.Length ?? 0;
-			int otherInfoCount = other.musicScoreInfoArray?.Length ?? 0;
-			if (thisInfoCount != otherInfoCount)
-			{
-				differences.Add($"musicScoreInfoArray length: {thisInfoCount} != {otherInfoCount}");
-			}
-
-			int compareInfoCount = Math.Min(thisInfoCount, otherInfoCount);
-			for (int i = 0; i < compareInfoCount; i++)
-			{
-				differences.AddRange(CompareMusicScoreInfo(musicScoreInfoArray[i], other.musicScoreInfoArray[i], tolerance, $"musicScoreInfoArray[{i}]"));
-			}
-
-			int thisEventCount = EventArray?.Length ?? 0;
-			int otherEventCount = other.EventArray?.Length ?? 0;
-			if (thisEventCount != otherEventCount)
-			{
-				differences.Add($"EventArray length: {thisEventCount} != {otherEventCount}");
-			}
-
-			int thisNoteCount = NoteArray?.Length ?? 0;
-			int otherNoteCount = other.NoteArray?.Length ?? 0;
-			if (thisNoteCount != otherNoteCount)
-			{
-				differences.Add($"NoteArray length: {thisNoteCount} != {otherNoteCount}");
-			}
-
-			return differences;
-		}
-
-		private List<string> CompareMusicScoreInfo(MusicScoreInfo thisInfo, MusicScoreInfo otherInfo, float tolerance, string prefix)
-		{
-			List<string> differences = new List<string>();
-			if (thisInfo.bar != otherInfo.bar)
-			{
-				differences.Add($"{prefix}.bar: {thisInfo.bar} != {otherInfo.bar}");
-			}
-
-			AddFloatDifference(differences, thisInfo.barProgress, otherInfo.barProgress, tolerance, $"{prefix}.barProgress");
-			AddFloatDifference(differences, thisInfo.time, otherInfo.time, tolerance, $"{prefix}.time");
-			AddFloatDifference(differences, thisInfo.bpm, otherInfo.bpm, tolerance, $"{prefix}.bpm");
-			AddFloatDifference(differences, thisInfo.timeSignature, otherInfo.timeSignature, tolerance, $"{prefix}.timeSignature");
-			AddFloatDifference(differences, thisInfo.speedRatio, otherInfo.speedRatio, tolerance, $"{prefix}.speedRatio");
-			AddFloatDifference(differences, thisInfo.seVolume, otherInfo.seVolume, tolerance, $"{prefix}.seVolume");
-			return differences;
-		}
-
 		private static int FindScoreInfoIndexForBar(int bar, float barProgress, MusicScoreInfo[] infos)
 		{
 			for (int i = 0; i < infos.Length; i++)
@@ -331,14 +239,6 @@ namespace Sekai.Live
 			}
 
 			return info.timeSignature * 60f / info.bpm;
-		}
-
-		private static void AddFloatDifference(List<string> differences, float left, float right, float tolerance, string prefix)
-		{
-			if (Math.Abs(left - right) > tolerance)
-			{
-				differences.Add($"{prefix}: {left} != {right}");
-			}
 		}
 	}
 }

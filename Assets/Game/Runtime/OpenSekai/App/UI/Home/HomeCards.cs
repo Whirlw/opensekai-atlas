@@ -37,8 +37,7 @@ namespace OpenSekai.App.UI
             Content = LibraryUi.CreateRect("Content", Surface.transform);
             LibraryUi.Stretch(Content);
 
-            Outline = LibraryWidgets.Shape("Outline", Body, LibraryShapes.Ring(radius, 1f), LibraryTheme.Colors.Hairline);
-            LibraryUi.Stretch(Outline.rectTransform);
+            Outline = LibraryWidgets.Outline(Surface, radius, Body);
 
             Button = Surface.gameObject.AddComponent<Button>();
             Button.targetGraphic = Surface;
@@ -60,6 +59,25 @@ namespace OpenSekai.App.UI
         internal Image Highlight { get; }
         internal RectTransform Content { get; }
         internal Button Button { get; }
+
+        private MotionHandle _shake;
+
+        /// <summary>Shakes the card from side to side: what a tap on a part that is not available does.</summary>
+        internal void Shake()
+        {
+            _shake.TryCancel();
+            RectTransform body = Body;
+            _shake = LMotion.Shake.Create(0f, 14f, 0.42f)
+                .WithFrequency(9)
+                .WithDampingRatio(0.75f)
+                .WithRandomSeed(1117)
+                .WithScheduler(HomeMotion.Scheduler)
+                .WithOnComplete(() => body.anchoredPosition = Vector2.zero)
+                .WithOnCancel(() => body.anchoredPosition = Vector2.zero)
+                .Bind(x => body.anchoredPosition = new Vector2(x, 0f));
+        }
+
+        internal void StopShake() => _shake.TryCancel();
 
         /// <summary>
         /// 0 leaves the card in its own colors; 1 is the page ground it grows into when it opens
@@ -108,6 +126,8 @@ namespace OpenSekai.App.UI
     /// </summary>
     internal sealed class HomeLibraryCard : IHomeCard
     {
+        private const string DESCRIPTION = "导入曲包 · 试听音乐 · 开始演奏";
+
         private const int COLUMNS = 3;
         private const int ROWS = 6;
         private const float TEXT_WIDTH = 600f;
@@ -222,7 +242,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(title.rectTransform, topLeft, topLeft, new Vector2(pad - 4f, -pad - 34f), new Vector2(TEXT_WIDTH, 120f));
 
             _description = LibraryWidgets.Label(
-                "Description", copyRoot, "导入曲包 · 试听预览 · 开始演奏", 23f, LibraryTheme.Colors.TextSecondary);
+                "Description", copyRoot, DESCRIPTION, 23f, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.Place(_description.rectTransform, topLeft, topLeft, new Vector2(pad, -pad - 160f),
                 new Vector2(TEXT_WIDTH - pad - 24f, 34f));
 
@@ -232,7 +252,7 @@ namespace OpenSekai.App.UI
             _ctaGlow.raycastTarget = false;
             LibraryWidgets.Place(_ctaGlow.rectTransform, bottomLeft, new Vector2(0.5f, 0.5f),
                 new Vector2(pad + CTA_WIDTH * 0.5f, pad + CTA_HEIGHT * 0.5f - 6f), new Vector2(CTA_WIDTH * 1.9f, CTA_HEIGHT * 2.6f));
-            _cta = LibraryWidgets.Panel("Cta", copyRoot, CTA_HEIGHT * 0.5f, LibraryTheme.Colors.DefaultAccent);
+            _cta = LibraryWidgets.Panel("Cta", copyRoot, LibraryTheme.Radius.Pill(CTA_HEIGHT), LibraryTheme.Colors.DefaultAccent);
             LibraryWidgets.Place(_cta.rectTransform, bottomLeft, bottomLeft, new Vector2(pad, pad), new Vector2(CTA_WIDTH, CTA_HEIGHT));
             TextMeshProUGUI ctaLabel = LibraryWidgets.Label(
                 "Label", _cta.transform, "进入曲库", 26f, LibraryTheme.Colors.TextOnAccent, FontStyles.Bold, TextAlignmentOptions.Left);
@@ -263,7 +283,8 @@ namespace OpenSekai.App.UI
             // Two big numbers above it.
             float statsBottom = recentBottom + 56f + 34f;
             _packageCount = Stat(copyRoot, "Packages", "曲包", new Vector2(pad, statsBottom));
-            _playCount = Stat(copyRoot, "Plays", "次游玩", new Vector2(pad + 220f, statsBottom));
+            // Only the songs still here: the profile card beside it counts every run, deleted songs too (X-G7).
+            _playCount = Stat(copyRoot, "Plays", "次游玩（现有曲包）", new Vector2(pad + 220f, statsBottom));
 
             SetAccent(LibraryTheme.Colors.DefaultAccent, JacketPalette.Default.Glow);
             SetSummary(HomeLibrarySummary.Empty);
@@ -281,11 +302,11 @@ namespace OpenSekai.App.UI
             ApplyCount(_counted);
             if (_summary.PackageCount == 0)
             {
-                _description.text = "还没有曲包，进去导入第一首吧";
+                _description.text = "曲库为空，导入曲包即可游玩";
             }
             else
             {
-                _description.text = "导入曲包 · 试听预览 · 开始演奏";
+                _description.text = DESCRIPTION;
             }
 
             if (string.IsNullOrEmpty(_summary.RecentTitle))
@@ -460,7 +481,6 @@ namespace OpenSekai.App.UI
         private readonly Image _chip;
         private readonly TextMeshProUGUI _chipLabel;
         private readonly IHomeCardArt _art;
-        private MotionHandle _shake;
 
         internal HomeFeatureCard(
             Transform parent, string name, string eyebrow, string title, string description, Color32 tint,
@@ -469,7 +489,7 @@ namespace OpenSekai.App.UI
             _frame = new HomeCardFrame(parent, name, HomeTheme.Layout.CARD_RADIUS, null, 0.975f);
             _frame.Button.onClick.AddListener(() =>
             {
-                if (!available) Shake();
+                if (!available) _frame.Shake();
                 _art?.Poke();
                 onClick?.Invoke();
             });
@@ -506,7 +526,7 @@ namespace OpenSekai.App.UI
             // 即将推出 chip with a breathing light.
             const float CHIP_HEIGHT = 46f;
             const float CHIP_WIDTH = 158f;
-            Image chip = LibraryWidgets.Panel("Soon", content, CHIP_HEIGHT * 0.5f, HomeTheme.Colors.Chip);
+            Image chip = LibraryWidgets.Panel("Soon", content, LibraryTheme.Radius.Pill(CHIP_HEIGHT), HomeTheme.Colors.Chip);
             _chip = chip;
             LibraryWidgets.Outline(chip, CHIP_HEIGHT * 0.5f);
             LibraryWidgets.Place(chip.rectTransform, Vector2.zero, Vector2.zero, new Vector2(pad, pad - 4f), new Vector2(CHIP_WIDTH, CHIP_HEIGHT));
@@ -514,6 +534,8 @@ namespace OpenSekai.App.UI
             _statusDot.sprite = LibraryShapes.RoundedRect(5f);
             _statusDot.type = Image.Type.Sliced;
             _statusDot.raycastTarget = false;
+            // It pulses every frame: on a canvas of its own, so the card's frame is not batched again with it (X-G4).
+            _statusDot.gameObject.AddComponent<Canvas>();
             LibraryWidgets.Place(_statusDot.rectTransform, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(26f, 0f), new Vector2(10f, 10f));
             TextMeshProUGUI chipLabel = LibraryWidgets.Label(
                 "Label", chip.transform, status ?? (available ? "进入社区" : "即将推出"), 19f, LibraryTheme.Colors.TextSecondary, FontStyles.Normal, TextAlignmentOptions.Left);
@@ -563,23 +585,9 @@ namespace OpenSekai.App.UI
             _art?.Tick(time);
         }
 
-        internal void Shake()
-        {
-            _shake.TryCancel();
-            RectTransform body = _frame.Body;
-            _shake = LMotion.Shake.Create(0f, 14f, 0.42f)
-                .WithFrequency(9)
-                .WithDampingRatio(0.75f)
-                .WithRandomSeed(1117)
-                .WithScheduler(HomeMotion.Scheduler)
-                .WithOnComplete(() => body.anchoredPosition = Vector2.zero)
-                .WithOnCancel(() => body.anchoredPosition = Vector2.zero)
-                .Bind(x => body.anchoredPosition = new Vector2(x, 0f));
-        }
-
         internal void Dispose()
         {
-            _shake.TryCancel();
+            _frame.StopShake();
             _art?.Dispose();
         }
     }

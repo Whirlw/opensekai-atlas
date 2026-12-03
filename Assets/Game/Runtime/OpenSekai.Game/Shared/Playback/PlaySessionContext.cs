@@ -12,10 +12,11 @@ namespace OpenSekai.Shared.Playback
     {
         /// <summary>
         /// Bump when judgement windows or scoring coefficients change.
+        /// 4 = 抬手、尾划、擦滑的窗口随倍速缩放；画面延迟不再改变擦滑的判定；同拍候选归属与扣血缩放（11-26 之后的改动）。
         /// 3 = Great 得 85% 基分，Bad 得 20% 基分。
         /// 2 = 1,000,000 改为按音符累积摊分（满判严格等于 1,000,000）；1 = 旧的 floor(1e6/n) 取整。
         /// </summary>
-        public const int RULES_VERSION = 3;
+        public const int RULES_VERSION = 4;
 
         public static string SessionId { get; private set; } = string.Empty;
         public static string ChartHash { get; private set; } = string.Empty;

@@ -64,7 +64,7 @@ namespace OpenSekai.App.Library
                     throw new InvalidDataException("Invalid challenge history reference.");
                 attempt.Validate(definition);
             }
-            if (archive.Worn?.Length != Medal.SLOTS || archive.Worn[0] != null && archive.Worn[0] == archive.Worn[1])
+            if (archive.Worn?.Length != Medal.SLOTS || archive.Worn.Where(key => key != null).GroupBy(key => key).Any(same => same.Count() > 1))
                 throw new InvalidDataException("Invalid worn medals.");
             // Achievements follow from the play history, which is not at hand here; a lost one just does not show.
             if (archive.Worn.Select(Medal.DanIdOf).Any(id => id != null && !archive.Earned().Contains(id)))
@@ -101,7 +101,14 @@ namespace OpenSekai.App.Library
         private string DanPath => Path.Combine(_directory, DAN_FILE);
         private DanArchive _cachedDan;
         private DanArchive ReadDanArchive() => _cachedDan ??= LoadDanArchive();
-        private DanArchive LoadDanArchive() => File.Exists(DanPath) ? DanArchive.Decode(File.ReadAllText(DanPath)) : new DanArchive();
+
+        internal (IReadOnlyList<string> Earned, IReadOnlyList<string> Worn) ReadDanMedalKeys()
+        {
+            var archive = ReadDanArchive();
+            return (archive.Earned(), Array.AsReadOnly(archive.Worn));
+        }
+        private DanArchive LoadDanArchive() =>
+            File.Exists(DanPath) ? DecodeOrSetAside(DanPath, DanArchive.Decode) ?? new DanArchive() : new DanArchive();
 
         public IReadOnlyList<DanDefinition> ReadDanDefinitions() =>
             Array.AsReadOnly(ReadDanArchive().DecodeDefinitions().Values.ToArray());
@@ -135,7 +142,6 @@ namespace OpenSekai.App.Library
             next.TakeOff(Medal.DanKey(id));
             WriteDan(next);
             History.InvalidateAchievements();
-            ForgetUnreachedClaims();
         }
 
         internal bool SaveDanAttempt(DanDefinition definition, DanAttempt attempt) =>
@@ -165,6 +171,21 @@ namespace OpenSekai.App.Library
                     History.AppendAchievement(AchievementEvent.FromSong(attempt, i));
             reached = AchievementIndex.NewlyReached(before, ReadAchievements());
             return firstAward;
+        }
+
+        /// <summary>
+        /// Removes an attempt whose first song never started. The attempt is saved before the song so
+        /// that ending the app mid-song still counts; a start that fails or is cancelled is no play.
+        /// </summary>
+        internal void DiscardUnplayedDanAttempt(string id)
+        {
+            RequireIdle();
+            var current = ReadDanArchive();
+            int index = current.Attempts.FindIndex(a => a.Id == id && a.Songs.Count == 0);
+            if (index < 0) return;
+            var next = current.Copy();
+            next.Attempts.RemoveAt(index);
+            WriteDan(next);
         }
 
         private void WriteDan(DanArchive archive)

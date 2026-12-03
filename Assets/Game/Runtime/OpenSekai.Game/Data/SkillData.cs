@@ -164,15 +164,5 @@ namespace Sekai
 		{
 			throw null;
 		}
-
-		private bool IsMatchUnitCountSkillCondition(MasterSkillEffect skillEffect, int unitCount)
-		{
-			throw null;
-		}
-
-		private int GetExcludeSpecifiedTypeUnitCount(int cardId, LiveDeckMember[] members)
-		{
-			throw null;
-		}
 	}
 }

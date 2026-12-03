@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -113,6 +114,9 @@ namespace OpenSekai.App.UI
             // A dedicated camera keeps the page self-contained (no ScreenManager camera stack),
             // and makes the UI capturable through camera-based screenshots.
             _uiCamera = CreateUiCamera();
+            // Off from the start for a page built out of sight: otherwise it draws a frame of itself
+            // before the first build step ends and ApplyVisibility runs.
+            _uiCamera.enabled = _visible && _presented;
             _page.AddComponent<AudioListener>();
             Sekai.SoundManager.NotifySceneAudioListenersChanged();
             Canvas canvas = _page.AddComponent<Canvas>();
@@ -136,6 +140,7 @@ namespace OpenSekai.App.UI
             _detailThumbnails = new JacketThumbnails(cacheDirectory, JacketThumbnails.DETAIL_SIZE, DETAIL_THUMBNAIL_CAPACITY);
 
             BuildBackground(root);
+            yield return null;
 
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
             RectTransform main = LibraryUi.CreateRect("Main", root);
@@ -157,9 +162,17 @@ namespace OpenSekai.App.UI
             detailRoot.anchorMax = new Vector2(1f, 1f);
             detailRoot.offsetMin = Vector2.zero;
             detailRoot.offsetMax = Vector2.zero;
-            _detail = new LibraryDetailPanel(detailRoot, LIST_PADDING_TOP, PlaySelected, presenter.OpenActionsForSelected, OnDetailsButton);
+            _detail = new LibraryDetailPanel(detailRoot, LIST_PADDING_TOP, PlaySelected, presenter.OpenActionsForSelected, OnDetailsButton, OpenModes,
+                stepwise: true);
+            while (_detail.Steps.MoveNext()) yield return null;
+            yield return null;
+            BuildModes(overlay);
+            yield return null;
+            _chartInfo = new LibraryChartInfoPanel(_page.transform, CheckChartRankAsync, stepwise: true);
+            while (_chartInfo.Steps.MoveNext()) yield return null;
+            yield return null;
             _preview = _page.AddComponent<LibraryPreview>();
-            _preview.Initialize(_detail);
+            _preview.Initialize(_detail, IsStill);
 
             _statusText = LibraryWidgets.Label(
                 "Status", root, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
@@ -176,17 +189,34 @@ namespace OpenSekai.App.UI
             ApplyVisibility();
         }
 
-        internal IEnumerable<object> BuildInitialListing()
+        /// <param name="atOnce">
+        /// True while the build is finished in one frame (back from a play): the steps that only spread
+        /// work over frames are left out rather than run back to back in it (R-G-g2).
+        /// </param>
+        internal IEnumerable<object> BuildInitialListing(Func<bool> atOnce = null)
         {
+            bool AtOnce() => atOnce?.Invoke() == true;
             // A hidden library can bind its first screen of jackets across frames while home scrolls.
-            _rowList.DeferBinding = _tileList.DeferBinding = !_presented;
+            bool deferred = !_presented && !AtOnce();
+            _rowList.DeferBinding = _tileList.DeferBinding = deferred;
             _presenter.Refresh();
-            if (!_presented)
+            if (deferred)
             {
                 yield return null;
-                while (!ActiveList.BindNextVisibleCell()) yield return null;
+                while (!AtOnce() && !ActiveList.BindNextVisibleCell()) yield return null;
             }
             _rowList.DeferBinding = _tileList.DeferBinding = false;
+            // Finished at once halfway through: the rest of the screen is bound now.
+            if (deferred && AtOnce()) ActiveList.Refresh();
+            // The other layout's cells, one a frame while the page is hidden: the first switch between list
+            // and grid made a screenful of them at once (~42 ms for the grid on a Dimensity 8100). Not when
+            // the page is finished at once, where they would all land in that frame.
+            if (AtOnce()) yield break;
+            VirtualListView other = ActiveList == _rowList ? _tileList : _rowList;
+            other.gameObject.SetActive(true);
+            while (!_presented && other.PrewarmCell(_items.Count)) yield return null;
+            // A switch while this ran made it the list on show.
+            other.gameObject.SetActive(other == ActiveList);
         }
 
         internal bool HasListing => _state != null;
@@ -209,8 +239,8 @@ namespace OpenSekai.App.UI
             float countWidth = Mathf.Min(count.rect.width, Mathf.Ceil(_countText.GetPreferredValues(_countText.text).x));
             _browseControls.offsetMin = new Vector2(count.anchoredPosition.x + countWidth + 16f, -BROWSE_CONTROL_HEIGHT * 0.5f);
 
-            RenderOptions(state);
-            RenderGroups(listing);
+            using (FrameSpans.Measure("library.options")) RenderOptions(state);
+            using (FrameSpans.Measure("library.groups")) RenderGroups(listing);
 
             _rowList.gameObject.SetActive(state.ViewMode == LibraryViewMode.List);
             _tileList.gameObject.SetActive(state.ViewMode == LibraryViewMode.Grid);
@@ -227,10 +257,10 @@ namespace OpenSekai.App.UI
                 list.ScrollTo(selectedIndex);
             }
 
-            if (_presented) PlayEnter(list);
+            using (FrameSpans.Measure("library.enter")) if (_presented) PlayEnter(list);
 
             _emptyText.gameObject.SetActive(_items.Count == 0);
-            _emptyText.text = listing.TotalCount == 0 ? "还没有曲包" : "没有符合条件的曲包";
+            _emptyText.text = listing.TotalCount == 0 ? "还没有曲包" : "没有符合条件的谱面";
             ShowDetail();
         }
 
@@ -508,6 +538,8 @@ namespace OpenSekai.App.UI
         internal void SetPresented(bool presented, bool animate)
         {
             _presented = presented;
+            if (presented && _modes != null) RefreshModes();
+            else if (!presented) _modes?.Close();
             _curtainMotion.TryCancel();
             _curtainMotion = default;
             if (_curtain != null)
@@ -515,7 +547,7 @@ namespace OpenSekai.App.UI
                 _curtain.gameObject.SetActive(false);
             }
 
-            ApplyVisibility();
+            using (FrameSpans.Measure("library.visibility")) ApplyVisibility();
             if (!presented || !animate || _curtain == null)
             {
                 return;
@@ -560,8 +592,26 @@ namespace OpenSekai.App.UI
         /// Closes whatever sits on top of the page for the Android back key. True when something
         /// took the key; while playback is starting the key is swallowed.
         /// </summary>
+        private LibraryModePanel _modes;
+
+        private void OpenModes() => _modes.Open();
+
+        private void BuildModes(RectTransform parent)
+        {
+            _modes = new LibraryModePanel(parent, RefreshModes);
+            RefreshModes();
+        }
+
+        private void RefreshModes()
+        {
+            _modes.Refresh();
+            _detail.RefreshModes();
+            foreach (var tag in _page.GetComponentsInChildren<LibraryRankedTint>(true)) tag.Refresh();
+        }
+
         internal bool TryHandleBack()
         {
+            if (_modes?.IsOpen == true) { _modes.Close(); return true; }
             if (_startingPlayback || (_loadingOverlay != null && _loadingOverlay.isActiveAndEnabled))
             {
                 return true;
@@ -684,7 +734,6 @@ namespace OpenSekai.App.UI
             {
                 case ChartInfoAccess.Open:
                     UiSound.Play(UiCue.Press);
-                    _chartInfo ??= new LibraryChartInfoPanel(_page.transform, CheckChartRankAsync);
                     _chartInfo.Show(item);
                     break;
                 case ChartInfoAccess.Check:
@@ -742,7 +791,7 @@ namespace OpenSekai.App.UI
             string charter = item.Entry?.Manifest?.userName;
             if (!string.IsNullOrWhiteSpace(charter))
             {
-                text += "  ·  谱面 " + charter.Trim();
+                text += "  ·  谱面作者 " + charter.Trim();
             }
             return text;
         }
@@ -768,6 +817,7 @@ namespace OpenSekai.App.UI
                 cell.Release();
             }
 
+            _modes?.Dispose();
             _detail?.Dispose();
             _detail = null;
             _chartInfo?.Dispose();
@@ -836,7 +886,7 @@ namespace OpenSekai.App.UI
             bool canPickFolder = LibraryImport.SupportsFolderPick;
             Button import = LibraryWidgets.PillButton("Import", bar, "导入",
                 canPickFolder ? null : _presenter.ImportZip, IMPORT_WIDTH, height,
-                new Color32(255, 255, 255, 26), LibraryTheme.Colors.TextPrimary,
+                LibraryTheme.Colors.Overlay(26), LibraryTheme.Colors.TextPrimary,
                 sound: canPickFolder ? UiCue.None : UiCue.Press);
             LibraryWidgets.Place((RectTransform)import.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                 new Vector2(-right, 0f), new Vector2(IMPORT_WIDTH, height));
@@ -871,7 +921,7 @@ namespace OpenSekai.App.UI
         internal static float AddSettingsButton(RectTransform bar, UnityEngine.Events.UnityAction openSettings) =>
             AddBarButton(bar, "Settings", LibraryIcon.Settings, openSettings, 0f, UiCue.None);
 
-        private static float AddBarButton(
+        internal static float AddBarButton(
             RectTransform bar, string name, LibraryIcon icon, UnityEngine.Events.UnityAction onClick, float right,
             UiCue sound = UiCue.Press)
         {
@@ -923,7 +973,7 @@ namespace OpenSekai.App.UI
             space.minWidth = 6f;
             space.flexibleWidth = 1f;
 
-            Image toggle = LibraryWidgets.Panel("ViewMode", _browseControls, HEIGHT * 0.5f, LibraryTheme.Colors.Control);
+            Image toggle = LibraryWidgets.Panel("ViewMode", _browseControls, LibraryTheme.Radius.Pill(HEIGHT), LibraryTheme.Colors.Control);
             toggle.rectTransform.sizeDelta = new Vector2(TOGGLE_WIDTH, HEIGHT);
             SetBrowseControlWidth(toggle.gameObject, TOGGLE_WIDTH, TOGGLE_WIDTH);
             LibraryWidgets.Outline(toggle, HEIGHT * 0.5f);
@@ -1115,8 +1165,19 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>Fades the visible cells in one after another, top to bottom.</summary>
+        /// <summary>
+        /// Nothing on the page moves: the curtain is up, the list has cascaded in and is not flinging. The song
+        /// preview starts only then; starting a streamed clip holds the frame ~32 ms on a Dimensity 8100.
+        /// </summary>
+        private bool IsStill() =>
+            Time.unscaledTime >= _movingUntil && !_curtainMotion.IsActive() && _rowList != null && !ActiveList.IsFlinging;
+
+        private float _movingUntil;
+
         private void PlayEnter(VirtualListView list)
         {
+            _movingUntil = Mathf.Max(_movingUntil,
+                Time.unscaledTime + MAX_STAGGERED_CELLS * LibraryTheme.Motion.STAGGER + LibraryTheme.Motion.STANDARD);
             int order = 0;
             for (int index = list.FirstActiveIndex; index < list.EndActiveIndex; index++)
             {

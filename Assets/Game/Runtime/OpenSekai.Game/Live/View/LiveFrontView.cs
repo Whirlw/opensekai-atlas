@@ -1,7 +1,10 @@
+using OpenSekai.Shared.Diagnostics;
 using OpenSekai.Shared.UI;
+using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Settings;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Sekai.Core;
 using Sekai.Core.Live;
 using UnityEngine;
@@ -103,21 +106,24 @@ namespace Sekai.Live
 		private NoteShowRateView noteShowRateView;
 
 		private Material _backgroundMaterial;
+		private Background2DView _backgroundView;
+		private float _backgroundFade;
 
 		private BaseLiveController _baseController;
 		private NotesViewManager _notesViewManager;
 		private LiveHitEffectSkin _hitFxSkin;
 		private TapEffectView _tapEffect;
 		private LongTapEffectView _longTapEffectView;
+		private bool _demoEffectsPrepared;
+		private bool _musicInfoOff;
 		private MusicInfoView _resolvedMusicInfo;
 		private MotionHandle _musicStartMotion;
 		private MotionHandle _backgroundMotion;
-		private MotionHandle _startVoiceMotion;
 		private MotionHandle _spriteAlphaMotion;
 		private MotionHandle _fadeMotion;
 		private readonly Dictionary<SpriteRenderer, float> _spriteRendererAlphaDict = new Dictionary<SpriteRenderer, float>();
-		private LiveMusicData.CollaborationModeState _collaborationModeState;
 		private bool _isAuto;
+		private AccuracyBarView _accuracyBar;
 		private bool _isPlayedHaptic;
 		private int _life;
 		private int _lastScreenWidth;
@@ -136,15 +142,60 @@ namespace Sekai.Live
 		internal void SetupHud(LiveHudSkin skin, LiveMusicData musicData)
 		{
 			_hudBindings.Setup(transform, skin);
-			lifeView?.Setup(OnPause, (_baseController?.BootData as FreeLiveBootData)?.DanSong?.InitialLife);
+			var dan = (_baseController?.BootData as FreeLiveBootData)?.DanSong;
+			lifeView?.Setup(dan?.AllowPause == false ? null : OnPause, dan?.InitialLife);
 			scoreView?.Setup(musicData, skin);
 		}
 
 		public override void Setup(BaseLiveController controller)
 		{
+			foreach (object _ in SetupSteps(controller)) { }
+		}
+
+		/// <summary>
+		/// The view's setup a piece per step: the cameras and child views, the HUD, the judgment views,
+		/// the lane, the note views, then the effects and the layout. The view is awake between steps;
+		/// <see cref="Update"/> leaves the layout alone until the last step lays it out.
+		/// </summary>
+		public override IEnumerable<object> SetupSteps(BaseLiveController controller)
+		{
+			using (FrameSpans.Measure("front.begin")) BeginSetup(controller);
+			yield return null;
+			var boot = controller?.BootData as FreeLiveBootData;
+			using (FrameSpans.Measure("front.hud")) SetupHud(boot?.HudSkin, controller?.BootData?.MusicData);
+			yield return null;
+			using (FrameSpans.Measure("front.judgment"))
+			{
+				comboView?.Setup(controller?.Settings?.UseAllPerfectEffect ?? false, boot?.ComboSkin);
+				judgmentView?.Setup(boot?.JudgmentSkin, controller?.Settings?.UsesAutoFakePerfectMode ?? false);
+				judgmentDescriptionView?.Setup(boot?.JudgmentSkin, controller?.Settings);
+				countdownView?.Setup();
+				_hitFxSkin = boot?.HitFxSkin;
+				screenEffectView?.Setup(_hitFxSkin);
+			}
+
+			yield return null;
+			using (FrameSpans.Measure("front.info"))
+			{
+				using (FrameSpans.Measure("info.cutin")) cutinManager?.Setup(controller?.BootData);
+				using (FrameSpans.Measure("info.music")) if (!_musicInfoOff) musicInfo?.Setup(controller?.BootData);
+				using (FrameSpans.Measure("info.showRate")) noteShowRateView?.Setup(controller?.Settings);
+				using (FrameSpans.Measure("info.autoLive"))
+					consecutiveAutoLiveView?.Setup(OnConsecutiveAutoLivePause, OnConsecutiveAutoLiveResume, OnConsecutiveAutoLiveFinish, frontViewCamera);
+			}
+
+			yield return null;
+			using (FrameSpans.Measure("front.lane")) laneView?.Setup(controller?.Settings, boot?.LaneSkin);
+			yield return null;
+			using (FrameSpans.Measure("front.notes")) SetupNotesView();
+			yield return null;
+			using (FrameSpans.Measure("front.finish")) FinishSetup(boot);
+		}
+
+		private void BeginSetup(BaseLiveController controller)
+		{
 			base.Setup(controller);
 			_baseController = controller;
-			_collaborationModeState = controller?.BootData?.MusicData?.CollaboModeState ?? LiveMusicData.CollaborationModeState.Off;
 			_life = LiveConfig.Life;
 			_isAuto = controller?.BootData?.IsAuto == true;
 			SetupCameras();
@@ -152,29 +203,29 @@ namespace Sekai.Live
 			SetupBackgroundMaterial(controller);
 			SetupDeadMask();
 			ResolveChildViews();
-			var boot = controller?.BootData as FreeLiveBootData;
-			SetupHud(boot?.HudSkin, controller?.BootData?.MusicData);
-			comboView?.Setup(controller?.Settings?.UseAllPerfectEffect ?? false, boot?.ComboSkin);
-			judgmentView?.Setup(boot?.JudgmentSkin, controller?.Settings?.UsesAutoFakePerfectMode ?? false);
-			judgmentDescriptionView?.Setup(boot?.JudgmentSkin, controller?.Settings);
-			countdownView?.Setup();
-			_hitFxSkin = boot?.HitFxSkin;
-			screenEffectView?.Setup(_hitFxSkin);
-			cutinManager?.Setup(controller?.BootData);
-			musicInfo?.Setup(controller?.BootData);
-			noteShowRateView?.Setup(controller?.Settings);
-			consecutiveAutoLiveView?.Setup(OnConsecutiveAutoLivePause, OnConsecutiveAutoLiveResume, OnConsecutiveAutoLiveFinish, frontViewCamera);
-			laneView?.Setup(controller?.Settings, boot?.LaneSkin);
-			SetupNotesView();
-			SetupTapEffect();
-			RefreshScreenDependentLayout(force: true);
-			CacheSpriteRendererAlpha();
-			UpdateSpriteAlpha(0f);
+			if (controller?.Settings?.ShowAccuracyBar == true && !_isAuto)
+				_accuracyBar = AccuracyBarView.Create(transform);
+			// Update lays the view out when the screen size changes; the last step does it once, so until
+			// then it should see nothing new.
+			_lastScreenWidth = Screen.width;
+			_lastScreenHeight = Screen.height;
+		}
+
+		private void FinishSetup(FreeLiveBootData boot)
+		{
+			using (FrameSpans.Measure("finish.tapEffect")) SetupTapEffect();
+			using (FrameSpans.Measure("finish.layout")) RefreshScreenDependentLayout(force: true);
+			using (FrameSpans.Measure("finish.alpha"))
+			{
+				CacheSpriteRendererAlpha();
+				UpdateSpriteAlpha(0f);
+			}
+
 			if (autoLabel != null)
 			{
 				autoLabel.SetActive(false);
 			}
-			liveResultView?.Setup(ShouldPlayVoiceSE(), boot?.ResultFxSkin);
+			using (FrameSpans.Measure("finish.result")) liveResultView?.Setup(boot?.ResultFxSkin);
 		}
 
 		public override void OnLoad()
@@ -186,6 +237,7 @@ namespace Sekai.Live
 
 		public override void OnUnload()
 		{
+			if (_accuracyBar != null) _accuracyBar.Remove();
 			_hitFxSkin?.ResetPlayback();
 			_longTapEffectView?.Clear();
 			CancelMotions();
@@ -196,6 +248,12 @@ namespace Sekai.Live
 
 		public override void MusicStart(float musicTime)
 		{
+			// Keep the page's ground behind its exit animation until the clip cover takes over.
+			if (IsClip && fade != null)
+			{
+				fade.color = UiTheme.Current.Ground;
+				fade.enabled = true;
+			}
 			bool skipMusicInfo = _baseController?.BootData?.IsCustomMusicScore == true &&
 				_baseController?.BootData?.LiveSettingData?.SkipsCustomMusicScoreMusicInfo == true;
 
@@ -211,7 +269,7 @@ namespace Sekai.Live
 				{
 					musicInfoView.gameObject.SetActive(false);
 				}
-				SetBackgroundBrightness(GetTargetBackgroundBrightness());
+				SetBackgroundFade(1f);
 				return;
 			}
 
@@ -232,7 +290,7 @@ namespace Sekai.Live
 						// The callback fires once the page has faded out completely.
 						info.Play(1f, false, 0f, () => _introFinished = true, null);
 					}
-					FadeInBackground(() => PlayStartVoice(1f));
+					FadeInBackground();
 				});
 				return;
 			}
@@ -241,7 +299,7 @@ namespace Sekai.Live
 			LiveEntryCurtain.Release();
 			ResolveMusicInfo()?.Play(1f, false, 0f, null, null);
 			_introFinished = true;
-			SetBackgroundBrightness(GetTargetBackgroundBrightness());
+			SetBackgroundFade(1f);
 		}
 
 		private bool _introFinished = true;
@@ -280,15 +338,18 @@ namespace Sekai.Live
 
 		public override void RhythmGameStart()
 		{
+			if (_accuracyBar != null) _accuracyBar.gameObject.SetActive(true);
 			lifeView?.CalculateButtonBounds(frontViewCamera);
 			consecutiveAutoLiveView?.CalculateButtonBounds(frontViewCamera);
 			FadeIn();
 		}
 
-		public override void OnUpdate(float musicTime)
+		public override void OnUpdate(float musicTime) =>
+			OnUpdateFrame(musicTime, (float)(_baseController?.BootData?.MusicData?.AudioToChartTime(musicTime) ?? musicTime));
+
+		internal override void OnUpdateFrame(float musicTime, float viewTime)
 		{
 			_isPlayedHaptic = false;
-			float viewTime = (float)(_baseController?.BootData?.MusicData?.AudioToChartTime(musicTime) ?? musicTime);
 			_notesViewManager?.OnUpdate(viewTime);
 			_longTapEffectView?.Excute(viewTime);
 			UpdateLaneMask();
@@ -303,6 +364,9 @@ namespace Sekai.Live
 		{
 			_notesViewManager?.CreateNotePool(_baseController, notePoolCount);
 		}
+
+		public override IEnumerable<object> CreateNotePoolSteps(Dictionary<(NoteCategory, NoteType), int> notePoolCount) =>
+			_notesViewManager != null ? _notesViewManager.CreateNotePoolSteps(_baseController, notePoolCount) : System.Array.Empty<object>();
 
 		public override void SpawnNote(NoteBase note)
 		{
@@ -334,7 +398,14 @@ namespace Sekai.Live
 
 		public override void NativeHitSound(NoteBase note, string cue) => _tapEffect?.PlayNativeCue(note, cue);
 
+		internal override void JudgmentInputFeedback(NoteBase note) => _tapEffect?.JudgmentInputFeedback(note, HapticCheck);
+		internal override void JudgmentVisualFeedback(NoteBase note) => PresentJudgment(note, playInputFeedback: false);
 		public override void JudgmentNote(NoteBase note)
+		{
+			PresentJudgment(note, playInputFeedback: true);
+		}
+
+		private void PresentJudgment(NoteBase note, bool playInputFeedback)
 		{
 			if (note == null)
 			{
@@ -350,7 +421,9 @@ namespace Sekai.Live
 
 			// Normal notes: play effect and show judgment text. Several notes can land on the same frame;
 			// only the worst of them owns the popup, and the fast/late caption follows that same note.
-			Effect(note);
+			_accuracyBar?.Record(note);
+			_tapEffect?.Excute(note, HapticCheck, playInputFeedback);
+			screenEffectView?.Excute(note);
 			ShowJudgmentText(note);
 		}
 
@@ -415,22 +488,44 @@ namespace Sekai.Live
 			liveResultView?.Execute((LiveResultAnimationType)result);
 		}
 
+		// Every hit effect playing when the live pauses, the default skin's too: the skin only knows the
+		// controllers a material pack bound (X-B4).
+		private readonly List<ParticleSystemController> _pausedEffects = new List<ParticleSystemController>();
+
 		public override void Pause()
 		{
+			CriWare.CriAtomAudioRuntime.StopNotes();
 			_hitFxSkin?.SetPaused(true);
+			GetComponentsInChildren(false, _pausedEffects);
+			foreach (var effect in _pausedEffects) effect.SetPackPaused(true);
 			_longTapEffectView?.Silence();
 			countdownView?.StopCountdown();
 		}
 
 		public override void Resume()
 		{
+			foreach (var effect in _pausedEffects)
+				if (effect != null) effect.SetPackPaused(false);
+			_pausedEffects.Clear();
 			_hitFxSkin?.SetPaused(false);
 		}
 
-		public override void Retry()
+		// A retry or a practice cut while paused starts clean: nothing stays frozen for the next take.
+		private void ReleasePausedEffects()
 		{
+			foreach (var effect in _pausedEffects)
+				if (effect != null) effect.ResetPackPlayback();
+			_pausedEffects.Clear();
+		}
+
+		internal void SchedulePracticeLines(MusicScore score, float lead) => _notesViewManager?.SchedulePracticeLines(score, lead);
+
+		internal void ClearPracticeFrame()
+		{
+			CriWare.CriAtomAudioRuntime.StopNotes();
+			_accuracyBar?.ClearSamples();
+			ReleasePausedEffects();
 			_hitFxSkin?.ResetPlayback();
-			CancelMotions();
 			comboView?.Clear();
 			scoreView?.Clear();
 			lifeView?.Clear();
@@ -439,6 +534,13 @@ namespace Sekai.Live
 			_tapEffect?.Clear();
 			_longTapEffectView?.Clear();
 			_life = LiveConfig.Life;
+		}
+
+		public override void Retry()
+		{
+			CancelMotions();
+			if (_accuracyBar != null) _accuracyBar.gameObject.SetActive(false);
+			ClearPracticeFrame();
 			if (autoLabel != null)
 			{
 				autoLabel.SetActive(false);
@@ -469,6 +571,9 @@ namespace Sekai.Live
 		private void SetupBackgroundMaterial(BaseLiveController controller)
 		{
 			_backgroundMotion.TryCancel();
+			if (_backgroundView != null) _backgroundView.MovieModeChanged -= ApplyBackgroundBrightness;
+			_backgroundView = controller?.GetComponentInChildren<Background2DView>(true);
+			if (_backgroundView != null) _backgroundView.MovieModeChanged += ApplyBackgroundBrightness;
 			ResolveBackgroundRenderer();
 			if (backgroundRenderer == null)
 			{
@@ -488,7 +593,7 @@ namespace Sekai.Live
 				_backgroundMaterial = new Material(sourceMaterial);
 				backgroundRenderer.material = _backgroundMaterial;
 				_backgroundMaterial.mainTexture = controller?.BackgroundTexture;
-				SetBackgroundBrightness(0f);
+				SetBackgroundFade(0f);
 			}
 
 			backgroundRenderer.enabled = true;
@@ -540,6 +645,15 @@ namespace Sekai.Live
 			UpdateBackgroundScale();
 			SetupDeadMask();
 			RefreshTapEffectProjection();
+			if (_accuracyBar != null && frontViewCamera != null)
+			{
+				var line = new Vector3(0f, LiveConfig.JudgmentPositions[0].y, 0f);
+				var point = (liveRoot != null ? liveRoot : transform).TransformPoint(line);
+				if (laneView?.JudgeLineBounds is Bounds bounds)
+					point.y = Mathf.Min(point.y, bounds.min.y);
+				var screen = frontViewCamera.WorldToScreenPoint(point);
+				_accuracyBar.PlaceBelowLine(screen, Screen.safeArea, _baseController.Settings.AccuracyBarHeight);
+			}
 			screenEffectView?.RefreshScreenSize();
 			lifeView?.CalculateButtonBounds(frontViewCamera);
 			consecutiveAutoLiveView?.CalculateButtonBounds(frontViewCamera);
@@ -569,39 +683,38 @@ namespace Sekai.Live
 			backgroundRenderer = backgroundTransform != null ? backgroundTransform.GetComponent<Renderer>() : null;
 		}
 
-		private void FadeInBackground(Action onComplete)
+		private void FadeInBackground()
 		{
-			float brightness = GetTargetBackgroundBrightness();
 			if (_backgroundMaterial == null)
 			{
-				onComplete?.Invoke();
 				return;
 			}
 
 			_backgroundMotion.TryCancel();
-			Color from = _backgroundMaterial.color;
-			Color to = new Color(brightness, brightness, brightness, 1f);
-			_backgroundMotion = LMotion.Create(0f, 1f, 2f)
+			_backgroundMotion = LMotion.Create(_backgroundFade, 1f, 2f)
 				.WithEase(Ease.OutQuad)
 				.WithScheduler(LiveMotion.Scheduler())
-				.WithOnComplete(onComplete)
-				.Bind(progress => _backgroundMaterial.color = Color.LerpUnclamped(from, to, progress));
+				.Bind(SetBackgroundFade);
 		}
 
-		private float GetTargetBackgroundBrightness()
+		private void SetBackgroundFade(float fadeAmount)
 		{
-			return Mathf.Clamp01(_baseController?.Settings?.Brightness ?? 1f);
+			_backgroundFade = fadeAmount;
+			ApplyBackgroundBrightness();
 		}
 
-		private void SetBackgroundBrightness(float brightness)
+		private void ApplyBackgroundBrightness()
 		{
 			if (_backgroundMaterial == null)
 			{
 				return;
 			}
 
-			float clamped = Mathf.Clamp01(brightness);
-			_backgroundMaterial.color = new Color(clamped, clamped, clamped, 1f);
+			// The movie material already applies MovieBrightness before the intro fade.
+			float brightness = _backgroundView != null && _backgroundView.IsMovieModeActive
+				? _backgroundFade
+				: _backgroundFade * Mathf.Clamp01(_baseController?.Settings?.Brightness ?? 1f);
+			_backgroundMaterial.color = new Color(brightness, brightness, brightness, 1f);
 		}
 
 		private void SetFadeAlpha(float alpha)
@@ -629,7 +742,7 @@ namespace Sekai.Live
 				SetFadeAlpha(0f);
 			}
 
-			if (_baseController?.BootData?.MusicData?.PlayStartEffectEnabled == true)
+			if (!IsClip && _baseController?.BootData?.MusicData?.PlayStartEffectEnabled == true)
 			{
 				_spriteAlphaMotion.TryCancel();
 				_spriteAlphaMotion = LMotion.Create(0f, 1f, 2f)
@@ -644,8 +757,12 @@ namespace Sekai.Live
 			UpdateAutoLabel();
 		}
 
+		private bool IsClip => (_baseController?.BootData as FreeLiveBootData)?.Practice?.Kind == PracticePlanKind.Clip;
+
 		private void FadeOut(float duration)
 		{
+			if (_accuracyBar != null) _accuracyBar.gameObject.SetActive(false);
+			ReleasePausedEffects();
 			_hitFxSkin?.ResetPlayback();
 			if (autoLabel != null)
 			{
@@ -756,6 +873,50 @@ namespace Sekai.Live
 			_notesViewManager.Setup(parent);
 		}
 
+		// Prepare the same pools a live uses, away from the page cameras. The staged view stays inactive.
+		internal async Awaitable PrepareDemoEffectsAsync(LiveDemoController demo, FreeLiveBootData boot, System.Threading.CancellationToken token)
+		{
+			var tapRoot = new GameObject("DemoTapEffects");
+			tapRoot.transform.SetParent(demo.transform, false);
+			_tapEffect = tapRoot.AddComponent<TapEffectView>();
+			var holdRoot = new GameObject("LongTapEffectView");
+			holdRoot.transform.SetParent(tapRoot.transform, false);
+			_longTapEffectView = holdRoot.AddComponent<LongTapEffectView>();
+			string bundle = LiveConfig.GetEffectBundleName(Mathf.Clamp(boot.LiveSettingData.NoteEffect, 0, 1));
+			// Otherwise the first pool step reads the first prefabs and their textures in its frame.
+			await LiveHitEffectSkin.PreloadPrefabsAsync(bundle, TapEffectView.PrefabNames.Concat(LongTapEffectView.PrefabNames),
+				boot.HitFxSkin, token);
+			token.ThrowIfCancellationRequested();
+			await Prepare(_tapEffect.BuildEffects(demo, boot.HitFxSkin, bundle));
+			await Prepare(_longTapEffectView.BuildEffects(boot.HitFxSkin, boot.IsAuto, bundle));
+			_demoEffectsPrepared = true;
+			// The demo never shows the music-info page. Switched off before the staged view first becomes
+			// active, its texts are never laid out and Setup leaves it alone: both would hold a frame.
+			MusicInfoView info = ResolveMusicInfo();
+			if (info != null)
+			{
+				info.gameObject.SetActive(false);
+				_musicInfoOff = true;
+			}
+
+			async Awaitable Prepare(IEnumerable<object> steps)
+			{
+				double deadline = Time.realtimeSinceStartupAsDouble + 0.002;
+				using IEnumerator<object> walk = steps.GetEnumerator();
+				while (true)
+				{
+					bool more;
+					using (FrameSpans.Measure("demo.effects")) more = walk.MoveNext();
+					if (!more) break;
+					if (Time.realtimeSinceStartupAsDouble < deadline) continue;
+					await Awaitable.NextFrameAsync(token);
+					deadline = Time.realtimeSinceStartupAsDouble + 0.002;
+				}
+				token.ThrowIfCancellationRequested();
+			}
+		}
+
+
 		private void SetupTapEffect()
 		{
 			Transform parent = effectRoot != null ? effectRoot : transform;
@@ -767,7 +928,8 @@ namespace Sekai.Live
 					_tapEffect = parent.gameObject.AddComponent<TapEffectView>();
 				}
 			}
-			_tapEffect.Setup(_baseController, _hitFxSkin);
+			if (_demoEffectsPrepared) _tapEffect.transform.SetParent(parent, false);
+			else using (FrameSpans.Measure("tap.setup")) _tapEffect.Setup(_baseController, _hitFxSkin);
 
 			if (_longTapEffectView == null)
 			{
@@ -775,12 +937,13 @@ namespace Sekai.Live
 				longTapObject.transform.SetParent(parent, false);
 				_longTapEffectView = longTapObject.GetComponent<LongTapEffectView>();
 			}
-			_longTapEffectView.Setup(_hitFxSkin, _isAuto);
+			if (!_demoEffectsPrepared) using (FrameSpans.Measure("longTap.setup")) _longTapEffectView.Setup(_hitFxSkin, _isAuto);
+			_demoEffectsPrepared = false;
 
 			parent.position = transform.position;
 			if (effectCamera != null)
 			{
-				RefreshTapEffectProjection();
+				using (FrameSpans.Measure("tap.projection")) RefreshTapEffectProjection();
 				effectCamera.enabled = false;
 			}
 		}
@@ -816,20 +979,6 @@ namespace Sekai.Live
 			screenEffectView ??= GetComponentInChildren<ScreenEffectView>(true);
 			consecutiveAutoLiveView ??= GetComponentInChildren<ConsecutiveAutoLiveView>(true);
 			noteShowRateView ??= GetComponentInChildren<NoteShowRateView>(true);
-		}
-
-		private void PlayStartVoice(float durationScale)
-		{
-			if (_collaborationModeState != LiveMusicData.CollaborationModeState.On)
-			{
-				return;
-			}
-
-			_startVoiceMotion.TryCancel();
-			_startVoiceMotion = LiveMotion.Delay(Mathf.Max(0f, durationScale) * 0.1f, () =>
-			{
-				SoundManager.Instance.PlayIngameVoiceOneShot(LiveSoundDefine.SE_LIVE_START);
-			});
 		}
 
 		private void ResolveCameraReferences()
@@ -944,11 +1093,9 @@ namespace Sekai.Live
 			}
 		}
 
-		private void Effect(INote note)
-		{
-			_tapEffect?.Excute(note, CheckPlayedHaptic);
-			screenEffectView?.Excute(note);
-		}
+		// One delegate for the whole live: a method group passed per judgment allocates each time (R-B-g1).
+		private Func<bool> _hapticCheck;
+		private Func<bool> HapticCheck => _hapticCheck ??= CheckPlayedHaptic;
 
 		private bool CheckPlayedHaptic()
 		{
@@ -961,16 +1108,10 @@ namespace Sekai.Live
 			return false;
 		}
 
-		private bool ShouldPlayVoiceSE()
-		{
-			return _collaborationModeState == LiveMusicData.CollaborationModeState.On && _baseController?.BootData?.IsAuto != true;
-		}
-
 		private void CancelMotions()
 		{
 			_musicStartMotion.TryCancel();
 			_backgroundMotion.TryCancel();
-			_startVoiceMotion.TryCancel();
 			_spriteAlphaMotion.TryCancel();
 			_fadeMotion.TryCancel();
 			_resolvedMusicInfo?.CancelAnimation();
@@ -980,6 +1121,7 @@ namespace Sekai.Live
 
 		private void OnDestroy()
 		{
+			if (_backgroundView != null) _backgroundView.MovieModeChanged -= ApplyBackgroundBrightness;
 			if (_backgroundMaterial != null)
 			{
 				Destroy(_backgroundMaterial);

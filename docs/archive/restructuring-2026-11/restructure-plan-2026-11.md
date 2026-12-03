@@ -169,7 +169,7 @@ Assets/Game/Runtime/
 
 **P0-5 验证整首自动化测试的运行方式**
 
-- 从现有 `LibrarySmokeTests` 出发，使用 `Tools/fixtures/baseline_tap` 验证跨 `Library → Core → Library` 的测试运行方式。先解决 [测试文档记录的跨场景销毁问题](../../operations/testing.md#整首打歌的自动化)——这个问题后来证伪了：异步测试路径不受域重载影响，见 P4-3 执行记录。
+- 从现有 `LibrarySmokeTests` 出发，使用 `Tools/fixtures/baseline_tap` 验证跨 `Library → Core → Library` 的测试运行方式。先解决 [测试文档记录的跨场景销毁问题](../../operations/testing.md#按需运行的长流程)——这个问题后来证伪了：异步测试路径不受域重载影响，见 P4-3 执行记录。
 - 保存运行命令、测试报告和所需资源准备步骤。原型通过后作为 P4-3 的输入；若仍受 Test Runner 生命周期阻塞，记录失败证据，继续保留现有曲库 PlayMode 冒烟和 [Android 整首验收](../../operations/android-build.md)。
 
 验收：有一份可复现的原型结果。Phase 1 依据 EditMode 和 Android 基线验收，整首 PlayMode 接入由原型结果决定。

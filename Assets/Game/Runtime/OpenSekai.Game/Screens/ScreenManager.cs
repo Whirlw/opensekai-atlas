@@ -217,7 +217,6 @@ namespace Sekai
 			}
 		}
 
-		public const float SCREEN_TRANSITION_TIME = 0.2f;
 		public static readonly Vector2 BASE_SCREEN_SIZE = new Vector2(1920f, 1080f);
 
 		private static ScreenManager _instance;
@@ -291,11 +290,7 @@ namespace Sekai
 		public BackKeyChecker BackKeyChecker { get; set; }
 
 		public static bool ExistsInstance => _instance != null;
-		public Vector2 ScreenToUIRatio => _screenToUIRatio;
 		public Vector2 ContentSize => _contentSize;
-		public Vector2 BaseScreenToUIRatio => _baseScreenToUIRatio;
-		public float RootScale => _rootScale;
-		public float InverseRootScale => _inverseRootScale;
 		public Canvas RootCanvas => _rootCanvas;
 		public Camera RenderCamera => _transition.RenderCamera;
 		public bool IsUILayerWorking => _stack.IsUILayerWorking;
@@ -303,7 +298,6 @@ namespace Sekai
 		public bool IsPlayFading => _transition.IsPlayFading;
 		public ScreenCameraStack CameraStack => _transition.CameraStack;
 		public bool IsActiveDialogQueue => _dialogs.IsActiveDialogQueue;
-		public bool IsContentSizeFixed => _contentSize.x > 0f && _contentSize.y > 0f;
 		public bool IsPopUIScreen => _stack.IsPopUIScreen;
 
 		private void Awake()
@@ -354,11 +348,6 @@ namespace Sekai
 			return GetSceneBackKeyHandler(scene).OnExecuteBackKeyProcess;
 		}
 
-		public void SetSceneExecuteBackKeyProcess(SceneManager.Scene scene, Action action)
-		{
-			GetSceneBackKeyHandler(scene).OnExecuteBackKeyProcess = action;
-		}
-
 		public bool GetSceneEnableBackKeyProcess(SceneManager.Scene scene)
 		{
 			return GetSceneBackKeyHandler(scene).EnableBackKeyProcess;
@@ -367,11 +356,6 @@ namespace Sekai
 		public void SetSceneEnableBackKeyProcess(SceneManager.Scene scene, bool enable)
 		{
 			GetSceneBackKeyHandler(scene).EnableBackKeyProcess = enable;
-		}
-
-		public void RemoveSceneBackKeyHandler(SceneManager.Scene scene)
-		{
-			_sceneBackKeyHandlers?.Remove(scene);
 		}
 
 		public SceneBackKeyHandler GetSceneBackKeyHandler(SceneManager.Scene scene)
@@ -486,56 +470,6 @@ namespace Sekai
 			return default;
 		}
 
-		public void ShowBackground(Action<CrossFader.FinishedStatus> onFinished = null)
-		{
-			throw null;
-		}
-
-		public void ShowBackground(ScreenLayerBackground.BackgroundType type, Action<CrossFader.FinishedStatus> onFinished = null)
-		{
-			throw null;
-		}
-
-		public void ShowBackground(string bundleName, string fileName, Action<CrossFader.FinishedStatus> onFinished = null)
-		{
-			throw null;
-		}
-
-		public void ShowBackgroundSync(string bundleName, string fileName, Action<CrossFader.FinishedStatus> onFinished = null, ScreenLayerBackground.BackgroundType backgroundType = ScreenLayerBackground.BackgroundType.Unknown)
-		{
-			throw null;
-		}
-
-		public void ActiveArea(bool isActive, bool isRenderAreaSync = true)
-		{
-			throw null;
-		}
-
-		public void PlayArea()
-		{
-			throw null;
-		}
-
-		public void PauseArea()
-		{
-			throw null;
-		}
-
-		public void HideBackground(Action<CrossFader.FinishedStatus> onFinished = null, bool isPlayArea = true)
-		{
-			throw null;
-		}
-
-		public void HideBackgroundDisableBlur()
-		{
-			throw null;
-		}
-
-		public ScreenLayerBackground.BackgroundType GetCurrentBackgroundType()
-		{
-			throw null;
-		}
-
 		private void OnBackKey(List<RaycastResult> results)
 		{
 			// A hardware press is routed once. A dialog owns it through its close animation.
@@ -560,14 +494,6 @@ namespace Sekai
 			}
 
 			BackUIScreen();
-		}
-
-		public void StartCoroutineInExternal(IEnumerator coroutine)
-		{
-			if (coroutine != null)
-			{
-				StartCoroutine(coroutine);
-			}
 		}
 
 		public void SetupBgmPlayer(IBgmPlayer _layerBgmPlayer) => _stack.SetupBgmPlayer(_layerBgmPlayer);

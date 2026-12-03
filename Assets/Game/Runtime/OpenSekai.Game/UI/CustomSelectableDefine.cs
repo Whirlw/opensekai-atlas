@@ -46,22 +46,6 @@ namespace Sekai.UI
 			};
 		}
 
-		public static void SetDefalutValue(Selectable selectable)
-		{
-			if (selectable == null)
-			{
-				return;
-			}
-
-			if (selectable.targetGraphic == null)
-			{
-				selectable.targetGraphic = selectable.GetComponent<Graphic>();
-			}
-			selectable.colors = _defaultColors;
-			selectable.navigation = _defaultNavigation;
-			selectable.transition = Selectable.Transition.None;
-		}
-
 		public static bool CheckPointerClickAction(Selectable selectable, InputManager.IntervalUseType interval, SeType se, string OtherSeName = "")
 		{
 			if (CheckAndResetIntervalTime(interval))

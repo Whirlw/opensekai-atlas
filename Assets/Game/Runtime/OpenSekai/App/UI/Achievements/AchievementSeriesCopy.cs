@@ -15,6 +15,7 @@ namespace OpenSekai.App.UI
     {
         private const string RANKED_ONLY = "只计 Ranked 谱面";
         private const string NEW_DAY = "每天 04:00 换日";
+        private const string COMBO_BREAK_RULE = "Good、Bad、Miss 各计 1 次断连";
 
         private static readonly Dictionary<string, AchievementLook> _looks = new Dictionary<string, AchievementLook>(StringComparer.Ordinal);
 
@@ -40,7 +41,7 @@ namespace OpenSekai.App.UI
                         "累计击打 " + target + " 个音符", AchievementCopy.HITS_RULE);
                 case "SET":
                     return Look(goal, new Color32(255, 158, 138, 255), target + " CLEARS", "×" + Short(goal.Target),
-                        "通关 " + target + " 局，每局至少一分钟", "重打同一张谱面也算；失败、自动游玩和段位中的曲目不计");
+                        "通关 " + target + " 局，每首曲目至少 1 分钟", "重打同一张谱面也算；失败、自动演奏和段位中的曲目不计");
                 case "MAP":
                     return Look(goal, new Color32(96, 212, 188, 255), target + " CHARTS", "×" + target,
                         "通关 " + target + " 张不同的谱面", "按谱面内容计数，换包或改名仍是同一张；同一首歌的不同难度分开算");
@@ -53,24 +54,25 @@ namespace OpenSekai.App.UI
                         "在同一张谱面上重试 " + target + " 次", "在暂停页或结算页点「重试」并成功开局才算，可以跨天累计；从曲库重新选曲不计");
                 case "COMBO":
                     return Look(goal, new Color32(255, 122, 134, 255), target + " COMBO", target,
-                        "单局最大连击达到 " + target + "，并通关", "普通模式手动通关即可，不限谱面");
+                        "单局最大连击达到 " + target + "，并通关", "手动通关即可，不限谱面；段位中的曲目不计");
                 case "FC":
                     return Look(goal, new Color32(255, 198, 112, 255), Award("FULL COMBO", goal), Needs(goal),
-                        goal.MinimumLevel == 0 ? "在任意 Ranked 谱面取得 FULL COMBO"
-                            : "在 " + target + " 张 " + level + "+、" + keys + "以上的谱面取得 FULL COMBO",
-                        RANKED_ONLY + "，同一张只算一次；ALL PERFECT 同样算数");
+                        goal.MinimumLevel == 0 ? "在任意 Ranked 谱面取得全连"
+                            : "在 " + target + " 张 " + level + "+、" + keys + "以上的谱面取得全连",
+                        RANKED_ONLY + "，同一张谱面只计 1 次；全 Perfect 也计为全连");
                 case "AP":
                     return Look(goal, new Color32(255, 150, 210, 255), Award("ALL PERFECT", goal), Needs(goal),
-                        goal.MinimumLevel == 0 ? "在任意 Ranked 谱面取得 ALL PERFECT"
-                            : "在 " + target + " 张 " + level + "+、" + keys + "以上的谱面取得 ALL PERFECT",
-                        RANKED_ONLY + "，同一张只算一次");
+                        goal.MinimumLevel == 0 ? "在任意 Ranked 谱面取得全 Perfect"
+                            : "在 " + target + " 张 " + level + "+、" + keys + "以上的谱面取得全 Perfect",
+                        RANKED_ONLY + "，同一张谱面只计 1 次");
                 case "EAR":
                     return Look(goal, new Color32(126, 222, 226, 255), "PERFECT " + Percent(threshold), Percent(threshold),
-                        target + " 局 " + level + "+、" + keys + "以上，PERFECT 率不低于 " + Percent(threshold),
+                        target + " 局 " + level + "+、" + keys + "以上，Perfect 率不低于 " + Percent(threshold),
                         RANKED_ONLY + "的通关局，可以重打同一张；按原始比例比较，不四舍五入");
                 case "GREAT":
                     return Look(goal, new Color32(214, 150, 255, 255), "ONE NOTE AWAY", "×" + target,
-                        target + " 局 " + keys + "以上，距 AP 或 FC 只差一个判定", "差 AP 指只有一个非 Perfect，差 FC 指恰好断一次；直接 AP 不计，同一局只算一次");
+                        target + " 局 " + keys + "以上，通关且距全 Perfect 或全连恰差 1 个判定",
+                        "差全 Perfect 指仅 1 个判定低于 Perfect，差全连指恰好断连 1 次。" + COMBO_BREAK_RULE + "。同一局只计 1 次");
                 case "LONG":
                     return Look(goal, new Color32(255, 170, 104, 255), threshold + " MINUTES", threshold + " MIN",
                         "在 " + threshold + " 分钟以上的谱面取得 A 级或以上", "按完整曲长计算，不要求 Ranked");
@@ -79,22 +81,22 @@ namespace OpenSekai.App.UI
                         "在 " + keys + "以上、每秒 " + threshold + " 键以上的谱面取得 S 级", RANKED_ONLY + "；密度按总键数除以完整曲长计算");
                 case "FLICK":
                     return Look(goal, new Color32(255, 132, 176, 255), threshold + " FLICKS", threshold.ToString(CultureInfo.InvariantCulture),
-                        "通关有 " + threshold + " 个以上滑键的谱面，滑键全 Perfect", "带滑动的尾键也算滑键；其余音符只需保证通关");
+                        "通关有 " + threshold + " 个以上划键的谱面，划键判定均为 Perfect", "带划动的尾键也计为划键；其余音符只需保证通关");
                 case "HOLD":
                     return Look(goal, new Color32(130, 226, 160, 255), threshold + " HOLDS × " + target, threshold + "+",
-                        target + " 张有 " + threshold + " 条以上长按的谱面，中间点全 Perfect", "只看长按的计分中间点；首尾和其余音符只需保证通关，同一张谱面只算一次");
+                        target + " 张有 " + threshold + " 条以上长按的谱面，计分中间点均为 Perfect", "首尾和其余音符只需保证通关，同一张谱面只计 1 次");
                 case "FCLVL":
                     return Look(goal, new Color32(255, 196, 96, 255), "FULL COMBO · LV." + goal.MinimumLevel, "LV " + goal.MinimumLevel,
-                        "在一张 " + level + " 及以上的 Ranked 谱面取得 FULL COMBO", "ALL PERFECT 同样算数；等级更高的谱面会一并达成前面的等级");
+                        "在 1 张 " + level + " 及以上的 Ranked 谱面取得全连", "全 Perfect 也计为全连；等级更高的谱面会一并达成前面的等级");
                 case "APLVL":
                     return Look(goal, new Color32(192, 154, 255, 255), "ALL PERFECT · LV." + goal.MinimumLevel, "LV " + goal.MinimumLevel,
-                        "在一张 " + level + " 及以上的 Ranked 谱面取得 ALL PERFECT", "等级更高的谱面会一并达成前面的等级");
+                        "在 1 张 " + level + " 及以上的 Ranked 谱面取得全 Perfect", "等级更高的谱面会一并达成前面的等级");
                 case "SETLIST":
                     return Look(goal, new Color32(224, 214, 120, 255), target + " IN A DAY", "×" + target,
                         "同一个游戏日在 " + target + " 张 Ranked 谱面取得 A 级以上", NEW_DAY + "；同一张谱面当天只算一次");
                 case "CHAIN":
                     return Look(goal, new Color32(255, 176, 88, 255), target + " IN A ROW", "×" + target,
-                        "连续 " + target + " 局在不同的 Ranked 谱面取得 FULL COMBO", "失败、中途退出、重复的谱面或没有全连都会中断；自动游玩和段位不影响连续");
+                        "连续 " + target + " 局在不同的 Ranked 谱面取得全连", "失败、中途退出、重复谱面、Unranked 成绩或未全连都会中断；自动演奏和段位不影响连续");
                 case "REVIEW":
                     return Look(goal, new Color32(122, 170, 255, 255), target + " DAYS", target + " D",
                         "在 " + target + " 个游戏日，对同一张谱面取得 S 级并全连", RANKED_ONLY + "；" + NEW_DAY + "，日子可以不连续");
@@ -103,32 +105,33 @@ namespace OpenSekai.App.UI
                         "连续 " + target + " 局全连，谱面等级一局比一局高", RANKED_ONLY + "，从 " + level + " 或以上起步；中间任何一局没有全连都要重来");
                 case "FIX":
                     return Look(goal, new Color32(120, 196, 214, 255), target + " MENDED", "×" + target,
-                        "在 " + target + " 张谱面上先断一次通关，再取得 FULL COMBO", "先以恰好一个断连判定通关，之后在同一张谱面全连；中间可以打别的谱面");
+                        (goal.Target == 1 ? "在同一张谱面" : "在 " + target + " 张不同的谱面分别") + "先恰好断连 1 次并通关，再取得全连",
+                        COMBO_BREAK_RULE + "。两次成绩须来自同一张谱面，中间可以打别的谱面");
                 case "B30":
                 {
                     MedalEmblemArt.SeriesOf(goal.Id, out int tier);
                     return Look(goal, RankingTiers.Color(tier), "RANKING SCORE " + target, target,
-                        "Ranking Score 达到 " + target, "按个人最佳 30 张谱面的贡献合计，与排名评级一致", goal.Id);
+                        "Ranking Score 达到 " + target, "按 Best 30 中的谱面积分合计", goal.Id);
                 }
                 case "DAN":
                     return Look(goal, AchievementCopy.DanTint, "DAN CLEAR", string.Empty,
-                        "首次通过任意一套段位", "打完段位的全部曲目时仍有生命即为通过，任何段位都算");
+                        "首次通过任意一套段位", "打完段位的全部曲目时生命值大于 0 即为通过");
                 case "DANPASS":
                     return Look(goal, new Color32(150, 140, 255, 255), target + " DAN CLEARS", "×" + target,
                         "通过 " + target + " 次段位", "任何段位都算，可以重复挑战同一套");
                 case "GOLRIOLE":
                     return Look(goal, new Color32(255, 220, 140, 255), "PERFECT 99%", "×" + target,
-                        "通过 " + target + " 次段位，每首 PERFECT 率不低于 99%", "整套中的每一首都要达到，平均达到不算；可以重复挑战同一套");
+                        "通过 " + target + " 次段位，每首 Perfect 率不低于 99%", "整套中的每一首都须达到 99%；可以重复挑战同一套");
                 case "PRISM":
                     return Look(goal, new Color32(150, 170, 255, 255), "FIVE COLORS OF LIGHT", "AP ×5",
-                        "按红、黄、绿、蓝、紫的顺序连续五局 ALL PERFECT",
-                        "依次为 EXPERT、HARD、EASY、NORMAL、MASTER 五张不同的 Ranked 谱面；中间插入其他局要从头再来");
+                        "按红、黄、绿、蓝、紫的顺序连续 5 局取得全 Perfect",
+                        "依次挑战 EXPERT、HARD、EASY、NORMAL、MASTER 五张不同的 Ranked 谱面。等级之和至少为 111");
                 case "ENCORE":
                     return Look(goal, new Color32(244, 112, 132, 255), "100TH ENCORE", "×100",
-                        "同一张 Lv.33 及以上的 Ranked 谱面通关 100 次", "可以跨天累计，换谱或中途退出都会保留已有次数");
+                        "在同一张 Lv.33 及以上的 Ranked 谱面累计手动通关 100 次", "可以跨天累计，换谱或中途退出都会保留已有次数");
                 case "CODA":
                     return Look(goal, new Color32(240, 224, 190, 255), "FINALE", "AP ×4",
-                        "一次通过 4 首以上的段位，每首 ALL PERFECT", "每首都须是 Lv.32 及以上的 Ranked 谱面，第 5 首起同样检查");
+                        "一次通过至少 4 首曲目的段位，每首均为全 Perfect", "每首都须是 Lv.32 及以上的 Ranked 谱面，第 5 首起同样检查");
                 default:
                     return null;
             }

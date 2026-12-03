@@ -54,6 +54,8 @@
 #   -Fps          Sequence frame rate (1..240, default 60). Intro/Live/Info/Finish/ResultAt accept start..end.
 #   -Alpha        Transparent background for tier-upgrade, achievement-card and special-medals.
 #   -Clean        Hide the dan-award caption and buttons.
+#   -Theme        Interface theme every shot is taken in: sakura|mint|amber|abyss|dusk|crimson|graphite|midnight|
+#                 facet|block|ticket|leaf. The player's own choice is neither read nor changed.
 #   -Package      Package to play: id, folder name (or part of it), title, or a folder path.
 #                 Installed packages are searched first, then Tools/fixtures.
 #   -Difficulty   easy|normal|hard|expert|master|append; overrides the package's own (badge colours etc.).
@@ -80,6 +82,14 @@
 #                 card and hand-over, every achievement and each filter, two reward cards, an unlock frame by
 #                 frame and one with a tap, an earlier level, rows with one to eight levels, the card for one
 #                 goal reached, for three at once and mid-entrance, back to page 2, and a new profile.
+#   -ShopPage     The 商店 part on a sample profile in a temp folder (never the player's own): the home card
+#                 at three times and its hand-over, the page as it ships (the avatars on sale, then one kind
+#                 still to come), a sample catalog with each kind, the exchange card for something affordable,
+#                 something owned and something too dear, one purchase landing, back to page 2, a new profile,
+#                 the wallet coin turning, and every avatar on sale at two moments.
+#   -MorePage     The 更多 page and the 剪辑 part on sample clips in a temp folder (never the player's own): the
+#                 cards at three moments, the 多人模式 hint, the 剪辑 hand-over, nothing saved, the sample clips,
+#                 a new clip, a sequence that does not read, a missing chart, the delete card and the picker.
 #   -MedalsPage   The achievements' medals and avatars on a sample profile in a temp folder: every series'
 #                 emblem, the special medals at every size with their motions held at four times, the
 #                 avatars, and the home card, profile, medal and avatar pickers and 成就 rows showing them.
@@ -120,6 +130,8 @@ param(
     [switch]$ProfilePage,
     [switch]$DanPage,
     [switch]$AchievementsPage,
+    [switch]$ShopPage,
+    [switch]$MorePage,
     [switch]$MedalsPage,
     [switch]$RankingTiers,
     [switch]$Sample,
@@ -131,6 +143,7 @@ param(
     [switch]$Clean,
     [switch]$All,
     [switch]$PlainAuto,
+    [string]$Theme,
     [int]$Width = 2800,
     [int]$Height = 1272,
     [string]$OutDir,
@@ -186,10 +199,19 @@ if ($Request) {
     }
     if ($StyleGuide) {
         $Sample = $true; $HomePage = $true; $Server = $true; $Packs = $true; $ProfilePage = $true; $DanPage = $true
-        $AchievementsPage = $true; $MedalsPage = $true; $RankingTiers = $true; $SettingsTrace = $true; $introDefault = $true
+        $AchievementsPage = $true; $ShopPage = $true; $MorePage = $true; $MedalsPage = $true; $RankingTiers = $true; $SettingsTrace = $true; $introDefault = $true
         if (-not $Result) { $Result = 'default,fc,ap,outside,auto,failed,retired,savefailed,loaderror' }
         if (-not $infoTimes) { $infoTimes = @(0.3, 1.5) }
         if (-not $Package) { $Package = 'Aurora Line' }
+    }
+    # The sample songs install only into a sample workspace; elsewhere the style guide would run its
+    # whole length and change the player's own library preferences before failing (R-H-g5).
+    if ($Sample) {
+        $settingsFile = Join-Path $ProjectPath 'ProjectSettings/ProjectSettings.asset'
+        $company = Select-String -Path $settingsFile -Pattern '^\s*companyName:\s*(.*)$' | Select-Object -First 1
+        if (-not $company -or $company.Matches[0].Groups[1].Value.Trim() -ne 'OpenSekaiSample') {
+            throw "-Sample and -StyleGuide run only in a sample workspace (companyName OpenSekaiSample); make one with Tools/new-sample-workspace.ps1."
+        }
     }
     $shots = New-Object System.Collections.ArrayList
     # First: everything after it shows the sample songs.
@@ -206,6 +228,8 @@ if ($Request) {
     if ($ProfilePage) { [void]$shots.Add(@{ kind = 'profile' }) }
     if ($DanPage) { [void]$shots.Add(@{ kind = 'dan' }) }
     if ($AchievementsPage) { [void]$shots.Add(@{ kind = 'achievements' }) }
+    if ($ShopPage) { [void]$shots.Add(@{ kind = 'shop' }) }
+    if ($MorePage) { [void]$shots.Add(@{ kind = 'more' }) }
     if ($MedalsPage) { [void]$shots.Add(@{ kind = 'medals' }) }
     if ($RankingTiers) { [void]$shots.Add(@{ kind = 'ranking' }) }
     if ($introDefault) { [void]$shots.Add(@{ kind = 'intro' }) }
@@ -259,10 +283,11 @@ if ($Request) {
         if ($Difficulty) { $shot.difficulty = $Difficulty }
         Add-TimedShot $shot $finishTimes
     }
-    if ($shots.Count -eq 0) { throw 'Nothing to capture: pass -All, -HomePage, -Server, -Packs, -ProfilePage, -DanPage, -AchievementsPage, -MedalsPage, -RankingTiers, -Sample, -StyleGuide, -Intro, -Live, -Info, -Finish, -Library, -Settings, -SettingsTrace, -Result or -Request.' }
+    if ($shots.Count -eq 0) { throw 'Nothing to capture: pass -All, -HomePage, -Server, -Packs, -ProfilePage, -DanPage, -AchievementsPage, -ShopPage, -MorePage, -MedalsPage, -RankingTiers, -Sample, -StyleGuide, -Intro, -Live, -Info, -Finish, -Library, -Settings, -SettingsTrace, -Result or -Request.' }
 
     $requestPath = Join-Path $requestDir "request-$stamp.json"
     $body = @{ outDir = $OutDir; width = $Width; height = $Height; shots = @($shots) }
+    if ($Theme) { $body.theme = $Theme }
     $body | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $requestPath -Encoding UTF8
 }
 
@@ -271,7 +296,8 @@ if (Test-Path $statusPath) { Remove-Item $statusPath -Force }
 Write-Host "[shots] request: $requestPath"
 
 $estimate = 0
-foreach ($shot in (Get-Content -Raw -Encoding UTF8 -LiteralPath $requestPath | ConvertFrom-Json).shots) {
+$requestBody = Get-Content -Raw -Encoding UTF8 -LiteralPath $requestPath | ConvertFrom-Json
+foreach ($shot in $requestBody.shots) {
     $start = [double]$shot.from
     $end = $shot.to
     $count = 1
@@ -292,7 +318,18 @@ foreach ($shot in (Get-Content -Raw -Encoding UTF8 -LiteralPath $requestPath | C
         $estimate += $frames * $count
     }
 }
-if ($estimate) { Write-Host "[shots] expecting $estimate sequence frames" }
+if ($estimate) {
+    # A 4K frame takes about a second to draw and encode; smaller frames take less, but not below a quarter.
+    $pixels = [double]$(if ($requestBody.width) { $requestBody.width } else { $Width }) * $(if ($requestBody.height) { $requestBody.height } else { $Height })
+    $perFrame = [Math]::Max(0.25, $pixels / (3840 * 2160))
+    $minutes = [Math]::Ceiling($estimate * $perFrame / 60)
+    $gigabytes = [Math]::Round($estimate * $pixels * 4 / 1GB, 1)
+    Write-Host "[shots] expecting $estimate sequence frames: about $minutes min, up to $gigabytes GB before PNG compression"
+    # The whole run shares one timeout: unless one was given, leave each frame twice its estimate (X-H8).
+    if (-not $PSBoundParameters.ContainsKey('TimeoutSec')) {
+        $TimeoutSec = [int][Math]::Max($TimeoutSec, 300 + 2 * $estimate * $perFrame)
+    }
+}
 
 # Is an editor open on this project?
 $editorOpen = $false
@@ -308,6 +345,10 @@ if (-not $editorOpen) {
 
 $started = Get-Date
 $process = $null
+$codePath = $null
+$exitCode = 1
+$finished = $false
+try {
 if ($editorOpen) {
     Write-Host '[shots] driving the open editor'
     # The call goes in a file: quotes inside a native command's arguments do not survive Windows PowerShell.
@@ -341,6 +382,7 @@ while ($true) {
     if (((Get-Date) - $started).TotalSeconds -gt $TimeoutSec) { throw "Timed out after $TimeoutSec s. The editor may still be exporting. Check its log and use a larger -TimeoutSec for long sequences." }
 }
 if ($process) { $process.WaitForExit(60000) | Out-Null }
+$finished = $true
 
 $outFull = if ($state -and $state.outDir) { $state.outDir } else { Join-Path $ProjectPath $OutDir }
 $reportPath = Join-Path $outFull 'report.json'
@@ -355,6 +397,22 @@ if (Test-Path $reportPath) {
 Write-Host "[shots] $(if ($state) { $state.status } else { 'no status' }) -> $outFull"
 if (-not $state -or $state.status -ne 'done') {
     if ($state -and $state.message) { Write-Host "[shots] $($state.message)" }
-    exit 1
+} else {
+    $exitCode = 0
 }
-exit 0
+} finally {
+    # A timeout, an error or Ctrl+C: the Unity this run started stops with it, so the next run does not
+    # find the project open and the output folder still being written (X-H1).
+    if (-not $finished -and $process -and -not $process.HasExited) {
+        Write-Host "[shots] stopping the Unity this run started (pid $($process.Id))"
+        & taskkill /PID $process.Id /T /F 2>&1 | Out-Null
+    }
+    # This run's own files (a -Request file was copied in, the caller keeps theirs). An open editor that
+    # timed out may still be working from the request and will write its status, so those two stay then.
+    $ownFiles = @($codePath)
+    if ($finished -or $process) { $ownFiles += @($requestPath, $statusPath) }
+    foreach ($file in $ownFiles) {
+        if ($file -and (Test-Path -LiteralPath $file)) { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+    }
+}
+exit $exitCode

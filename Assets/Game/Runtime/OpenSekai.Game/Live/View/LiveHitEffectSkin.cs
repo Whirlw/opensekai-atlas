@@ -15,17 +15,36 @@ namespace Sekai
             MaterialHitFxSlots.TryGetTemplate(prefabName, out string slot) &&
             TryGetBinding(slot, out var binding) && binding.texture != null;
 
-        internal static GameObject LoadPrefab(string fallbackBundle, string prefabName, LiveHitEffectSkin skin)
+        internal static GameObject LoadPrefab(string fallbackBundle, string prefabName, LiveHitEffectSkin skin) =>
+            AssetBundleUtility.LoadAsset<GameObject>(BundleOf(fallbackBundle, prefabName, skin), prefabName);
+
+        /// <summary>
+        /// Reads the prefabs <see cref="LoadPrefab"/> would read on Unity's loading thread, a bundle at a time, so
+        /// building the effect pools afterwards does not read them, and the textures they use, in its frames.
+        /// </summary>
+        internal static async Awaitable PreloadPrefabsAsync(string fallbackBundle, IEnumerable<string> prefabNames,
+            LiveHitEffectSkin skin, System.Threading.CancellationToken token)
         {
-            string bundle = fallbackBundle;
-            if (skin != null && MaterialHitFxSlots.TryGetTemplate(prefabName, out string slot))
+            var byBundle = new Dictionary<string, List<string>>();
+            foreach (string name in prefabNames)
             {
-                int? templateSet = null;
-                if (skin._sequences.TryGetValue(slot, out var sequence)) templateSet = sequence.slot.TemplateSet;
-                else if (skin.TryGetBinding(slot, out var binding)) templateSet = binding.slot.TemplateSet;
-                if (templateSet.HasValue) bundle = LiveConfig.GetEffectBundleName(templateSet.Value - 1);
+                string bundle = BundleOf(fallbackBundle, name, skin);
+                if (bundle == null) continue;
+                if (!byBundle.TryGetValue(bundle, out var names)) byBundle[bundle] = names = new List<string>();
+                if (!names.Contains(name)) names.Add(name);
             }
-            return AssetBundleUtility.LoadAsset<GameObject>(bundle, prefabName);
+
+            foreach (var pair in byBundle)
+                await AssetBundleUtility.PreloadAssetsAsync<GameObject>(pair.Key, pair.Value, token);
+        }
+
+        private static string BundleOf(string fallbackBundle, string prefabName, LiveHitEffectSkin skin)
+        {
+            if (skin == null || !MaterialHitFxSlots.TryGetTemplate(prefabName, out string slot)) return fallbackBundle;
+            int? templateSet = null;
+            if (skin._sequences.TryGetValue(slot, out var sequence)) templateSet = sequence.slot.TemplateSet;
+            else if (skin.TryGetBinding(slot, out var binding)) templateSet = binding.slot.TemplateSet;
+            return templateSet.HasValue ? LiveConfig.GetEffectBundleName(templateSet.Value - 1) : fallbackBundle;
         }
 
         internal void SetPaused(bool paused)

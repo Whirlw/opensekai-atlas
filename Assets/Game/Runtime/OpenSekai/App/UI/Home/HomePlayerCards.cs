@@ -181,7 +181,7 @@ namespace OpenSekai.App.UI
             _ctaGlow.raycastTarget = false;
             LibraryWidgets.Place(_ctaGlow.rectTransform, bottomLeft, new Vector2(0.5f, 0.5f),
                 new Vector2(pad + CTA_WIDTH * 0.5f, pad + CTA_HEIGHT * 0.5f - 6f), new Vector2(CTA_WIDTH * 1.9f, CTA_HEIGHT * 2.6f));
-            _cta = LibraryWidgets.Panel("Cta", copyRoot, CTA_HEIGHT * 0.5f, LibraryTheme.Colors.DefaultAccent);
+            _cta = LibraryWidgets.Panel("Cta", copyRoot, LibraryTheme.Radius.Pill(CTA_HEIGHT), LibraryTheme.Colors.DefaultAccent);
             LibraryWidgets.Place(_cta.rectTransform, bottomLeft, bottomLeft, new Vector2(pad, pad), new Vector2(CTA_WIDTH, CTA_HEIGHT));
             TextMeshProUGUI ctaLabel = LibraryWidgets.Label(
                 "Label", _cta.transform, "个人信息", 26f, LibraryTheme.Colors.TextOnAccent, FontStyles.Bold, TextAlignmentOptions.Left);
@@ -434,7 +434,9 @@ namespace OpenSekai.App.UI
     /// 成就: a medal on two ribbons inside a slowly turning crown of rays, all of it floating as one,
     /// with sparkles that come and go. While an achievement can be unlocked the medal is lit: its face
     /// turns solid gold, the rays reach out and take turns, and every few seconds it swings once while
-    /// a light crosses its face and rings go out from its rim. A tap flips the medal over once.
+    /// a light crosses its face and rings go out from its rim. A tap turns the medal over once on its
+    /// upright axis, the way <see cref="ShopCoin"/> turns: the face narrows and slides toward the side
+    /// coming forward, and a plain edge shows on the side turning away.
     /// </summary>
     internal sealed class HomeMedalArt : IHomeCardArt
     {
@@ -456,6 +458,12 @@ namespace OpenSekai.App.UI
         private const float SWING_DEGREES = 11f;
         private const float LIGHT_SECONDS = 0.6f;
 
+        /// <summary>How thick the medal is, as a share of its width.</summary>
+        private const float THICKNESS = 0.08f;
+
+        /// <summary>The narrowest the face is drawn, side on: at nothing, its mask would let nothing through.</summary>
+        private const float THINNEST = 0.04f;
+
         private static readonly Vector2[] _sparklePositions =
         {
             new Vector2(-104f, 70f), new Vector2(96f, 96f), new Vector2(118f, -30f), new Vector2(-120f, -50f),
@@ -468,7 +476,10 @@ namespace OpenSekai.App.UI
         private readonly Image _glow;
         private readonly Image[] _pulses = new Image[2];
         private readonly RectTransform[] _ribbons = new RectTransform[2];
-        private readonly RectTransform _medal;
+        private readonly RectTransform _shadow;
+        private readonly Image _side;
+        private readonly RectTransform _face;
+        private readonly Image _shade;
         private readonly Image _disc;
         private readonly Image _ring;
         private readonly Image _inner;
@@ -520,27 +531,40 @@ namespace OpenSekai.App.UI
                 _ribbons[i] = ribbon.rectTransform;
             }
 
-            _medal = LibraryUi.CreateRect("Medal", _body);
-            LibraryUi.Stretch(_medal);
-            LibraryWidgets.Shadow(_medal, MEDAL_SIZE * 0.5f, 28f, 10f, 120);
-            _disc = LibraryWidgets.Panel("Disc", _medal, MEDAL_SIZE * 0.5f, gold);
+            // The medal itself stays put; turning, its face, its edge and its shadow move inside it.
+            RectTransform medal = LibraryUi.CreateRect("Medal", _body);
+            LibraryUi.Stretch(medal);
+            _shadow = LibraryWidgets.Shadow(medal, MEDAL_SIZE * 0.5f, 28f, 10f, 120).rectTransform;
+
+            // The edge is the face carried back through the medal's thickness. Turned, its outline is
+            // the face's drawn out sideways; the face over it leaves the band on the side turning away.
+            _side = LibraryWidgets.Panel("Side", medal, MEDAL_SIZE * 0.5f, ShopCoin.Edge);
+            LibraryWidgets.Place(_side.rectTransform, center, center, Vector2.zero, new Vector2(MEDAL_SIZE, MEDAL_SIZE));
+
+            _face = LibraryUi.CreateRect("Face", medal);
+            LibraryUi.Stretch(_face);
+            _disc = LibraryWidgets.Panel("Disc", _face, MEDAL_SIZE * 0.5f, gold);
             LibraryUi.Stretch(_disc.rectTransform);
 
             // A mask has a hard edge: this one ends under the ring, so that the disc keeps its smooth one.
-            const float FACE = MEDAL_SIZE - 5f;
-            Image face = LibraryWidgets.Panel("Face", _medal, FACE * 0.5f, Color.white);
-            LibraryWidgets.Place(face.rectTransform, center, center, Vector2.zero, new Vector2(FACE, FACE));
-            face.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-            Image shine = LibraryUi.CreateImage("Shine", face.transform, HomeTheme.Colors.WithAlpha(Color.white, 120));
+            const float WINDOW = MEDAL_SIZE - 5f;
+            Image window = LibraryWidgets.Panel("Window", _face, WINDOW * 0.5f, Color.white);
+            LibraryWidgets.Place(window.rectTransform, center, center, Vector2.zero, new Vector2(WINDOW, WINDOW));
+            window.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            Image shine = LibraryUi.CreateImage("Shine", window.transform, HomeTheme.Colors.WithAlpha(Color.white, 120));
             shine.raycastTarget = false;
             LibraryWidgets.Place(shine.rectTransform, center, center, Vector2.zero, new Vector2(34f, MEDAL_SIZE * 1.6f));
             shine.rectTransform.localEulerAngles = new Vector3(0f, 0f, 28f);
             _shine = shine.rectTransform;
-            _ring = LibraryWidgets.Shape("Ring", _medal, LibraryShapes.Ring(MEDAL_SIZE * 0.5f, 5f), gold);
+            _ring = LibraryWidgets.Shape("Ring", _face, LibraryShapes.Ring(MEDAL_SIZE * 0.5f, 5f), gold);
             LibraryUi.Stretch(_ring.rectTransform);
-            _inner = LibraryWidgets.Shape("Inner", _medal, LibraryShapes.Ring(MEDAL_SIZE * 0.39f, 2f), gold);
+            _inner = LibraryWidgets.Shape("Inner", _face, LibraryShapes.Ring(MEDAL_SIZE * 0.39f, 2f), gold);
             LibraryWidgets.Place(_inner.rectTransform, center, center, Vector2.zero, new Vector2(MEDAL_SIZE * 0.78f, MEDAL_SIZE * 0.78f));
-            _trophy = LibraryWidgets.Icon(_medal, LibraryIcon.Trophy, gold, 66f);
+            _trophy = LibraryWidgets.Icon(_face, LibraryIcon.Trophy, gold, 66f);
+
+            // Turned away from the light, the whole face darkens.
+            _shade = LibraryWidgets.Panel("Shade", _face, MEDAL_SIZE * 0.5f, new Color32(0, 0, 0, 0));
+            LibraryUi.Stretch(_shade.rectTransform);
 
             for (int i = 0; i < _sparkles.Length; i++)
             {
@@ -582,8 +606,7 @@ namespace OpenSekai.App.UI
             _rays.localEulerAngles = new Vector3(0f, 0f, -(float)(time % TURN_SECONDS / TURN_SECONDS) * 360f);
             float bob = Mathf.Sin((float)(time % FLOAT_SECONDS / FLOAT_SECONDS) * Mathf.PI * 2f);
             _body.anchoredPosition = new Vector2(0f, MEDAL_RISE + FLOAT * bob);
-            float turn = Mathf.Cos(_flip * Mathf.PI * 2f);
-            _medal.localScale = new Vector3(Mathf.Abs(turn) < 0.04f ? 0.04f : turn, 1f, 1f);
+            ApplyTurn();
             TickLight(time);
             for (int i = 0; i < _sparkles.Length; i++)
             {
@@ -613,6 +636,33 @@ namespace OpenSekai.App.UI
         {
             _flipMotion.TryCancel();
             _lightMotion.TryCancel();
+        }
+
+        /// <summary>Where the medal is in its turn; 0 and 1 show the face straight on.</summary>
+        private void ApplyTurn()
+        {
+            float angle = _flip * Mathf.PI * 2f;
+            float cos = Mathf.Cos(angle);
+            float facing = Mathf.Abs(cos);
+            float width = Mathf.Max(THINNEST, facing);
+            // How far the face in sight has come round: above zero it slides right and the edge shows
+            // on its left, below zero the other way. It changes sign side on, where the back takes over.
+            float across = Mathf.Sin(angle) * Mathf.Sign(cos);
+            float thickness = MEDAL_SIZE * THICKNESS;
+            _face.localScale = new Vector3(width, 1f, 1f);
+            _face.anchoredPosition = new Vector2(thickness * 0.5f * across, 0f);
+            // The shadow is as wide as the face and the edge together.
+            _shadow.localScale = new Vector3(width + THICKNESS * Mathf.Abs(across), 1f, 1f);
+            _shade.color = new Color(0f, 0f, 0f, 0.35f * (1f - facing));
+            bool turned = Mathf.Abs(across) > 0.001f;
+            if (_side.gameObject.activeSelf != turned) _side.gameObject.SetActive(turned);
+            if (!turned) return;
+            // Squeezed with the face, so the outline's ends are as narrow as the face is.
+            RectTransform side = _side.rectTransform;
+            side.localScale = new Vector3(width, 1f, 1f);
+            side.sizeDelta = new Vector2(MEDAL_SIZE + thickness * Mathf.Abs(across) / width, MEDAL_SIZE);
+            // Showing on the left, the edge faces the light; on the right, away from it.
+            _side.color = Color.Lerp(ShopCoin.EdgeShade, ShopCoin.EdgeLit, 0.5f + 0.5f * facing * Mathf.Sign(across));
         }
 
         /// <summary>The colors of the medal as far as it is lit; they change with the state, not with time.</summary>

@@ -446,7 +446,7 @@ M12 截图工具 try/finally、AB 构建先建后换、CLI 与菜单同源、权
 `throw null` 全集、只有 TODO 的实现、被静默丢弃的参数、永不入队的 Feature。这一步不动逻辑，只删或补，风险最低但最容易被跳过——它决定了下一轮审查还能不能相信代码表面。
 
 **批次 6：规范整改（可分批、可工具化）**
-`04-events` 三规则（`event` / `Raise*` / 命名）、`[SerializeField]` 打在委托上、`03-naming` 的 `_` 前缀与枚举大小写、`public 可变字段`。这批与既有的 [代码规范审查与整改计划](../coding-standards-audit-2026-11-20.md) 可合并执行。
+`04-events` 三规则（`event` / `Raise*` / 命名）、`[SerializeField]` 打在委托上、`03-naming` 的 `_` 前缀与枚举大小写、`public 可变字段`。这批与既有的 [代码规范审查与整改计划](../../archive/plans-2026-11/coding-standards-audit-2026-11-20.md) 可合并执行。
 
 ---
 

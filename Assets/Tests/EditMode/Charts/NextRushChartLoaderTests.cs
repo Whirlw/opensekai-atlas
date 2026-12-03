@@ -147,6 +147,36 @@ namespace OpenSekai.Tests.EditMode.Charts
                 LiveSoundDefine.SE_LIVE_LONG_CRITICAL, "stop42" }));
         }
 
+        [Test]
+        public void AHoldLoopStoppedByANewOutputDeviceIsVoicedAgain()
+        {
+            var head = N("FakeNormalHeadTapNote", "head", 2);
+            Add(head, R("next", "end"), V("segmentKind", 52));
+            var score = Load(Chart(head, N("AnchorNote", "end", 6), N("NormalTapNote", null, 8),
+                Segment("head", "end", "head", "end", "head", "end"))).Score;
+            using var h = new LiveHarness();
+            h.Arrange(score, auto: true);
+            var events = new System.Collections.Generic.List<string>();
+            h.Logic.ConnectorAudio.Play = cue => { events.Add(cue); return 42; };
+            h.Logic.ConnectorAudio.Stop = id => events.Add("stop" + id);
+            int generation = Sekai.NoteAudioBus.Generation;
+            try
+            {
+                foreach (float now in new[] { .95f, 1f, 1.2f })
+                {
+                    h.Step(now, 10d + now);
+                    h.Logic.OnAutoInput();
+                }
+                Assert.That(events, Is.EqualTo(new[] { LiveSoundDefine.SE_LIVE_LONG_CRITICAL }));
+                // The bus stopped every voice for the new device; the loop is asked for again, not stopped.
+                Sekai.NoteAudioBus.Generation++;
+                h.Step(1.3f, 11.3d);
+                h.Logic.OnAutoInput();
+                Assert.That(events, Is.EqualTo(new[] { LiveSoundDefine.SE_LIVE_LONG_CRITICAL, LiveSoundDefine.SE_LIVE_LONG_CRITICAL }));
+            }
+            finally { Sekai.NoteAudioBus.Generation = generation; }
+        }
+
         [TestCase(false, LiveSoundDefine.SE_LIVE_LONG, "NormalHeadTraceNote")]
         [TestCase(true, LiveSoundDefine.SE_LIVE_LONG_CRITICAL, "NormalHeadTraceNote")]
         [TestCase(false, LiveSoundDefine.SE_LIVE_LONG, "NormalTraceNote")]
@@ -177,6 +207,50 @@ namespace OpenSekai.Tests.EditMode.Charts
             h.Step(2f, 12);
             if (auto) h.Logic.OnAutoInput();
             Assert.That(events, Is.EqualTo(new[] { expectedCue, "stop" }));
+        }
+
+        [TestCase(false, 0.02f, false)]
+        [TestCase(false, -0.04f, false)]
+        [TestCase(true, -0.04f, false)]
+        [TestCase(false, -0.04f, true)]
+        public void NativeRubHoldLoopWaitsForTheVisibleHead(bool auto, float lead, bool releaseEarly)
+        {
+            var head = N("NormalHeadTraceNote", "head", 2);
+            Add(head, V("segmentKind", 1), R("next", "end"));
+            var score = Load(Chart(head, N("AnchorNote", "end", 4),
+                Segment("head", "end", "head", "end", "head", "end"))).Score;
+            using var h = new LiveHarness();
+            h.Arrange(score, auto: auto);
+            h.BindViews();
+            int starts = 0;
+            h.Logic.ConnectorAudio.Play = _ => { starts++; return 1; };
+            h.Logic.ConnectorAudio.Stop = _ => { };
+            bool previousLatency = LiveConfig.HasVisualLatency;
+            float previousLead = LiveConfig.ViewLeadSeconds;
+            try
+            {
+                LiveConfig.HasVisualLatency = true;
+                LiveConfig.ViewLeadSeconds = lead;
+                var lane = LiveConfig.NativeLanePosition(5.5f);
+                for (int ms = 900; ms <= 1100; ms++)
+                {
+                    float now = ms / 1000f;
+                    if (releaseEarly && ms > 960) h.Step(now, 10d + now);
+                    else
+                    {
+                        var phase = ms == 900 ? InputTouchPhase.Began : releaseEarly && ms == 960 ? InputTouchPhase.Ended : InputTouchPhase.Stationary;
+                        h.Step(now, 10d + now, LiveHarness.Touch(1, lane, 10d + now, phase));
+                    }
+                    if (auto) h.Logic.OnAutoInput();
+                    if (now < 1f - lead - .001f) Assert.That(starts, Is.Zero);
+                    if (now > 1f - lead + .001f) Assert.That(starts, Is.EqualTo(releaseEarly ? 0 : 1));
+                }
+            }
+            finally
+            {
+                LiveConfig.HasVisualLatency = previousLatency;
+                LiveConfig.ViewLeadSeconds = previousLead;
+            }
         }
 
         [Test]
@@ -285,6 +359,23 @@ namespace OpenSekai.Tests.EditMode.Charts
             var chart = Chart(N("NormalTapNote", "tap", 1));
             Add((JObject)chart["entities"][1], R("meter", "tap"));
             Assert.That(() => Load(chart), Throws.TypeOf<InvalidDataException>().With.Message.Contains("meter"));
+        }
+
+        [Test]
+        public void ConstantScrollUsesSongSecondsAndKeepsTheNativeTargetsAndSourceGroup()
+        {
+            var tap = N("NormalTapNote", "tap", 8);
+            Add(tap, R("#TIMESCALE_GROUP", "group"));
+            var source = NextRushChart.Parse(Chart(tap,
+                E("#TIMESCALE_GROUP", "group", R("first", "fast")),
+                E("#TIMESCALE_CHANGE", "fast", V("#BEAT", 0), V("#TIMESCALE", 2), V("hideNotes", 1))).ToString());
+            var constant = NextRushChartLoader.Load(source, new ChartConversionSettings(_config, true), true, false).Score.NoteArray.Single();
+            var normal = NextRushChartLoader.Load(source, _config).Score.NoteArray.Single();
+            Assert.That(constant.NativeTarget.Hidden, Is.True);
+            Assert.That(constant.NativeTarget.Time, Is.EqualTo(normal.NativeTarget.Time));
+            double sample = constant.NativeTarget.Time - 0.5;
+            Assert.That(constant.NativeScroll.Distance(constant.NativeScroll.Sample(sample), constant.NativeTarget), Is.EqualTo(0.5).Within(1e-6));
+            Assert.That(normal.NativeScroll.Distance(normal.NativeScroll.Sample(sample), normal.NativeTarget), Is.EqualTo(1).Within(1e-6));
         }
 
         [TestCase(0)]
@@ -512,9 +603,20 @@ namespace OpenSekai.Tests.EditMode.Charts
                     view.Move(1.8f);
                     bool down = direction >= NoteDirection.Down;
                     bool isOmni = direction is NoteDirection.Default or NoteDirection.Down;
-                    Vector3 Offset() => isOmni ? omni.transform.localPosition
+                    Vector3 Offset() => isOmni || down ? omni.transform.localPosition
                         : slanted.parent.localRotation * Vector3.Scale(slanted.localPosition, slanted.parent.localScale);
-                    if (isOmni) Assert.That(omni.flipY, Is.EqualTo(down));
+                    if (down || isOmni)
+                    {
+                        Assert.That(omni.flipY, Is.EqualTo(down));
+                        Assert.That(omni.flipX, Is.EqualTo(direction == NoteDirection.DownRight));
+                        Assert.That(omni.transform.localScale, Is.EqualTo(Vector3.one));
+                        if (down)
+                        {
+                            float travel = 2f * (1f - Mathf.Repeat(1.8f * 2f, 1f));
+                            float bottom = omni.transform.localPosition.y + omni.localBounds.min.y;
+                            Assert.That(bottom, Is.EqualTo(travel).Within(.001f));
+                        }
+                    }
                     var first = Offset();
                     Assert.That(first.y, Is.GreaterThan(0f));
                     if (!isOmni)
@@ -528,6 +630,40 @@ namespace OpenSekai.Tests.EditMode.Charts
                 }
             }
             finally { UnityEngine.Object.DestroyImmediate(view.gameObject); }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DownFlickArrowsRenderTheDiagonalTextureInTheRequestedDirection(bool right)
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Requires a graphics device");
+            var cameraHost = new GameObject("Arrow camera");
+            var arrowHost = new GameObject("Arrow");
+            try
+            {
+                var camera = cameraHost.AddComponent<Camera>();
+                camera.orthographic = true;
+                camera.orthographicSize = 3f;
+                camera.aspect = 1f;
+                camera.transform.position = new Vector3(0f, 0f, -5f);
+                var arrow = arrowHost.AddComponent<SpriteRenderer>();
+                const string SKIN = "live/note/custom01/";
+                arrow.sharedMaterial = Resources.Load<Material>(SKIN + "materials/NoteArrow");
+                arrow.sprite = Resources.Load<Sprite>(SKIN + "textures/noteskin/notes_flick_arrow_04_diagonal");
+                arrow.flipX = right;
+                arrow.flipY = true;
+                // Sample the left wing of the four-lane arrow and the empty space opposite it.
+                Vector2 wing = (new Vector2(65f, arrow.sprite.rect.height - 150f) - arrow.sprite.pivot) / arrow.sprite.pixelsPerUnit;
+                var point = new Vector3(right ? -wing.x : wing.x, -wing.y);
+                var pixels = ReadGuidePixels(camera, arrow, point, new Vector3(-point.x, point.y));
+                Assert.That(pixels[0].maxColorComponent, Is.GreaterThan(.45f));
+                Assert.That(pixels[1].maxColorComponent, Is.LessThan(.15f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(arrowHost);
+                UnityEngine.Object.DestroyImmediate(cameraHost);
+            }
         }
 
         [TestCase(-1)]
@@ -1419,6 +1555,98 @@ namespace OpenSekai.Tests.EditMode.Charts
                 Is.EqualTo((archetype == "CriticalTailTraceFlickNote" ? swipe : touchOwner) ? NoteResult.Perfect : NoteResult.None));
         }
 
+        [TestCase("NormalTraceNote", false)]
+        [TestCase("CriticalTraceNote", true)]
+        [TestCase("NormalTraceFlickNote", false)]
+        [TestCase("CriticalTraceFlickNote", true)]
+        public void ImportedTraceScoresAtInputOnlyWhenVisualLatencyIsEnabled(string archetype, bool compensate)
+        {
+            var chart = Load(Chart(N(archetype, "key", 2)));
+            NoteBase key = chart.Score.NoteArray.Single();
+            bool previous = LiveConfig.HasVisualLatency;
+            float previousLead = LiveConfig.ViewLeadSeconds;
+            try
+            {
+                using var harness = new LiveHarness(_config);
+                harness.Arrange(chart.Score);
+                harness.BindViews();
+                harness.Logic.SetScoreLogic(new ScoreLogic(_config));
+                LiveConfig.HasVisualLatency = compensate;
+                LiveConfig.ViewLeadSeconds = compensate ? -0.08f : 0f;
+                var lane = LiveConfig.NativeLanePosition((key.LaneStartF + key.LaneEndF) * 0.5f);
+                harness.Step(0.8f, 10.8);
+                harness.Step(0.94f, 10.94, LiveHarness.Touch(1, lane, 10.94));
+                harness.Step(0.95f, 10.95, new LiveTouchSample(1, new Vector2(800, 660), lane,
+                    10.95, InputTouchPhase.Moved, new Vector2(0, 60)));
+                Assert.That(key.Result, Is.EqualTo(compensate ? NoteResult.Perfect : NoteResult.None));
+                Assert.That(harness.Logic.Score.perfectCount, Is.EqualTo(compensate ? 1 : 0));
+                harness.Step(1f, 11);
+                harness.Step(1.09f, 11.09);
+                Assert.That(key.Result, Is.EqualTo(NoteResult.Perfect));
+                Assert.That(harness.Logic.Score.perfectCount, Is.EqualTo(1));
+            }
+            finally
+            {
+                LiveConfig.HasVisualLatency = previous;
+                LiveConfig.ViewLeadSeconds = previousLead;
+            }
+        }
+
+        private sealed class ConnectorHeadRecorder : LiveViewBase
+        {
+            internal LongNote Bar;
+            internal bool Visible;
+            public override void SpawnNote(NoteBase note)
+            {
+                if (note == Bar.ConnectorHeadViewNote) Visible = true;
+            }
+            public override void UnspawnNote(NoteBase note)
+            {
+                if (note == Bar || note == Bar.ConnectorHeadViewNote) Visible = false;
+            }
+        }
+
+        [TestCase(-0.1f)]
+        [TestCase(0.1f)]
+        public void NativeConnectorHeadLeavesWhenItsRenderedTailCrosses(float visualLead)
+        {
+            var score = Load(FlickHeadHold("CriticalTraceFlickNote")).Score;
+            var bar = score.NoteArray.OfType<FrictionHideLongNote>().Single();
+            var host = new GameObject("connector head observer");
+            bool previous = LiveConfig.HasVisualLatency;
+            float previousLead = LiveConfig.ViewLeadSeconds;
+            try
+            {
+                using var harness = new LiveHarness(_config);
+                harness.Arrange(score, auto: true);
+                harness.Logic.Notes.BindNativeVisuals(1);
+                var view = host.AddComponent<ConnectorHeadRecorder>();
+                view.Bar = bar;
+                harness.BindViews(view);
+                LiveConfig.HasVisualLatency = true;
+                LiveConfig.ViewLeadSeconds = visualLead;
+                void Frame(float time)
+                {
+                    harness.OnUpdate(time, 10d + time);
+                    harness.Logic.OnAutoInput();
+                    harness.OnView();
+                }
+                Frame(1.5f);
+                Assert.That(view.Visible, Is.True);
+                float end = (float)bar.VisualTailTime;
+                Frame(end - visualLead - 0.01f);
+                Assert.That(view.Visible, Is.True, "the head stays attached until the rendered tail arrives");
+                Frame(end - visualLead + 0.001f);
+                Assert.That(view.Visible, Is.False);
+            }
+            finally
+            {
+                LiveConfig.HasVisualLatency = previous;
+                LiveConfig.ViewLeadSeconds = previousLead;
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+        }
+
         private static JObject FlickHeadHold(string archetype)
         {
             var head = N(archetype, "head", 2, -3);
@@ -1428,6 +1656,43 @@ namespace OpenSekai.Tests.EditMode.Charts
             var tick = E("TransientHiddenTickNote", null, V("#BEAT", 3), V("isAttached", 1),
                 R("attachHead", "head"), R("attachTail", "tail"), R("activeHead", "head"));
             return Chart(head, tail, tick, Segment("head", "tail", "head", "tail", "head", "tail"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AvoidedDamageRetiresAtTheVisualTarget(bool auto)
+        {
+            var score = Load(Chart(N("DamageNote", "hazard", 4))).Score;
+            var hazard = score.NoteArray.OfType<NextRushDamageNote>().Single();
+            bool previous = LiveConfig.HasVisualLatency;
+            float previousLead = LiveConfig.ViewLeadSeconds;
+            try
+            {
+                using var harness = new LiveHarness(_config);
+                harness.Arrange(score, auto: auto);
+                harness.Logic.Notes.BindNativeVisuals(1);
+                harness.BindViews();
+                LiveConfig.HasVisualLatency = true;
+                LiveConfig.ViewLeadSeconds = -0.1f;
+                harness.Step(1.9f, 11.9);
+                if (auto)
+                {
+                    harness.OnUpdate(2f, 12);
+                    harness.Logic.OnAutoInput();
+                    harness.OnView();
+                }
+                else harness.Step(2f, 12);
+                Assert.That(hazard.Result, Is.Not.EqualTo(NoteResult.None));
+                Assert.That(hazard.JudgmentViewTime, Is.EqualTo(hazard.VisualTargetTime));
+                Assert.That(LiveConfig.ViewProgressOf(hazard, 1.99f), Is.GreaterThan(0));
+                Assert.That(LiveConfig.ViewProgressOf(hazard, 2f), Is.Zero);
+                Assert.That(LiveConfig.ViewProgressOf(hazard, 2.01f), Is.Zero);
+            }
+            finally
+            {
+                LiveConfig.HasVisualLatency = previous;
+                LiveConfig.ViewLeadSeconds = previousLead;
+            }
         }
 
         [TestCase(false, false)]
@@ -2097,6 +2362,75 @@ namespace OpenSekai.Tests.EditMode.Charts
             public override void NativeHitSound(NoteBase note, string cue) => Cues.Add(cue);
         }
 
+        [TestCase("NormalTraceNote", false, LiveSoundDefine.SE_LIVE_TRACE)]
+        [TestCase("CriticalHeadTraceNote", false, LiveSoundDefine.SE_LIVE_FRICTION_CRITICAL)]
+        [TestCase("NormalTailTraceNote", false, LiveSoundDefine.SE_LIVE_TRACE)]
+        [TestCase("NormalTraceFlickNote", false, LiveSoundDefine.SE_LIVE_FLICK)]
+        [TestCase("CriticalHeadTraceFlickNote", false, LiveSoundDefine.SE_LIVE_FLICK_CRITICAL)]
+        [TestCase("CriticalTailTraceFlickNote", false, LiveSoundDefine.SE_LIVE_FLICK_CRITICAL)]
+        [TestCase("CriticalTraceFlickNote", true, LiveSoundDefine.SE_LIVE_FLICK_CRITICAL)]
+        [TestCase("NormalTickNote", false, LiveSoundDefine.SE_LIVE_CONNECT)]
+        public void TraceFamilyCueWaitsForItsRenderedLine(string archetype, bool wrongWay, string cue)
+        {
+            var entity = N(archetype, "key", 2);
+            bool flick = archetype.Contains("Flick");
+            bool isTail = archetype.Contains("Tail");
+            if (flick) Add(entity, V("direction", (int)NoteDirection.Left));
+            var chart = Chart(entity);
+            if (archetype.Contains("Head") || isTail)
+            {
+                var head = isTail ? N("NormalHeadTapNote", "head", 1) : entity;
+                var tail = isTail ? entity : N("NormalTailReleaseNote", "tail", 4);
+                string headName = isTail ? "head" : "key", tailName = isTail ? "key" : "tail";
+                Add(head, R("next", tailName));
+                Add(tail, R("activeHead", headName));
+                chart = Chart(head, tail, Segment(headName, tailName, headName, tailName, headName, tailName));
+            }
+            var score = Load(chart).Score;
+            var key = score.NoteArray.FirstOrDefault(n => n.UsesTraceFeedback)
+                ?? score.NoteArray.OfType<LongNote>().Single().TailNote;
+            using var h = new LiveHarness();
+            h.Arrange(score);
+            var recorder = new GameObject("TraceSound").AddComponent<SoundRecorder>();
+            h.BindViews(recorder);
+            bool previousLatency = LiveConfig.HasVisualLatency;
+            float previousLead = LiveConfig.ViewLeadSeconds;
+            try
+            {
+                LiveConfig.HasVisualLatency = true;
+                LiveConfig.ViewLeadSeconds = wrongWay ? -0.06f : 0.02f;
+                var lane = LiveConfig.NativeLanePosition(5.5f);
+                if (isTail) h.Step(.5f, 10.5, LiveHarness.Touch(2, lane, 10.5));
+                h.Step(0.85f, 10.85);
+                recorder.Cues.Clear();
+                h.Step(0.94f, 10.94, LiveHarness.Touch(1, lane, 10.94));
+                if (flick)
+                {
+                    var delta = Vector2.right * (wrongWay ? 240 : -240);
+                    h.Step(.95f, 10.95, new LiveTouchSample(1, new Vector2(800, 600) + delta, lane, 10.95, InputTouchPhase.Moved, delta));
+                }
+                if (wrongWay)
+                {
+                    h.Step(1f, 11);
+                    h.Step(1.02f, 11.02);
+                }
+                Assert.That(key.Result, Is.EqualTo(wrongWay ? NoteResult.Great : NoteResult.Perfect));
+                float crossing = (float)key.VisualTargetTime - LiveConfig.ViewLeadSeconds;
+                h.Step(crossing - .001f, 10d + crossing - .001);
+                Assert.That(recorder.Cues, Is.Empty);
+                h.Step(crossing + .001f, 10d + crossing + .001);
+                Assert.That(recorder.Cues, Is.EqualTo(new[] { cue }));
+                h.Step(1.3f, 11.3);
+                Assert.That(recorder.Cues.Count, Is.EqualTo(1));
+            }
+            finally
+            {
+                LiveConfig.HasVisualLatency = previousLatency;
+                LiveConfig.ViewLeadSeconds = previousLead;
+                UnityEngine.Object.DestroyImmediate(recorder.gameObject);
+            }
+        }
+
         [Test]
         public void RealAndFakeKeyFamiliesUseTheirAuthoredSkinAndSoundFamilies()
         {
@@ -2723,6 +3057,25 @@ namespace OpenSekai.Tests.EditMode.Charts
             var replay = Load(json);
             AssertCompletesAutoplay(replay);
             Assert.That(replay.Score.NoteArray.OfType<NextRushConnectorTickNote>().Select(t => t.Result), Is.All.EqualTo(NoteResult.Auto));
+        }
+
+        [Test]
+        public void ATickOwnedByAForkedHeadCountsInOneChain()
+        {
+            // The tick borrows a guide's geometry and is owned by a head with two arms; it lies in both.
+            var guide = N("AnchorNote", "g", 2, 3);
+            Add(guide, V("segmentKind", 101));
+            var chart = Load(Chart(
+                E("NormalTickNote", null, V("#BEAT", 4), V("isAttached", 1),
+                    R("attachHead", "g"), R("attachTail", "ge"), R("activeHead", "h")),
+                guide, N("AnchorNote", "ge", 6, 3), N("NormalHeadTapNote", "h", 2, -4),
+                N("AnchorNote", "end", 6, -4), N("AnchorNote", "branch", 6, 0),
+                Segment("g", "ge", "g", "ge"), Segment("h", "end", "h", "end", "h", "end"),
+                Segment("h", "branch", "h", "branch", "h", "branch")));
+            var board = new ScoreLogic(_config);
+            board.Setup(null, chart.Score);
+            Assert.That((board.Score.holdChains, board.Score.holdPoints), Is.EqualTo((1, 1)),
+                "a point is never counted in two chains, so there are never more chains than points");
         }
 
         [TestCase(false, false)]

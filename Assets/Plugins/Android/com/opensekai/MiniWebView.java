@@ -67,9 +67,9 @@ public final class MiniWebView {
         if (name.length() > 48) name = name.substring(name.length() - 48);
         // The ZIP signature is validated by Unity, including extensionless attachment endpoints.
         File appFiles = activity.getExternalFilesDir(null);
-        if (appFiles == null) throw new java.io.IOException("应用下载存储不可用。");
+        if (appFiles == null) throw new java.io.IOException("曲包下载目录不可用。");
         File directory = new File(appFiles, "Downloads");
-        if (!directory.isDirectory() && !directory.mkdirs()) throw new java.io.IOException("无法创建下载目录。");
+        if (!directory.isDirectory() && !directory.mkdirs()) throw new java.io.IOException("无法创建曲包下载目录。");
         File file = new File(directory, UUID.randomUUID().toString() + "_" + name);
         DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
         request.setDestinationUri(Uri.fromFile(file));
@@ -95,7 +95,7 @@ public final class MiniWebView {
         long id = manager.enqueue(request);
         if (!records(c).edit().putString(Long.toString(id), task.toString()).commit()) {
             manager.remove(id);
-            throw new java.io.IOException("无法保存下载任务。");
+            throw new java.io.IOException("无法保存曲包下载任务。");
         }
     }
     public static String query() throws Exception {

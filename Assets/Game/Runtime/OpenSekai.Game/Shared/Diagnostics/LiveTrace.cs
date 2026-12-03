@@ -55,6 +55,9 @@ namespace OpenSekai.Shared.Diagnostics
         private static LiveTraceCategory _categories = LiveTraceCategory.Judge;
         private static StreamWriter _sink;
         private static string _logFilePath;
+        private static bool _inRound;
+        private static long _lastStamp;
+        internal static string RoundId { get; private set; }
 
         public static event Action<bool> EnabledChanged;
 
@@ -91,16 +94,8 @@ namespace OpenSekai.Shared.Diagnostics
 
                 if (value)
                 {
-                    OpenSink();
-                    // Announced on the console and in the file, but not in the ring buffer: the buffer
-                    // is what a reproduction is read back from, and a banner would sit in front of the
-                    // first real event of every capture.
-                    string Banner = string.Concat("[TL][All] trace enabled mask=", ((int)Categories).ToString());
-                    Debug.Log(Banner);
-                    if (_sink != null)
-                    {
-                        _sink.WriteLine(Banner);
-                    }
+                    if (_inRound) OpenSink();
+                    Debug.Log(TraceBanner);
                 }
                 else
                 {
@@ -159,8 +154,6 @@ namespace OpenSekai.Shared.Diagnostics
                 return;
             }
 
-            // A quit closes the file while the switch stays on: the next line has to start a new one,
-            // or a resumed session would log to the console and the ring buffer only.
             EnsureSink();
 
             string line = string.Concat("[TL][", category.ToString(), "] ", message);
@@ -227,10 +220,6 @@ namespace OpenSekai.Shared.Diagnostics
             _enabled = PlayerPrefs.GetInt(ENABLED_PREF_KEY, 0) != 0;
             _highlightLast = PlayerPrefs.GetInt(HIGHLIGHT_LAST_PREF_KEY, 0) != 0;
             _categories = (LiveTraceCategory)PlayerPrefs.GetInt(CATEGORY_PREF_KEY, (int)_categories);
-            if (_enabled)
-            {
-                OpenSink();
-            }
         }
 
         private static void Push(string line)
@@ -246,11 +235,13 @@ namespace OpenSekai.Shared.Diagnostics
 
         private static void EnsureSink()
         {
-            if (_sink == null)
+            if (_inRound && _sink == null)
             {
                 OpenSink();
             }
         }
+
+        private static string TraceBanner => "[TL][All] trace enabled mask=" + (int)Categories;
 
         private static void OpenSink()
         {
@@ -261,27 +252,30 @@ namespace OpenSekai.Shared.Diagnostics
 
             try
             {
-                string directory = Path.Combine(Application.persistentDataPath, "logs");
+                string directory = LocalLogs.DirectoryPath;
                 Directory.CreateDirectory(directory);
-                // A run can be opened twice inside one second (leaving play mode and entering it
-                // again): the second sink must not truncate the first run in that case.
-                string stamp = "live-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
-                string candidate = Path.Combine(directory, stamp + ".log");
-                for (int suffix = 1; File.Exists(candidate); suffix++)
+                if (_logFilePath == null)
                 {
-                    candidate = Path.Combine(directory, stamp + "-" + suffix + ".log");
+                    _lastStamp = Math.Max(DateTime.UtcNow.Ticks, _lastStamp + 1);
+                    RoundId = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture)
+                        + "-" + _lastStamp.ToString("D19", System.Globalization.CultureInfo.InvariantCulture);
+                    _logFilePath = Path.Combine(directory, "live-" + RoundId + ".log");
                 }
-
-                _logFilePath = candidate;
-                // FileShare.Read so a running capture can be pulled and read while the game is still
-                // writing it; without it the sink locks its own file on this platform.
-                var stream = new FileStream(_logFilePath, FileMode.Create, FileAccess.Write, FileShare.Read);
+                var stream = new FileStream(_logFilePath, FileMode.Append, FileAccess.Write, FileShare.Read);
                 _sink = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
-                _sink.WriteLine("# Open Sekai Atlas live trace " + Application.version + " " + BuildStamp);
+                if (stream.Length == 0)
+                {
+                    _sink.WriteLine("# Open Sekai Atlas live trace " + Application.version + " " + BuildStamp);
+                    // The log page lists rounds by this line.
+                    if (!string.IsNullOrWhiteSpace(_roundSong))
+                        _sink.WriteLine(LocalLogs.SONG_HEADER + _roundSong.Replace('\r', ' ').Replace('\n', ' ').Trim());
+                }
+                _sink.WriteLine(TraceBanner);
+                LocalLogs.TrimRounds(directory, LocalLogs.RoundLimit, RoundId);
             }
             catch (Exception exception)
             {
-                _sink = null;
+                CloseSink();
                 Debug.LogWarning("LiveTrace could not open its log file: " + exception.Message);
             }
         }
@@ -329,10 +323,34 @@ namespace OpenSekai.Shared.Diagnostics
             _sink?.Flush();
         }
 
-        /// <summary>Flushes and closes the file sink. Called when the app quits.</summary>
+        private static string _roundSong;
+
+        /// <param name="song">The title of the song being played; the round's trace file records it.</param>
+        internal static void BeginRound(string song = null)
+        {
+            Shutdown();
+            ClearBuffer();
+            _roundSong = song;
+            _inRound = true;
+            if (Enabled) OpenSink();
+        }
+
+        public static void WritePerformance(string line)
+        {
+            Debug.Log(line);
+            if (_inRound && Enabled)
+            {
+                EnsureSink();
+                _sink?.WriteLine(line);
+            }
+        }
+
         public static void Shutdown()
         {
             CloseSink();
+            _inRound = false;
+            RoundId = null;
+            _logFilePath = null;
         }
     }
 }

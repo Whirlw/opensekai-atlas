@@ -15,7 +15,7 @@ namespace CP
 		/// <summary>
 		/// Limits selectable from the settings dialog. Keep this in sync with the UI.
 		/// </summary>
-		public static readonly int[] SupportedLimits = { FOLLOW_DISPLAY, 120, 144, 165, 185, 240 };
+		public static readonly int[] SupportedLimits = { FOLLOW_DISPLAY, 90, 120, 144, 165, 185, 240 };
 
 		public static void SetFrameRate(int targetFrameRate = -1)
 		{

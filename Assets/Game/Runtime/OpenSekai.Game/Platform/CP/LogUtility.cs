@@ -49,21 +49,10 @@ namespace CP
 		public static Action<Exception> OnException;
 		public static OutputErrorDelegate OnError;
 		public static OutputErrorReportDelegate OnErrorReport;
-		public static Action<LogType> PlayLogSE;
 
 		public static void Initialize(ILogUtilityIO io, ILogTimeGetter logTimeGetter)
 		{
 			// TODO: restore filter map, file logger and report callbacks.
-		}
-
-		public static void WriteLog(int priority, string formatMessage, params object[] args)
-		{
-			Debug.Log(Format(formatMessage, args));
-		}
-
-		public static void WriteLog(LogFilterType filterType, string formatMessage, params object[] args)
-		{
-			Debug.Log(Format(formatMessage, args));
 		}
 
 		public static void Log(string formatMessage, params object[] args)
@@ -102,11 +91,6 @@ namespace CP
 		{
 			Debug.LogException(exception);
 			OnException?.Invoke(exception);
-		}
-
-		public static bool IsFilterEnabled(LogFilterType filterType)
-		{
-			return true;
 		}
 
 		private static string Format(string formatMessage, object[] args)

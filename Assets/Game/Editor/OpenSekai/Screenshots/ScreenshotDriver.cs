@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using LitMotion;
@@ -39,12 +40,17 @@ namespace OpenSekai.EditorTools.Screenshots
         private static readonly ManualMotionDispatcher _motionClock = new ManualMotionDispatcher();
 
         private ShotRequest _request;
+        private string _previewStoreRoot;
+        private string _previewDigest;
         private readonly List<ShotReport> _reports = new List<ShotReport>();
         private Action<RunReport> _onDone;
         private GameObject _host;
+        private bool _sampleLibraryReady;
         private float _previousVolume;
         private bool _settingsChanged;
         private int? _previousFakePerfect;
+        // The clocks a sequence replaced, until it puts them back.
+        private (IMotionScheduler scheduler, float? held, Func<float> introClock)? _heldStatics;
 
         internal static void Begin(ShotRequest request, Action<RunReport> onDone)
         {
@@ -62,13 +68,31 @@ namespace OpenSekai.EditorTools.Screenshots
 
         private IEnumerator Run()
         {
-            Directory.CreateDirectory(_request.outDir);
             _previousVolume = AudioListener.volume;
             AudioListener.volume = 0f;
             Log("output " + _request.outDir + " at " + _request.width + "x" + _request.height);
 
-            yield return WaitForLibrary();
-            foreach (Shot shot in _request.shots)
+            // A setup that fails (an unknown theme, a library that never comes up, an output folder that cannot
+            // be made) fails every shot and still ends the run, so the session is not left busy and the status
+            // not left running (R-H-g4).
+            Exception setupError = null;
+            try
+            {
+                Directory.CreateDirectory(_request.outDir);
+            }
+            catch (Exception error)
+            {
+                setupError = error;
+            }
+
+            if (setupError == null) yield return Protected(Setup(), error => setupError = error);
+            if (setupError != null)
+            {
+                Debug.LogException(setupError);
+                foreach (Shot shot in _request.shots) Fail(shot ?? new Shot(), "setup failed: " + setupError.Message);
+            }
+
+            foreach (Shot shot in setupError == null ? _request.shots : new List<Shot>())
             {
                 if (shot == null)
                 {
@@ -110,6 +134,8 @@ namespace OpenSekai.EditorTools.Screenshots
                     case "profile": body = ProfileShot(shot); break;
                     case "dan": body = DanShot(shot); break;
                     case "achievements": body = AchievementsShot(shot); break;
+                    case "shop": body = ShopShot(shot); break;
+                    case "more": body = MoreShot(shot); break;
                     case "medals": body = MedalsShot(shot); break;
                     case "ranking": body = RankingShot(shot); break;
                     case "sample": body = SampleShot(shot); break;
@@ -124,24 +150,127 @@ namespace OpenSekai.EditorTools.Screenshots
             _active = null;
             Time.captureDeltaTime = _previousDelta;
             AudioListener.volume = _previousVolume;
-            RunReport report = SaveReport();
-            Log("done: " + _reports.Count(r => r.ok) + " ok, " + _reports.Count(r => !r.ok) + " failed");
-            _onDone?.Invoke(report);
-            UnityEngine.Object.Destroy(_host);
+            try
+            {
+                RunReport report = TrySaveReport();
+                Log("done: " + _reports.Count(r => r.ok) + " ok, " + _reports.Count(r => !r.ok) + " failed");
+                _onDone?.Invoke(report);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(_host);
+            }
+        }
+
+        private IEnumerator Setup()
+        {
+            if (!string.IsNullOrEmpty(_request.theme) && Sekai.UiThemes.Find(_request.theme) == null)
+            {
+                throw new InvalidOperationException("No theme is called " + _request.theme + ".");
+            }
+
+            yield return WaitForLibrary();
+            if (string.IsNullOrEmpty(_request.theme)) yield break;
+            // Held for the whole run, lives included; the pages built so far are built again in it.
+            UiThemeCatalog.Pin(_request.theme);
+            HomeScreen.Current.Rebuild();
+            yield return null;
+            yield return null;
+            yield return WaitForLibrary();
+            Log("theme " + _request.theme);
+        }
+
+        /// <summary>Runs <paramref name="body"/> with its nested steps; an exception ends it and goes to <paramref name="failed"/>.</summary>
+        private static IEnumerator Protected(IEnumerator body, Action<Exception> failed)
+        {
+            var stack = new Stack<IEnumerator>();
+            stack.Push(body);
+            while (stack.Count > 0)
+            {
+                IEnumerator top = stack.Peek();
+                bool moved;
+                try
+                {
+                    moved = top.MoveNext();
+                }
+                catch (Exception exception)
+                {
+                    failed(exception);
+                    yield break;
+                }
+                if (!moved)
+                {
+                    stack.Pop();
+                    continue;
+                }
+                if (top.Current is IEnumerator nested) stack.Push(nested);
+                else yield return top.Current;
+            }
+        }
+
+        /// <summary>
+        /// Deletes a shot's scratch folder from a finally: a folder that will not go is logged, and never
+        /// replaces the error the shot itself failed with (X-H7).
+        /// </summary>
+        private static void DeleteTemporary(string root)
+        {
+            try
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                Log("could not delete " + root + ": " + exception.Message);
+            }
+        }
+
+        private void DeletePreviewStore()
+        {
+            if (_previewStoreRoot == null) return;
+            try { if (Directory.Exists(_previewStoreRoot)) Directory.Delete(_previewStoreRoot, true); }
+            catch (IOException e) { Debug.LogWarning("Temporary preview pack: " + e.Message); }
+            catch (UnauthorizedAccessException e) { Debug.LogWarning("Temporary preview pack: " + e.Message); }
+            _previewStoreRoot = null;
+        }
+
+        /// <summary>The report as written; still the report, with the failure logged, when it cannot be written.</summary>
+        private RunReport TrySaveReport()
+        {
+            try
+            {
+                return SaveReport();
+            }
+            catch (Exception error)
+            {
+                // Any failure, a bad path or a report that will not serialize included: the run still ends and
+                // the waiting session still gets the report in memory (R-H-g4).
+                Debug.LogError("[Screenshots] Could not write report.json: " + error);
+                return Report();
+            }
         }
 
         private RunReport SaveReport()
+        {
+            RunReport report = Report();
+            Directory.CreateDirectory(_request.outDir);
+            File.WriteAllText(Path.Combine(_request.outDir, "report.json"), JsonConvert.SerializeObject(report, Formatting.Indented));
+            return report;
+        }
+
+        private RunReport Report()
         {
             var report = new RunReport
             {
                 outDir = _request.outDir,
                 width = _request.width,
                 height = _request.height,
+                sampleLibrary = _sampleLibraryReady,
                 screenWidth = Screen.width,
                 screenHeight = Screen.height,
+                editorPreviewId = _request.editorPreview?.id,
+                materialPackDigest = _previewDigest,
                 shots = _reports
             };
-            File.WriteAllText(Path.Combine(_request.outDir, "report.json"), JsonConvert.SerializeObject(report, Formatting.Indented));
             return report;
         }
 
@@ -181,7 +310,9 @@ namespace OpenSekai.EditorTools.Screenshots
                 }
             }
 
-            yield return LeaveLive();
+            // Leaving a live that will not end fails no shot already taken, and the run still ends (R-H-g4).
+            yield return Protected(LeaveLive(), Debug.LogException);
+            DeletePreviewStore();
             StopMotionClock();
             Time.captureDeltaTime = _previousDelta;
         }
@@ -209,6 +340,8 @@ namespace OpenSekai.EditorTools.Screenshots
             {
                 ((LibraryView)view).ShowSettings();
                 settings = screen.GetComponentInChildren<LibrarySettingsPanel>(true);
+                // The panel reopens on the tab last used; the shot always starts from the first.
+                settings.SelectTab(default);
                 if (panel == "settings-trace")
                 {
                     GameObject trace = settings.transform.GetComponentsInChildren<Transform>(true)
@@ -293,6 +426,18 @@ namespace OpenSekai.EditorTools.Screenshots
                 if (panel == "result") resultPage.Skip();
                 yield return null;
                 yield return Capture(shot, FileStem(shot, null), detail, null);
+                if (panel == "settings")
+                {
+                    // The other tabs, one file each: settings-timing, settings-display and so on.
+                    foreach (LibrarySettingsPanel.SettingsTab tab in Enum.GetValues(typeof(LibrarySettingsPanel.SettingsTab)))
+                    {
+                        if (tab == default(LibrarySettingsPanel.SettingsTab)) continue;
+                        settings.SelectTab(tab);
+                        yield return new WaitForSecondsRealtime(0.3f);
+                        yield return Capture(shot, FileStem(shot, null) + "-" + tab.ToString().ToLowerInvariant(), "settings, " + tab, null);
+                    }
+                    settings.SelectTab(default);
+                }
             }
 
             settings?.Hide();
@@ -738,6 +883,7 @@ namespace OpenSekai.EditorTools.Screenshots
             // clock before that interval can move the first simulation frame by a variable amount.
             TakeClock(controller);
             controller.CaptureTimeMs = controller.TimelineStartMs;
+            LiveMotion.CaptureSongSeconds = controller.CaptureTimeMs / 1000f;
             yield return WaitUntil(() => controller.JustPlayingState, "the live to start");
             yield return new WaitForEndOfFrame();
         }
@@ -751,6 +897,7 @@ namespace OpenSekai.EditorTools.Screenshots
             stepMs = Math.Max(1L, stepMs);
             Time.captureDeltaTime = stepMs / 1000f;
             controller.CaptureTimeMs += stepMs;
+            LiveMotion.CaptureSongSeconds = controller.CaptureTimeMs / 1000f;
             yield return new WaitForEndOfFrame();
             TakeClock(controller);
         }
@@ -773,25 +920,28 @@ namespace OpenSekai.EditorTools.Screenshots
         private static readonly HashSet<ParticleSystem> _seededParticles = new HashSet<ParticleSystem>();
 
         /// <summary>
-        /// Particle systems pick a new random seed every play, so the same tap effect looks different
-        /// in two runs. Give each one a seed made from its place in the hierarchy (pools are built in
-        /// the same order every time). A system that is already playing is restarted to take the seed.
+        /// Give ambient or play-on-awake systems a reproducible initial seed. Hit effect
+        /// controllers assign their next burst seed when played, including on pool reuse.
         /// </summary>
         private static void SeedParticles()
         {
             foreach (ParticleSystem system in UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                if (system == null || !_seededParticles.Add(system) || !system.useAutoRandomSeed)
-                {
-                    continue;
-                }
+                if (system == null || !_seededParticles.Add(system)) continue;
+                uint hash = StableHash(system.transform);
+                // Coplanar transparent emitters otherwise tie on depth and are ordered
+                // by transient renderer IDs, even when every simulated particle matches.
+                if (system.TryGetComponent<ParticleSystemRenderer>(out var renderer)
+                    && system.GetComponentInParent<ParticleSystemController>(true) != null)
+                    renderer.sortingFudge += (hash / (float)uint.MaxValue - 0.5f) * 0.001f;
+                if (!system.useAutoRandomSeed) continue;
                 bool playing = system.isPlaying;
                 if (playing)
                 {
                     system.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
                 }
                 system.useAutoRandomSeed = false;
-                system.randomSeed = StableHash(system.transform);
+                system.randomSeed = hash;
                 if (playing)
                 {
                     system.Play(false);
@@ -820,6 +970,9 @@ namespace OpenSekai.EditorTools.Screenshots
         {
             Time.captureDeltaTime = step;
             LiveMotion.CaptureScheduler = _motionClock.Scheduler;
+            // Replay the same sequence of bursts for each new live. Successive hits
+            // still get different particles, including when a pooled emitter is reused.
+            LiveMotion.CaptureParticleRandom = new System.Random(0x53454B41);
         }
 
         internal static void StopMotionClock()
@@ -827,6 +980,8 @@ namespace OpenSekai.EditorTools.Screenshots
             if (LiveMotion.CaptureScheduler == _motionClock.Scheduler)
             {
                 LiveMotion.CaptureScheduler = null;
+                LiveMotion.CaptureParticleRandom = null;
+                LiveMotion.CaptureSongSeconds = null;
                 _motionClock.Reset();
                 _seededParticles.Clear();
                 Time.captureDeltaTime = 0f;
@@ -886,20 +1041,58 @@ namespace OpenSekai.EditorTools.Screenshots
             }
         }
 
+        private async UniTask<MaterialPackStore> PrepareEditorPreview(ShotRequest.EditorPackPreview preview)
+        {
+            _previewStoreRoot = Path.Combine(Application.temporaryCachePath, "OpenSekaiPreview", Guid.NewGuid().ToString("N"));
+            var store = new MaterialPackStore(_previewStoreRoot);
+            var pack = await store.ImportAsync(Path.Combine(preview.Directory, "pack.zip"));
+            if (pack.PackId != preview.packId) throw new InvalidDataException("Resource pack ID differs from the request.");
+            var config = new OpenSekai.MaterialPacks.MaterialPackConfiguration();
+            foreach (var item in preview.categories)
+            {
+                var selection = config.Get(item.Key);
+                selection.Groups.AddRange(item.Value.Groups.Select(pack.GroupReference));
+                foreach (var slot in item.Value.Overrides)
+                    selection.Overrides.Add(slot.Key, slot.Value == null ? null : pack.GroupReference(slot.Value));
+            }
+            store.SaveConfiguration(config, store.List().Revision);
+            _previewDigest = pack.Digest;
+            return store;
+        }
+
+        private OpenSekai.Shared.Settings.PlaybackSettingsSnapshot PreviewSettings(ShotRequest.EditorPackPreview preview)
+        {
+            var settings = new OpenSekai.Shared.Settings.LiveSettingsStore(Path.Combine(_previewStoreRoot, "settings.json"));
+            var live = settings.Load();
+            live.NoteSpeed = preview.noteSpeed;
+            live.Brightness = live.MovieBrightness = preview.brightness;
+            return settings.CaptureSnapshot();
+        }
+
         private IEnumerator StartLive(Shot shot, bool infoPage, string finishAnimation)
         {
             yield return WaitForLibrary();
             string directory = ResolvePackage(shot.package);
             PlayStartResult result = null;
             Exception error = null;
+            MaterialPackStore store = null;
+            OpenSekai.Shared.Settings.PlaybackSettingsSnapshot settings = null;
+            if (_request.editorPreview != null)
+            {
+                yield return PrepareEditorPreview(_request.editorPreview).ToCoroutine(s => store = s, e => error = e);
+                if (error != null) throw new InvalidOperationException("Preview pack could not be prepared.", error);
+                settings = PreviewSettings(_request.editorPreview);
+            }
             yield return PlayService.Instance
-                .StartAsync(new PlayRequest(directory, true, SceneManager.Scene.Library), CancellationToken.None)
+                .StartAsync(new PlayRequest(directory, true, SceneManager.Scene.Library), CancellationToken.None, null, store, settings)
                 .ToCoroutine(r => result = r, e => error = e);
             if (error != null || result == null || !result.Started)
             {
                 throw new InvalidOperationException("The live did not start: " + (error?.Message ?? result?.Message));
             }
 
+            if (_request.editorPreview != null && result.MaterialPackDiagnostics.Count > 0)
+                throw new InvalidDataException(string.Join(" / ", result.MaterialPackDiagnostics));
             FreeLiveBootData boot = UserDataManager.Instance.FreeLiveBootData;
             if (!string.IsNullOrWhiteSpace(shot.difficulty))
             {
@@ -1087,24 +1280,41 @@ namespace OpenSekai.EditorTools.Screenshots
             }
             Texture2D texture = ScreenCapture.CaptureScreenshotAsTexture();
             string path = Path.Combine(_request.outDir, stem + ".png");
-            File.WriteAllBytes(path, texture.EncodeToPNG());
+            byte[] png;
+            int width = texture.width;
+            int height = texture.height;
+            // A write that fails still frees the frame: a 4K capture is about 33 MB (X-H3).
+            try
+            {
+                png = texture.EncodeToPNG();
+                WritePng(path, png);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(texture);
+            }
+
             var report = new ShotReport
             {
                 ok = true,
                 kind = shot.kind,
                 file = Path.GetFileName(path),
-                width = texture.width,
-                height = texture.height,
+                width = width,
+                height = height,
                 time = time,
                 detail = detail,
                 note = note
             };
-            if (texture.width != _request.width || texture.height != _request.height)
+            if (_sampleLibraryReady || string.Equals(shot.kind, "sample", StringComparison.OrdinalIgnoreCase) && SampleLibrary.IsWorkspace)
             {
-                report.note = (note == null ? string.Empty : note + "; ") + "captured at " + texture.width + "x" + texture.height
+                using var digest = SHA256.Create();
+                report.sha256 = BitConverter.ToString(digest.ComputeHash(png)).Replace("-", string.Empty);
+            }
+            if (width != _request.width || height != _request.height)
+            {
+                report.note = (note == null ? string.Empty : note + "; ") + "captured at " + width + "x" + height
                     + " instead of " + _request.width + "x" + _request.height;
             }
-            UnityEngine.Object.Destroy(texture);
             _reports.Add(report);
             Log("wrote " + report.file + " (" + report.width + "x" + report.height + ")" + (detail != null ? " " + detail : string.Empty)
                 + (report.note != null ? " NOTE " + report.note : string.Empty));
@@ -1139,8 +1349,13 @@ namespace OpenSekai.EditorTools.Screenshots
         public string outDir;
         public int width;
         public int height;
+        public bool sampleLibrary;
         public int screenWidth;
         public int screenHeight;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string editorPreviewId;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string materialPackDigest;
         public List<ShotReport> shots;
     }
 
@@ -1155,5 +1370,7 @@ namespace OpenSekai.EditorTools.Screenshots
         public float? time;
         public string detail;
         public string note;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string sha256;
     }
 }

@@ -91,13 +91,84 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         public async UniTask<SonolusLevelDetails> GetLevelAsync(string name, CancellationToken cancellationToken)
         {
+            var details = await ReadLevelDetailsAsync(name, cancellationToken);
+            try { await CheckNextSekaiPublicationAsync(details.Level, cancellationToken); }
+            catch (SonolusException e)
+            {
+                // The chart remains playable if only the publication lookup failed.
+                Debug.LogWarning("[Ranked] " + e.Message);
+            }
+            return details;
+        }
+
+        internal async UniTask<SonolusLevelDetails> ReadLevelDetailsAsync(string name, CancellationToken cancellationToken)
+        {
             SonolusLevelDetails details = SonolusLevelDetails.From(await GetJsonAsync("/levels/" + Escape(name), null, cancellationToken));
-            if (details == null)
+            if (details == null || details.Level.Name != name)
             {
                 throw SonolusException.InvalidResponse("服务器返回的谱面详情无效。");
             }
 
             return details;
+        }
+
+        /// <summary>How many pages of each quick search <see cref="CheckNextSekaiPublicationAsync"/> reads at most.</summary>
+        internal const int PUBLICATION_PAGES = 5;
+
+        /// <summary>
+        /// Sets <see cref="SonolusLevel.NextSekaiPublished"/> for a Next SEKAI level. Throws
+        /// <see cref="SonolusException"/>, leaving it unknown, when the lookup fails or both searches run past
+        /// <see cref="PUBLICATION_PAGES"/> pages.
+        /// </summary>
+        internal async UniTask CheckNextSekaiPublicationAsync(SonolusLevel level, CancellationToken token)
+        {
+            string id = Address.NextSekaiLevelId(level.Name);
+            if (id == null) return;
+            foreach (var tag in level.Tags)
+            {
+                if (tag.Title is "#REVIEWING" or "#DRAFT")
+                {
+                    level.NextSekaiPublished = false;
+                    return;
+                }
+            }
+
+            // Next SEKAI's published section uses quick search. A numeric keyword finds the level by ID, but a
+            // short one also matches many others, and the level can rank past the pages read. Its title is then
+            // searched too, which few other levels share: a level past both stays unknown, but one a short ID
+            // buried is found, so 检查 settles it rather than failing the same way each time (R-G-g1).
+            var (listed, complete) = await FindPublishedAsync(level.Name, id, token);
+            string title = level.Title?.Trim();
+            if (listed == null && !complete && !string.IsNullOrEmpty(title) && title != id
+                && title != level.Name)
+                (listed, complete) = await FindPublishedAsync(level.Name, title, token);
+            if (listed == null && !complete)
+                throw SonolusException.InvalidResponse("已审核谱面列表翻了 " + PUBLICATION_PAGES + " 页仍未找到该谱面，发布状态暂不确定。");
+            level.NextSekaiPublished = listed != null && listed.Rating == level.Rating && !string.IsNullOrEmpty(level.Data?.Hash)
+                && string.Equals(listed.Data?.Hash, level.Data.Hash, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>The level in the published quick search for a keyword, and whether every page was read.</summary>
+        private async UniTask<(SonolusLevel listed, bool complete)> FindPublishedAsync(
+            string name, string keywords, CancellationToken token)
+        {
+            var query = new KeyValuePair<string, string>[] { new("type", "quick"), new("keywords", keywords) };
+            var cursors = new HashSet<string>();
+            string cursor = null;
+            for (int page = 0; page < PUBLICATION_PAGES; page++)
+            {
+                var result = await ListLevelsAsync(query, page, cursor, token);
+                foreach (var item in result.Items)
+                {
+                    if (item.Name == name) return (item, true);
+                }
+                if (!result.HasMoreAfter(page)) return (null, true);
+                cursor = result.Cursor;
+                if (result.UsesCursor && !cursors.Add(cursor))
+                    throw SonolusException.InvalidResponse("已审核谱面列表返回了重复的分页游标。");
+            }
+
+            return (null, false);
         }
 
         /// <summary>The comments a level's community page leads with.</summary>

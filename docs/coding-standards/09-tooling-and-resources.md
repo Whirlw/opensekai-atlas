@@ -37,6 +37,8 @@
 
 ### 落地步骤
 
+本仓库目前没有放模板。要加时：
+
 1. 在项目里建 `Assets/ScriptTemplates/` 目录（Unity 约定的模板根目录）；
 2. 按上面的命名放模板文件；
 3. 重启/刷新编辑器，`Assets > Create > Scripting > ...` 出现新项；
@@ -57,44 +59,9 @@ Unity 官方提供 Unity Test Framework，支持对核心业务逻辑做自动�
 
 测试程序集需要单独 asmdef 并勾选 Test Assemblies。详见 [Unity Test Framework 整理](references/unity-test-framework.md)。
 
-## 7.3 权威规范参考
+## 7.3 外部资料
 
-四份原始资料，规范细则有争议时以它们为准：
-
-| 资料 | 内容 | 整理 |
-| --- | --- | --- |
-| Unity-Code-Style-Guide | Unity 官方示例风格指南（本规范的直接来源） | [references/unity-code-style-guide-repo.md](references/unity-code-style-guide-repo.md) |
-| CSS 命名规范指南 | BEM 与 CSS 类名约定 | [references/css-naming-conventions.md](references/css-naming-conventions.md) |
-| .NET 框架设计指南 | 微软官方命名、类型、成员设计准则 | [references/dotnet-design-guidelines.md](references/dotnet-design-guidelines.md) |
-| C# 通用编码约定 | 微软官方 C# 编码约定 | [references/csharp-coding-conventions.md](references/csharp-coding-conventions.md) |
-
-原文链接（备查）：
-
-- <https://github.com/thomasjacobsen-unity/Unity-Code-Style-Guide>
-- <https://www.freecodecamp.org/news/css-naming-conventions-that-will-save-you-hours-of-debugging-35cea737d849/>
-- <https://learn.microsoft.com/zh-cn/dotnet/standard/design-guidelines/>
-- <https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/coding-style/coding-conventions>
-
-## 7.4 项目扩展设计
-
-两篇"代码怎么随项目长大"的资料：
-
-| 资料 | 类型 | 整理 |
-| --- | --- | --- |
-| How to architect your code for a project that scales | 博客文章 | [references/architect-code-that-scales.md](references/architect-code-that-scales.md) |
-| From Pong to 15-person project | 视频演讲（Unity 官方） | [references/from-pong-to-15-person-project.md](references/from-pong-to-15-person-project.md) |
-
-原始链接：
-
-- <https://unity.com/how-to/how-architect-code-your-project-scales>
-- <https://www.youtube.com/watch?v=1le4vScG3gk>
-
-## 7.5 电子书原文
-
-本目录全部正文的源头——Unity 官方电子书《使用 C# 风格指南编写简洁且可扩展的游戏代码（Unity 6 版）》：
-
-- 中文：<https://unity.com/cn/resources/c-sharp-style-guide-unity-6>
-- 整理与可访问性说明：[references/unity-csharp-style-guide-ebook.md](references/unity-csharp-style-guide-ebook.md)
+本目录有明确结论的以本目录为准，没写到的细则以原文为准。Unity 官方风格指南、.NET 设计指南、C# 编码约定、项目扩展设计和电子书原文的整理与原始链接，统一列在 [外部资料整理](references/README.md#资料清单)。
 
 ## 相关文档
 

@@ -171,6 +171,12 @@ namespace OpenSekai.Tests.EditMode.Live
             boot.LiveSettingData.UseSubtractiveScore = false;
             logic.Setup(boot, chart);
             Assert.That(logic.HudScore.totalScore, Is.Zero);
+
+            // A chart with no judged notes: PlayResult says 0/D, so the subtractive HUD does too (X-A5).
+            boot.LiveSettingData.UseSubtractiveScore = true;
+            logic.Setup(boot, ScoreWithNotes(0));
+            Assert.That(logic.HudScore.totalScore, Is.Zero);
+            Assert.That(logic.HudScore.rank, Is.EqualTo(ScoreRank.D));
         }
 
         [Test]

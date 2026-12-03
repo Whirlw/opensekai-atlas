@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using CP;
 using Cysharp.Threading.Tasks;
+using OpenSekai.Shared.Diagnostics;
 using System.Threading;
 using Sekai.ScreenLayerExtension;
 using UnityEngine;
@@ -236,7 +237,8 @@ namespace Sekai
 				return false;
 			}
 
-			var instanceObject = UnityEngine.Object.Instantiate(prefab, layerObject.transform);
+			GameObject instanceObject;
+			using (FrameSpans.Measure("screen.instantiate", layer.Data.name)) instanceObject = UnityEngine.Object.Instantiate(prefab, layerObject.transform);
 			instanceObject.transform.localScale = Vector3.one;
 			instanceObject.transform.localPosition = Vector3.zero;
 			instanceObject.name = layer.Data.name;
@@ -472,7 +474,7 @@ namespace Sekai
 				yield break;
 			}
 
-			layer.ScreenLayer.gameObject.SetActive(true);
+			using (FrameSpans.Measure("screen.activate", layer.Data.name)) layer.ScreenLayer.gameObject.SetActive(true);
 			layer.ScreenLayer.LayerStackObject = layerObject;
 			var rectTransform = layer.ScreenLayer.GetComponent<RectTransform>();
 			if (rectTransform != null)
@@ -487,7 +489,9 @@ namespace Sekai
 			}
 
 			_owner.BootArgObject = bootArg;
-			yield return _owner.StartCoroutine(layer.ScreenLayer.OnScreenLayerBoot(layer.Data, bootArg));
+			Coroutine boot;
+			using (FrameSpans.Measure("screen.boot", layer.Data.name)) boot = _owner.StartCoroutine(layer.ScreenLayer.OnScreenLayerBoot(layer.Data, bootArg));
+			yield return boot;
 			_owner.BootArgObject = null;
 
 			if (!isForward)
@@ -495,14 +499,17 @@ namespace Sekai
 				layer.ScreenLayer.ReverseStartAnimationType();
 			}
 
-			_layerBgmPlayer?.Play(layer.Data.BgmType);
-			_layerBackgroundChanger?.Show(layer.Data.BackgroundType);
+			using (FrameSpans.Measure("screen.bgmAndBackground", layer.Data.name))
+			{
+				_layerBgmPlayer?.Play(layer.Data.BgmType);
+				_layerBackgroundChanger?.Show(layer.Data.BackgroundType);
+			}
 			if (applyHeaderSetting)
 			{
-				HeaderUtility.SetDisplayHeader(layer.Data);
+				using (FrameSpans.Measure("screen.header", layer.Data.name)) HeaderUtility.SetDisplayHeader(layer.Data);
 			}
-			layer.ScreenLayer.OnScreenLayerInitComponent();
-			layer.ScreenLayer.OnScreenLayerStart();
+			using (FrameSpans.Measure("screen.init", layer.Data.name)) layer.ScreenLayer.OnScreenLayerInitComponent();
+			using (FrameSpans.Measure("screen.start", layer.Data.name)) layer.ScreenLayer.OnScreenLayerStart();
 		}
 
 		private IEnumerator RemoveScreenCore(MenuScreenType screenType, bool isForward = true, bool isClearBootDataOnExitCancel = false)

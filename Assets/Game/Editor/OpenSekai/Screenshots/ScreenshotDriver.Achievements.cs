@@ -236,7 +236,7 @@ namespace OpenSekai.EditorTools.Screenshots
         internal static PlayerProfileStore Build(string root, DateTimeOffset? sampleTime = null)
         {
             var store = new PlayerProfileStore(root) { SampleClaimTime = sampleTime };
-            store.SetAppearance("Atlas", "halo");
+            store.SetAppearance("Atlas", "wave");
             DateTime now = (sampleTime ?? DateTimeOffset.UtcNow).UtcDateTime;
             (string Title, int Level, double DaysAgo)[] fullCombos =
             {

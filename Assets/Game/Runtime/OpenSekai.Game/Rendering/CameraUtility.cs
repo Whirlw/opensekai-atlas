@@ -16,42 +16,6 @@ namespace Sekai.Core
 
 		private static readonly string _subCameraPath;
 
-		public static GameObject CreateRenderCanvas(Transform parent, bool worldPoitionStays = false)
-		{
-			return LoadObject(_renderCanvasPath, parent, worldPoitionStays);
-		}
-
-		public static GameObject CreateMVMainCamera(Transform parent, bool worldPoitionStays = false)
-		{
-			return CreateMainCamera(_mainCameraMVPath, parent, worldPoitionStays);
-		}
-
-		public static GameObject CreateVLMainCamera(Transform parent, bool worldPoitionStays = false)
-		{
-			return CreateMainCamera(_mainCameraVLPath, parent, worldPoitionStays);
-		}
-
-		private static GameObject CreateMainCamera(string path, Transform parent, bool worldPoitionStays = false)
-		{
-			return LoadObject(path, parent, worldPoitionStays);
-		}
-
-		public static GameObject CreateSubCamera(Transform parent, bool worldPoitionStays = false)
-		{
-			return LoadObject(_subCameraPath, parent, worldPoitionStays);
-		}
-
-		private static GameObject LoadObject(string path, Transform parent, bool worldPoitionStays = false)
-		{
-			if (string.IsNullOrEmpty(path))
-			{
-				return null;
-			}
-
-			GameObject prefab = Resources.Load<GameObject>(path);
-			return prefab != null ? Object.Instantiate(prefab, parent, worldPoitionStays) : null;
-		}
-
 		public static Camera GetFrontCamera()
 		{
 			GameObject frontCamera = GameObject.FindGameObjectWithTag(FRONT_CAMERA_TAG);

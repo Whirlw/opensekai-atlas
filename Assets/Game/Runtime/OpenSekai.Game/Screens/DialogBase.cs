@@ -31,8 +31,6 @@ namespace Sekai
 		}
 
 		protected const float DIALOG_OPEN_DURATION = 0.125f;
-		protected const string BACKGROUND_COVER_PREFAB_PATH = "UI/UIParts/UIPartsDialogFillCover";
-
 		[SerializeField]
 		protected DialogHeader header;
 
@@ -368,22 +366,6 @@ namespace Sekai
 
 			fillCover.CloseButton.onClick.RemoveListener(OnCloseExternal);
 			_externalCloseAttached = false;
-		}
-
-		protected void DisableCloseExternalOnly()
-		{
-			SetCloseExternal(false);
-		}
-
-		protected void DestroyCover()
-		{
-			if (fillCover == null)
-			{
-				return;
-			}
-
-			UnityEngine.Object.Destroy(fillCover.gameObject);
-			fillCover = null;
 		}
 
 		protected void ChangeWindowSize(Vector2 size)

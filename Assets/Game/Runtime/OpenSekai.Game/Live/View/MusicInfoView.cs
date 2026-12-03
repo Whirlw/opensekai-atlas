@@ -7,6 +7,7 @@ using OpenSekai.Shared.Packages;
 using Sekai.UI;
 using UnityEngine;
 using UnityEngine.UI;
+using OpenSekai.Shared.UI;
 
 namespace Sekai.Live
 {
@@ -139,13 +140,6 @@ namespace Sekai.Live
 
 		private const string INSTRUMENTAL_VOCAL_NAMES_WORDING_KEY = "WORD_INSTRUMENTLE_VERSION_NAMES";
 
-		// The library page's colors (LibraryTheme / JacketPalette), repeated here because the live
-		// assembly cannot see the library's.
-		private static readonly Color _defaultAccent = new Color32(157, 184, 255, 255);
-		private static readonly Color _defaultGlow = new Color32(37, 52, 92, 255);
-		private static readonly Color _neutralAccent = new Color32(196, 204, 216, 255);
-		private static readonly Color _neutralGlow = new Color32(52, 58, 68, 255);
-		private static readonly Color _difficultyFallback = new Color32(197, 206, 218, 255);
 		private const float GRAY_SATURATION = 0.08f;
 		private const int PALETTE_SAMPLES = 4096;
 
@@ -186,8 +180,6 @@ namespace Sekai.Live
 		private Vector2 _jacketBasePosition;
 		private Vector2[] _rowBasePositions = Array.Empty<Vector2>();
 
-		public float AnimationDurationSec => PlayDurationSeconds;
-
 		/// <summary>
 		/// How long <see cref="Play"/> at its default scale keeps the page up: the short start delay,
 		/// the hold, then the exit.
@@ -201,7 +193,7 @@ namespace Sekai.Live
 		public Texture2D JacketTexture { get; private set; }
 
 		/// <summary>The accent taken from the jacket, the way the library's JacketPalette does.</summary>
-		public Color Accent { get; private set; } = _defaultAccent;
+		public Color Accent { get; private set; } = UiTheme.Current.Accent;
 
 		public void Setup(LiveBootDataBase bootData)
 		{
@@ -256,7 +248,7 @@ namespace Sekai.Live
 				scoreCreatorLabel?.SetText(freeLiveBootData.CustomMusicScoreAuthorName ?? string.Empty);
 			}
 
-			Texture2D texture = LoadJacketTexture(bootData, musicData);
+			Texture2D texture = LiveMediaFiles.LoadCustomJacketTexture(freeLiveBootData);
 			if (jacket != null)
 			{
 				jacket.texture = texture;
@@ -317,8 +309,8 @@ namespace Sekai.Live
 		/// </summary>
 		private static void PaletteOf(Texture2D texture, out Color accent, out Color glow)
 		{
-			accent = _defaultAccent;
-			glow = _defaultGlow;
+			accent = UiTheme.Current.Accent;
+			glow = UiTheme.Current.AccentGlow;
 			if (texture == null || !texture.isReadable)
 			{
 				return;
@@ -362,8 +354,8 @@ namespace Sekai.Live
 			Color.RGBToHSV(average, out float hue, out float saturation, out float _);
 			if (saturation < GRAY_SATURATION)
 			{
-				accent = _neutralAccent;
-				glow = _neutralGlow;
+				accent = UiTheme.Current.NeutralAccent;
+				glow = UiTheme.Current.NeutralGlow;
 				return;
 			}
 
@@ -371,19 +363,10 @@ namespace Sekai.Live
 			glow = Color.HSVToRGB(hue, Mathf.Clamp(saturation * 1.2f, 0.45f, 0.8f), 0.55f);
 		}
 
-		/// <summary>The library's label color for a difficulty (LibraryTheme.Colors.Difficulty).</summary>
+		/// <summary>The label color of a difficulty, shared with the library (UiPalette.Difficulty).</summary>
 		private static Color DifficultyColor(string difficulty)
 		{
-			switch ((difficulty ?? string.Empty).ToLowerInvariant())
-			{
-				case "easy": return new Color32(123, 216, 143, 255);
-				case "normal": return new Color32(124, 200, 245, 255);
-				case "hard": return new Color32(245, 196, 81, 255);
-				case "expert": return new Color32(245, 154, 154, 255);
-				case "master": return new Color32(205, 166, 245, 255);
-				case "append": return new Color32(242, 176, 222, 255);
-				default: return _difficultyFallback;
-			}
+			return UiPalette.Difficulty(difficulty) ?? UiTheme.Current.TextSecondary;
 		}
 
 		private void SetupDifficulty(string difficulty)
@@ -718,14 +701,6 @@ namespace Sekai.Live
 			}
 		}
 
-		public void FadeViewGroup(float alpha)
-		{
-			if (viewGroup != null)
-			{
-				viewGroup.alpha = alpha;
-			}
-		}
-
 		private void OnDisable()
 		{
 			CancelAnimation();
@@ -857,30 +832,5 @@ namespace Sekai.Live
 
 			return string.Empty;
 		}
-
-		private static Texture2D LoadJacketTexture(LiveBootDataBase bootData, LiveMusicData musicData)
-		{
-			Texture2D customTexture = LiveMediaFiles.LoadCustomJacketTexture(bootData as FreeLiveBootData);
-			if (customTexture != null)
-			{
-				return customTexture;
-			}
-
-			int musicId = musicData?.Music?.id ?? 0;
-			string resourceName = musicId > 0 ? $"jacket_s_{musicId}" : null;
-			if (string.IsNullOrEmpty(resourceName))
-			{
-				return null;
-			}
-
-			Texture2D texture = AssetBundleUtility.LoadAsset<Texture2D>("thumbnail/music_jacket", resourceName, false);
-			if (texture == null)
-			{
-				texture = AssetBundleUtility.LoadAsset<Texture2D>("startapp/thumbnail/music_jacket", resourceName, false);
-			}
-			return texture;
-		}
-
-
 	}
 }

@@ -158,7 +158,7 @@ namespace Sekai
 			return null;
 		}
 
-		private static bool IsLiveTapCueName(string cueName)
+		internal static bool IsLiveTapCueName(string cueName)
 		{
 			return !string.IsNullOrEmpty(cueName) && _liveTapCueNameSet.Contains(cueName);
 		}
@@ -544,13 +544,17 @@ namespace Sekai
 				return;
 			}
 
-			try
+			// Decoded and resampled for the note bus here, at load, not on the first hit's frame (R-B-g2).
+			foreach (string cue in _liveTapPredecodeCueNames)
 			{
-				acb.PreloadAudioClips(_liveTapPredecodeCueNames);
-			}
-			catch (Exception exception)
-			{
-				Debug.LogException(exception);
+				try
+				{
+					CriAtomAudioRuntime.PrewarmNoteClips(acb.GetOrCreateAudioClips(cue));
+				}
+				catch (Exception exception)
+				{
+					Debug.LogException(exception);
+				}
 			}
 		}
 

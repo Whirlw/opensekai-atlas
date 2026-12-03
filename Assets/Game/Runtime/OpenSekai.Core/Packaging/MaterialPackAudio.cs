@@ -26,12 +26,7 @@ namespace OpenSekai.MaterialPacks
             ["audio.countdown"] = "SE_LIVE_COUNT_DOWN",
             ["audio.clear"] = "se_live_clear",
             ["audio.fullCombo"] = "se_live_full_combo",
-            ["audio.allPerfect"] = "se_live_all_perfect",
-            ["audio.startVoice"] = "se_live_start",
-            ["audio.finishVoice"] = "se_live_end_finish",
-            ["audio.clearVoice"] = "se_live_end_clear",
-            ["audio.fullComboVoice"] = "se_live_end_perfect",
-            ["audio.allPerfectVoice"] = "se_live_end_all_perfect"
+            ["audio.allPerfect"] = "se_live_all_perfect"
         };
 
         public static IEnumerable<string> Slots => _cues.Keys;

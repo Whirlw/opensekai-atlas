@@ -48,6 +48,7 @@ namespace OpenSekai.Tests.EditMode.Settings
             var store = new LiveSettingsStore(_path);
             var settings = store.Load();
             Assert.That(settings.NoteShowRate, Is.EqualTo(0.75f));
+            Assert.That(settings.AccuracyBarHeight, Is.EqualTo(1f));
             Assert.That(settings.UseSubtractiveScore, Is.False);
             Assert.That(settings.ShowFastLate, Is.False);
             Assert.That(settings.ShowFlickMiss, Is.False);
@@ -56,6 +57,51 @@ namespace OpenSekai.Tests.EditMode.Settings
             var saved = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(_path));
             Assert.That((float)saved["_noteShowRate"], Is.EqualTo(0.5f));
             Assert.That(saved.Property("NoteShowRate"), Is.Null);
+        }
+
+        [TestCase("{}", 1f)]
+        [TestCase("{\"NoteAlpha\":0}", 1f)]
+        [TestCase("{\"NoteAlpha\":0.4}", 0.4f)]
+        public void LongNoteBodyOpacityPreservesLegacyAppearanceAndCanBeHidden(string json, float expected)
+        {
+            File.WriteAllText(_path, json);
+            var store = new LiveSettingsStore(_path);
+            var settings = store.Load();
+            Assert.That(settings.LongNoteBodyOpacity, Is.EqualTo(expected));
+            settings.LongNoteBodyOpacity = 0f;
+            Assert.That(store.Save(settings), Is.True);
+            var nextPlay = new LiveSettingsStore(_path).CaptureSnapshot().ToLegacyData();
+            Assert.That(nextPlay.LongNoteBodyOpacity, Is.Zero);
+        }
+
+        [Test]
+        public void BackgroundBrightnessDefaultsToFullAndPersistsIndependentlyOfMovieBrightness()
+        {
+            File.WriteAllText(_path, "{\"MovieBrightness\":0.4}");
+            var store = new LiveSettingsStore(_path);
+            var settings = store.Load();
+            Assert.That(settings.Brightness, Is.EqualTo(1f));
+            settings.Brightness = 0f;
+            Assert.That(store.Save(settings), Is.True);
+            var nextPlay = new LiveSettingsStore(_path).CaptureSnapshot().ToLegacyData();
+            Assert.That(nextPlay.Brightness, Is.Zero);
+            Assert.That(nextPlay.MovieBrightness, Is.EqualTo(0.4f));
+        }
+
+        [Test]
+        public void TwoDMovieSwitchIsOnByDefaultAndTurningItOffKeepsChartsOffTheirMovie()
+        {
+            var store = new LiveSettingsStore(_path);
+            LiveSettingData settings = store.Load();
+            Assert.That(settings.UsesCustomMusicScore2DMVBackground, Is.True);
+            Assert.That(OpenSekai.App.Playback.LegacyLiveBootAdapter.ResolveCategory(settings), Is.EqualTo(MusicCategory.mv_2d));
+
+            settings.UsesCustomMusicScore2DMVBackground = false;
+            Assert.That(store.Save(settings), Is.True);
+            var nextPlay = new LiveSettingsStore(_path).CaptureSnapshot().ToLegacyData();
+            Assert.That(nextPlay.UsesCustomMusicScore2DMVBackground, Is.False);
+            Assert.That(OpenSekai.App.Playback.LegacyLiveBootAdapter.ResolveCategory(nextPlay), Is.EqualTo(MusicCategory.image),
+                "without the 2D MV category the background never starts the chart's movie");
         }
 
         [Test]
@@ -69,6 +115,7 @@ namespace OpenSekai.Tests.EditMode.Settings
             data.FrameRateLimit = 120;
             data.UseSubtractiveScore = true;
             data.ShowFastLate = true;
+            data.AccuracyBarHeight = 0f;
             data.NoteEffect = 2;
             Assert.That(store.Save(data), Is.True);
 
@@ -80,6 +127,7 @@ namespace OpenSekai.Tests.EditMode.Settings
             Assert.That(reloaded.FrameRateLimit, Is.EqualTo(120));
             Assert.That(reloaded.UseSubtractiveScore, Is.True);
             Assert.That(reloaded.ShowFastLate, Is.True);
+            Assert.That(reloaded.AccuracyBarHeight, Is.Zero);
             Assert.That(reloaded.ShowFlickMiss, Is.False);
         }
 

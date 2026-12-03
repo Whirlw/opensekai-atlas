@@ -11,11 +11,42 @@
 
 ## 怎么跑
 
-编辑器已打开时，可以在项目根目录用 PowerShell 7.3 或以上版本运行以下命令。验证器比对游戏、编辑器与测试程序集实际加载的模块 ID、匹配的 PDB，以及其中每份项目 C# 源码的 SHA-256。它也核对新增和删除的脚本。`-Repair` 在发现过期源码时定向导入并复验；省略它就只检查。验证通过才运行测试，已同步的工程会保留当前脚本域，适合截图退出 Play 模式后复测。
+编辑器已打开时，默认在项目根目录用 `Tools/run-tests-in-editor.ps1`（PowerShell 7）。它先编译，编译失败就只列出错误，不跑测试。测试跑完只输出总数和失败用例（消息加指向项目代码的堆栈），完整 JSON 写到 `TestResults/editor-<mode>.json`。两种模式都走异步运行，脚本只读这一轮写入的状态文件（`Temp/pipeline_test_status.json`），所以不会把上一轮的结果当成这一轮的，长时间的运行也不会撞上 CLI 自身的请求超时。退出码 0 表示编译通过且所选用例全部通过。
 
 ```powershell
-pwsh -NoProfile -File Tools/verify-editor-scripts.ps1 -Repair && unity command test run --mode editor --timeout 560 --project-path .
+pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Filter PressOwnershipTests   # EditMode；不带 -Filter 跑全套
+pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Mode playmode
+pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Mode all -IncludeExplicit     # 先 EditMode 后 PlayMode，含 [Explicit] 用例
 ```
+
+几点注意：
+
+- 跑完 PlayMode 后，残留的静态状态会让不相干的 EditMode 用例失败（`StallReplayTests`、`LiveContextTests`、`ShopPageTests`、`NextRushChartLoaderTests`）。先跑 EditMode，或者先 recompile 触发一次域重载。
+- PlayMode 各测试类在同一个运行里依次执行，场景和 `DontDestroyOnLoad` 对象会留给后面的类。加载了 Library 场景的测试类要加 `[UnityOneTimeTearDown]` 调用 `LibraryTestScene.Leave()`，换回空场景并关掉菜单音乐。否则菜单音乐会淡入，混进音频用例从监听器读到的输出；场景里留着名为 Library 的场景时，`SceneManager.CreateScene("Library")` 也会报错。这类问题单独跑某个类时不出现，只在全量运行时出现。
+- 从 Bash 用 Windows `powershell -File` 启动这些脚本会无声卡住，要在 PowerShell 7（`pwsh`）里运行。
+
+怀疑编辑器加载的代码和磁盘上的源码不一致时（例如截图退出 Play 模式后复测），可以先跑 `Tools/verify-editor-scripts.ps1`（需要 PowerShell 7.3 以上）。它比对游戏、编辑器与测试程序集实际加载的模块 ID、匹配的 PDB，以及其中每份项目 C# 源码的 SHA-256，也核对新增和删除的脚本。`-Repair` 在发现过期源码时定向导入并复验；省略它就只检查。这一步不是日常必需：它也会报出一些与本次改动无关的旧文件，看到时先核对再处理。
+
+```powershell
+pwsh -NoProfile -File Tools/verify-editor-scripts.ps1 -Repair
+```
+
+### 脚本异常时的原始命令
+
+`run-tests-in-editor.ps1` 本身出问题、需要排查时，直接用 Unity CLI 驱动已打开的编辑器：
+
+```powershell
+unity command script recompile                          # 只是提交编译请求
+unity status --until-ready                              # 域重载期间 CLI 会断开，在这里等，不要轮询 eval
+unity command script recompile_status --result-only     # 要看到 status: completed|up_to_date、failed: false；errors 直接列出编译错误
+unity command test run --mode editor --filter <测试或类名>      # EditMode；不带 --filter 跑全套
+unity command test run --mode playmode --async_tests true --timeout 420   # PlayMode 必须异步（参数用下划线）
+unity command test status --result-only                 # 轮询到 status: completed
+```
+
+- 带 `[Explicit]` 的长流程用例要另加 `--include_explicit true`。
+- 新一轮测试跑完前，`test status` 显示的还是上一轮结果。先核对总数和测试名再信它。
+- 编译错误看 `recompile_status`，不要去 `Logs/Editor.log` 里找，里面混着以前编译留下的旧错误。
 
 Unity 命令行（`unity test`）会另起一个编辑器实例，**与本机已打开的编辑器互斥**，所以日常用工程内的桥接菜单：
 
@@ -88,11 +119,14 @@ EditMode：
 - `LiveContextTests`：`LiveContext.FromRetainedBoot()` 把 `UserDataManager`、`EntryPoint.PlayMode`、`PlaySessionContext` 的五个事实逐项抄进上下文；缺 Boot 时其余字段仍完整，null 会话字段降级成空串，两次读取互不影响。用例在 `[SetUp]/[TearDown]` 里存旧值并写回，不会污染同一进程里的其它用例。
 - `Resources/GeneratedAssetSaveGuardTests` 覆盖四个思源字体和 TMP 的 LiberationSans 后备字体，包括有意重烘的保存范围、预烘省略号的构建设置，以及真实字体写入新字后的磁盘哈希和内存还原。**动到 `GeneratedAssetSaveGuard`、字体资产或清单时必须跑它**。
 - `Resources/ResourceCatalogTests`：`ResourceCatalog` 里每条固定 `Resources` 路径都能加载、类型正确、回退只在主路径失败时生效；另含两条字体相关断言——`Fonts/SourceHanSansSC-Medium` 能被 TMP 建成字面、以及 `LibraryUi.EnsureRequiredGlyphs` 能对三条来源（bundled / OS / 项目资产）补上省略号字形。项目 SDF 资产在用例里是**克隆**后操作的，避免编辑器回写被跟踪的 `.asset`。
+- `Sonolus/OpenSekaiSiteTests`：opensekai.com 的广场条目、详情、筛选参数、下载链接只认本谱面和站方存储、入库目录 `opensekai-<id>` 不与网页下载的 `server-<n>` 相撞、Ranked 键为 `os-<id>`、更新在原目录换下旧曲包并记下版本、按版本号或公开谱面判断过时。`Sonolus/ServerAddressClassifierTests` 固定添加服务器时的类型判断。改 `Infrastructure/OpenSekaiSite/`、`App/Server/ServerAddressClassifier.cs`、`SongPackageManager.ReplaceWithZipAsync` 或 `SongPackageManager.ImportOpenSekaiZipAsync` 后必须跑。联网的 `BrowsesAndInstallsFromTheLiveSite` 为 `[Explicit]`，会给网站计一次下载。
 
 PlayMode：
 
+- `OpenSekaiPagesTests`：游戏内 opensekai.com 谱面广场的筛选、搜索与返回清除搜索，详情页的署名、分区与标签换行，旧版本副本显示「更新」，以及从服务器页点开时分步构建（列出要等网格建完）（接口应答为桩，不联网）。改 `OpenSekaiBrowsePage`、`OpenSekaiChartPage`、`SonolusLevelTile` 或 `ServerScreen.FinishStepsAsync` 后必须跑。`AndroidImageDecoder` 只在安卓播放器里生效，编辑器测试覆盖不到，改它要上真机看封面和 `[LongFrame]`。
+- `ServerEditPanelTests`：服务器卡 ⋯ 菜单的「编辑」打开添加服务器卡并填好现有名称和地址，只改名不联网，改成 opensekai.com 后按网站保存，再点「添加服务器」时卡片回到添加状态（临时服务器列表，不写 `persistentDataPath`）。改 `ServerAddPanel`、`ServerActionsPanel` 或 `ServerRegistry.TryUpdate` 后跑。
 - `LibrarySmokeTests.LibrarySceneBootsAndShowsThePage`：载入 `Assets/Game/Scenes/Library.unity`，等 `LibraryScreen` 起来并断言 `IsReady` 与 `ScreenManager.ExistsInstance`。单独跑 0.43 s，不依赖同一轮里前面的用例留下的场景。
-- `LibrarySmokeTests.BaselineTapAutoplaysAndReturnsToTheLibrary`：**整首打歌**。从曲库结算面板的「再玩一次」触发 `PlayService` 自动开局，等 Core 场景建出 `SoloLiveController`，再等返回 Library 并检查结算 `Completed / IsAuto / Score=1,000,000 / Rank S`；谱面用仓库里的 `Tools/fixtures/baseline_tap`。约 47.5 s。
+- `LibrarySmokeTests.InterruptedSonolusUpdateLeavesTheOldPackagePlayableFromTheLibrary` 用四秒短谱验证曲库开局、自动判定、满分结算、返回曲库和释放音频。服务器往返和音频预设也用短谱完成真实播放。
 - `LibrarySmokeTests.ShippedWavePackRegistersEveryManifestCue`：按 `StreamingAssets/sound/manifest.csv` 核对清单内的 WAV 全部注册、长度非零、结算音能起播，以及缺失 cue 只警告一次并返回 0。
 
 跑 PlayMode **必须走异步**：进播放模式会触发域重载，同步请求会被丢掉（CLI 会直接拒绝并提示改用 `--async_tests`）。
@@ -102,7 +136,9 @@ unity command test run --mode playmode --async_tests true --timeout 420
 unity command test status --format json
 ```
 
-2026-11-12 实测：3 项全部通过，总 48.08 s（整首 47.47 s、装配 0.03 s、音频 0.54 s）。不要再走「桥接注册回调 + `playmode.xml`」那条路：域重载会把回调一起销毁，报告不会生成，编辑器还会停在播放模式。
+用 Pipeline 的 `test status` 取 PlayMode 结果。进入播放模式时的域重载会销毁 `TestRunnerBridge` 注册的回调，导致 `playmode.xml` 无法生成。
+
+2026-11-28 在 Unity 6000.6.7f1 本机验证，常规 PlayMode 76 项全部通过，用时 207.49 秒。精简前同一项目的常规套件为 90 项、476.74 秒。
 
 ## 两次运行一致性（P4-2）
 
@@ -122,7 +158,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools\compare-test-runs.ps1 
 结构门禁（P4-4 起，`Tools/verify-structure.ps1` 默认执行，无需额外开关）：
 
 - **门面规模**：`ScreenManager.cs` ≤ 600、`LibraryScreen.cs` ≤ 100、`LongNote.cs` ≤ 500 个非空行。超过就报错并提示「拆开而不是把门面养大」；要放宽得和用到它的代码同批提交，改动可见。
-- **直接 `Resources.Load*` 白名单**：只有 12 个文件可以直连（目录与加载器 4 个 + P3-2 记录在案的动态取址 8 个，每个都在脚本里带一句理由）。新文件要直连就得往白名单里加，否则失败——正常路径是 `ResourceCatalog`（固定资产）或 `ResourceLoader`（动态键）。
+- **直接 `Resources.Load*` 白名单**：只有 10 个文件可以直连（`ResourceCatalog` 与 `AssetBundleUtility` 2 个 + 按运行时名字取址的 8 个，每个都在脚本里带一句理由）。新文件要直连就得往白名单里加，否则失败——固定资产的正常路径是 `ResourceCatalog`。
 - **缺失脚本为 0**：`MissingScriptAuditTests` 在 EditMode 里跑一遍扫描，断言 `TestResults/missing-scripts.tsv` 只有表头。P4-4 之前这张表有 3 行，来自两个真缺失的脚本；修完为 0，之后由这条测试盯住。
 
 隔离审计（同轮核对）：
@@ -163,15 +199,20 @@ $rsp    = (Get-ChildItem 'Library\Bee\artifacts' -Recurse -Filter 'OpenSekai.Gam
 - 没有 `Editor\Data\Tools\Roslyn\csc.exe`，只有 `DotNetSdk\...\Roslyn\bincore\csc.dll`，要经 `dotnet.exe` 起。
 - `.rsp` 是这次编译实际用的文件列表，**新增的 `.cs` 不在里面**时它会报 `CS0246` 找不到类型：先在 Unity 里 `AssetDatabase.Refresh(ForceSynchronousImport)` + `CompilationPipeline.RequestScriptCompilation()`，等 rsp 重新生成再跑。
 - 一条命令就能拿到全部错误（含 `CS0051` 这类可访问性不一致），比在编辑器里翻 Console 快得多。
-- 这条路径只验证语法与类型。运行测试前，用本页开头的验证命令核对编辑器实际加载的代码。DLL 的修改时间和 `script recompile` 的 `up_to_date` 都无法证明某份源码已被编入。
+- 这条路径只验证语法与类型。运行测试前，用「怎么跑」里的 `verify-editor-scripts.ps1` 核对编辑器实际加载的代码。DLL 的修改时间和 `script recompile` 的 `up_to_date` 都无法证明某份源码已被编入。
 
-## 「整首打歌」的自动化
+## 按需运行的长流程
 
-`LibrarySmokeTests.BaselineTapAutoplaysAndReturnsToTheLibrary` 是完整的整首往返：仓库里的 `Tools/fixtures/baseline_tap` → 曲库结算面板的「再玩一次」→ `PlayService` 自动开局 → Core 场景的 `SoloLiveController` → 返回 Library → 断言结算 `1,000,000 / S`。**P4-3 起不再标 `[Explicit]`**，默认参与 PlayMode 运行，单次约 47.5 s。
+`LibrarySmokeTests.BaselineTapAutoplaysAndReturnsToTheLibrary` 从结算页的「再玩一次」启动 `Tools/fixtures/baseline_tap`，检查长按特效随暂停恢复，并验证整首完成后返回曲库和获得 `1,000,000 / S`。它曾抓到自动判定游标漏掉 118 个音符的回归。修改判定游标、开局边界或结算回传后，运行这条长谱测试。
 
-它历史上抓到过一次真实回归：完整场景往返后计分缺口（`466,063 / C`，自动判定 103/221），修正自动判定游标后回到 `1,000,000 / S`。**改判定游标、开局边界或结算回传时必须跑它**。
+常规套件保留段位通关授牌、首曲提前失败，以及禁止暂停时切后台判失败（失焦走同一条路径，但编辑器里不触发失焦处理，要在真机上验）。末音失败与跳过收尾、第二曲重试与退出、零血量打完整套与逐曲变速三条段位流程可按需运行。
 
-跨域重载和场景切换靠 Unity Pipeline 的异步测试支持：`test run --async_tests` 立即返回、结果用 `test status` 轮询。此前文档里那句「从桥接跑 PlayMode 会丢回调」只适用于自建回调 + `playmode.xml` 的写法，不适用于这条异步路径。
+```powershell
+unity command test run --mode playmode --filter BaselineTapAutoplaysAndReturnsToTheLibrary --include_explicit true --async_tests true
+unity command test status --format json
+```
+
+在 Unity Test Runner 中也可直接选中单条 `[Explicit]` 用例运行。
 
 ## 待补
 
@@ -182,7 +223,7 @@ $rsp    = (Get-ChildItem 'Library\Bee\artifacts' -Recurse -Filter 'OpenSekai.Gam
 
 - 本地/流水线通用入口：`powershell -NoProfile -ExecutionPolicy Bypass -File Tools/run-editmode-tests.ps1`（先关掉编辑器，CLI 才肯起实例）。脚本把 nunit 报告写到 `TestResults/editmode-ci.xml`、打印 `total/passed/failed`，并以 Unity 的退出码收尾，失败即非零。
 - GitHub Actions：`.github/workflows/structure.yml` 不需要 Unity 许可，跑 `verify-structure.ps1`（含上面三项结构门禁）；`.github/workflows/editmode-tests.yml` 用 `game-ci/unity-test-runner@v4`、`unityVersion: auto`、`testMode: EditMode`，上传 `TestResults` 产物。缺失脚本扫描是 EditMode 里的一条测试（`MissingScriptAuditTests`），所以**现有 EditMode 作业已经覆盖它**，不需要额外的 YAML。
-- **PlayMode 没有进 CI**：整首用例需要音频设备与 ~48 s 的连续运行，headless 跑既慢又容易假红。它由本地/发布前跑：`unity command test run --mode playmode --async_tests true` + `test status`。这条是明确的覆盖边界，不是遗漏。
+- PlayMode 在本地和发布前运行。用 `unity command test run --mode playmode --async_tests true` 启动，再用 `test status` 取结果。真实场景、音频设备和渲染仍由这套测试覆盖。
 
 ### 为什么不开 license 时是「绿色跳过」而不是「失败」
 

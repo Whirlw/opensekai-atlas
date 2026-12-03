@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using LitMotion;
 using LitMotion.Extensions;
@@ -33,7 +34,7 @@ namespace OpenSekai.App.UI
         private const float GAP = 32f;
         private const float INFO_LEFT = 40f;
         private const float ACTION_HEIGHT = LibraryTheme.Layout.PRIMARY_BUTTON_HEIGHT;
-        private const float AUTO_WIDTH = 212f;
+        private const float MODE_WIDTH = 212f;
         private const float CARD_PADDING_X = 36f;
         private const float CARD_PADDING_Y = 28f;
         private const float JUDGE_WIDTH = 108f;
@@ -47,60 +48,72 @@ namespace OpenSekai.App.UI
         private const float DETAILS_WIDTH = 106f;
         private const float HINT_HEIGHT = 44f;
         private const float HINT_HOLD = 2.4f;
+        private const float CLEAR_WIDTH = 170f;
+        private const float CLEAR_HEIGHT = 36f;
+        private const float CLEAR_GLOW = 10f;
+        private const byte CLEAR_GLOW_OPACITY = 170;
 
         private static readonly string[] _judgeNames = { "PERFECT", "GREAT", "GOOD", "BAD", "MISS" };
-        private static readonly Color32 _cardColor = new Color32(16, 20, 27, 184);
-        private static readonly Color32 _switchOff = new Color32(255, 255, 255, 56);
-        private static readonly Color32 _blockedControl = new Color32(255, 255, 255, 7);
-        private static readonly Color32 _blockedLabel = new Color32(154, 166, 181, 140);
+        private static Color32 CardColor => LibraryTheme.Colors.CardGlass;
+        private static Color32 BlockedControl => LibraryTheme.Colors.Overlay(7);
+        private static Color32 BlockedLabel => HomeTheme.Colors.WithAlpha(LibraryTheme.Colors.TextMuted, 140);
 
         private readonly Action<bool> _play;
-        private readonly RectTransform _content;
-        private readonly CanvasGroup _contentGroup;
-        private readonly RectTransform _coverFrame;
-        private readonly Image _cover;
-        private readonly GameObject _coverPlaceholder;
-        private readonly Image _details;
-        private readonly TextMeshProUGUI _detailsLabel;
-        private readonly RectTransform _hint;
-        private readonly CanvasGroup _hintGroup;
-        private readonly TextMeshProUGUI _hintText;
-        private readonly RectTransform _difficultyChip;
-        private readonly TextMeshProUGUI _difficulty;
-        private readonly TextMeshProUGUI _level;
-        private readonly TextMeshProUGUI _length;
-        private readonly TextMeshProUGUI _title;
-        private readonly RectTransform _info;
+        private RectTransform _content;
+        private CanvasGroup _contentGroup;
+        private RectTransform _coverFrame;
+        private Image _cover;
+        private GameObject _coverPlaceholder;
+        private Image _details;
+        private TextMeshProUGUI _detailsLabel;
+        private RectTransform _hint;
+        private CanvasGroup _hintGroup;
+        private TextMeshProUGUI _hintText;
+        private RectTransform _difficultyChip;
+        private TextMeshProUGUI _difficulty;
+        private TextMeshProUGUI _level;
+        private TextMeshProUGUI _length;
+        private TextMeshProUGUI _title;
+        private RectTransform _info;
         private readonly RectTransform[] _creditNames = new RectTransform[3];
         private readonly TextMeshProUGUI[] _credits = new TextMeshProUGUI[3];
-        private readonly RectTransform _previewRow;
-        private readonly Image _previewIcon;
-        private readonly Image _previewFill;
+        private RectTransform _previewRow;
+        private Image _previewIcon;
+        private Image _previewFill;
 
-        private readonly GameObject _record;
-        private readonly TextMeshProUGUI _rank;
-        private readonly TextMeshProUGUI _score;
-        private readonly TextMeshProUGUI _clear;
-        private readonly TextMeshProUGUI _played;
+        private GameObject _record;
+        private TextMeshProUGUI _rank;
+        private TextMeshProUGUI _score;
+        private TextMeshProUGUI _clear;
+        private Image _clearRing;
+        private Image _clearFill;
+        private Image _clearGlow;
+        private TextMeshProUGUI _played;
         private readonly TextMeshProUGUI[] _judges = new TextMeshProUGUI[_judgeNames.Length];
-        private readonly TextMeshProUGUI _combo;
-        private readonly GameObject _noRecord;
-        private readonly TextMeshProUGUI _noRecordTitle;
-        private readonly TextMeshProUGUI _noRecordBody;
+        private TextMeshProUGUI _combo;
+        private GameObject _noRecord;
+        private TextMeshProUGUI _noRecordTitle;
+        private TextMeshProUGUI _noRecordBody;
 
-        private readonly Image _autoTrack;
-        private readonly RectTransform _autoKnob;
-        private readonly Button _startButton;
-        private readonly Image _startBackground;
-        private readonly TextMeshProUGUI _startLabel;
-        private readonly Image _startIcon;
+        private const float MODE_TILE_SIZE = 36f;
+        private const float MODE_TILE_GAP = 6f;
+        private const float MODE_ICON_SIZE = 28f;
+        private const float MODE_LABEL_GAP = 12f;
+        private const float MODE_LABEL_WIDTH = 48f;
+        private Image _modesIcon;
+        private TextMeshProUGUI _modesLabel;
+        private readonly Image[] _modeTiles = new Image[LibraryModes.All.Length];
+        private readonly Image[] _modeTileIcons = new Image[LibraryModes.All.Length];
+
+        private Button _startButton;
+        private Image _startBackground;
+        private TextMeshProUGUI _startLabel;
+        private Image _startIcon;
 
         private MotionHandle _showMotion;
         private MotionHandle _accentMotion;
-        private MotionHandle _autoMotion;
         private MotionHandle _hintMotion;
         private Color _accent = LibraryTheme.Colors.DefaultAccent;
-        private bool _isAuto;
         private bool _playable;
 
         /// <param name="root">Rect the panel fills.</param>
@@ -108,9 +121,20 @@ namespace OpenSekai.App.UI
         /// <param name="play">Starts the selected package; the argument is the 自动演奏 switch.</param>
         /// <param name="more">Opens export and delete for the selected package.</param>
         /// <param name="details">The 详情 / 检查 button; the owner decides from <see cref="Access"/> what a tap does.</param>
-        internal LibraryDetailPanel(RectTransform root, float coverTop, Action<bool> play, Action more, Action details)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal LibraryDetailPanel(RectTransform root, float coverTop, Action<bool> play, Action more, Action details, Action openModes = null,
+            bool stepwise = false)
         {
             _play = play;
+            Steps = Build(root, coverTop, more, details, openModes);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the panel is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(RectTransform root, float coverTop, Action more, Action details, Action openModes)
+        {
             _content = LibraryUi.CreateRect("Detail", root);
             LibraryUi.Stretch(_content);
             _contentGroup = _content.gameObject.AddComponent<CanvasGroup>();
@@ -131,7 +155,7 @@ namespace OpenSekai.App.UI
             Image placeholderShape = LibraryWidgets.Panel("Shape", frame.transform, 80f, LibraryTheme.Colors.SurfaceSelected);
             LibraryWidgets.Place(placeholderShape.rectTransform, Vector2.zero, Vector2.zero,
                 new Vector2(coverSize * 0.52f, -coverSize * 0.10f), Vector2.one * (coverSize * 0.58f));
-            Image placeholderLabel = LibraryWidgets.Panel("Placeholder", frame.transform, 6f, new Color32(0, 0, 0, 140));
+            Image placeholderLabel = LibraryWidgets.Panel("Placeholder", frame.transform, 6f, LibraryTheme.Colors.Shade(140));
             LibraryWidgets.Place(placeholderLabel.rectTransform, Vector2.zero, Vector2.zero,
                 new Vector2(20f, 18f), new Vector2(82f, 26f));
             TextMeshProUGUI placeholder = LibraryWidgets.Label(
@@ -143,6 +167,7 @@ namespace OpenSekai.App.UI
             _cover.raycastTarget = false;
             _cover.enabled = false;
             LibraryUi.Stretch(_cover.rectTransform);
+            yield return null;
             // Title and credits, to the right of the jacket.
             RectTransform info = LibraryUi.CreateRect("Info", _content);
             _info = info;
@@ -180,7 +205,7 @@ namespace OpenSekai.App.UI
                 _title.lineSpacing = (TITLE_LINE_HEIGHT - defaultLineHeight) * 100f / _title.fontSize;
             }
 
-            string[] creditNames = { "演唱", "作曲", "谱面" };
+            string[] creditNames = { "演唱", "作曲", "谱面作者" };
             for (int i = 0; i < _credits.Length; i++)
             {
                 TextMeshProUGUI name = LibraryWidgets.Label(
@@ -190,7 +215,7 @@ namespace OpenSekai.App.UI
                     "Credit" + i, info, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
             }
 
-            Image hint = LibraryWidgets.Panel("Hint", info, HINT_HEIGHT * 0.5f, LibraryTheme.Colors.SurfaceRaised);
+            Image hint = LibraryWidgets.Panel("Hint", info, LibraryTheme.Radius.Pill(HINT_HEIGHT), LibraryTheme.Colors.SurfaceRaised);
             LibraryWidgets.Outline(hint, HINT_HEIGHT * 0.5f);
             _hint = hint.rectTransform;
             _hintGroup = hint.gameObject.AddComponent<CanvasGroup>();
@@ -210,7 +235,7 @@ namespace OpenSekai.App.UI
                 "Label", _previewRow, "试听中", 18f, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.Place(previewLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(40f, 0f), new Vector2(58f, 26f));
-            Image track = LibraryWidgets.Panel("Track", _previewRow, 2f, new Color32(255, 255, 255, 31));
+            Image track = LibraryWidgets.Panel("Track", _previewRow, 2f, LibraryTheme.Colors.Overlay(31));
             LibraryWidgets.BottomStrip(track.rectTransform, 112f, 0f, 11f, 4f);
             _previewFill = LibraryWidgets.Panel("Progress", track.transform, 2f, LibraryTheme.Colors.DefaultAccent);
             _previewFill.rectTransform.anchorMin = Vector2.zero;
@@ -219,8 +244,9 @@ namespace OpenSekai.App.UI
             _previewFill.rectTransform.offsetMax = Vector2.zero;
             SetPreviewProgress(null);
 
+            yield return null;
             // Best record, filling the space between the jacket and the action row.
-            Image card = LibraryWidgets.Panel("Record", _content, LibraryTheme.Radius.PANEL, _cardColor);
+            Image card = LibraryWidgets.Panel("Record", _content, LibraryTheme.Radius.PANEL, CardColor);
             LibraryWidgets.Inset(card.rectTransform, 0f, ACTION_HEIGHT + GAP, 0f, coverBottom + GAP);
             Image outline = LibraryWidgets.Shape(
                 "Outline", card.transform, LibraryShapes.Ring(LibraryTheme.Radius.PANEL, 1f), LibraryTheme.Colors.Hairline);
@@ -244,12 +270,21 @@ namespace OpenSekai.App.UI
             _score.overflowMode = TextOverflowModes.Overflow;
             LibraryWidgets.TopStrip(_score.rectTransform, 128f, 240f, 30f, 66f);
 
-            Image clearRing = LibraryWidgets.Shape(
-                "Clear", record, LibraryShapes.Ring(18f, 2f), new Color32(255, 255, 255, 72));
+            // A plain ring for the other clear states; AP and FC fill it the way the song list's badges are.
+            RectTransform clear = LibraryUi.CreateRect("Clear", record);
             LibraryWidgets.Place(
-                clearRing.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, -8f), new Vector2(170f, 36f));
+                clear, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, -8f), new Vector2(CLEAR_WIDTH, CLEAR_HEIGHT));
+            _clearGlow = LibraryWidgets.Shape(
+                "Glow", clear, LibraryShapes.Shadow(CLEAR_HEIGHT * 0.5f, CLEAR_GLOW), Color.clear);
+            LibraryWidgets.Inset(_clearGlow.rectTransform, -CLEAR_GLOW, -CLEAR_GLOW, -CLEAR_GLOW, -CLEAR_GLOW);
+            _clearFill = LibraryUi.CreateImage("Fill", clear, Color.white);
+            _clearFill.raycastTarget = false;
+            LibraryUi.Stretch(_clearFill.rectTransform);
+            _clearRing = LibraryWidgets.Shape(
+                "Ring", clear, LibraryShapes.Ring(CLEAR_HEIGHT * 0.5f, 2f), LibraryTheme.Colors.Overlay(72));
+            LibraryUi.Stretch(_clearRing.rectTransform);
             _clear = LibraryWidgets.Label(
-                "Label", clearRing.transform, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextPrimary,
+                "Label", clear, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextPrimary,
                 FontStyles.Bold, TextAlignmentOptions.Center);
             LibraryUi.UseCondensedFont(_clear);
             LibraryUi.Stretch(_clear.rectTransform);
@@ -265,17 +300,22 @@ namespace OpenSekai.App.UI
 
             for (int i = 0; i < _judgeNames.Length; i++)
             {
-                TextMeshProUGUI caption = LibraryWidgets.Label(
-                    "JudgeName" + i, record, _judgeNames[i], 16f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
-                LibraryUi.UseCondensedFont(caption);
+                // Each grade is named in its own color behind a bar of it, so the five are told apart at a glance.
+                float x = i * JUDGE_WIDTH + LibraryWidgets.JUDGE_BAR_INSET;
+                float width = JUDGE_WIDTH - LibraryWidgets.JUDGE_BAR_INSET;
+                Image bar = LibraryWidgets.JudgeBar(record, i, i * JUDGE_WIDTH, 0f, 0f);
                 LibraryWidgets.Place(
-                    caption.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                    new Vector2(i * JUDGE_WIDTH, 40f), new Vector2(JUDGE_WIDTH, 22f));
+                    bar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(i * JUDGE_WIDTH, 5f), new Vector2(4f, 55f));
+                TextMeshProUGUI caption = LibraryWidgets.Label(
+                    "JudgeName" + i, record, _judgeNames[i], 19f, LibraryTheme.Colors.Judgements[i]);
+                LibraryUi.UseSpacedCondensedFont(caption, 1f);
+                caption.overflowMode = TextOverflowModes.Overflow;
+                LibraryWidgets.Place(
+                    caption.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(x, 40f), new Vector2(width, 24f));
                 _judges[i] = LibraryWidgets.Label("Judge" + i, record, string.Empty, 32f, LibraryTheme.Colors.TextPrimary);
                 LibraryUi.UseCondensedFont(_judges[i]);
                 LibraryWidgets.Place(
-                    _judges[i].rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                    new Vector2(i * JUDGE_WIDTH, 0f), new Vector2(JUDGE_WIDTH, 40f));
+                    _judges[i].rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(x, 0f), new Vector2(width, 40f));
             }
 
             TextMeshProUGUI comboCaption = LibraryWidgets.Label(
@@ -306,25 +346,30 @@ namespace OpenSekai.App.UI
             _noRecordBody.rectTransform.offsetMin = new Vector2(0f, -64f);
             _noRecordBody.rectTransform.offsetMax = new Vector2(0f, -4f);
 
+            yield return null;
             // Action row.
             RectTransform actions = LibraryUi.CreateRect("Actions", _content);
             LibraryWidgets.BottomStrip(actions, 0f, 0f, 0f, ACTION_HEIGHT);
 
-            Button auto = LibraryWidgets.PillButton(
-                "Auto", actions, string.Empty, ToggleAuto, AUTO_WIDTH, ACTION_HEIGHT,
-                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.None);
-            LibraryWidgets.Place(
-                (RectTransform)auto.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero,
-                new Vector2(AUTO_WIDTH, ACTION_HEIGHT));
-            _autoTrack = LibraryWidgets.Panel("Track", auto.transform, 16f, _switchOff);
-            LibraryWidgets.Place(
-                _autoTrack.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(24f, 0f), new Vector2(56f, 32f));
-            Image knob = LibraryWidgets.Panel("Knob", _autoTrack.transform, 12f, LibraryTheme.Colors.TextPrimary);
-            _autoKnob = knob.rectTransform;
-            LibraryWidgets.Place(_autoKnob, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(4f, 0f), new Vector2(24f, 24f));
-            TextMeshProUGUI autoLabel = LibraryWidgets.Label(
-                "Caption", auto.transform, "自动演奏", 22f, LibraryTheme.Colors.TextPrimary);
-            LibraryWidgets.Inset(autoLabel.rectTransform, 96f, 0f, 16f, 0f);
+            // 模式 names itself with an icon and its label; every mode that is on adds its square.
+            Button modes = LibraryWidgets.PillButton(
+                "Modes", actions, string.Empty, () => openModes?.Invoke(), MODE_WIDTH, ACTION_HEIGHT,
+                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary);
+            LibraryWidgets.Outline((Image)modes.targetGraphic, ACTION_HEIGHT * 0.5f);
+            _modesIcon = LibraryWidgets.Icon(modes.transform, LibraryIcon.Grid, LibraryTheme.Colors.TextSecondary, MODE_ICON_SIZE);
+            _modesLabel = LibraryWidgets.Label(
+                "ModesLabel", modes.transform, "模式", 22f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            LibraryWidgets.Place((RectTransform)modes.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                Vector2.zero, new Vector2(MODE_WIDTH, ACTION_HEIGHT));
+            for (int i = 0; i < _modeTiles.Length; i++)
+            {
+                LibraryMode mode = LibraryModes.All[i];
+                _modeTiles[i] = LibraryWidgets.Panel(
+                    mode + "Tile", modes.transform, MODE_TILE_SIZE * LibraryModeRow.TILE_RADIUS, LibraryModes.Tint(mode));
+                _modeTileIcons[i] = LibraryWidgets.Icon(
+                    _modeTiles[i].transform, LibraryModes.Icon(mode), LibraryTheme.Colors.TextOnAccent, 22f);
+            }
+            RefreshModes();
 
             Button moreButton = LibraryWidgets.PillButton(
                 "More", actions, string.Empty, () => more?.Invoke(), ACTION_HEIGHT, ACTION_HEIGHT,
@@ -337,7 +382,7 @@ namespace OpenSekai.App.UI
             _startButton = LibraryWidgets.PillButton(
                 "Start", actions, "开始演奏", Start, 0f, ACTION_HEIGHT,
                 LibraryTheme.Colors.DefaultAccent, LibraryTheme.Colors.TextOnAccent, 28f, FontStyles.Bold, UiCue.None);
-            LibraryWidgets.Inset((RectTransform)_startButton.transform, AUTO_WIDTH + 20f, 0f, ACTION_HEIGHT + 20f, 0f);
+            LibraryWidgets.Inset((RectTransform)_startButton.transform, MODE_WIDTH + 20f, 0f, ACTION_HEIGHT + 20f, 0f);
             _startBackground = (Image)_startButton.targetGraphic;
             _startLabel = _startButton.GetComponentInChildren<TextMeshProUGUI>();
             _startIcon = LibraryWidgets.Icon(_startButton.transform, LibraryIcon.Play, LibraryTheme.Colors.TextOnAccent, 26f);
@@ -346,14 +391,51 @@ namespace OpenSekai.App.UI
             Show(null, null, false);
         }
 
+        /// <summary>
+        /// Lays the 模式 button out: its label, led by the plain mode icon while nothing is on and by
+        /// the square of each mode that is on otherwise, so the page says how the next play will run
+        /// without opening the card. The whole group stays centered.
+        /// </summary>
+        internal void RefreshModes()
+        {
+            int count = 0;
+            foreach (LibraryMode slot in LibraryModes.All)
+            {
+                if (LibraryModes.Enabled(LibraryModes.Shown(slot))) count++;
+            }
+
+            float lead = count == 0 ? MODE_ICON_SIZE : count * MODE_TILE_SIZE + (count - 1) * MODE_TILE_GAP;
+            float left = -(lead + MODE_LABEL_GAP + MODE_LABEL_WIDTH) * 0.5f;
+            Vector2 center = new Vector2(0.5f, 0.5f);
+            Vector2 leftCenter = new Vector2(0f, 0.5f);
+
+            _modesIcon.enabled = count == 0;
+            LibraryWidgets.Place(_modesIcon.rectTransform, center, leftCenter, new Vector2(left, 0f), new Vector2(MODE_ICON_SIZE, MODE_ICON_SIZE));
+            LibraryWidgets.Place(_modesLabel.rectTransform, center, leftCenter,
+                new Vector2(left + lead + MODE_LABEL_GAP, 0f), new Vector2(MODE_LABEL_WIDTH, 32f));
+
+            float x = left;
+            for (int i = 0; i < _modeTiles.Length; i++)
+            {
+                LibraryMode shown = LibraryModes.Shown(LibraryModes.All[i]);
+                bool on = LibraryModes.Enabled(shown);
+                _modeTiles[i].gameObject.SetActive(on);
+                if (!on) continue;
+                _modeTiles[i].color = LibraryModes.Tint(shown);
+                _modeTileIcons[i].sprite = LibraryShapes.Icon(LibraryModes.Icon(shown));
+                LibraryWidgets.Place(_modeTiles[i].rectTransform, center, leftCenter, new Vector2(x, 0f), new Vector2(MODE_TILE_SIZE, MODE_TILE_SIZE));
+                x += MODE_TILE_SIZE + MODE_TILE_GAP;
+            }
+        }
+
         internal ChartInfoAccess Access { get; private set; }
 
         internal void SetAccess(ChartInfoAccess access)
         {
             Access = access;
             bool blocked = access == ChartInfoAccess.Blocked;
-            _details.color = blocked ? _blockedControl : LibraryTheme.Colors.Control;
-            _detailsLabel.color = blocked ? _blockedLabel
+            _details.color = blocked ? BlockedControl : LibraryTheme.Colors.Control;
+            _detailsLabel.color = blocked ? BlockedLabel
                 : access == ChartInfoAccess.Checking ? LibraryTheme.Colors.TextMuted : LibraryTheme.Colors.TextPrimary;
             _detailsLabel.text = access == ChartInfoAccess.Check ? "检查" : access == ChartInfoAccess.Checking ? "检查中" : "详情";
         }
@@ -423,7 +505,7 @@ namespace OpenSekai.App.UI
             ShowScore(item, summary);
 
             _startButton.interactable = _playable;
-            string unavailableReason = item.StatusText == "缺少音频" ? "缺少音频文件" : item.StatusText;
+            string unavailableReason = item.StatusText;
             _startLabel.text = _playable ? "开始演奏" : "无法演奏 · " + unavailableReason;
             _startLabel.fontSize = _playable ? 28f : 24f;
             LibraryWidgets.Inset(_startLabel.rectTransform, _playable ? 40f : 0f, 0f, 0f, 0f);
@@ -475,6 +557,7 @@ namespace OpenSekai.App.UI
                 _rank.text = best.Rank ?? string.Empty;
                 _score.text = best.TotalScore.ToString("N0", CultureInfo.InvariantCulture);
                 _clear.text = LibraryModel.ClearLabel(summary);
+                StyleClear(best.IsAllPerfect, !best.IsAllPerfect && best.IsFullCombo);
                 _played.text = "上次游玩 " + FormatDate(summary.LastPlayedAtUtc);
                 _judges[0].text = best.PerfectCount.ToString("N0", CultureInfo.InvariantCulture);
                 _judges[1].text = best.GreatCount.ToString("N0", CultureInfo.InvariantCulture);
@@ -488,12 +571,42 @@ namespace OpenSekai.App.UI
             else
             {
                 bool playable = LibraryModel.IsPlayable(item);
-                _noRecordTitle.text = playable ? "还没有游玩记录" : "曲包不完整";
-                _noRecordBody.text = playable
-                    ? "完成一次演奏后，这里会显示最佳成绩、判定分布和最大连击。"
-                    : item.StatusText + "。重新导入完整的曲包后即可演奏。";
+                // Failed runs are plays too (the home card counts them) but leave no best (X-D1).
+                int plays = summary?.PlayCount ?? 0;
+                _noRecordTitle.text = !playable ? "曲包不完整" : plays > 0 ? NoClearTitle(plays) : "还没有游玩记录";
+                _noRecordBody.text = !playable
+                    ? item.StatusText + "。重新导入完整的曲包后即可演奏。"
+                    : plays > 0
+                        ? "打完整首（不失败、不中途退出）后，这里会显示最佳成绩、判定分布和最大连击。"
+                        : "完成一次演奏后，这里会显示最佳成绩、判定分布和最大连击。";
             }
         }
+
+        /// <summary>
+        /// ALL PERFECT and FULL COMBO take the song list badge's chip, glow and dark letters; every
+        /// other clear state keeps the plain ring with light letters.
+        /// </summary>
+        private void StyleClear(bool allPerfect, bool fullCombo)
+        {
+            bool award = allPerfect || fullCombo;
+            _clearRing.enabled = !award;
+            _clearFill.enabled = award;
+            _clearGlow.enabled = award;
+            if (!award)
+            {
+                _clear.color = LibraryTheme.Colors.TextPrimary;
+                return;
+            }
+
+            _clearFill.sprite = LibraryShapes.AwardChip(allPerfect, new Vector2(CLEAR_WIDTH, CLEAR_HEIGHT), CLEAR_HEIGHT * 0.5f);
+            Color32 glow = allPerfect ? LibraryTheme.Colors.AllPerfectGlow : LibraryTheme.Colors.FullComboGlow;
+            glow.a = CLEAR_GLOW_OPACITY;
+            _clearGlow.color = glow;
+            _clear.color = allPerfect ? LibraryTheme.Colors.AllPerfectInk : LibraryTheme.Colors.FullComboInk;
+        }
+
+        internal static string NoClearTitle(int plays) =>
+            "已游玩 " + plays.ToString("N0", CultureInfo.InvariantCulture) + " 次，还没有完成记录";
 
         private void LayoutDifficulty()
         {
@@ -518,6 +631,7 @@ namespace OpenSekai.App.UI
         {
             const float TITLE_TOP = 54f;
             const float CREDIT_GAP = 18f;
+            const float CREDIT_NAME_WIDTH = 96f;
             float titleHeight = Mathf.Clamp(Mathf.Ceil(_title.GetPreferredValues(_title.text, _info.rect.width, 0f).y),
                 TITLE_LINE_HEIGHT, TITLE_LINE_HEIGHT * 2f);
             LibraryWidgets.TopStrip(_title.rectTransform, 0f, 0f, TITLE_TOP, titleHeight);
@@ -525,8 +639,8 @@ namespace OpenSekai.App.UI
             {
                 float top = TITLE_TOP + titleHeight + CREDIT_GAP + i * 36f;
                 Vector2 anchor = new Vector2(0f, 1f);
-                LibraryWidgets.Place(_creditNames[i], anchor, anchor, new Vector2(0f, -top), new Vector2(64f, 30f));
-                LibraryWidgets.TopStrip(_credits[i].rectTransform, 68f, 0f, top, 30f);
+                LibraryWidgets.Place(_creditNames[i], anchor, anchor, new Vector2(0f, -top), new Vector2(CREDIT_NAME_WIDTH, 30f));
+                LibraryWidgets.TopStrip(_credits[i].rectTransform, CREDIT_NAME_WIDTH + 8f, 0f, top, 30f);
             }
         }
 
@@ -586,7 +700,6 @@ namespace OpenSekai.App.UI
         {
             _showMotion.TryCancel();
             _accentMotion.TryCancel();
-            _autoMotion.TryCancel();
             _hintMotion.TryCancel();
         }
 
@@ -595,20 +708,8 @@ namespace OpenSekai.App.UI
             _rank.color = _accent;
             _startBackground.color = _playable ? _accent : (Color)LibraryTheme.Colors.Control;
             _startLabel.color = _playable ? LibraryTheme.Colors.TextOnAccent : LibraryTheme.Colors.TextSecondary;
-            _autoTrack.color = _isAuto ? _accent : (Color)_switchOff;
             _previewIcon.color = _accent;
             _previewFill.color = _accent;
-        }
-
-        private void ToggleAuto()
-        {
-            _isAuto = !_isAuto;
-            UiSound.Play(_isAuto ? UiCue.ToggleOn : UiCue.ToggleOff);
-            ApplyAccent();
-            _autoMotion.TryCancel();
-            _autoMotion = LMotion.Create(_autoKnob.anchoredPosition.x, _isAuto ? 28f : 4f, LibraryTheme.Motion.STANDARD)
-                .WithEase(LibraryTheme.Motion.SELECT_EASE)
-                .BindToAnchoredPositionX(_autoKnob);
         }
 
         private void Start()
@@ -616,7 +717,7 @@ namespace OpenSekai.App.UI
             if (_playable)
             {
                 UiSound.Play(UiCue.Start);
-                _play?.Invoke(_isAuto);
+                _play?.Invoke(LibraryModes.Enabled(LibraryMode.Auto));
             }
             else
             {

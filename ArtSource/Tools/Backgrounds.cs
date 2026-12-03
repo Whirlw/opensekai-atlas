@@ -28,39 +28,65 @@ namespace ArtV2
             return t * t * (3f - 2f * t);
         }
 
-        // The stage behind a live. Wide screens show roughly rows 560..1490 of it, so the light sits there: violet in
-        // the upper right, the page glow at the left, rose low on the right, and a quiet middle for the lane.
+        // Where the lane ends in this picture. The live camera is 10 units high whatever the screen and the lane's
+        // vanishing point is 0.46 above its top; a 2.2 : 1 phone shows rows 560..1490, which puts that point on row
+        // 516. Wider and narrower screens move it (16 : 9 to row 395), so nothing here needs it to the pixel.
+        private const float FarX = 1024f, FarY = 516f;
+
+        // The lane's edge in this picture: this much to the side for every row below the far end.
+        private const float LaneSlope = 7.14f / 8.42f;
+
+        // The stage behind a live: the light comes from the far end of the lane, and the brand mark's orbits stand
+        // around the lane as rings the player is heading through. The sides fall back to the ground colour.
         private static void Stage(Canvas c)
         {
             c.Pixels(delegate(float x, float y)
             {
                 Ink ink = Theme.Ground;
-                ink = Ink.Mix(ink, VioletGlow, 0.62f * Light(x, y, 1690f, 700f, 980f, 820f));
-                ink = Ink.Mix(ink, DefaultGlow, 0.58f * Light(x, y, 250f, 980f, 900f, 780f));
-                ink = Ink.Mix(ink, RoseGlow, 0.3f * Light(x, y, 1560f, 1380f, 760f, 560f));
-                ink = Ink.Mix(ink, Theme.Periwinkle, 0.045f * Light(x, y, 1024f, 1500f, 1200f, 420f));
+                ink = Ink.Mix(ink, VioletGlow, 0.36f * Light(x, y, FarX, FarY, 1500f, 1080f));
+                ink = Ink.Mix(ink, DefaultGlow, 0.58f * Light(x, y, FarX, FarY - 30f, 1220f, 780f));
+                ink = Ink.Mix(ink, Theme.Periwinkle, 0.11f * Light(x, y, FarX, FarY, 800f, 380f));
+                ink = Ink.Mix(ink, RoseGlow, 0.14f * Light(x, y, FarX, 1580f, 1150f, 400f));
                 return ink;
             });
 
-            // The brand mark's orbit, three times, barely there: lines that fade along their length, with satellites.
-            Orbit(c, 1024f, 1240f, 1180f, 250f, -5f, Theme.Periwinkle, 0.16f, 0.12f);
-            Orbit(c, 1024f, 1240f, 1400f, 330f, -5f, Theme.Violet, 0.1f, 0.62f);
-            Orbit(c, 1660f, 690f, 360f, 300f, 24f, Theme.Violet, 0.13f, 0.3f);
+            // Three rings around the far end, each with a finer one inside it; the smallest clears the cover card, which
+            // stands in front of the far end (x 778..1270, rows 576..1082). Their satellites sit where a phone
+            // shows them: just below the level of the far end, left and right of the lane.
+            Ring(c, 660f, Theme.Periwinkle, 0.28f, 0.07f);
+            Ring(c, 900f, Theme.Violet, 0.25f, 0.435f);
+            Ring(c, 1180f, Theme.Periwinkle, 0.18f, 0.03f);
+            Marker(c, 900f, 30f, Theme.Violet, 0.3f);
+            Marker(c, 1180f, 158f, Theme.Periwinkle, 0.24f);
+            Marker(c, 660f, 146f, Theme.Periwinkle, 0.27f);
 
-            // Rising points of light, fewer toward the lane. A few are the badges' small diamonds.
-            for (int i = 0; i < 190; i++)
+            // Short round-ended lines pointing away from the far end, longer the further out: the way forward.
+            for (int i = 0; i < 64; i++)
+            {
+                float degrees = -30f + 95f * M.Hash(i, 13);
+                float angle = (i % 2 == 0 ? degrees : 180f - degrees) * M.PI / 180f;
+                float from = 330f + 1050f * M.Hash(i, 57), length = 14f + from * 0.11f * (0.4f + 0.6f * M.Hash(i, 3));
+                float dx = (float)Math.Cos(angle), dy = (float)Math.Sin(angle);
+                float tone = M.Hash(i, 83), strength = 0.1f + 0.24f * M.Pow(M.Hash(i, 37), 1.6f);
+                Ink ink = Theme.Light(tone < 0.55f ? Theme.Periwinkle : tone < 0.86f ? Theme.Violet : Theme.Rose, 0.3f);
+                Streak(c, FarX + dx * from, FarY + dy * from, FarX + dx * (from + length), FarY + dy * (from + length),
+                    1.6f + 1.4f * M.Hash(i, 71), ink, strength * Clear(FarX + dx * from, FarY + dy * from));
+            }
+
+            // Points of light, none on the lane. A few are the badges' small diamonds.
+            for (int i = 0; i < 260; i++)
             {
                 float x = M.Hash(i, 17) * 2048f, y = M.Hash(i, 91) * 2048f;
-                float lane = M.Smooth(0.18f, 0.5f, Math.Abs(x - 1024f) / 2048f);
-                if (M.Hash(i, 5) > 0.25f + 0.75f * lane) continue;
-                float tone = M.Hash(i, 43), strength = (0.1f + 0.34f * M.Pow(M.Hash(i, 29), 2f)) * (0.35f + 0.65f * lane);
+                float clear = Clear(x, y);
+                if (M.Hash(i, 5) > clear) continue;
+                float tone = M.Hash(i, 43), strength = (0.1f + 0.28f * M.Pow(M.Hash(i, 29), 2f)) * (0.4f + 0.6f * clear);
                 Ink ink = Theme.Light(tone < 0.5f ? Theme.Periwinkle : tone < 0.82f ? Theme.Violet : Theme.Rose, 0.35f);
                 Canvas spot = c.View(x - 16f, y - 16f, 32f, 32f);
-                float radius = 1f + 1.5f * M.Hash(i, 71);
-                if (i % 17 == 0)
+                float radius = 1f + 1.6f * M.Hash(i, 71);
+                if (i % 13 == 0)
                 {
-                    spot.Glow(Shape.Diamond(16f, 16f, 4f, 4f, 0.4f), 4f, 0.3f * strength, 1f, ink);
-                    spot.Fill(Shape.Diamond(16f, 16f, 4f, 4f, 0.4f), ink.Fade(Math.Min(1f, strength * 1.5f)));
+                    spot.Glow(Shape.Diamond(16f, 16f, 4.5f, 4.5f, 0.4f), 4f, 0.3f * strength, 1f, ink);
+                    spot.Fill(Shape.Diamond(16f, 16f, 4.5f, 4.5f, 0.4f), ink.Fade(Math.Min(1f, strength * 1.5f)));
                 }
                 else
                 {
@@ -70,6 +96,54 @@ namespace ArtV2
             }
         }
 
+        /// <summary>0 on the lane, 1 well clear of it.</summary>
+        private static float Clear(float x, float y)
+        {
+            float edge = Math.Max(0f, y - FarY) * LaneSlope;
+            return M.Smooth(-20f, 260f, Math.Abs(x - FarX) - edge);
+        }
+
+        private static void Ring(Canvas c, float radius, Ink ink, float strength, float satellite)
+        {
+            Orbit(c, FarX, FarY, radius, radius, 0f, ink, strength, satellite);
+            Sdf inner = Shape.Circle(FarX, FarY, radius - 16f);
+            c.Pixels(delegate(float x, float y)
+            {
+                float cover = c.Line(inner(x, y), 1.2f);
+                return cover <= 0f ? default(Ink) : ink.Fade(cover * strength * 0.4f);
+            });
+        }
+
+        /// <summary>A badge's diamond on a ring, <paramref name="degrees"/> clockwise from its right-hand side.</summary>
+        private static void Marker(Canvas c, float radius, float degrees, Ink ink, float strength)
+        {
+            float angle = degrees * M.PI / 180f;
+            float x = FarX + (float)Math.Cos(angle) * radius, y = FarY + (float)Math.Sin(angle) * radius;
+            Canvas spot = c.View(x - 40f, y - 40f, 80f, 80f);
+            Sdf diamond = Shape.Diamond(40f, 40f, 9f, 9f, 0.5f);
+            spot.Fill(Shape.Diamond(40f, 40f, 13f, 13f, 0.5f), Theme.Ground);
+            spot.Glow(diamond, 7f, strength * 0.5f, 1f, ink);
+            spot.Stroke(diamond, 2f, Theme.Light(ink, 0.45f).Fade(Math.Min(1f, strength * 1.6f)), -1f);
+        }
+
+        /// <summary>A round-ended line that fades toward where it starts.</summary>
+        private static void Streak(Canvas c, float ax, float ay, float bx, float by, float width, Ink ink, float strength)
+        {
+            if (strength <= 0.004f) return;
+            const float pad = 6f;
+            float left = Math.Min(ax, bx) - pad, top = Math.Min(ay, by) - pad;
+            Canvas view = c.View(left, top, Math.Abs(bx - ax) + pad * 2f, Math.Abs(by - ay) + pad * 2f);
+            float x0 = ax - left, y0 = ay - top, x1 = bx - left, y1 = by - top;
+            float vx = x1 - x0, vy = y1 - y0, squared = vx * vx + vy * vy;
+            view.Pixels(delegate(float x, float y)
+            {
+                float cover = view.Cover(Shape.SegmentDistance(x, y, x0, y0, x1, y1) - width * 0.5f);
+                if (cover <= 0f) return default(Ink);
+                float along = M.Unit(((x - x0) * vx + (y - y0) * vy) / squared);
+                return ink.Fade(cover * strength * (0.15f + 0.85f * along));
+            });
+        }
+
         private static void Orbit(Canvas c, float cx, float cy, float rx, float ry, float degrees, Ink ink, float strength, float satellite)
         {
             Sdf line = Shape.Ellipse(cx, cy, rx, ry, degrees);
@@ -77,7 +151,7 @@ namespace ArtV2
             float at = satellite * M.PI * 2f;
             c.Pixels(delegate(float x, float y)
             {
-                float cover = c.Line(line(x, y), 1.6f);
+                float cover = c.Line(line(x, y), 2.2f);
                 if (cover <= 0f) return default(Ink);
                 float dx = x - cx, dy = y - cy;
                 float angle = (float)Math.Atan2((dy * cos - dx * sin) / ry, (dx * cos + dy * sin) / rx);

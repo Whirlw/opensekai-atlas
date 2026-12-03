@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -11,7 +12,7 @@ using UnityEngine;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// Plays a short preview of the selected package. A new selection fades the old preview out
+    /// Loops a short preview of the selected package. A new selection fades the old preview out
     /// while the new one loads and fades in. Quick switches leave several old previews fading at
     /// once, each from wherever its own fade had reached; past <see cref="MaxFading"/> the quietest
     /// is dropped. Volume follows the 音乐音量 setting and, with 响度平均 on, the song's loudness.
@@ -30,11 +31,20 @@ namespace OpenSekai.App.UI
         private LibraryDetailPanel _detail;
         private SongPackageItemKey _selection;
         private long _lengthMs;
+        private Func<bool> _isStill;
+        private float _selectedAt;
+        private bool _loading;
 
-        internal void Initialize(LibraryDetailPanel detail)
+        /// <param name="isStill">Whether the page has stopped moving; a loaded preview waits for it to start.</param>
+        internal void Initialize(LibraryDetailPanel detail, Func<bool> isStill = null)
         {
             _detail = detail;
+            _isStill = isStill;
         }
+
+        /// <summary>The detail card's change of song has played out and the page is still.</summary>
+        private bool CanStart() =>
+            Time.unscaledTime - _selectedAt >= LibraryTheme.Motion.SLOW && (_isStill == null || _isStill());
 
         internal void Select(SongPackageItem item)
         {
@@ -54,6 +64,9 @@ namespace OpenSekai.App.UI
             }
 
             _selection = selection;
+            _selectedAt = Time.unscaledTime;
+            _loading = true;
+            HoldMenuMusic();
             _load = new CancellationTokenSource();
             PlayAsync(item.Entry, item.LoudnessLufs, _load.Token).Forget();
         }
@@ -71,7 +84,14 @@ namespace OpenSekai.App.UI
 
             _fading.Clear();
             _detail?.SetPreviewProgress(null);
+            HoldMenuMusic();
         }
+
+        /// <summary>
+        /// The menu music stays down from a selection until its preview has stopped, loading included,
+        /// so it only comes back when no playable song is selected or the page has left the library.
+        /// </summary>
+        private void HoldMenuMusic() => MenuMusic.Hold(this, _loading || _current != null);
 
         /// <summary>Hands the playing preview to the fade-out list and forgets the selection.</summary>
         private void FadeOutCurrent()
@@ -99,10 +119,14 @@ namespace OpenSekai.App.UI
                 ReleaseVoice(_fading[quietest]);
                 _fading.RemoveAt(quietest);
             }
+
+            // A new selection holds it again in the same call, so switching songs never lets the music in.
+            HoldMenuMusic();
         }
 
         private void CancelLoad()
         {
+            _loading = false;
             _selection = default;
             _lengthMs = 0;
             _load?.Cancel();
@@ -123,14 +147,16 @@ namespace OpenSekai.App.UI
                 }
 
                 _lengthMs = (long)(clip.length * 1000);
-                _detail.SetAudioLength(_lengthMs);
+                using (FrameSpans.Measure("preview.length")) _detail.SetAudioLength(_lengthMs);
 
                 float start = PreviewStart(package.Manifest.previewStartTimeSec, clip.length);
+                // Starting the stream holds the frame, so it waits for a frame where nothing on screen moves.
+                if (Application.isPlaying) await UniTask.WaitUntil(CanStart, cancellationToken: token);
                 AudioSource source = TakeSource();
                 source.clip = clip;
                 source.volume = 0f;
-                source.timeSamples = Mathf.Min(clip.samples - 1, Mathf.FloorToInt(start * clip.frequency));
-                source.Play();
+                using (FrameSpans.Measure("preview.seek")) source.timeSamples = Mathf.Min(clip.samples - 1, Mathf.FloorToInt(start * clip.frequency));
+                using (FrameSpans.Measure("preview.play")) source.Play();
                 _current = new Voice(source, clip, start, Mathf.Min(start + PREVIEW_LENGTH, clip.length), lufs);
                 clip = null;
                 _detail.SetPreviewProgress(0f);
@@ -146,6 +172,12 @@ namespace OpenSekai.App.UI
             finally
             {
                 Destroy(clip);
+                if (!token.IsCancellationRequested)
+                {
+                    // Playing now, or failed: either way the menu music follows _current from here.
+                    _loading = false;
+                    HoldMenuMusic();
+                }
             }
         }
 
@@ -184,18 +216,25 @@ namespace OpenSekai.App.UI
             }
 
             float time = _current.Time;
-            if (time >= _current.End - LibraryTheme.Motion.PREVIEW_FADE)
+            float fade = LibraryTheme.Motion.PREVIEW_FADE;
+            if (_current.End - _current.Start > 2f * fade && time >= _current.End - fade)
             {
                 // Ease out at the end of the segment instead of cutting off.
                 _current.Target = 0f;
             }
 
-            if (!_current.Step(step, volume) || time >= _current.End)
+            _current.Step(step, volume);
+            bool ended = time >= _current.End || !_current.Source.isPlaying || (_current.Target <= 0f && _current.Gain <= 0f);
+            if (ended)
             {
-                ReleaseVoice(_current);
-                _current = null;
-                _detail.SetPreviewProgress(null);
-                return;
+                // Seeking the streamed clip back holds the frame like starting it, so the loop
+                // waits silently for the page to be still. A new selection fades this voice out as usual.
+                _current.Target = 0f;
+                if (_isStill == null || _isStill())
+                {
+                    using (FrameSpans.Measure("preview.loop")) _current.Restart();
+                    time = _current.Start;
+                }
             }
 
             _detail.SetPreviewProgress(Mathf.InverseLerp(_current.Start, _current.End, time));
@@ -223,6 +262,7 @@ namespace OpenSekai.App.UI
 
             AudioSource source = gameObject.AddComponent<AudioSource>();
             source.playOnAwake = false;
+            source.priority = SoundManager.MUSIC_PRIORITY;
             source.spatialBlend = 0f;
             return source;
         }
@@ -266,6 +306,20 @@ namespace OpenSekai.App.UI
             }
 
             internal float Time => (float)Source.timeSamples / Clip.frequency;
+
+            /// <summary>Goes back to the start of the segment and fades in from silence.</summary>
+            internal void Restart()
+            {
+                Source.timeSamples = Mathf.Min(Clip.samples - 1, Mathf.FloorToInt(Start * Clip.frequency));
+                if (!Source.isPlaying)
+                {
+                    Source.Play();
+                }
+
+                _gain = 0f;
+                Source.volume = 0f;
+                Target = 1f;
+            }
 
             /// <summary>Moves the gain toward its target; false once the voice is silent or stopped.</summary>
             internal bool Step(float step, float volume)

@@ -75,6 +75,21 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         }
 
         [Test]
+        public void ACopyWhoseScoreWasDeletedIsNotDownloadedAsFarAsItsPageGoes()
+        {
+            string staged = StagePackage(withCover: true);
+            var package = CreateInstaller().PublishPackage(staged, _server, Level());
+            var installer = CreateInstaller();
+            Assert.That(installer.PlayableStateOf(_server, Level()), Is.EqualTo(SonolusInstallState.Installed));
+            Assert.That(installer.PlayableStateOf(_server, Level(bgmHash: "new-music")), Is.EqualTo(SonolusInstallState.Outdated));
+
+            File.Delete(package.ScorePath);
+            Assert.That(installer.StateOf(_server, Level()), Is.EqualTo(SonolusInstallState.Installed), "the index still holds it");
+            Assert.That(installer.PlayableStateOf(_server, Level()), Is.EqualTo(SonolusInstallState.Missing), "so 下载 may fetch it again");
+            Assert.That(installer.FindPlayableInstalled(_server, Level().Name), Is.Null, "and 游玩 does not hand the broken folder on");
+        }
+
+        [Test]
         public void PublishingWithADamagedIndexRowPreservesGoodRowsAndTheOriginalIndex()
         {
             var installer = CreateInstaller();

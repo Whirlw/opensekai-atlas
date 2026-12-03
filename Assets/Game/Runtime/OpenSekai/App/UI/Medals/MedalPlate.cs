@@ -10,10 +10,11 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// One medal's plate: a rectangle tinted with the medal's color, its emblem or mark in a band on
     /// the left, its text, and its grade on the right when it has one. Rectangular on purpose,
-    /// unlike the hexagonal Ranking Score badge. The tier picks the frame: 初阶 is a plain outline
-    /// and the others are drawn by <see cref="MedalArt"/>. 段位 medals carry a diamond lattice on
-    /// the face, which is the same size in every tier. A 特殊 medal replaces the face, the frame and
-    /// the emblem with its own (<see cref="SpecialPlateArt"/>) and moves. <see cref="SetLook"/> redraws
+    /// unlike the hexagonal Ranking Score badge. A 段位 medal's template picks the frame: 初阶 is a
+    /// plain outline and the others are drawn by <see cref="MedalArt"/>; it carries a diamond lattice
+    /// on the face, which is the same size in every template. An achievement medal whose series is
+    /// drawn replaces the face, the frame and the emblem with its series' own
+    /// (<see cref="SpecialPlateArt"/>), and moves only when its art does (<see cref="SpecialPlateArt.Animated"/>). <see cref="SetLook"/> redraws
     /// it; <see cref="SetLocked"/> greys it out for a medal not earned yet. <see cref="Shine"/> sweeps a
     /// light across it.
     /// </summary>
@@ -36,6 +37,7 @@ namespace OpenSekai.App.UI
         private const float LABEL = 0.38f;
 
         private readonly Vector2 _size;
+        private int _frameRequest;
         private readonly RectTransform _body;
         private readonly Image _face;
         private readonly Mask _faceMask;
@@ -150,9 +152,14 @@ namespace OpenSekai.App.UI
         internal void SetLook(MedalLook look)
         {
             _look = look;
+            // The grey of the empty plate (the one every plate starts as) was its own, not this medal's.
+            if (_empty) _locked = false;
             _empty = false;
             Apply();
         }
+
+        /// <summary>Whether the plate is shown grey, as one not earned yet.</summary>
+        internal bool Locked => _locked;
 
         /// <summary>Greys the plate out (a medal not earned); its text stays readable.</summary>
         internal void SetLocked(bool locked)
@@ -186,7 +193,11 @@ namespace OpenSekai.App.UI
                 .Bind(x => _shine.anchoredPosition = new Vector2(x, 0f));
         }
 
-        public void Dispose() => _shineMotion.TryCancel();
+        public void Dispose()
+        {
+            _frameRequest++;
+            _shineMotion.TryCancel();
+        }
 
         // ---------------------------------------------------------------- drawing
 
@@ -255,13 +266,12 @@ namespace OpenSekai.App.UI
             bool special = _special.Art != null;
             bool framed = _look.Tier > MedalTiers.LOWEST && (!special || _special.Art.KeepsTierFrame);
             _rim.enabled = !framed && !special;
-            _frame.enabled = framed;
-            _frameLights.enabled = framed;
+            int request = ++_frameRequest;
+            _frame.enabled = false;
+            _frameLights.enabled = false;
             _rim.color = HomeTheme.Colors.WithAlpha(tint, (byte)(_locked ? 90 : 190));
             if (!framed) return;
-            MedalFrames.Frame frame = MedalFrames.Get(_look.Tier, _size);
-            _frame.sprite = frame.Strokes;
-            _frameLights.sprite = frame.Lights;
+            ShowFrameAsync(_look.Tier, request);
             bool prism = MedalArt.IsPrismatic(_look.Tier);
             // The prism is in the sprite; a locked one is dulled by the grey over it.
             Color32 stroke = prism && !_locked ? new Color32(255, 255, 255, 255) : tint;
@@ -271,21 +281,33 @@ namespace OpenSekai.App.UI
                 : (Color)HomeTheme.Colors.WithAlpha(Color.Lerp(tint, Color.white, 0.65f), (byte)(_locked ? 90 : 255));
         }
 
+        private async void ShowFrameAsync(int tier, int request)
+        {
+            try
+            {
+                var frame = await MedalFrames.GetAsync(tier, _size);
+                if (_frame == null || request != _frameRequest) return;
+                _frame.sprite = frame.Strokes;
+                _frameLights.sprite = frame.Lights;
+                _frame.enabled = true;
+                _frameLights.enabled = true;
+            }
+            catch (OperationCanceledException) { } // Play mode ended during rasterization.
+            catch (Exception exception) { Debug.LogException(exception); }
+        }
+
         private void ApplyGrade(Color32 tint, Color32 light, Color face, bool special)
         {
             string grade = _look.Grade;
             bool graded = grade != null;
-            bool roman = graded && MedalGrades.IsRoman(grade);
             _gradeGround.enabled = graded && !special;
             _gradeLine.enabled = graded && !(special && _special.Art.DividesGrade);
-            _roman.text = roman ? grade : string.Empty;
-            _greek.text = graded && !roman ? grade : string.Empty;
+            TextMeshProUGUI label = _special.ShowGrade(grade, _roman, _greek, _locked);
             float height = FaceHeight;
             LibraryWidgets.Inset(_label.rectTransform, height * (BAND + 0.26f), 0f, height * (graded ? GRADE + 0.14f : 0.3f), 0f);
             if (!graded) return;
             _gradeGround.color = Color.Lerp(face, tint, _locked ? 0.1f : 0.24f);
             _gradeLine.color = HomeTheme.Colors.WithAlpha(light, (byte)(_locked ? 70 : 120));
-            TextMeshProUGUI label = roman ? _roman : _greek;
             if (special && !_locked)
             {
                 _gradeLine.color = HomeTheme.Colors.WithAlpha(SpecialMedalView.ToColor(_special.Art.TextBottom), 110);

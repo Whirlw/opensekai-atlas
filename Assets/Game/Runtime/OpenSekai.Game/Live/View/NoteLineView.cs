@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using OpenSekai.Shared.Diagnostics;
 using Sekai.Live;
+using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
+using Unity.Jobs;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -26,13 +30,6 @@ namespace Sekai
 			public float LineProgress { get; set; }
 		}
 
-		private struct Trapezoid
-		{
-			public TwoPoint Top;
-
-			public TwoPoint Bottom;
-		}
-
 		private sealed class LayerBatch
 		{
 			public Mesh Mesh;
@@ -41,19 +38,26 @@ namespace Sekai
 
 		private const int T_COUNT = 3;
 		private const int DEFAULT_SPLIT_MESH_COUNT = 100;
-		private const int DEFAULT_POOL_MULTIPLIER = 10;
 		private const int TRAPEZOID_VERTEX_COUNT = 8;
 		private const int TRAPEZOID_INDEX_COUNT = 18;
 		private const int DEFAULT_LIST_CAPACITY = 64;
 
 		private static readonly Color _pressColor = Color.white;
 		private static readonly Color _releaseColor = new Color(0.60000002f, 0.70664f, 0.65332f, 1f);
-		private static readonly Vector2[] _offsetValue =
-		{
-			new Vector2(0f, 0.125f),
-			new Vector2(0.875f, 1f)
-		};
-
+		private const int FULL_DETAIL_BARS = 96;
+		private const int MIN_DETAIL = 16;
+		// Windows benefits on large batches. Android's measured P95 favors inline execution.
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+		private const int DEFAULT_PARALLEL_STRIPS = 4096;
+#else
+		private const int DEFAULT_PARALLEL_STRIPS = int.MaxValue;
+#endif
+		internal int ParallelStripThreshold { get; set; } = DEFAULT_PARALLEL_STRIPS;
+		private static readonly ProfilerMarker _waitForVertices = new("OpenSekai.NoteLine.WaitForVertices");
+		private NativeList<NoteLineMeshJob.Strip> _strips;
+		private NativeArray<NoteLineMeshJob.Vertices> _output;
+		private JobHandle _buildHandle;
+		private LayerBatch _pendingBatch;
 		private int _splitMeshCount;
 		private int _meshCapacity;
 		private readonly LayerBatch[] _batches = new LayerBatch[4];
@@ -62,45 +66,26 @@ namespace Sekai
 		private Vector2 _skinScale = Vector2.one, _skinOffset;
 		private bool _hasViewport;
 		private Vector3 _viewportBottomLeft, _viewportTopLeft, _viewportBottomRight, _viewportTopRight;
-		private Vector3[] _vertices;
-		private Vector2[] _uv;
 		private int[] _triangles;
 		private List<NoteBase> _longNotes = new List<NoteBase>(DEFAULT_LIST_CAPACITY);
 
 		/// <summary>How many bars the draw list holds; a bar must be in it exactly once.</summary>
 		internal int BarCount => _longNotes?.Count ?? 0;
-		private Vector2[] _leftPoint;
-		private Vector2[] _rightPoint;
-		private Vector2[] _uvOffsetLeft;
-		private Vector2[] _uvOffsetRight;
-		private Color[] _colors;
 		private Vector2 _statusValue;
 		private Setting[] _meshSettingBuffer;
-		private int _meshCount;
-		private Trapezoid[] _trapezoidVertexInfo;
 
 		public Material Material { get; private set; }
-
-		private static int GetSplitMeshCount(bool isCustomMusicScore)
-		{
-			return DEFAULT_SPLIT_MESH_COUNT;
-		}
-
-		private static int GetPoolMultiplier(bool isCustomMusicScore)
-		{
-			return DEFAULT_POOL_MULTIPLIER;
-		}
 
 		public void Setup(LiveBundleBuildData _bundleBuildData, string textureName, float alpha, bool isCustomMusicScore = false,
 			Camera viewCamera = null, bool guide = false, LiveNoteSkin skin = null)
 		{
-			_splitMeshCount = Mathf.Max(1, GetSplitMeshCount(isCustomMusicScore));
+			_splitMeshCount = DEFAULT_SPLIT_MESH_COUNT;
 			_viewCamera = viewCamera;
 			_guideView = guide;
 
 			Material source = ResourceCatalog.LongNoteLineMaterial.Load();
 			Material = source != null ? new Material(source) : new Material(Shader.Find("Sprites/Default"));
-			Texture texture = AssetBundleUtility.LoadAsset<Texture>(LiveConfig.NoteBundleName, textureName, false);
+			Texture texture = AssetBundleUtility.LoadAsset<Texture>(LiveConfig.NoteBundleName, textureName);
 			if (texture != null)
 			{
 				Material.mainTexture = texture;
@@ -110,12 +95,10 @@ namespace Sekai
 			Material.color = new Color(1f, 1f, 1f, alpha);
 
 			_longNotes = new List<NoteBase>(DEFAULT_LIST_CAPACITY);
-			EnsureMeshCapacity(_splitMeshCount * GetPoolMultiplier(isCustomMusicScore));
+			_strips = new NativeList<NoteLineMeshJob.Strip>(DEFAULT_LIST_CAPACITY, Allocator.Persistent);
 
 			_batches[(int)NextRushConnectorLayer.Top] = CreateBatch(gameObject);
 			_meshSettingBuffer = new Setting[_splitMeshCount + 10];
-			_trapezoidVertexInfo = new Trapezoid[2];
-			_meshCount = 0;
 		}
 
 		private LayerBatch CreateBatch(GameObject host)
@@ -135,14 +118,8 @@ namespace Sekai
 
 			// Dense Guide layers can exceed the initial capacity. Reuse the grown buffers next frame.
 			int capacity = Mathf.Max(required, _meshCapacity * 2);
-			int vertexCount = capacity * TRAPEZOID_VERTEX_COUNT;
-			Array.Resize(ref _vertices, vertexCount);
-			Array.Resize(ref _leftPoint, vertexCount);
-			Array.Resize(ref _rightPoint, vertexCount);
-			Array.Resize(ref _uvOffsetLeft, vertexCount);
-			Array.Resize(ref _uvOffsetRight, vertexCount);
-			Array.Resize(ref _uv, vertexCount);
-			Array.Resize(ref _colors, vertexCount);
+			if (_output.IsCreated) _output.Dispose();
+			_output = new NativeArray<NoteLineMeshJob.Vertices>(capacity, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
 			Array.Resize(ref _triangles, capacity * TRAPEZOID_INDEX_COUNT);
 
 			for (int meshIndex = _meshCapacity; meshIndex < capacity; meshIndex++)
@@ -206,6 +183,7 @@ namespace Sekai
 
 		public void Clear()
 		{
+			CompleteMesh();
 			_longNotes?.Clear();
 			foreach (var batch in _batches)
 			{
@@ -216,6 +194,12 @@ namespace Sekai
 		}
 
 		public void Excute(float time)
+		{
+			PrepareMesh(time);
+			CompleteMesh();
+		}
+
+		internal void PrepareMesh(float time)
 		{
 			if (_batches[(int)NextRushConnectorLayer.Top] == null || _longNotes == null)
 			{
@@ -237,7 +221,7 @@ namespace Sekai
 				}
 
 				if (note.State != NoteState.Done
-					|| note is LongNote bar && time < bar.NativeConnectorDisplayEnd)
+					|| note is LongNote bar && (time < bar.NativeConnectorDisplayEnd || bar.KeepsBarVisual(time)))
 				{
 					native |= note.NativeScroll != null;
 					layers |= LayerMaskFor(note);
@@ -256,34 +240,51 @@ namespace Sekai
 			for (int layer = 0; layer < _batches.Length; layer++)
 			{
 				int layerBit = 1 << layer;
-				_meshCount = 0;
 				if ((layers & layerBit) != 0)
 				{
+					CompleteMesh();
+					_strips.Clear();
+					_splitMeshCount = DetailForLayer(time, (NextRushConnectorLayer)layer);
 					foreach (var note in _longNotes)
 						if ((LayerMaskFor(note) & layerBit) != 0)
 							NextExecute(note, time, (NextRushConnectorLayer)layer);
+					BuildMesh((NextRushConnectorLayer)layer, native);
 				}
-				ApplyMesh((NextRushConnectorLayer)layer, native);
+				else Hide(_batches[layer]);
 			}
 		}
 
 		private int LayerMaskFor(NoteBase note) => note.NativeScroll == null ? 1
 			: (note as LongNote)?.NativeConnectorLayers(_guideView) ?? 0;
 
-		private void NextExecute(INote baseNote, float time, NextRushConnectorLayer layer)
+		// Preloaded and hidden bars must not reduce the quality of a sparse passage.
+		private int DetailForLayer(float time, NextRushConnectorLayer layer)
+		{
+			if (_longNotes.Count <= FULL_DETAIL_BARS) return DEFAULT_SPLIT_MESH_COUNT;
+			int visible = 0;
+			const int BUDGET = FULL_DETAIL_BARS * DEFAULT_SPLIT_MESH_COUNT;
+			foreach (var note in _longNotes)
+			{
+				if ((LayerMaskFor(note) & (1 << (int)layer)) == 0 || !NextExecute(note, time, layer, true)) continue;
+				if (++visible >= BUDGET / MIN_DETAIL) return MIN_DETAIL;
+			}
+			return visible <= FULL_DETAIL_BARS ? DEFAULT_SPLIT_MESH_COUNT : BUDGET / visible;
+		}
+
+		private bool NextExecute(INote baseNote, float time, NextRushConnectorLayer layer, bool probe = false)
 		{
 			LongNote bar = baseNote as LongNote;
 			// Preloading the bar also registers its full mesh. A later node can already be
 			// inside its own window while the head is still on an earlier pass of a reversal.
 			if (bar != null && bar.NativeScroll == null && time < bar.ScrollApproachStart)
 			{
-				return;
+				return false;
 			}
 
 			List<INote> viewNotes = bar != null ? bar.LineNoteList : baseNote?.ViewNoteList;
 			if (viewNotes == null || viewNotes.Count < 2)
 			{
-				return;
+				return false;
 			}
 
 			INote startNote = bar != null ? bar : viewNotes[0];
@@ -307,13 +308,14 @@ namespace Sekai
 				{
 					if (segment?.FullScreen == true)
 					{
-						DrawFullScreen(time, bar, (NoteBase)startNote, (NoteBase)endNote, segment);
+						if (DrawFullScreen(time, bar, (NoteBase)startNote, (NoteBase)endNote, segment, probe) && probe) return true;
 					}
 					else
 					{
-						int centerPosition = GetCenterPosition(time, startNote, endNote, isTail);
-						if (centerPosition < 2 && LiveTrace.IsOn(LiveTraceCategory.View))
-							LiveTrace.Write(LiveTraceCategory.View, "mesh time=" + time.ToString("F3") + " startT=" + startNote.MusicScoreInfo.time.ToString("F3") + " endT=" + endNote.MusicScoreInfo.time.ToString("F3") + " centerPos=" + centerPosition + " meshCount=" + _meshCount);
+						int centerPosition = GetCenterPosition(time, startNote, endNote, isTail, probe);
+						if (probe && centerPosition >= 2) return true;
+						if (!probe && centerPosition < 2 && LiveTrace.IsOn(LiveTraceCategory.View))
+							LiveTrace.Write(LiveTraceCategory.View, "mesh time=" + time.ToString("F3") + " startT=" + startNote.MusicScoreInfo.time.ToString("F3") + " endT=" + endNote.MusicScoreInfo.time.ToString("F3") + " centerPos=" + centerPosition + " meshCount=" + _strips.Length);
 						if (centerPosition >= 2)
 							MeshCreate(time, baseNote, centerPosition, segment);
 					}
@@ -325,6 +327,7 @@ namespace Sekai
 					break;
 				}
 			}
+			return false;
 		}
 
 		private Color SetSegmentStyle(float time, INote baseNote, NextRushConnectorSegment segment)
@@ -345,7 +348,6 @@ namespace Sekai
 
 		private void MeshCreate(float time, INote baseNote, int meshDataCount, NextRushConnectorSegment segment)
 		{
-			EnsureMeshCapacity(_meshCount + meshDataCount - 1);
 			Color color = SetSegmentStyle(time, baseNote, segment);
 			bool solidGuide = segment?.IsGuide == true;
 			float textureMode = solidGuide ? -1f : 0f;
@@ -364,24 +366,30 @@ namespace Sekai
 					sample.LanePosition = new TwoPoint { Left = center - half, Right = center + half };
 				}
 			}
-			for (int i = 0; i < meshDataCount - 1; i++)
+			var bottom = StripRow(_meshSettingBuffer[0], segment != null);
+			for (int i = 1; i < meshDataCount; i++)
 			{
-				int vertexIndex = _meshCount * TRAPEZOID_VERTEX_COUNT;
-				CalculateTrapezoidVertex(_meshSettingBuffer[i], _meshSettingBuffer[i + 1], solidGuide);
-				float startAlpha = segment == null ? 1 : _meshSettingBuffer[i].Alpha;
-				float endAlpha = segment == null ? 1 : _meshSettingBuffer[i + 1].Alpha;
-				UpdateVertex(vertexIndex, color, startAlpha, endAlpha);
-				UpdateUV(vertexIndex, i, textureMode);
-				_meshCount++;
+				var top = StripRow(_meshSettingBuffer[i], segment != null);
+				_strips.Add(new NoteLineMeshJob.Strip { Bottom = bottom, Top = top, Color = color, Status = _statusValue, Mode = textureMode });
+				bottom = top;
 			}
 		}
 
-		private void DrawFullScreen(float time, LongNote bar, NoteBase start, NoteBase end, NextRushConnectorSegment segment)
+		private NoteLineMeshJob.Row StripRow(Setting sample, bool hasAlpha) => new()
+		{
+			Left = sample.LanePosition.Left, Right = sample.LanePosition.Right,
+			OuterLeftX = sample.LanePosition.Left.x - sample.CurrentViewProgress * (0.4f * _skinScale.x),
+			OuterRightX = sample.LanePosition.Right.x + sample.CurrentViewProgress * (0.4f * _skinScale.x),
+			Progress = sample.LineProgress, Alpha = hasAlpha ? sample.Alpha : 1f
+		};
+
+		private bool DrawFullScreen(float time, LongNote bar, NoteBase start, NoteBase end, NextRushConnectorSegment segment, bool probe)
 		{
 			if (_viewCamera == null
 				|| bar?.TailNote is { HasJudgment: true, State: NoteState.Done }
 				|| !segment.TryFullScreenAlpha(time, start.NativeTarget.Time, end.NativeTarget.Time, out float alpha)
-				|| segment.IsHidden(time, start.NativeScroll.SampleFrame(time).Hidden)) return;
+				|| segment.IsHidden(time, start.NativeScroll.SampleFrame(time).Hidden)) return false;
+			if (probe) return true;
 			if (!_hasViewport)
 			{
 				float depth = _viewCamera.WorldToViewportPoint(transform.position).z;
@@ -396,26 +404,16 @@ namespace Sekai
 			Color color = SetSegmentStyle(time, bar, segment);
 			color.a *= alpha;
 			float textureMode = segment.IsGuide ? 2f : 1f;
-			EnsureMeshCapacity(_meshCount + 1);
-			int vertexIndex = _meshCount++ * TRAPEZOID_VERTEX_COUNT;
-			for (int i = 0; i < TRAPEZOID_VERTEX_COUNT; i++)
+			var center = (_viewportBottomLeft + _viewportTopRight) * .5f;
+			Vector3 Place(Vector3 point) => _skinOffset == Vector2.zero && _skinScale == Vector2.one ? point
+				: center + Vector3.Scale(point - center, new Vector3(_skinScale.x, _skinScale.y, 1)) + (Vector3)_skinOffset;
+			_strips.Add(new NoteLineMeshJob.Strip
 			{
-				bool top = (i & 1) != 0;
-				int index = vertexIndex + i;
-				_vertices[index] = i < 4
-					? (top ? _viewportTopLeft : _viewportBottomLeft)
-					: (top ? _viewportTopRight : _viewportBottomRight);
-				if (_skinOffset != Vector2.zero || _skinScale != Vector2.one)
-				{
-					Vector3 center = (_viewportBottomLeft + _viewportTopRight) * .5f;
-					_vertices[index] = center + Vector3.Scale(_vertices[index] - center, new Vector3(_skinScale.x, _skinScale.y, 1)) + (Vector3)_skinOffset;
-				}
-				_colors[index] = color;
-				_uv[index] = new Vector2(textureMode, 0);
-				_leftPoint[index] = _rightPoint[index] = Vector2.zero;
-				_uvOffsetLeft[index] = new Vector2(_statusValue.x, 0);
-				_uvOffsetRight[index] = new Vector2(_statusValue.y, 0);
-			}
+				Bottom = new NoteLineMeshJob.Row { Left = Place(_viewportBottomLeft), Right = Place(_viewportBottomRight), Alpha = 1 },
+				Top = new NoteLineMeshJob.Row { Left = Place(_viewportTopLeft), Right = Place(_viewportTopRight), Alpha = 1 },
+				Color = color, Status = _statusValue, Mode = textureMode
+			});
+			return true;
 		}
 
 		private Vector3 ViewportPoint(float x, float y, float depth) =>
@@ -465,19 +463,6 @@ namespace Sekai
 			return defaultColor;
 		}
 
-		private void UpdateUV(int vertexIndex, int meshDataIndex, float textureMode)
-		{
-			float startLineProgress = _meshSettingBuffer[meshDataIndex].LineProgress;
-			float endLineProgress = _meshSettingBuffer[meshDataIndex + 1].LineProgress;
-			for (int offset = 0; offset <= 4; offset += 4)
-			{
-				_uv[vertexIndex + offset + 3] = new Vector2(textureMode, endLineProgress);
-				_uv[vertexIndex + offset + 1] = new Vector2(textureMode, endLineProgress);
-				_uv[vertexIndex + offset + 2] = new Vector2(textureMode, startLineProgress);
-				_uv[vertexIndex + offset] = new Vector2(textureMode, startLineProgress);
-			}
-		}
-
 		private void SetStatusValue(float time, INote baseNote)
 		{
 			float animationRate = 0f;
@@ -491,77 +476,14 @@ namespace Sekai
 			_statusValue.y = baseNote != null && baseNote.Type == NoteType.Critical ? 0.025f : 0.525f;
 		}
 
-		private void CalculateTrapezoidVertex(Setting startSetting, Setting endSetting, bool solidGuide)
-		{
-			if (solidGuide)
-			{
-				// Fill the space between the endpoints with two quads sharing a center edge.
-				var top = endSetting.LanePosition;
-				var bottom = startSetting.LanePosition;
-				Vector2 topCenter = (top.Left + top.Right) * 0.5f;
-				Vector2 bottomCenter = (bottom.Left + bottom.Right) * 0.5f;
-				_trapezoidVertexInfo[0].Top = new TwoPoint { Left = top.Left, Right = topCenter };
-				_trapezoidVertexInfo[0].Bottom = new TwoPoint { Left = bottom.Left, Right = bottomCenter };
-				_trapezoidVertexInfo[1].Top = new TwoPoint { Left = topCenter, Right = top.Right };
-				_trapezoidVertexInfo[1].Bottom = new TwoPoint { Left = bottomCenter, Right = bottom.Right };
-				return;
-			}
-
-			_trapezoidVertexInfo[0].Top.Right = endSetting.LanePosition.Left;
-			_trapezoidVertexInfo[0].Top.Left = endSetting.LanePosition.Left;
-			_trapezoidVertexInfo[0].Bottom.Right = startSetting.LanePosition.Left;
-			_trapezoidVertexInfo[0].Bottom.Left = startSetting.LanePosition.Left;
-			_trapezoidVertexInfo[0].Top.Left.x -= endSetting.CurrentViewProgress * (0.4f * _skinScale.x);
-			_trapezoidVertexInfo[0].Bottom.Left.x -= startSetting.CurrentViewProgress * (0.4f * _skinScale.x);
-
-			_trapezoidVertexInfo[1].Top.Right = endSetting.LanePosition.Right;
-			_trapezoidVertexInfo[1].Top.Left = endSetting.LanePosition.Right;
-			_trapezoidVertexInfo[1].Bottom.Right = startSetting.LanePosition.Right;
-			_trapezoidVertexInfo[1].Bottom.Left = startSetting.LanePosition.Right;
-			_trapezoidVertexInfo[1].Top.Right.x += endSetting.CurrentViewProgress * (0.4f * _skinScale.x);
-			_trapezoidVertexInfo[1].Bottom.Right.x += startSetting.CurrentViewProgress * (0.4f * _skinScale.x);
-		}
-
-		private void UpdateVertex(int vertexIndex, Color color, float startAlpha, float endAlpha)
-		{
-			for (int t = 0; t < 2; t++)
-			{
-				int offset = vertexIndex + t * 4;
-				Trapezoid trapezoid = _trapezoidVertexInfo[t];
-				_vertices[offset + 3] = ToVector3(trapezoid.Top.Right);
-				_vertices[offset + 1] = ToVector3(trapezoid.Top.Left);
-				_vertices[offset + 2] = ToVector3(trapezoid.Bottom.Right);
-				_vertices[offset] = ToVector3(trapezoid.Bottom.Left);
-
-				_leftPoint[offset + 3].y = trapezoid.Top.Left.x;
-				_leftPoint[offset + 1].y = trapezoid.Top.Left.x;
-				_leftPoint[offset + 2].y = trapezoid.Bottom.Left.x;
-				_leftPoint[offset].y = trapezoid.Bottom.Left.x;
-
-				_rightPoint[offset + 3].y = trapezoid.Top.Right.x;
-				_rightPoint[offset + 1].y = trapezoid.Top.Right.x;
-				_rightPoint[offset + 2].y = trapezoid.Bottom.Right.x;
-				_rightPoint[offset].y = trapezoid.Bottom.Right.x;
-
-				Vector2 offsetRange = _offsetValue[t];
-				for (int i = 0; i < 4; i++)
-				{
-					int index = offset + i;
-					_uvOffsetLeft[index] = new Vector2(_statusValue.x, offsetRange.x);
-					_uvOffsetRight[index] = new Vector2(_statusValue.y, offsetRange.y);
-					_colors[index] = new Color(color.r, color.g, color.b, color.a * ((i & 1) == 0 ? startAlpha : endAlpha));
-				}
-			}
-		}
-
-		private int GetCenterPosition(float time, INote startNote, INote endNote, bool isTail)
+		private int GetCenterPosition(float time, INote startNote, INote endNote, bool isTail, bool probe)
 		{
 			if (startNote is not NoteBase startNoteBase || endNote is not NoteBase endNoteBase)
 			{
 				return 0;
 			}
 			if (startNoteBase.NativeScroll != null && endNoteBase.NativeScroll != null)
-				return SampleNativeSegment(time, startNoteBase, endNoteBase);
+				return SampleNativeSegment(time, startNoteBase, endNoteBase, probe);
 
 			float startOffset = startNoteBase.CalcTimeOffset(startNoteBase);
 			// The final segment follows the chart's scroll timing even after its key stops ticking.
@@ -571,7 +493,7 @@ namespace Sekai
 			float duration = endNote.MusicScoreInfo.time - startNote.MusicScoreInfo.time;
 			if (Mathf.Approximately(startOffset, 0f) || Mathf.Approximately(endOffset, 0f) || Mathf.Approximately(duration, 0f))
 			{
-				if (LiveTrace.IsOn(LiveTraceCategory.View))
+				if (!probe && LiveTrace.IsOn(LiveTraceCategory.View))
 				{
 					LiveTrace.Write(LiveTraceCategory.View, "noLine time=" + time.ToString("F3") + " startT=" + startNote.MusicScoreInfo.time.ToString("F3") + " endT=" + endNote.MusicScoreInfo.time.ToString("F3") + " startOffset=" + startOffset.ToString("F4") + " endOffset=" + endOffset.ToString("F4") + " duration=" + duration.ToString("F3"));
 				}
@@ -586,7 +508,9 @@ namespace Sekai
 			float startProgress = OpenSekai.Shared.Live.NoteLineProgress.Body(startOffset, time, startNote.MusicScoreInfo.time);
 			float endProgress = OpenSekai.Shared.Live.NoteLineProgress.Body(endOffset, time, endNote.MusicScoreInfo.time);
 			float progressRange = startProgress - endProgress;
-			int splitCount = Mathf.CeilToInt(progressRange * _splitMeshCount);
+			if (probe) return progressRange > 0 ? 2 : 0;
+			int detail = startNote.LineType == NoteLineType.Linear ? _splitMeshCount : Mathf.Max(32, _splitMeshCount);
+			int splitCount = Mathf.CeilToInt(progressRange * detail);
 			if (splitCount < 0)
 			{
 				return splitCount + 1;
@@ -638,7 +562,7 @@ namespace Sekai
 			return Mathf.Min(sampleCount, _meshSettingBuffer.Length);
 		}
 
-		private int SampleNativeSegment(double now, NoteBase start, NoteBase end)
+		private int SampleNativeSegment(double now, NoteBase start, NoteBase end, bool probe)
 		{
 			var segment = start.NativeConnector;
 			if (segment != null && segment.StartAlpha == 0 && segment.EndAlpha == 0) return 0;
@@ -650,6 +574,7 @@ namespace Sekai
 			if ((segment?.IsHidden(now, hidden) ?? hidden)
 				|| !NextRushConnectorSegment.TryClip(segment, now, start.NativeTarget.Time, end.NativeTarget.Time,
 					ref a, ref b, out double first, out double last)) return 0;
+			if (probe) return 2;
 			// The mesh's winding expects the first cross section closest to the judge line.
 			if (a < b)
 			{
@@ -662,9 +587,9 @@ namespace Sekai
 				// Keep sampling over the curve even when endpoint motion compresses its screen height.
 				int samples = segment.Ease >= 30 && segment.Ease <= 37
 					? Mathf.Max(4, Mathf.CeilToInt(32 * (float)Math.Abs(last - first))) : segment.Ease != 1 ? 4 : 1;
-				minSplits = Mathf.Min(samples, _splitMeshCount);
+				minSplits = samples;
 			}
-			int splits = Mathf.Clamp(Mathf.CeilToInt((float)(a - b) * _splitMeshCount), minSplits, _splitMeshCount);
+			int splits = Mathf.Clamp(Mathf.CeilToInt((float)(a - b) * _splitMeshCount), minSplits, Mathf.Max(minSplits, _splitMeshCount));
 			List<INote> viewNotes = start.ParentNote is LongNote bar ? bar.LineNoteList : start.ViewNoteList;
 			int index = viewNotes != null ? Mathf.Max(0, viewNotes.IndexOf(start)) : 0;
 			int segmentCount = Mathf.Max(1, (viewNotes?.Count ?? 2) - 1);
@@ -731,22 +656,21 @@ namespace Sekai
 			return LiveUtility.EarlyVec2Lerp(positions[left], positions[right], clamped - left);
 		}
 
-		private static Vector3 ToVector3(Vector2 value)
+		private static void Hide(LayerBatch batch)
 		{
-			return new Vector3(value.x, value.y, 0f);
+			if (batch == null || !batch.Renderer.enabled) return;
+			batch.Renderer.enabled = false;
+			batch.Mesh.Clear();
 		}
 
-		private void ApplyMesh(NextRushConnectorLayer layer, bool native)
+		private void BuildMesh(NextRushConnectorLayer layer, bool native)
 		{
 			int index = (int)layer;
 			var batch = _batches[index];
-			if (_meshCount == 0)
+			int count = _strips.Length;
+			if (count == 0)
 			{
-				if (batch != null && batch.Renderer.enabled)
-				{
-					batch.Renderer.enabled = false;
-					batch.Mesh.Clear();
-				}
+				Hide(batch);
 				return;
 			}
 
@@ -757,19 +681,37 @@ namespace Sekai
 				_batches[index] = batch = CreateBatch(host);
 			}
 			batch.Renderer.sortingOrder = native ? ConnectorSortingOrder(layer) + (_guideView ? 1 : 0) : 0;
+			EnsureMeshCapacity(count);
+			var build = new NoteLineMeshJob { Input = _strips.AsArray(), Output = _output };
+			if (count >= ParallelStripThreshold)
+			{
+				_buildHandle = build.Schedule(count, 64);
+				JobHandle.ScheduleBatchedJobs();
+			}
+			else
+				build.Run(count);
+			_pendingBatch = batch;
+		}
+
+		internal void CompleteMesh()
+		{
+			var batch = _pendingBatch;
+			if (batch == null) return;
+			using (_waitForVertices.Auto()) _buildHandle.Complete();
+			_pendingBatch = null;
 			Mesh mesh = batch.Mesh;
-			int vertices = _meshCount * TRAPEZOID_VERTEX_COUNT;
-			if (mesh.vertexCount > vertices) mesh.Clear();
+			int count = _strips.Length;
+			int vertices = count * TRAPEZOID_VERTEX_COUNT;
 			if (vertices > ushort.MaxValue && mesh.indexFormat == IndexFormat.UInt16)
 				mesh.indexFormat = IndexFormat.UInt32;
-			mesh.SetVertices(_vertices, 0, vertices);
-			mesh.SetColors(_colors, 0, vertices);
-			mesh.SetUVs(0, _uv, 0, vertices);
-			mesh.SetUVs(1, _leftPoint, 0, vertices);
-			mesh.SetUVs(2, _rightPoint, 0, vertices);
-			mesh.SetUVs(3, _uvOffsetLeft, 0, vertices);
-			mesh.SetUVs(4, _uvOffsetRight, 0, vertices);
-			mesh.SetIndices(_triangles, 0, _meshCount * TRAPEZOID_INDEX_COUNT, MeshTopology.Triangles, 0);
+			bool resized = mesh.vertexCount != vertices;
+			if (resized) mesh.SetVertexBufferParams(vertices, NoteLineMeshJob.Layout);
+			var data = _output.Reinterpret<NoteLineMeshJob.Vertex>(UnsafeUtility.SizeOf<NoteLineMeshJob.Vertices>());
+			mesh.SetVertexBufferData(data, 0, 0, vertices);
+			if (resized) mesh.SetIndices(_triangles, 0, count * TRAPEZOID_INDEX_COUNT, MeshTopology.Triangles, 0);
+			else mesh.SetSubMesh(0, mesh.GetSubMesh(0), MeshUpdateFlags.DontValidateIndices);
+			// Raw vertex uploads leave the overall mesh bounds stale. Each layer has one submesh.
+			mesh.bounds = mesh.GetSubMesh(0).bounds;
 			batch.Renderer.enabled = true;
 		}
 
@@ -785,6 +727,9 @@ namespace Sekai
 
 		private void OnDestroy()
 		{
+			_buildHandle.Complete();
+			if (_strips.IsCreated) _strips.Dispose();
+			if (_output.IsCreated) _output.Dispose();
 			foreach (var batch in _batches)
 				if (batch != null) DisposeRenderObject(batch.Mesh);
 			DisposeRenderObject(Material);

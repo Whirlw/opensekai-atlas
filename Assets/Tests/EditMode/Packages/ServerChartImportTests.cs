@@ -1,8 +1,11 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using Cysharp.Threading.Tasks;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using OpenSekai.App.UI;
 using OpenSekai.Infrastructure.Packages;
@@ -22,6 +25,9 @@ namespace OpenSekai.Tests.EditMode.Packages
         [TestCase("https://opensekai.com.fake.org/chart?id=761", null)]
         [TestCase("https://opensekai.com:444/chart?id=761", null)]
         [TestCase("https://opensekai.com/?zone=quality&id=761", null)]
+        [TestCase("https://opensekai.com/next/chart?id=761", "os-761")]
+        [TestCase("https://opensekai.com/next/preview?id=761", null)]
+        [TestCase("https://opensekai.com/next/chart?id=0761", null)]
         public void RankLookupTargetsOnlyASinglePublisherChart(string page, string key)
         {
             Assert.That(ChartRankCache.Key(SongPackageSource.FromWeb(page, "https://cdn.test/song.zip")), Is.EqualTo(key));
@@ -69,6 +75,26 @@ namespace OpenSekai.Tests.EditMode.Packages
                 RankCheck result = ChartRankLookup.CheckRemoteAsync(key, "original", 30, Disconnect).GetAwaiter().GetResult();
                 Assert.That(result.Outcome, Is.EqualTo(RankCheckOutcome.RetryLater));
                 Assert.That(result.Reason, Does.Contain("timeout"));
+            }
+            Assert.That(requests, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void AnUnreadableLocalChartAllowsAnImmediateRankCheckRetry()
+        {
+            string key = "rank-check-test-" + Guid.NewGuid().ToString("N");
+            int requests = 0;
+            UniTask<ChartRankCache.Verdict> Unreadable(ChartRankCache.Verdict _)
+            {
+                requests++;
+                return UniTask.FromException<ChartRankCache.Verdict>(new IOException("locked"));
+            }
+
+            // A local file is no reason to wait out the server's ten minutes (X-C9).
+            for (int i = 0; i < 2; i++)
+            {
+                RankCheck result = ChartRankLookup.CheckRemoteAsync(key, "original", 30, Unreadable).GetAwaiter().GetResult();
+                Assert.That(result.Outcome, Is.EqualTo(RankCheckOutcome.Unreadable));
             }
             Assert.That(requests, Is.EqualTo(2));
         }
@@ -130,7 +156,62 @@ namespace OpenSekai.Tests.EditMode.Packages
             }
         }
 
-        [TestCase(null, 0)]
+        [Test]
+        public void SeeingTheSameVerdictAgainWritesAndRedrawsNothing()
+        {
+            string key = "os-" + (1L + (uint)Guid.NewGuid().GetHashCode());
+            string rankFile = Path.Combine(UnityEngine.Application.persistentDataPath, "ChartRanks", key + ".json");
+            var changes = new List<string>();
+            void Count(string changed) { if (changed == key) changes.Add(changed); }
+            ChartRankCache.Changed += Count;
+            try
+            {
+                ChartRankCache.Verdict Ranked(string hash) =>
+                    new ChartRankCache.Verdict { Ranked = true, Level = 30, ScoreKey = hash, DataHash = "data" };
+                ChartRankCache.Save(key, Ranked("score"));
+                Assert.That(changes, Has.Count.EqualTo(1));
+                File.Delete(rankFile);
+
+                ChartRankCache.Save(key, Ranked("score"));
+                Assert.That(changes, Has.Count.EqualTo(1), "an equal verdict is not announced");
+                Assert.That(File.Exists(rankFile), Is.False, "nor written again");
+
+                ChartRankCache.Save(key, Ranked("other"));
+                Assert.That(changes, Has.Count.EqualTo(2));
+                Assert.That(File.Exists(rankFile), Is.True);
+            }
+            finally
+            {
+                ChartRankCache.Changed -= Count;
+                ChartRankCache.Forget(key);
+                File.Delete(rankFile);
+            }
+        }
+
+        [Test]
+        public void DownloadWithoutRankMetadataStaysToBeChecked()
+        {
+            string id = (1L + (uint)Guid.NewGuid().GetHashCode()).ToString();
+            var source = SongPackageSource.FromWeb("https://opensekai.com/chart?id=" + id, null);
+            var entry = new SongPackage(_root, new SongPackageManifest { playLevel = 30 });
+            var item = new SongPackageItem(entry, default, true, true, true, false, default, "downloaded", source);
+            string rankFile = Path.Combine(UnityEngine.Application.persistentDataPath, "ChartRanks", item.RankKey + ".json");
+            try
+            {
+                // An earlier download's answer does not stand for this one either.
+                ChartRankCache.RecordWebDownload(item.RankKey, "quality", 30, "earlier", 30);
+                Assert.That(File.Exists(rankFile), Is.True);
+                ChartRankCache.RecordWebDownload(item.RankKey, null, 0, item.ScoreKey, entry.Manifest.playLevel);
+                Assert.That(File.Exists(rankFile), Is.False, "nothing is saved for good");
+                Assert.That(ChartRankCache.Read(item.RankKey), Is.Null);
+                Assert.That(LibraryView.ChartInfoAccessFor(item, false), Is.EqualTo(ChartInfoAccess.Check), "the 检查 button stays");
+            }
+            finally
+            {
+                File.Delete(rankFile);
+            }
+        }
+
         [TestCase("unknown", 30)]
         [TestCase("quality", 0)]
         public void DownloadWithUnreadableRankMetadataIsUnrankedWithDetails(string zone, int publishedLevel)
@@ -163,12 +244,16 @@ namespace OpenSekai.Tests.EditMode.Packages
         [TestCase("abstract", false)]
         public void DetailAndDownloadMetadataAgreeOnRankedContentAndLevel(string zone, bool ranked)
         {
-            string html = "<div class=\"detail-labels\"><span class=\"badge master\" style=\"color:red\">master · 34</span>"
-                + "<span class=\"zone-badge " + zone + "\">标签</span></div><a href=\"/download?id=761\">下载</a>";
-            var verdict = ChartRankCache.ParseDetail(html, "761");
+            // Shaped like opensekai.com/web-api/chart.php, which the new site reads.
+            string json = "{\"ok\":true,\"data\":{\"chart\":{\"id\":761,\"title\":\"曲\",\"difficulty\":\"master\",\"playLevel\":34,"
+                + "\"zone\":\"" + zone + "\",\"tags\":[]},\"detail\":{\"revision\":1}}}";
+            var verdict = ChartRankCache.ParseChart(json, "761");
             Assert.That(verdict.Ranked, Is.EqualTo(ranked));
             Assert.That(verdict.Level, Is.EqualTo(34));
-            Assert.That(ChartRankCache.ParseDetail(html, "99"), Is.Null);
+            Assert.That(ChartRankCache.ParseChart(json, "99"), Is.Null, "an answer about another chart");
+            Assert.That(ChartRankCache.ParseChart(json.Replace("\"ok\":true", "\"ok\":false"), "761"), Is.Null);
+            Assert.That(ChartRankCache.ParseChart(json.Replace("\"playLevel\":34", "\"playLevel\":\"34\""), "761"), Is.Null);
+            Assert.That(ChartRankCache.ParseChart("{\"ok\":true,\"data\":[]}", "761"), Is.Null);
             Assert.That(ChartRankCache.FromWeb("unknown", 34, "file"), Is.Null);
             var snapshot = ChartRankCache.FromWeb(zone, 34, "file");
             Assert.That(snapshot.Matches("file", 34), Is.EqualTo(ranked));
@@ -195,14 +280,142 @@ namespace OpenSekai.Tests.EditMode.Packages
             else Assert.That(key, Is.Null);
         }
 
+        [TestCase("https://coconut.sonolus.com/next-sekai/", "coconut-next-sekai-28703", true)]
+        [TestCase("https://coconut.sonolus.com:443/next-sekai", "coconut-next-sekai-28703", true)]
+        [TestCase("https://coconut.sonolus.com/official", "coconut-next-sekai-28703", false)]
+        [TestCase("https://coconut.sonolus.com:444/next-sekai", "coconut-next-sekai-28703", false)]
+        [TestCase("https://other.test/next-sekai", "coconut-next-sekai-28703", false)]
+        [TestCase("https://coconut.sonolus.com/next-sekai", "coconut-next-sekai-123/other", false)]
+        public void NextSekaiRankKeyRequiresTheOfficialLevel(string url, string name, bool eligible)
+        {
+            Assert.That(ChartRankCache.SonolusKey(SonolusServerAddress.Parse(url), name), Is.EqualTo(eligible ? name : null));
+        }
+
+        [UnityTest]
+        public IEnumerator NextSekaiConfirmsMembershipAndVersionBeforeRanking() => UniTask.ToCoroutine(async () =>
+        {
+            var client = new SonolusClient(SonolusServerAddress.Parse("https://coconut.sonolus.com/next-sekai"));
+            const string NAME = "coconut-next-sekai-28703";
+            JObject Item(string levelName, string hash, int rating) => JObject.FromObject(new
+            {
+                name = levelName, rating, data = new { hash, url = "/chart" }
+            });
+            var detail = Item(NAME, "original", 25);
+            var listed = Item(NAME, "original", 25);
+            string file = Path.Combine(_root, "list.json");
+            var previous = SonolusClient.CaptureResponder;
+            try
+            {
+                SonolusClient.CaptureResponder = url =>
+                {
+                    Assert.That(url, Does.Contain("/levels/list?").And.Contain("type=quick").And.Contain("keywords=28703"));
+                    bool next = url.Contains("cursor=next");
+                    var page = new JObject { ["pageCount"] = -1, ["items"] = new JArray(next ? listed : Item("another-level", "original", 25)) };
+                    if (!next) page["cursor"] = "next";
+                    File.WriteAllText(file, page.ToString());
+                    return new Uri(file).AbsoluteUri;
+                };
+                var level = SonolusLevel.From(detail);
+                Assert.That(ChartRankCache.FromLevel(client.Address, level, "score"), Is.Null);
+                foreach (var (listedName, hash, rating, expected) in new[]
+                {
+                    (NAME, "original", 25, true), (NAME, "updated", 25, false),
+                    (NAME, "original", 26, false), ("different-level", "original", 25, false)
+                })
+                {
+                    listed = Item(listedName, hash, rating);
+                    await client.CheckNextSekaiPublicationAsync(level, default);
+                    var verdict = ChartRankCache.FromLevel(client.Address, level, "score");
+                    Assert.That(verdict.Matches("score", 25), Is.EqualTo(expected));
+                    Assert.That(verdict.Matches("edited", 25), Is.False);
+                }
+                foreach (string status in new[] { "#REVIEWING", "#DRAFT" })
+                {
+                    detail["tags"] = new JArray(new JObject { ["title"] = status });
+                    level = SonolusLevel.From(detail);
+                    listed = Item(NAME, "original", 25);
+                    await client.CheckNextSekaiPublicationAsync(level, default);
+                    Assert.That(ChartRankCache.FromLevel(client.Address, level, "score").Ranked, Is.False);
+                }
+            }
+            finally { SonolusClient.CaptureResponder = previous; }
+        });
+
+        [UnityTest]
+        public IEnumerator APublicationCheckStopsAfterAFewPagesAndLeavesItUnknown() => UniTask.ToCoroutine(async () =>
+        {
+            var client = new SonolusClient(SonolusServerAddress.Parse("https://coconut.sonolus.com/next-sekai"));
+            const string NAME = "coconut-next-sekai-28703";
+            string file = Path.Combine(_root, "list.json");
+            int requests = 0;
+            var previous = SonolusClient.CaptureResponder;
+            try
+            {
+                // Every page claims more after it and never holds the level.
+                SonolusClient.CaptureResponder = url =>
+                {
+                    requests++;
+                    var page = new JObject { ["pageCount"] = 10000, ["items"] = new JArray(JObject.FromObject(new { name = "another-" + requests, rating = 25 })) };
+                    File.WriteAllText(file, page.ToString());
+                    return new Uri(file).AbsoluteUri;
+                };
+                var level = SonolusLevel.From(JObject.FromObject(new { name = NAME, rating = 25, data = new { hash = "original", url = "/chart" } }));
+                bool failed = false;
+                try { await client.CheckNextSekaiPublicationAsync(level, default); }
+                catch (SonolusException) { failed = true; }
+                Assert.That(failed, Is.True);
+                Assert.That(requests, Is.EqualTo(SonolusClient.PUBLICATION_PAGES));
+                Assert.That(level.NextSekaiPublished, Is.Null, "unknown, not unranked");
+            }
+            finally { SonolusClient.CaptureResponder = previous; }
+        });
+
+        [UnityTest]
+        public IEnumerator ALevelAShortIdBuriesIsFoundByItsTitle() => UniTask.ToCoroutine(async () =>
+        {
+            // The ID search never reaches the level; its title finds it on the first page, so the check
+            // settles where it used to stay unknown however often it ran (R-G-g1).
+            var client = new SonolusClient(SonolusServerAddress.Parse("https://coconut.sonolus.com/next-sekai"));
+            const string NAME = "coconut-next-sekai-28703";
+            string file = Path.Combine(_root, "list.json");
+            var keywords = new List<string>();
+            var previous = SonolusClient.CaptureResponder;
+            try
+            {
+                SonolusClient.CaptureResponder = url =>
+                {
+                    bool byTitle = url.Contains("keywords=" + Uri.EscapeDataString("星空")) || url.Contains("keywords=星空");
+                    keywords.Add(byTitle ? "title" : "id");
+                    var item = byTitle
+                        ? JObject.FromObject(new { name = NAME, rating = 25, data = new { hash = "original", url = "/chart" } })
+                        : JObject.FromObject(new { name = "another-" + keywords.Count, rating = 25 });
+                    File.WriteAllText(file, new JObject { ["pageCount"] = 10000, ["items"] = new JArray(item) }.ToString());
+                    return new Uri(file).AbsoluteUri;
+                };
+                var level = SonolusLevel.From(JObject.FromObject(new
+                {
+                    name = NAME, title = "星空", rating = 25, data = new { hash = "original", url = "/chart" }
+                }));
+                await client.CheckNextSekaiPublicationAsync(level, default);
+                Assert.That(level.NextSekaiPublished, Is.True);
+                Assert.That(keywords, Is.EqualTo(Enumerable.Repeat("id", SonolusClient.PUBLICATION_PAGES).Append("title")));
+            }
+            finally { SonolusClient.CaptureResponder = previous; }
+        });
+
         [TestCase("Staff Pick", "trophy", true)]
         [TestCase("", "trophy", true)]
         [TestCase("Staff Pick", "tag", false)]
-        public void StaffPickUsesThePublisherTag(string title, string icon, bool picked)
+        [TestCase("", "award", true)]
+        [TestCase("Spotlight", "award", true)]
+        [TestCase("Other", "award", false)]
+        public void StaffRatingUsesThePublisherTag(string title, string icon, bool picked)
         {
             const string NAME = "UnCh-1acf28f11b564a13a3d13bae634e92dc";
             var level = SonolusLevel.From(Newtonsoft.Json.Linq.JObject.FromObject(new { name = NAME, tags = new[] { new { title, icon } } }));
-            Assert.That(ChartRankCache.IsStaffPick(level), Is.EqualTo(picked));
+            Assert.That(ChartRankCache.IsStaffRated(level), Is.EqualTo(picked));
+            SonolusServerAddress.TryParse("https://untitledcharts.com", out var main, out _, out _);
+            Assert.That(ChartRankCache.IsRankedLevel(main, level), Is.EqualTo(picked), "a staff rating is Ranked on the main server");
             SonolusServerAddress.TryParse("https://untitledcharts.com", out var server, out _, out _);
             Assert.That(ChartRankCache.UntitledKey(server, NAME), Is.EqualTo(NAME));
             SonolusServerAddress.TryParse("https://untitledcharts.com/community", out server, out _, out _);
@@ -387,6 +600,24 @@ namespace OpenSekai.Tests.EditMode.Packages
             Assert.That(source.SonolusServerUrl, Is.EqualTo("https://charts.test/pack"));
             Assert.That(source.SonolusLevelUrl, Is.EqualTo("https://charts.test/pack/levels/song%20%2F%201"));
             Assert.That(File.ReadAllText(file), Is.EqualTo(JSON));
+        }
+
+        [Test]
+        public void TheSourceRecordIsReadFieldByFieldPastNestedDetails()
+        {
+            var manager = new SongPackageManager(Path.Combine(_root, "library"));
+            var package = manager.CreateNewEntry();
+            string file = Path.Combine(package.RootDirectory, "sonolus-source.json");
+            File.WriteAllText(file, "{\"details\":{\"name\":\"inner\",\"server\":\"https://wrong.test\",\"list\":[{\"name\":1}]},"
+                + "\"name\":{\"title\":\"not text\"},\"server\":\"https://charts.test/pack\",\"name\":\"outer\"}");
+            var source = SongPackageSource.Read(package);
+            Assert.That(source.SonolusServerUrl, Is.EqualTo("https://charts.test/pack"));
+            Assert.That(source.SonolusLevelName, Is.EqualTo("outer"));
+
+            File.WriteAllText(file, "[\"https://charts.test/pack\",\"outer\"]");
+            Assert.That(SongPackageSource.Read(package), Is.Null);
+            File.WriteAllText(file, "{\"server\":\"https://charts.test/pack\",\"na");
+            Assert.That(SongPackageSource.Read(package), Is.Null);
         }
 
         [UnityTest]

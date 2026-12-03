@@ -15,7 +15,8 @@ namespace Sekai
         public void Bind(string key, Texture2D texture, MaterialSpriteSlot slot)
         {
             _textures.Add(texture);
-            _slots.Add(key, (texture, slot));
+            // A key bound twice keeps the later binding; the texture is still owned and disposed (X-B10).
+            _slots[key] = (texture, slot);
         }
 
         protected bool TryGetBinding(string key, out (Texture2D texture, MaterialSpriteSlot slot) binding) => _slots.TryGetValue(key, out binding);

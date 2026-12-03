@@ -40,6 +40,26 @@ namespace OpenSekai.Tests.EditMode.Packages
         private AchievementProgress Item(string id) => _store.ReadAchievements().Single(a => a.Id == id);
 
         [Test]
+        public void CoinsCountEachRankedRunAndOnlyClaimedGoals()
+        {
+            var fc = Play(1, "same");
+            Assert.That(Save(fc).CoinReward, Is.EqualTo(140));
+            Assert.That(Save(Play(2, "same", ap: true)).CoinReward, Is.EqualTo(700));
+            Save(fc);
+            _store.History.Retry(fc.RecordId, out _);
+            Assert.That(Save(Play(3, "failed", kind: PlayResultKind.Failed)).CoinReward, Is.Zero);
+            Assert.That(Save(Play(4, "auto", auto: 1)).CoinReward, Is.Zero);
+            Assert.That(_store.ReadCoins(), Is.EqualTo(840));
+            _store.UnlockAchievement("FC-01");
+            _store.UnlockAchievement("FC-01");
+            long reward = AchievementGoals.Find("FC-01").CoinReward;
+            Assert.That(new PlayerProfileStore(_root).ReadCoins(), Is.EqualTo(840 + reward));
+            _store.ExportBackup(Path.Combine(_root, "coins.zip"));
+            _store.DeleteAllHistory();
+            Assert.That(_store.ReadCoins(), Is.EqualTo(reward));
+        }
+
+        [Test]
         public void ManualHitsAndDistinctChartsAgreeWithReplayAndOlderReceipt()
         {
             Save(Play(1, "failed", 9900, kind: PlayResultKind.Failed));
@@ -103,6 +123,7 @@ namespace OpenSekai.Tests.EditMode.Packages
             Assert.That(repeat.ReachedAchievementIds, Is.Empty);
             Assert.Throws<InvalidOperationException>(() => target.DeleteDanDefinition(dan.Id));
             target.CancelImport(repeat.Id);
+            target.UnlockAchievement("DAN-01");
             target.WearMedal(Medal.DanKey(dan.Id));
             target.DeleteDanDefinition(dan.Id);
             target.DeleteDanDefinition(dan.Id);
@@ -112,7 +133,8 @@ namespace OpenSekai.Tests.EditMode.Packages
             Assert.That(_store.Read().WornMedals, Is.All.Null);
             Assert.That(_store.Read().EarnedDanIds, Is.Empty);
             Assert.That(Item("HIT-01").Current, Is.EqualTo(9970));
-            Assert.That(_store.ReadAchievements().All(a => a.ReachedAtUtc == null), Is.True);
+            Assert.That(Item("DAN-01").State, Is.EqualTo(AchievementState.Unlocked));
+            Assert.That(Item("DANPASS-01").State, Is.EqualTo(AchievementState.InProgress));
         }
 
         [Test]
@@ -159,6 +181,43 @@ namespace OpenSekai.Tests.EditMode.Packages
             Assert.That(_store.OwnsAvatar("sparkle"), Is.True);
         }
 
+        [TestCase("sparkle")]
+        [TestCase("wave")]
+        public void ClaimedAvatarSurvivesDeletingTheLastRunAndReloading(string selected)
+        {
+            Save(Play(1, "ap", 500, ap: true));
+            _store.UnlockAchievement("AP-01");
+            _store.UnlockAchievement("AP-02");
+            _store.SetAppearance("歌手", selected);
+            _store.DeleteHistory(_store.ReadHistory(0, 1).Records.Single());
+            foreach (var archive in new[] { _store, new PlayerProfileStore(_root) })
+            {
+                Assert.That(archive.OwnsAvatar("sparkle"), Is.True);
+                Assert.That(archive.Read().Appearance.Nickname, Is.EqualTo("歌手"));
+                Assert.That(archive.Read().Appearance.AvatarId, Is.EqualTo(selected));
+            }
+            Assert.DoesNotThrow(() => _store.SetAppearance("歌手", "sparkle"));
+        }
+
+        [Test]
+        public void DeletingAnUnidentifiedLegacyLinePreservesIndependentRetryEvidence()
+        {
+            string journal = Path.Combine(_root, OpenSekai.Shared.Packages.SongPackageStorage.PLAY_HISTORY_FILE_NAME);
+            File.WriteAllText(journal, "{\"schemaVersion\":2,\"scoreKey\":\"legacy\"}\n");
+            Save(Play(1, "chart"));
+            _store.RecordRetryStart("run-1", "chart", "prior", "pause");
+            _store.RecordRetryStart("never-settled", "chart", "prior", "pause");
+            Assert.That(Item("RETRY-02").Current, Is.EqualTo(2));
+            _store.DeleteHistory(_store.ReadHistory(0, 10).Records.Single(p => p.RecordId == null));
+            Assert.That(Item("RETRY-02").Current, Is.EqualTo(2));
+            _store.DeleteHistory(_store.ReadHistory(0, 10).Records.Single());
+            _store = new PlayerProfileStore(_root);
+            Assert.That(Item("RETRY-02").Current, Is.EqualTo(1));
+            _store.ExportBackup(Path.Combine(_root, "retry-retained.zip"));
+            _store.DeleteAllHistory();
+            Assert.That(Item("RETRY-02").Current, Is.Zero);
+        }
+
         [Test]
         public void LevelsAreUnlockedInOrderAndTheNextOneOpens()
         {
@@ -189,7 +248,7 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
-        public void DeletingTheRunBehindAnUnlockTakesItBackForGood()
+        public void DeletingTheRunBehindAClaimPreservesItWithoutAnnouncingItAgain()
         {
             var ap = Play(1, "ap", ap: true);
             Save(ap);
@@ -197,10 +256,10 @@ namespace OpenSekai.Tests.EditMode.Packages
             _store.UnlockAchievement("AP-01");
             _store.UnlockAchievement("FC-01");
             _store.DeleteHistory(_store.ReadHistory(0, 10).Records.Single(play => play.RecordId == ap.RecordId));
-            Assert.That(Item("AP-01").State, Is.EqualTo(AchievementState.InProgress));
+            Assert.That(Item("AP-01").State, Is.EqualTo(AchievementState.Unlocked));
             Assert.That(Item("FC-01").State, Is.EqualTo(AchievementState.Unlocked), "another run still reaches it");
-            Save(Play(3, "ap", ap: true));
-            Assert.That(Item("AP-01").State, Is.EqualTo(AchievementState.Claimable), "reached again, it is unlocked again");
+            Assert.That(Save(Play(3, "ap", ap: true)).ReachedAchievementIds, Does.Not.Contain("AP-01"));
+            Assert.That(_store.ClaimAchievement("AP-01").NewlyClaimed, Is.False);
             _store = new PlayerProfileStore(_root);
             Assert.That(Item("FC-01").State, Is.EqualTo(AchievementState.Unlocked));
         }
@@ -232,6 +291,46 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
+        public void APreloadedAchievementIndexReadsTheSameAsOneBuiltOnDemand()
+        {
+            Save(Play(1, "ap", ap: true));
+            Save(Play(2, "fc"));
+            _store.UnlockAchievement("AP-01");
+            static string Of(PlayerProfileStore store) =>
+                string.Join(";", store.ReadAchievements().Select(goal => goal.Id + "=" + goal.Current + "/" + goal.State));
+
+            // Built on the preload's worker and taken by the store (X-D6).
+            var preloaded = new PlayerProfileStore(_root);
+            preloaded.Preload();
+            Assert.That(Of(preloaded), Is.EqualTo(Of(new PlayerProfileStore(_root))));
+
+            // A claim written while the preload runs is never hidden behind its older index.
+            var raced = new PlayerProfileStore(_root);
+            raced.Preload();
+            _store.UnlockAchievement("FC-01");
+            Assert.That(Of(raced), Is.EqualTo(Of(new PlayerProfileStore(_root))));
+        }
+
+        [Test]
+        public void AWriteFromAnotherStoreAfterThePreviewInvalidatesIt()
+        {
+            Save(Play(1, "ap", ap: true));
+            _store.UnlockAchievement("AP-01");
+            string zip = Path.Combine(_root, "elsewhere.zip");
+            _store.ExportBackup(zip);
+
+            string root = Path.Combine(_root, "shared");
+            var importing = new PlayerProfileStore(root);
+            importing.SetAppearance("Local", "default");
+            var preview = importing.PreviewBackup(zip);
+            // Not a new history line, so the length check alone let the preview overwrite it (X-D3).
+            new PlayerProfileStore(root).SetAppearance("Someone else", "default");
+            Assert.Throws<InvalidOperationException>(() => importing.ConfirmImport(preview.Id));
+            importing.ConfirmImport(importing.PreviewBackup(zip).Id);
+            Assert.That(new PlayerProfileStore(root).Read().Appearance.Nickname, Is.EqualTo("Someone else"));
+        }
+
+        [Test]
         public void CatalogHasAllRewardsAndSeparateFrameAndGrade()
         {
             var goals = AchievementGoals.All;
@@ -245,6 +344,9 @@ namespace OpenSekai.Tests.EditMode.Packages
             Assert.That(AchievementGoals.Find("FCLVL-11").MedalFrameTier, Is.EqualTo(MedalTiers.SPECIAL));
             Assert.That(AchievementGoals.Find("CODA-01").MedalFrameTier, Is.EqualTo(MedalTiers.TOP));
             Assert.That(AchievementGoals.Find("CODA-01").MedalDisplayName, Is.EqualTo("终乐章 ω"));
+            Assert.That(AchievementGoals.Find("FCLVL-13").MedalDisplayName, Is.EqualTo("皆传 ☼"), "the sun stands in for its letter");
+            Assert.That(AchievementGoals.Find("APLVL-13").MedalDisplayName, Is.EqualTo("真·皆传 ֎"), "the galaxy, from the Armenian fallback font");
+            Assert.That(AchievementGoals.Find("APLVL-14").MedalDisplayName, Is.EqualTo("真·皆传 ▓▒"));
         }
 
         private static CustomMusicScorePlayHistoryRecord With(CustomMusicScorePlayHistoryRecord play,
@@ -341,12 +443,46 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
-        public void PrismAndCalendarRequireOrderedAndDatedEvidence()
+        public void PrismClaimSurvivesAHigherThresholdAndRestoresWithoutPlayHistory()
+        {
+            string[] difficulties = { "expert", "hard", "easy", "normal", "master" };
+            for (int i = 0; i < difficulties.Length; i++)
+                Save(With(Play(i, difficulties[i], level: 20, ap: true), ("difficulty", difficulties[i])));
+            Assert.That(Item("PRISM-01").State, Is.EqualTo(AchievementState.InProgress));
+
+            File.WriteAllText(Path.Combine(_root, PlayerProfileStore.ACHIEVEMENTS_FILE),
+                "{'unlocked':{'PRISM-01':'2026-01-01T00:00:00Z'}}");
+            _store = new PlayerProfileStore(_root);
+            Assert.That(Item("PRISM-01").State, Is.EqualTo(AchievementState.Unlocked));
+            string medal = Medal.AchievementKey("PRISM-01");
+            _store.WearMedal(0, medal);
+            string zip = Path.Combine(_root, "prism.zip");
+            _store.ExportBackup(zip);
+            _store.DeleteAllHistory();
+            _store.ExportBackup(zip);
+            _store = new PlayerProfileStore(Path.Combine(_root, "restored"));
+            var preview = _store.PreviewBackup(zip);
+            Assert.That(preview.ReachedAchievementIds, Is.Empty);
+            _store.ConfirmImport(preview.Id);
+            Assert.That(_store.ReadHistory(0, 1).TotalCount, Is.Zero);
+            var prism = Item("PRISM-01");
+            Assert.That(prism.State, Is.EqualTo(AchievementState.Unlocked));
+            Assert.That(prism.UnlockedAtUtc, Is.EqualTo(_epoch));
+            Assert.That(prism.Current, Is.EqualTo(prism.Target));
+            Assert.That(_store.Read().WornMedals[0]?.Key, Is.EqualTo(medal));
+            Assert.That(_store.OwnsAvatar("prism_eye"), Is.True);
+        }
+
+        [TestCase(31, false)]
+        [TestCase(32, true)]
+        [TestCase(33, true)]
+        public void PrismAndCalendarRequireOrderedAndDatedEvidence(int masterLevel, bool prismReached)
         {
             string[] colors = { "expert", "hard", "easy", "normal", "master" };
+            int[] levels = { 27, 21, 12, 19, masterLevel };
             for (int i = 0; i < colors.Length; i++)
-                Save(With(Play(i, colors[i], ap: true), ("difficulty", colors[i]), ("gameDay", i < 2 ? "2026-01-01" : "2026-01-02")));
-            Assert.That(Item("PRISM-01").ReachedAtUtc, Is.Not.Null);
+                Save(With(Play(i, colors[i], level: levels[i], ap: true), ("difficulty", colors[i]), ("gameDay", i < 2 ? "2026-01-01" : "2026-01-02")));
+            Assert.That(Item("PRISM-01").ReachedAtUtc.HasValue, Is.EqualTo(prismReached));
             Assert.That(Item("DAY-01").Current, Is.EqualTo(1));
             Assert.That(CustomMusicScorePlayHistoryStorage.GameDayOf(new DateTimeOffset(2026, 1, 2, 3, 59, 0, TimeSpan.FromHours(8))),
                 Is.EqualTo("2026-01-01"));
@@ -354,11 +490,15 @@ namespace OpenSekai.Tests.EditMode.Packages
                 Is.EqualTo("2026-01-02"));
         }
 
-        [Test]
-        public void RetryStartSurvivesWithoutSettlementAndMergesOnce()
+        [TestCase("pause")]
+        [TestCase("result")]
+        [TestCase("perfect")]
+        public void RetryStartSurvivesWithoutSettlementAndMergesOnce(string source)
         {
-            _store.RecordRetryStart("new", "chart", "previous", "pause");
-            _store.RecordRetryStart("new", "chart", "previous", "pause");
+            _store.RecordRetryStart("new", "chart", "previous", source);
+            _store.RecordRetryStart("new", "chart", "previous", source);
+            _store = new PlayerProfileStore(_root);
+            Assert.That(_store.Read().Coins, Is.EqualTo(0));
             string zip = Path.Combine(_root, "retry.zip");
             _store.ExportBackup(zip);
             _store = new PlayerProfileStore(Path.Combine(_root, "restore"));
@@ -368,7 +508,18 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
-        public void LegacyClaimsRequireEvidenceAndPreserveWornKeysInBackup()
+        public void PerfectRetryCountsFromSettlementAloneAndOnlyOnceWhenAlsoRecordedAtStart()
+        {
+            Save(With(Play(1, "chart"), ("retrySource", "perfect"), ("retrySourceId", "prior")));
+            _store.RecordRetryStart("run-2", "chart", "run-1", "perfect");
+            Save(With(Play(2, "chart"), ("retrySource", "perfect"), ("retrySourceId", "run-1")));
+            _store = new PlayerProfileStore(_root);
+            Assert.That(Item("RETRY-02").Current, Is.EqualTo(2));
+            Assert.That(_store.Read().Coins, Is.EqualTo(280));
+        }
+
+        [Test]
+        public void LegacyClaimsKeepAvatarsAndLoseRetiredMedalsAcrossRestoreAndHistoryDeletion()
         {
             Save(With(Play(1, "old", 50000, ap: true), ("ranked", false)));
             File.WriteAllText(Path.Combine(_root, PlayerProfileStore.ACHIEVEMENTS_FILE),
@@ -376,37 +527,38 @@ namespace OpenSekai.Tests.EditMode.Packages
             _store = new PlayerProfileStore(_root);
             Assert.That(Item("AP-01").State, Is.EqualTo(AchievementState.Unlocked));
             Assert.That(_store.ReadAchievements().Count(g => g.State == AchievementState.Unlocked), Is.EqualTo(1));
-            _store.WearMedal(0, Medal.AchievementKey("manual_hits_50000"));
-            _store.WearMedal(1, Medal.AchievementKey("first_ap"));
+            Assert.That(_store.ReadMedals(), Is.Empty);
+            File.WriteAllText(Path.Combine(_root, PlayerProfileStore.DAN_FILE),
+                "{'Definitions':[],'Attempts':[],'Worn':['achievement:manual_hits_50000','achievement:first_ap']}");
+            _store = new PlayerProfileStore(_root);
+            Assert.That(_store.Read().WornMedals, Is.All.Null);
             Assert.That(_store.OwnsAvatar("sparkle"), Is.True);
             string zip = Path.Combine(_root, "legacy.zip");
             _store.ExportBackup(zip);
             _store = new PlayerProfileStore(Path.Combine(_root, "restore"));
             _store.ConfirmImport(_store.PreviewBackup(zip).Id);
-            Assert.That(_store.Read().WornMedals.Select(m => m.Key),
-                Is.EqualTo(new[] { Medal.AchievementKey("manual_hits_50000"), Medal.AchievementKey("first_ap") }));
+            Assert.That(_store.Read().WornMedals, Is.All.Null);
             Assert.That(Save(Play(2, "new", 500, 25, ap: true)).ReachedAchievementIds, Does.Not.Contain("AP-01"));
             var claim = _store.ClaimAchievement("AP-02");
             Assert.That(claim, Is.EqualTo((true, Medal.AchievementKey("AP-02"), (string)null)));
-            Assert.That(_store.ReadMedals().Count, Is.EqualTo(3));
+            Assert.That(_store.ReadMedals().Single().Key, Is.EqualTo(Medal.AchievementKey("AP-02")));
             _store.DeleteHistory(_store.ReadHistory(0, 10).Records.Single(r => r.RecordId == "run-1"));
-            Assert.That(_store.Read().WornMedals[0], Is.Null);
-            Assert.That(_store.Read().WornMedals[1]?.Key, Is.EqualTo(Medal.AchievementKey("first_ap")));
+            Assert.That(_store.Read().WornMedals, Is.All.Null);
             Assert.That(_store.OwnsAvatar("sparkle"), Is.True);
             _store.DeleteHistory(_store.ReadHistory(0, 10).Records.Single());
             Assert.That(_store.Read().WornMedals, Is.All.Null);
-            Assert.That(_store.OwnsAvatar("sparkle"), Is.False);
+            Assert.That(_store.OwnsAvatar("sparkle"), Is.True);
         }
 
         [Test]
-        public void InheritedHitPlateRetainsItsAppearanceAndSingleInventorySlot()
+        public void InheritedHitClaimGrantsTheCurrentMedal()
         {
             Save(Play(1, "old", 10000, kind: PlayResultKind.Retired));
             File.WriteAllText(Path.Combine(_root, PlayerProfileStore.ACHIEVEMENTS_FILE),
                 "{'unlocked':{'manual_hits_10000':'2026-01-02T12:00:00Z'}}");
             _store = new PlayerProfileStore(_root);
             Assert.That(Item("HIT-01").State, Is.EqualTo(AchievementState.Unlocked));
-            Assert.That(_store.ReadMedals().Single().Key, Is.EqualTo(Medal.AchievementKey("manual_hits_10000")));
+            Assert.That(_store.ReadMedals().Single().Key, Is.EqualTo(Medal.AchievementKey("HIT-01")));
         }
 
         [Test]
@@ -421,8 +573,9 @@ namespace OpenSekai.Tests.EditMode.Packages
             Assert.That(Item("FC-03").Current, Is.Zero);
             Assert.That(_store.OwnsAvatar("crest"), Is.True);
             _store.DeleteHistory(_store.ReadHistory(0, 1).Records.Single());
-            Assert.That(Item("FC-01").State, Is.EqualTo(AchievementState.InProgress));
-            Assert.That(_store.OwnsAvatar("crest"), Is.False);
+            Assert.That(Item("FC-02").State, Is.EqualTo(AchievementState.Unlocked));
+            Assert.That(Item("FC-01").State, Is.EqualTo(AchievementState.Unlocked));
+            Assert.That(_store.OwnsAvatar("crest"), Is.True);
         }
 
         [TestCase(4, 32, true, 1000, true, true)]
@@ -431,7 +584,10 @@ namespace OpenSekai.Tests.EditMode.Packages
         [TestCase(5, 32, true, 989, false, false)]
         [TestCase(4, 31, true, 1000, false, true)]
         [TestCase(4, 32, false, 1000, false, true)]
-        public void CourseChecksEverySongIncludingRepeatedKeys(int count, int level, bool ranked, int lastPerfect, bool coda, bool aureole)
+        [TestCase(4, 32, true, 1000, true, true, 1.2f)]
+        [TestCase(4, 32, true, 1000, false, true, 0.9f)]
+        public void CourseChecksEverySongIncludingRepeatedKeys(int count, int level, bool ranked, int lastPerfect, bool coda, bool aureole,
+            float lastRate = 1f)
         {
             var dan = new DanDefinition(10, new DanDamage(0, 1, 2, 3, 4),
                 Enumerable.Repeat("https://test.org/levels/a", count).ToArray(), "Dan", "star", "#112233");
@@ -441,7 +597,7 @@ namespace OpenSekai.Tests.EditMode.Packages
                 int perfect = i + 1 == count ? lastPerfect : 1000;
                 attempt = attempt.Append(dan, new DanSongResult("same", "Same", PlayResultKind.Completed, 15, 10,
                     new LiveScore { life = 10, totalComboCount = 1000, maxCombo = 1000, perfectCount = perfect, greatCount = 1000 - perfect },
-                    _epoch.AddMinutes(i), ranked, level));
+                    _epoch.AddMinutes(i), ranked, level, i + 1 == count ? lastRate : 1f));
                 _store.SaveDanAttempt(dan, attempt);
             }
             Assert.That(Item("CODA-01").ReachedAtUtc.HasValue, Is.EqualTo(coda));

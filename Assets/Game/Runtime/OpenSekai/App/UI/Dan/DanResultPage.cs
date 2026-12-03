@@ -33,7 +33,7 @@ namespace OpenSekai.App.UI
         internal bool NewlyAwarded { get; }
         internal bool Equipped { get; set; }
 
-        /// <summary>Why the course stopped when a song could not start; null otherwise.</summary>
+        /// <summary>Why the course stopped (a song could not start, or a finished song could not be saved), as shown; null otherwise.</summary>
         internal string Error { get; }
 
         internal IReadOnlyList<DanSongInfo> Songs { get; }
@@ -54,8 +54,16 @@ namespace OpenSekai.App.UI
     internal sealed class DanResultPage : IDisposable
     {
         private const float LEFT_WIDTH = 600f;
-        private const float ROW_HEIGHT = 112f;
-        private const float ROW_GAP = 10f;
+
+        /// <summary>The song card is smaller than its column and sits in the middle of it, these gaps on every side.</summary>
+        private const float CARD_INSET_X = 50f;
+        private const float CARD_INSET_Y = 44f;
+        /// <summary>Rows that fill the list; a longer course scrolls.</summary>
+        private const int VISIBLE_ROWS = 4;
+
+        /// <summary>The row height when the list has no size yet; the real one splits the list among <see cref="VISIBLE_ROWS"/>.</summary>
+        private const float ROW_HEIGHT = 160f;
+        private const float ROW_GAP = 12f;
         private const float ROW_STAGGER = 0.16f;
         private const float ROW_DRAIN = 0.4f;
         private const float VERDICT = 0.35f;
@@ -63,27 +71,28 @@ namespace OpenSekai.App.UI
         /// <summary>Attempts whose unlocked achievements have been announced in this run of the app.</summary>
         private static readonly HashSet<string> _announced = new HashSet<string>(StringComparer.Ordinal);
 
-        private readonly RectTransform _root;
-        private readonly Image _glow;
-        private readonly TextMeshProUGUI _subtitle;
-        private readonly CanvasGroup _leftGroup;
-        private readonly MedalPlate _plate;
-        private readonly RectTransform _verdictRoot;
-        private readonly CanvasGroup _verdictGroup;
-        private readonly TextMeshProUGUI _verdict;
-        private readonly TextMeshProUGUI _verdictLatin;
-        private readonly TextMeshProUGUI _reason;
-        private readonly TextMeshProUGUI _life;
-        private readonly TextMeshProUGUI _lifeMax;
-        private readonly Image _lifeFill;
-        private readonly TextMeshProUGUI _award;
-        private readonly Button _equip;
-        private readonly TextMeshProUGUI _error;
-        private readonly TextMeshProUGUI _listSummary;
-        private readonly RectTransform _rowContent;
+        private RectTransform _root;
+        private Image _glow;
+        private TextMeshProUGUI _subtitle;
+        private DanFingerprint _fingerprint;
+        private CanvasGroup _leftGroup;
+        private MedalPlate _plate;
+        private RectTransform _verdictRoot;
+        private CanvasGroup _verdictGroup;
+        private TextMeshProUGUI _verdict;
+        private TextMeshProUGUI _verdictLatin;
+        private TextMeshProUGUI _reason;
+        private TextMeshProUGUI _life;
+        private TextMeshProUGUI _lifeMax;
+        private Image _lifeFill;
+        private TextMeshProUGUI _award;
+        private Button _equip;
+        private TextMeshProUGUI _error;
+        private TextMeshProUGUI _listSummary;
+        private RectTransform _rowContent;
         private readonly List<Row> _rows = new List<Row>();
-        private readonly DanAwardCeremony _ceremony;
-        private readonly AchievementUnlockPopup _unlock;
+        private DanAwardCeremony _ceremony;
+        private AchievementUnlockPopup _unlock;
         private readonly Action _onBack;
         private readonly Action<DanDefinition> _onRetry;
         private readonly Func<DanDefinition, bool> _onEquip;
@@ -93,13 +102,27 @@ namespace OpenSekai.App.UI
         private bool _revealDone;
         private bool _unlockPending;
 
-        internal DanResultPage(RectTransform parent, Action onBack, Action<DanDefinition> onRetry, Func<DanDefinition, bool> onEquip)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal DanResultPage(RectTransform parent, Action onBack, Action<DanDefinition> onRetry, Func<DanDefinition, bool> onEquip,
+            bool stepwise = false)
         {
             _onBack = onBack;
             _onRetry = onRetry;
             _onEquip = onEquip;
+            Steps = Build(parent);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the page is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(RectTransform parent)
+        {
             _root = LibraryUi.CreateRect("DanResult", parent);
             LibraryUi.Stretch(_root);
+            // Built switched off: the page opens only after a course, on the way back from the live
+            // scene, so its parts wait until then to wake up instead of waking and sleeping again here.
+            _root.gameObject.SetActive(false);
             Image ground = LibraryUi.CreateImage("Ground", _root, LibraryTheme.Colors.Ground);
             ground.raycastTarget = true;
             LibraryUi.Stretch(ground.rectTransform);
@@ -111,7 +134,7 @@ namespace OpenSekai.App.UI
 
             RectTransform bar = LibraryUi.CreateRect("TopBar", _root);
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
-            LibraryWidgets.TopStrip(bar, margin, margin, 0f, LibraryTheme.Layout.TOP_BAR_HEIGHT);
+            LibraryWidgets.TopStrip(bar, margin, margin, DanWidgets.PAGE_TOP, LibraryTheme.Layout.TOP_BAR_HEIGHT);
             float control = LibraryTheme.Layout.CONTROL_HEIGHT;
             Button back = ServerWidgets.IconButton(bar, "Back", LibraryIcon.Back, () => _onBack?.Invoke(), UiCue.Back);
             LibraryWidgets.Place((RectTransform)back.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(control, control));
@@ -120,9 +143,13 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(title.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(control + 20f, -6f), new Vector2(800f, 52f));
             _subtitle = LibraryWidgets.Label("Subtitle", bar, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.Place(_subtitle.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 1f), new Vector2(control + 22f, -8f), new Vector2(900f, 28f));
+            _fingerprint = new DanFingerprint(bar);
+            LibraryWidgets.Place(_fingerprint.Root, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, _fingerprint.Root.sizeDelta);
 
             RectTransform body = LibraryUi.CreateRect("Body", _root);
-            LibraryWidgets.Inset(body, margin, 40f, margin, LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
+            LibraryWidgets.Inset(body, margin, DanWidgets.PAGE_BOTTOM, margin, DanWidgets.PAGE_TOP + LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
+
+            yield return null;
 
             // ---------------------------------------------------------------- the verdict
             RectTransform left = LibraryUi.CreateRect("Left", body);
@@ -136,6 +163,7 @@ namespace OpenSekai.App.UI
             _plate = new MedalPlate(left, "Plate", new Vector2(LEFT_WIDTH - 40f, 108f), glow: true);
             LibraryWidgets.Place(_plate.Root, topLeft, topLeft, new Vector2(10f, -12f), _plate.Root.sizeDelta);
 
+            yield return null;
             _verdictRoot = LibraryUi.CreateRect("Verdict", left);
             LibraryWidgets.Place(_verdictRoot, topLeft, new Vector2(0f, 0.5f), new Vector2(10f, -210f), new Vector2(LEFT_WIDTH, 110f));
             _verdictGroup = _verdictRoot.gameObject.AddComponent<CanvasGroup>();
@@ -149,7 +177,7 @@ namespace OpenSekai.App.UI
             _reason.richText = false;
             LibraryWidgets.TopStrip(_reason.rectTransform, 12f, 0f, 272f, 32f);
 
-            DanWidgets.Caption(left, "剩余生命", 12f, 330f);
+            DanWidgets.Caption(left, "剩余生命值", 12f, 330f);
             _life = LibraryWidgets.Label("Life", left, "0", 96f, LibraryTheme.Colors.TextPrimary);
             LibraryUi.UseCondensedFont(_life);
             _life.overflowMode = TextOverflowModes.Overflow;
@@ -178,7 +206,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place((RectTransform)_equip.transform, topLeft, topLeft, new Vector2(12f, -550f), new Vector2(220f, EQUIP_HEIGHT));
 
             _error = PackWidgets.Paragraph(left, "Error", string.Empty, 18f, LibraryTheme.Colors.Danger);
-            LibraryWidgets.TopStrip(_error.rectTransform, 12f, 20f, 620f, 60f);
+            // Only a course that stopped early has an error, never a pass, so it takes the award line's place.
+            LibraryWidgets.TopStrip(_error.rectTransform, 12f, 20f, 508f, 60f);
 
             float height = LibraryTheme.Layout.PRIMARY_BUTTON_HEIGHT;
             Button retry = ServerWidgets.LabelledButton(left, "Retry", "再次挑战", LibraryIcon.Refresh, () => _onRetry?.Invoke(_model?.Definition),
@@ -189,9 +218,11 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Outline((Image)leave.targetGraphic, height * 0.5f);
             LibraryWidgets.Place((RectTransform)leave.transform, Vector2.zero, Vector2.zero, new Vector2(326f, 0f), new Vector2(230f, height));
 
+            yield return null;
+
             // ---------------------------------------------------------------- the songs
             RectTransform right = LibraryUi.CreateRect("Right", body);
-            LibraryWidgets.Inset(right, LEFT_WIDTH + 40f, 0f, 0f, 0f);
+            LibraryWidgets.Inset(right, LEFT_WIDTH + 40f + CARD_INSET_X, CARD_INSET_Y, CARD_INSET_X, CARD_INSET_Y);
             Image card = LibraryWidgets.Panel("Card", right, 30f, HomeTheme.Colors.Card);
             LibraryUi.Stretch(card.rectTransform);
             LibraryWidgets.Outline(card, 30f);
@@ -204,14 +235,16 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Inset(list, 18f, 18f, 18f, 84f);
             _rowContent = PackWidgets.Scroll(list, out _);
 
-            _ceremony = new DanAwardCeremony(_root, OnEquip, AnnounceUnlocks);
-            _unlock = new AchievementUnlockPopup(_root, 18f);
+            yield return null;
+            _ceremony = new DanAwardCeremony(_root, OnEquip, AnnounceUnlocks, stepwise: true);
+            while (_ceremony.Steps.MoveNext()) yield return null;
+            yield return null;
+            _unlock = new AchievementUnlockPopup(_root, 18f, stepwise: true);
+            while (_unlock.Steps.MoveNext()) yield return null;
             _root.gameObject.SetActive(false);
         }
 
         internal bool IsOpen => _root.gameObject.activeSelf;
-
-        internal bool IsCeremonyOpen => _ceremony.IsOpen;
 
         /// <summary>Shows <paramref name="model"/>; <paramref name="animate"/> false shows where the opening settles (and no ceremony).</summary>
         internal void Show(DanResultModel model, bool animate = true)
@@ -353,6 +386,7 @@ namespace OpenSekai.App.UI
             Color32 tint = DanStyles.ParseColor(definition.Color);
             _glow.color = HomeTheme.Colors.WithAlpha(tint, 46);
             _subtitle.text = DanCopy.When(attempt.StartedUtc) + "  ·  " + DanCopy.Shape(definition);
+            _fingerprint.Bind(definition);
             _plate.SetLook(MedalLook.Of(definition));
             _plate.SetLocked(!model.Passed);
 
@@ -365,7 +399,7 @@ namespace OpenSekai.App.UI
             _verdictLatin.rectTransform.anchoredPosition = new Vector2(verdictWidth + 24f, -14f);
             _reason.text = Reason(model);
             _lifeMax.text = "/ " + DanCopy.Number(definition.InitialLife);
-            _error.text = model.Error != null ? "后续曲目没能开始：" + model.Error : string.Empty;
+            _error.text = model.Error ?? string.Empty;
             int cleared = DanCopy.Cleared(attempt);
             _listSummary.text = "完成 " + cleared + " / " + definition.Songs.Count + " 首  ·  共 "
                 + DanCopy.Number(TotalScore(attempt)) + " 分";
@@ -389,24 +423,24 @@ namespace OpenSekai.App.UI
         {
             DanDefinition definition = _model.Definition;
             int count = definition.Songs.Count;
-            while (_rows.Count < count)
-            {
-                var row = new Row(_rowContent, _rows.Count);
-                row.Root.anchoredPosition = new Vector2(0f, -_rows.Count * (ROW_HEIGHT + ROW_GAP));
-                _rows.Add(row);
-            }
+            while (_rows.Count < count) _rows.Add(new Row(_rowContent, _rows.Count));
+            float view = ((RectTransform)_rowContent.parent).rect.height;
+            float height = view > 0f ? Mathf.Floor((view - (VISIBLE_ROWS - 1) * ROW_GAP) / VISIBLE_ROWS) : ROW_HEIGHT;
 
             for (int i = 0; i < _rows.Count; i++)
             {
                 bool used = i < count;
                 _rows[i].Root.gameObject.SetActive(used);
                 if (!used) continue;
+                _rows[i].Root.sizeDelta = new Vector2(0f, height);
+                _rows[i].Root.anchoredPosition = new Vector2(0f, -i * (height + ROW_GAP));
                 DanSongResult song = i < _model.Attempt.Songs.Count ? _model.Attempt.Songs[i] : null;
                 DanSongInfo info = i < _model.Songs.Count ? _model.Songs[i] : null;
                 _rows[i].Bind(i + 1, song, info, definition);
             }
 
-            _rowContent.sizeDelta = new Vector2(0f, count * (ROW_HEIGHT + ROW_GAP));
+            _rowContent.sizeDelta = new Vector2(0f, count * (height + ROW_GAP) - ROW_GAP);
+            _rowContent.anchoredPosition = Vector2.zero;
         }
 
         private void ApplyReveal(float time)
@@ -458,6 +492,7 @@ namespace OpenSekai.App.UI
                     return "完成全部 " + count + " 首";
                 case DanOutcome.Failed:
                 {
+                    if (!model.Definition.FailOnZero) return "已打完全部 " + count + " 首，剩余生命值为 0";
                     DanSongResult last = attempt.Songs[attempt.Songs.Count - 1];
                     return "第 " + attempt.Songs.Count + " 首「" + last.Title + "」生命耗尽  ·  " + DanCopy.Clock(last.PositionMs);
                 }
@@ -489,6 +524,11 @@ namespace OpenSekai.App.UI
             private readonly CanvasGroup _group;
             private readonly Image _background;
             private readonly Image _disc;
+            private const float TEXT_LEFT = 108f;
+            private const float SCORE_WIDTH = 210f;
+            private const float JUDGES_WIDTH = 300f;
+            private const float JUDGES_RIGHT = SCORE_WIDTH + 28f;
+
             private readonly TextMeshProUGUI _number;
             private readonly TextMeshProUGUI _title;
             private readonly TextMeshProUGUI _meta;
@@ -514,26 +554,35 @@ namespace OpenSekai.App.UI
                 _group = inner.gameObject.AddComponent<CanvasGroup>();
                 _background = LibraryWidgets.Panel("Background", inner, LibraryTheme.Radius.ROW, LibraryTheme.Colors.Control);
                 LibraryUi.Stretch(_background.rectTransform);
-                _disc = LibraryWidgets.Panel("Disc", inner, 26f, HomeTheme.Colors.Chip);
-                LibraryWidgets.Place(_disc.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(20f, 0f), new Vector2(52f, 52f));
-                _number = LibraryWidgets.Label("Number", _disc.transform, "1", 28f, LibraryTheme.Colors.TextPrimary, FontStyles.Normal,
+                // Everything sits on the row's middle, so the row can be as tall as the list makes it.
+                Vector2 left = new Vector2(0f, 0.5f);
+                Vector2 right = new Vector2(1f, 0.5f);
+                _disc = LibraryWidgets.Panel("Disc", inner, 30f, HomeTheme.Colors.Chip);
+                LibraryWidgets.Place(_disc.rectTransform, left, left, new Vector2(22f, 0f), new Vector2(60f, 60f));
+                _number = LibraryWidgets.Label("Number", _disc.transform, "1", 32f, LibraryTheme.Colors.TextPrimary, FontStyles.Normal,
                     TextAlignmentOptions.Center);
                 LibraryUi.UseCondensedFont(_number);
                 _number.overflowMode = TextOverflowModes.Overflow;
                 LibraryUi.Stretch(_number.rectTransform);
 
-                _title = PackWidgets.UserLabel("Title", inner, string.Empty, 24f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
-                LibraryWidgets.TopStrip(_title.rectTransform, 92f, 580f, 16f, 34f);
-                _meta = PackWidgets.UserLabel("Meta", inner, string.Empty, 17f, LibraryTheme.Colors.TextMuted);
+                RectTransform copy = LibraryUi.CreateRect("Copy", inner);
+                copy.anchorMin = left;
+                copy.anchorMax = right;
+                copy.pivot = new Vector2(0f, 0.5f);
+                copy.offsetMin = new Vector2(TEXT_LEFT, -46f);
+                copy.offsetMax = new Vector2(-(JUDGES_RIGHT + JUDGES_WIDTH + 24f), 46f);
+                _title = PackWidgets.UserLabel("Title", copy, string.Empty, 28f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+                LibraryWidgets.TopStrip(_title.rectTransform, 0f, 0f, 0f, 38f);
+                _meta = PackWidgets.UserLabel("Meta", copy, string.Empty, 19f, LibraryTheme.Colors.TextMuted);
                 _meta.richText = true;
-                LibraryWidgets.TopStrip(_meta.rectTransform, 92f, 580f, 52f, 26f);
+                LibraryWidgets.TopStrip(_meta.rectTransform, 0f, 0f, 42f, 28f);
 
                 // Life bar under the title: the full width is the course's starting life.
-                Image track = LibraryWidgets.Panel("Track", inner, 4f, HomeTheme.Colors.Chip);
+                Image track = LibraryWidgets.Panel("Track", copy, 5f, HomeTheme.Colors.Chip);
                 _track = track.rectTransform;
-                LibraryWidgets.TopStrip(_track, 92f, 580f, 86f, 8f);
-                _lost = LibraryWidgets.Panel("Lost", _track, 4f, HomeTheme.Colors.WithAlpha(LibraryTheme.Colors.Danger, 150));
-                _kept = LibraryWidgets.Panel("Kept", _track, 4f, DanCopy.Life);
+                LibraryWidgets.TopStrip(_track, 0f, 0f, 84f, 8f);
+                _lost = LibraryWidgets.Panel("Lost", _track, 5f, HomeTheme.Colors.WithAlpha(LibraryTheme.Colors.Danger, 150));
+                _kept = LibraryWidgets.Panel("Kept", _track, 5f, DanCopy.Life);
                 foreach (Image part in new[] { _lost, _kept })
                 {
                     part.rectTransform.anchorMin = Vector2.zero;
@@ -543,7 +592,7 @@ namespace OpenSekai.App.UI
                 }
 
                 RectTransform judges = LibraryUi.CreateRect("Judges", inner);
-                LibraryWidgets.Place(judges, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-230f, 0f), new Vector2(330f, 70f));
+                LibraryWidgets.Place(judges, right, right, new Vector2(-JUDGES_RIGHT, 0f), new Vector2(JUDGES_WIDTH, 74f));
                 for (int i = 0; i < 5; i++)
                 {
                     RectTransform cell = LibraryUi.CreateRect(DanCopy.JudgeNames[i], judges);
@@ -551,27 +600,27 @@ namespace OpenSekai.App.UI
                     cell.anchorMax = new Vector2((i + 1) / 5f, 1f);
                     cell.offsetMin = Vector2.zero;
                     cell.offsetMax = Vector2.zero;
-                    TextMeshProUGUI name = LibraryWidgets.Label("Name", cell, DanCopy.JudgeNames[i], 13f, DanCopy.JudgeColors[i],
+                    TextMeshProUGUI name = LibraryWidgets.Label("Name", cell, DanCopy.JudgeNames[i], 14f, DanCopy.JudgeColors[i],
                         FontStyles.Bold, TextAlignmentOptions.Center);
                     LibraryUi.UseCondensedFont(name);
                     name.overflowMode = TextOverflowModes.Overflow;
-                    LibraryWidgets.TopStrip(name.rectTransform, 0f, 0f, 6f, 20f);
-                    _judges[i] = LibraryWidgets.Label("Value", cell, "0", 24f, LibraryTheme.Colors.TextSecondary, FontStyles.Normal,
+                    LibraryWidgets.TopStrip(name.rectTransform, 0f, 0f, 4f, 22f);
+                    _judges[i] = LibraryWidgets.Label("Value", cell, "0", 30f, LibraryTheme.Colors.TextSecondary, FontStyles.Normal,
                         TextAlignmentOptions.Center);
                     LibraryUi.UseCondensedFont(_judges[i]);
                     _judges[i].overflowMode = TextOverflowModes.Overflow;
-                    LibraryWidgets.Inset(_judges[i].rectTransform, 0f, 4f, 0f, 26f);
+                    LibraryWidgets.Inset(_judges[i].rectTransform, 0f, 4f, 0f, 28f);
                 }
 
-                _score = LibraryWidgets.Label("Score", inner, string.Empty, 40f, LibraryTheme.Colors.TextPrimary, FontStyles.Normal,
+                _score = LibraryWidgets.Label("Score", inner, string.Empty, 48f, LibraryTheme.Colors.TextPrimary, FontStyles.Normal,
                     TextAlignmentOptions.BottomRight);
                 LibraryUi.UseCondensedFont(_score);
                 _score.overflowMode = TextOverflowModes.Overflow;
-                LibraryWidgets.Place(_score.rectTransform, Vector2.one, Vector2.one, new Vector2(-22f, -10f), new Vector2(200f, 52f));
-                _change = LibraryWidgets.Label("Change", inner, string.Empty, 18f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
+                LibraryWidgets.Place(_score.rectTransform, right, new Vector2(1f, 0f), new Vector2(-24f, -6f), new Vector2(SCORE_WIDTH, 58f));
+                _change = LibraryWidgets.Label("Change", inner, string.Empty, 19f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                     TextAlignmentOptions.TopRight);
                 _change.richText = true;
-                LibraryWidgets.Place(_change.rectTransform, Vector2.one, Vector2.one, new Vector2(-22f, -64f), new Vector2(200f, 30f));
+                LibraryWidgets.Place(_change.rectTransform, right, Vector2.one, new Vector2(-24f, -12f), new Vector2(SCORE_WIDTH, 28f));
             }
 
             internal RectTransform Root { get; }
@@ -584,6 +633,10 @@ namespace OpenSekai.App.UI
                 _title.text = title;
                 _title.color = _played ? LibraryTheme.Colors.TextPrimary : LibraryTheme.Colors.TextMuted;
                 string difficulty = info?.Difficulty != null ? info.Difficulty + "  ·  " : string.Empty;
+                // A 段位's rates never move the judgement windows.
+                float rate = definition != null && number - 1 < definition.SongRates.Count ? definition.SongRates[number - 1] : 1f;
+                if (!RateCopy.IsPlain(rate))
+                    difficulty += "<color=#" + ColorUtility.ToHtmlStringRGB(RateCopy.Color(false)) + ">" + RateCopy.Format(rate) + "</color>  ·  ";
                 if (!_played)
                 {
                     _meta.text = difficulty + "未开始";

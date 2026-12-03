@@ -100,8 +100,7 @@ namespace OpenSekai.App.Library
         {
             if (e == null || _events.Contains((e.Id, e.SongNumber))) return true;
             if (_last != null && e.CompareTo(_last) < 0) return false;
-            if (e.Play is { RetrySource: "pause" or "result" } retried && !string.IsNullOrEmpty(retried.RetrySourceId)
-                && !string.IsNullOrEmpty(retried.ScoreKey))
+            if (e.Play is { } retried && AchievementClaims.RetryStart.IsValid(e.Id, retried.ScoreKey, retried.RetrySourceId, retried.RetrySource))
                 TryAppend(new AchievementEvent { Id = e.Id, Time = e.Time, SongNumber = -1, RetryKey = retried.ScoreKey });
             _events.Add((e.Id, e.SongNumber));
             _last = e;
@@ -119,7 +118,8 @@ namespace OpenSekai.App.Library
             if (e.RetryKey != null) _retry = Math.Max(_retry, Increment(_retries, e.RetryKey));
             bool aureole = e.Passed != null && e.Passed.Songs.All(song => song.Score.totalComboCount > 0 &&
                 song.Score.autoCount == 0 && 100L * song.Score.perfectCount >= 99L * song.Score.totalComboCount);
-            bool coda = e.Passed?.Songs.Count >= 4 && e.Passed.Songs.All(song => song.Ranked == true && song.PlayLevel >= 32 &&
+            // A slowed song is not the chart as written, so it cannot count towards 终乐章.
+            bool coda = e.Passed?.Songs.Count >= 4 && e.Passed.Songs.All(song => song.Ranked == true && song.PlayLevel >= 32 && !song.Slowed &&
                 RankingRules.Award(song.Kind, false, song.Score) == ClearAward.AllPerfect);
             int chain = ComboWindow(0, false);
             int prism = PrismWindow();
@@ -190,14 +190,16 @@ namespace OpenSekai.App.Library
             for (int length = Math.Min(_prismOrder.Length, _recent.Count); length > 0; length--)
             {
                 _windowKeys.Clear();
+                long levelSum = 0;
                 int i = 0;
                 for (; i < length; i++)
                 {
                     var p = _recent[_recent.Count - length + i];
                     if (!IsClear(p) || !p.Ranked || !p.IsAllPerfect || !_windowKeys.Add(p.ScoreKey) ||
                         !string.Equals(p.Difficulty, _prismOrder[i], StringComparison.OrdinalIgnoreCase)) break;
+                    levelSum += p.PlayLevel;
                 }
-                if (i == length) return length;
+                if (i == length && (length < _prismOrder.Length || levelSum >= 111)) return length;
             }
             return 0;
         }

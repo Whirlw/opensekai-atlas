@@ -4,6 +4,7 @@ using System.Globalization;
 using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
+using OpenSekai.Shared.Diagnostics;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,7 +22,7 @@ namespace OpenSekai.App.UI
     {
         private const float LEFT_WIDTH = 640f;
         private const float COLUMN_GAP = 28f;
-        private const float CARD_RADIUS = 30f;
+        private static float CARD_RADIUS => LibraryTheme.Radius.CARD;
         private const float PAD = 32f;
         private const float ROW_HEIGHT = 112f;
         private const float ROW_GAP = 10f;
@@ -31,49 +32,59 @@ namespace OpenSekai.App.UI
         private const float FOOTER = 120f;
 
         private readonly DanScreen _screen;
-        private readonly RectTransform _root;
-        private readonly TextMeshProUGUI _subtitle;
-        private readonly CanvasGroup _leftGroup;
-        private readonly RectTransform _leftCard;
-        private readonly CanvasGroup _rightGroup;
-        private readonly RectTransform _rightCard;
-        private readonly TextMeshProUGUI _listCount;
-        private readonly RectTransform _listContent;
+        private RectTransform _root;
+        private TextMeshProUGUI _subtitle;
+        private CanvasGroup _leftGroup;
+        private RectTransform _leftCard;
+        private CanvasGroup _rightGroup;
+        private RectTransform _rightCard;
+        private TextMeshProUGUI _listCount;
+        private RectTransform _listContent;
         private readonly List<ListRow> _rows = new List<ListRow>();
-        private readonly TextMeshProUGUI _listEmpty;
+        private TextMeshProUGUI _listEmpty;
 
-        private readonly RectTransform _detail;
-        private readonly MedalPlate _plate;
-        private readonly RectTransform _statusTag;
-        private readonly RectTransform _wornTag;
+        private RectTransform _detail;
+        private MedalPlate _plate;
+        private RectTransform _statusTag;
+        private RectTransform _wornTag;
         private readonly TextMeshProUGUI[] _statValues = new TextMeshProUGUI[3];
         private readonly TextMeshProUGUI[] _statCaptions = new TextMeshProUGUI[3];
-        private readonly TextMeshProUGUI _best;
-        private readonly RectTransform _scrollContent;
-        private readonly ScrollRect _scroll;
-        private readonly TextMeshProUGUI _songsCaption;
+        private TextMeshProUGUI _best;
+        private RectTransform _scrollContent;
+        private ScrollRect _scroll;
+        private TextMeshProUGUI _songsCaption;
         private readonly List<DanSongLine> _songLines = new List<DanSongLine>();
-        private readonly TextMeshProUGUI _damageCaption;
-        private readonly DanJudgeTable _damage;
-        private readonly TextMeshProUGUI _attemptsCaption;
+        private TextMeshProUGUI _damageCaption;
+        private DanJudgeTable _damage;
+        private TextMeshProUGUI _attemptsCaption;
         private readonly List<DanSongLine> _attemptLines = new List<DanSongLine>();
-        private readonly TextMeshProUGUI _attemptsEmpty;
-        private readonly Button _start;
-        private readonly Button _equip;
+        private TextMeshProUGUI _attemptsEmpty;
+        private Button _start;
+        private Button _equip;
 
-        private readonly RectTransform _welcome;
-        private readonly MedalPlate _welcomePlate;
-        private readonly TextMeshProUGUI _welcomeText;
+        private RectTransform _welcome;
+        private MedalPlate _welcomePlate;
+        private TextMeshProUGUI _welcomeText;
         private MotionHandle _enter;
 
-        internal DanView(RectTransform parent, DanScreen screen)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal DanView(RectTransform parent, DanScreen screen, bool stepwise = false)
         {
             _screen = screen;
+            Steps = Build(parent, screen);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the page is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(RectTransform parent, DanScreen screen)
+        {
             _root = LibraryUi.CreateRect("DanPage", parent);
             LibraryUi.Stretch(_root);
 
             RectTransform bar = ServerWidgets.TopBar(_root, "段位", screen.Back, screen.OpenSettings, out _, out _subtitle, out float rightInset);
-            _subtitle.text = "多首谱面连续挑战，生命延续到最后一首。通过即可取得段位牌";
+            _subtitle.text = "连续挑战多首曲目，生命值延续到最后一首。首次通过可取得段位牌";
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
             const float BUTTON_WIDTH = 212f;
             Button paste = ServerWidgets.LabelledButton(bar, "Paste", "粘贴段位", LibraryIcon.Download, () => screen.OpenPaste(), BUTTON_WIDTH, height,
@@ -91,6 +102,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Inset(body, margin, 48f, margin, LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
             Vector2 topLeft = new Vector2(0f, 1f);
 
+            yield return null;
             // ---------------------------------------------------------------- the list
             RectTransform left = LibraryUi.CreateRect("Left", body);
             left.anchorMin = Vector2.zero;
@@ -109,10 +121,11 @@ namespace OpenSekai.App.UI
             RectTransform listArea = LibraryUi.CreateRect("ListArea", listCard);
             LibraryWidgets.Inset(listArea, 16f, 16f, 16f, 84f);
             _listContent = PackWidgets.Scroll(listArea, out _);
-            _listEmpty = PackWidgets.Paragraph(listArea, "Empty", "还没有段位。\n新建一个，或粘贴好友分享的段位文本。", 20f, LibraryTheme.Colors.TextMuted);
+            _listEmpty = PackWidgets.Paragraph(listArea, "Empty", "还没有段位。\n新建一套，或粘贴好友分享的段位文本。", 20f, LibraryTheme.Colors.TextMuted);
             _listEmpty.alignment = TextAlignmentOptions.Center;
             LibraryWidgets.Inset(_listEmpty.rectTransform, 24f, 0f, 24f, 120f);
 
+            yield return null;
             // ---------------------------------------------------------------- the chosen course
             RectTransform right = LibraryUi.CreateRect("Right", body);
             LibraryWidgets.Inset(right, LEFT_WIDTH + COLUMN_GAP, 0f, 0f, 0f);
@@ -129,7 +142,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_statusTag, topLeft, topLeft, new Vector2(statsLeft, -PAD), _statusTag.sizeDelta);
             _wornTag = PackWidgets.Tag(_detail, "佩戴中", HomeTheme.Colors.Violet, out _, 34f, true);
             LibraryWidgets.Place(_wornTag, topLeft, topLeft, new Vector2(statsLeft, -PAD), _wornTag.sizeDelta);
-            string[] captions = { "曲目数", "初始生命", "挑战次数" };
+            string[] captions = { "曲目数", "初始生命值", "挑战次数" };
             for (int i = 0; i < 3; i++)
             {
                 RectTransform stat = LibraryUi.CreateRect("Stat" + i, _detail);
@@ -147,15 +160,17 @@ namespace OpenSekai.App.UI
             _best.richText = false;
             LibraryWidgets.TopStrip(_best.rectTransform, statsLeft, PAD, PAD + 134f, 28f);
 
+            yield return null;
             RectTransform scrollArea = LibraryUi.CreateRect("Scroll", _detail);
             LibraryWidgets.Inset(scrollArea, PAD - 8f, FOOTER, PAD - 8f, PAD + 178f);
             _scrollContent = PackWidgets.Scroll(scrollArea, out _scroll);
             _songsCaption = DanWidgets.Caption(_scrollContent, "曲目顺序", 8f, 0f);
-            _damageCaption = DanWidgets.Caption(_scrollContent, "每个判定的扣血", 8f, 0f);
+            _damageCaption = DanWidgets.Caption(_scrollContent, "每个判定扣除的生命值", 8f, 0f);
             _damage = new DanJudgeTable(_scrollContent, "Damage", 28f);
             _attemptsCaption = DanWidgets.Caption(_scrollContent, "最近挑战", 8f, 0f);
             _attemptsEmpty = LibraryWidgets.Label("AttemptsEmpty", _scrollContent, "还没有挑战记录", 18f, LibraryTheme.Colors.TextMuted);
 
+            yield return null;
             Image footerLine = LibraryUi.CreateImage("FooterLine", _detail, LibraryTheme.Colors.Hairline);
             footerLine.raycastTarget = false;
             LibraryWidgets.BottomStrip(footerLine.rectTransform, PAD, PAD, FOOTER - 8f, 1f);
@@ -171,6 +186,7 @@ namespace OpenSekai.App.UI
             Button delete = FooterButton("Delete", "删除", LibraryIcon.Trash, screen.RequestDelete, 3, small);
             ServerWidgets.SetLabelledButton(delete, "删除", LibraryIcon.Trash, LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
 
+            yield return null;
             // ---------------------------------------------------------------- no course yet
             _welcome = LibraryUi.CreateRect("Welcome", detailCard);
             LibraryUi.Stretch(_welcome);
@@ -178,8 +194,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_welcomePlate.Root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), _welcomePlate.Root.sizeDelta);
             _welcomePlate.SetLook(new MedalLook("你的第一块段位牌", "star", null, DanStyles.ParseColor("#B692FF"), 0, null, true));
             _welcomeText = PackWidgets.Paragraph(_welcome, "Text",
-                "段位把几首谱面连成一场挑战：生命只在开始时给一次，每个判定按扣血表扣除，打完最后一首仍有生命就算通过。\n"
-                + "挑选谱面、设定生命与扣血、设计段位牌，再把分享文本发给好友，大家挑战的就是同一个段位。",
+                "一套段位由多首曲目组成。按顺序演奏，生命值在曲目之间延续，完成最后一首时生命值大于 0 即为通过。\n"
+                + "选择各首曲目的谱面，设定初始生命值与扣减规则，再设计通过后取得的段位牌。",
                 21f, LibraryTheme.Colors.TextSecondary);
             _welcomeText.alignment = TextAlignmentOptions.Top;
             LibraryWidgets.Place(_welcomeText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(0f, 50f), new Vector2(820f, 160f));
@@ -199,6 +215,77 @@ namespace OpenSekai.App.UI
         /// <summary>Redraws the list and the chosen course from the screen's records.</summary>
         internal void Bind()
         {
+            BindList();
+            BindSelection();
+        }
+
+        /// <summary>
+        /// The first draw of the screen's records, a piece per step, for while the page is still hidden:
+        /// each list row, song line and attempt line is made in a step of its own, then everything is
+        /// bound. Opening the page afterwards binds the same values into parts that already exist.
+        /// </summary>
+        internal IEnumerator<object> BindAhead()
+        {
+            IReadOnlyList<DanRecord> records = _screen.Records;
+            while (_rows.Count < records.Count)
+            {
+                AddRow();
+                yield return null;
+            }
+
+            BindList();
+            yield return null;
+            DanRecord selected = _screen.Selected;
+            if (selected != null)
+            {
+                while (_songLines.Count < selected.Definition.Songs.Count)
+                {
+                    AddSongLine();
+                    yield return null;
+                }
+
+                while (_attemptLines.Count < Mathf.Min(RECENT_ATTEMPTS, selected.Attempts.Count))
+                {
+                    AddAttemptLine();
+                    yield return null;
+                }
+
+                // The screen keeps what it looked up, so the bind below finds the songs ready.
+                _screen.SongsOf(selected);
+                yield return null;
+            }
+
+            // The right side a piece per step too: the plate, then each song line and attempt line.
+            IEnumerator<object> selection = BindSelectionSteps();
+            while (true)
+            {
+                bool more;
+                using (FrameSpans.Measure("dan.detail")) more = selection.MoveNext();
+                if (!more) break;
+                yield return null;
+            }
+
+            // Ends on a step of its own: the step that finishes the draw ahead also lets the home switch
+            // the page's canvas on, which batches the whole page.
+            yield return null;
+        }
+
+        private void AddRow()
+        {
+            var row = new ListRow(_listContent, _rows.Count, _screen);
+            row.Root.anchoredPosition = new Vector2(0f, -_rows.Count * (ROW_HEIGHT + ROW_GAP));
+            _rows.Add(row);
+        }
+
+        private void AddSongLine() =>
+            _songLines.Add(NewLine(_scrollContent, "Song" + _songLines.Count, LINE_HEIGHT, 180f, manualDownload: true));
+
+        private void AddAttemptLine() =>
+            _attemptLines.Add(NewLine(_scrollContent, "Attempt" + _attemptLines.Count, ATTEMPT_HEIGHT, 160f));
+
+        /// <summary>Redraws the list from the screen's records, leaving the right side as it is.</summary>
+        internal void BindList()
+        {
             IReadOnlyList<DanRecord> records = _screen.Records;
             int earned = 0;
             foreach (DanRecord record in records)
@@ -206,13 +293,8 @@ namespace OpenSekai.App.UI
                 if (record.Earned) earned++;
             }
 
-            _listCount.text = records.Count == 0 ? string.Empty : records.Count + " 个  ·  已通过 " + earned + " 个";
-            while (_rows.Count < records.Count)
-            {
-                var row = new ListRow(_listContent, _rows.Count, _screen);
-                row.Root.anchoredPosition = new Vector2(0f, -_rows.Count * (ROW_HEIGHT + ROW_GAP));
-                _rows.Add(row);
-            }
+            _listCount.text = records.Count == 0 ? string.Empty : records.Count + " 套  ·  已通过 " + earned + " 套";
+            while (_rows.Count < records.Count) AddRow();
 
             for (int i = 0; i < _rows.Count; i++)
             {
@@ -230,21 +312,26 @@ namespace OpenSekai.App.UI
             }
             else
             {
-                _listEmpty.text = "还没有段位。\n新建一个，或粘贴好友分享的段位文本。";
+                _listEmpty.text = "还没有段位。\n新建一套，或粘贴好友分享的段位文本。";
             }
-
-            BindSelection();
         }
 
         /// <summary>Redraws which row is chosen and the right side.</summary>
         internal void BindSelection()
         {
+            using (FrameSpans.Measure("dan.detail")) LibraryUi.RunSteps(BindSelectionSteps());
+        }
+
+        /// <summary><see cref="BindSelection"/> a piece per step, for <see cref="BindAhead"/>.</summary>
+        private IEnumerator<object> BindSelectionSteps()
+        {
             DanRecord selected = _screen.Selected;
             foreach (ListRow row in _rows) row.SetSelected(row.Record != null && row.Record == selected);
             _detail.gameObject.SetActive(selected != null);
             _welcome.gameObject.SetActive(selected == null);
-            if (selected == null) return;
-            BindDetail(selected);
+            if (selected == null) yield break;
+            IEnumerator<object> detail = BindDetail(selected);
+            while (detail.MoveNext()) yield return null;
         }
 
         internal void PlayEnter()
@@ -277,12 +364,17 @@ namespace OpenSekai.App.UI
             rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, -36f * (1f - progress));
         }
 
-        private void BindDetail(DanRecord record)
+        private IEnumerator<object> BindDetail(DanRecord record)
         {
             DanDefinition definition = record.Definition;
             Color32 tint = DanStyles.ParseColor(definition.Color);
-            _plate.SetLook(MedalLook.Of(definition));
-            _plate.SetLocked(!record.Earned);
+            using (FrameSpans.Measure("dan.plate"))
+            {
+                _plate.SetLook(MedalLook.Of(definition));
+                _plate.SetLocked(!record.Earned);
+            }
+
+            yield return null;
             float statsLeft = PAD + 520f + 40f;
             string status = record.Earned ? "已通过" : record.Attempts.Count > 0 ? "未通过" : "尚未挑战";
             PackWidgets.SetTag(_statusTag, status, record.Earned ? DanCopy.Pass : record.Attempts.Count > 0 ? LibraryTheme.Colors.TextSecondary
@@ -293,16 +385,18 @@ namespace OpenSekai.App.UI
             _statValues[1].text = DanCopy.Number(definition.InitialLife);
             _statValues[2].text = record.Attempts.Count.ToString(CultureInfo.InvariantCulture);
             _best.text = record.Earned
-                ? "通过 " + record.Passes + " 次  ·  最多剩余生命 " + DanCopy.Number(record.BestLife) + " / " + DanCopy.Number(definition.InitialLife)
+                ? "通过 " + record.Passes + " 次  ·  " + DanCopy.BEST_REMAINING_LIFE + " " + DanCopy.Number(record.BestLife) + " / " + DanCopy.Number(definition.InitialLife)
                 : record.Attempts.Count > 0 ? "最远完成 " + record.FurthestCleared + " / " + definition.Songs.Count + " 首" : "开打前检查所有曲目是否就绪";
+            yield return null;
 
             float top = 0f;
+            _songsCaption.text = "曲目顺序  ·  " + DanCopy.Rules(definition);
             _songsCaption.rectTransform.anchoredPosition = new Vector2(_songsCaption.rectTransform.anchoredPosition.x, -top);
             top += 34f;
-            IReadOnlyList<DanSongInfo> songs = _screen.SongsOf(record);
+            IReadOnlyList<DanSongInfo> songs;
+            using (FrameSpans.Measure("dan.songs")) songs = _screen.SongsOf(record);
             const float GAP = 8f;
-            while (_songLines.Count < songs.Count) _songLines.Add(NewLine(_scrollContent, "Song" + _songLines.Count, LINE_HEIGHT, 180f,
-                manualDownload: true));
+            while (_songLines.Count < songs.Count) AddSongLine();
             for (int i = 0; i < _songLines.Count; i++)
             {
                 bool used = i < songs.Count;
@@ -310,12 +404,14 @@ namespace OpenSekai.App.UI
                 if (!used) continue;
                 DanSongInfo info = songs[i];
                 string meta = (info.Difficulty != null ? info.Difficulty + "  ·  " : string.Empty) + info.Host;
+                meta += $"  ·  {definition.SongRates[i]}×";
                 string best = BestScore(record, i);
                 _songLines[i].Bind(i + 1, info.Title, meta, info.Availability,
                     info.Installed ? DanCopy.Life : LibraryTheme.Colors.TextMuted, HomeTheme.Colors.WithAlpha(tint, 46),
                     best != null ? "<size=60%><color=#9AA6B5>最高 </color></size>" + best : null, info.ManualDownloadPage);
                 _songLines[i].Root.anchoredPosition = new Vector2(0f, -top);
                 top += LINE_HEIGHT + GAP;
+                yield return null;
             }
 
             top += 18f;
@@ -328,7 +424,7 @@ namespace OpenSekai.App.UI
             _attemptsCaption.rectTransform.anchoredPosition = new Vector2(_attemptsCaption.rectTransform.anchoredPosition.x, -top);
             top += 34f;
             int shown = Mathf.Min(RECENT_ATTEMPTS, record.Attempts.Count);
-            while (_attemptLines.Count < shown) _attemptLines.Add(NewLine(_scrollContent, "Attempt" + _attemptLines.Count, ATTEMPT_HEIGHT, 160f));
+            while (_attemptLines.Count < shown) AddAttemptLine();
             for (int i = 0; i < _attemptLines.Count; i++)
             {
                 bool used = i < shown;
@@ -338,9 +434,10 @@ namespace OpenSekai.App.UI
                 Color32 color = DanCopy.OutcomeColor(attempt.Outcome);
                 _attemptLines[i].Bind(record.Attempts.Count - i, DanCopy.Attempt(attempt, definition), DanCopy.When(attempt.StartedUtc),
                     DanCopy.Outcome(attempt.Outcome), color, HomeTheme.Colors.Chip,
-                    DanCopy.Number(attempt.RemainingLife(definition)) + "<size=60%><color=#9AA6B5> 生命</color></size>");
+                    DanCopy.Number(attempt.RemainingLife(definition)) + "<size=60%><color=#9AA6B5> 生命值</color></size>");
                 _attemptLines[i].Root.anchoredPosition = new Vector2(0f, -top);
                 top += ATTEMPT_HEIGHT + GAP;
+                yield return null;
             }
 
             _attemptsEmpty.gameObject.SetActive(shown == 0);
@@ -401,8 +498,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(highlight.rectTransform, 0f, 0f, 0f, 140f);
             RectTransform content = LibraryUi.CreateRect("Content", surface.transform);
             LibraryUi.Stretch(content);
-            Image outline = LibraryWidgets.Shape("Outline", root, LibraryShapes.Ring(CARD_RADIUS, 1f), LibraryTheme.Colors.Hairline);
-            LibraryUi.Stretch(outline.rectTransform);
+            // The skin's line width and corner, like every other card's (X-E8); over the surface, which masks.
+            LibraryWidgets.Outline(surface, CARD_RADIUS, root);
             return content;
         }
 
@@ -411,7 +508,7 @@ namespace OpenSekai.App.UI
         {
             private readonly Image _background;
             private readonly Image _accent;
-            private readonly MedalPlate _plate;
+            private MedalPlate _plate;
             private readonly TextMeshProUGUI _shape;
             private readonly TextMeshProUGUI _status;
             private readonly RectTransform _worn;

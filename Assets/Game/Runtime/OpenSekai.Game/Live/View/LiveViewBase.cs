@@ -11,6 +11,16 @@ namespace Sekai.Core.Live
 		{
 		}
 
+		/// <summary>
+		/// <see cref="Setup"/> a piece per step, for a caller that spreads it over frames. The view is
+		/// awake between steps. A view that does not split its setup does all of it in the first step.
+		/// </summary>
+		public virtual IEnumerable<object> SetupSteps(BaseLiveController controller)
+		{
+			Setup(controller);
+			yield break;
+		}
+
 		public virtual void OnLoad()
 		{
 		}
@@ -63,8 +73,17 @@ namespace Sekai.Core.Live
 		{
 		}
 
+		internal virtual void OnUpdateFrame(float musicTime, float chartTime) => OnUpdate(musicTime);
+
 		public virtual void CreateNotePool(Dictionary<(NoteCategory, NoteType), int> notePoolCount)
 		{
+		}
+
+		/// <summary><see cref="CreateNotePool"/> a piece per step; see <see cref="SetupSteps"/>.</summary>
+		public virtual IEnumerable<object> CreateNotePoolSteps(Dictionary<(NoteCategory, NoteType), int> notePoolCount)
+		{
+			CreateNotePool(notePoolCount);
+			yield break;
 		}
 
 		public virtual void SpawnNote(NoteBase note)
@@ -74,6 +93,9 @@ namespace Sekai.Core.Live
 		public virtual void UnspawnNote(NoteBase note)
 		{
 		}
+
+		internal virtual void JudgmentInputFeedback(NoteBase note) { }
+		internal virtual void JudgmentVisualFeedback(NoteBase note) => JudgmentNote(note);
 
 		public virtual void JudgmentNote(NoteBase note)
 		{

@@ -41,6 +41,7 @@ namespace OpenSekai.Shared.Diagnostics
         private static int _probeCount;
         private static int _probeOverflow;
         private static string _metadata;
+        private static string _roundTrace;
         private static string _lastRouteReport;
         private static AudioMixProbe.Ticket[] _mixTickets;
         private static int _mixCount;
@@ -73,6 +74,7 @@ namespace OpenSekai.Shared.Diagnostics
             if (Active || !LiveTrace.Enabled || !Enabled)
                 return;
 
+            _roundTrace = LiveTrace.LogFilePath;
             _samples = Interlocked.Exchange(ref _spareSamples, null) ?? new Sample[CAPACITY];
             _count = 0;
             _overflow = 0;
@@ -222,25 +224,34 @@ namespace OpenSekai.Shared.Diagnostics
             int probeCount = _probeCount;
             int probeOverflow = _probeOverflow;
             string metadata = _metadata;
-            string directory = Path.Combine(Application.persistentDataPath, "logs");
-            string path = Path.Combine(directory, $"latency-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.tsv");
+            string trace = _roundTrace;
+            _roundTrace = null;
             _samples = null;
             _count = 0;
             _probeSamples = null;
             _probeCount = 0;
             _metadata = null;
-            return Task.Run(() => Export(path, samples, count, overflow, probeSamples, probeCount, probeOverflow,
+            return Task.Run(() => Export(trace, samples, count, overflow, probeSamples, probeCount, probeOverflow,
                 metadata, reason));
         }
 
-        private static void Export(string path, Sample[] samples, int count, int overflow, Sample[] probeSamples,
+        private static void Export(string trace, Sample[] samples, int count, int overflow, Sample[] probeSamples,
             int probeCount, int probeOverflow, string metadata, string reason)
         {
-            string pendingPath = path + ".tmp";
+            string pendingPath = null;
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                using (var writer = new StreamWriter(pendingPath))
+                FileStream stream;
+                string path;
+                lock (LocalLogs.PlayGate)
+                {
+                    if (!File.Exists(trace)) return;
+                    string id = Path.GetFileNameWithoutExtension(trace).Substring("live-".Length);
+                    path = Path.Combine(Path.GetDirectoryName(trace), $"latency-{id}-{Guid.NewGuid():N}.tsv");
+                    pendingPath = path + ".tmp";
+                    stream = new FileStream(pendingPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete);
+                }
+                using (var writer = new StreamWriter(stream))
                 {
                     writer.WriteLine(metadata);
                     string probeSummary = probeCount > 0 || probeOverflow > 0 ? $" probe_overflow={probeOverflow}" : "";
@@ -254,7 +265,11 @@ namespace OpenSekai.Shared.Diagnostics
                             $"{i + 1}\t{row.Stage}\t{row.Time:R}\t{row.Frame}\t{row.Touch}\t{row.Finger}\t{row.Phase}\t{row.NoteId}\t{row.Source:R}\t{row.Song:R}\t{row.Note:R}\t{row.Value:R}\t{row.Result}\t{OneLine(row.Detail)}\t{row.RequestSequence}\t{row.X:R}\t{row.Y:R}\t{row.AndroidEvent:R}\t{row.AndroidReceive:R}"));
                     }
                 }
-                File.Move(pendingPath, path);
+                lock (LocalLogs.PlayGate)
+                {
+                    if (!File.Exists(trace) || !File.Exists(pendingPath)) return;
+                    File.Move(pendingPath, path);
+                }
                 Debug.Log($"[LatencyCapture] wrote {path} ({count} rows, {overflow} overflow, {probeCount} probe rows, {probeOverflow} probe overflow)");
             }
             catch (Exception exception)
@@ -262,7 +277,7 @@ namespace OpenSekai.Shared.Diagnostics
                 Debug.LogWarning("[LatencyCapture] export failed: " + exception.Message);
                 try
                 {
-                    File.Delete(pendingPath);
+                    if (pendingPath != null) File.Delete(pendingPath);
                 }
                 catch (IOException)
                 {

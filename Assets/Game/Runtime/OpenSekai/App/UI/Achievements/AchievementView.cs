@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using LitMotion;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Diagnostics;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -20,7 +21,7 @@ namespace OpenSekai.App.UI
     {
         private const float LEFT_WIDTH = 560f;
         private const float COLUMN_GAP = 28f;
-        private const float CARD_RADIUS = 30f;
+        private static float CARD_RADIUS => LibraryTheme.Radius.CARD;
         private const float PAD = 32f;
         private const float RING = 228f;
         private const float RING_TOP = 84f;
@@ -44,33 +45,48 @@ namespace OpenSekai.App.UI
 
         private readonly AchievementScreen _screen;
         private readonly RectTransform _root;
-        private readonly CanvasGroup _leftGroup;
-        private readonly RectTransform _leftCard;
-        private readonly CanvasGroup _rightGroup;
-        private readonly RectTransform _rightCard;
+        private CanvasGroup _leftGroup;
+        private RectTransform _leftCard;
+        private CanvasGroup _rightGroup;
+        private RectTransform _rightCard;
 
-        private readonly Image _ringGlow;
-        private readonly Image _ringArc;
-        private readonly TextMeshProUGUI _count;
-        private readonly TextMeshProUGUI _countTotal;
-        private readonly TextMeshProUGUI _countCaption;
+        private Image _ringGlow;
+        private Image _ringArc;
+        private TextMeshProUGUI _count;
+        private TextMeshProUGUI _countTotal;
+        private TextMeshProUGUI _countCaption;
         private readonly Stat[] _stats = new Stat[2];
-        private readonly RectTransform _recentContent;
-        private readonly List<RecentRow> _recentRows = new List<RecentRow>();
-        private readonly TextMeshProUGUI _recentEmpty;
+        private VirtualListView _recentList;
+        private readonly Dictionary<RectTransform, RecentRow> _recentRows = new();
+        private IReadOnlyList<AchievementProgress> _recent = Array.Empty<AchievementProgress>();
+        private TextMeshProUGUI _recentEmpty;
 
-        private readonly HomePageTabs _tabs;
-        private readonly TextMeshProUGUI _filterCount;
-        private readonly RectTransform _listContent;
-        private readonly ScrollRect _listScroll;
+        private HomePageTabs _tabs;
+        private TextMeshProUGUI _filterCount;
+        private RectTransform _listContent;
+        private ScrollRect _listScroll;
         private readonly List<AchievementRow> _rows = new List<AchievementRow>();
-        private readonly TextMeshProUGUI _listEmpty;
+        private static readonly VirtualListLayout _layout = VirtualListLayout.Rows(0f, AchievementRow.HEIGHT, ROW_GAP);
+        private IReadOnlyList<AchievementSeries> _items = Array.Empty<AchievementSeries>();
+        private readonly Dictionary<string, int> _indices = new();
+        private readonly Dictionary<string, int> _steps = new();
+        private int _first;
+        private int _end;
+        private bool _bindingRows;
+        private bool _rowsPending;
+        private AchievementRow _buildingRow;
+        private float _listTime;
+        private int _listFrame;
 
+        /// <summary>Rows bound a frame while a switched filter's list fades in, one after another.</summary>
+        private const int ROWS_PER_FRAME = 1;
+        private TextMeshProUGUI _listEmpty;
+
+        private readonly List<AchievementProgress> _unreleased = new List<AchievementProgress>();
         private int _unlocked;
         private int _total;
         private float _shownUnlocked;
         private int _shownCount = -1;
-        private int _rowsInUse;
         private MotionHandle _enter;
         private MotionHandle _listMotion;
         private MotionHandle _countMotion;
@@ -82,7 +98,11 @@ namespace OpenSekai.App.UI
             _screen = screen;
             _root = LibraryUi.CreateRect("AchievementPage", parent);
             LibraryUi.Stretch(_root);
+        }
 
+        internal IEnumerable<object> Build()
+        {
+            var screen = _screen;
             ServerWidgets.TopBar(_root, "成就", screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle, out _);
             subtitle.text = "达成目标后在这里点击解锁，奖牌和头像随之领取";
 
@@ -92,6 +112,7 @@ namespace OpenSekai.App.UI
             Vector2 topLeft = new Vector2(0f, 1f);
             Vector2 top = new Vector2(0.5f, 1f);
 
+            yield return null;
             // ---------------------------------------------------------------- the summary
             RectTransform left = LibraryUi.CreateRect("Left", body);
             left.anchorMin = Vector2.zero;
@@ -105,6 +126,7 @@ namespace OpenSekai.App.UI
             TextMeshProUGUI summaryTitle = LibraryWidgets.Label("Title", summary, "解锁进度", 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(summaryTitle.rectTransform, PAD, PAD, 26f, 40f);
 
+            yield return null;
             RectTransform ring = LibraryUi.CreateRect("Ring", summary);
             LibraryWidgets.Place(ring, top, top, new Vector2(0f, -RING_TOP), new Vector2(RING, RING));
             _ringGlow = LibraryUi.CreateImage("Glow", ring, HomeTheme.Colors.WithAlpha(HomeTheme.Colors.Gold, 50));
@@ -133,6 +155,7 @@ namespace OpenSekai.App.UI
                 TextAlignmentOptions.Center);
             LibraryWidgets.Place(_countCaption.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(0f, -34f), new Vector2(RING, 26f));
 
+            yield return null;
             float statWidth = (LEFT_WIDTH - PAD * 2f - 16f) * 0.5f;
             for (int i = 0; i < _stats.Length; i++)
             {
@@ -143,7 +166,15 @@ namespace OpenSekai.App.UI
             DanWidgets.Caption(summary, "最近解锁", PAD + 2f, RECENT_TOP);
             RectTransform recentArea = LibraryUi.CreateRect("RecentArea", summary);
             LibraryWidgets.Inset(recentArea, 16f, 16f, 16f, RECENT_TOP + 38f);
-            _recentContent = PackWidgets.Scroll(recentArea, out _);
+            PackWidgets.Scroll(recentArea, out ScrollRect recentScroll);
+            _recentList = VirtualListView.Attach(recentScroll,
+                width => VirtualListLayout.Rows(width, RECENT_HEIGHT, RECENT_GAP),
+                content =>
+                {
+                    var row = new RecentRow(content, _recentRows.Count);
+                    _recentRows.Add(row.Root, row);
+                    return row.Root;
+                }, (cell, index) => _recentRows[cell].Bind(_recent[index]));
             _recentEmpty = PackWidgets.Paragraph(recentArea, "Empty", string.Empty, 19f, LibraryTheme.Colors.TextMuted);
             _recentEmpty.alignment = TextAlignmentOptions.Top;
             LibraryWidgets.Inset(_recentEmpty.rectTransform, 24f, 0f, 24f, 18f);
@@ -154,6 +185,7 @@ namespace OpenSekai.App.UI
             _rightGroup = right.gameObject.AddComponent<CanvasGroup>();
             _rightCard = right;
             RectTransform list = Card(right, "ListCard");
+            yield return null;
             var names = new string[AchievementCopy.CategoryNames.Length];
             Array.Copy(AchievementCopy.CategoryNames, names, names.Length);
             _tabs = new HomePageTabs(list, names, index => screen.SetFilter((AchievementCategory)index), TAB_WIDTH, TAB_HEIGHT, 20f);
@@ -161,9 +193,11 @@ namespace OpenSekai.App.UI
             _filterCount = LibraryWidgets.Label("FilterCount", list, string.Empty, 18f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                 TextAlignmentOptions.Right);
             LibraryWidgets.TopStrip(_filterCount.rectTransform, 28f + _tabs.Root.sizeDelta.x + 20f, PAD, 40f, 30f);
+            yield return null;
             RectTransform listArea = LibraryUi.CreateRect("ListArea", list);
             LibraryWidgets.Inset(listArea, 16f, 16f, 16f, LIST_TOP);
             _listContent = PackWidgets.Scroll(listArea, out _listScroll);
+            _listScroll.onValueChanged.AddListener(OnScroll);
             // As far as the card goes: an unlock's burst reaches past its row.
             _listScroll.viewport.GetComponent<RectMask2D>().padding = new Vector4(-16f, -16f, -16f, -14f);
             _listEmpty = PackWidgets.Paragraph(listArea, "Empty", string.Empty, 20f, LibraryTheme.Colors.TextMuted);
@@ -172,6 +206,39 @@ namespace OpenSekai.App.UI
         }
 
         internal RectTransform Root => _root;
+
+        internal static void PrepareShapes(LibraryShapes.RoundPreload shapes)
+        {
+            shapes.Add(RING * 0.5f, RING_STROKE);
+            AchievementMedal.PrepareShapes(shapes, AchievementPane.MEDAL, true);
+            AchievementMedal.PrepareShapes(shapes, 60f, false);
+            shapes.Add(AchievementPane.MEDAL * 0.5f, 4f);
+            shapes.Add(AchievementPane.MEDAL * 0.5f, 2f);
+        }
+
+        internal IEnumerator<object> BindSteps()
+        {
+            _recentList.DeferBinding = true;
+            _bindingRows = true;
+            try
+            {
+                BindTabs();
+                BindSummary();
+                _countMotion.TryCancel();
+                ApplySummary(_unlocked);
+                BeginList();
+                yield return null;
+                while (!_recentList.BindNextVisibleCell()) yield return null;
+                yield return null;
+                while (!RefreshRows(true, bindingBudget: 1)) yield return null;
+                AnimateList(false);
+            }
+            finally
+            {
+                _recentList.DeferBinding = false;
+                _bindingRows = false;
+            }
+        }
 
         /// <summary>Redraws the summary and the list from the screen's goals.</summary>
         internal void Bind()
@@ -186,34 +253,129 @@ namespace OpenSekai.App.UI
         /// <summary>Redraws the list for the screen's filter; <paramref name="animate"/> fades the rows in one after another.</summary>
         internal void BindList(bool animate)
         {
+            BeginList();
+            // The rows fade in one after another, so in play the later ones are bound over the next frames:
+            // binding them all in the tap's frame took ~15 ms on a Dimensity 8100.
+            if (animate && Application.isPlaying)
+            {
+                _rowsPending = !RefreshRows(true, bindingBudget: ROWS_PER_FRAME);
+                _listFrame = Time.frameCount;
+            }
+            else
+            {
+                _rowsPending = false;
+                RefreshRows(true);
+            }
+            AnimateList(animate);
+        }
+
+        /// <summary>Binds the next rows of a list <see cref="BindList"/> began; call once a frame.</summary>
+        internal void ContinueBinding()
+        {
+            // Not in the frame that began the list: the page's Update can run after the tap that did.
+            if (!_rowsPending || Time.frameCount == _listFrame) return;
+            using (FrameSpans.Measure("achievement.moreRows")) _rowsPending = !RefreshRows(true, bindingBudget: ROWS_PER_FRAME);
+            // A row bound now joins the fade where the list is.
+            ApplyList(_listTime);
+        }
+
+        private void BeginList()
+        {
+            ReleasePending();
             _tabs.Apply((int)_screen.Filter);
-            IReadOnlyList<AchievementSeries> items = _screen.Filtered();
-            BindFilterCount(items);
+            SetItems(_screen.Filtered());
+            BindFilterCount(_items);
             _sortMotion.TryCancel();
-            while (_rows.Count < items.Count)
+            _steps.Clear();
+            foreach (AchievementRow row in _rows)
             {
-                _rows.Add(new AchievementRow(_listContent, _rows.Count, _listScroll, Unlock, _screen.ShowReward));
+                if (!row.Root.gameObject.activeSelf) continue;
+                row.Stop();
+                row.Root.gameObject.SetActive(false);
             }
-
-            for (int i = 0; i < _rows.Count; i++)
-            {
-                bool used = i < items.Count;
-                _rows[i].Root.gameObject.SetActive(used);
-                if (!used) continue;
-                _rows[i].SetTop(i * ROW_STEP);
-                _rows[i].Bind(items[i]);
-            }
-
-            _rowsInUse = items.Count;
-            _listContent.sizeDelta = new Vector2(0f, Mathf.Max(0f, items.Count * ROW_STEP - ROW_GAP));
             _listContent.anchoredPosition = Vector2.zero;
             _listScroll.StopMovement();
-            bool empty = _screen.LoadError != null || items.Count == 0;
+            bool empty = _screen.LoadError != null || _items.Count == 0;
             _listEmpty.gameObject.SetActive(empty);
             _listEmpty.text = _screen.LoadError ?? (_screen.Items.Count == 0 ? "暂时没有可以挑战的成就" : "这个分类里还没有成就");
+        }
 
+        private void SetItems(IReadOnlyList<AchievementSeries> items)
+        {
+            _items = items;
+            _indices.Clear();
+            for (int i = 0; i < items.Count; i++) _indices.Add(items[i].Steps[0].Id, i);
+            _listContent.sizeDelta = new Vector2(0f, _layout.ContentHeight(items.Count));
+        }
+
+        private void OnScroll(Vector2 position)
+        {
+            if (!_bindingRows) RefreshRows(false);
+        }
+
+        private bool RefreshRows(bool force, bool keepDeparting = false, int bindingBudget = int.MaxValue)
+        {
+            _layout.VisibleRange(_listContent.anchoredPosition.y, _listScroll.viewport.rect.height,
+                _items.Count, 1, out int first, out int end);
+            if (!force && first == _first && end == _end) return true;
+            bool stepped = bindingBudget != int.MaxValue;
+            _first = first;
+            _end = end;
+            _sortMotion.TryCancel();
+            foreach (AchievementRow row in _rows)
+            {
+                if (!row.Root.gameObject.activeSelf) continue;
+                string key = row.Series.Steps[0].Id;
+                int index = _indices[key];
+                row.SetTop(index * ROW_STEP);
+                if (row.IsUnlocking || keepDeparting || (index >= first && index < end)) continue;
+                _steps[key] = row.Step;
+                row.Stop();
+                row.Root.gameObject.SetActive(false);
+            }
+            for (int i = first; i < end; i++)
+            {
+                AchievementSeries series = _items[i];
+                if (VisibleRow(series.Steps[0].Id) != null) continue;
+                if (bindingBudget-- == 0) return false;
+                AchievementRow row = _rows.Find(candidate => !candidate.Root.gameObject.activeSelf);
+                if (row == null && stepped)
+                {
+                    // Built a step at a time: each piece of a new row is a step, and filling it in the next.
+                    _buildingRow ??= new AchievementRow(_listContent, _rows.Count, _listScroll, Unlock, _screen.ShowReward, stepwise: true);
+                    bool building;
+                    using (FrameSpans.Measure("achievement.newRow")) building = _buildingRow.Steps.MoveNext();
+                    if (building) return false;
+                    _rows.Add(_buildingRow);
+                    _buildingRow.Root.gameObject.SetActive(false);
+                    _buildingRow = null;
+                    return false;
+                }
+
+                if (row == null)
+                {
+                    using (FrameSpans.Measure("achievement.newRow"))
+                    {
+                        row = new AchievementRow(_listContent, _rows.Count, _listScroll, Unlock, _screen.ShowReward);
+                    }
+
+                    _rows.Add(row);
+                }
+                using (FrameSpans.Measure("achievement.bindRow"))
+                {
+                    row.SetTop(i * ROW_STEP);
+                    row.Bind(series, _steps.TryGetValue(series.Steps[0].Id, out int step) ? step : series.CurrentStep);
+                    row.Apply(1f);
+                    row.Root.gameObject.SetActive(true);
+                }
+            }
+            return true;
+        }
+
+        private void AnimateList(bool animate)
+        {
             _listMotion.TryCancel();
-            float length = LIST_FADE + _rowsInUse * LIST_STAGGER;
+            float length = LIST_FADE + (_end - _first) * LIST_STAGGER;
             if (!animate)
             {
                 ApplyList(length);
@@ -239,11 +401,27 @@ namespace OpenSekai.App.UI
         /// <summary>The row that shows the achievement with the level <paramref name="id"/>; null when the filter hides it.</summary>
         internal AchievementRow FindRow(string id)
         {
-            for (int i = 0; i < _rowsInUse; i++)
+            foreach (AchievementSeries item in _items)
             {
-                if (_rows[i].Series.IndexOf(id) >= 0) return _rows[i];
+                if (item.IndexOf(id) < 0) continue;
+                string key = item.Steps[0].Id;
+                AchievementRow row = VisibleRow(key);
+                if (row != null) return row;
+                float offset = _layout.OffsetToReveal(_indices[key], _listContent.anchoredPosition.y,
+                    _listScroll.viewport.rect.height, _items.Count);
+                _listScroll.StopMovement();
+                _listContent.anchoredPosition = new Vector2(0f, offset);
+                RefreshRows(true);
+                return VisibleRow(key);
             }
 
+            return null;
+        }
+
+        private AchievementRow VisibleRow(string key)
+        {
+            foreach (AchievementRow row in _rows)
+                if (row.Root.gameObject.activeSelf && row.Series.Steps[0].Id == key) return row;
             return null;
         }
 
@@ -255,7 +433,7 @@ namespace OpenSekai.App.UI
                 .WithScheduler(HomeMotion.Scheduler)
                 .WithOnCancel(() => ApplyEnter(ENTER))
                 .Bind(this, static (time, view) => view.ApplyEnter(time));
-            BindList(true);
+            AnimateList(true);
             StartPulse();
         }
 
@@ -276,10 +454,16 @@ namespace OpenSekai.App.UI
             _countMotion.TryCancel();
             _sortMotion.TryCancel();
             _pulse.TryCancel();
+            // The page is going: it reads the goals afresh when it comes back.
+            _unreleased.Clear();
             foreach (AchievementRow row in _rows) row.Stop();
         }
 
-        public void Dispose() => Stop();
+        public void Dispose()
+        {
+            if (_listScroll != null) _listScroll.onValueChanged.RemoveListener(OnScroll);
+            Stop();
+        }
 
         // ---------------------------------------------------------------- unlocking
 
@@ -289,12 +473,23 @@ namespace OpenSekai.App.UI
             AchievementSeries after = _screen.Unlock(goal.Id);
             if (after == null) return;
             UiSound.Play(UiCue.Press);
+            _unreleased.Add(goal);
             row.Unlock(after, () => Released(goal), Settled);
+        }
+
+        /// <summary>
+        /// Unlocks whose burst a rebind of the list cut short (a tab switch inside the burst's delay):
+        /// the summary, the latest and the reward toast still follow them (R-E-g3).
+        /// </summary>
+        private void ReleasePending()
+        {
+            while (_unreleased.Count > 0) Released(_unreleased[0]);
         }
 
         /// <summary>The medal bursts: the sound, the count going up, and the goal among the latest.</summary>
         private void Released(AchievementProgress goal)
         {
+            if (!_unreleased.Remove(goal)) return;
             UiSound.Play(UiCue.Achievement);
             BindSummary();
             BindFilterCount(_screen.Filtered());
@@ -309,48 +504,40 @@ namespace OpenSekai.App.UI
         /// <summary>A row rests after its unlock; once all do, they move to where the new order has them.</summary>
         private void Settled()
         {
-            for (int i = 0; i < _rowsInUse; i++)
+            foreach (AchievementRow row in _rows)
             {
-                if (_rows[i].IsUnlocking) return;
+                if (row.IsUnlocking) return;
             }
 
-            IReadOnlyList<AchievementSeries> items = _screen.Filtered();
-            var sorted = new List<AchievementRow>();
-            foreach (AchievementSeries item in items)
+            SetItems(_screen.Filtered());
+            var moves = new List<(AchievementRow Row, float From, float To)>();
+            foreach (AchievementRow row in _rows)
             {
-                AchievementRow row = FindRow(item.Steps[0].Id);
-                if (row != null) sorted.Add(row);
+                if (!row.Root.gameObject.activeSelf) continue;
+                float target = _indices[row.Series.Steps[0].Id] * ROW_STEP;
+                if (Mathf.Abs(row.Top - target) > 0.5f) moves.Add((row, row.Top, target));
             }
-
-            if (sorted.Count != _rowsInUse)
-            {
-                BindList(false);
-                return;
-            }
-
-            for (int i = 0; i < sorted.Count; i++) _rows[i] = sorted[i];
-            _sortMotion.TryCancel();
-            var tops = new float[sorted.Count];
-            bool moves = false;
-            for (int i = 0; i < sorted.Count; i++)
-            {
-                tops[i] = sorted[i].Top;
-                moves |= Mathf.Abs(tops[i] - i * ROW_STEP) > 0.5f;
-            }
-
-            if (!moves) return;
+            RefreshRows(true, keepDeparting: moves.Count > 0);
+            if (moves.Count == 0) return;
+            foreach (var move in moves) move.Row.SetTop(move.From);
             _sortMotion = LMotion.Create(0f, 1f, SORT)
                 .WithEase(Ease.InOutCubic)
                 .WithScheduler(HomeMotion.Scheduler)
+                .WithOnComplete(() =>
+                {
+                    _sortMotion = default;
+                    RefreshRows(true);
+                })
                 .Bind(progress =>
                 {
-                    for (int i = 0; i < tops.Length; i++) _rows[i].SetTop(Mathf.LerpUnclamped(tops[i], i * ROW_STEP, progress));
+                    foreach (var move in moves) move.Row.SetTop(Mathf.LerpUnclamped(move.From, move.To, progress));
                 });
         }
 
         private void ApplyPulse(float wave)
         {
-            for (int i = 0; i < _rowsInUse; i++) _rows[i].Pulse(wave);
+            foreach (AchievementRow row in _rows)
+                if (row.Root.gameObject.activeSelf) row.Pulse(wave);
         }
 
         private void ApplyEnter(float time)
@@ -386,9 +573,12 @@ namespace OpenSekai.App.UI
 
         private void ApplyList(float time)
         {
-            for (int i = 0; i < _rowsInUse; i++)
+            _listTime = time;
+            foreach (AchievementRow row in _rows)
             {
-                _rows[i].Apply(HomeMotion.Span(time, i * LIST_STAGGER, LIST_FADE, Ease.OutCubic));
+                if (!row.Root.gameObject.activeSelf) continue;
+                int index = _indices[row.Series.Steps[0].Id];
+                row.Apply(HomeMotion.Span(time, (index - _first) * LIST_STAGGER, LIST_FADE, Ease.OutCubic));
             }
         }
 
@@ -428,7 +618,7 @@ namespace OpenSekai.App.UI
             _countTotal.text = "/ " + _total.ToString(CultureInfo.InvariantCulture);
             _shownCount = -1;
             BindStats(items);
-            BindRecent(items);
+            BindRecent();
         }
 
         private void BindFilterCount(IReadOnlyList<AchievementSeries> items)
@@ -462,39 +652,11 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>The unlocked goals, latest first.</summary>
-        private void BindRecent(IReadOnlyList<AchievementProgress> items)
+        private void BindRecent()
         {
-            var unlocked = new List<AchievementProgress>();
-            foreach (AchievementProgress item in items)
-            {
-                if (AchievementCopy.IsUnlocked(item)) unlocked.Add(item);
-            }
-
-            // Latest first; the same moment keeps the backend's order.
-            var order = new Dictionary<AchievementProgress, int>();
-            for (int i = 0; i < unlocked.Count; i++) order[unlocked[i]] = i;
-            unlocked.Sort((a, b) =>
-            {
-                int byTime = b.UnlockedAtUtc.Value.CompareTo(a.UnlockedAtUtc.Value);
-                return byTime != 0 ? byTime : order[a].CompareTo(order[b]);
-            });
-
-            while (_recentRows.Count < unlocked.Count)
-            {
-                var row = new RecentRow(_recentContent, _recentRows.Count);
-                row.Root.anchoredPosition = new Vector2(0f, -_recentRows.Count * (RECENT_HEIGHT + RECENT_GAP));
-                _recentRows.Add(row);
-            }
-
-            for (int i = 0; i < _recentRows.Count; i++)
-            {
-                bool used = i < unlocked.Count;
-                _recentRows[i].Root.gameObject.SetActive(used);
-                if (used) _recentRows[i].Bind(unlocked[i]);
-            }
-
-            _recentContent.sizeDelta = new Vector2(0f, Mathf.Max(0f, unlocked.Count * (RECENT_HEIGHT + RECENT_GAP) - RECENT_GAP));
-            _recentEmpty.gameObject.SetActive(unlocked.Count == 0);
+            _recent = _screen.Recent;
+            _recentList.SetItemCount(_recent.Count, keepScrollPosition: true);
+            _recentEmpty.gameObject.SetActive(_recent.Count == 0);
             _recentEmpty.text = _screen.LoadError ?? "还没有解锁的成就。\n打一局或挑战一个段位，进度就会累计起来";
         }
 
@@ -512,8 +674,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(highlight.rectTransform, 0f, 0f, 0f, 140f);
             RectTransform content = LibraryUi.CreateRect("Content", surface.transform);
             LibraryUi.Stretch(content);
-            Image outline = LibraryWidgets.Shape("Outline", root, LibraryShapes.Ring(CARD_RADIUS, 1f), LibraryTheme.Colors.Hairline);
-            LibraryUi.Stretch(outline.rectTransform);
+            // The skin's line width and corner, like every other card's (X-E8); over the surface, which masks.
+            LibraryWidgets.Outline(surface, CARD_RADIUS, root);
             return content;
         }
 

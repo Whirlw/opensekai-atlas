@@ -256,7 +256,8 @@ namespace OpenSekai.App.UI
                 AddRow(section, option);
             }
 
-            _content.sizeDelta = new Vector2(0f, LibrarySettingRows.SectionHeight(supported.Count) + 24f);
+            // A row of many tag chips wraps and grows, so the content follows the rows' real height.
+            _content.sizeDelta = new Vector2(0f, LibraryTheme.Layout.SECTION_CAPTION_HEIGHT + section.Height + 24f);
             _rows.Refresh();
         }
 

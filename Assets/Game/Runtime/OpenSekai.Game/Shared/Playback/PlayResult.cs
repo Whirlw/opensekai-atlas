@@ -41,6 +41,49 @@ namespace OpenSekai.Shared.Playback
         public int AutoCount { get; }
         public bool IsAllPerfect => Award == ClearAward.AllPerfect;
 
+        /// <summary>Played as 练习 (a full-song practice).</summary>
+        public bool IsPractice { get; private set; }
+
+        /// <summary>Played with 无变速: the chart's speed changes left out.</summary>
+        public bool ConstantScroll { get; private set; }
+
+        /// <summary>Played with 死亡: a broken combo fails the song.</summary>
+        public bool DeathMode { get; private set; }
+
+        /// <summary>Played with 完美: anything below PERFECT starts the song over.</summary>
+        public bool PerfectMode { get; private set; }
+
+        /// <summary>Records the 游玩模式 the run was played with, besides 自动.</summary>
+        public PlayResult WithModes(bool practice, bool constantScroll, bool death, bool perfect)
+        {
+            IsPractice = practice;
+            ConstantScroll = constantScroll;
+            DeathMode = death;
+            PerfectMode = perfect;
+            return this;
+        }
+
+        /// <summary>The lowest playback rate the run went through; 1 for a run at normal speed.</summary>
+        public double RateLow { get; private set; } = 1d;
+
+        /// <summary>The highest playback rate the run went through; 1 for a run at normal speed.</summary>
+        public double RateHigh { get; private set; } = 1d;
+
+        /// <summary>Whether the judgement windows scaled with the rate.</summary>
+        public bool JudgmentFollowsRate { get; private set; }
+
+        /// <summary>True when any part of the run was not played at 1x.</summary>
+        public bool HasRate => Math.Abs(RateLow - 1d) > 0.0005d || Math.Abs(RateHigh - 1d) > 0.0005d;
+
+        /// <summary>Records the rates the run went through (practice can change it while it plays).</summary>
+        public PlayResult WithRate(double low, double high, bool judgmentFollows)
+        {
+            RateLow = Math.Min(low, high);
+            RateHigh = Math.Max(low, high);
+            JudgmentFollowsRate = judgmentFollows;
+            return this;
+        }
+
         /// <summary>User-facing failure text; only set for <see cref="PlayResultKind.LoadError"/>.</summary>
         public string Message { get; }
 
@@ -56,7 +99,7 @@ namespace OpenSekai.Shared.Playback
             {
                 switch (Kind)
                 {
-                    case PlayResultKind.Completed: return "完成";
+                    case PlayResultKind.Completed: return !IsAuto && Life > 0 ? "通关" : "完成";
                     case PlayResultKind.Retired: return "中途退出";
                     case PlayResultKind.LoadError: return "加载失败";
                     default: return "失败";
@@ -120,7 +163,8 @@ namespace OpenSekai.Shared.Playback
                 boot.CustomMusicScorePath,
                 title,
                 boot.MusicData != null ? boot.MusicData.PlayLevel : 0,
-                score, settlement: settlement, difficulty: boot.MusicData?.DifficultyString);
+                score, settlement: settlement, difficulty: boot.MusicData?.DifficultyString)
+                .WithModes(boot.Practice != null, boot.ConstantScroll, boot.Death, boot.Perfect);
         }
     }
 

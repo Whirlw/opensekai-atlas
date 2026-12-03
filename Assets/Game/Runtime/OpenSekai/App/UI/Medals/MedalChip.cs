@@ -31,6 +31,8 @@ namespace OpenSekai.App.UI
         private readonly Image _pattern;
         private readonly Image _rim;
         private readonly Image _frame;
+        private readonly MedalFrames.CompactFrame _compact = new();
+        private bool _framed;
         private readonly TextMeshProUGUI _label;
         private readonly Image _gradeLine;
         private readonly TextMeshProUGUI _roman;
@@ -95,15 +97,13 @@ namespace OpenSekai.App.UI
             bool prism = MedalArt.IsPrismatic(look.Tier);
             _rim.enabled = !framed && !special;
             _rim.color = HomeTheme.Colors.WithAlpha(light, 170);
-            _frame.enabled = framed;
+            _framed = framed;
             _frame.color = prism ? Color.white : Color.Lerp(tint, Color.white, 0.3f);
 
-            bool roman = MedalGrades.IsRoman(look.Grade);
             _graded = look.Grade != null;
             _gradeLine.enabled = _graded && !(special && _special.Art.DividesGrade);
             _gradeLine.color = HomeTheme.Colors.WithAlpha(special ? (Color32)SpecialMedalView.ToColor(_special.Art.TextBottom) : light, 110);
-            _roman.text = roman ? look.Grade : string.Empty;
-            _greek.text = roman ? string.Empty : look.Grade ?? string.Empty;
+            _special.ShowGrade(look.Grade, _roman, _greek, false);
             Color32 ink = Color.Lerp(tint, Color.white, 0.72f);
             _roman.color = ink;
             _greek.color = ink;
@@ -124,10 +124,9 @@ namespace OpenSekai.App.UI
             _pattern.enabled = false;
             _rim.enabled = true;
             _rim.color = LibraryTheme.Colors.Hairline;
-            _frame.enabled = false;
+            _framed = false;
             _gradeLine.enabled = false;
-            _roman.text = string.Empty;
-            _greek.text = string.Empty;
+            _special.ShowGrade(null, _roman, _greek, false);
             SetText(text, LibraryTheme.Colors.TextMuted);
             _special.Paint(_label, false);
         }
@@ -142,12 +141,12 @@ namespace OpenSekai.App.UI
                 _special.Draw(Root.sizeDelta, new PlateSpace(width / HEIGHT, true, -half, _graded ? half - GRADE / HEIGHT : half, end));
             }
 
-            if (!_frame.enabled)
+            _compact.Show(_frame, _framed, _look?.Tier ?? 0, Root.sizeDelta);
+            if (!_framed)
             {
                 return;
             }
 
-            _frame.sprite = MedalFrames.Compact(_look.Tier, Root.sizeDelta);
             float margin = HEIGHT * 2f;
             Vector2 center = new Vector2(0.5f, 0.5f);
             LibraryWidgets.Place(_frame.rectTransform, center, center, Vector2.zero,

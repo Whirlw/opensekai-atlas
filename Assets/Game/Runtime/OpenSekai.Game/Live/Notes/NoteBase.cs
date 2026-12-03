@@ -22,6 +22,20 @@ namespace Sekai.Live
 		public NextRushEffectKind NativeEffectKind { get; set; }
 		public bool IsNextRushHeadKey { get; set; }
 		internal bool IsNextRushConnectorHeadVisual { get; set; }
+		internal double VisualTargetTime => NativeScroll == null ? MusicScoreInfo.time : NativeTarget.Time;
+		internal bool UsesTraceFeedback => this is FrictionNote { HasJudgment: true }
+			or FrictionFlickNote { Category: NoteCategory.FrictionFlick }
+			or ConnectionNote { UsesNextRushContactWindow: true } || Category == NoteCategory.FrictionLong;
+		// Chart-clock time of the input that qualified, independent of the presentation frame.
+		internal float? TimingSample { get; set; }
+		// Chart time when the view receives the settled verdict.
+		internal double JudgmentViewTime { get; set; } = double.NegativeInfinity;
+		internal bool IsAwaitingJudgmentView(double viewTime) => viewTime < JudgmentViewTime;
+
+		internal bool HasTimedTraceFeedback => LiveConfig.HasVisualLatency && UsesTraceFeedback
+			&& (Result is NoteResult.Perfect or NoteResult.Auto or NoteResult.Great or NoteResult.Good or NoteResult.Bad
+				|| Result == NoteResult.Miss && HasNextRushHit);
+
 		internal bool IsNextRush => NativeEffectKind != NextRushEffectKind.Default;
 		internal bool HasNextRushHit { get; set; }
 		internal List<NoteBase> NativeSimLineTargets { get; private set; }
@@ -78,7 +92,7 @@ namespace Sekai.Live
 
 		private double PrepareBasicVisual(double displayLead)
 		{
-			NativePreempt = NativeScroll.Preempt(displayLead);
+			NativePreempt = NativeScroll.Preempt(displayLead, LiveConfig.PracticeScrollScale);
 			return NativeScroll.ActivationTime(NativeTarget, NativePreempt);
 		}
 
@@ -692,6 +706,12 @@ namespace Sekai.Live
 			}
 		}
 
+		internal void PreviewPosition(MusicScoreInfo frame, float lead)
+		{
+			offsetTime = lead;
+			Progress = CalcProgress(frame, lead);
+		}
+
 		protected float CalcProgress(MusicScoreInfo currentFrameInfo, float offsetTime)
 		{
 			if (offsetTime.Equals(0f))
@@ -832,6 +852,8 @@ namespace Sekai.Live
 
 		public virtual void ResetNote()
 		{
+			TimingSample = null;
+			JudgmentViewTime = double.NegativeInfinity;
 			HasNextRushHit = false;
 			State = NoteState.Wait;
 			OffsetJudgeTime = 0f;

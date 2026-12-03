@@ -10,14 +10,17 @@ using OpenSekai.Shared.Diagnostics;
 
 namespace Sekai.Core.Live
 {
-	public class SoloLiveController : BaseLiveController
+	public partial class SoloLiveController : BaseLiveController
 	{
 		private Coroutine _finishCoroutine;
 		private Coroutine _resumeCoroutine;
+		// A no-pause 段位 the system took the screen from: held without a dialog, resumed on return.
 		private string _playId;
 		private RankingSettlement _settlement;
 		private bool _retiredByPlayer;
 		private bool _restartDan;
+		/// <summary>What the next retry is recorded as: the pause menu's, or 完美 mode's own restart.</summary>
+		private string _retrySource = "pause";
 		private DanLiveSong DanSong => (BootData as FreeLiveBootData)?.DanSong;
 		private ILivePauseMenu _pauseOverlay;
 		private MusicInfoView _musicInfoView;
@@ -65,17 +68,27 @@ namespace Sekai.Core.Live
 			}
 		}
 
+		/// <summary>The song's title as the round's trace file records it.</summary>
+		private string TraceSongTitle()
+		{
+			string title = BootData?.MusicData?.Music?.title;
+			return string.IsNullOrWhiteSpace(title) ? (BootData as FreeLiveBootData)?.CustomMusicScoreTitle : title;
+		}
+
 		private void BeginLive()
 		{
+			LiveTrace.BeginRound(TraceSongTitle());
 			currentMusicTimeMs = System.Math.Max(0L, BootData.MusicData?.StartMusicTimeMs ?? 0L);
-			Setup();
-			LoadSound();
-			_liveViews = LiveViewFactory.Create(BootData, transform);
-			LiveViewExt.Setup(_liveViews, this);
-			RetryProcess();
-			BuildTimelineSpan(BootData.MusicData?.MusicScore);
-			liveOutUIController?.Initialize(BootData.LivePlayMode, BaseCamera);
-			LiveViewExt.OnLoad(_liveViews);
+			using (FrameSpans.Measure("live.setup")) Setup();
+			using (FrameSpans.Measure("live.sound")) LoadSound();
+			using (FrameSpans.Measure("live.views")) _liveViews = LiveViewFactory.Create(BootData, transform);
+			using (FrameSpans.Measure("live.viewSetup")) LiveViewExt.Setup(_liveViews, this);
+			CreateRateBadge();
+			using (FrameSpans.Measure("live.logic")) RetryProcess();
+			using (FrameSpans.Measure("live.timeline")) BuildTimelineSpan(BootData.MusicData?.MusicScore);
+			AlignPracticeRange();
+			using (FrameSpans.Measure("live.outUi")) liveOutUIController?.Initialize(BootData.LivePlayMode, BaseCamera);
+			using (FrameSpans.Measure("live.load")) LiveViewExt.OnLoad(_liveViews);
 			StartCoroutine(LiveStart(6f));
 			DanSong?.BindRetire(OnRetireByMySelf);
 			RecordRetryStart();
@@ -110,6 +123,15 @@ namespace Sekai.Core.Live
 			_liveLogic?.RefreshInput();
 			BeginLatencyCapture();
 			_forcedFinish = false;
+			if (PracticePlan != null)
+			{
+				StartPractice();
+				// Played through without its panel, a full-song practice runs as an ordinary live: the
+				// same intro skip here and the same outro skip near the end (UpdatePracticeSkip).
+				if (PracticePlan.RecordResult && timelineSpan.HasIntroSkip)
+					ShowSkip(SkipPracticeIntro, IntroSkipTargetMs);
+				return;
+			}
 			if (timelineSpan.HasIntroSkip)
 			{
 				ShowSkip(SkipIntro, IntroSkipTargetMs);
@@ -118,6 +140,7 @@ namespace Sekai.Core.Live
 
 		/// <summary>How long past the end of the timeline a live may stay open before it is ended by force.</summary>
 		private const long STALLED_FINISH_GRACE_MS = 3000L;
+		private const float FINISH_FADE_SECONDS = 2f;
 
 		private long IntroSkipTargetMs => (long)System.Math.Floor(timelineSpan.IntroSkipTargetSeconds * 1000d);
 
@@ -150,7 +173,51 @@ namespace Sekai.Core.Live
 			}
 
 			_skipShown = false;
+			_practiceOutroSkip = false;
 			LiveViewExt.HideSkip(_liveViews);
+		}
+
+		// True while the shown skip is a full-song practice's outro skip rather than an intro skip.
+		private bool _practiceOutroSkip;
+
+		/// <summary>The intro skip of a full-song practice: the practice's own jump, so its bar and audio follow.</summary>
+		private void SkipPracticeIntro()
+		{
+			HideSkip();
+			long targetMs = IntroSkipTargetMs;
+			if (state != LiveControllerState.Playing || _practice == null || !_practice.IsPlaying || currentMusicTimeMs >= targetMs)
+				return;
+			TraceTimeline("practice intro skip from=" + currentMusicTimeMs + " to=" + targetMs);
+			PracticeJump(BootData.MusicData.AudioToChartTime(targetMs / 1000d), true);
+		}
+
+		/// <summary>
+		/// Shows a full-song practice's outro skip over the same span as an ordinary live's (from just after
+		/// the last note to the result effect), and takes it away while the practice is held or moved out of it.
+		/// </summary>
+		private void UpdatePracticeSkip()
+		{
+			if (!PracticePlan.RecordResult) return;
+			long from = (long)System.Math.Ceiling(timelineSpan.OutroSkipAvailableSeconds * 1000d);
+			bool due = timelineSpan.HasOutroSkip && _practice.IsPlaying && currentMusicTimeMs >= from && currentMusicTimeMs < ResultEffectMs;
+			if (due && !_skipShown)
+			{
+				ShowSkip(SkipPracticeOutro, ResultEffectMs);
+				_practiceOutroSkip = _skipShown;
+			}
+			else if (!due && _practiceOutroSkip) HideSkip();
+		}
+
+		/// <summary>Ends a full-song practice at once with its result effect, as the outro skip ends an ordinary live.</summary>
+		private void SkipPracticeOutro()
+		{
+			HideSkip();
+			if (state != LiveControllerState.Playing || _practice == null || !_practice.IsPlaying) return;
+			TraceTimeline("practice outro skip at=" + currentMusicTimeMs);
+			SoundManager.Instance.StopIngame();
+			_retiredByPlayer = false;
+			result = 3;
+			PreExit(0f, RESULT_EFFECT_HOLD_SECONDS);
 		}
 
 		/// <summary>Jumps the music and the clock to the margin before the first note.</summary>
@@ -195,6 +262,26 @@ namespace Sekai.Core.Live
 		protected override void OnUpdate()
 		{
 			base.OnUpdate();
+			if (_practice?.Completed == true && PracticePlan.RecordResult && state == LiveControllerState.Playing)
+			{
+				QuitPractice();
+				return;
+			}
+			if (_practice?.Completed == true && PracticePlan.Kind == PracticePlanKind.Clip && state == LiveControllerState.Playing)
+			{
+				// A clip that has played its last pass retries by itself and starts over from its first pass.
+				Retry();
+				return;
+			}
+			// A practice that has left (state Finish) goes on to the result-effect and outro-skip handling
+			// below like an ordinary live, and no longer ticks: a count-in left running would resume the audio.
+			if (_practice != null && !_practice.IsPlaying && state != LiveControllerState.Finish)
+			{
+				// A held practice has its panel up; a skip would sit where its pause button is.
+				HideSkip();
+				_practice.Tick(Time.unscaledDeltaTime);
+				return;
+			}
 			if (state == LiveControllerState.Finish && _resultEffectAtMs is long dueMs)
 			{
 				// The result effect and outro skip both use the same clock as the music and chart.
@@ -211,6 +298,10 @@ namespace Sekai.Core.Live
 
 			if (state != LiveControllerState.Playing)
 			{
+				// A lethal verdict stops the audio immediately. Its pending HUD and hit effects
+				// can still reach their visual frame during the failure animation.
+				if (state == LiveControllerState.Finish && result == 2)
+					_liveLogic?.PresentAfterFailure(Time.unscaledDeltaTime * TimelinePlaybackRate);
 				if (LatencyCapture.Active)
 					LatencyCapture.Record("play_stopped_frame", value: Time.unscaledDeltaTime * 1000d, detail: state.ToString());
 				LatencyCapture.End("play_stopped");
@@ -218,12 +309,21 @@ namespace Sekai.Core.Live
 			}
 
 			UpdateMusicTime();
-			if (_skipShown && currentMusicTimeMs >= IntroSkipTargetMs)
+			if (_practice != null && _practice.AtSegmentEnd)
+			{
+				FinishPracticeFrame();
+				_practice.Tick(Time.unscaledDeltaTime);
+				return;
+			}
+			if (_skipShown && !_practiceOutroSkip && currentMusicTimeMs >= IntroSkipTargetMs)
 			{
 				HideSkip();
 			}
+			if (_practice != null) UpdatePracticeSkip();
 			LatencyCapture.RecordFrame(currentGameTime, currentMusicTimeMs / 1000d, musicPhase == MusicPhase.Playing);
-			_liveLogic?.OnUpdate(CurrentLogicChartTime, currentGameTime);
+			float viewTime = CurrentViewTimeSeconds;
+			float viewChartTime = CurrentViewChartTime;
+			_liveLogic?.OnUpdate(CurrentLogicChartTime, currentGameTime, viewChartTime);
 			if (BootData?.IsAuto == true)
 			{
 				_liveLogic?.OnAutoInput();
@@ -232,11 +332,20 @@ namespace Sekai.Core.Live
 			{
 				_liveLogic?.OnInput();
 			}
-			if (_liveLogic?.Result == 2 && _liveLogic.IsNotesAllFinished)
+			if (state == LiveControllerState.Playing && _practice == null && _liveLogic?.Session.PerfectBroken == true)
+			{
+				// 完美 mode: the first judgement below PERFECT starts the song over. It is a retry, not
+				// a failure, so nothing of the failed-live sequence plays.
+				_retrySource = "perfect";
+				Retry();
+				_retrySource = "pause";
+				return;
+			}
+			if (state == LiveControllerState.Playing && _practice == null && _liveLogic?.Result == 2 && _liveLogic.IsNotesAllFinished)
 			{
 				OnFinished();
 			}
-			else if (!_forcedFinish && state == LiveControllerState.Playing && _liveLogic != null
+			else if (_practice == null && !_forcedFinish && state == LiveControllerState.Playing && _liveLogic != null
 				&& !_liveLogic.IsNotesAllFinished && currentMusicTimeMs > TimelineEndMs + STALLED_FINISH_GRACE_MS)
 			{
 				// The clock is well past the last note and the music, and something is still open: a
@@ -251,7 +360,7 @@ namespace Sekai.Core.Live
 
 			// The view block, last: it draws what the two blocks above decided.
 			_liveLogic?.OnView();
-			LiveViewExt.OnUpdate(_liveViews, CurrentViewTimeSeconds);
+			LiveViewExt.OnUpdate(_liveViews, viewTime, viewChartTime);
 		}
 
 		private new void OnApplicationPause(bool pauseStatus)
@@ -259,7 +368,7 @@ namespace Sekai.Core.Live
 			SoundManager.Instance.TraceIngameSync(pauseStatus ? "app-pause" : "app-resume");
 			if (pauseStatus)
 			{
-				OnPause();
+				PauseForSystem();
 				LatencyCapture.End("background");
 			}
 		}
@@ -273,11 +382,54 @@ namespace Sekai.Core.Live
 			// clicking another window would pause every test play.
 			if (!hasFocus && !Application.isEditor)
 			{
-				OnPause();
+				PauseForSystem();
 			}
 		}
 
+		/// <summary>
+		/// The system took the screen (the app went to the background, or the notification shade or a call
+		/// overlay took the focus). A live that may pause opens its pause dialog; a 段位 that forbids
+		/// pausing fails the song instead (<see cref="FailForSystem"/>).
+		/// </summary>
+		private void PauseForSystem()
+		{
+			if (DanSong?.AllowPause == false) FailForSystem();
+			else OnPause();
+		}
+
+		/// <summary>
+		/// Fails a no-pause 段位's song as if the life had run out: LIVE FAILED shows once the screen is
+		/// back, and the course ends.
+		/// </summary>
+		private void FailForSystem()
+		{
+			if (_practice != null || _liveLogic == null || result != 0) return;
+			if (state != LiveControllerState.Playing && state != LiveControllerState.ResumeCountDown) return;
+			if (_resumeCoroutine != null)
+			{
+				StopCoroutine(_resumeCoroutine);
+				_resumeCoroutine = null;
+			}
+			SoundManager.Instance.TraceIngameSync("system-fail");
+			// Raises Failed, which ends the song the way a life run out does (OnFailed).
+			_liveLogic.FailDanSong();
+		}
+
 		protected override void OnPause()
+		{
+			if (DanSong?.AllowPause == false) return;
+			if (_practice != null)
+			{
+				PausePractice();
+				return;
+			}
+			if (HoldPlayback())
+			{
+				ShowPauseDialog();
+			}
+		}
+
+		private bool HoldPlayback()
 		{
 			if ((state == LiveControllerState.Playing || state == LiveControllerState.ResumeCountDown) && result == 0)
 			{
@@ -292,12 +444,15 @@ namespace Sekai.Core.Live
 				_liveLogic?.ConnectorAudio.Silence();
 				SoundManager.Instance.Pause();
 				LiveViewExt.Pause(_liveViews);
-				ShowPauseDialog();
+				return true;
 			}
+
+			return false;
 		}
 
 		public void ShowPauseDialog()
 		{
+			if (DanSong?.AllowPause == false) return;
 			if (IsLibraryPlaybackFlow())
 			{
 				ShowLibraryPauseOverlay();
@@ -370,6 +525,11 @@ namespace Sekai.Core.Live
 
 		protected override void OnResume()
 		{
+			if (_practice != null)
+			{
+				ResumePractice();
+				return;
+			}
 			if (state != LiveControllerState.Pause)
 			{
 				return;
@@ -415,8 +575,10 @@ namespace Sekai.Core.Live
 				OnRetireByMySelf();
 				return;
 			}
+			EndPracticeTake();
 			(BootData as FreeLiveBootData)?.MaterialAudio?.Stop();
 			LatencyCapture.End("retry");
+			LiveTrace.BeginRound(TraceSongTitle());
 			_pauseOverlay?.Hide();
 			HideSkip();
 			_outroSkipAtMs = null;
@@ -424,11 +586,12 @@ namespace Sekai.Core.Live
 			_resultEffectAtMs = null;
 			liveOutUIController?.Destroy();
 			SoundManager.Instance.StopIngame();
-			FinishAttempt(PlayResultKind.Retired);
+			// A clip starting over is not an attempt at the chart that was given up.
+			if (PracticePlan == null) FinishAttempt(PlayResultKind.Retired);
 			if (BootData is FreeLiveBootData boot)
 			{
 				boot.RetrySourceId = _playId;
-				boot.RetrySource = "pause";
+				boot.RetrySource = _retrySource;
 			}
 			_playId = System.Guid.NewGuid().ToString("N");
 			_settlement = null;
@@ -444,9 +607,21 @@ namespace Sekai.Core.Live
 
 		private void RecordRetryStart()
 		{
-			if (BootData is FreeLiveBootData boot && !boot.IsAuto && boot.DanSong == null &&
+			if (BootData is FreeLiveBootData boot && boot.Practice == null && !boot.IsAuto && boot.DanSong == null &&
 				boot.IsCustomMusicScore && boot.MusicData?.IsTestPlay != true && !string.IsNullOrEmpty(boot.RetrySourceId))
 				boot.RecordRetryStart?.Invoke(_playId, boot.CustomMusicScoreKey, boot.RetrySourceId, boot.RetrySource);
+		}
+
+		/// <summary>
+		/// The 「2x」 mark in the corner, for a live that can play at another rate. Its color says whether the
+		/// judgement windows follow the rate; a 段位's never do.
+		/// </summary>
+		private void CreateRateBadge()
+		{
+			if (PracticePlan is { Kind: not PracticePlanKind.Pick })
+				LiveRateBadges.Create(transform, () => TimelinePlaybackRate, PracticePlan.JudgmentFollows);
+			else if (DanSong is { Rate: not 1f })
+				LiveRateBadges.Create(transform, () => TimelinePlaybackRate, false);
 		}
 
 		private void RetryProcess()
@@ -458,8 +633,23 @@ namespace Sekai.Core.Live
 				_liveLogic.Failed -= OnFailed;
 			}
 
-			_liveLogic = new LiveLogic(liveBundleBuildData);
+			// A 段位 plays its rate as written for everyone: neither the scroll nor the judgement windows follow
+			// it, so a 1.2× song is the same chart, heard faster. Set before the setup, which binds the notes.
+			float danRate = DanSong is { Rate: not 1f } ? DanSong.Rate : 1f;
+			// A practice take starts at 1× too: its own rate is applied after the setup (PracticeRate), and a
+			// scale left over from an earlier live must not bind this one's notes (X-A9).
+			LiveConfig.PracticeWindowScale = LiveConfig.PracticeScrollScale = PracticePlan == null ? danRate : 1f;
+			using (FrameSpans.Measure("logic.new")) _liveLogic = new LiveLogic(liveBundleBuildData);
 			_liveLogic.Setup(BootData, _liveViews);
+			if (DanSong is { Rate: not 1f } dan)
+			{
+				ChangePracticeRate(dan.Rate, Time.realtimeSinceStartupAsDouble);
+				ResetPracticeHistory();
+				_liveLogic.Clock.Rates = PracticeRates;
+				_liveLogic.Clock.PlaybackRate = dan.Rate;
+				_liveLogic.Clock.InputWallOffset = PracticeInputWallOffset;
+				RefreshPracticeViewLead();
+			}
 			_liveLogic.SetSkillLogic(new SkillLogic());
 			_liveLogic.SetScoreLogic(new ScoreLogic(liveBundleBuildData));
 			_liveLogic.Finished += OnFinished;
@@ -521,19 +711,23 @@ namespace Sekai.Core.Live
 
 		protected override void OnDestroy()
 		{
+			if (_practice != null) ResetPracticeRate();
+			LiveConfig.PracticeWindowScale = LiveConfig.PracticeScrollScale = 1f;
 			_liveLogic?.ConnectorAudio.Reset();
 			(BootData as FreeLiveBootData)?.ReleaseMaterialAudio();
 			LatencyCapture.End("destroy");
+			if (_context?.BootData != null) LiveTrace.Shutdown();
 			base.OnDestroy();
 		}
 
 		private void OnFailed()
 		{
-			if (DanSong != null)
+			if (PracticePlan != null) return;
+			if (DanSong != null || BootData is FreeLiveBootData { Death: true })
 			{
 				result = 2;
 				SoundManager.Instance.StopIngame();
-				PreExit(0f, 0f);
+				PreExit(0f, RESULT_EFFECT_HOLD_SECONDS);
 				return;
 			}
 			// Only while the audio drives the clock: before and after it the timer reads 0, which used
@@ -547,7 +741,12 @@ namespace Sekai.Core.Live
 
 		protected override void OnFinished()
 		{
-			base.OnFinished();
+			if (!_forcedFinish && DanSong is { IsLastSong: true } && _liveLogic.Score.life == 0)
+			{
+				OnFailed();
+				return;
+			}
+			if (PracticePlan == null) base.OnFinished();
 		}
 
 		protected override void PreExit(float delay, float waitTime, long? resultEffectAtMs = null)
@@ -563,10 +762,16 @@ namespace Sekai.Core.Live
 				result = 3;
 			}
 
+			if (PracticePlan is { RecordResult: false })
+			{
+				QuitPractice();
+				return;
+			}
+
 			double historyStart = LatencyCapture.Active ? Time.realtimeSinceStartupAsDouble : 0d;
 			LiveScore score = _liveLogic?.Score ?? default;
 			var kind = _retiredByPlayer || DanSong != null && _forcedFinish ? PlayResultKind.Retired
-				: result == 3 && score.life > 0 ? PlayResultKind.Completed : PlayResultKind.Failed;
+				: result == 3 && (score.life > 0 || DanSong?.FailOnZero == false) ? PlayResultKind.Completed : PlayResultKind.Failed;
 			state = LiveControllerState.Finish;
 			HideSkip();
 			if (DanSong != null)
@@ -585,7 +790,9 @@ namespace Sekai.Core.Live
 				if (LatencyCapture.Active)
 					LatencyCapture.Record("finish_history", value: (Time.realtimeSinceStartupAsDouble - historyStart) * 1000d);
 				if (BootData is FreeLiveBootData free && free.ReturnScene == SceneManager.Scene.Library)
-					PlayResultHandoff.Publish(PlayResult.FromBootData(free, kind, score, _settlement));
+					PlayResultHandoff.Publish(PlayResult.FromBootData(free, kind, score, _settlement)
+						.WithRate(double.IsInfinity(_rateLow) ? 1d : _rateLow, double.IsInfinity(_rateHigh) ? 1d : _rateHigh,
+							PracticePlan?.JudgmentFollows ?? false));
 			}
 
 			// The chart is done but the music runs on: the result effect waits for it unless the player
@@ -594,7 +801,7 @@ namespace Sekai.Core.Live
 			_outroSkipAtMs = result == 3 && resultEffectAtMs.HasValue && timelineSpan.HasOutroSkip
 				? (long)System.Math.Ceiling(timelineSpan.OutroSkipAvailableSeconds * 1000d)
 				: null;
-			SetFinish(delay, waitTime, 2f, resultEffectAtMs);
+			SetFinish(delay, waitTime, FINISH_FADE_SECONDS, resultEffectAtMs);
 		}
 
 		private IEnumerator ExitDanSong()
@@ -606,9 +813,18 @@ namespace Sekai.Core.Live
 
 		private void FinishAttempt(PlayResultKind kind)
 		{
-			if (_settlement == null && BootData is FreeLiveBootData free && _context?.PlayHistory != null)
+			if (_settlement != null || BootData is not FreeLiveBootData free || _context?.PlayHistory == null) return;
+			try
+			{
 				_settlement = _context.PlayHistory.Finish(free, _liveLogic?.Score ?? default, kind,
 					currentMusicTimeMs, musicLength, _playId, _context.ChartHash, _context.RulesVersion);
+			}
+			catch (System.Exception error)
+			{
+				// The state is already Finish: an exception here used to leave the live with no result page and no
+				// way back (code review 2026-12-02 I3). The result still shows, without a settlement.
+				Debug.LogException(error);
+			}
 		}
 
 		protected override void OnExit()
@@ -680,7 +896,8 @@ namespace Sekai.Core.Live
 
 		private LiveResultAnimationType GetLiveResultAnimationType()
 		{
-			if (DanSong != null || result < 2)
+			if (DanSong != null) return result == 2 && !_retiredByPlayer ? LiveResultAnimationType.Failure : LiveResultAnimationType.None;
+			if (result < 2)
 			{
 				return LiveResultAnimationType.None;
 			}

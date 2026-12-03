@@ -26,7 +26,15 @@ namespace OpenSekai.App.Library
 		internal static RankingHistory Ranking
 		{
 			get => _ranking ?? PlayerProfileStore.Local.History;
-			set => _ranking = ReferenceEquals(value, PlayerProfileStore.Local.History) ? null : value;
+			// Restoring the slot must not create the local store (and read this machine's profile) just to compare.
+			set => _ranking = PlayerProfileStore.IsLocalHistory(value) ? null : value;
+		}
+
+		/// <summary>The history set in place of the local store's, or null: what tests save and restore.</summary>
+		internal static RankingHistory RankingOverride
+		{
+			get => _ranking;
+			set => _ranking = value;
 		}
 
 		public static Best30Snapshot ReadBest30() => Ranking.Read();
@@ -35,18 +43,26 @@ namespace OpenSekai.App.Library
 		{
 			var receipt = Ranking.Retry(playId, out var summary);
 			if (summary != null) Recorded?.Invoke(receipt.ScoreKey, summary);
-			return receipt;
+			return WithDisplayRanking(receipt);
 		}
 
 		/// <summary>Entry point for a result page, including a load error before the live scene started.</summary>
 		public static RankingSettlement ForDisplay(PlayResult result)
 		{
-			if (result.Settlement != null) return result.Settlement;
+			if (result.Settlement != null) return WithDisplayRanking(result.Settlement);
 			if (result.Kind != PlayResultKind.LoadError)
 				throw new InvalidOperationException("This result was produced without a history recorder.");
 			var standing = new RankingStanding(ReadBest30().Total, null, null);
-			return new RankingSettlement(string.Empty, string.Empty, RankingEligibility.LoadError,
-				HistorySaveState.NotRecorded, ClearAward.None, 0, standing, standing);
+			return WithDisplayRanking(new RankingSettlement(string.Empty, string.Empty, RankingEligibility.LoadError,
+				HistorySaveState.NotRecorded, ClearAward.None, 0, standing, standing));
+		}
+
+		private static RankingSettlement WithDisplayRanking(RankingSettlement receipt)
+		{
+			if (receipt == null || _ranking != null || !(PlayerProfileStore.Local.DebugRankingScore is long total)) return receipt;
+			RankingStanding Display(RankingStanding value) => new RankingStanding(total, value.ChartBest, value.ChartPosition);
+			return new RankingSettlement(receipt.PlayId, receipt.ScoreKey, receipt.Eligibility, receipt.SaveState, receipt.Award,
+				receipt.BasePoints, Display(receipt.Before), Display(receipt.After), receipt.ReachedAchievementIds, receipt.CoinReward);
 		}
 
 		internal static RankingSettlement Finish(FreeLiveBootData boot, LiveScore score, PlayResultKind kind,
@@ -58,6 +74,8 @@ namespace OpenSekai.App.Library
 			RankingEligibility? exclusion = null;
 			if (!boot.IsCustomMusicScore || boot.MusicData?.IsTestPlay == true) exclusion = RankingEligibility.TestPlay;
 			else if (boot.IsAuto) exclusion = RankingEligibility.Auto;
+			// Like an autoplay, a practice is never written to the history: no best, play count or Ranking Score.
+			else if (boot.Practice != null) exclusion = RankingEligibility.Practice;
 			var receipt = Ranking.Submit(record, exclusion, out var summary);
 			if (summary != null) Recorded?.Invoke(record.ScoreKey, summary);
 			return receipt;
@@ -71,13 +89,16 @@ namespace OpenSekai.App.Library
 		/// </summary>
 		public static IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> LoadSummaries()
 		{
+			string path = null;
 			try
 			{
-				return Cache.Load(CustomMusicScoreStorage.PlayHistoryPath);
+				path = CustomMusicScoreStorage.PlayHistoryPath;
+				return Cache.Load(path);
 			}
 			catch (Exception exception)
 			{
-				Debug.LogWarningFormat("Failed to summarize custom music score play history. path:{0} error:{1}", CustomMusicScoreStorage.PlayHistoryPath, exception.Message);
+				// The path is resolved once: evaluating it again here could throw out of the fallback (R-C-g9).
+				Debug.LogWarningFormat("Failed to summarize custom music score play history. path:{0} error:{1}", path, exception.Message);
 				return new System.Collections.ObjectModel.ReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary>(
 					new Dictionary<string, CustomMusicScorePlayHistorySummary>(StringComparer.Ordinal));
 			}
@@ -86,13 +107,15 @@ namespace OpenSekai.App.Library
 		/// <summary>Folds the whole history file again and saves a fresh snapshot: the refresh button's resync.</summary>
 		public static IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> ReloadSummaries()
 		{
+			string path = null;
 			try
 			{
-				return Cache.Reload(CustomMusicScoreStorage.PlayHistoryPath);
+				path = CustomMusicScoreStorage.PlayHistoryPath;
+				return Cache.Reload(path);
 			}
 			catch (Exception exception)
 			{
-				Debug.LogWarningFormat("Failed to reload custom music score play history. path:{0} error:{1}", CustomMusicScoreStorage.PlayHistoryPath, exception.Message);
+				Debug.LogWarningFormat("Failed to reload custom music score play history. path:{0} error:{1}", path, exception.Message);
 				return LoadSummaries();
 			}
 		}
@@ -125,25 +148,27 @@ namespace OpenSekai.App.Library
 		}
 
 		/// <summary>
-		/// Adds one run to its package's summary: it becomes the best only when it beats the current
-		/// best, the last-played time moves forward and the play count goes up. Null when the record
-		/// has no score key.
+		/// Adds one run to its package's summary: the last-played time moves forward and the play count
+		/// goes up for every run, and a completed run becomes the best when it beats the current best
+		/// (a failed or abandoned one never does, so Best may stay null). Null when the record has no
+		/// score key.
 		/// </summary>
 		internal static CustomMusicScorePlayHistorySummary Fold(
 			Dictionary<string, CustomMusicScorePlayHistorySummary> summaries, CustomMusicScorePlayHistoryRecord record)
 		{
-			if (record == null || string.IsNullOrEmpty(record.ScoreKey) ||
-				(record.EndReason.HasValue && record.EndReason != PlayResultKind.Completed))
+			if (record == null || string.IsNullOrEmpty(record.ScoreKey))
 			{
 				return null;
 			}
 
+			// Failed and abandoned runs used to be dropped whole, so 次游玩 and 上次游玩 skipped them (X-D1).
+			bool completed = !record.EndReason.HasValue || record.EndReason == PlayResultKind.Completed;
 			summaries.TryGetValue(record.ScoreKey, out var previous);
 			var best = previous?.Best;
 			string lastPlayed = previous?.LastPlayedAtUtc ?? string.Empty;
 			var summary = new CustomMusicScorePlayHistorySummary(
-				best == null || IsBetterResult(record, best) ? record : best,
-				string.CompareOrdinal(record.PlayedAtUtc, lastPlayed) > 0 ? record.PlayedAtUtc : lastPlayed,
+				completed && (best == null || IsBetterResult(record, best)) ? record : best,
+				record.PlayedAtTicks > CustomMusicScorePlayHistoryRecord.UtcTicks(lastPlayed) ? record.PlayedAtUtc : lastPlayed,
 				(previous?.PlayCount ?? 0) + 1);
 			summaries[record.ScoreKey] = summary;
 
@@ -188,7 +213,7 @@ namespace OpenSekai.App.Library
 				return comparison < 0;
 			}
 
-			return string.CompareOrdinal(current.PlayedAtUtc, best.PlayedAtUtc) > 0;
+			return current.PlayedAtTicks > best.PlayedAtTicks;
 		}
 
 		internal static string GameDayOf(DateTimeOffset localTime) =>
@@ -316,7 +341,24 @@ namespace OpenSekai.App.Library
 		public bool Ranked { get; init; }
 
 		[JsonProperty("playedAtUtc")]
-		public string PlayedAtUtc { get; init; }
+		public string PlayedAtUtc
+		{
+			get => _playedAtUtc;
+			init
+			{
+				_playedAtUtc = value;
+				PlayedAtTicks = UtcTicks(value);
+			}
+		}
+
+		private readonly string _playedAtUtc;
+		internal long PlayedAtTicks { get; private init; } = long.MinValue;
+
+		// Old rows may have no usable timestamp. They sort below every dated run.
+		internal static long UtcTicks(string value) =>
+			DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
+				System.Globalization.DateTimeStyles.AssumeUniversal, out var when)
+				? when.UtcDateTime.Ticks : long.MinValue;
 
 		[JsonProperty("gameDay")]
 		public string GameDay { get; init; }

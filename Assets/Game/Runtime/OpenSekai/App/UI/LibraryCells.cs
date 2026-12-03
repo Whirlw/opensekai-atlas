@@ -254,7 +254,7 @@ namespace OpenSekai.App.UI
                 new Vector2(-LibraryTheme.Spacing.L, 0f), new Vector2(LEVEL_WIDTH, 52f));
 
             float chipRight = LibraryTheme.Spacing.L + LEVEL_WIDTH + COLUMN_GAP;
-            Image chip = LibraryWidgets.Panel("Difficulty", Body, LibraryTheme.Radius.CHIP, new Color32(255, 255, 255, 18));
+            Image chip = LibraryWidgets.Panel("Difficulty", Body, LibraryTheme.Radius.CHIP, HomeTheme.Colors.Chip);
             _difficultyChip = chip.rectTransform;
             LibraryWidgets.Place(
                 _difficultyChip, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
@@ -325,7 +325,7 @@ namespace OpenSekai.App.UI
             _background.color = Selected ? LibraryTheme.Colors.SurfaceSelected : LibraryTheme.Colors.Surface;
             _shadow.enabled = Selected;
             _ring.sprite = LibraryShapes.Ring(LibraryTheme.Radius.ROW, Selected ? 2f : 1f);
-            _ring.color = Selected ? Palette.Accent : new Color32(255, 255, 255, 13);
+            _ring.color = Selected ? Palette.Accent : LibraryTheme.Colors.Overlay(13);
             _level.color = Selected ? Palette.Accent : LibraryTheme.Colors.TextPrimary;
 
             KillSelection();
@@ -357,7 +357,7 @@ namespace OpenSekai.App.UI
     {
         private const float CORNER = 10f;
         private const float RING_WIDTH = 4f;
-        private const float COVER_RADIUS = 18f;
+        private static float COVER_RADIUS => LibraryTheme.Radius.ROW;
         private const float CHIP_HEIGHT = 32f;
         private const float CHIP_RADIUS = 9f;
         private const float CHIP_PADDING = 10f;
@@ -365,7 +365,7 @@ namespace OpenSekai.App.UI
         private const float CHIP_MAX_WIDTH = 126f;
         private const float MISSING_PADDING = 12f;
         private const float MISSING_MAX_WIDTH = 120f;
-        private static readonly Color32 _cornerBackground = new Color32(12, 15, 20, 220);
+        private static Color32 CornerBackground => HomeTheme.Colors.WithAlpha(LibraryTheme.Colors.Ground, 220);
 
         private readonly RectTransform _holder;
         private readonly Image _shadow;
@@ -389,13 +389,13 @@ namespace OpenSekai.App.UI
 
             // The ring sits just outside the jacket so it never covers the art.
             _ring = LibraryWidgets.Shape(
-                "Ring", _holder, LibraryShapes.Ring(COVER_RADIUS + RING_WIDTH, RING_WIDTH), LibraryTheme.Colors.DefaultAccent);
+                "Ring", _holder, LibraryShapes.Ring(LibraryTheme.Radius.Grow(COVER_RADIUS, RING_WIDTH), RING_WIDTH), LibraryTheme.Colors.DefaultAccent);
             LibraryWidgets.Inset(_ring.rectTransform, -RING_WIDTH, -RING_WIDTH, -RING_WIDTH, -RING_WIDTH);
 
             Image frame = CreateCover(_holder, COVER_RADIUS, out _cover);
             LibraryUi.Stretch(frame.rectTransform);
 
-            Image corner = LibraryWidgets.Panel("Difficulty", _holder, CHIP_RADIUS, _cornerBackground);
+            Image corner = LibraryWidgets.Panel("Difficulty", _holder, CHIP_RADIUS, CornerBackground);
             _corner = corner.rectTransform;
             LibraryWidgets.Place(
                 _corner, Vector2.right, Vector2.right, new Vector2(-CORNER, CORNER), new Vector2(CHIP_MAX_WIDTH, CHIP_HEIGHT));
@@ -411,10 +411,10 @@ namespace OpenSekai.App.UI
             // Pinned by its corner, so it stays put when the badge resizes to its letters.
             _award = new LibraryAwardBadge(_holder, CHIP_HEIGHT, CHIP_RADIUS);
             LibraryWidgets.Place(_award.Root, Vector2.zero, Vector2.zero, new Vector2(CORNER, CORNER), _award.Root.sizeDelta);
-            _ranked = new LibraryRankedTag(_holder, 28f, 15f, _cornerBackground);
+            _ranked = new LibraryRankedTag(_holder, 28f, 15f, CornerBackground, overPicture: true);
             LibraryWidgets.Place(_ranked.Root, Vector2.up, Vector2.up, new Vector2(CORNER, -CORNER), _ranked.Root.sizeDelta);
 
-            Image missing = LibraryWidgets.Panel("Missing", _holder, 14f, _cornerBackground);
+            Image missing = LibraryWidgets.Panel("Missing", _holder, 14f, CornerBackground);
             _missing = missing.rectTransform;
             LibraryWidgets.Place(_missing, Vector2.one, Vector2.one, new Vector2(-CORNER, -CORNER), new Vector2(96f, 28f));
             _missingLabel = LibraryWidgets.Label(
@@ -466,9 +466,9 @@ namespace OpenSekai.App.UI
         {
             _shadow.enabled = Selected;
             float stroke = Selected ? RING_WIDTH : 1f;
-            _ring.sprite = LibraryShapes.Ring(COVER_RADIUS + stroke, stroke);
+            _ring.sprite = LibraryShapes.Ring(LibraryTheme.Radius.Grow(COVER_RADIUS, stroke), stroke);
             LibraryWidgets.Inset(_ring.rectTransform, -stroke, -stroke, -stroke, -stroke);
-            _ring.color = Selected ? Palette.Accent : new Color32(255, 255, 255, 15);
+            _ring.color = Selected ? Palette.Accent : LibraryTheme.Colors.Control;
             _title.color = Selected ? Palette.Accent : LibraryTheme.Colors.TextPrimary;
 
             KillSelection();

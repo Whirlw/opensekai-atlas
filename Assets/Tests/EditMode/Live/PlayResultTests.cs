@@ -90,7 +90,10 @@ namespace OpenSekai.Tests.EditMode.Live
         [Test]
         public void KindTextIsUserFacing()
         {
+            Assert.That(Completed(Score(1, life: 1)).KindText, Is.EqualTo("通关"));
             Assert.That(Completed(Score(1)).KindText, Is.EqualTo("完成"));
+            Assert.That(new PlayResult(PlayResultKind.Completed, true, "d", "t", 1, Score(1, life: 1)).KindText,
+                Is.EqualTo("完成"));
             Assert.That(new PlayResult(PlayResultKind.Retired, false, "d", "t", 1, Score(1)).KindText,
                 Is.EqualTo("中途退出"));
             Assert.That(new PlayResult(PlayResultKind.Failed, false, "d", "t", 1, Score(1)).KindText,

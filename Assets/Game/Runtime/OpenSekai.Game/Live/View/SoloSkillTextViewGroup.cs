@@ -12,8 +12,6 @@ namespace Sekai.Core.Live
 
 		private readonly Dictionary<int, SkillTextView> _skillTextViewMap;
 
-		private const float THUMBNAIL_SIZE = 0.72f;
-
 		public void Setup(LiveDeckMember[] members, SkillData[] skillDatas, int eventId)
 		{
 			if (members == null || skillTextViewPrefab == null)

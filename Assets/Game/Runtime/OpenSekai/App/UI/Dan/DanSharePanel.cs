@@ -20,35 +20,47 @@ namespace OpenSekai.App.UI
         private const float LINE_HEIGHT = 72f;
         private const float BUTTON_WIDTH = 240f;
 
-        private readonly RectTransform _root;
-        private readonly LibraryModal _modal;
-        private readonly TMP_InputField _text;
-        private readonly RectTransform _preview;
-        private readonly MedalPlate _plate;
-        private readonly TextMeshProUGUI _shape;
-        private readonly DanJudgeTable _damage;
-        private readonly RectTransform _songContent;
+        private RectTransform _root;
+        private LibraryModal _modal;
+        private TMP_InputField _text;
+        private RectTransform _preview;
+        private MedalPlate _plate;
+        private TextMeshProUGUI _shape;
+        private DanJudgeTable _damage;
+        private RectTransform _songContent;
         private readonly List<DanSongLine> _lines = new List<DanSongLine>();
-        private readonly RectTransform _problem;
-        private readonly TextMeshProUGUI _problemText;
-        private readonly Button _save;
+        private RectTransform _problem;
+        private TextMeshProUGUI _problemText;
+        private Button _save;
         private readonly Func<DanDefinition, bool> _isSaved;
         private readonly Action<DanDefinition> _onSave;
         private readonly Action<DanDefinition> _onShow;
         private DanDefinition _definition;
 
         /// <param name="isSaved">True when a definition with this id is already on this device.</param>
-        internal DanSharePanel(RectTransform layer, Func<DanDefinition, bool> isSaved, Action<DanDefinition> onSave, Action<DanDefinition> onShow)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal DanSharePanel(RectTransform layer, Func<DanDefinition, bool> isSaved, Action<DanDefinition> onSave, Action<DanDefinition> onShow,
+            bool stepwise = false)
         {
             _isSaved = isSaved;
             _onSave = onSave;
             _onShow = onShow;
+            Steps = Build(layer);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the panel is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(RectTransform layer)
+        {
             _root = LibraryUi.CreateRect("DanShare", layer);
             LibraryUi.Stretch(_root);
             _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "粘贴段位", Close, withSubtitle: true);
             _modal.Subtitle.text = "粘贴好友复制的段位分享文本，查看曲目和挑战规则";
             RectTransform body = _modal.Body;
             float footer = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT + 20f;
+            yield return null;
 
             RectTransform left = LibraryUi.CreateRect("Text", body);
             left.anchorMin = Vector2.zero;
@@ -64,6 +76,7 @@ namespace OpenSekai.App.UI
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None, 19f);
             LibraryWidgets.Outline((Image)paste.targetGraphic, 30f);
             LibraryWidgets.Place((RectTransform)paste.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(LEFT_WIDTH, 60f));
+            yield return null;
 
             RectTransform right = LibraryUi.CreateRect("Preview", body);
             LibraryWidgets.Inset(right, LEFT_WIDTH + 48f, footer, 0f, 0f);
@@ -74,13 +87,14 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_plate.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -4f), _plate.Root.sizeDelta);
             _shape = LibraryWidgets.Label("Shape", _preview, string.Empty, 20f, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.TopStrip(_shape.rectTransform, 4f, 0f, 116f, 30f);
-            DanWidgets.Caption(_preview, "每个判定的扣血", 4f, 156f);
+            DanWidgets.Caption(_preview, "每个判定扣除的生命值", 4f, 156f);
             _damage = new DanJudgeTable(_preview, "Damage", 26f);
             LibraryWidgets.TopStrip(_damage.Root, 0f, 0f, 184f, 72f);
             DanWidgets.Caption(_preview, "曲目顺序", 4f, 276f);
             RectTransform songs = LibraryUi.CreateRect("Songs", _preview);
             LibraryWidgets.Inset(songs, 0f, 0f, 0f, 306f);
             _songContent = PackWidgets.Scroll(songs, out _);
+            yield return null;
 
             _problem = LibraryUi.CreateRect("Problem", right);
             LibraryUi.Stretch(_problem);
@@ -107,6 +121,9 @@ namespace OpenSekai.App.UI
 
         internal bool IsOpen => _modal.IsOpen;
 
+        /// <summary>Run once when the card next closes without saving (X, 取消, back), then forgotten.</summary>
+        internal Action Cancelled { get; set; }
+
         /// <summary>Opens on <paramref name="text"/>, or on the clipboard when it holds a shared 段位.</summary>
         internal void Open(string text = null)
         {
@@ -125,6 +142,9 @@ namespace OpenSekai.App.UI
         {
             _text.DeactivateInputField();
             _modal.Close();
+            Action cancelled = Cancelled;
+            Cancelled = null;
+            cancelled?.Invoke();
         }
 
         public void Dispose()
@@ -153,7 +173,7 @@ namespace OpenSekai.App.UI
             _definition = null;
             if (text.Length == 0)
             {
-                ShowProblem("粘贴分享文本后，这里会显示段位牌、曲目顺序和扣血");
+                ShowProblem("粘贴分享文本后，这里会显示段位牌、曲目顺序和生命值扣减规则");
                 return;
             }
 
@@ -202,7 +222,7 @@ namespace OpenSekai.App.UI
                 if (!used) continue;
                 DanSongInfo info = DanSongInfo.Resolve(definition.Songs[i]);
                 string meta = info.LevelName != null ? info.Host + "  ·  " + info.LevelName : info.Host;
-                _lines[i].Bind(i + 1, info.Title, meta, info.Availability,
+                _lines[i].Bind(i + 1, info.Title, meta + $"  ·  {definition.SongRates[i]}×", info.Availability,
                     info.Installed ? DanCopy.Life : LibraryTheme.Colors.TextMuted, HomeTheme.Colors.Chip);
             }
 
@@ -228,6 +248,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
+            Cancelled = null;
             Close();
             if (_isSaved(definition)) _onShow(definition);
             else _onSave(definition);

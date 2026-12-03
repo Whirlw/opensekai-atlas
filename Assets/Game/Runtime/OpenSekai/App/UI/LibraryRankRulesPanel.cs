@@ -15,34 +15,42 @@ namespace OpenSekai.App.UI
         private const float CARD_HEIGHT = 900f;
         private const float SCROLL_GUTTER = 16f;
 
-        /// <summary>Kept in step with RankingRules, Best30Index and ChartRankLookup.</summary>
+        /// <summary>Kept in step with RankingRules, Best30Index, ChartRankLookup and CommunityRanks.</summary>
         internal const string RULES =
-            HEADING + "哪些谱面是 Ranked" + HEADING_END +
+            HEADING + "三个条件都满足才是 Ranked" + HEADING_END +
+            EMPHASIS + "① 在游戏内「服务器」里下载" + EMPHASIS_END +
+            "游戏靠下载时记下的来源检查 Ranked。从文件导入（包括在浏览器下载后再导入）或本地制作的谱面没有来源，" +
+            "一律是 Unranked，即使同一张谱面在发布方那里是 Ranked\n" +
+            EMPHASIS + "② 来自以下来源" + EMPHASIS_END +
             "· sonolus.sbuga.com 上的全部谱面\n" +
             "· opensekai.com 标为「上架」的谱面\n" +
-            "· UntitledCharts 带 Staff Pick 标签的谱面\n" +
-            "从文件导入、本地制作或来自其他服务器的谱面都是 Unranked。\n" +
-            SECTION_GAP + HEADING + "本地曲包还要与发布版本一致" + HEADING_END +
+            "· UntitledCharts 评为 Staff Pick 或 Spotlight 的谱面\n" +
+            "· Next SEKAI 官方服务器已审核并发布的谱面\n" +
+            "· 玩家在项目仓库申请、经审核收录的谱面（名单随版本更新）\n" +
+            "其他服务器的谱面都是 Unranked\n" +
+            EMPHASIS + "③ 与发布版本一致" + EMPHASIS_END +
             "· 谱面文件与发布方的版本完全相同，改动过的谱面会变成 Unranked\n" +
-            "· 曲包等级与发布等级相同\n" +
+            "· 曲包记录的谱面等级与发布等级相同\n" +
             SECTION_GAP + HEADING + "如何确认状态" + HEADING_END +
             "· 下载时一并记下状态。有来源链接且状态未知的谱面可点「检查」\n" +
-            "· 谱面详情的来源链接下方显示本地记录，点「刷新Ranked状态」可重新联网核验\n" +
+            "· 谱面详情的来源链接下方显示本地记录，点「" + LibraryChartInfoPanel.REFRESH_LABEL + "」可重新联网核验\n" +
             "· 核验收到服务器响应后，同一谱面需等十分钟再核验。网络失败可立即重试\n" +
             "· 返回数据无法解析时记为 Unranked，可从详情页重新核验\n" +
             "· 浏览曲库、打开详情、开局和结算都只读本地记录\n" +
             "· 尚未核验的谱面按 Unranked 计。无来源链接的谱面无法核验\n" +
             SECTION_GAP + HEADING + "成绩如何计入 Best 30" + HEADING_END +
             "· 资格在开局时确定，整局按开局时的状态记录\n" +
-            "· 手动游玩，没有自动演奏，打完全曲且体力没有耗尽\n" +
-            "· 分数达到 C 评级（900,000）\n" +
-            "· 积分由谱面等级和分数决定，FC 额外 +5，AP 额外 +10\n" +
-            "· 每张谱面只取最高的一次，最高的 30 张相加即为 Ranking Score\n" +
+            "· 手动演奏并通关，结算时生命值大于 0\n" +
+            "· 成绩评级达到 C 级（900,000 分）\n" +
+            "· 基础积分由谱面等级和分数决定，全连奖励 +5，全 Perfect 奖励 +10，奖励只取较高的一项\n" +
+            "· 每张谱面只取最高积分。Best 30 中的谱面积分相加即为 Ranking Score\n" +
             "Unranked 谱面和不满足条件的成绩仍保存在游玩历史中。";
 
         private const string SECTION_GAP = "\n";
         private const string HEADING = "<size=118%><b><color=#F2F4F7>";
         private const string HEADING_END = "</color></b></size>\n";
+        private const string EMPHASIS = "<b><color=#F2F4F7>";
+        private const string EMPHASIS_END = "</color></b>\n";
 
         private readonly LibraryModal _modal;
         private readonly ScrollRect _scroll;

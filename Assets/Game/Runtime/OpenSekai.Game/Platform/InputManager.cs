@@ -137,27 +137,11 @@ namespace Sekai
 			}
 		}
 
-		private const float INTERVAL_SEC = 0.2f;
-
 		private const float LONG_PRESS_SEC = 0.4f;
-
-		private float _intervalStartTime;
-
-		private float _longPressStartTime;
-
-		private float _holdPressRegularIntervalSpeed;
-
-		private bool _isCountedLongPress;
-
-		private Coroutine _longPressCheckCoroutine;
 
 		private Action _onLongPress;
 
 		private Action _onHoldPress;
-
-		private Selectable _controlSelectable;
-
-		private Action _onFinishedControlSelectable;
 
 		private bool _enableHoldPress;
 
@@ -188,42 +172,12 @@ namespace Sekai
 			throw null;
 		}
 
-		public bool CheckIntervalTime()
-		{
-			throw null;
-		}
-
-		public void ResetIntervalTime()
-		{
-			throw null;
-		}
-
 		public bool CheckAndResetIntervalTime(IntervalUseType intervalType)
 		{
 			throw null;
 		}
 
-		public void StartControlSelectable(Selectable _controlSelectable, Action onFinished)
-		{
-			throw null;
-		}
-
-		public void FinishControlSelectable()
-		{
-			throw null;
-		}
-
 		public void StartLongPressCheck(Action _onLongPress, Action _onHoldPress, bool _enableHoldPress)
-		{
-			throw null;
-		}
-
-		public void CancelLongPressCheck()
-		{
-			throw null;
-		}
-
-		private void InitLongPressCheck()
 		{
 			throw null;
 		}
@@ -236,31 +190,6 @@ namespace Sekai
 
 		[IteratorStateMachine(typeof(_003CFlareRegularIntervalOnHoldPress_003Ed__30))]
 		private IEnumerator FlareRegularIntervalOnHoldPress()
-		{
-			throw null;
-		}
-
-		public bool IsPassedLongPressTime()
-		{
-			throw null;
-		}
-
-		public bool EnableControledTouchCount()
-		{
-			throw null;
-		}
-
-		public bool EnableTouchControl(UnityEngine.Object source, PointerEventData eventData)
-		{
-			throw null;
-		}
-
-		public void RegisterTouchControl(UnityEngine.Object source, PointerEventData eventData)
-		{
-			throw null;
-		}
-
-		public void ReleaseTouchControl(UnityEngine.Object source)
 		{
 			throw null;
 		}

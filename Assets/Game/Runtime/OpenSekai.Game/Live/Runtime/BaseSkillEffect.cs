@@ -11,8 +11,6 @@ namespace Sekai.Core.Live
 
 		private int _orderKBackingField;
 
-		private bool _isEncoreKBackingField;
-
 		public virtual SkillType Type
 		{
 			get
@@ -68,20 +66,6 @@ namespace Sekai.Core.Live
 			protected set
 			{
 				_orderKBackingField = value;
-			}
-		}
-
-		public bool IsEncore
-		{
-			[CompilerGenerated]
-			get
-			{
-				return _isEncoreKBackingField;
-			}
-			[CompilerGenerated]
-			set
-			{
-				_isEncoreKBackingField = value;
 			}
 		}
 

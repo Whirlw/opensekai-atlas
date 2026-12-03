@@ -1,11 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
+using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Diagnostics;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -46,7 +50,7 @@ namespace OpenSekai.App.UI
     /// canvas in the Library scene. Every read and write goes through <see cref="PlayerProfileStore"/>
     /// and <see cref="DanChallengeService"/> on the main thread.
     /// </summary>
-    public sealed class DanScreen : MonoBehaviour
+    public sealed class DanScreen : HomePageScreen
     {
         private readonly List<DanRecord> _records = new List<DanRecord>();
         private readonly Dictionary<string, DanSongInfo> _songs = new Dictionary<string, DanSongInfo>(StringComparer.Ordinal);
@@ -67,6 +71,9 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _starting;
         private DanDefinition _startingDefinition;
         private bool _presented;
+        private Task _songLookups;
+        private BindAheadState _boundAhead;
+        private IEnumerator<object> _bindAhead;
 
         /// <summary>The back button (and back with nothing open): leave the part.</summary>
         internal event Action BackRequested;
@@ -94,8 +101,6 @@ namespace OpenSekai.App.UI
 
         internal string LoadError { get; private set; }
 
-        internal bool IsResultOpen => _result.IsOpen;
-
         internal DanResultPage Result => _result;
 
         internal DanEditorPanel Editor => _editor;
@@ -104,19 +109,96 @@ namespace OpenSekai.App.UI
 
         internal DanPreparePanel Prepare => _prepare;
 
-        internal static DanScreen Create()
+        internal static DanScreen Create(bool deferBuild = false)
         {
             var host = new GameObject("DanScreen");
             DanScreen screen = host.AddComponent<DanScreen>();
-            screen.Build();
+            screen.BeginLayout(screen.Build(), deferBuild);
             if (ServerChartDownloads.Current != null) ServerChartDownloads.Current.Imported += screen.OnWebChartImported;
             return screen;
         }
 
+        /// <summary>
+        /// The award ceremony's ring is an 802-pixel texture; drawn in its build step it took most of a
+        /// frame, so it is drawn on a worker thread before the build starts.
+        /// </summary>
+        internal override LibraryShapes.RoundPreload ShapesForEntry()
+        {
+            var shapes = new LibraryShapes.RoundPreload();
+            shapes.Add(DanAwardCeremony.RING_RADIUS, DanAwardCeremony.RING_THICKNESS);
+            return shapes;
+        }
+
+        internal override bool PrepareContent(Vector2 canvasSize, double deadline)
+        {
+            bool built = base.PrepareContent(canvasSize, deadline);
+            if (!built) return false;
+            _songLookups ??= WarmSongLookups();
+            if (_songLookups.IsCompleted) BindAheadStep();
+            return true;
+        }
+
+        /// <summary>
+        /// Telling whether a course's library songs are installed means hashing their audio. The
+        /// home prepares this page before it is opened, which is when that is done, in the
+        /// background, so that opening it does not wait for the files.
+        /// </summary>
+        private Task WarmSongLookups()
+        {
+            try
+            {
+                var links = new List<string>();
+                foreach (DanDefinition definition in Store.ReadDanDefinitions()) links.AddRange(definition.Songs);
+                return DanLibrarySong.WarmAudioHashes(links, SongPackageManager.Shared);
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException
+                || exception is InvalidDataException || exception is FormatException)
+            {
+                // Opening the page reads the same files and is where a failure is reported.
+                return Task.CompletedTask;
+            }
+        }
+
+        /// <summary>
+        /// Draws the courses once while the page is still hidden, a step per call (<see cref="DanView.BindAhead"/>).
+        /// Opening the page reads and binds them again, but finds the rows, the song lines and their first
+        /// layout already made, which was most of its first frame.
+        /// </summary>
+        private void BindAheadStep()
+        {
+            if (_boundAhead == BindAheadState.Done) return;
+            using (FrameSpans.Measure("dan.ahead"))
+            {
+                if (_boundAhead == BindAheadState.NotStarted)
+                {
+                    ReadRecords();
+                    _bindAhead = View.BindAhead();
+                    _boundAhead = BindAheadState.Running;
+                    return;
+                }
+
+                if (_bindAhead.MoveNext()) return;
+            }
+
+            _bindAhead.Dispose();
+            _bindAhead = null;
+            _boundAhead = BindAheadState.Done;
+        }
+
+        protected override bool IsDrawnAhead => _boundAhead == BindAheadState.Done;
+
+        private enum BindAheadState
+        {
+            NotStarted,
+            Running,
+            Done
+        }
+
         // ---------------------------------------------------------------- presentation
 
-        internal void SetPresented(bool presented, bool animate)
+        internal override void SetPresented(bool presented, bool animate)
         {
+            FinishBuild();
             _presented = presented;
             _curtainMotion.TryCancel();
             _curtainMotion = default;
@@ -128,15 +210,20 @@ namespace OpenSekai.App.UI
                 _starting?.Cancel();
                 _settings?.Hide();
                 _editor.Close();
+                _share.Cancelled = null;
                 _share.Close();
                 _delete.Close();
                 if (!IsStarting) _prepare.Hide();
                 _result.Hide();
                 _toast.Hide();
             }
-
-            _canvasRoot.SetActive(presented);
+            // The camera, not the canvas: once shown or drawn ahead the canvas stays on (12.1).
+            ShowCanvas(presented);
             if (!presented) return;
+            // Opening binds everything below; a draw ahead that had not finished has nothing left to do.
+            _bindAhead?.Dispose();
+            _bindAhead = null;
+            _boundAhead = BindAheadState.Done;
             Reload();
             if (!animate) return;
             _curtain.gameObject.SetActive(true);
@@ -227,9 +314,10 @@ namespace OpenSekai.App.UI
 
         internal void Back()
         {
+            // The arrow goes back the same way as the back key: a panel open on the result page first.
             if (_result.IsOpen)
             {
-                CloseResult();
+                if (!_result.TryHandleBack()) CloseResult();
                 return;
             }
 
@@ -258,15 +346,23 @@ namespace OpenSekai.App.UI
 
         internal void Reload()
         {
+            ReadRecords();
+            View.Bind();
+        }
+
+        /// <summary>Reads the courses, their attempts and plates, and picks the chosen one again.</summary>
+        private void ReadRecords()
+        {
             string selected = Selected?.Definition.Id;
             _records.Clear();
             _songs.Clear();
+            FrameSpans.Scope reading = FrameSpans.Measure("dan.read");
             try
             {
                 IReadOnlyList<DanDefinition> definitions = Store.ReadDanDefinitions();
                 IReadOnlyList<DanAttempt> history = Store.ReadDanHistory();
-                PlayerProfileSnapshot snapshot = Store.Read();
-                var earned = new HashSet<string>(snapshot.EarnedDanIds, StringComparer.Ordinal);
+                var medals = Store.ReadDanMedalKeys();
+                var earned = new HashSet<string>(medals.Earned, StringComparer.Ordinal);
                 var attempts = new Dictionary<string, List<DanAttempt>>(StringComparer.Ordinal);
                 foreach (DanAttempt attempt in history)
                 {
@@ -283,8 +379,9 @@ namespace OpenSekai.App.UI
                 {
                     DanDefinition definition = definitions[i];
                     attempts.TryGetValue(definition.Id, out List<DanAttempt> list);
+                    bool passed = earned.Contains(definition.Id);
                     _records.Add(new DanRecord(definition, (IReadOnlyList<DanAttempt>)list ?? Array.Empty<DanAttempt>(),
-                        earned.Contains(definition.Id), snapshot.IsWorn(Medal.DanKey(definition.Id))));
+                        passed, passed && medals.Worn.Contains(Medal.DanKey(definition.Id))));
                 }
 
                 LoadError = null;
@@ -295,9 +392,9 @@ namespace OpenSekai.App.UI
                 LoadError = exception is InvalidDataException ? "段位数据无法识别，请检查运行日志" : "段位读取失败，请稍后重试";
             }
 
+            reading.Dispose();
             Selected = Find(selected) ?? (_records.Count > 0 ? _records[0] : null);
             UpdateGlow();
-            View.Bind();
         }
 
         internal void Select(DanRecord record)
@@ -379,18 +476,24 @@ namespace OpenSekai.App.UI
             _editor.Open(Selected.Definition);
         }
 
-        internal void OpenPaste(string text = null)
+        /// <param name="cancelled">Run if the card closes without saving.</param>
+        internal void OpenPaste(string text = null, Action cancelled = null)
         {
             if (IsStarting) return;
             _share.Open(text);
+            _share.Cancelled = cancelled;
         }
+
+        /// <summary>True while a challenge is starting or a card is open over the page.</summary>
+        internal bool HasOpenCard => IsStarting || _prepare.IsOpen || _editor.IsOpen || _share.IsOpen || _delete.IsOpen
+            || (_settings != null && _settings.IsOpen) || _result.IsOpen;
 
         internal void CopyShare()
         {
             if (Selected == null) return;
-            GUIUtility.systemCopyBuffer = Selected.Definition.ShareText;
+            ClipboardImport.Copy(Selected.Definition.ShareText);
             UiSound.Play(UiCue.Success);
-            ShowToast("已复制分享文本。好友在「段位 → 粘贴段位」里打开，就能挑战同一个段位");
+            ShowToast("已复制分享文本。好友可在「段位 → 粘贴段位」打开并挑战同一套段位");
         }
 
         private bool SaveEdited(DanDefinition original, DanDefinition definition)
@@ -431,7 +534,7 @@ namespace OpenSekai.App.UI
             {
                 Debug.LogWarning("[Dan] Could not save a course: " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                ShowToast("保存失败：文件无法写入");
+                ShowToast("段位保存失败，请重试");
                 return false;
             }
 
@@ -550,7 +653,7 @@ namespace OpenSekai.App.UI
             {
                 Debug.LogWarning("[Dan] Could not wear the medal: " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                ShowToast("保存失败：文件无法写入");
+                ShowToast("段位牌佩戴设置保存失败，请重试");
                 return false;
             }
 
@@ -656,7 +759,8 @@ namespace OpenSekai.App.UI
             Select(service.Definition.Id);
             DanRecord record = Find(service.Definition.Id);
             ShowResult(new DanResultModel(service.Definition, service.Attempt, service.NewlyAwarded, record?.Equipped == true,
-                service.Phase == DanPhase.Error ? service.Error : null,
+                service.Phase != DanPhase.Error ? null
+                    : (service.SaveFailed ? "成绩没能保存：" : "后续曲目没能开始：") + service.Error,
                 SongsOf(record ?? new DanRecord(service.Definition, Array.Empty<DanAttempt>(), false, false)),
                 service.ReachedAchievementIds), true);
         }
@@ -677,11 +781,13 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- building
 
-        private void Build()
+        private IEnumerator<object> Build()
         {
             _camera = CreateCamera();
+            _camera.enabled = false;
             _camera.transform.SetParent(transform, false);
             _canvasRoot = new GameObject("DanCanvas", typeof(RectTransform));
+            _canvasRoot.SetActive(false);
             _canvasRoot.transform.SetParent(transform, false);
             Canvas canvas = _canvasRoot.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -694,6 +800,13 @@ namespace OpenSekai.App.UI
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             _raycaster = _canvasRoot.AddComponent<GraphicRaycaster>();
+            _raycaster.enabled = false;
+            // Set up while inactive, so the scaler's OnEnable sees its settings and sizes the canvas now;
+            // then active with the canvas off, so each piece pays for its first layout in the build step
+            // that makes it and showing the page only switches the canvas on.
+            _canvasRoot.SetActive(true);
+            canvas.enabled = false;
+            PageCanvas = canvas;
 
             var root = (RectTransform)_canvasRoot.transform;
             Image background = LibraryUi.CreateImage("Background", root, LibraryTheme.Colors.Ground);
@@ -702,28 +815,37 @@ namespace OpenSekai.App.UI
             AddGlow(root, "GlowViolet", HomeTheme.Colors.Violet, 0.1f, new Vector2(1f, 0f), new Vector2(-320f, 160f), 1600f);
             AddGlow(root, "GlowRose", HomeTheme.Colors.Rose, 0.05f, new Vector2(0.65f, 1f), new Vector2(0f, 60f), 1100f);
 
-            View = new DanView(root, this);
-            _result = new DanResultPage(root, CloseResult, StartChallenge, EquipFromResult);
+            yield return null;
+            View = new DanView(root, this, stepwise: true);
+            while (View.Steps.MoveNext()) yield return null;
+            yield return null;
+            // The result page and the editor are each several frames' work: they build a piece per step.
+            _result = new DanResultPage(root, CloseResult, StartChallenge, EquipFromResult, stepwise: true);
+            while (_result.Steps.MoveNext()) yield return null;
             ModalLayer = LibraryUi.CreateRect("Modals", root);
             LibraryUi.Stretch(ModalLayer);
-            _editor = new DanEditorPanel(ModalLayer, SaveEdited, ShowToast);
-            _share = new DanSharePanel(ModalLayer, IsSaved, SaveShared, ShowShared);
+            yield return null;
+            _editor = new DanEditorPanel(ModalLayer, SaveEdited, ShowToast, stepwise: true);
+            while (_editor.Steps.MoveNext()) yield return null;
+            yield return null;
+            _share = new DanSharePanel(ModalLayer, IsSaved, SaveShared, ShowShared, stepwise: true);
+            while (_share.Steps.MoveNext()) yield return null;
+            yield return null;
             _delete = new DanDeletePanel(ModalLayer);
+            yield return null;
             _prepare = new DanPreparePanel(ModalLayer, CancelStart, RetryStart, () =>
             {
                 _prepare.Hide();
                 UiSound.Play(UiCue.Close);
-            });
+            }, stepwise: true);
+            while (_prepare.Steps.MoveNext()) yield return null;
+            yield return null;
             _toast = new UiToast(root, 48f, HomeTheme.Colors.Violet);
 
             _curtain = LibraryUi.CreateImage("Curtain", root, LibraryTheme.Colors.Ground);
             LibraryUi.Stretch(_curtain.rectTransform);
             _curtain.raycastTarget = true;
             _curtain.gameObject.SetActive(false);
-
-            _camera.enabled = false;
-            _raycaster.enabled = false;
-            _canvasRoot.SetActive(false);
         }
 
         private static Image AddGlow(RectTransform root, string name, Color32 tint, float alpha, Vector2 anchor, Vector2 position, float size)
@@ -759,8 +881,9 @@ namespace OpenSekai.App.UI
             return camera;
         }
 
-        private void OnDestroy()
+        protected override void OnDestroy()
         {
+            base.OnDestroy();
             _curtainMotion.TryCancel();
             if (ServerChartDownloads.Current != null) ServerChartDownloads.Current.Imported -= OnWebChartImported;
             // A start that already handed the first song over keeps running; only a pending one is cancelled.

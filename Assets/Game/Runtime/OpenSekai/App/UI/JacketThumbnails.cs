@@ -1,9 +1,14 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using OpenSekai.Shared.Diagnostics;
+using Unity.Collections;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
+using UnityEngine.Networking;
 
 namespace OpenSekai.App.UI
 {
@@ -28,6 +33,9 @@ namespace OpenSekai.App.UI
 
         // "OSJT": a stored thumbnail is this tag, the accent and glow colors, then a PNG.
         private static readonly byte[] _magic = { 0x4F, 0x53, 0x4A, 0x54 };
+
+        /// <summary>The frame the last full-size jacket decoded in, shared by every thumbnail set.</summary>
+        private static int _lastFullDecodeFrame = -1;
 
         private readonly string _cacheDirectory;
         private readonly int _size;
@@ -191,29 +199,55 @@ namespace OpenSekai.App.UI
                 return JacketThumbnail.None;
             }
 
-            Texture2D full = Decode(files.JacketBytes, markNonReadable: false);
-            if (full == null)
+            // On a phone the full-size jacket decodes on a worker with no texture at all.
+            (bool decoded, PixelImage source) = await AndroidImageDecoder.DecodeAsync(jacketPath, cancellationToken);
+            RawPixels raw = default;
+            if (!decoded)
             {
-                return JacketThumbnail.None;
+                // Through a texture, which must be made on the main thread: one a frame, so a page of covers
+                // arriving together spreads out. Edit mode does not count frames, so the gate is for play only.
+                while (Application.isPlaying && Time.frameCount == _lastFullDecodeFrame)
+                {
+                    await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
+                }
+
+                _lastFullDecodeFrame = Time.frameCount;
+                Texture2D full = await DecodeFullAsync(jacketPath, files.JacketBytes, cancellationToken);
+                if (full == null)
+                {
+                    return JacketThumbnail.None;
+                }
+
+                // The base level's bytes are only copied here; turning them into pixels is the worker's.
+                // GetPixels32 converted a 740 px RGB24 cover on the main thread, 15–18 ms on a phone.
+                using (FrameSpans.Measure("jacket.pixels"))
+                {
+                    raw = RawPixels.From(full);
+                    DestroyObject(full);
+                }
             }
 
-            var source = new PixelImage(full.GetPixels32(), full.width, full.height);
-            DestroyObject(full);
-
-            (PixelImage small, JacketPalette palette) = await UniTask.RunOnThreadPool(
+            // The pixels, the shrink, the palette and the stored PNG on a worker thread; the
+            // thread-safe encoder writes the same bytes as Texture2D.EncodeToPNG.
+            (PixelImage small, JacketPalette palette, byte[] encoded) = await UniTask.RunOnThreadPool(
                 () =>
                 {
-                    PixelImage shrunk = ThumbnailResampler.Downscale(source, size);
-                    return (shrunk, JacketPalette.From(shrunk));
+                    PixelImage full = decoded ? source : raw.ToPixelImage();
+                    PixelImage shrunk = ThumbnailResampler.Downscale(full, size);
+                    if (!ReferenceEquals(shrunk.Pixels, full.Pixels)) PixelArrays.Return(full.Pixels);
+                    byte[] png = ImageConversion.EncodeArrayToPNG(
+                        shrunk.Pixels, GraphicsFormat.R8G8B8A8_UNorm, (uint)shrunk.Width, (uint)shrunk.Height);
+                    return (shrunk, JacketPalette.From(shrunk), png);
                 },
                 cancellationToken: cancellationToken);
 
             var texture = new Texture2D(small.Width, small.Height, TextureFormat.RGBA32, false);
             texture.wrapMode = TextureWrapMode.Clamp;
-            texture.SetPixels32(small.Pixels);
-            texture.Apply(false, false);
-            byte[] encoded = texture.EncodeToPNG();
-            texture.Apply(false, true);
+            using (FrameSpans.Measure("jacket.upload"))
+            {
+                texture.SetPixels32(small.Pixels);
+                texture.Apply(false, true);
+            }
 
             StoreAsync(files.StoredPath, palette, encoded).Forget();
             return new JacketThumbnail(CreateSprite(texture, jacketPath), palette);
@@ -313,6 +347,107 @@ namespace OpenSekai.App.UI
             }
 
             File.Move(temporary, path);
+        }
+
+        /// <summary>
+        /// A full-size jacket, readable. In play the texture request decodes it off the main thread
+        /// (a 740 px JPEG took 18–33 ms of a phone's frame through <see cref="ImageConversion.LoadImage(Texture2D, byte[])"/>);
+        /// edit mode, and anything the request cannot read, decode the bytes in place.
+        /// </summary>
+        private static async UniTask<Texture2D> DecodeFullAsync(string path, byte[] bytes, CancellationToken cancellationToken)
+        {
+            if (Application.isPlaying)
+            {
+                // Readable for the pixel copy; no mip chain, which only the thumbnail made from it would need.
+                DownloadedTextureParams parameters = DownloadedTextureParams.Default;
+                parameters.readable = true;
+                parameters.mipmapChain = false;
+                using UnityWebRequest request = UnityWebRequestTexture.GetTexture(new Uri(path).AbsoluteUri, parameters);
+                UnityWebRequestAsyncOperation operation = request.SendWebRequest();
+                while (!operation.isDone)
+                {
+                    await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
+                }
+
+                if (request.result == UnityWebRequest.Result.Success)
+                {
+                    Texture2D texture;
+                    using (FrameSpans.Measure("jacket.decode")) texture = DownloadHandlerTexture.GetContent(request);
+                    if (texture != null && texture.width > 8 && texture.height > 8)
+                    {
+                        texture.wrapMode = TextureWrapMode.Clamp;
+                        return texture;
+                    }
+
+                    DestroyObject(texture);
+                }
+            }
+
+            using (FrameSpans.Measure("jacket.decode")) return Decode(bytes, markNonReadable: false);
+        }
+
+        /// <summary>A decoded jacket's base level as bytes, copied off the texture so a worker can read it.</summary>
+        private readonly struct RawPixels
+        {
+            // A copied 740 px cover is 1.6 MB; a fresh array for each one brought a collection with it.
+            private const int POOLED_BUFFERS = 3;
+            private static readonly ConcurrentBag<byte[]> _buffers = new ConcurrentBag<byte[]>();
+
+            private readonly byte[] _bytes;
+            private readonly int _length;
+            private readonly Color32[] _pixels;
+            private readonly TextureFormat _format;
+            private readonly int _width;
+            private readonly int _height;
+
+            private RawPixels(byte[] bytes, int length, Color32[] pixels, TextureFormat format, int width, int height)
+            {
+                _bytes = bytes;
+                _length = length;
+                _pixels = pixels;
+                _format = format;
+                _width = width;
+                _height = height;
+            }
+
+            /// <summary>
+            /// Main thread. The usual decoded formats copy their bytes into a reused buffer; any other converts here.
+            /// </summary>
+            internal static RawPixels From(Texture2D texture)
+            {
+                TextureFormat format = texture.format;
+                if (format is not (TextureFormat.RGB24 or TextureFormat.RGBA32 or TextureFormat.ARGB32 or TextureFormat.BGRA32))
+                {
+                    return new RawPixels(null, 0, texture.GetPixels32(), format, texture.width, texture.height);
+                }
+
+                NativeArray<byte> data = texture.GetPixelData<byte>(0);
+                if (!_buffers.TryTake(out byte[] buffer) || buffer.Length < data.Length) buffer = new byte[data.Length];
+                NativeArray<byte>.Copy(data, 0, buffer, 0, data.Length);
+                return new RawPixels(buffer, data.Length, null, format, texture.width, texture.height);
+            }
+
+            /// <summary>Any thread. Rows bottom first, as <see cref="Texture2D.GetPixels32()"/> returns them.</summary>
+            internal PixelImage ToPixelImage()
+            {
+                if (_pixels != null) return new PixelImage(_pixels, _width, _height);
+                Color32[] pixels = PixelArrays.Rent(_width * _height);
+                int stride = _format == TextureFormat.RGB24 ? 3 : 4;
+                if (_length < pixels.Length * stride) throw new InvalidOperationException("The copied level is shorter than its size.");
+                for (int i = 0, b = 0; i < pixels.Length; i++, b += stride)
+                {
+                    pixels[i] = _format switch
+                    {
+                        TextureFormat.RGB24 => new Color32(_bytes[b], _bytes[b + 1], _bytes[b + 2], 255),
+                        TextureFormat.RGBA32 => new Color32(_bytes[b], _bytes[b + 1], _bytes[b + 2], _bytes[b + 3]),
+                        TextureFormat.ARGB32 => new Color32(_bytes[b + 1], _bytes[b + 2], _bytes[b + 3], _bytes[b]),
+                        _ => new Color32(_bytes[b + 2], _bytes[b + 1], _bytes[b], _bytes[b + 3])
+                    };
+                }
+
+                if (_buffers.Count < POOLED_BUFFERS) _buffers.Add(_bytes);
+                return new PixelImage(pixels, _width, _height);
+            }
         }
 
         private static Texture2D Decode(byte[] bytes, bool markNonReadable)

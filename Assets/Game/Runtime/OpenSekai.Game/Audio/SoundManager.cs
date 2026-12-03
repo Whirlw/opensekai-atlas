@@ -1,5 +1,9 @@
 using System;
 using CriWare;
+using System.IO;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using OpenSekai.Shared.Audio;
 using Sekai.Live;
 using UnityEngine;
 
@@ -7,27 +11,21 @@ namespace Sekai
 {
 	public class SoundManager
 	{
-		public enum BundleWorkingStatus
-		{
-			None = 0,
-			Loading = 1,
-			Loaded = 2
-		}
-
-		public class AcbDataMemoryContainer
-		{
-		}
-
 		private static SoundManager _instance;
 		private readonly AudioCatalog _catalog = new AudioCatalog();
 		private readonly ExternalSoundPack _externalSoundPack;
 		private readonly VolumeService _volume = new VolumeService();
+		// Unity gives lower numbers precedence when choosing real voices.
+		public const int MUSIC_PRIORITY = 0;
+		public const int UI_PRIORITY = 64;
+		public const int NOTE_PRIORITY = 128;
 
 		private CriAtomExPlayer _soundEffectPlayer;
 		private CriAtomExPlayer _ingameBgmPlayer;
 		private CriAtomExAcb _packageAudio;
 		private AudioClip _packageClip;
 		private bool _ownsPackageClip;
+		private PracticeAudioBank _practiceAudio;
 		private CriAtomExPlayback _currentIngamePlayback = CriAtomExPlayback.Invalid;
 		private uint _currentIngamePlaybackRequestId;
 		private AudioSyncedUnityTimer _audioSyncedUnityTimer;
@@ -67,6 +65,7 @@ namespace Sekai
 		{
 			_volume.Set(master, bgm, se);
 			_soundEffectPlayer?.SetVolume(_volume.SoundEffect);
+			if (CriAtomAudioRuntime.NoteBus != null) CriAtomAudioRuntime.NoteBus.SetVolume(_volume.Note);
 			_ingameBgmPlayer?.SetVolume(_volume.Bgm * IngameBgmGain);
 		}
 
@@ -94,11 +93,30 @@ namespace Sekai
 		public void ReleasePackageAudio()
 		{
 			StopIngame();
+			_practiceAudio?.Dispose();
+			_practiceAudio = null;
 			if (_packageAudio != null) _catalog.Unregister(_packageAudio);
 			if (_ownsPackageClip && _packageClip != null) UnityEngine.Object.Destroy(_packageClip);
 			_packageAudio = null;
 			_packageClip = null;
 			_ownsPackageClip = false;
+		}
+
+		public async UniTask<double> PreparePracticeAudioAsync(CancellationToken token)
+		{
+			token.ThrowIfCancellationRequested();
+			if (_practiceAudio != null) return (double)_packageClip.samples / _packageClip.frequency;
+			AudioClip original = _packageClip;
+			var prepared = await PracticeAudioBank.PrepareAsync(original, token);
+			if (_packageClip != original || original == null || token.IsCancellationRequested)
+			{
+				prepared.Dispose();
+				token.ThrowIfCancellationRequested();
+				throw new InvalidDataException("歌曲已更换，请重新开始练习。");
+			}
+			if (_practiceAudio == null) _practiceAudio = prepared;
+			else prepared.Dispose();
+            return (double)original.samples / original.frequency;
 		}
 
 		public bool ExistsCueName(string cueName) => _catalog.ExistsCueName(cueName);
@@ -122,8 +140,6 @@ namespace Sekai
 
 		public SoundBundleBuildData GetSoundBundleBuildData(string bundleName) => AcbAssetSource.GetSoundBundleBuildData(bundleName);
 
-		public bool IsAudioSyncedUnityTimerEnabled => _audioSyncedUnityTimer != null;
-
 		public uint PrepareIngameBGM(string cueName, float startTime, Action callback = null, bool loop = false)
 		{
 			StopIngame();
@@ -139,7 +155,7 @@ namespace Sekai
 					_ingameBgmPlayer.SetCue(acb, resolvedCueName);
 					_ingameBgmPlayer.SetVolume(_volume.Bgm * IngameBgmGain);
 					_ingameBgmPlayer.SetStartTime(startTimeMs);
-					_currentIngamePlayback = _ingameBgmPlayer.Start();
+					_currentIngamePlayback = _ingameBgmPlayer.Start(0, priority: MUSIC_PRIORITY);
 					// OpenSekai: CRI PrepareCore waits in prepared playback until OnMusicStart resumes it.
 					// Our AudioSource shim starts immediately, so hold it during MusicReady.
 					_currentIngamePlayback.Pause();
@@ -218,19 +234,6 @@ namespace Sekai
 			return 0L;
 		}
 
-		public bool TryGetAudioSyncedUnityTimer(out long playbackTime)
-		{
-			playbackTime = 0L;
-			if (_audioSyncedUnityTimer == null)
-			{
-				return false;
-			}
-
-			_audioSyncedUnityTimer.Execute(Time.time);
-			playbackTime = _audioSyncedUnityTimer.PlaybackTime;
-			return true;
-		}
-
 		private void ResetAudioSyncedUnityTimer()
 		{
 			_audioSyncedUnityTimer = _currentIngamePlayback.id != 0 ? new AudioSyncedUnityTimer(_currentIngamePlayback) : null;
@@ -247,6 +250,7 @@ namespace Sekai
 
 		public void StopAll()
 		{
+			CriAtomAudioRuntime.StopNotes();
 			CurrentMaterialAudio?.Stop();
 			StopIngame();
 			_soundEffectPlayer?.Stop();
@@ -264,12 +268,15 @@ namespace Sekai
 
 		public uint PlaySE(string cueName, float volume = 1f, float startTime = 0f, int playerIndex = 1)
 		{
-			return PlaySEInternal(cueName, volume, startTime);
+			return PlaySEInternal(cueName, GetEffectVolume(cueName) * Mathf.Clamp01(volume), startTime);
 		}
+
+		public float GetEffectVolume(string cueName) =>
+			AudioCatalog.IsLiveTapCueName(cueName) ? _volume.Note : _volume.SoundEffect;
 
 		public void PlaySEOneShot(string cueName, int priority = 0)
 		{
-			PlaySEInternal(cueName, 1f, 0f);
+			PlaySE(cueName);
 		}
 
 		public uint PlayIngameSE(string cueName)
@@ -279,15 +286,16 @@ namespace Sekai
 
 		internal uint PlayHoldLoop(string cueName) => PlayLiveCue(cueName, loop: true);
 
-		private uint PlayLiveCue(string cueName, int sequence = 0, bool loop = false)
+		private uint PlayLiveCue(string cueName, int sequence = 0, bool loop = false, double dspTime = 0)
 		{
-			// The demo is quiet until its sound is switched on.
-			Sekai.Core.Live.LiveDemoController demo = Sekai.Core.Live.LiveDemoController.Current;
+			var demo = Sekai.Core.Live.LiveDemoController.Current;
 			if (demo != null && !demo.Audible) return 0;
+			int priority = loop || AudioCatalog.IsLiveTapCueName(cueName) ? NOTE_PRIORITY : UI_PRIORITY;
+			float volume = priority == NOTE_PRIORITY ? _volume.Note : _volume.SoundEffect;
 			var audio = CurrentMaterialAudio;
-			if (audio != null && audio.TryPlay(cueName, loop, _volume.SoundEffect, sequence, out uint playback))
+			if (audio != null && audio.TryPlay(cueName, loop, volume, sequence, priority, dspTime, out uint playback))
 				return playback;
-			return PlaySEInternal(cueName, 1f, 0f, sequence, loop);
+			return PlaySEInternal(cueName, volume, 0f, sequence, loop, priority, dspTime);
 		}
 
 		public void PlayIngameSEOneShot(string cueName)
@@ -295,14 +303,9 @@ namespace Sekai
 			PlayLiveCue(cueName);
 		}
 
-		internal void PlayIngameSEOneShot(string cueName, int requestSequence)
+		internal void PlayIngameSEOneShot(string cueName, int requestSequence, double dspTime = 0)
 		{
-			PlayLiveCue(cueName, requestSequence);
-		}
-
-		public void PlayIngameVoiceOneShot(string cueName)
-		{
-			PlayLiveCue(cueName);
+			PlayLiveCue(cueName, requestSequence, dspTime: dspTime);
 		}
 
 		public void StopSE(uint playbackId)
@@ -318,7 +321,7 @@ namespace Sekai
 		{
 		}
 
-		private uint PlaySEInternal(string cueName, float volume, float startTime, int requestSequence = 0, bool loop = false)
+		private uint PlaySEInternal(string cueName, float volume, float startTime, int requestSequence = 0, bool loop = false, int priority = UI_PRIORITY, double dspTime = 0)
 		{
 			string resolvedCueName = _catalog.ResolveCueName(cueName, out CriAtomExAcb acb);
 			if (string.IsNullOrEmpty(resolvedCueName) || acb == null)
@@ -331,12 +334,12 @@ namespace Sekai
 			{
 				CriAtomExPlayer player = GetSoundEffectPlayer();
 				player.SetCue(acb, resolvedCueName);
-				player.SetVolume(_volume.SoundEffect * Mathf.Clamp01(volume));
+				player.SetVolume(volume);
 				if (startTime > 0f)
 				{
 					player.SetStartTime((long)(startTime * 1000f));
 				}
-				CriAtomExPlayback _playback = player.Start(requestSequence, loop);
+				CriAtomExPlayback _playback = player.Start(requestSequence, loop, priority, dspTime);
 				return _playback.id;
 			}
 			catch (Exception exception)
@@ -382,17 +385,13 @@ namespace Sekai
 		{
 			if (_currentIngamePlayback.id != 0)
 			{
-				CriAtomAudioRuntime.SetPitch(_currentIngamePlayback.id, pitch);
+				if (_practiceAudio == null) CriAtomAudioRuntime.SetPitch(_currentIngamePlayback.id, pitch);
+				else CriAtomAudioRuntime.SetPracticePitch(_currentIngamePlayback.id, pitch, _practiceAudio);
 			}
 		}
 
-		public void SetIngameBgmVolume(float volume)
-		{
-			if (_currentIngamePlayback.id != 0)
-			{
-				CriAtomAudioRuntime.SetVolume(_currentIngamePlayback.id, volume);
-			}
-		}
+		internal double ScheduleIngameEnd(double playbackSeconds) =>
+			CriAtomAudioRuntime.ScheduleEnd(_currentIngamePlayback.id, playbackSeconds);
 
 		/// <summary>
 		/// Where the sound of an in-game BGM cue starts and stops, in seconds, leaving out the silence at

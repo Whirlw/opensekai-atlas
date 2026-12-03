@@ -44,8 +44,6 @@ namespace OpenSekai.Charts
     /// <summary>Classifies authored entities against the pinned play-mode input. The compiler validates note fields and graphs.</summary>
     public static class NextRushCompatibility
     {
-        public const string UPSTREAM_COMMIT = "1f086fb6fcc56fcb38cbf9eba6b98dbefc630316";
-
         private static readonly HashSet<string> _noteKinds = new HashSet<string>(StringComparer.Ordinal)
         {
             "TapNote", "FlickNote", "TraceNote", "TraceFlickNote", "ReleaseNote",
@@ -57,7 +55,7 @@ namespace OpenSekai.Charts
         {
             switch (archetype)
             {
-                case "Skill": case "FeverChance": case "FeverStart":
+                case "Skill": case "FeverChance": case "FeverStart": case "EditorGroupFolder": case "EditorStageFolder":
                     return NextRushEntityStatus.IgnoredByProject;
                 case "Initialization": case "#BPM_CHANGE": case "#TIMESCALE_GROUP": case "#TIMESCALE_CHANGE":
                 case "Connector": case "SimLine": case "TransientHiddenTickNote": case "AnchorNote": case "DamageNote":

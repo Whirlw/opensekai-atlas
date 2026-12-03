@@ -1,3 +1,4 @@
+using OpenSekai.Shared.UI;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -22,7 +23,7 @@ namespace OpenSekai.App.UI
 
         /// <summary>Used while a jacket loads and for packages without one.</summary>
         internal static JacketPalette Default =>
-            new JacketPalette(LibraryTheme.Colors.DefaultAccent, new Color32(37, 52, 92, 255));
+            new JacketPalette(UiTheme.Current.Accent, UiTheme.Current.AccentGlow);
 
         /// <summary>
         /// Picks the hue the jacket is mostly made of. Vivid pixels weigh more than dull ones, so a
@@ -64,7 +65,7 @@ namespace OpenSekai.App.UI
             if (saturation < GRAY_SATURATION)
             {
                 // A black-and-white jacket has no hue worth borrowing; stay neutral.
-                return new JacketPalette(new Color32(196, 204, 216, 255), new Color32(52, 58, 68, 255));
+                return new JacketPalette(UiTheme.Current.NeutralAccent, UiTheme.Current.NeutralGlow);
             }
 
             Color accent = Color.HSVToRGB(hue, Mathf.Clamp(saturation, 0.28f, 0.45f), 1f);

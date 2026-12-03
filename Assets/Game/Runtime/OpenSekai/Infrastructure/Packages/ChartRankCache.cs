@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Storage;
 using UnityEngine;
@@ -26,6 +27,9 @@ namespace OpenSekai.Infrastructure.Packages
 
             internal bool Matches(string hash, int level) => Ranked && Level == level && level > 0
                 && !string.IsNullOrEmpty(hash) && ScoreKey == hash;
+
+            internal bool SameAs(Verdict other) => other != null && other.ScoreKey == ScoreKey && other.Level == Level
+                && other.Ranked == Ranked && other.UnreadableResponse == UnreadableResponse && other.DataHash == DataHash;
         }
 
         private static readonly Dictionary<string, Verdict> _loaded = new(StringComparer.Ordinal);
@@ -46,10 +50,12 @@ namespace OpenSekai.Infrastructure.Packages
                 ? SonolusKey(server, name) : null;
         }
 
+        // A chart page or download link on opensekai.com: the old site's /chart and /download, or the
+        // new site's /next/chart (its downloads are signed storage links that carry no ID).
         private static string WebKey(string url)
         {
             if (!SongPackageSource.TryHttps(url, out var uri) || uri.Host != "opensekai.com" || !uri.IsDefaultPort
-                || (uri.AbsolutePath != "/chart" && uri.AbsolutePath != "/download")) return null;
+                || (uri.AbsolutePath != "/chart" && uri.AbsolutePath != "/download" && uri.AbsolutePath != "/next/chart")) return null;
             var ids = uri.Query.TrimStart('?').Split('&').Where(x => x.StartsWith("id=", StringComparison.Ordinal)).ToArray();
             return ids.Length == 1 && _id.IsMatch(ids[0].Substring(3)) ? "os-" + ids[0].Substring(3) : null;
         }
@@ -76,25 +82,46 @@ namespace OpenSekai.Infrastructure.Packages
 
         internal static string SonolusKey(SonolusServerAddress server, string name)
         {
-            if (!IsSbuga(server)) return UntitledKey(server, name);
-            if (string.IsNullOrWhiteSpace(name)) return null;
+            if (server?.NextSekaiLevelId(name) != null) return name;
+            if (!IsSbuga(server))
+                return UntitledKey(server, name) ?? (CommunityRanks.Find(server, name) != null ? Hashed("community-", server.Key, name) : null);
+            return string.IsNullOrWhiteSpace(name) ? null : Hashed("sbuga-", server.Prefix, name);
+        }
+
+        private static string Hashed(string tag, string server, string name)
+        {
             using var sha = SHA256.Create();
-            byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(server.Prefix + "/levels/" + Uri.EscapeDataString(name)));
-            return "sbuga-" + BitConverter.ToString(digest).Replace("-", "").ToLowerInvariant();
+            byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(server + "/levels/" + Uri.EscapeDataString(name)));
+            return tag + BitConverter.ToString(digest).Replace("-", "").ToLowerInvariant();
         }
 
         internal static bool IsRankedLevel(SonolusServerAddress server, SonolusLevel level) =>
-            level != null && (IsSbuga(server) || (UntitledKey(server, level.Name) != null && IsStaffPick(level)));
+            level != null && (IsSbuga(server) || (UntitledKey(server, level.Name) != null && IsStaffRated(level))
+                || (server?.NextSekaiLevelId(level.Name) != null && level.NextSekaiPublished == true)
+                || CommunityRanks.Approves(server, level));
 
-        internal static bool IsStaffPick(SonolusLevel level) => level?.Tags?.Any(tag =>
-            tag.Icon == "trophy" && (string.IsNullOrEmpty(tag.Title)
-                || string.Equals(tag.Title, "Staff Pick", StringComparison.OrdinalIgnoreCase))) == true;
+        /// <summary>Whether UntitledCharts' staff rated the level: Staff Pick or Spotlight, both Ranked.</summary>
+        internal static bool IsStaffRated(SonolusLevel level) => level?.Tags?.Any(tag => StaffRating(tag) != null) == true;
 
-        internal static Verdict FromLevel(SonolusServerAddress server, SonolusLevel level, string scoreKey) => new()
+        /// <summary>
+        /// The staff rating an UntitledCharts tag marks, as shown: 精选 (Staff Pick, a trophy) or
+        /// 聚光推荐 (Spotlight, an award); null for any other tag.
+        /// </summary>
+        internal static string StaffRating(SonolusTag tag) =>
+            tag == null ? null
+            : tag.Icon == "trophy" && (string.IsNullOrEmpty(tag.Title) || string.Equals(tag.Title, "Staff Pick", StringComparison.OrdinalIgnoreCase)) ? "精选"
+            : tag.Icon == "award" && (string.IsNullOrEmpty(tag.Title) || string.Equals(tag.Title, "Spotlight", StringComparison.OrdinalIgnoreCase)) ? "聚光推荐"
+            : null;
+
+        internal static Verdict FromLevel(SonolusServerAddress server, SonolusLevel level, string scoreKey)
         {
-            Ranked = IsRankedLevel(server, level), Level = (int)Math.Round(level.Rating), DataHash = level.Data?.Hash,
-            ScoreKey = scoreKey
-        };
+            if (server?.NextSekaiLevelId(level.Name) != null && !level.NextSekaiPublished.HasValue) return null;
+            return new Verdict
+            {
+                Ranked = IsRankedLevel(server, level), Level = (int)Math.Round(level.Rating), DataHash = level.Data?.Hash,
+                ScoreKey = scoreKey
+            };
+        }
 
         internal static Verdict FromWeb(string zone, int level, string hash)
         {
@@ -105,19 +132,37 @@ namespace OpenSekai.Infrastructure.Packages
         internal static Verdict FromUnreadableResponse(string hash, int level) =>
             new() { ScoreKey = hash, Level = level, UnreadableResponse = true };
 
-        internal static void RecordWebDownload(string key, string zone, int publishedLevel, string hash, int installedLevel) =>
-            Save(key, FromWeb(zone, publishedLevel, hash) ?? FromUnreadableResponse(hash, installedLevel));
-
-        internal static Verdict ParseDetail(string html, string id)
+        /// <param name="zone">The publisher's label the download page carried; null when none came with it.</param>
+        internal static void RecordWebDownload(string key, string zone, int publishedLevel, string hash, int installedLevel)
         {
-            if (string.IsNullOrEmpty(html) || !_id.IsMatch(id)
-                || !html.Contains("href=\"/download?id=" + id + "\"")) return null;
-            var labels = Regex.Match(html, @"<div class=""detail-labels"">(?<body>.*?)</div>", RegexOptions.Singleline);
-            var body = labels.Groups["body"].Value;
-            var zone = Regex.Match(body, @"<span class=""zone-badge (quality|abstract|beginner)"">");
-            var level = Regex.Match(body, @"<span class=""badge [a-z]+""[^>]*>[^<]*·\s*([0-9]+)\s*</span>");
-            return zone.Success && int.TryParse(level.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int value)
-                ? FromWeb(zone.Groups[1].Value, value, null) : null;
+            if (zone == null)
+            {
+                // No labels came with the download (how the site redirected it): nothing is known yet, which
+                // is not an unreadable answer. It stays to be checked, rather than Unranked for good (R-I11).
+                Forget(key);
+                return;
+            }
+
+            Save(key, FromWeb(zone, publishedLevel, hash) ?? FromUnreadableResponse(hash, installedLevel));
+        }
+
+        /// <summary>
+        /// The verdict in opensekai.com's chart detail (<c>/web-api/chart.php?id=</c>):
+        /// <c>{"ok":true,"data":{"chart":{"id":761,"zone":"quality","playLevel":34,...}}}</c>.
+        /// Null when the answer is not about this chart or lacks its zone and level.
+        /// </summary>
+        internal static Verdict ParseChart(string json, string id)
+        {
+            if (string.IsNullOrEmpty(json) || !_id.IsMatch(id)) return null;
+            if (!(JToken.Parse(json) is JObject root) || root["ok"]?.Type != JTokenType.Boolean || !(bool)root["ok"]
+                || !(root["data"] is JObject data) || !(data["chart"] is JObject chart)) return null;
+            var chartId = chart["id"];
+            var level = chart["playLevel"];
+            var zone = chart["zone"];
+            if (chartId?.Type != JTokenType.Integer || chartId.ToString() != id
+                || level?.Type != JTokenType.Integer || zone?.Type != JTokenType.String) return null;
+            long value = (long)level;
+            return value is > 0 and <= int.MaxValue ? FromWeb((string)zone, (int)value, null) : null;
         }
 
         private static string PathOf(string key) => Path.Combine(Application.persistentDataPath, "ChartRanks", key + ".json");
@@ -138,9 +183,21 @@ namespace OpenSekai.Infrastructure.Packages
             return _loaded[key] = known;
         }
 
+        /// <summary>Drops what is known about <paramref name="key"/>, so it reads as not checked yet.</summary>
+        internal static void Forget(string key)
+        {
+            if (key == null) return;
+            _loaded[key] = null;
+            try { File.Delete(PathOf(key)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogWarning("[Ranked] " + e.Message); }
+            Changed?.Invoke(key);
+        }
+
         internal static void Save(string key, Verdict verdict)
         {
             if (key == null || verdict == null) return;
+            // Seeing the same verdict again, as on each visit to an installed chart's page, writes and redraws nothing.
+            if (verdict.SameAs(Read(key))) return;
             _loaded[key] = verdict;
             try { AtomicFile.WriteAllText(PathOf(key), JsonConvert.SerializeObject(verdict)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogWarning("[Ranked] " + e.Message); }

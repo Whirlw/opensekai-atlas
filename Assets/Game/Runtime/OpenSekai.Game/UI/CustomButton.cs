@@ -35,7 +35,6 @@ namespace Sekai.UI
 
 		private const float PRESS_SCALE_RATIO = 0.95f;
 		private const float PRESS_SCALE_DURATION = 0.08f;
-		private const float RELEASE_SCALE_DURATION = 0.12f;
 		private const float LONG_PRESS_SEC = 0.4f;
 
 		[SerializeField]
@@ -469,15 +468,6 @@ namespace Sekai.UI
 		{
 			KillPressTween();
 			transform.localScale = BaseScale == Vector3.zero ? Vector3.one : BaseScale;
-		}
-
-		private void ResetScaleAnimated()
-		{
-			KillPressTween();
-			Vector3 targetScale = BaseScale == Vector3.zero ? Vector3.one : BaseScale;
-			_pressMotion = LMotion.Create(transform.localScale, targetScale, RELEASE_SCALE_DURATION)
-				.WithEase(Ease.OutQuart)
-				.BindToLocalScale(transform);
 		}
 
 		public void ScalePointerDown()

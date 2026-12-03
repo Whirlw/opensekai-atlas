@@ -1,5 +1,5 @@
+using OpenSekai.Shared.Diagnostics;
 using System;
-using System.Collections.Generic;
 using OpenSekai.App;
 using OpenSekai.App.Playback;
 using OpenSekai.Shared.Playback;
@@ -7,13 +7,12 @@ using UnityEngine;
 
 namespace OpenSekai.App.UI
 {
-    public sealed partial class LibraryScreen : MonoBehaviour, ILibraryPage
+    public sealed partial class LibraryScreen : HomePageScreen, ILibraryPage
     {
         private LibraryView _view;
         private LibraryPresenter _presenter;
-        private IEnumerator<object> _build;
 
-        public bool IsReady => isActiveAndEnabled && _build == null && _view?.HasList == true;
+        public bool IsReady => isActiveAndEnabled && IsBuilt && _view?.HasList == true;
 
         /// <summary>False while another page (the home page) is on screen in its place.</summary>
         public bool IsPresented => _view?.IsPresented == true;
@@ -43,13 +42,13 @@ namespace OpenSekai.App.UI
             }
 
             var screen = root.AddComponent<LibraryScreen>();
-            screen._build = screen.Build(context, presented);
+            screen.BeginLayout(screen.Build(context, presented), deferBuild: true);
             return screen;
         }
 
         /// <summary>Brings the page on screen or takes it off.</summary>
         /// <param name="animate">Coming on: lift the curtain and let the list cascade in.</param>
-        internal void SetPresented(bool presented, bool animate) => _view?.SetPresented(presented, animate);
+        internal override void SetPresented(bool presented, bool animate) => _view?.SetPresented(presented, animate);
 
         /// <summary>Lowers the page's curtain to the ground color, then runs <paramref name="onCovered"/>.</summary>
         internal void PlayExit(Action onCovered)
@@ -72,31 +71,19 @@ namespace OpenSekai.App.UI
         public void Refresh()
         {
             // Once the initial listing exists, its history can change while rows are still warming.
-            if (_build == null || _view?.HasListing == true) _presenter?.Refresh();
+            if (IsBuilt || _view?.HasListing == true) _presenter?.Refresh();
         }
 
         public void ShowResult(PlayResult result) => _presenter?.ShowResult(result);
 
         private void Awake() => LibraryPageRegistry.Register(this);
 
-        internal void AdvanceBuild()
-        {
-            if (_build == null || _build.MoveNext()) return;
-            _build.Dispose();
-            _build = null;
-        }
-
-        internal void FinishBuild()
-        {
-            while (_build != null) AdvanceBuild();
-        }
-
         private void Start()
         {
             var result = PlayResultHandoff.Take();
             if (result == null) return;
-            FinishBuild();
-            ShowResult(result);
+            using (FrameSpans.Measure("library.finishBuild")) FinishBuild();
+            using (FrameSpans.Measure("library.showResult")) ShowResult(result);
         }
 
         private void OnEnable() => _view?.SetVisible(true);
@@ -105,12 +92,12 @@ namespace OpenSekai.App.UI
 
         private void OnApplicationPause(bool paused) => _view?.SetApplicationPaused(paused);
 
-        private void OnDestroy()
+        protected override void OnDestroy()
         {
             LibraryPageRegistry.Unregister(this);
             _presenter?.Dispose();
             _view?.Dispose();
-            _build?.Dispose();
+            base.OnDestroy();
         }
     }
 }

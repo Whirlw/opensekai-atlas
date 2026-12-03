@@ -10,8 +10,8 @@ namespace Sekai
 	/// </summary>
 	/// <remarks>
 	/// Loads are plain synchronous <c>Resources.Load</c> calls, exactly what the call sites did before,
-	/// so the fallback order and the null result keep their old meaning. Async and batched loading stay on
-	/// <see cref="ResourceLoader"/>, which is the dynamic path.
+	/// so the fallback order and the null result keep their old meaning. Assets addressed by a key computed
+	/// at runtime are loaded directly by the few files on the Resources allowlist in Tools/verify-structure.ps1.
 	/// </remarks>
 	public readonly struct ResourceEntry<T> where T : Object
 	{
@@ -85,6 +85,9 @@ namespace Sekai
 		public static readonly ResourceEntry<Font> CondensedTtfFont =
 			new ResourceEntry<Font>("Fonts/BarlowCondensed-SemiBold");
 
+		public static readonly ResourceEntry<TMP_FontAsset> CondensedLatinFont =
+			new ResourceEntry<TMP_FontAsset>("font/BarlowCondensed-SemiBold SDF");
+
 		/// <summary>The individual layers of the home page emblem.</summary>
 		public static Sprite[] LoadHomeEmblemLayers() => Resources.LoadAll<Sprite>("HomeEmblem");
 
@@ -97,6 +100,14 @@ namespace Sekai
 		/// <summary>Which code a player build came from, written by BuildStampBuildStep; absent in the editor.</summary>
 		public static readonly ResourceEntry<TextAsset> BuildStamp =
 			new ResourceEntry<TextAsset>("BuildStamp");
+
+		/// <summary>The community Ranked list the issue bot maintains (Resources/Ranked/community-ranked.json).</summary>
+		public static readonly ResourceEntry<TextAsset> CommunityRankedList =
+			new ResourceEntry<TextAsset>("Ranked/community-ranked");
+
+		/// <summary>The menu pages' background music, a 59-second loop (Resources/Music, project-only license).</summary>
+		public static readonly ResourceEntry<AudioClip> MenuMusic =
+			new ResourceEntry<AudioClip>("Music/starry_night_sky");
 
 		// ---- fixed prefabs -----------------------------------------------------------------------
 
@@ -125,5 +136,11 @@ namespace Sekai
 
 		public static readonly ResourceEntry<Material> LongNoteLineMaterial =
 			new ResourceEntry<Material>("Materials/Ingame/LongNoteLine", "materials/ingame/LongNoteLine");
+
+		// ---- fixed shaders -----------------------------------------------------------------------
+
+		/// <summary>Draws every shop stage behind the live; <c>_StageMode</c> picks which one.</summary>
+		public static readonly ResourceEntry<Shader> LiveStageShader =
+			new ResourceEntry<Shader>("live/background/LiveStage");
 	}
 }

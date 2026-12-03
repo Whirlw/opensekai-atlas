@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -7,13 +8,19 @@ namespace OpenSekai.App.UI
     {
         Back, Search, Add, Refresh, Settings, List, Grid, Check, Wave, Play, More,
         Close, Minus, ChevronRight, Export, Trash, Info, Forward,
-        Heart, Comment, Clock, Trophy, Tag, Globe, Download, Browser, User, Bundle, Star, Lock
+        Heart, Comment, Clock, Trophy, Tag, Globe, Download, Browser, User, Bundle, Star, Lock, Edit,
+        ModeAuto, ModePractice, ModeConstantScroll, ModeDeath
     }
 
     /// <summary>
     /// Shape sprites the library page draws with: rounded rectangles, rings, a soft glow and a
     /// chevron. They are generated once and cached, white with alpha, so an Image tints them with
     /// its color. Rounded shapes are 9-sliced: one small texture serves every size.
+    /// <para>
+    /// A negative radius is one that came from the skin (<see cref="UiSkin.Frame"/>,
+    /// <see cref="UiSkin.Pill"/>): the corner is cut the way <see cref="UiSkin.Corner"/> says, at the
+    /// size of its absolute value. A positive radius is always a plain round corner.
+    /// </para>
     /// </summary>
     internal static class LibraryShapes
     {
@@ -22,14 +29,19 @@ namespace OpenSekai.App.UI
         private const float PIXELS_PER_UNIT = 100f * SCALE;
         private const int GLOW_SIZE = 256;
         private const int HEXAGON_SIZE = 320;
+        private const int CORNER_KINDS = 4;
+
+        /// <summary>The small corners of a <see cref="UiCorner.Leaf"/>, as a share of its large ones.</summary>
+        private const float LEAF_SMALL = 0.22f;
 
         private static readonly Dictionary<int, Sprite> _roundedRects = new Dictionary<int, Sprite>();
+        private static readonly Dictionary<Sprite, float> _frameRadii = new Dictionary<Sprite, float>();
         private static readonly Dictionary<int, Sprite> _hexagons = new Dictionary<int, Sprite>();
         private static readonly Dictionary<long, Sprite> _rings = new Dictionary<long, Sprite>();
         private static readonly Dictionary<long, Sprite> _shadows = new Dictionary<long, Sprite>();
         private static readonly Dictionary<LibraryIcon, Sprite> _icons = new Dictionary<LibraryIcon, Sprite>();
         private static readonly Dictionary<(bool, int, int, int), Sprite> _awardChips = new Dictionary<(bool, int, int, int), Sprite>();
-        private static readonly Dictionary<byte, Sprite> _ditheredBands = new Dictionary<byte, Sprite>();
+        private static readonly Dictionary<byte, Task<Sprite>> _ditheredBands = new();
         private static Sprite _glow;
         private static Sprite _band;
         private static Sprite _chevron;
@@ -37,34 +49,127 @@ namespace OpenSekai.App.UI
         /// <summary>Filled rectangle with the given corner radius, in canvas units.</summary>
         internal static Sprite RoundedRect(float radius)
         {
+            float asked = radius;
+            UiCorner corner = CornerOf(ref radius);
+            return Frame(corner, radius, asked);
+        }
+
+        /// <summary>A filled frame with its corners cut as <paramref name="corner"/>, whatever skin is in use.</summary>
+        internal static Sprite Frame(UiCorner corner, float radius) => Frame(corner, radius, corner == UiCorner.Round ? radius : -radius);
+
+        private static Sprite Frame(UiCorner corner, float radius, float asked)
+        {
             int pixels = Mathf.Max(1, Mathf.RoundToInt(radius * SCALE));
-            if (!_roundedRects.TryGetValue(pixels, out Sprite sprite) || sprite == null)
+            int key = pixels * CORNER_KINDS + (int)corner;
+            if (!_roundedRects.TryGetValue(key, out Sprite sprite) || sprite == null)
             {
-                sprite = CreateSliced("RoundedRect" + pixels, pixels, 0f);
-                _roundedRects[pixels] = sprite;
+                sprite = CreateSliced(corner + "Rect" + pixels, pixels, 0f, corner);
+                _roundedRects[key] = sprite;
             }
 
+            _frameRadii.TryAdd(sprite, asked);
             return sprite;
+        }
+
+        /// <summary>
+        /// The radius <paramref name="sprite"/> was made with by <see cref="RoundedRect"/>, sign and all, so
+        /// an outline can match the panel it goes around; false for any other sprite.
+        /// </summary>
+        internal static bool TryGetFrameRadius(Sprite sprite, out float radius)
+        {
+            radius = 0f;
+            return sprite != null && _frameRadii.TryGetValue(sprite, out radius);
+        }
+
+        /// <summary>Splits a signed radius into the corner to cut and the size to cut it at.</summary>
+        private static UiCorner CornerOf(ref float radius)
+        {
+            if (radius >= 0f) return UiCorner.Round;
+            radius = -radius;
+            return UiSkin.Current.Corner;
         }
 
         /// <summary>Outline of a rounded rectangle, stroked inward from its edge.</summary>
         internal static Sprite Ring(float radius, float thickness)
         {
+            UiCorner corner = CornerOf(ref radius);
+            return FrameRing(corner, radius, thickness);
+        }
+
+        /// <summary>The outline of <see cref="Frame(UiCorner, float)"/>.</summary>
+        internal static Sprite FrameRing(UiCorner corner, float radius, float thickness)
+        {
             int pixels = Mathf.Max(1, Mathf.RoundToInt(radius * SCALE));
             int stroke = Mathf.Max(1, Mathf.RoundToInt(thickness * SCALE));
-            long key = ((long)pixels << 32) | (uint)stroke;
+            long key = ((long)corner << 56) | ((long)pixels << 32) | (uint)stroke;
             if (!_rings.TryGetValue(key, out Sprite sprite) || sprite == null)
             {
-                sprite = CreateSliced("Ring" + pixels + "x" + stroke, pixels, stroke);
+                sprite = CreateSliced(corner + "Ring" + pixels + "x" + stroke, pixels, stroke, corner);
                 _rings[key] = sprite;
             }
 
             return sprite;
         }
 
+        // Each home destination describes the large discs and rings its widgets will request.
+        // Render the misses in one worker job. Idle pages upload one at a time. A tapped
+        // page can use the remaining frame budget to upload more.
+        internal sealed class RoundPreload
+        {
+            private readonly List<(int Radius, int Stroke)> _shapes = new();
+            private Task<Color32[][]> _draw;
+            private int _next;
+
+            internal void Add(float radius, float thickness = 0)
+            {
+                int r = Mathf.Max(1, Mathf.RoundToInt(radius * SCALE));
+                int s = thickness > 0 ? Mathf.Max(1, Mathf.RoundToInt(thickness * SCALE)) : 0;
+                if (!Cached(r, s) && !_shapes.Contains((r, s))) _shapes.Add((r, s));
+            }
+
+            private static long RingKey(int r, int s) => ((long)UiCorner.Round << 56) | ((long)r << 32) | (uint)s;
+
+            private static bool Cached(int r, int s) => s == 0
+                ? _roundedRects.TryGetValue(r * CORNER_KINDS + (int)UiCorner.Round, out var disc) && disc != null
+                : _rings.TryGetValue(RingKey(r, s), out var ring) && ring != null;
+
+            internal bool Advance(double deadline)
+            {
+                if (_next >= _shapes.Count) return true;
+                if (_draw == null)
+                {
+                    _draw = Task.Run(() =>
+                    {
+                        var buffers = new Color32[_shapes.Count][];
+                        for (int i = 0; i < buffers.Length; i++)
+                            buffers[i] = DrawRoundPixels(_shapes[i].Radius, _shapes[i].Stroke);
+                        return buffers;
+                    });
+                }
+                if (!_draw.IsCompleted) return false;
+                var data = _draw.GetAwaiter().GetResult();
+                while (_next < _shapes.Count)
+                {
+                    int index = _next++;
+                    var (r, s) = _shapes[index];
+                    if (Cached(r, s)) continue;
+                    if (s == 0)
+                    {
+                        var sprite = UploadRound("RoundRect" + r, r, data[index]);
+                        _roundedRects[r * CORNER_KINDS + (int)UiCorner.Round] = sprite;
+                    }
+                    else _rings[RingKey(r, s)] = UploadRound("RoundRing" + r + "x" + s, r, data[index]);
+                    data[index] = null;
+                    if (Time.realtimeSinceStartupAsDouble >= deadline) break;
+                }
+                return _next == _shapes.Count;
+            }
+        }
+
+        /// <summary>A soft shadow; always round, whatever the skin cuts the panel above it to.</summary>
         internal static Sprite Shadow(float radius, float blur)
         {
-            int corner = Mathf.RoundToInt(radius * SCALE);
+            int corner = Mathf.RoundToInt(Mathf.Abs(radius) * SCALE);
             int spread = Mathf.RoundToInt(blur * SCALE);
             long key = ((long)corner << 32) | (uint)spread;
             if (_shadows.TryGetValue(key, out Sprite shadow) && shadow != null)
@@ -75,16 +180,18 @@ namespace OpenSekai.App.UI
             int border = corner + spread;
             int size = border * 2 + 2;
             var pixels = new Color32[size * size];
-            for (int y = 0; y < size; y++)
+            for (int y = 0; y < size / 2; y++)
             {
-                for (int x = 0; x < size; x++)
+                for (int x = 0; x < size / 2; x++)
                 {
                     float dx = x + 0.5f - Mathf.Clamp(x + 0.5f, border, size - border);
                     float dy = y + 0.5f - Mathf.Clamp(y + 0.5f, border, size - border);
                     float distance = Mathf.Max(0f, Mathf.Sqrt(dx * dx + dy * dy) - corner);
                     float fade = 1f - Mathf.Clamp01(distance / spread);
-                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255f * fade * fade));
+                    var color = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255f * fade * fade));
+                    pixels[y * size + x] = pixels[y * size + size - 1 - x] = color;
                 }
+                System.Array.Copy(pixels, y * size, pixels, (size - 1 - y) * size, size);
             }
 
             Texture2D texture = CreateTexture("Shadow" + corner + "x" + spread, size, size, pixels);
@@ -135,35 +242,45 @@ namespace OpenSekai.App.UI
         /// <see cref="Band"/> with <paramref name="opacity"/> baked in and the ramp dithered: a faint
         /// band tinted by alpha alone shows each 8-bit step as a stripe. Tint it with an opaque color.
         /// </summary>
-        internal static Sprite DitheredBand(byte opacity)
+        internal static Task<Sprite> DitheredBandAsync(byte opacity)
         {
-            if (_ditheredBands.TryGetValue(opacity, out Sprite sprite) && sprite != null)
-            {
-                return sprite;
-            }
+            if (_ditheredBands.TryGetValue(opacity, out var job) &&
+                (!job.IsCompleted || (job.IsCompletedSuccessfully && job.Result != null))) return job;
+            return _ditheredBands[opacity] = CreateBandAsync(opacity);
+        }
 
+        private static async Task<Sprite> CreateBandAsync(byte opacity)
+        {
             const int WIDTH = 1024;
             const int HEIGHT = 48;
+            var lifetime = Application.isPlaying ? Application.exitCancellationToken : default;
+            var pixels = Application.isPlaying
+                ? await Task.Run(() => DrawBand(WIDTH, HEIGHT, opacity), lifetime)
+                : DrawBand(WIDTH, HEIGHT, opacity);
+            lifetime.ThrowIfCancellationRequested();
+            Texture2D texture = CreateTexture("Band" + opacity, WIDTH, HEIGHT, pixels);
+            return Sprite.Create(texture, new Rect(0f, 0f, WIDTH, HEIGHT), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Color32[] DrawBand(int width, int height, byte opacity)
+        {
             const float FADE = 0.3f;
-            var pixels = new Color32[WIDTH * HEIGHT];
+            var pixels = new Color32[width * height];
             // A fixed seed keeps the dither identical between runs, so screenshots stay comparable.
             var random = new System.Random(20261123 + opacity);
-            for (int x = 0; x < WIDTH; x++)
+            for (int x = 0; x < width; x++)
             {
-                float t = (x + 0.5f) / WIDTH;
+                float t = (x + 0.5f) / width;
                 float edge = Mathf.Clamp01(Mathf.Min(t, 1f - t) / FADE);
                 float alpha = edge * edge * (3f - 2f * edge) * opacity;
-                for (int y = 0; y < HEIGHT; y++)
+                for (int y = 0; y < height; y++)
                 {
                     float dithered = alpha + (float)random.NextDouble() - 0.5f;
-                    pixels[y * WIDTH + x] = new Color32(255, 255, 255, (byte)Mathf.Clamp(Mathf.RoundToInt(dithered), 0, opacity));
+                    pixels[y * width + x] = new Color32(255, 255, 255, (byte)Mathf.Clamp(Mathf.RoundToInt(dithered), 0, opacity));
                 }
             }
 
-            Texture2D texture = CreateTexture("Band" + opacity, WIDTH, HEIGHT, pixels);
-            sprite = Sprite.Create(texture, new Rect(0f, 0f, WIDTH, HEIGHT), new Vector2(0.5f, 0.5f), 100f);
-            _ditheredBands[opacity] = sprite;
-            return sprite;
+            return pixels;
         }
 
         /// <summary>
@@ -232,9 +349,10 @@ namespace OpenSekai.App.UI
             float inradius = (center - 1.5f) * 0.8660254f - ROUNDING;
             float strokePixels = stroke * SIZE;
             var pixels = new Color32[SIZE * SIZE];
-            for (int y = 0; y < SIZE; y++)
+            // The signed distance is symmetric about both axes.
+            for (int y = 0; y < SIZE / 2; y++)
             {
-                for (int x = 0; x < SIZE; x++)
+                for (int x = 0; x < SIZE / 2; x++)
                 {
                     float distance = HexagonDistance(x + 0.5f - center, y + 0.5f - center, inradius) - ROUNDING;
                     float alpha = Mathf.Clamp01(0.5f - distance);
@@ -243,12 +361,14 @@ namespace OpenSekai.App.UI
                         alpha -= Mathf.Clamp01(0.5f - (distance + strokePixels));
                     }
 
-                    pixels[y * SIZE + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha) * 255f));
+                    var color = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha) * 255f));
+                    pixels[y * SIZE + x] = pixels[(y + 1) * SIZE - 1 - x] = color;
                 }
+                System.Array.Copy(pixels, y * SIZE, pixels, (SIZE - 1 - y) * SIZE, SIZE);
             }
 
             Texture2D texture = CreateTexture("Hexagon" + key, SIZE, SIZE, pixels);
-            sprite = Sprite.Create(texture, new Rect(0f, 0f, SIZE, SIZE), new Vector2(0.5f, 0.5f), PIXELS_PER_UNIT);
+            sprite = Sprite.Create(texture, new Rect(0f, 0f, SIZE, SIZE), new Vector2(0.5f, 0.5f), PIXELS_PER_UNIT, 0, SpriteMeshType.FullRect);
             _hexagons[key] = sprite;
             return sprite;
         }
@@ -290,7 +410,9 @@ namespace OpenSekai.App.UI
 
             const int VIEW_SIZE = 24;
             // The bundle also appears at 120 canvas units on the mode card; a star pops to twice its size.
-            int scale = icon == LibraryIcon.Bundle ? 8 : icon == LibraryIcon.Star ? 4 : SCALE;
+            // A mode icon shows both on its row's tile and, smaller, on the 模式 button.
+            bool mipmapped = icon == LibraryIcon.Star || icon >= LibraryIcon.ModeAuto;
+            int scale = icon == LibraryIcon.Bundle ? 8 : mipmapped ? 4 : SCALE;
             int size = VIEW_SIZE * scale;
             var pixels = new Color32[size * size];
             for (int y = 0; y < size; y++)
@@ -304,7 +426,7 @@ namespace OpenSekai.App.UI
             }
 
             // A star mostly shows at a quarter of its texture; without mipmaps its thin points go ragged there.
-            Texture2D texture = CreateTexture(icon.ToString(), size, size, pixels, icon == LibraryIcon.Star);
+            Texture2D texture = CreateTexture(icon.ToString(), size, size, pixels, mipmapped);
             sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f * scale);
             _icons[icon] = sprite;
             return sprite;
@@ -413,6 +535,34 @@ namespace OpenSekai.App.UI
                     // A solid body under a tall shackle.
                     return Mathf.Min(RoundedRectRing(point, new Vector2(12f, 15.7f), new Vector2(6.6f, 4.8f), 1.4f, true),
                         Mathf.Min(Mathf.Max(Ring(12, 7.6f, 3.9f), point.y - 7.6f), Mathf.Min(Line(8.1f, 7.6f, 8.1f, 12f), Line(15.9f, 7.6f, 15.9f, 12f))));
+                case LibraryIcon.Edit:
+                    // A pencil writing on a line.
+                    return Mathf.Min(
+                        Mathf.Min(Mathf.Min(Line(5.5f, 15.5f, 15f, 6f), Line(8.5f, 18.5f, 18f, 9f)),
+                            Mathf.Min(Line(15f, 6f, 18f, 9f), Line(13f, 8f, 16f, 11f))),
+                        Mathf.Min(Mathf.Min(Line(5.5f, 15.5f, 4.5f, 19.5f), Line(4.5f, 19.5f, 8.5f, 18.5f)), Line(12.5f, 20f, 19.5f, 20f)));
+                case LibraryIcon.ModeAuto:
+                    // A play head inside a turning arrow: the chart plays itself.
+                    return Mathf.Min(RefreshDistance(point),
+                        Triangle(point, new Vector2(10f, 8.6f), new Vector2(10f, 15.4f), new Vector2(15.6f, 12f)) - 0.6f);
+                case LibraryIcon.ModePractice:
+                    // A crosshair on a target.
+                    return Mathf.Min(Mathf.Min(Ring(12, 12, 7.2f), Circle(12, 12, 2.3f)),
+                        Mathf.Min(Mathf.Min(Line(12, 2.5f, 12, 5.5f), Line(12, 18.5f, 12, 21.5f)),
+                            Mathf.Min(Line(2.5f, 12, 5.5f, 12), Line(18.5f, 12, 21.5f, 12))));
+                case LibraryIcon.ModeConstantScroll:
+                    // Two arrows falling side by side at one speed.
+                    float Fall(float x) => Mathf.Min(Line(x, 4.5f, x, 19.5f),
+                        Mathf.Min(Line(x, 19.5f, x - 3f, 16f), Line(x, 19.5f, x + 3f, 16f)));
+                    return Mathf.Min(Fall(7.5f), Fall(16.5f));
+                case LibraryIcon.ModeDeath:
+                    // A skull: eyes, nose and the gaps between its teeth are cut out of the solid head.
+                    float head = Mathf.Min(Circle(12, 10.2f, 7.6f),
+                        RoundedRectRing(point, new Vector2(12f, 17.6f), new Vector2(3.4f, 2.6f), 1.2f, true));
+                    float eyes = Mathf.Min(Circle(8.9f, 10.6f, 2.3f), Circle(15.1f, 10.6f, 2.3f));
+                    float nose = Triangle(point, new Vector2(12f, 13.3f), new Vector2(10.9f, 15.3f), new Vector2(13.1f, 15.3f));
+                    float Gap(float x) => Mathf.Max(Mathf.Abs(point.x - x) - 0.5f, 17.9f - point.y);
+                    return Mathf.Max(head, -Mathf.Min(Mathf.Min(eyes, nose), Mathf.Min(Gap(10.6f), Gap(13.4f))));
                 default:
                     return Mathf.Min(Circle(5, 12, 1.9f), Mathf.Min(Circle(12, 12, 1.9f), Circle(19, 12, 1.9f)));
             }
@@ -484,14 +634,25 @@ namespace OpenSekai.App.UI
             return Mathf.Min(arc, arrow) - 1f;
         }
 
-        private static Sprite CreateSliced(string name, int radius, float stroke)
+        private static Sprite CreateSliced(string name, int radius, float stroke, UiCorner corner = UiCorner.Round)
+        {
+            if (corner != UiCorner.Round)
+            {
+                return CreateCut(name, radius, stroke, corner);
+            }
+
+
+            return UploadRound(name, radius, DrawRoundPixels(radius, stroke));
+        }
+
+        private static Color32[] DrawRoundPixels(int radius, float stroke)
         {
             // Two extra pixels in the middle give the 9-slice a center to stretch.
             int size = radius * 2 + 2;
             var pixels = new Color32[size * size];
-            for (int y = 0; y < size; y++)
+            for (int y = 0; y < size / 2; y++)
             {
-                for (int x = 0; x < size; x++)
+                for (int x = 0; x < size / 2; x++)
                 {
                     float px = x + 0.5f;
                     float py = y + 0.5f;
@@ -502,6 +663,72 @@ namespace OpenSekai.App.UI
                     if (stroke > 0f)
                     {
                         alpha *= Mathf.Clamp01(distance - (radius - stroke) + 0.5f);
+                    }
+
+                    var color = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+                    pixels[y * size + x] = pixels[y * size + size - 1 - x] = color;
+                }
+                System.Array.Copy(pixels, y * size, pixels, (size - 1 - y) * size, size);
+            }
+
+            return pixels;
+        }
+
+        private static Sprite UploadRound(string name, int radius, Color32[] pixels)
+        {
+            int size = radius * 2 + 2;
+            Texture2D texture = CreateTexture(name, size, size, pixels);
+            return Sprite.Create(
+                texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), PIXELS_PER_UNIT, 0,
+                SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
+        }
+
+        /// <summary>
+        /// The 9-slice of a frame whose corners are not round. Distances are signed, negative inside:
+        /// the box's own, joined with the corner's cut.
+        /// </summary>
+        private static Sprite CreateCut(string name, int radius, float stroke, UiCorner corner)
+        {
+            int size = radius * 2 + 2;
+            float middle = size * 0.5f;
+            float small = Mathf.Max(2f, radius * LEAF_SMALL);
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float px = x + 0.5f;
+                    float py = y + 0.5f;
+                    // Distances to the nearest vertical and horizontal edge of the box.
+                    float u = Mathf.Min(px, size - px);
+                    float v = Mathf.Min(py, size - py);
+                    float distance = -Mathf.Min(u, v);
+                    switch (corner)
+                    {
+                        case UiCorner.Cut:
+                            distance = Mathf.Max(distance, (radius - u - v) * 0.70710678f);
+                            break;
+                        case UiCorner.Scoop:
+                            distance = Mathf.Max(distance, radius - Mathf.Sqrt(u * u + v * v));
+                            break;
+                        default:
+                        {
+                            // Texture rows run bottom to top: the top left and the bottom right stay round.
+                            bool large = (px < middle) == (py > middle);
+                            float r = large ? radius : small;
+                            if (u < r && v < r)
+                            {
+                                distance = Mathf.Sqrt((r - u) * (r - u) + (r - v) * (r - v)) - r;
+                            }
+
+                            break;
+                        }
+                    }
+
+                    float alpha = Mathf.Clamp01(0.5f - distance);
+                    if (stroke > 0f)
+                    {
+                        alpha *= Mathf.Clamp01(distance + stroke + 0.5f);
                     }
 
                     pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
@@ -580,7 +807,7 @@ namespace OpenSekai.App.UI
                 filterMode = mipmaps ? FilterMode.Trilinear : FilterMode.Bilinear,
                 hideFlags = HideFlags.HideAndDontSave
             };
-            texture.SetPixels32(pixels);
+            texture.SetPixelData(pixels, 0);
             texture.Apply(mipmaps, true);
             return texture;
         }

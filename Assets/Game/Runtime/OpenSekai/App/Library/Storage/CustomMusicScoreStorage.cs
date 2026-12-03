@@ -15,7 +15,6 @@ namespace OpenSekai.App.Library
             SongPackageManager.Shared.FindCachedItem(path)?.Entry ?? SongPackageStorage.LoadEntry(path));
         // The package list is served from the library cache, never by walking the folders again.
         public static CustomMusicScoreEntry[] LoadAllEntries() => SongPackageManager.Shared.LoadItems().Select(item => CustomMusicScoreEntry.FromPackage(item.Entry)).ToArray();
-        public static CustomMusicScoreEntry LoadFirstEntry() => CustomMusicScoreEntry.FromPackage(SongPackageManager.Shared.LoadItems().FirstOrDefault()?.Entry);
         public static string GenerateShortId() => SongPackageStorage.GenerateShortId();
         public static string CreateFolderName(CustomMusicScoreManifest manifest) => SongPackageStorage.CreateFolderName(manifest);
     }

@@ -22,7 +22,7 @@ namespace OpenSekai.App.UI
         private const float ICON_SIZE = 64f;
 
         private const string DELETE_TITLE = "删除曲包";
-        private const string DELETE_BODY = "从曲库移除这个曲包，之后只能重新导入";
+        private const string DELETE_BODY = "删除曲库中的本地曲包文件，可重新导入或下载";
         private const string ARMED_TITLE = "再点一次确认删除";
         private const string ARMED_BODY = "此操作无法撤销";
 

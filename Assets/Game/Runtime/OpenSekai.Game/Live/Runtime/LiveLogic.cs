@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using OpenSekai.Shared.Diagnostics;
 using Sekai.Live;
 using UnityEngine;
 
@@ -110,18 +111,6 @@ namespace Sekai.Core.Live
 			set => Session.SkillLogic = value;
 		}
 
-		public int noteStartIndex
-		{
-			get => Notes.NoteIndex;
-			set => Notes.NoteIndex = value;
-		}
-
-		public int highSpeedNoteStartIndex
-		{
-			get => Notes.HighSpeedIndex;
-			set => Notes.HighSpeedIndex = value;
-		}
-
 		public LiveNoteSession Notes => Session.Notes;
 
 		private int _result;
@@ -141,7 +130,10 @@ namespace Sekai.Core.Live
 		public MusicScoreInfo currentFrameInfo;
 
 		public LiveScore Score => Session.Score;
-		public bool IsNotesAllFinished => Session.AreNotesFinished
+		internal void PresentAfterFailure(double elapsedChartSeconds) =>
+			_presentation.AdvanceAfterStop(elapsedChartSeconds, Session.Views);
+
+		public bool IsNotesAllFinished => !_presentation.HasPendingVisuals && Session.AreNotesFinished
 			&& (Session.MusicScore == null || currentFrameInfo.time >= Session.MusicScore.LastHiddenLineTime);
 
 		/// <summary>What is still holding the live open, for the trace of a live that had to be ended by force.</summary>
@@ -176,11 +168,33 @@ namespace Sekai.Core.Live
 
 		public void Setup(LiveBootDataBase _bootData, LiveViewBase[] _liveViews)
 		{
+			foreach (object _ in SetupSteps(_bootData, _liveViews)) { }
+		}
+
+		/// <summary>
+		/// <see cref="Setup"/> a piece per step, for the demo that prepares behind a page: binding the chart,
+		/// then the note pools a piece per step, then the rest. Nothing runs the logic until the last step.
+		/// </summary>
+		public IEnumerable<object> SetupSteps(LiveBootDataBase _bootData, LiveViewBase[] _liveViews)
+		{
 			MusicScore.CurrentFrameInfo.speedRatio = 1f;
 			ConnectorAudio.Reset();
-			Session.Bind(_bootData, _liveViews);
+			using (FrameSpans.Measure("logic.bind")) Session.Bind(_bootData, _liveViews);
 			Scheduler.BindNoteCallbacks(Notes.Notes);
-			_presentation.CreatePool(Session.Views, LiveUtility.CalculateMaxSimultaneousNotes(Session.MusicScore, Session.NoteDisplayTimeOffset));
+			yield return null;
+			Dictionary<(NoteCategory, NoteType), int> poolCounts =
+				LiveUtility.CalculateMaxSimultaneousNotes(Session.MusicScore, Session.NoteDisplayTimeOffset);
+			using (IEnumerator<object> pool = _presentation.CreatePoolSteps(Session.Views, poolCounts).GetEnumerator())
+			{
+				while (true)
+				{
+					bool more;
+					using (FrameSpans.Measure("logic.pool")) more = pool.MoveNext();
+					if (!more) break;
+					yield return null;
+				}
+			}
+
 			Camera camera = CameraUtility.GetFrontCamera();
 			if (camera == null)
 			{
@@ -188,7 +202,7 @@ namespace Sekai.Core.Live
 			}
 			Input.SetCamera(camera);
 			Result = 0;
-			Session.Reset(_presentation);
+			using (FrameSpans.Measure("logic.reset")) Session.Reset(_presentation);
 			RefreshInput();
 		}
 
@@ -217,8 +231,8 @@ namespace Sekai.Core.Live
 		/// The state block of the frame. It lives in <see cref="LiveNoteFrame"/> because that is what
 		/// owns the note walk; this only connects the call.
 		/// </summary>
-		public void OnUpdate(float scoreInfoTime, double currentGameTime) =>
-			NoteFrame.UpdateState(scoreInfoTime, currentGameTime);
+		public void OnUpdate(float scoreInfoTime, double currentGameTime, float? viewChartTime = null) =>
+			NoteFrame.UpdateState(scoreInfoTime, currentGameTime, viewChartTime);
 
 		public int Result
 		{
@@ -246,7 +260,7 @@ namespace Sekai.Core.Live
 		public void OnAutoInput()
 		{
 			NoteFrame.AutoUpdate();
-			if (_result < 3) ConnectorAudio.Update(Session.MusicScore, currentFrameInfo.time, true, null);
+			if (_result < 3) ConnectorAudio.Update(Session.MusicScore, currentFrameInfo.time, _presentation.ViewTime, true, null);
 			else ConnectorAudio.Silence();
 		}
 
@@ -271,48 +285,70 @@ namespace Sekai.Core.Live
 		/// belong to the block; this only connects them, and keeps them separate so a caller can drive
 		/// the judge with inputs it built itself.
 		/// </summary>
-		public void OnInput()
+		public void OnInput() => OnInputBefore(double.PositiveInfinity);
+
+		internal void OnInputBefore(double sampleEndTime)
 		{
-			Input.CollectTouches();
+			Input.CollectTouches(sampleEndTime);
 			Scheduler.Run();
 			ApplyFrameOutcome();
 		}
 
 		/// <summary>Reads the frame that just ran and moves the session out of play when it has to.</summary>
+		internal bool IsPractice { get; private set; }
+
+		internal void PreviewPractice(float chartSeconds, double gameTime, float? viewChartTime = null)
+		{
+			currentFrameInfo = Clock.Sample(Session.MusicScore, chartSeconds, gameTime, true);
+			NoteFrame.PreviewPractice(viewChartTime ?? (chartSeconds + LiveConfig.ViewLeadSeconds));
+		}
+
+		internal void SeekPractice(float chartSeconds, double endChartSeconds = double.PositiveInfinity)
+		{
+			IsPractice = true;
+			ConnectorAudio.Reset();
+			Session.Reset(_presentation);
+			Session.SelectPracticeRange(chartSeconds, endChartSeconds);
+			Result = 0;
+			SetScoreLogic(scoreLogic);
+			SetSkillLogic(skillLogic);
+			Input.Reset(resetDevices: false);
+			Scheduler.ResetDamageInputs();
+			Clock.ResetFrameHistory();
+		}
+
 		internal void ApplyFrameOutcome()
 		{
-			if (scoreLogic != null && scoreLogic.Score.life <= 0)
+			if (IsPractice) return;
+			if (Session.ComboBroken || (scoreLogic != null && scoreLogic.Score.life <= 0 && Session.BootData is not FreeLiveBootData { DanSong: { FailOnZero: false } }))
 			{
 				Result = 2;
 			}
 
-			if (IsNotesAllFinished && _result == 0)
+			// 完美 mode: a grade below PERFECT on the last point the walk settles must restart the song,
+			// which the controller does after this frame. Finishing here would raise Finished first and
+			// record the run as cleared (code review 2026-12-02 I1).
+			if (IsNotesAllFinished && _result == 0 && !Session.PerfectBroken)
 			{
 				Result = 3;
 			}
+		}
+
+		/// <summary>
+		/// Fails a 段位 song as if its life had run out: the life goes to 0 and the session fails, even
+		/// where a course lets the life reach 0 and play on.
+		/// </summary>
+		internal void FailDanSong()
+		{
+			if (_result != 0) return;
+			scoreLogic?.DrainDanLife();
+			Result = 2;
 		}
 
 		/// <summary>The music clock, for the blocks that sample it.</summary>
 		internal LiveClock Clock => _clock;
 
 		public float ResolveInputMusicTime(double inputTime) => _clock.ResolveInputMusicTime(currentFrameInfo, inputTime);
-
-		/// <summary>
-		/// The legacy formula. See <see cref="OpenSekai.Shared.Live.Simulation.InputTimeMapping.FromLegacyClock"/>.
-		/// </summary>
-		public static float ComputeLegacyInputMusicTime(double frameMusicTime, double frameGameTime, double inputTime)
-		{
-			return OpenSekai.Shared.Live.Simulation.InputTimeMapping.FromLegacyClock(frameMusicTime, frameGameTime, inputTime);
-		}
-
-		/// <summary>
-		/// Maps an Input System timestamp (seconds, same clock as <see cref="Time.realtimeSinceStartupAsDouble"/>)
-		/// onto the music timeline. See <see cref="OpenSekai.Shared.Live.Simulation.InputTimeMapping.FromClock"/>.
-		/// </summary>
-		public static float ComputeInputMusicTime(double frameMusicTime, double frameGameTime, double inputTime)
-		{
-			return OpenSekai.Shared.Live.Simulation.InputTimeMapping.FromClock(frameMusicTime, frameGameTime, inputTime);
-		}
 
 		public void Continue()
 		{

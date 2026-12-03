@@ -12,6 +12,7 @@ using OpenSekai.App.Library;
 using OpenSekai.App.UI;
 using OpenSekai.Charts;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.MaterialPacks;
 using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Live.Simulation;
 using OpenSekai.Shared.Packages;
@@ -20,6 +21,7 @@ using Sekai;
 using Sekai.Core.Live;
 using Sekai.Live;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using SceneLoader = UnityEngine.SceneManagement.SceneManager;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -40,7 +42,7 @@ namespace OpenSekai.Tests.PlayMode
         [OneTimeSetUp]
         public void UseScratchHistory()
         {
-            _previousHistory = CustomMusicScorePlayHistoryStorage.Ranking;
+            _previousHistory = CustomMusicScorePlayHistoryStorage.RankingOverride;
             _historyRoot = Path.Combine(Path.GetTempPath(), "OpenSekai-SmokeHistory-" + System.Guid.NewGuid().ToString("N"));
             CustomMusicScorePlayHistoryStorage.Ranking = new RankingHistory(
                 Path.Combine(_historyRoot, "PlayHistory.jsonl"), new PlayHistorySummaryCache());
@@ -49,9 +51,12 @@ namespace OpenSekai.Tests.PlayMode
         [OneTimeTearDown]
         public void RestorePlayerHistory()
         {
-            CustomMusicScorePlayHistoryStorage.Ranking = _previousHistory;
+            CustomMusicScorePlayHistoryStorage.RankingOverride = _previousHistory;
             if (Directory.Exists(_historyRoot)) Directory.Delete(_historyRoot, true);
         }
+
+        [UnityOneTimeTearDown]
+        public IEnumerator LeaveLibraryScene() => LibraryTestScene.Leave();
 
         [Test]
         public void LiveBackgroundCoverFillsTheMasksAtAnySourceResolution()
@@ -252,6 +257,238 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator HomeOpensShopWithRecordedBalanceAndDanBelowClips()
+        {
+            yield return LoadColdHome();
+            var home = HomeScreen.Current;
+            var store = new PlayerProfileStore(Path.Combine(_historyRoot, System.Guid.NewGuid().ToString("N")));
+            store.History.Submit(new CustomMusicScorePlayHistoryRecord
+            {
+                SchemaVersion = 3, RecordId = "shop-run", ScoreKey = "shop-song", Ranked = true,
+                PlayedAtUtc = "2026-11-22T00:00:00Z", FormulaVersion = RankingRules.FORMULA_VERSION,
+                EndReason = PlayResultKind.Completed, MaximumScore = 1000000, Life = 100, PlayLevel = 28,
+                TotalComboCount = 10, TotalScore = 1000000, IsFullCombo = true
+            }, null, out _);
+            store.SpendCoins("receipt", "节拍头像", 40);
+            var original = home.ProfileStore;
+            try
+            {
+                home.ProfileStore = store;
+                home.ShowHomeImmediately();
+                home.SeekHomePage(1f);
+                yield return null;
+                var shopCard = Card("ShopCard");
+                Assert.That(shopCard.parent.name, Is.EqualTo("TopSlot"));
+                var button = shopCard.GetComponentInChildren<Button>();
+                Assert.That(button.IsInteractable(), Is.True);
+                button.onClick.Invoke();
+                yield return WaitFor(() => home.IsShopShown, BOOT_TIMEOUT_SECONDS, "opening the shop");
+                // The hidden home keeps its objects and its canvas, so coming back neither rebuilds nor
+                // rebatches it; only its camera and raycaster are off.
+                var homeCanvas = home.transform.Find("HomeCanvas").GetComponent<Canvas>();
+                Assert.That(homeCanvas.gameObject.activeSelf, Is.True);
+                Assert.That(homeCanvas.enabled, Is.True);
+                Assert.That(homeCanvas.worldCamera.enabled || homeCanvas.GetComponent<GraphicRaycaster>().enabled, Is.False);
+                var shop = home.GetComponentInChildren<ShopScreen>();
+                var labels = shop.GetComponentsInChildren<TextMeshProUGUI>();
+                var balance = labels.Single(label => label.name == "Balance");
+                // The balance counts up as the page rises.
+                yield return WaitFor(() => balance.text == "100", BOOT_TIMEOUT_SECONDS, "the balance settling");
+                Assert.That(labels.Single(label => label.name == "Item").text, Is.EqualTo("节拍头像"));
+                Assert.That(labels.Single(label => label.name == "Amount").text, Is.EqualTo("−40 金币"));
+                Assert.That(shop.View.FindTile("avatar-phoenix_feather"), Is.Not.Null, "the avatars are on sale");
+                shop.Back();
+                yield return WaitFor(() => !home.IsShopShown && home.IsHomeShown && home.HomePage == 1, BOOT_TIMEOUT_SECONDS, "back from the shop");
+                Assert.That(LibraryUi.IsShown(homeCanvas) && homeCanvas.GetComponent<GraphicRaycaster>().enabled, Is.True);
+                // The shop goes away with its tiles built and its canvas on and batched: only its camera and
+                // raycaster are switched off, so it neither draws nor takes touches.
+                var shopCanvas = shop.transform.Find("ShopCanvas").GetComponent<Canvas>();
+                Assert.That(shopCanvas.gameObject.activeSelf, Is.True);
+                Assert.That(shopCanvas.enabled, Is.True);
+                Assert.That(shopCanvas.worldCamera.enabled || shopCanvas.GetComponent<GraphicRaycaster>().enabled, Is.False);
+                // Switched off, it keeps the screen's size, so what it laid out while hidden still fits.
+                Assert.That(Vector2.Distance(((RectTransform)shopCanvas.transform).rect.size,
+                    ((RectTransform)homeCanvas.transform).rect.size), Is.LessThan(0.5f));
+                // The 商店 card is still shrinking back into its page; settle it.
+                home.ShowHomeImmediately();
+
+                home.SeekHomePage(-1f);
+                yield return null;
+                var clips = Card("ClipsCard");
+                var dan = Card("DanCard");
+                Assert.That(dan.parent.parent, Is.EqualTo(clips.parent.parent));
+                Assert.That(dan.parent.name, Is.EqualTo("BottomSlot"));
+                Assert.That(clips.parent.name, Is.EqualTo("TopSlot"));
+                Assert.That(dan.GetComponentInChildren<Button>().IsInteractable(), Is.True);
+                dan.GetComponentInChildren<Button>().onClick.Invoke();
+                yield return WaitFor(() => home.IsDanShown, BOOT_TIMEOUT_SECONDS, "opening dan below clips");
+            }
+            finally
+            {
+                home.ProfileStore = original;
+                home.ShowHomeImmediately();
+            }
+
+            RectTransform Card(string name) => home.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == name);
+        }
+
+        [UnityTest]
+        public IEnumerator TheClipsPageBackFromPracticeShowsAtOnceAndPutsTheDraftOnOnceRead()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "OpenSekai-ClipsRead-" + System.Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            ClipsScreen clips = null;
+            try
+            {
+                var store = new PracticeClipStore(Path.Combine(root, "clips.json"));
+                var template = new PracticeTemplate("热身", new[] { PracticeStep.Play(1f) });
+                store.Save(new PracticeClip { Id = "a", Song = "练习曲", ChartKey = "chart", From = 0, To = 3, Template = template });
+                store.Save(new PracticeClip { Id = "b", Song = "练习曲", ChartKey = "chart", From = 4, To = 8, Template = template });
+                clips = ClipsScreen.Create(null, () => System.Array.Empty<SongPackageItem>(), deferBuild: true);
+                clips.ClipStore = store;
+                clips.TemplateStore = new PracticeTemplateStore(Path.Combine(root, "templates.json"));
+
+                clips.Restore(new ClipDraft { ClipId = "b", ChartKey = "chart", From = "0:04", To = "0:08", Sequence = "1x" });
+                Assert.That(clips.IsPresented, Is.True, "the page shows in the frame it is asked for");
+                yield return WaitFor(() => !clips.IsReading, BOOT_TIMEOUT_SECONDS, "reading the clips");
+                Assert.That(clips.Records.Select(clip => clip.Id), Is.EqualTo(new[] { "a", "b" }));
+                Assert.That(clips.Selected?.Id, Is.EqualTo("b"), "the draft goes on once the clips are in");
+                Assert.That(clips.LoadError, Is.Null);
+
+                // A practice started from an edited clip saves the edit on the way back, after the read.
+                clips.SetPresented(false, false);
+                clips.Restore(new ClipDraft
+                {
+                    ClipId = "b", ChartKey = "chart", From = "0:05", To = "0:09", Sequence = "1x", SaveOnReturn = true
+                });
+                yield return WaitFor(() => !clips.IsReading, BOOT_TIMEOUT_SECONDS, "reading the clips again");
+                var saved = store.Load().ToDictionary(clip => clip.Id);
+                Assert.That(saved.Keys, Is.EquivalentTo(new[] { "a", "b" }), "the edit replaced its clip");
+                Assert.That((saved["b"].From, saved["b"].To), Is.EqualTo((5d, (double?)9d)));
+                Assert.That(saved["a"].From, Is.Zero);
+            }
+            finally
+            {
+                if (clips != null) Object.DestroyImmediate(clips.gameObject);
+                if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SwipingRightOnHomeOpensTheClipsPageAndItsLibraryPicker()
+        {
+            yield return LoadColdHome();
+            var home = HomeScreen.Current;
+            home.ShowHomeImmediately();
+            yield return null;
+            Assert.That(home.HomePage, Is.Zero);
+            Assert.That(home.IsClipsShown, Is.False);
+
+            var canvas = home.transform.Find("HomeCanvas").GetComponent<Canvas>();
+            var events = EventSystem.current;
+            Assert.That(events, Is.Not.Null);
+            ClipsScreen clips = null;
+            try
+            {
+                // Start inside the library card even when the test player uses a 4:3 viewport.
+                var libraryCard = home.GetComponentsInChildren<RectTransform>().Single(rect => rect.name == "LibraryCard");
+                var libraryButton = libraryCard.GetComponentInChildren<Button>();
+                Vector2 from = RectTransformUtility.WorldToScreenPoint(canvas.worldCamera,
+                    libraryCard.TransformPoint(libraryCard.rect.center));
+                Vector2 to = from + Vector2.right * Screen.width * 0.4f;
+                yield return WaitFor(() => ExecuteEvents.GetEventHandler<IPointerClickHandler>(Hit(from).gameObject) == libraryButton.gameObject,
+                    BOOT_TIMEOUT_SECONDS, "waiting for the library card to receive input");
+                var drag = Press(from);
+                drag.pointerDrag = ExecuteEvents.GetEventHandler<IDragHandler>(drag.pointerPressRaycast.gameObject);
+                Assert.That(drag.pointerDrag, Is.EqualTo(libraryButton.gameObject));
+                ExecuteEvents.Execute(drag.pointerDrag, drag, ExecuteEvents.initializePotentialDrag);
+                for (int i = 1; i <= 4; i++)
+                {
+                    Vector2 position = Vector2.Lerp(from, to, i / 4f);
+                    drag.delta = position - drag.position;
+                    drag.position = position;
+                    drag.pointerCurrentRaycast = Hit(position);
+                    if (!drag.dragging)
+                    {
+                        ExecuteEvents.Execute(drag.pointerDrag, drag, ExecuteEvents.beginDragHandler);
+                        drag.dragging = true;
+                    }
+                    ExecuteEvents.Execute(drag.pointerDrag, drag, ExecuteEvents.dragHandler);
+                    yield return null;
+                }
+                ExecuteEvents.Execute(drag.pointerDrag, drag, ExecuteEvents.endDragHandler);
+                Assert.That(drag.eligibleForClick, Is.False, "a swipe cancels the library card press");
+                Assert.That(home.HomePage, Is.EqualTo(-1), "a rightward drag selects the 更多 page");
+
+                var card = home.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == "ClipsCard");
+                var button = card.GetComponentInChildren<Button>(true);
+                yield return WaitFor(() => button.IsInteractable(),
+                    BOOT_TIMEOUT_SECONDS, "settling on the 更多 page after a right swipe");
+                Vector2 center = Center(card);
+                Assert.That(center.x, Is.GreaterThan(Screen.width * 0.5f), "剪辑 occupies the right column");
+                Assert.That(center.y, Is.GreaterThan(Screen.height * 0.5f), "剪辑 occupies the upper card");
+                Click(button);
+                yield return WaitFor(() => home.IsClipsShown, BOOT_TIMEOUT_SECONDS, "the 剪辑 card growing into its page");
+                clips = home.GetComponentInChildren<ClipsScreen>();
+                yield return WaitFor(() => clips.GetComponentInChildren<GraphicRaycaster>().enabled, BOOT_TIMEOUT_SECONDS, "the 剪辑 page taking input");
+                yield return new WaitForSecondsRealtime(0.5f);
+
+                var page = clips.transform.Find("ClipsCanvas");
+                Assert.That(LibraryUi.IsShown(canvas), Is.False, "the home page is hidden under the part");
+                Assert.That(page.Find("ClipsPage/TopBar/Title").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("剪辑"));
+                var picker = page.Find("Modals/DanLibraryPicker");
+                Assert.That(picker.gameObject.activeInHierarchy, Is.False);
+                var song = page.Find("ClipsPage/Body/Right/Editor/Surface/Body/Song").GetComponent<Button>();
+                Click(song);
+                yield return WaitFor(() => picker.gameObject.activeInHierarchy, BOOT_TIMEOUT_SECONDS, "opening the chart picker");
+                Assert.That(picker.Find("Frame/Card/Title").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("选择剪辑的谱面"));
+                Assert.That(picker.GetComponentInChildren<TMP_InputField>().IsInteractable(), Is.True);
+            }
+            finally
+            {
+                if (clips != null) clips.SetPresented(false, false);
+                home.ShowHomeImmediately();
+                home.SeekHomePage(0);
+            }
+
+            Vector2 Center(RectTransform rect) =>
+                RectTransformUtility.WorldToScreenPoint(rect.GetComponentInParent<Canvas>().worldCamera, rect.TransformPoint(rect.rect.center));
+
+            RaycastResult Hit(Vector2 position)
+            {
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                events.RaycastAll(new PointerEventData(events) { position = position }, hits);
+                return hits.Count > 0 ? hits[0] : default;
+            }
+
+            PointerEventData Press(Vector2 position)
+            {
+                var hit = Hit(position);
+                Assert.That(hit.gameObject, Is.Not.Null, "no UI at " + position);
+                var pointer = new PointerEventData(events)
+                {
+                    position = position, pressPosition = position, pointerId = 1, eligibleForClick = true,
+                    button = PointerEventData.InputButton.Left, pointerPressRaycast = hit, pointerCurrentRaycast = hit
+                };
+                pointer.rawPointerPress = hit.gameObject;
+                pointer.pointerPress = ExecuteEvents.ExecuteHierarchy(hit.gameObject, pointer, ExecuteEvents.pointerDownHandler)
+                    ?? ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit.gameObject);
+                return pointer;
+            }
+
+            void Click(Button expected)
+            {
+                Vector2 position = Center((RectTransform)expected.transform);
+                var pointer = Press(position);
+                var target = ExecuteEvents.GetEventHandler<IPointerClickHandler>(Hit(position).gameObject);
+                Assert.That(pointer.pointerPress, Is.EqualTo(expected.gameObject), "pressed at " + position);
+                ExecuteEvents.Execute(pointer.pointerPress, pointer, ExecuteEvents.pointerUpHandler);
+                Assert.That(pointer.eligibleForClick && pointer.pointerPress == target, Is.True, "release on the pressed control");
+                ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerClickHandler);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator HomePreloadsOneHiddenLibraryAfterTheIntro()
         {
             yield return LoadColdHome();
@@ -278,9 +515,103 @@ namespace OpenSekai.Tests.PlayMode
                 BOOT_TIMEOUT_SECONDS, "preloading the hidden library");
             var library = Object.FindFirstObjectByType<LibraryScreen>();
             Assert.That(library.IsPresented, Is.False);
+            Assert.That(library.transform.Find("LibraryChartInfo").gameObject.activeSelf, Is.False);
+            Assert.That(library.transform.Find("Overlay/ModeSelection").gameObject.activeSelf, Is.False);
             home.EnterLibrary();
             yield return WaitFor(() => library.IsPresented, BOOT_TIMEOUT_SECONDS, "revealing the preloaded library");
             Assert.That(Object.FindObjectsByType<LibraryScreen>(FindObjectsSortMode.None), Has.Length.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator HomeWarmsOnlyItsSettledPageAndPrioritizesATappedCard()
+        {
+            yield return LoadColdHome();
+            var home = HomeScreen.Current;
+            home.ShowHomeImmediately();
+            home.SeekHomePage(1f);
+            yield return WaitFor(() => home.GetComponentInChildren<ProfileScreen>() != null,
+                BOOT_TIMEOUT_SECONDS, "starting the personal page");
+            var profile = home.GetComponentInChildren<ProfileScreen>();
+            Assert.That(profile.IsBuilt, Is.False);
+            home.SeekHomePage(-1f);
+            yield return WaitFor(() => home.GetComponentInChildren<DanScreen>()?.IsBuilt == true,
+                BOOT_TIMEOUT_SECONDS, "warming the practice page");
+            Assert.That(profile.IsBuilt, Is.False, "the other page's build is paused");
+            Assert.That(home.GetComponentInChildren<ShopScreen>(), Is.Null);
+            Assert.That(home.GetComponentInChildren<ServerScreen>(), Is.Null);
+            Assert.That(home.GetComponentInChildren<DanScreen>().IsPresented, Is.False);
+            // Built hidden, its canvas switched off: it still has the scaled screen size to lay out to.
+            var danCanvas = home.GetComponentInChildren<DanScreen>().transform.Find("DanCanvas").GetComponent<Canvas>();
+            Assert.That(danCanvas.enabled, Is.False);
+            Assert.That(Vector2.Distance(((RectTransform)danCanvas.transform).rect.size,
+                ((RectTransform)home.transform.Find("HomeCanvas")).rect.size), Is.LessThan(0.5f));
+
+            home.SeekHomePage(1f);
+            home.EnterShop();
+            Assert.That(home.GetComponentInChildren<ShopScreen>(), Is.Null, "the tap only starts the handover");
+            yield return WaitFor(() => home.IsShopShown, BOOT_TIMEOUT_SECONDS, "revealing the cold shop");
+            var shop = home.GetComponentInChildren<ShopScreen>();
+            Assert.That(profile.IsBuilt, Is.False, "the selected shop was built first");
+            home.ShowHomeImmediately();
+            yield return WaitFor(() => profile.IsBuilt, BOOT_TIMEOUT_SECONDS, "resuming the same profile");
+            home.EnterShop();
+            yield return WaitFor(() => home.IsShopShown, BOOT_TIMEOUT_SECONDS, "reopening the warm shop");
+            Assert.That(home.GetComponentInChildren<ShopScreen>(), Is.SameAs(shop));
+        }
+
+        [UnityTest]
+        public IEnumerator PersonalPagePreparesAchievementRowsAndReusesThemOnEntry()
+        {
+            yield return LoadColdHome();
+            var home = HomeScreen.Current;
+            home.ShowHomeImmediately();
+            yield return MeasureEntryFrames(() => home.TurnHomePage(1),
+                () => home.GetComponentInChildren<AchievementScreen>()?.IsEntryPrepared == true,
+                "Personal page preparation");
+            var screen = home.GetComponentInChildren<AchievementScreen>();
+            var series = screen.Series;
+            Assert.That(screen.IsPresented, Is.False);
+            Assert.That(screen.GetComponentInChildren<Camera>(true).enabled, Is.False);
+            int rows = screen.GetComponentsInChildren<AchievementSwipe>(true).Length;
+            Assert.That(rows, Is.GreaterThan(1), "the hidden canvas must have the real viewport size");
+            yield return MeasureEntryFrames(home.EnterAchievements, () => home.IsAchievementsShown, "Prepared achievement entry");
+            Assert.That(screen.Series, Is.SameAs(series), "presentation must consume the prepared snapshot");
+            Assert.That(screen.GetComponentsInChildren<AchievementSwipe>(true).Length, Is.EqualTo(rows));
+        }
+
+        [UnityTest]
+        public IEnumerator ImmediateAchievementTapFinishesPreparationDuringTheHandover()
+        {
+            yield return LoadColdHome();
+            var home = HomeScreen.Current;
+            home.ShowHomeImmediately();
+            home.SeekHomePage(1f);
+            yield return MeasureEntryFrames(home.EnterAchievements, () => home.IsAchievementsShown, "Immediate achievement entry");
+            var screen = home.GetComponentInChildren<AchievementScreen>();
+            Assert.That(screen.Items.Count, Is.EqualTo(AchievementGoals.All.Count));
+            Assert.That(screen.View.FindRow("HIT-01"), Is.Not.Null);
+        }
+
+        private static IEnumerator MeasureEntryFrames(System.Action start, System.Func<bool> ready, string phase)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            double previous = 0d;
+            double longest = 0d;
+            int frames = 0;
+            start();
+            do
+            {
+                yield return null;
+                double elapsed = watch.Elapsed.TotalMilliseconds;
+                longest = System.Math.Max(longest, elapsed - previous);
+                previous = elapsed;
+                frames++;
+                Assert.That(elapsed, Is.LessThan(BOOT_TIMEOUT_SECONDS * 1000d), phase);
+            } while (!ready());
+            // Include the first render after the presenter enables the canvas.
+            yield return null;
+            longest = System.Math.Max(longest, watch.Elapsed.TotalMilliseconds - previous);
+            TestContext.WriteLine($"{phase}: {frames} frames to ready, {previous:F1} ms elapsed, longest frame interval {longest:F1} ms");
         }
 
         [UnityTest]
@@ -336,7 +667,7 @@ namespace OpenSekai.Tests.PlayMode
                 string fixture = Path.GetFullPath(Path.Combine(Application.dataPath, "../Tools/fixtures/baseline_tap"));
                 packages.ImportFolder(fixture);
                 var missing = packages.CreateNewEntry();
-                missing.Manifest.title = "ZZZ 缺少音频";
+                missing.Manifest.title = "ZZZ 缺少音乐文件";
                 packages.SaveManifest(missing, missing.Manifest);
 
                 // The fixture replaces the current page, including its camera and audio listener.
@@ -349,6 +680,8 @@ namespace OpenSekai.Tests.PlayMode
                         preview.gameObject.activeInHierarchy,
                     BOOT_TIMEOUT_SECONDS, "playing the selected song preview");
                 AudioClip initialClip = audio.clip;
+                var player = screen.GetComponentInChildren<LibraryPreview>(true);
+                Assert.That(MenuMusic.IsHeldBy(player), Is.True, "a playing preview holds the menu music down");
                 var length = screen.transform.Find("Main/DetailColumn/Detail/Info/Length").GetComponent<TMP_Text>();
                 Assert.That(length.text, Is.Not.Empty);
 
@@ -360,6 +693,7 @@ namespace OpenSekai.Tests.PlayMode
                 screen.transform.Find("TopBar/Search").GetComponent<TMP_InputField>().text = "ZZZ";
                 yield return WaitFor(() => audio.clip == null, BOOT_TIMEOUT_SECONDS, "ending the preview fade");
                 Assert.That(preview.gameObject.activeInHierarchy, Is.False);
+                Assert.That(MenuMusic.IsHeldBy(player), Is.False, "an unplayable selection lets the menu music back");
                 Assert.That(screen.transform.Find("Main/DetailColumn/Detail/Actions/Start").GetComponent<Button>().interactable, Is.False);
             }
             finally
@@ -378,6 +712,308 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator PreviewLoopsItsSegmentUntilTheSelectionChanges()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "OpenSekai-LibraryLoop-" + System.Guid.NewGuid().ToString("N"));
+            string song = Path.Combine(root, "source");
+            var originalPage = LibraryPageRegistry.Current;
+            var originalScreen = originalPage as LibraryScreen;
+            bool restoreScreen = originalScreen != null && originalScreen.gameObject.activeSelf;
+            LibraryScreen screen = null;
+            try
+            {
+                Directory.CreateDirectory(song);
+                // 4 s of audio: shorter than the preview length, so the segment is the whole clip.
+                WriteShortLegacyPackage(song, "preview-loop-" + System.Guid.NewGuid().ToString("N"));
+                var packages = new SongPackageManager(Path.Combine(root, "library"));
+                packages.ImportFolder(song);
+                var missing = packages.CreateNewEntry();
+                missing.Manifest.title = "ZZZ 缺少音乐文件";
+                packages.SaveManifest(missing, missing.Manifest);
+
+                if (restoreScreen) originalScreen.gameObject.SetActive(false);
+                screen = LibraryScreen.Create(new AppContext(packages, OpenSekai.Shared.Settings.LiveSettingsStore.Shared));
+                AudioSource audio = null;
+                var preview = screen.transform.Find("Main/DetailColumn/Detail/Info/Preview");
+                yield return WaitFor(() =>
+                        (audio = screen.GetComponents<AudioSource>().FirstOrDefault(source => source.isPlaying)) != null &&
+                        preview.gameObject.activeInHierarchy,
+                    BOOT_TIMEOUT_SECONDS, "playing the selected song preview");
+                AudioClip clip = audio.clip;
+
+                yield return WaitFor(() => audio.time >= 2f, 6f, "playing into the segment");
+                yield return WaitFor(() => audio.clip == clip && audio.isPlaying && audio.time < 1f, 6f, "looping back to the start");
+                Assert.That(preview.gameObject.activeInHierarchy, Is.True, "the preview row stays while looping");
+
+                screen.transform.Find("TopBar/Search").GetComponent<TMP_InputField>().text = "ZZZ";
+                yield return WaitFor(() => audio.clip == null, BOOT_TIMEOUT_SECONDS, "fading the looping preview out");
+                Assert.That(preview.gameObject.activeInHierarchy, Is.False);
+            }
+            finally
+            {
+                if (screen != null)
+                {
+                    Object.DestroyImmediate(screen.gameObject);
+                    if (originalPage != null) LibraryPageRegistry.Register(originalPage);
+                }
+                if (restoreScreen && originalScreen != null) originalScreen.gameObject.SetActive(true);
+                if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AHiddenLibraryFinishedAtOnceLeavesTheOtherLayoutForLater()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "OpenSekai-LibraryAtOnce-" + System.Guid.NewGuid().ToString("N"));
+            var originalPage = LibraryPageRegistry.Current;
+            var originalScreen = originalPage as LibraryScreen;
+            bool restoreScreen = originalScreen != null && originalScreen.gameObject.activeSelf;
+            LibraryScreen screen = null;
+            try
+            {
+                var packages = new SongPackageManager(root);
+                packages.ImportFolder(Path.GetFullPath(Path.Combine(Application.dataPath, "../Tools/fixtures/baseline_tap")));
+                if (restoreScreen) originalScreen.gameObject.SetActive(false);
+                // As back from a play: built off screen, a few steps while home showed, then the rest in one frame.
+                screen = LibraryScreen.BeginBuild(new AppContext(packages, OpenSekai.Shared.Settings.LiveSettingsStore.Shared));
+                for (int step = 0; step < 4 && !screen.IsBuilt; step++)
+                {
+                    screen.AdvanceBuild();
+                    yield return null;
+                }
+
+                screen.FinishBuild();
+                Assert.That(screen.IsBuilt, Is.True);
+                VirtualListView[] lists = screen.GetComponentsInChildren<VirtualListView>(true);
+                VirtualListView shown = lists.Single(list => list.gameObject.activeSelf);
+                VirtualListView other = lists.Single(list => !list.gameObject.activeSelf);
+                Assert.That(shown.ActiveCellCount, Is.GreaterThan(0), "the screen on show is bound");
+                Assert.That(other.ActiveCellCount + other.PooledCellCount, Is.Zero, "the other layout's cells are not made in that frame");
+            }
+            finally
+            {
+                if (screen != null)
+                {
+                    Object.DestroyImmediate(screen.gameObject);
+                    if (originalPage != null) LibraryPageRegistry.Register(originalPage);
+                }
+
+                if (restoreScreen && originalScreen != null) originalScreen.gameObject.SetActive(true);
+                if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DeathModeStopsOnFirstBrokenComboWithLifeRemaining()
+        {
+            yield return LibrarySceneBootsAndShowsThePage();
+            string directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "OpenSekai-Death-" + System.Guid.NewGuid().ToString("N"))).FullName;
+            try
+            {
+                WriteShortLegacyPackage(directory, "death-smoke");
+                var request = new PlayRequest(directory, false, Sekai.SceneManager.Scene.Library) { Death = true };
+                var start = PlayService.Instance.StartAsync(request, CancellationToken.None).AsTask();
+                yield return WaitFor(() => start.IsCompleted, BOOT_TIMEOUT_SECONDS, "starting death mode");
+                Assert.That(start.Result.Started, Is.True, start.Result.Message);
+                yield return WaitFor(() => Object.FindFirstObjectByType<ResultPage>()?.Current != null, 25f, "settling the first miss");
+                var result = Object.FindFirstObjectByType<ResultPage>().Current;
+                Assert.That(result.Kind, Is.EqualTo(PlayResultKind.Failed));
+                Assert.That(result.Miss, Is.EqualTo(1));
+                Assert.That(result.Life, Is.GreaterThan(0));
+            }
+            finally { Directory.Delete(directory, recursive: true); }
+        }
+
+        [UnityTest]
+        public IEnumerator FullSongPracticeShowsAnUnsavedResultAfterPausingAndSeeking()
+        {
+            yield return LibrarySceneBootsAndShowsThePage();
+            IPracticeControls controls = null;
+            var plan = new PracticePlan(0d, null, PracticeForm.ReadSequence("全曲", "1x"), (parent, player) =>
+            {
+                controls = player;
+                PracticeLiveControls.CreateForSong(parent, player);
+            }, speedFollows: false, judgmentFollows: false, recordResult: true);
+            var request = new PlayRequest(Path.GetFullPath("Tools/fixtures/baseline_tap"), false, Sekai.SceneManager.Scene.Library)
+            { Practice = plan, ConstantScroll = true };
+            var start = PlayService.Instance.StartAsync(request, CancellationToken.None).AsTask();
+            yield return WaitFor(() => start.IsCompleted, BOOT_TIMEOUT_SECONDS, "starting full song practice");
+            Assert.That(start.Result.Started, Is.True, start.Result.Message);
+            yield return WaitFor(() => controls != null, BOOT_TIMEOUT_SECONDS, "creating practice controls");
+            var live = Object.FindFirstObjectByType<SoloLiveController>();
+            var menu = live.GetComponentInChildren<PracticeLiveControls>().transform.Find("PauseMenu");
+            Assert.That(menu.gameObject.activeSelf, Is.False);
+            live.Pause();
+            yield return WaitFor(() => menu.gameObject.activeSelf, 5f, "opening the practice pause menu");
+            controls.SetRate(2d);
+            Assert.That(LiveConfig.PracticeWindowScale, Is.EqualTo(2f));
+            var badge = live.GetComponentInChildren<LiveRateBadge>();
+            badge.Refresh();
+            Assert.That(badge.Text, Is.EqualTo("2x"));
+            Assert.That(badge.Color, Is.EqualTo(RateCopy.WindowsKept), "the windows do not follow this practice's rate");
+            Assert.That(((FreeLiveBootData)live.BootData).CustomMusicScoreRanked, Is.False);
+            Assert.That(live.BootData.MusicData.PlayStartEffectEnabled, Is.True, "practice opens with the song info page");
+            controls.Seek(controls.MaximumSeconds - 0.25d);
+            controls.TogglePause();
+            yield return WaitFor(() => !menu.gameObject.activeSelf, 5f, "clearing the lane on resume");
+            float resumed = Time.realtimeSinceStartup;
+            yield return WaitFor(() => Object.FindFirstObjectByType<ResultPage>()?.Current != null, BOOT_TIMEOUT_SECONDS, "settling full song practice");
+            Assert.That(Time.realtimeSinceStartup - resumed, Is.GreaterThan(4f), "the result effect is held before the fade");
+            var result = Object.FindFirstObjectByType<ResultPage>().Current;
+            Assert.That(result.IsPractice, Is.True);
+            Assert.That(result.Settlement, Is.Not.Null);
+            Assert.That(result.Settlement.Eligibility, Is.EqualTo(RankingEligibility.Practice));
+            Assert.That(result.Settlement.SaveState, Is.EqualTo(HistorySaveState.NotRecorded), "a practice never reaches the play history");
+            Assert.That((result.RateLow, result.RateHigh, result.JudgmentFollowsRate), Is.EqualTo((1d, 2d, false)));
+            Assert.That(LiveConfig.PracticeWindowScale, Is.EqualTo(1f));
+        }
+
+        [UnityTest]
+        public IEnumerator PracticeCanScrubChangeSpeedRestReplayAndExitWithoutResults()
+        {
+            yield return LibrarySceneBootsAndShowsThePage();
+            string directory = Path.GetFullPath("Tools/fixtures/baseline_tap");
+            IPracticeControls controls = null;
+            var template = new PracticeTemplate("smoke", new[]
+            {
+                PracticeStep.Play(0.5f), PracticeStep.Rest(0.75), PracticeStep.Play(0.7f)
+            });
+            var request = new PlayRequest(directory, false, Sekai.SceneManager.Scene.Library)
+            {
+                Practice = new PracticePlan(1, 2, template, (_, player) => controls = player)
+            };
+            var start = PlayService.Instance.StartAsync(request, CancellationToken.None).AsTask();
+            yield return WaitFor(() => start.IsCompleted, BOOT_TIMEOUT_SECONDS, "preparing practice from the library");
+            Assert.That(start.Result.Started, Is.True, start.Result.Message);
+            yield return WaitFor(() => controls != null, BOOT_TIMEOUT_SECONDS, "opening practice controls in Core");
+            Assert.That(controls.Rate, Is.EqualTo(0.5));
+            controls.TogglePause();
+            controls.Seek(1.3);
+            double paused = controls.PositionSeconds;
+            yield return new WaitForSecondsRealtime(0.1f);
+            Assert.That(controls.PositionSeconds, Is.EqualTo(paused).Within(0.002));
+            Assert.That(paused, Is.EqualTo(1.3).Within(0.002));
+            controls.TogglePause();
+            controls.SetRate(2);
+            yield return WaitFor(() => controls.Resting, 6, "finishing the first take");
+            yield return WaitFor(() => !controls.Resting, 6, "finishing the unscaled rest");
+            Assert.That(controls.Rate, Is.EqualTo(0.7).Within(0.001));
+            yield return WaitFor(() => controls.Completed, 6, "finishing the second take");
+            controls.Restart();
+            Assert.That(controls.Rate, Is.EqualTo(0.5));
+            controls.Quit();
+            yield return WaitFor(() => SceneLoader.GetActiveScene().name == "Library", BOOT_TIMEOUT_SECONDS, "returning from practice");
+            Assert.That(PlayResultHandoff.Pending, Is.Null);
+            Assert.That(Object.FindFirstObjectByType<ResultPage>(), Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator PresetAudioMatchesNewLive()
+        {
+            yield return LibrarySceneBootsAndShowsThePage();
+            string original = System.Environment.GetEnvironmentVariable("OPENSEKAI_COLLECTION_TEST_ZIP");
+            string zip = original ?? Path.GetFullPath("Tools/fixtures/material-audio-preset.zip");
+            string root = Path.Combine(Path.GetTempPath(), "preset-preview-" + System.Guid.NewGuid().ToString("N"));
+            var store = new MaterialPackStore(root);
+            var packs = PackScreen.Create(store);
+            try
+            {
+                packs.SetPresented(true, false);
+                yield return packs.RunImport(zip).ToCoroutine();
+                var pack = store.List().Installed.Single();
+                if (original != null) Assert.That(pack.Groups.Count, Is.EqualTo(13));
+                yield return null;
+                var detail = packs.Top.Root;
+                void SelectMain(string id) => detail.GetComponentsInChildren<Button>().Single(b =>
+                    b.name == "Use" && b.transform.parent.name == "Group-" + id).onClick.Invoke();
+                SelectMain("sounds-1");
+                var firstSet = store.Describe("audio", store.ResolvePreset(pack.PackId, pack.Digest).Audio);
+                Assert.That(firstSet.Single(b => b.Slot == "audio.tap").Reason, Is.EqualTo("override"));
+                Assert.That(firstSet.Single(b => b.Slot == "audio.tap").Source, Is.Null);
+                Assert.That(firstSet.Single(b => b.Slot == "audio.perfect").Source, Is.EqualTo(pack.GroupReference("sounds-1")));
+                Assert.That(firstSet.Single(b => b.Slot == "audio.countdown").Source, Is.EqualTo(pack.GroupReference("sounds-common")));
+                yield return null; // Rebuilding the group list destroys the old rows at the end of the frame.
+                SelectMain("sounds-2");
+                yield return null;
+                Assert.That(detail.GetComponentsInChildren<Button>(true).Any(b => b.name == "Review"), Is.False,
+                    "the detail page has no preset review page any more");
+
+                // The shipped WAV may have no Unity object name. Identify the built-in clip by
+                // playing its cue directly, independently of the preset and its display labels.
+                var sound = SoundManager.Instance;
+                yield return WaitFor(() => sound.ExistsCueName(MaterialPackAudio.Cue("audio.tap")),
+                    BOOT_TIMEOUT_SECONDS, "loading the shipped hit sounds");
+                var occupied = Resources.FindObjectsOfTypeAll<AudioSource>().Where(a => a.clip != null).ToHashSet();
+                uint probe = sound.PlaySE(MaterialPackAudio.Cue("audio.tap"));
+                Assert.That(probe, Is.Not.Zero);
+                var builtin = Resources.FindObjectsOfTypeAll<AudioSource>().Single(a => !occupied.Contains(a) && a.clip != null).clip;
+                sound.StopSE(probe);
+                var expected = new System.Collections.Generic.Dictionary<string, string>();
+                foreach (var (slot, group) in new[] { ("audio.tap", (string)null), ("audio.perfect", "sounds-2"), ("audio.countdown", "sounds-common") })
+                    expected.Add(slot, group == null ? null : pack.Groups.Single(g => g.Id == group).Slots[slot].File);
+
+                detail.GetComponentsInChildren<Button>().Single(b => b.name == "UseBundle").onClick.Invoke();
+                Assert.That(store.List().Preset.IsFrom(pack.PackId, pack.Digest), Is.True);
+                yield return null;
+                var inUse = detail.GetComponentsInChildren<Button>().Single(b => b.name == "UseBundle");
+                Assert.That((inUse.interactable, inUse.GetComponentInChildren<TMP_Text>().text), Is.EqualTo((false, "正在使用")),
+                    "the preset in use stays on its button, greyed");
+
+                // The built-in bundle's page has the same button, and handing the preset back works both ways.
+                packs.OpenPack(null);
+                yield return null;
+                var builtinPage = packs.Top.Root;
+                Button UseOn(Transform page) => page.GetComponentsInChildren<Button>().Single(b => b.name == "UseBundle");
+                Assert.That((UseOn(builtinPage).interactable, UseOn(builtinPage).GetComponentInChildren<TMP_Text>().text),
+                    Is.EqualTo((true, "使用整合包")));
+                UseOn(builtinPage).onClick.Invoke();
+                yield return null;
+                Assert.That(store.List().Preset.IsBuiltin, Is.True);
+                Assert.That((UseOn(builtinPage).interactable, UseOn(builtinPage).GetComponentInChildren<TMP_Text>().text),
+                    Is.EqualTo((false, "正在使用")));
+                packs.Pop();
+                yield return null;
+                Assert.That(packs.Top.Root, Is.EqualTo(detail));
+                UseOn(detail).onClick.Invoke();
+                Assert.That(store.List().Preset.IsFrom(pack.PackId, pack.Digest), Is.True);
+                packs.SetPresented(false, false);
+
+                var packages = SongPackageManager.Shared;
+                var service = new PlayService(packages, OpenSekai.Shared.Settings.LiveSettingsStore.Shared,
+                    new LegacyPlayBootPublisher(), new LegacyPlaySurface(), new LegacyPackageAudioRegistrar(packages),
+                    new LegacyLiveDeckSelection(), new CustomScorePlayHistoryRecorder(), () => store);
+                string song = Directory.CreateDirectory(Path.Combine(root, "song")).FullName;
+                WriteShortLegacyPackage(song, "preset-preview");
+                var request = new PlayRequest(song, true, Sekai.SceneManager.Scene.Library);
+                var start = service.StartAsync(request, CancellationToken.None).AsTask();
+                yield return WaitFor(() => start.IsCompleted, 60f, "preparing the live with the preset");
+                Assert.That(start.Result.Started, Is.True, start.Result.Message);
+                Assert.That(start.Result.MaterialPackDiagnostics, Is.Empty);
+                yield return WaitFor(() => SceneLoader.GetActiveScene().name == "Core" && Object.FindFirstObjectByType<SoloLiveController>() != null,
+                    BOOT_TIMEOUT_SECONDS, "opening the live with the preset");
+                foreach (var slot in expected)
+                {
+                    uint playback = sound.PlayIngameSE(MaterialPackAudio.Cue(slot.Key));
+                    Assert.That(playback, Is.Not.Zero, slot.Key);
+                    bool matches = CriWare.CriAtomAudioRuntime.NoteBus != null && CriWare.CriAtomAudioRuntime.NoteBus.TryGetClip(playback, out var mixedClip)
+                        ? (slot.Value == null ? mixedClip == builtin : mixedClip.name == slot.Value)
+                        : Resources.FindObjectsOfTypeAll<AudioSource>().Any(a => slot.Value == null ? a.clip == builtin : a.clip != null && a.clip.name == slot.Value);
+                    Assert.That(matches,
+                        Is.True, slot.Key);
+                    SoundManager.Instance.StopSE(playback);
+                }
+                yield return WaitFor(() => SceneLoader.GetActiveScene().name == "Library" && !store.IsInSession,
+                    25f, "finishing the live");
+            }
+            finally
+            {
+                if (packs != null) Object.Destroy(packs.gameObject);
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
+        [UnityTest]
+        [Explicit("Long-chart autoplay regression for the judgment cursor and settlement.")]
         public IEnumerator BaselineTapAutoplaysAndReturnsToTheLibrary()
         {
             yield return LibrarySceneBootsAndShowsThePage();
@@ -505,57 +1141,12 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ServerPlaybackRestoresTheSamePagesAndCaches()
-        {
-            yield return LoadColdHome();
-            Assert.That(Object.FindFirstObjectByType<LibraryScreen>(), Is.Null);
-            var originalHome = HomeScreen.Current;
-            originalHome.ShowServerImmediately();
-            var server = Object.FindFirstObjectByType<ServerScreen>();
-            var page = server.Top;
-            var covers = server.Covers;
-            var installer = server.Installer;
-            string fixture = Path.GetFullPath(Path.Combine(Application.dataPath, "../Tools/fixtures/baseline_tap"));
-
-            server.RequestPlay(fixture, "Server return test");
-            yield return WaitFor(
-                () =>
-                {
-                    if (originalHome != null)
-                        Assert.That(Object.FindFirstObjectByType<LibraryScreen>(), Is.Null);
-                    return SceneLoader.GetActiveScene().name == "Core" && Object.FindFirstObjectByType<SoloLiveController>() != null;
-                },
-                BOOT_TIMEOUT_SECONDS, "starting the server chart");
-            Assert.That(server.IsPresented, Is.False);
-            Assert.That(originalHome == null, Is.True);
-
-            ResultPage panel = null;
-            yield return WaitFor(() =>
-            {
-                panel = Object.FindFirstObjectByType<ResultPage>();
-                return SceneLoader.GetActiveScene().name == "Library" && panel != null && panel.IsOpen;
-            }, 90f, "showing the server result");
-
-            Assert.That(Object.FindFirstObjectByType<ServerScreen>(), Is.SameAs(server));
-            Assert.That(server.gameObject.scene, Is.EqualTo(SceneLoader.GetActiveScene()));
-            Assert.That(server.Top, Is.SameAs(page));
-            Assert.That(server.Covers, Is.SameAs(covers));
-            Assert.That(server.Installer, Is.SameAs(installer));
-            Assert.That(Object.FindFirstObjectByType<LibraryScreen>(), Is.Null);
-            Assert.That(panel.GetComponentsInChildren<TextMeshProUGUI>().Any(label => label.text == "返回服务器"), Is.True);
-            Assert.That(server.TryHandleBack(), Is.True);
-            Assert.That(panel.IsOpen, Is.False);
-            Assert.That(server.IsPresented, Is.True);
-        }
-
-        [UnityTest]
         public IEnumerator InterruptedSonolusUpdateLeavesTheOldPackagePlayableFromTheLibrary()
         {
             yield return LibrarySceneBootsAndShowsThePage();
             var originalLibrary = Object.FindFirstObjectByType<LibraryScreen>();
             LibraryScreen recoveredLibrary = null;
             string root = Path.Combine(Path.GetTempPath(), "OpenSekai-SonolusRecovery-" + System.Guid.NewGuid().ToString("N"));
-            string fixture = Path.GetFullPath(Path.Combine(Application.dataPath, "../Tools/fixtures/baseline_tap"));
             string libraryRoot = Path.Combine(root, "library");
             string indexRoot = Path.Combine(root, "index");
             string stagingRoot = Path.Combine(root, "staging");
@@ -565,8 +1156,8 @@ namespace OpenSekai.Tests.PlayMode
                 var oldLevel = BaselineSonolusLevel(1);
                 var newLevel = BaselineSonolusLevel(2);
                 var installer = new SonolusLevelInstaller(new SongPackageManager(libraryRoot), indexRoot, stagingRoot);
-                var oldPackage = installer.PublishPackage(StageBaseline("old"), server, oldLevel);
-                var unpublished = installer.PreparePublish(StageBaseline("update"), server, newLevel);
+                var oldPackage = installer.PublishPackage(Stage("old"), server, oldLevel);
+                var unpublished = installer.PreparePublish(Stage("update"), server, newLevel);
                 Assert.That(unpublished.RootDirectory, Is.Not.EqualTo(oldPackage.RootDirectory));
                 Assert.That(Directory.Exists(unpublished.RootDirectory), Is.True);
                 Assert.That(Directory.Exists(oldPackage.RootDirectory), Is.True);
@@ -585,10 +1176,13 @@ namespace OpenSekai.Tests.PlayMode
                 recoveredLibrary = LibraryScreen.Create(new AppContext(recoveredPackages, OpenSekai.Shared.Settings.LiveSettingsStore.Shared));
                 Transform actions = recoveredLibrary.transform.Find("Main/DetailColumn/Detail/Actions");
                 Assert.That(actions, Is.Not.Null);
-                var auto = actions.Find("Auto").GetComponent<Button>();
+                var modes = actions.Find("Modes").GetComponent<Button>();
                 var start = actions.Find("Start").GetComponent<Button>();
                 Assert.That(start.interactable, Is.True, "the recovered package should be selected and playable");
-                auto.onClick.Invoke();
+                modes.onClick.Invoke();
+                var modePanel = recoveredLibrary.GetComponentsInChildren<RectTransform>().Single(rect => rect.name == "ModeSelection");
+                if (!LibraryModes.Enabled(LibraryMode.Auto)) modePanel.Find("Frame/Card/Body/Auto").GetComponent<Button>().onClick.Invoke();
+                modePanel.Find("Frame/Card/Close").GetComponent<Button>().onClick.Invoke();
                 start.onClick.Invoke();
 
                 yield return WaitFor(() => SceneLoader.GetActiveScene().name == "Core"
@@ -599,7 +1193,7 @@ namespace OpenSekai.Tests.PlayMode
 
                 yield return WaitFor(() => SceneLoader.GetActiveScene().name == "Library"
                     && Object.FindFirstObjectByType<ResultPage>() != null,
-                    90f, "showing the recovered package's autoplay result");
+                    25f, "showing the recovered package's autoplay result");
                 var panel = Object.FindFirstObjectByType<ResultPage>();
                 var result = panel.Current;
                 Assert.That(result, Is.Not.Null);
@@ -607,9 +1201,14 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(result.Kind, Is.EqualTo(PlayResultKind.Completed));
                 Assert.That(result.IsAuto, Is.True);
                 Assert.That(result.Score, Is.EqualTo(1_000_000));
+                Assert.That(result.Rank, Is.EqualTo(ScoreRank.S));
+                Assert.That(originalLibrary == null, Is.True, "the original Library scene should have unloaded");
+                Assert.That(SoundManager.Instance.IsLoadedSoundBundle(oldPackage.AudioCueName), Is.False,
+                    "returning to Library releases the completed song from the audio catalog");
             }
             finally
             {
+                if (LibraryModes.Enabled(LibraryMode.Auto)) LibraryModes.Toggle(LibraryMode.Auto);
                 if (recoveredLibrary != null)
                 {
                     Object.DestroyImmediate(recoveredLibrary.gameObject);
@@ -619,15 +1218,11 @@ namespace OpenSekai.Tests.PlayMode
                 if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
             }
 
-            string StageBaseline(string revision)
+            string Stage(string revision)
             {
                 string destination = Directory.CreateDirectory(Path.Combine(root, "sources", revision)).FullName;
-                foreach (string file in Directory.EnumerateFiles(fixture))
-                    File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
-                string manifestPath = Path.Combine(destination, "manifest.json");
-                var manifest = JObject.Parse(File.ReadAllText(manifestPath));
-                manifest["id"] = "sonolus-recovery-" + revision;
-                File.WriteAllText(manifestPath, manifest.ToString());
+                WriteShortLegacyPackage(destination, "sonolus-recovery-" + revision);
+                File.Copy(Path.Combine(Application.dataPath, "../Tools/fixtures/baseline_tap/jacket.png"), Path.Combine(destination, "jacket.png"));
                 return destination;
             }
         }
@@ -635,7 +1230,9 @@ namespace OpenSekai.Tests.PlayMode
         [UnityTest]
         public IEnumerator TemporaryServerChartPlaysThenInstallsFromMemoryAndReleasesCache()
         {
-            yield return LibrarySceneBootsAndShowsThePage();
+            yield return LoadColdHome();
+            Assert.That(Object.FindFirstObjectByType<LibraryScreen>(), Is.Null);
+            var originalHome = HomeScreen.Current;
             string root = Path.Combine(Path.GetTempPath(), "OpenSekai-TemporarySonolus-" + System.Guid.NewGuid().ToString("N"));
             string source = Directory.CreateDirectory(Path.Combine(root, "source")).FullName;
             try
@@ -681,18 +1278,35 @@ namespace OpenSekai.Tests.PlayMode
                 Directory.Delete(source, recursive: true);
                 Assert.That(installer.FindInstalled(address, details.Level.Name), Is.Null);
 
-                HomeScreen.Current.ShowServerImmediately();
+                originalHome.ShowServerImmediately();
                 var screen = Object.FindFirstObjectByType<ServerScreen>();
+                var page = screen.Top;
+                var covers = screen.Covers;
+                var serverInstaller = screen.Installer;
                 screen.RequestPlay(null, "Temporary server test", cached);
                 yield return WaitFor(
-                    () => SceneLoader.GetActiveScene().name == "Core" && Object.FindFirstObjectByType<SoloLiveController>() != null,
+                    () =>
+                    {
+                        if (originalHome != null) Assert.That(Object.FindFirstObjectByType<LibraryScreen>(), Is.Null);
+                        return SceneLoader.GetActiveScene().name == "Core" && Object.FindFirstObjectByType<SoloLiveController>() != null;
+                    },
                     BOOT_TIMEOUT_SECONDS, "playing the temporary chart without a package folder");
+                Assert.That(screen.IsPresented, Is.False);
+                Assert.That(originalHome == null, Is.True);
                 var boot = (FreeLiveBootData)Object.FindFirstObjectByType<SoloLiveController>().BootData;
                 Assert.That(boot.CustomMusicScoreKey, Is.EqualTo(cached.ChartHash));
+                ResultPage panel = null;
                 yield return WaitFor(
-                    () => SceneLoader.GetActiveScene().name == "Library" && screen.IsPresented,
-                    90f, "returning to the server after temporary play");
-                var panel = Object.FindFirstObjectByType<ResultPage>();
+                    () => SceneLoader.GetActiveScene().name == "Library" && screen.IsPresented
+                        && (panel = Object.FindFirstObjectByType<ResultPage>()) != null && panel.IsOpen,
+                    25f, "returning to the server after temporary play");
+                Assert.That(Object.FindFirstObjectByType<ServerScreen>(), Is.SameAs(screen));
+                Assert.That(screen.gameObject.scene, Is.EqualTo(SceneLoader.GetActiveScene()));
+                Assert.That(screen.Top, Is.SameAs(page));
+                Assert.That(screen.Covers, Is.SameAs(covers));
+                Assert.That(screen.Installer, Is.SameAs(serverInstaller));
+                Assert.That(Object.FindFirstObjectByType<LibraryScreen>(), Is.Null);
+                Assert.That(panel.GetComponentsInChildren<TextMeshProUGUI>().Any(label => label.text == "返回服务器"), Is.True);
                 var played = panel.Current;
                 Assert.That(played.Settlement.ScoreKey, Is.EqualTo(cached.ChartHash));
                 Assert.That(played.Settlement.PlayId, Is.Not.Empty);
@@ -701,6 +1315,8 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(installer.FindInstalled(address, details.Level.Name), Is.Null);
 
                 Assert.That(screen.TryHandleBack(), Is.True);
+                Assert.That(panel.IsOpen, Is.False);
+                Assert.That(screen.IsPresented, Is.True);
                 var install = installer.InstallAsync(new SonolusClient(address), details, null, CancellationToken.None).ToCoroutine(
                     installed =>
                     {
@@ -721,6 +1337,7 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        [Explicit("Longer Dan variant for last-note failure and skipping the first song's outro.")]
         public IEnumerator DanCoursePreflightsAllSongsCarriesLifeAndFailsOnTheLastMiss()
         {
             yield return PlayTwoSongDan(2, DanOutcome.Failed);
@@ -753,6 +1370,13 @@ namespace OpenSekai.Tests.PlayMode
                 using var panel = new LibraryChartInfoPanel(canvas.transform, _ => UniTask.FromResult(RankCheck.Known));
                 using var detail = new LibraryDetailPanel((RectTransform)canvas.transform, 0f, null, null, () => panel.Show(item));
                 detail.Show(item, null, animate: false);
+                // Failed runs count as plays but leave no best: the panel says so instead of "never played" (X-D1).
+                bool Says(string text) => canvas.GetComponentsInChildren<TextMeshProUGUI>(true).Any(label => label.text == text);
+                Assert.That(Says("还没有游玩记录"), Is.True);
+                detail.ShowScore(item, new CustomMusicScorePlayHistorySummary(null, "2026-12-01T00:00:00Z", 3));
+                Assert.That(Says(LibraryDetailPanel.NoClearTitle(3)), Is.True);
+                Assert.That(Says("还没有游玩记录"), Is.False);
+                detail.ShowScore(item, null);
                 var info = canvas.transform.Find("Detail/Info");
                 var details = (RectTransform)info.Find("Details");
                 var difficulty = (RectTransform)info.Find("Difficulty");
@@ -935,7 +1559,7 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(refreshRect.offsetMin.y, Is.EqualTo(rulesRect.offsetMin.y));
                 Assert.That(refreshRect.rect.size, Is.EqualTo(new Vector2(196f, 56f)));
                 var refreshLabel = refresh.GetComponentInChildren<TextMeshProUGUI>();
-                Assert.That(refreshLabel.text, Is.EqualTo("刷新Ranked状态"));
+                Assert.That(refreshLabel.text, Is.EqualTo("刷新 Ranked 状态"));
                 Assert.That(checks, Is.Zero, "opening details must only read the local verdict");
                 Assert.That(verdict.text, Is.EqualTo(LibraryChartInfoPanel.RANKED_BANNER));
 
@@ -948,7 +1572,7 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(refresh.interactable, Is.True);
                 Assert.That(verdict.text, Is.EqualTo(LibraryChartInfoPanel.RANKED_BANNER));
                 Assert.That(note.text, Is.EqualTo("连接失败"));
-                Assert.That(refreshLabel.text, Is.EqualTo("刷新Ranked状态"));
+                Assert.That(refreshLabel.text, Is.EqualTo("刷新 Ranked 状态"));
 
                 request = new UniTaskCompletionSource<RankCheck>();
                 refresh.onClick.Invoke();
@@ -973,12 +1597,233 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        [Explicit("Runs into the second song and restarts the course to check retry and abandonment.")]
         public IEnumerator DanPauseRetryStartsANewCourseAndQuitLeavesBothAttemptsUnawarded()
         {
             yield return PlayTwoSongDan(3, DanOutcome.Interrupted);
         }
 
-        private static IEnumerator PlayTwoSongDan(int life, DanOutcome expected)
+        [UnityTest]
+        public IEnumerator ClipboardOpensTheDanOrLevelAndBackReturnsWhereThePlayerWas()
+        {
+            yield return LoadColdHome();
+            var home = HomeScreen.Current;
+            var store = new PlayerProfileStore(Path.Combine(_historyRoot, System.Guid.NewGuid().ToString("N")));
+            var original = home.ProfileStore;
+            var read = ClipboardImport.Read;
+            string clipboard = null;
+            ClipboardImport.Read = () => clipboard;
+            ClipboardImport.ResetForTests();
+            DanDefinition Course(string label) => new DanDefinition(20, new DanDamage(0, 0, 1, 2, 3),
+                new[] { "https://charts.test/levels/one", "https://charts.test/levels/two" }, label, "diamond", "#112233");
+            IEnumerator Offer(string text)
+            {
+                clipboard = text;
+                home.Clipboard.LookSoon();
+                yield return null;
+            }
+
+            bool Asking() => home.Clipboard.Prompt != null && home.Clipboard.Prompt.IsOpen;
+            IEnumerator Take(string text)
+            {
+                yield return Offer(text);
+                yield return WaitFor(Asking, BOOT_TIMEOUT_SECONDS, "the clipboard prompt");
+                home.Clipboard.Prompt.Go();
+                yield return null;
+            }
+
+            try
+            {
+                home.ProfileStore = store;
+                home.ShowHomeImmediately();
+                yield return null;
+
+                // With 识别剪贴板 off the clipboard is not read.
+                var local = ApplicationLocalSettings.LoadFromStorage();
+                local.DetectClipboard = false;
+                bool readIt = false;
+                ClipboardImport.Read = () => { readIt = true; return clipboard; };
+                yield return Offer("https://charts.test/levels/switched-off");
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.That(readIt || Asking(), Is.False, "识别剪贴板 off");
+                local.DetectClipboard = true;
+                ClipboardImport.Read = () => clipboard;
+
+                // Found on the clipboard, it is asked about first; 忽略 leaves the player where they are.
+                yield return Offer("https://charts.test/levels/ignored");
+                yield return WaitFor(Asking, BOOT_TIMEOUT_SECONDS, "the clipboard prompt");
+                Assert.That(home.Clipboard.Prompt.Title, Is.EqualTo("检测到谱面链接"));
+                Assert.That(home.Clipboard.Prompt.Subtitle, Does.Contain("charts.test").And.Contain("ignored"));
+                Assert.That(home.Clipboard.Prompt.GoLabel, Is.EqualTo("打开谱面"));
+                home.Clipboard.Prompt.Close();
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.That(home.IsHomeShown && !home.IsServerShown, Is.True, "ignored");
+
+                // A 段位 seen on the home page: 段位 opens on its 粘贴段位 card, and closing it goes home.
+                yield return Offer(Course("剪贴板一").ShareText);
+                yield return WaitFor(Asking, BOOT_TIMEOUT_SECONDS, "the 段位 prompt");
+                Assert.That(home.Clipboard.Prompt.Title, Is.EqualTo("检测到段位"));
+                Assert.That(home.Clipboard.Prompt.Subtitle, Does.Contain("剪贴板一"));
+                home.Clipboard.Prompt.Go();
+                yield return WaitFor(() => home.IsDanShown && home.GetComponentInChildren<DanScreen>().Share.IsOpen, BOOT_TIMEOUT_SECONDS, "the pasted 段位");
+                var dan = home.GetComponentInChildren<DanScreen>();
+                dan.Share.Close();
+                yield return WaitFor(() => home.IsHomeShown && !home.IsDanShown, BOOT_TIMEOUT_SECONDS, "back home from 段位");
+                // The same text is offered once.
+                home.Clipboard.LookSoon();
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.That(Asking() || home.IsDanShown, Is.False, "a text already offered");
+
+                // A level seen on the home page: the server's level page, and back goes home.
+                yield return Take("https://charts.test/levels/from-home");
+                yield return WaitFor(() => home.IsServerShown, BOOT_TIMEOUT_SECONDS, "the level page from home");
+                var server = home.GetComponentInChildren<ServerScreen>();
+                Assert.That(server.Top, Is.InstanceOf<SonolusLevelPage>());
+                yield return new WaitForSecondsRealtime(1f); // the page has risen out of its curtain
+                Assert.That(server.TryHandleBack(), Is.False, "back leaves the server part from the level");
+                server.Back();
+                yield return WaitFor(() => home.IsHomeShown && !home.IsServerShown, BOOT_TIMEOUT_SECONDS, "back home from the level");
+                Assert.That(server.HasExitPage, Is.False);
+                Assert.That(server.Top, Is.Not.InstanceOf<SonolusLevelPage>(), "the server part is as it was");
+
+                // A level seen in 段位: back goes to 段位.
+                home.ShowDanImmediately();
+                yield return null;
+                yield return Take("看看这张谱 https://charts.test/levels/from-dan");
+                yield return WaitFor(() => home.IsServerShown && server.Top is SonolusLevelPage, BOOT_TIMEOUT_SECONDS, "the level page from 段位");
+                server.Back();
+                yield return WaitFor(() => home.IsDanShown && !home.IsServerShown, BOOT_TIMEOUT_SECONDS, "back to 段位 from the level");
+                Assert.That(server.HasExitPage, Is.False);
+
+                // A 段位 seen in the server part: closing its card goes back there.
+                home.ShowServerImmediately();
+                yield return null;
+                yield return Take(Course("剪贴板二").ShareText);
+                yield return WaitFor(() => home.IsDanShown && dan.Share.IsOpen, BOOT_TIMEOUT_SECONDS, "the pasted 段位 from the server");
+                dan.Share.Close();
+                yield return WaitFor(() => home.IsServerShown && !home.IsDanShown, BOOT_TIMEOUT_SECONDS, "back to the server from 段位");
+
+                // A level seen in the server part opens on top, and back goes to the page under it.
+                ServerPage under = server.Top;
+                yield return Take("https://charts.test/levels/from-server");
+                Assert.That(server.Top, Is.InstanceOf<SonolusLevelPage>());
+                Assert.That(server.HasExitPage, Is.False);
+                yield return new WaitForSecondsRealtime(1f); // the page has slid in
+                Assert.That(server.TryHandleBack(), Is.True);
+                yield return WaitFor(() => server.Top == under, BOOT_TIMEOUT_SECONDS, "back to the page under the level");
+                Assert.That(home.IsServerShown, Is.True);
+
+                // Seen over a page that does not offer it, the clipboard waits for one that does.
+                home.ShowLibraryImmediately();
+                yield return null;
+                clipboard = Course("剪贴板五").ShareText;
+                home.Clipboard.LookSoon();
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.That(Asking(), Is.False, "not offered over the library");
+                home.ShowHomeImmediately();
+                yield return WaitFor(Asking, BOOT_TIMEOUT_SECONDS, "the prompt once back home");
+                Assert.That(home.Clipboard.Prompt.Subtitle, Does.Contain("剪贴板五"));
+                home.Clipboard.Prompt.Close();
+
+                // A 段位 already saved is not offered; the game's own copy is not offered either.
+                store.SaveDanDefinition(Course("剪贴板三"));
+                home.ShowHomeImmediately();
+                yield return null;
+                yield return Offer(Course("剪贴板三").ShareText);
+                ClipboardImport.Copy(Course("剪贴板四").ShareText);
+                yield return Offer(Course("剪贴板四").ShareText);
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.That(Asking() || home.IsDanShown, Is.False, "nothing new to offer");
+            }
+            finally
+            {
+                ClipboardImport.Read = read;
+                ClipboardImport.ResetForTests();
+                ApplicationLocalSettings.LoadFromStorage().DetectClipboard = true;
+                home.ProfileStore = original;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DanEditorKeepsEachRateWithItsSongAndRestoresSavedRules()
+        {
+            yield return LoadColdHome();
+            var home = HomeScreen.Current;
+            home.ShowDanImmediately();
+            var parent = (RectTransform)home.transform.Find("HomeCanvas");
+            var layer = LibraryUi.CreateRect("CourseEditorTest", parent);
+            LibraryUi.Stretch(layer);
+            DanDefinition saved = null;
+            using var editor = new DanEditorPanel(layer, (_, updated) => { saved = updated; return true; }, null);
+            try
+            {
+                var legacy = new DanDefinition(20, new DanDamage(0, 0, 1, 2, 3),
+                    new[] { "https://charts.test/levels/one", "https://charts.test/levels/two" }, "双曲", "diamond", "#112233");
+                editor.Open(null);
+                yield return null;
+                var root = layer.Find("DanEditor");
+                T Control<T>(Transform owner, string name) where T : Component =>
+                    owner.GetComponentsInChildren<T>(true).Single(control => control.name == name);
+                // A plate being made is never grey, named or not; it greys once saved and not yet passed.
+                Assert.That(editor.Preview.Locked, Is.False, "a fresh 段位's plate");
+                Control<TMP_InputField>(root, "Label").text = "新段位";
+                Control<TMP_InputField>(root, "Label").text = string.Empty;
+                Assert.That(editor.Preview.Locked, Is.False, "a cleared name");
+                // Only the X closes it: a tap beside the card is caught and does nothing.
+                var scrim = root.Find("Scrim");
+                Assert.That(scrim.GetComponent<Image>().raycastTarget, Is.True);
+                Assert.That(scrim.GetComponent<Button>(), Is.Null);
+                Assert.That(root.Find("Frame/Card/Close").gameObject.activeSelf, Is.True);
+                editor.Open(legacy);
+                yield return null;
+                var first = root.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == "Song0");
+                var second = root.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == "Song1");
+                Control<TMP_InputField>(first, "PlaybackRate").text = "0.5";
+                Control<TMP_InputField>(second, "PlaybackRate").text = "1.25";
+                Control<Button>(first, "Down").onClick.Invoke();
+                Assert.That(Control<TMP_InputField>(first, "PlaybackRate").text, Is.EqualTo("1.25"));
+                Control<Button>(root, "AllowPause").onClick.Invoke();
+                Control<Button>(root, "FailOnZero").onClick.Invoke();
+                var duration = Control<TMP_InputField>(root, "RestSeconds");
+                duration.text = "2.5";
+                Control<Button>(root, "RestEnabled").onClick.Invoke();
+                Assert.That(duration.interactable, Is.False);
+                Control<Button>(root, "Save").onClick.Invoke();
+                Assert.That(saved, Is.Not.Null);
+                Assert.That(saved.Songs, Is.EqualTo(legacy.Songs.Reverse()));
+                Assert.That(saved.SongRates, Is.EqualTo(new[] { 1.25f, 0.5f }));
+                Assert.That(saved.AllowPause || saved.FailOnZero || saved.RestEnabled, Is.False);
+                Assert.That(saved.RestSeconds, Is.EqualTo(2.5f));
+                editor.Open(DanDefinition.Parse(saved.ShareText));
+                Control<Button>(root, "RestEnabled").onClick.Invoke();
+                Assert.That(duration.interactable, Is.True);
+                Assert.That(duration.text, Is.EqualTo("2.5"));
+                yield return null;
+            }
+            finally { Object.Destroy(layer.gameObject); }
+        }
+
+        [UnityTest]
+        [Explicit("Plays both songs at different rates with fail-on-zero, pause and rest disabled.")]
+        public IEnumerator DanCanPlayBothSongsAtZeroLifeWithIndependentRatesAndNoPauseOrRest()
+        {
+            yield return PlayTwoSongDan(1, DanOutcome.Failed, finishAll: true);
+        }
+
+        [UnityTest]
+        public IEnumerator DanZeroLifeBeforeTheLastNoteShowsFailedAndSkipsTheRemainingSongs()
+        {
+            yield return PlayTwoSongDan(1, DanOutcome.Failed, earlyFailure: true);
+        }
+
+        [UnityTest]
+        public IEnumerator DanWithoutPauseFailsTheSongWhenTheAppGoesToTheBackground()
+        {
+            yield return PlayTwoSongDan(3, DanOutcome.Failed, background: true);
+        }
+
+        private static IEnumerator PlayTwoSongDan(int life, DanOutcome expected, bool finishAll = false, bool earlyFailure = false,
+            bool background = false)
         {
             // A previous interrupted smoke test can leave Core live. Let its controller unload
             // before resetting the persistent scene manager for the next cold home.
@@ -998,13 +1843,21 @@ namespace OpenSekai.Tests.PlayMode
                 var installer = new SonolusLevelInstaller(new SongPackageManager(Path.Combine(root, "library")),
                     Path.Combine(root, "index"), Path.Combine(root, "staging"));
                 var service = new DanChallengeService(profile, installer, Path.Combine(root, "pinned"));
-                // The rest between songs lasts up to 50 s; the player can skip it, and so does the test.
+                float restSeconds = expected == DanOutcome.Passed ? 0.3f : DanDefinition.DEFAULT_REST_SECONDS;
+                double restStarted = 0;
+                double elapsedRest = 0;
+                float initialRest = 0;
+                // Let the custom rest expire. Other enabled rests exercise the skip button.
                 var restSongs = new System.Collections.Generic.List<int>();
                 service.Changed += () =>
                 {
+                    if (service.Phase == DanPhase.StartingSong && service.SongNumber == 2 && expected == DanOutcome.Passed)
+                        elapsedRest = Time.realtimeSinceStartupAsDouble - restStarted;
                     if (service.Phase != DanPhase.BetweenSongs) return;
                     restSongs.Add(service.SongNumber);
-                    service.ContinueNow();
+                    initialRest = service.RestRemaining;
+                    restStarted = Time.realtimeSinceStartupAsDouble;
+                    if (expected != DanOutcome.Passed) service.ContinueNow();
                 };
                 var links = new string[2];
                 string secondChart = null;
@@ -1018,13 +1871,16 @@ namespace OpenSekai.Tests.PlayMode
                     var data = JObject.Parse(File.ReadAllText(package.ScorePath));
                     data["entities"] = new JArray(((JArray)data["entities"]).Where(e =>
                         (string)e["archetype"] == "Initialization" || (string)e["archetype"] == "#BPM_CHANGE" ||
-                        (string)e["archetype"] == "NormalTapNote").Take(3));
+                        (string)e["archetype"] == "NormalTapNote").Take(i == 0 && (earlyFailure || finishAll) ? 4 : 3));
                     File.WriteAllText(package.ScorePath, data.ToString());
                     installer.CommitPublication(address, level, package);
                     secondChart = package.ScorePath;
                 }
                 int ordinaryPlays = CustomMusicScorePlayHistoryStorage.Ranking.ReadPage(0, 1).TotalCount;
-                var definition = new DanDefinition(life, new DanDamage(0, 0, 0, 0, 1), links, "双曲", "diamond", "#112233");
+                var definition = new DanDefinition(life, new DanDamage(0, 0, 0, 0, 1), links, "双曲", "diamond", "#112233",
+                    // The background course plays on at 0 life: leaving the app fails it all the same.
+                    allowPause: !finishAll && !background, failOnZero: !finishAll && !background, restEnabled: !finishAll, restSeconds: restSeconds,
+                    songRates: finishAll ? new[] { 1.5f, 0.75f } : null);
                 string chart = File.ReadAllText(secondChart);
                 File.WriteAllText(secondChart, "{}");
                 yield return service.StartAsync(definition).ToCoroutine(result => Assert.That(result.Started, Is.False));
@@ -1043,9 +1899,52 @@ namespace OpenSekai.Tests.PlayMode
                 try
                 {
                     if (expected == DanOutcome.Interrupted) overlay = DanCourseOverlay.Ensure(service);
+                    // As the 段位 page does: the library opens the result once, for this course only.
+                    DanResultHandoff.Await(definition.Id);
+                    Assert.That(DanResultHandoff.TakeFinished(service), Is.False, "not before the course ends");
                     yield return service.StartAsync(definition).ToCoroutine(result => Assert.That(result.Started, Is.True, result.Message));
                     File.Delete(secondChart); // Song two plays the copy fixed before the first scene load.
-                    if (expected != DanOutcome.Interrupted)
+                    if (finishAll)
+                    {
+                        for (int number = 1; number <= 2; number++)
+                        {
+                            SoloLiveController live = null;
+                            float rate = definition.SongRates[number - 1];
+                            yield return WaitFor(() => service.SongNumber == number && coreEntries == number &&
+                                (live = Object.FindFirstObjectByType<SoloLiveController>()) != null && live.JustPlayingState &&
+                                Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None).Any(source =>
+                                    source.isPlaying && Mathf.Abs(source.pitch - rate) < 0.001f), 45f, "playing course audio at " + rate);
+                            live.Pause();
+                            Assert.That(live.JustPlayingState, Is.True);
+                            // A 段位's rate moves neither the judgement windows nor the scroll.
+                            Assert.That(LiveConfig.PracticeWindowScale, Is.EqualTo(rate));
+                            Assert.That(LiveConfig.PracticeScrollScale, Is.EqualTo(rate));
+                            var badge = live.GetComponentInChildren<LiveRateBadge>();
+                            badge.Refresh();
+                            Assert.That(badge.Text, Is.EqualTo(RateCopy.Format(rate)));
+                            Assert.That(badge.Color, Is.EqualTo(RateCopy.WindowsKept));
+                            if (number == 2) Assert.That(service.RemainingLife, Is.Zero);
+                        }
+                    }
+                    else if (background)
+                    {
+                        // The app going to the background fails a no-pause 段位's song as a life run out
+                        // does: no pause dialog, and LIVE FAILED once the app is back.
+                        SoloLiveController live = null;
+                        yield return WaitFor(() => service.SongNumber == 1 && coreEntries == 1 &&
+                            (live = Object.FindFirstObjectByType<SoloLiveController>()) != null && live.JustPlayingState,
+                            45f, "playing the first song");
+                        live.Pause();
+                        Assert.That(live.JustPlayingState, Is.True, "a no-pause 段位 ignores the pause button");
+                        live.SendMessage("OnApplicationPause", true);
+                        Assert.That(live.JustPlayingState, Is.False);
+                        Assert.That(live.GetComponentInChildren<LivePausePanel>(), Is.Null);
+                        Assert.That(service.Attempt.Outcome, Is.EqualTo(DanOutcome.Failed));
+                        Assert.That(service.RemainingLife, Is.Zero);
+                        live.SendMessage("OnApplicationPause", false);
+                        Assert.That(live.JustPlayingState, Is.False, "the failed song does not resume");
+                    }
+                    else if (!earlyFailure && expected != DanOutcome.Interrupted)
                         yield return CheckDanOutro(service, skip: expected == DanOutcome.Failed);
                     if (expected == DanOutcome.Interrupted)
                     {
@@ -1076,17 +1975,56 @@ namespace OpenSekai.Tests.PlayMode
                         Assert.That(service.Attempt.Id, Is.Not.EqualTo(original));
                         service.Quit();
                     }
+                    if (expected == DanOutcome.Failed)
+                    {
+                        yield return WaitFor(() => service.Attempt.Outcome == DanOutcome.Failed, 55f, "judging the failing note");
+                        var resultView = Object.FindFirstObjectByType<LiveResultView>(FindObjectsInactive.Include);
+                        Assert.That(resultView, Is.Not.Null);
+                        yield return WaitFor(() => resultView != null && resultView.GetComponentsInChildren<Transform>()
+                            .Any(t => t.name.StartsWith("fx_result_failed_v2")), 4f, "showing LIVE FAILED before leaving Core");
+                    }
                     yield return WaitFor(() => service.Phase == DanPhase.Finished || service.Phase == DanPhase.Error,
                         55f, "completing two manual charts");
                     Assert.That(service.Error, Is.Null);
                     yield return WaitFor(() => libraryEntries == 1, BOOT_TIMEOUT_SECONDS, "returning directly from the course");
+                    if (expected != DanOutcome.Interrupted)
+                    {
+                        Assert.That(DanResultHandoff.TakeFinished(service), Is.True);
+                        Assert.That(DanResultHandoff.TakeFinished(service), Is.False, "the hand-off is taken once");
+                    }
                 }
                 finally
                 {
+                    DanResultHandoff.Forget();
                     SceneLoader.sceneLoaded -= Loaded;
                     if (overlay != null) Object.Destroy(overlay.gameObject);
                 }
-                Assert.That(restSongs, Is.EqualTo(new[] { 2 }), "Only advancing to the second chart should show the rest screen.");
+                if (background)
+                {
+                    Assert.That(coreEntries, Is.EqualTo(1));
+                    var failed = profile.ReadDanHistory().Single();
+                    Assert.That(failed.Outcome, Is.EqualTo(DanOutcome.Failed));
+                    Assert.That(failed.Songs.Single().Kind, Is.EqualTo(PlayResultKind.Failed));
+                    Assert.That(failed.Songs.Single().Score.life, Is.Zero);
+                    Assert.That(service.NewlyAwarded, Is.False);
+                    yield break;
+                }
+                if (earlyFailure)
+                {
+                    Assert.That(coreEntries, Is.EqualTo(1));
+                    Assert.That(restSongs, Is.Empty);
+                    var failed = profile.ReadDanHistory().Single();
+                    Assert.That(failed.Outcome, Is.EqualTo(DanOutcome.Failed));
+                    Assert.That(failed.Songs.Single().Score.missCount, Is.EqualTo(1));
+                    Assert.That(service.NewlyAwarded, Is.False);
+                    yield break;
+                }
+                if (!finishAll)
+                {
+                    Assert.That(initialRest, Is.EqualTo(restSeconds));
+                    if (expected == DanOutcome.Passed) Assert.That(elapsedRest, Is.GreaterThanOrEqualTo(restSeconds - 0.001));
+                }
+                Assert.That(restSongs, Is.EqualTo(finishAll ? System.Array.Empty<int>() : new[] { 2 }), "Only advancing to the second chart should show the rest screen.");
                 Assert.That(CustomMusicScorePlayHistoryStorage.Ranking.ReadPage(0, 1).TotalCount, Is.EqualTo(ordinaryPlays));
                 if (expected == DanOutcome.Interrupted)
                 {
@@ -1100,8 +2038,13 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(coreEntries, Is.EqualTo(2));
                 var attempt = profile.ReadDanHistory().Single();
                 Assert.That(attempt.Songs.Select(s => s.StartingLife), Is.EqualTo(new[] { life, life - 1 }));
-                Assert.That(attempt.Songs.Select(s => s.Score.life), Is.EqualTo(new[] { life - 1, life - 2 }));
+                Assert.That(attempt.Songs.Select(s => s.Score.life), Is.EqualTo(new[] { life - 1, Mathf.Max(0, life - 2) }));
                 Assert.That(attempt.Outcome, Is.EqualTo(expected));
+                if (finishAll)
+                {
+                    Assert.That(attempt.Songs.Select(s => s.Kind), Is.EqualTo(new[] { PlayResultKind.Completed, PlayResultKind.Failed }));
+                    Assert.That(attempt.Songs.Select(song => song.Score.missCount), Is.EqualTo(new[] { 2, 1 }), "zero life still judges every song");
+                }
                 Assert.That(attempt.Songs.All(song => song.Ranked.HasValue), Is.True);
                 Assert.That(attempt.Songs.Select(song => song.PlayLevel), Is.EqualTo(new[] { 33, 33 }));
                 Assert.That(service.NewlyAwarded, Is.EqualTo(expected == DanOutcome.Passed));
@@ -1343,6 +2286,71 @@ namespace OpenSekai.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator ClipShowsSongInfoBeforeEachRoundAndFadesWhenLeavingFromPause()
+        {
+            yield return LibrarySceneBootsAndShowsThePage();
+            var settings = OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Load();
+            int? previousInfoMode = settings.CustomMusicScoreMusicInfoDisplayMode;
+            settings.CustomMusicScoreMusicInfoDisplayMode = LiveSettingData.MUSIC_INFO_DISPLAY_MODE_CUSTOM_SCORE;
+            try
+            {
+                var steps = new PracticeTemplate("clip", new[] { PracticeStep.Play(1f), PracticeStep.Play(0.5f) });
+                var request = new PlayRequest(Path.GetFullPath("Tools/fixtures/baseline_tap"), false, Sekai.SceneManager.Scene.Library)
+                {
+                    Practice = LibraryModes.Clip(1d, 1.5d, steps)
+                };
+                var start = PlayService.Instance.StartAsync(request, CancellationToken.None).AsTask();
+                yield return WaitFor(() => start.IsCompleted, BOOT_TIMEOUT_SECONDS, "starting the clip");
+                Assert.That(start.Result.Started, Is.True, start.Result.Message);
+
+                LiveFrontView front = null;
+                yield return WaitFor(() =>
+                {
+                    front = Object.FindFirstObjectByType<LiveFrontView>();
+                    return front != null && !front.IsIntroFinished && front.GetComponentInChildren<MusicInfoView>() != null;
+                }, BOOT_TIMEOUT_SECONDS, "showing song info before the first pass");
+                yield return WaitFor(() => Object.FindFirstObjectByType<ClipPassOverlay>() != null, BOOT_TIMEOUT_SECONDS, "starting the first round");
+                var judgeLane = front.GetComponentsInChildren<SpriteRenderer>(true).Single(sprite => sprite.name == "JudgeLane");
+                var lifeView = front.GetComponentInChildren<LifeView>();
+                var pauseButton = (SpriteRenderer)typeof(LifeView).GetField("pauseButton", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(lifeView);
+                bool Visible(SpriteRenderer sprite) => sprite.enabled && sprite.gameObject.activeInHierarchy && sprite.color.a > 0.5f;
+                bool HudVisible() => Visible(judgeLane) && Visible(pauseButton);
+                var overlay = Object.FindFirstObjectByType<ClipPassOverlay>();
+                var cover = overlay.GetComponent<CanvasGroup>();
+                var countdown = front.GetComponentInChildren<CountdownView>(true).transform;
+                bool CountdownVisible() => countdown.Cast<Transform>().Any(digit => digit.gameObject.activeInHierarchy);
+                yield return WaitFor(() => cover.alpha > 0f && cover.alpha < 1f && HudVisible(), 3f, "revealing the chart and HUD together");
+                Assert.That(CountdownVisible(), Is.False);
+                Assert.That(overlay.GetComponentInChildren<TextMeshProUGUI>().text, Is.Empty);
+                yield return WaitFor(() => cover.alpha == 0f && CountdownVisible(), 4f, "counting in after the opening reveal");
+                var rateLabel = overlay.transform.Find("Rate").GetComponent<TextMeshProUGUI>();
+                yield return WaitFor(() => cover.alpha > 0f && cover.alpha < 1f, BOOT_TIMEOUT_SECONDS, "covering the end of the pass");
+                Assert.That(rateLabel.text, Is.EqualTo("1x"), "the cover comes in on the rate just played");
+                yield return WaitFor(() => cover.alpha == 1f && rateLabel.text == "0.5x", 2f, "taking the next rate under the cover");
+                Assert.That(CountdownVisible(), Is.False);
+                yield return WaitFor(() => cover.alpha > 0f && cover.alpha < 1f, 2f, "revealing the next pass");
+                Assert.That(CountdownVisible(), Is.False);
+                yield return WaitFor(() => cover.alpha == 0f && CountdownVisible(), 4f, "counting in with the cover gone");
+                yield return WaitFor(() => !front.IsIntroFinished && front.GetComponentInChildren<MusicInfoView>() != null,
+                    BOOT_TIMEOUT_SECONDS, "reopening song info after the last pass");
+                yield return WaitFor(() => Object.FindFirstObjectByType<ClipPassOverlay>() != null, BOOT_TIMEOUT_SECONDS, "starting the next round");
+                var nextCover = Object.FindFirstObjectByType<ClipPassOverlay>().GetComponent<CanvasGroup>();
+                yield return WaitFor(() => nextCover.alpha > 0f && nextCover.alpha < 1f && HudVisible(), 3f, "revealing the chart and HUD again after retry");
+                yield return WaitFor(() => nextCover.alpha == 0f && CountdownVisible(), 4f, "counting in after the retry reveal");
+
+                Object.FindFirstObjectByType<SoloLiveController>().Pause();
+                var pause = Object.FindFirstObjectByType<LivePausePanel>();
+                var quit = pause.GetComponentsInChildren<Button>().Single(button => button.name == "Quit");
+                quit.onClick.Invoke();
+                quit.onClick.Invoke();
+                var fade = (SpriteRenderer)typeof(LiveFrontView).GetField("fade", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(front);
+                yield return WaitFor(() => fade.enabled && fade.color.a > 0f && fade.color.a < 1f, 2f, "fading the live before returning");
+                yield return WaitFor(() => SceneLoader.GetActiveScene().name == "Library", BOOT_TIMEOUT_SECONDS, "returning to the library");
+            }
+            finally { settings.CustomMusicScoreMusicInfoDisplayMode = previousInfoMode; }
+        }
+
         private static void StartThroughLibraryRetry(string directory, bool isAuto = true)
         {
             var library = Object.FindFirstObjectByType<LibraryScreen>();
@@ -1352,6 +2360,27 @@ namespace OpenSekai.Tests.PlayMode
             var retry = panel.GetComponentsInChildren<Button>(true).SingleOrDefault(button => button.name == "Retry");
             Assert.That(retry, Is.Not.Null, "the result page should wire its retry button");
             retry.onClick.Invoke();
+        }
+
+        private static void WriteShortLegacyPackage(string directory, string id)
+        {
+            var manifest = new SongPackageManifest
+            {
+                formatVersion = 1,
+                id = id,
+                title = "Short playback test",
+                scoreFileName = "score.json",
+                audioFileName = "audio.wav",
+                playLevel = 1
+            };
+            var package = new SongPackage(directory, manifest);
+            File.WriteAllText(package.ManifestPath, Newtonsoft.Json.JsonConvert.SerializeObject(manifest));
+            var chart = new ChartDocument { MusicScoreTicksMax = 2880 };
+            chart.MusicScoreEventDataList.Add(new ChartEvent { id = 1, eventType = ChartEventType.BPM, changeValue = 120 });
+            chart.NoteList.Add(new ChartNote(1, 480, 4, 6, NoteCategory.Normal));
+            chart.NoteList.Add(new ChartNote(2, 1440, 5, 7, NoteCategory.Normal));
+            OpenSekai.Infrastructure.Charts.ChartFileReader.Write(package, chart);
+            WriteTimingWave(package.AudioPath);
         }
 
         private static void WriteNextRushTimingPackage(string directory)
@@ -1377,9 +2406,14 @@ namespace OpenSekai.Tests.PlayMode
                 ]
             }");
 
+            WriteTimingWave(Path.Combine(directory, "audio.wav"));
+        }
+
+        private static void WriteTimingWave(string path)
+        {
             const int SAMPLE_RATE = 16000;
             const int SAMPLES = 4 * SAMPLE_RATE;
-            using var wav = new BinaryWriter(File.Create(Path.Combine(directory, "audio.wav")));
+            using var wav = new BinaryWriter(File.Create(path));
             void Header(string value) => wav.Write(System.Text.Encoding.ASCII.GetBytes(value));
             Header("RIFF");
             wav.Write(36 + 2 * SAMPLES);

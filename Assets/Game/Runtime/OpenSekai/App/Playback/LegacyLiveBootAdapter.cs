@@ -2,6 +2,7 @@ using System;
 using Sekai;
 using Sekai.Live;
 using OpenSekai.Shared.Packages;
+using OpenSekai.Shared.Playback;
 
 namespace OpenSekai.App.Playback
 {
@@ -37,6 +38,7 @@ namespace OpenSekai.App.Playback
                 MVQualityType = settings.QualityType,
                 MusicCategory = category,
                 IsAuto = request.IsAuto,
+                Practice = request.Practice,
                 IsCustomMusicScore = true,
                 IsOfficialMusicScore = false,
                 ReturnScreenType = MenuScreenType.MusicScoreMakerTop,
@@ -64,7 +66,8 @@ namespace OpenSekai.App.Playback
             boot.MusicData.MusicScore = score;
             boot.MusicData.StartMusicTimeMs = 0L;
             boot.MusicData.NativeBgmOffsetSeconds = session.Chart.NextRush?.BgmOffset;
-            boot.MusicData.PlayStartEffectEnabled = !settings.SkipsCustomMusicScoreMusicInfo;
+            boot.MusicData.PlayStartEffectEnabled = !settings.SkipsCustomMusicScoreMusicInfo &&
+                (request.Practice == null || request.Practice.Kind != PracticePlanKind.Pick);
             return boot;
         }
 

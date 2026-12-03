@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Cysharp.Threading.Tasks;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Packages;
@@ -32,26 +33,36 @@ namespace OpenSekai.App.UI
         private const float SWATCH = 44f;
         private const float BUTTON_WIDTH = 200f;
 
-        private readonly RectTransform _root;
-        private readonly LibraryModal _modal;
-        private readonly DanLibraryPicker _libraryPicker;
-        private readonly RectTransform _songContent;
-        private readonly ScrollRect _songScroll;
-        private readonly TextMeshProUGUI _songCount;
+        private RectTransform _root;
+        private bool _hashing;
+        private bool _disposed;
+        private LibraryModal _modal;
+        private DanLibraryPicker _libraryPicker;
+        private RectTransform _songContent;
+        private ScrollRect _songScroll;
+        private TextMeshProUGUI _songCount;
         private readonly List<SongRow> _rows = new List<SongRow>();
         private readonly List<string> _links = new List<string>();
-        private readonly MedalPlate _preview;
-        private readonly TMP_InputField _label;
-        private readonly TMP_InputField _color;
-        private readonly TMP_InputField _life;
+        private readonly List<string> _rates = new List<string>();
+        private TMP_InputField _restSeconds;
+        private Button _pauseToggle;
+        private Button _failToggle;
+        private Button _restToggle;
+        private bool _allowPause;
+        private bool _failOnZero;
+        private bool _restEnabled;
+        private MedalPlate _preview;
+        private TMP_InputField _label;
+        private TMP_InputField _color;
+        private TMP_InputField _life;
         private readonly TMP_InputField[] _damage = new TMP_InputField[5];
         private readonly List<(string Id, Image Ring, RectTransform Art)> _emblems = new List<(string, Image, RectTransform)>();
         private readonly List<(string Hex, Image Ring)> _swatches = new List<(string, Image)>();
         private readonly List<(Image Chip, Image Ring, TextMeshProUGUI Label)> _tiers = new List<(Image, Image, TextMeshProUGUI)>();
-        private readonly TextMeshProUGUI _gradeLabel;
-        private readonly MedalGradePicker _gradePicker;
-        private readonly TextMeshProUGUI _message;
-        private readonly Button _save;
+        private TextMeshProUGUI _gradeLabel;
+        private MedalGradePicker _gradePicker;
+        private TextMeshProUGUI _message;
+        private Button _save;
         private readonly Func<DanDefinition, DanDefinition, bool> _onSave;
         private readonly Action<string> _toast;
         private DanDefinition _source;
@@ -61,15 +72,28 @@ namespace OpenSekai.App.UI
         private string _grade;
 
         /// <param name="onSave">Gets the definition being edited (null for a new one) and the new one; true closes the card.</param>
-        internal DanEditorPanel(RectTransform layer, Func<DanDefinition, DanDefinition, bool> onSave, Action<string> toast)
+        /// <param name="stepwise">Leave the build to the owner, a piece per step, through <see cref="Steps"/>.</param>
+        internal DanEditorPanel(RectTransform layer, Func<DanDefinition, DanDefinition, bool> onSave, Action<string> toast,
+            bool stepwise = false)
         {
             _onSave = onSave;
             _toast = toast;
+            Steps = Build(layer);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the card is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(RectTransform layer)
+        {
             _root = LibraryUi.CreateRect("DanEditor", layer);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "新建段位", Close, withSubtitle: true);
+            _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "新建段位", Close, withSubtitle: true, scrimCloses: false);
             RectTransform body = _modal.Body;
             Vector2 topLeft = new Vector2(0f, 1f);
+
+            yield return null;
 
             // ---------------------------------------------------------------- songs
             RectTransform left = LibraryUi.CreateRect("Songs", body);
@@ -96,13 +120,33 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Outline((Image)library.targetGraphic, SMALL_HEIGHT * 0.5f);
             LibraryWidgets.Place((RectTransform)library.transform, Vector2.one, Vector2.one, new Vector2(-360f, 0f),
                 new Vector2(176f, SMALL_HEIGHT));
+            yield return null;
             _libraryPicker = new DanLibraryPicker(layer, PickLibrarySong);
+            yield return null;
+
+            RectTransform rules = LibraryUi.CreateRect("Rules", left);
+            LibraryWidgets.TopStrip(rules, 0f, 0f, SMALL_HEIGHT + 12f, SMALL_HEIGHT);
+            Button Rule(string id, float x, float width, Action toggle)
+            {
+                var button = LibraryWidgets.PillButton(id, rules, string.Empty, () => { toggle(); RefreshRules(); }, width, SMALL_HEIGHT,
+                    LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 18f);
+                LibraryWidgets.Place((RectTransform)button.transform, topLeft, topLeft, new Vector2(x, 0f), new Vector2(width, SMALL_HEIGHT));
+                return button;
+            }
+            _pauseToggle = Rule("AllowPause", 0f, 175f, () => _allowPause = !_allowPause);
+            _failToggle = Rule("FailOnZero", 183f, 220f, () => _failOnZero = !_failOnZero);
+            _restToggle = Rule("RestEnabled", 411f, 190f, () => _restEnabled = !_restEnabled);
+            _restSeconds = LibraryWidgets.TextField("RestSeconds", rules, SMALL_HEIGHT, "休息秒数", null, 20f);
+            _restSeconds.contentType = TMP_InputField.ContentType.DecimalNumber;
+            LibraryWidgets.Place((RectTransform)_restSeconds.transform, topLeft, topLeft, new Vector2(609f, 0f), new Vector2(165f, SMALL_HEIGHT));
 
             Image well = PackWidgets.Group(left, "Well");
-            LibraryWidgets.Inset(well.rectTransform, 0f, 0f, 0f, SMALL_HEIGHT + 16f);
+            LibraryWidgets.Inset(well.rectTransform, 0f, 0f, 0f, 2f * SMALL_HEIGHT + 24f);
             RectTransform listArea = LibraryUi.CreateRect("ListArea", well.transform);
             LibraryWidgets.Inset(listArea, 12f, 12f, 12f, 12f);
             _songContent = PackWidgets.Scroll(listArea, out _songScroll);
+
+            yield return null;
 
             // ---------------------------------------------------------------- plate
             RectTransform right = LibraryUi.CreateRect("Style", body);
@@ -120,6 +164,7 @@ namespace OpenSekai.App.UI
             _label.onValidateInput = (text, index, character) => char.IsControl(character) ? '\0' : character;
             _label.onValueChanged.AddListener(_ => OnStyleChanged());
 
+            yield return null;
             top += 28f + FIELD_HEIGHT + 12f;
             DanWidgets.Caption(right, "图案", 4f, top);
             RectTransform tiles = LibraryUi.CreateRect("Emblems", right);
@@ -144,6 +189,7 @@ namespace OpenSekai.App.UI
                 _emblems.Add((id, ring, art));
             }
 
+            yield return null;
             top += 28f + TILE + 12f;
             DanWidgets.Caption(right, "颜色", 4f, top);
             RectTransform swatches = LibraryUi.CreateRect("Swatches", right);
@@ -178,8 +224,8 @@ namespace OpenSekai.App.UI
 
             top += 28f + FIELD_HEIGHT + 10f;
             const float GRADE_WIDTH = 190f;
-            DanWidgets.Caption(right, "阶位（决定边框）", 4f, top, 260f);
-            DanWidgets.Caption(right, "等级", width - GRADE_WIDTH + 4f, top, GRADE_WIDTH);
+            DanWidgets.Caption(right, "段位牌阶位（决定边框）", 4f, top, 260f);
+            DanWidgets.Caption(right, "段位牌等级", width - GRADE_WIDTH + 4f, top, GRADE_WIDTH);
             RectTransform medalRow = LibraryUi.CreateRect("Medal", right);
             LibraryWidgets.TopStrip(medalRow, 0f, 0f, top + 28f, TIER_HEIGHT);
             float tierWidth = (width - GRADE_WIDTH - 20f - 8f * MedalTiers.TOP) / (MedalTiers.TOP + 1);
@@ -211,14 +257,17 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Inset(_gradeLabel.rectTransform, 20f, 0f, 44f, 0f);
             Image gradeArrow = LibraryWidgets.Icon(grade.transform, LibraryIcon.ChevronRight, LibraryTheme.Colors.TextMuted, 20f);
             LibraryWidgets.Place(gradeArrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-20f, 0f), new Vector2(20f, 20f));
-            _gradePicker = new MedalGradePicker(layer, picked => ChooseGrade(picked));
+            yield return null;
+            _gradePicker = new MedalGradePicker(layer, picked => ChooseGrade(picked), stepwise: true);
+            while (_gradePicker.Steps.MoveNext()) yield return null;
+            yield return null;
 
             top += 28f + TIER_HEIGHT + 12f;
-            DanWidgets.Caption(right, "初始生命与每个判定的扣血", 4f, top);
+            DanWidgets.Caption(right, "初始生命值与各判定的扣减值", 4f, top);
             RectTransform lifeRow = LibraryUi.CreateRect("Life", right);
             LibraryWidgets.TopStrip(lifeRow, 0f, 0f, top + 28f, FIELD_HEIGHT + 24f);
             const float LIFE_WIDTH = 150f;
-            TextMeshProUGUI lifeName = LibraryWidgets.Label("LifeName", lifeRow, "初始生命", 14f, DanCopy.Life, FontStyles.Bold,
+            TextMeshProUGUI lifeName = LibraryWidgets.Label("LifeName", lifeRow, "初始生命值", 14f, DanCopy.Life, FontStyles.Bold,
                 TextAlignmentOptions.Center);
             LibraryWidgets.Place(lifeName.rectTransform, topLeft, topLeft, Vector2.zero, new Vector2(LIFE_WIDTH, 20f));
             _life = DanWidgets.NumberField(lifeRow, "InitialLife", FIELD_HEIGHT);
@@ -240,6 +289,8 @@ namespace OpenSekai.App.UI
                 _damage[i].onValueChanged.AddListener(_ => ClearMessage());
             }
 
+            yield return null;
+
             // ---------------------------------------------------------------- footer
             float height = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
             _message = LibraryWidgets.Label("Message", body, string.Empty, 19f, LibraryTheme.Colors.TextMuted);
@@ -259,14 +310,17 @@ namespace OpenSekai.App.UI
 
         internal bool IsOpen => _modal.IsOpen;
 
+        /// <summary>The live plate preview beside the style fields.</summary>
+        internal MedalPlate Preview => _preview;
+
         /// <summary>Opens the card on <paramref name="source"/>'s fields, or on a fresh two-song 段位 when null.</summary>
         internal void Open(DanDefinition source)
         {
             _source = source;
             _modal.Title.text = source == null ? "新建段位" : "编辑段位";
             _modal.Subtitle.text = source == null
-                ? "从曲库选择谱面或粘贴 Sonolus 关卡链接，再设定扣血与段位牌"
-                : "保存后成为一个新的段位；原来的段位、通关记录和已取得的段位牌都会保留";
+                ? "从曲库选择谱面或粘贴 Sonolus 谱面链接，再设定挑战规则与段位牌"
+                : "另存为一套新段位，原段位及其挑战记录和段位牌仍可查看";
             if (source != null) Load(source);
             else LoadFresh();
             _modal.Open();
@@ -289,6 +343,7 @@ namespace OpenSekai.App.UI
 
         public void Dispose()
         {
+            _disposed = true;
             _preview.Dispose();
             _libraryPicker.Dispose();
             _gradePicker.Dispose();
@@ -297,11 +352,31 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- the form
 
+        private void RefreshRules()
+        {
+            _pauseToggle.GetComponentInChildren<TextMeshProUGUI>().text = _allowPause ? "暂停：允许" : "暂停：禁止";
+            _failToggle.GetComponentInChildren<TextMeshProUGUI>().text = _failOnZero ? "耗尽时立即失败" : "耗尽后打完整套";
+            _restToggle.GetComponentInChildren<TextMeshProUGUI>().text = _restEnabled ? "曲间休息（秒）" : "曲间休息：关";
+            _restSeconds.interactable = _restEnabled;
+        }
+
+        private void AddRow(string link)
+        {
+            _links.Add(link);
+            _rates.Add("1");
+        }
+
         private void LoadFresh()
         {
             _links.Clear();
-            _links.Add(string.Empty);
-            _links.Add(string.Empty);
+            _rates.Clear();
+            AddRow(string.Empty);
+            AddRow(string.Empty);
+            _allowPause = true;
+            _failOnZero = false;
+            _restEnabled = true;
+            _restSeconds.SetTextWithoutNotify(DanDefinition.DEFAULT_REST_SECONDS.ToString(CultureInfo.InvariantCulture));
+            RefreshRules();
             _label.SetTextWithoutNotify(string.Empty);
             _life.SetTextWithoutNotify("100");
             int[] costs = { 0, 1, 3, 6, 10 };
@@ -318,6 +393,13 @@ namespace OpenSekai.App.UI
         {
             _links.Clear();
             _links.AddRange(definition.Songs);
+            _rates.Clear();
+            foreach (float rate in definition.SongRates) _rates.Add(rate.ToString("R", CultureInfo.InvariantCulture));
+            _allowPause = definition.AllowPause;
+            _failOnZero = definition.FailOnZero;
+            _restEnabled = definition.RestEnabled;
+            _restSeconds.SetTextWithoutNotify(definition.RestSeconds.ToString("R", CultureInfo.InvariantCulture));
+            RefreshRules();
             _label.SetTextWithoutNotify(definition.Label);
             _life.SetTextWithoutNotify(definition.InitialLife.ToString(CultureInfo.InvariantCulture));
             for (int i = 0; i < 5; i++)
@@ -422,7 +504,8 @@ namespace OpenSekai.App.UI
         {
             string label = (_label.text ?? string.Empty).Trim();
             _preview.SetLook(new MedalLook(label.Length > 0 ? label : "段位名", _emblem, null, DanStyles.ParseColor(_colorHex), _tier, _grade, true));
-            _preview.SetLocked(label.Length == 0);
+            // Lit while it is being made: a plate turns grey only once it is saved and not yet passed.
+            _preview.SetLocked(false);
             DanWidgets.SetFieldError(_label, false);
         }
 
@@ -430,7 +513,7 @@ namespace OpenSekai.App.UI
 
         private void AddEmpty()
         {
-            _links.Add(string.Empty);
+            AddRow(string.Empty);
             RebuildRows();
             ScrollToEnd();
             ClearMessage();
@@ -444,13 +527,31 @@ namespace OpenSekai.App.UI
 
         private void PickLibrarySong(SongPackageItem item)
         {
+            if (_hashing) return;
+            PickLibrarySongAsync(item).Forget();
+        }
+
+        private async UniTaskVoid PickLibrarySongAsync(SongPackageItem item)
+        {
             string reference;
-            try { reference = DanLibrarySong.ReferenceFor(item); }
+            _hashing = true;
+            try
+            {
+                // A song never hashed before costs a full read of its audio: off the main thread (R-D-g4).
+                string audio = item.Entry.AudioPath;
+                await UniTask.RunOnThreadPool(() => DanLibrarySong.AudioHashOf(audio));
+                reference = DanLibrarySong.ReferenceFor(item);
+            }
             catch (Exception exception) when (exception is System.IO.IOException or System.IO.InvalidDataException
                 or UnauthorizedAccessException or FormatException)
             {
                 reference = null;
             }
+            finally
+            {
+                _hashing = false;
+            }
+            if (_disposed || !_libraryPicker.IsOpen) return;
             if (reference == null)
             {
                 _libraryPicker.SetMessage("无法读取这个曲包，请刷新曲库后重试");
@@ -458,7 +559,7 @@ namespace OpenSekai.App.UI
             }
 
             int empty = _links.FindIndex(string.IsNullOrWhiteSpace);
-            if (empty < 0) _links.Add(reference);
+            if (empty < 0) AddRow(reference);
             else _links[empty] = reference;
             _libraryPicker.Close();
             RebuildRows();
@@ -500,20 +601,21 @@ namespace OpenSekai.App.UI
             {
                 while (next < _links.Count && !string.IsNullOrWhiteSpace(_links[next])) next++;
                 if (next < _links.Count) _links[next] = link;
-                else _links.Add(link);
+                else AddRow(link);
             }
 
             RebuildRows();
             ScrollToEnd();
             ClearMessage();
             UiSound.Play(UiCue.Success);
-            _toast?.Invoke("已添加 " + links.Count + " 首谱面");
+            _toast?.Invoke("已添加 " + links.Count + " 首曲目");
         }
 
         private void Move(int index, int direction)
         {
             int target = index + direction;
             if (target < 0 || target >= _links.Count) return;
+            (_rates[index], _rates[target]) = (_rates[target], _rates[index]);
             (_links[index], _links[target]) = (_links[target], _links[index]);
             UiSound.Play(UiCue.Select);
             RebuildRows();
@@ -523,8 +625,9 @@ namespace OpenSekai.App.UI
         private void Remove(int index)
         {
             if (index < 0 || index >= _links.Count) return;
+            _rates.RemoveAt(index);
             _links.RemoveAt(index);
-            if (_links.Count == 0) _links.Add(string.Empty);
+            if (_links.Count == 0) AddRow(string.Empty);
             UiSound.Play(UiCue.Delete);
             RebuildRows();
             ClearMessage();
@@ -591,18 +694,38 @@ namespace OpenSekai.App.UI
             ClearMessage();
             var links = new List<string>();
             var rows = new List<int>();
+            var rates = new List<float>();
             for (int i = 0; i < _links.Count; i++)
             {
                 if (string.IsNullOrWhiteSpace(_links[i])) continue;
+                if (!float.TryParse(_rates[i], NumberStyles.Float, CultureInfo.InvariantCulture, out float rate) ||
+                    !(rate >= PracticeStep.MIN_SPEED && rate <= PracticeStep.MAX_SPEED))
+                {
+                    DanWidgets.SetFieldError(_rows[i].Rate, true);
+                    ShowError($"第 {i + 1} 首的播放倍速须在 {PracticeStep.MIN_SPEED} 至 {PracticeStep.MAX_SPEED} 之间。");
+                    return null;
+                }
+                rates.Add(rate);
                 links.Add(_links[i].Trim());
                 rows.Add(i);
             }
 
+            if (!float.TryParse(_restSeconds.text, NumberStyles.Float, CultureInfo.InvariantCulture, out float seconds) ||
+                !float.IsFinite(seconds) || seconds < 0)
+            {
+                if (_restEnabled)
+                {
+                    DanWidgets.SetFieldError(_restSeconds, true);
+                    ShowError("请填写非负的休息秒数。");
+                    return null;
+                }
+                seconds = DanDefinition.DEFAULT_REST_SECONDS;
+            }
             int? life = DanWidgets.ReadNumber(_life);
             if (life == null || life.Value <= 0)
             {
                 DanWidgets.SetFieldError(_life, true);
-                ShowError("初始生命需要是大于 0 的整数");
+                ShowError("初始生命值需要是大于 0 的整数");
                 return null;
             }
 
@@ -613,7 +736,7 @@ namespace OpenSekai.App.UI
                 if (cost == null)
                 {
                     DanWidgets.SetFieldError(_damage[i], true);
-                    ShowError("请填写 " + DanCopy.JudgeNames[i] + " 的扣血，不扣血就填 0");
+                    ShowError("请填写 " + DanCopy.JudgeNames[i] + " 扣除的生命值，不扣除就填 0");
                     return null;
                 }
 
@@ -623,7 +746,7 @@ namespace OpenSekai.App.UI
             try
             {
                 return new DanDefinition(life.Value, new DanDamage(costs[0], costs[1], costs[2], costs[3], costs[4]), links,
-                    _label.text, _emblem, _colorHex, _tier, _grade);
+                    _label.text, _emblem, _colorHex, _tier, _grade, _allowPause, _failOnZero, _restEnabled, seconds, rates);
             }
             catch (DanFieldException exception)
             {
@@ -662,12 +785,17 @@ namespace OpenSekai.App.UI
 
         private void ClearMessage()
         {
-            _message.text = "每次判定按上表扣血，生命在哪一首归零就止步在哪一首";
+            _message.text = string.Empty;
             _message.color = LibraryTheme.Colors.TextMuted;
             DanWidgets.SetFieldError(_life, false);
             foreach (TMP_InputField field in _damage) DanWidgets.SetFieldError(field, false);
             DanWidgets.SetFieldError(_label, false);
-            foreach (SongRow row in _rows) row.SetError(false);
+            DanWidgets.SetFieldError(_restSeconds, false);
+            foreach (SongRow row in _rows)
+            {
+                row.SetError(false);
+                DanWidgets.SetFieldError(row.Rate, false);
+            }
         }
 
         private void DeactivateFields()
@@ -676,7 +804,12 @@ namespace OpenSekai.App.UI
             _color.DeactivateInputField();
             _life.DeactivateInputField();
             foreach (TMP_InputField field in _damage) field.DeactivateInputField();
-            foreach (SongRow row in _rows) row.Link.DeactivateInputField();
+            _restSeconds.DeactivateInputField();
+            foreach (SongRow row in _rows)
+            {
+                row.Link.DeactivateInputField();
+                row.Rate.DeactivateInputField();
+            }
         }
 
         /// <summary>One song of the form: its number, the link, what the link names, and the move and remove buttons.</summary>
@@ -712,6 +845,18 @@ namespace OpenSekai.App.UI
                 LibraryUi.Stretch(_number.rectTransform);
 
                 float right = 14f + BUTTON * 3f + 16f;
+                Rate = LibraryWidgets.TextField("PlaybackRate", Root, 52f, "倍速", null, 19f);
+                Rate.contentType = TMP_InputField.ContentType.DecimalNumber;
+                LibraryWidgets.Place((RectTransform)Rate.transform, Vector2.one, Vector2.one,
+                    new Vector2(-right, -12f), new Vector2(112f, 52f));
+                Rate.onValueChanged.AddListener(value =>
+                {
+                    if (_index < _owner._rates.Count) _owner._rates[_index] = value;
+                    DanWidgets.SetFieldError(Rate, false);
+                });
+                var rateLabel = LibraryWidgets.Label("RateLabel", Root, "播放倍速", 16f, LibraryTheme.Colors.TextMuted);
+                LibraryWidgets.Place(rateLabel.rectTransform, Vector2.one, Vector2.one, new Vector2(-right, -68f), new Vector2(112f, 24f));
+                right += 120f;
                 Link = LibraryWidgets.TextField("Link", Root, 52f, "粘贴谱面分享链接", null, 19f);
                 Link.textComponent.richText = false;
                 Link.characterLimit = 2048;
@@ -736,10 +881,12 @@ namespace OpenSekai.App.UI
 
             internal RectTransform Root { get; }
             internal TMP_InputField Link { get; }
+            internal TMP_InputField Rate { get; }
 
             internal void Bind(int index, string link, int count)
             {
                 _index = index;
+                Rate.SetTextWithoutNotify(_owner._rates[index]);
                 _number.text = (index + 1).ToString(CultureInfo.InvariantCulture);
                 Link.readOnly = DanLibrarySong.TryParse(link, out var librarySong);
                 Link.SetTextWithoutNotify(librarySong?.Title ?? link ?? string.Empty);
@@ -766,6 +913,7 @@ namespace OpenSekai.App.UI
             /// <param name="lookUp">Also check whether the chart is already on this device (reads the install index).</param>
             private void Describe(bool lookUp)
             {
+                if (_index >= _owner._links.Count) return;
                 string link = _owner._links[_index];
                 if (string.IsNullOrWhiteSpace(link))
                 {

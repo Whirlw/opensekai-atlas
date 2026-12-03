@@ -16,7 +16,6 @@ namespace Sekai.EditorTools
 	public static class OpenSekaiAssetBundleBuildPipeline
 	{
 		private const string MENU_PATH = "OpenSekai/AssetBundles/Build Asset Bundles And Info";
-		private const string CACHE_ROOT_NAME = "data";
 		private const string DEFAULT_CATEGORY = "StartApp";
 		private const string ASSET_BUNDLE_INFO_FILE_NAME = "AssetBundleInfo.bytes";
 		private const string STREAMING_DATA_RELATIVE_PATH = "Assets/StreamingAssets/data";

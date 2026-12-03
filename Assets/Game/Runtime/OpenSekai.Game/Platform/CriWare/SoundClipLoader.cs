@@ -30,16 +30,6 @@ namespace CriWare
 			}
 		}
 
-		public static void LoadText(string url, Action<string> onDone)
-		{
-			Instance.StartCoroutine(LoadTextRoutine(url, onDone));
-		}
-
-		public static void LoadClip(string url, Action<AudioClip> onDone)
-		{
-			Instance.StartCoroutine(LoadClipRoutine(url, onDone));
-		}
-
 		private static IEnumerator LoadTextRoutine(string url, Action<string> onDone)
 		{
 			using (UnityWebRequest request = UnityWebRequest.Get(url))

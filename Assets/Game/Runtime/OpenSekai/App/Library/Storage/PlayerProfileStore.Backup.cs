@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using OpenSekai.Shared.Packages;
-using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Storage;
 using UnityEngine;
 
@@ -26,7 +25,9 @@ namespace OpenSekai.App.Library
         public IReadOnlyList<string> DanConflictingIds { get; internal set; }
         public int AchievementsAdded { get; internal set; }
         public int RetryStartsAdded { get; internal set; }
-        public bool HasChanges => RetryStartsAdded > 0 || Added > 0 || RestoresAppearance || DanDefinitionsAdded > 0 || DanAttemptsAdded > 0 || AchievementsAdded > 0;
+        public int PurchasesAdded { get; internal set; }
+        public int PurchasesRemoved { get; internal set; }
+        public bool HasChanges => PurchasesRemoved > 0 || PurchasesAdded > 0 || RetryStartsAdded > 0 || Added > 0 || RestoresAppearance || DanDefinitionsAdded > 0 || DanAttemptsAdded > 0 || AchievementsAdded > 0;
         public bool RestoresAppearance { get; internal set; }
         public PlayerProfileSnapshot Result { get; internal set; }
 
@@ -40,6 +41,7 @@ namespace OpenSekai.App.Library
         private RankingHistory _preparedHistory;
         private PlayHistorySummaryCache _preparedSummaries;
         private long _previewHistoryLength;
+        private string _previewFingerprint;
         private bool _busy;
 
         private void RequireIdle()
@@ -47,11 +49,14 @@ namespace OpenSekai.App.Library
             if (_busy) throw new InvalidOperationException("A backup operation is in progress.");
         }
 
+        /// <summary>History lines the last export left out because they could not be read; 0 when none.</summary>
+        public int LastExportSkippedRows { get; private set; }
+
         public void ExportBackup(string destination)
         {
             RequireIdle();
             long bytes = HistoryLength();
-            ProfileBackupArchive.Write(destination, HistoryPath, ReadAppearance(), ReadDanArchive(), ReadClaims());
+            LastExportSkippedRows = ProfileBackupArchive.Write(destination, HistoryPath, ReadAppearance(), DanWithoutDebugSlots(), ReadClaims(), Spending);
             MarkBackupSaved(_directory, bytes);
         }
 
@@ -61,20 +66,19 @@ namespace OpenSekai.App.Library
             MarkBackupSaved(copy.Directory, copy.Bytes);
         }
 
-        internal Task<(string Directory, long Bytes)> WriteBackupCopyAsync(string destination, CancellationToken cancel)
+        internal async Task<(string Directory, long Bytes)> WriteBackupCopyAsync(string destination, CancellationToken cancel)
         {
             RequireIdle();
             string directory = _directory;
             string history = HistoryPath;
             long bytes = HistoryLength();
             var appearance = ReadAppearance();
-            var dan = ReadDanArchive();
+            var dan = DanWithoutDebugSlots();
             var claims = ReadClaims();
-            return RunBackupAsync(() =>
-            {
-                ProfileBackupArchive.Write(destination, history, appearance, dan, claims, cancel);
-                return (directory, bytes);
-            }, cancel);
+            var spending = Spending;
+            LastExportSkippedRows = await RunBackupAsync(
+                () => ProfileBackupArchive.Write(destination, history, appearance, dan, claims, spending, cancel), cancel);
+            return (directory, bytes);
         }
 
         public Task<ProfileImportPreview> PreviewBackupAsync(string zipPath, CancellationToken cancel = default)
@@ -82,7 +86,9 @@ namespace OpenSekai.App.Library
             RequireIdle();
             long bytes = HistoryLength();
             var before = ReadAchievements();
-            return RunBackupAsync(() => Prepare(zipPath, bytes, before, cancel), cancel);
+            var debug = DebugProfile;
+            string fingerprint = LocalFingerprint();
+            return RunBackupAsync(() => Prepare(zipPath, bytes, fingerprint, before, debug, cancel), cancel);
         }
 
         private async Task<T> RunBackupAsync<T>(Func<T> operation, CancellationToken cancel)
@@ -96,19 +102,19 @@ namespace OpenSekai.App.Library
         public ProfileImportPreview PreviewBackup(string zipPath)
         {
             RequireIdle();
-            return Prepare(zipPath, HistoryLength(), ReadAchievements(), default);
+            long bytes = HistoryLength();
+            var before = ReadAchievements();
+            return Prepare(zipPath, bytes, LocalFingerprint(), before, DebugProfile, default);
         }
 
-        private ProfileImportPreview Prepare(string zipPath, long bytes, IReadOnlyList<AchievementProgress> before, CancellationToken cancel)
+        private ProfileImportPreview Prepare(string zipPath, long bytes, string fingerprint, IReadOnlyList<AchievementProgress> before,
+            ProfileDebugGrants debug, CancellationToken cancel)
         {
             if (SongPackageStorage.ActivePlayerDirectory(_root) != _directory)
                 throw new InvalidOperationException("The active archive changed.");
             CancelPendingPreview();
             // Any unselected generation from an interrupted preview/commit is disposable.
-            if (Directory.Exists(Archives))
-                foreach (string previous in Directory.GetDirectories(Archives))
-                    if (previous != _directory && Guid.TryParseExact(Path.GetFileName(previous), "N", out _))
-                        DiscardDirectory(previous);
+            RetireInactiveGenerations();
 
             string id = Guid.NewGuid().ToString("N");
             string stage = Path.Combine(Archives, id);
@@ -116,7 +122,7 @@ namespace OpenSekai.App.Library
             try
             {
                 string incoming = Path.Combine(stage, "incoming.jsonl");
-                var (appearance, incomingDan, incomingClaims) = ProfileBackupArchive.Unpack(zipPath, incoming);
+                var (appearance, incomingDan, incomingClaims, incomingSpending) = ProfileBackupArchive.Unpack(zipPath, incoming);
                 string merged = Path.Combine(stage, ProfileBackupArchive.HISTORY);
                 var preview = Merge(incoming, merged, cancel);
                 File.Delete(incoming);
@@ -129,6 +135,12 @@ namespace OpenSekai.App.Library
                 preview.AchievementsAdded = claims.Merge(incomingClaims);
                 preview.RetryStartsAdded = claims.RetryCount - priorRetries;
                 File.WriteAllText(Path.Combine(stage, ACHIEVEMENTS_FILE), JsonConvert.SerializeObject(claims));
+                var spending = LoadSpending();
+                int localPurchases = spending.Count;
+                var addedPurchases = spending.Merge(incomingSpending);
+                // Keep the receipts until activation so even an interrupted commit can finish resetting equipped items.
+                if (spending.Count > 0)
+                    File.WriteAllText(Path.Combine(stage, SPENDING_FILE), JsonConvert.SerializeObject(spending));
                 if (!preview.RestoresAppearance) appearance = ReadAppearance();
                 File.WriteAllText(Path.Combine(stage, PROFILE_FILE), JsonConvert.SerializeObject(appearance));
                 var (history, summaries) = IndexHistory(merged);
@@ -137,10 +149,14 @@ namespace OpenSekai.App.Library
                 var after = claims.Apply(history);
                 var pending = new HashSet<string>(after.Where(goal => goal.State == AchievementState.Claimable).Select(goal => goal.Id));
                 preview.ReachedAchievementIds = AchievementIndex.NewlyReached(before, after).Where(pending.Contains).ToList().AsReadOnly();
-                preview.Result = new PlayerProfileSnapshot(appearance, history.Read(), dan, () => claims.Rewards(history));
+                var retained = spending.Reconcile(CoinIncome(history, claims), out long balance);
+                preview.PurchasesAdded = addedPurchases.Count(retained.ContainsId);
+                preview.PurchasesRemoved = localPurchases - (retained.Count - preview.PurchasesAdded);
+                preview.Result = new PlayerProfileSnapshot(appearance, history.Read(), dan, () => claims.Rewards(history), retained, balance, debug);
                 cancel.ThrowIfCancellationRequested();
                 preview.Id = id;
                 _previewHistoryLength = bytes;
+                _previewFingerprint = fingerprint;
                 _preparedHistory = history;
                 _preparedSummaries = summaries;
                 _preview = preview;
@@ -156,7 +172,9 @@ namespace OpenSekai.App.Library
         public PlayerProfileSnapshot ConfirmImport(string previewId)
         {
             RequirePreview(previewId);
-            if (HistoryLength() != _previewHistoryLength ||
+            // Any local write since the preview (a 段位 attempt, a claimed achievement, a purchase, a new
+            // name) would be overwritten by the preview's merged copies, not only a new history line (X-D3).
+            if (HistoryLength() != _previewHistoryLength || LocalFingerprint() != _previewFingerprint ||
                 SongPackageStorage.ActivePlayerDirectory(_root) != _directory)
             {
                 CancelPendingPreview();
@@ -171,6 +189,16 @@ namespace OpenSekai.App.Library
             History.TransferPendingTo(_preparedHistory);
             ActivateHistory(previewId, _preparedHistory, _preparedSummaries);
             ForgetPreview();
+            // The merge is in from here on. A failed write while settling the coins must not be
+            // reported as "nothing changed": the next coin read settles them again (R-D-g3).
+            try
+            {
+                ReadCoins();
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                UnityEngine.Debug.LogWarning("[Profile] The backup is in; settling the coins failed and will be retried: " + exception.Message);
+            }
             return result;
         }
 
@@ -212,6 +240,18 @@ namespace OpenSekai.App.Library
 
         private long HistoryLength() => File.Exists(HistoryPath) ? new FileInfo(HistoryPath).Length : 0;
 
+        /// <summary>Length and write time of every file a backup import replaces, as one comparable string.</summary>
+        private string LocalFingerprint()
+        {
+            var parts = new List<string>();
+            foreach (string path in new[] { HistoryPath, DanPath, ClaimsPath, SpendingPath, ProfilePath })
+            {
+                var file = new FileInfo(path);
+                parts.Add(file.Exists ? file.Length + ":" + file.LastWriteTimeUtc.Ticks : "-");
+            }
+            return string.Join("|", parts);
+        }
+
         private ProfileImportPreview Merge(string incoming, string merged, CancellationToken cancel)
         {
             var known = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -224,7 +264,9 @@ namespace OpenSekai.App.Library
                 foreach (string line in ProfileBackupArchive.LocalLines(HistoryPath))
                 {
                     cancel.ThrowIfCancellationRequested();
-                    // Preserve legacy, unknown fields and even a torn local line verbatim.
+                    // Legacy rows and unknown fields stay verbatim; a line export would leave out is dropped
+                    // here as well, so the merged journal can always be exported again (I2).
+                    if (ProfileBackupArchive.IsDamagedHistoryLine(line)) continue;
                     writer.WriteLine(line);
                     var row = ProfileBackupArchive.TryLocalRow(line);
                     if (row == null) continue;
@@ -238,9 +280,7 @@ namespace OpenSekai.App.Library
             {
                 cancel.ThrowIfCancellationRequested();
                 lineNumber++;
-                var row = ProfileBackupArchive.Parse(line);
-                var record = row.ToObject<CustomMusicScorePlayHistoryRecord>();
-                ValidateRecord(row, record, lineNumber);
+                var (row, record) = ProfileBackupArchive.ReadHistoryRow(line, lineNumber);
                 if (string.IsNullOrWhiteSpace(record.RecordId))
                 {
                     // In an empty journal even identical legacy runs can be restored verbatim.
@@ -265,22 +305,5 @@ namespace OpenSekai.App.Library
             return preview;
         }
 
-        private static void ValidateRecord(JObject row, CustomMusicScorePlayHistoryRecord record, int line)
-        {
-            if (row["schemaVersion"]?.Type != JTokenType.Integer || record.SchemaVersion < 1 || record.SchemaVersion > 3 ||
-                row["recordId"] != null && row["recordId"].Type != JTokenType.Null && row["recordId"].Type != JTokenType.String)
-                throw new InvalidDataException("Invalid history schema at line " + line);
-            if (record.SchemaVersion != 3) return;
-            if (!record.EndReason.HasValue || !Enum.IsDefined(typeof(PlayResultKind), record.EndReason.Value) ||
-                record.EndReason == PlayResultKind.LoadError || record.MaximumScore <= 0 ||
-                !RankingRules.SupportsFormula(record.FormulaVersion) || string.IsNullOrWhiteSpace(record.PlayedAtUtc))
-                throw new InvalidDataException("Invalid play at line " + line);
-            foreach (string field in _judgementFields)
-                if (row[field]?.Type != JTokenType.Integer || (long)row[field] < 0)
-                    throw new InvalidDataException("Invalid " + field + " at line " + line);
-        }
-
-        private static readonly string[] _judgementFields =
-            { "perfectCount", "greatCount", "goodCount", "badCount", "missCount", "totalScore", "totalComboCount" };
     }
 }

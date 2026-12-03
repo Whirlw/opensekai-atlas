@@ -9,6 +9,7 @@ using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
 using OpenSekai.Shared.Packages;
+using OpenSekai.Shared.Diagnostics;
 namespace OpenSekai.Shared.Audio
 {
     public sealed class PackageAudio
@@ -29,7 +30,7 @@ namespace OpenSekai.Shared.Audio
 				return false;
 			}
 
-			RegisterClip(Package, _audioClip, ownsClip: true);
+			using (FrameSpans.Measure("audio.register")) RegisterClip(Package, _audioClip, ownsClip: true);
 			return true;
 		}
 
@@ -125,7 +126,8 @@ namespace OpenSekai.Shared.Audio
 					return null;
 				}
 
-				AudioClip clip = DownloadHandlerAudioClip.GetContent(request);
+				AudioClip clip;
+				using (FrameSpans.Measure(stream ? "audio.streamClip" : "audio.decodeClip")) clip = DownloadHandlerAudioClip.GetContent(request);
 				if (clip != null)
 				{
 					clip.name = package.AudioCueName;

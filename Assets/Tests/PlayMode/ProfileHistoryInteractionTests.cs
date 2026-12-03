@@ -5,6 +5,7 @@ using System.Linq;
 using NUnit.Framework;
 using OpenSekai.App.Library;
 using OpenSekai.App.UI;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
@@ -14,6 +15,145 @@ namespace OpenSekai.Tests.PlayMode
 {
     public sealed class ProfileHistoryInteractionTests
     {
+        [UnityTest]
+        public IEnumerator PrebuiltProfileIconButtonLabelsStayVisibleOnPresentation()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "OpenSekai-ProfileLabels-" + Guid.NewGuid().ToString("N"));
+            var screen = ProfileScreen.Create(null, deferBuild: true);
+            try
+            {
+                screen.Store = new PlayerProfileStore(root);
+                screen.FinishBuild();
+                screen.SetPresented(true, false);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+
+                void AssertVisibleLabel(Button button, string caption)
+                {
+                    var label = button.GetComponentInChildren<TextMeshProUGUI>(true);
+                    Assert.That(label.text, Is.EqualTo(caption), button.name);
+                    Assert.That(label.isActiveAndEnabled, Is.True, button.name);
+                    Assert.That(label.rectTransform.rect.width, Is.GreaterThan(4f), button.name);
+                    Assert.That(label.textInfo.characterInfo.Take(label.textInfo.characterCount)
+                        .Count(character => character.isVisible), Is.EqualTo(caption.Length), button.name);
+                }
+
+                var page = screen.transform.Find("ProfileCanvas/ProfilePage");
+                Button Find(string name) => page.GetComponentsInChildren<Button>(true)
+                    .Single(button => button.name == name);
+                AssertVisibleLabel(Find("Import"), "导入备份");
+                AssertVisibleLabel(Find("Export"), "导出备份");
+                AssertVisibleLabel(Find("Edit"), "编辑资料");
+
+                Find("Edit").onClick.Invoke();
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var editor = screen.ModalLayer.Find("ProfileEdit");
+                AssertVisibleLabel(editor.GetComponentsInChildren<Button>(true)
+                    .Single(button => button.name == "Save"), "保存");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RefreshButtonsRebuildOnlyTheRewardsOnTheirOwnPage()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "OpenSekai-DebugUI-" + Guid.NewGuid().ToString("N"));
+            var store = new PlayerProfileStore(root);
+            var screen = ProfileScreen.Create(null);
+            try
+            {
+                store.RedeemDebugCode("DEBUG-RANK-" + 3);
+                store.RedeemDebugCode("DEBUG-MEDAL-" + "PRISM-01");
+                store.WearMedal(1, Medal.AchievementKey("PRISM-01"));
+                screen.Store = store;
+                screen.SetPresented(true, false);
+                yield return null;
+                Button Refresh(string panel) => screen.ModalLayer.Find(panel).GetComponentsInChildren<Button>()
+                    .Single(button => button.name == "Refresh");
+                screen.OpenBadges();
+                Assert.That(screen.BadgeGallery.CurrentTier, Is.EqualTo(2));
+                Refresh("RankingBadges").onClick.Invoke();
+                Assert.That(screen.BadgeGallery.CurrentTier, Is.Zero);
+                Assert.That(screen.Snapshot.WornMedals[1], Is.Not.Null);
+                screen.TryHandleBack();
+                screen.OpenMedals(1);
+                Refresh("MedalPicker").onClick.Invoke();
+                Assert.That(screen.IsMedalPickerOpen, Is.True);
+                Assert.That(screen.Medals, Is.Empty);
+                Assert.That(screen.Snapshot.WornMedals[1], Is.Null);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ThePickerOpensInStepsAndOnlyATapWears()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "OpenSekai-MedalSteps-" + Guid.NewGuid().ToString("N"));
+            var store = new PlayerProfileStore(root);
+            var screen = ProfileScreen.Create(null);
+            try
+            {
+                foreach (AchievementGoal goal in AchievementGoals.All.Where(goal => goal.GivesMedal).Take(30))
+                    Assert.That(store.RedeemDebugCode("DEBUG-MEDAL-" + goal.Id), Is.Not.Null, goal.Id);
+                screen.Store = store;
+                screen.SetPresented(true, false);
+                yield return null;
+
+                screen.OpenMedals(0);
+                RectTransform content = screen.ModalLayer.Find("MedalPicker").GetComponentInChildren<ScrollRect>(true).content;
+                int Shown() => content.Cast<Transform>().Count(tile => tile.gameObject.activeSelf);
+                yield return null;
+                int first = Shown();
+                for (int frame = 0; frame < 30; frame++) yield return null;
+                int all = Shown();
+                Assert.That(all, Is.GreaterThanOrEqualTo(8), "a screenful of tiles");
+                Assert.That(first, Is.LessThan(all), "the opening draws a few plates a frame, not the screenful at once");
+
+                // Held: the reward shows and the release that follows is no click, as the input module decides it.
+                LibraryLongPress Hold(int place) => content.Find("Medal" + place).GetComponentInChildren<LibraryLongPress>();
+                void Release(LibraryLongPress hold, PointerEventData data)
+                {
+                    hold.OnPointerUp(data);
+                    if (data.eligibleForClick) ExecuteEvents.Execute(hold.gameObject, data, ExecuteEvents.pointerClickHandler);
+                }
+
+                var pointer = new PointerEventData(EventSystem.current) { eligibleForClick = true, button = PointerEventData.InputButton.Left };
+                LibraryLongPress held = Hold(2);
+                held.OnPointerDown(pointer);
+                yield return new WaitForSecondsRealtime(LibraryLongPress.HOLD_SECONDS + 0.15f);
+                Assert.That(screen.IsMedalRewardOpen, Is.True, "the held medal's reward");
+                Release(held, pointer);
+                Assert.That(store.Read().WornMedals[0], Is.Null, "a long press wears nothing");
+                screen.TryHandleBack();
+
+                var tap = new PointerEventData(EventSystem.current) { eligibleForClick = true, button = PointerEventData.InputButton.Left };
+                Hold(2).OnPointerDown(tap);
+                Release(Hold(2), tap);
+                Assert.That(store.Read().WornMedals[0], Is.Not.Null, "a tap on the same tile wears its medal");
+
+                // Gone while it still opens in steps: the steps stop without touching the destroyed tiles.
+                screen.OpenMedals(1);
+                yield return null;
+                UnityEngine.Object.Destroy(screen.gameObject);
+                screen = null;
+                for (int frame = 0; frame < 5; frame++) yield return null;
+            }
+            finally
+            {
+                if (screen != null) UnityEngine.Object.Destroy(screen.gameObject);
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
         [UnityTest]
         public IEnumerator DeletionsConfirmTwiceAndClearingAsksForABackup()
         {

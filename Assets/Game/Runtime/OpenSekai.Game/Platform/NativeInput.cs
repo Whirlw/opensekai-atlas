@@ -1,15 +1,13 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using EnhancedTouch = UnityEngine.InputSystem.EnhancedTouch.Touch;
 
 namespace Sekai
 {
 	public static partial class NativeInput
 	{
-		private static readonly UnityEngine.Touch[] _noTouches;
-
-		private static readonly UnityEngine.Touch[] _pcTouches;
-		private static UnityEngine.Touch[] _touches;
-		private static bool _touchesDirty = true;
+		private static readonly UnityEngine.Touch[] _noTouches = System.Array.Empty<UnityEngine.Touch>();
+		private static UnityEngine.Touch[] _touches = _noTouches;
 
 		public static bool BackPressedThisFrame => Keyboard.current?.escapeKey.wasPressedThisFrame ?? false;
 		public static Vector3 PointerPosition => Mouse.current?.position.ReadValue() ?? Vector2.zero;
@@ -23,41 +21,36 @@ namespace Sekai
 			get
 			{
 				var activeTouches = ActiveTouches;
-				if (!_touchesDirty && _touches.Length == activeTouches.Count) return _touches;
+				// EnhancedTouch already provides a snapshot for the current input update.
 				if (_touches.Length != activeTouches.Count) _touches = activeTouches.Count == 0 ? _noTouches : new UnityEngine.Touch[activeTouches.Count];
 				for (int i = 0; i < activeTouches.Count; i++)
 				{
-					var touch = activeTouches[i];
-					_touches[i] = new UnityEngine.Touch
-					{
-						fingerId = touch.touchId,
-						position = touch.screenPosition,
-						rawPosition = touch.screenPosition,
-						deltaPosition = touch.delta,
-						phase = touch.phase switch
-						{
-							UnityEngine.InputSystem.TouchPhase.Began => UnityEngine.TouchPhase.Began,
-							UnityEngine.InputSystem.TouchPhase.Moved => UnityEngine.TouchPhase.Moved,
-							UnityEngine.InputSystem.TouchPhase.Stationary => UnityEngine.TouchPhase.Stationary,
-							UnityEngine.InputSystem.TouchPhase.Ended => UnityEngine.TouchPhase.Ended,
-							_ => UnityEngine.TouchPhase.Canceled
-						}
-					};
+					_touches[i] = ToLegacyTouch(activeTouches[i]);
 				}
-				_touchesDirty = false;
 				return _touches;
 			}
 		}
 
-		public static UnityEngine.Touch GetTouch(int index) => Touches[index];
+		public static UnityEngine.Touch GetTouch(int index) => ToLegacyTouch(ActiveTouches[index]);
 
-		static NativeInput()
+		private static UnityEngine.Touch ToLegacyTouch(EnhancedTouch touch)
 		{
-			_noTouches = new UnityEngine.Touch[0];
-			_pcTouches = new UnityEngine.Touch[1];
-			_pcTouches[0].fingerId = 0;
-			_touches = _noTouches;
-			UnityEngine.InputSystem.InputSystem.onAfterUpdate += InvalidateTouches;
+			Vector2 position = touch.screenPosition;
+			return new UnityEngine.Touch
+			{
+				fingerId = touch.touchId,
+				position = position,
+				rawPosition = position,
+				deltaPosition = touch.delta,
+				phase = touch.phase switch
+				{
+					UnityEngine.InputSystem.TouchPhase.Began => UnityEngine.TouchPhase.Began,
+					UnityEngine.InputSystem.TouchPhase.Moved => UnityEngine.TouchPhase.Moved,
+					UnityEngine.InputSystem.TouchPhase.Stationary => UnityEngine.TouchPhase.Stationary,
+					UnityEngine.InputSystem.TouchPhase.Ended => UnityEngine.TouchPhase.Ended,
+					_ => UnityEngine.TouchPhase.Canceled
+				}
+			};
 		}
 
 		public static void ResetPointerButtons()
@@ -80,8 +73,5 @@ namespace Sekai
 				module.AssignDefaultActions();
 			}
 		}
-
-		private static void InvalidateTouches() => _touchesDirty = true;
-
 	}
 }

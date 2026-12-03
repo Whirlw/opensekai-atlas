@@ -18,7 +18,7 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// The rest screen a running 段位 course shows between songs. It lives across scene loads and
     /// follows <see cref="DanChallengeService.Local"/>: for up to
-    /// <see cref="DanChallengeService.REST_SECONDS"/> it shows the next song (jacket, title,
+    /// <see cref="DanDefinition.RestSeconds"/> seconds it shows the next song (jacket, title,
     /// difficulty), the life left and what the last song cost, every song of the course, 立即开始,
     /// 设置 (changes apply from the next song) and 放弃挑战. It stays up while the next song loads and
     /// fades once the new live scene is in. During a song it draws nothing: the live HUD's own life
@@ -30,6 +30,14 @@ namespace OpenSekai.App.UI
         private const float FADE = 0.35f;
         private const float QUIT_WINDOW = 3f;
         private const string THUMBNAIL_DIRECTORY = "DanJackets";
+        private const int JACKET_CAPACITY = 4;
+
+        /// <summary>Spacing between songs on the progress strip: spread up to the widest, never closer than the narrowest; past that it scrolls.</summary>
+        private const float MIN_STEP = 165f;
+        private const float MAX_STEP = 220f;
+
+        /// <summary>How far an end of the progress strip fades when more songs lie past it.</summary>
+        private const float PROGRESS_FADE = 140f;
 
         private static DanCourseOverlay _instance;
 
@@ -41,6 +49,7 @@ namespace OpenSekai.App.UI
         private Image _restGlow;
         private Image _restAccent;
         private MedalPlate _plate;
+        private DanFingerprint _fingerprint;
         private TextMeshProUGUI _songCaption;
         private Image _jacketFrame;
         private Image _jacket;
@@ -53,6 +62,9 @@ namespace OpenSekai.App.UI
         private Image _lifeLost;
         private Image _lifeFill;
         private TextMeshProUGUI _lastSong;
+        private RectTransform _progressStrip;
+        private RectTransform _progressWindow;
+        private RectMask2D _progressMask;
         private RectTransform _progress;
         private Button _start;
         private TextMeshProUGUI _countdown;
@@ -158,12 +170,15 @@ namespace OpenSekai.App.UI
                     break;
                 }
                 case DanPhase.StartingSong:
-                    if (previous == DanPhase.Playing && service.SongNumber == 1)
+                    if (previous == DanPhase.Playing)
                     {
-                        var song = DanSongInfo.FromDirectory(service.SongDirectory(1), service.Definition.Songs[0]);
-                        // Owned by the outgoing Core scene while the first song is prepared again.
+                        // A retry back to the first song, or the next song with the rest turned off: the
+                        // live left behind gets the same cover and a way out as a rest gives (R-D-g2).
+                        int number = service.SongNumber;
+                        var song = DanSongInfo.FromDirectory(service.SongDirectory(number), service.Definition.Songs[number - 1]);
+                        // Owned by the outgoing Core scene while the song is prepared.
                         var loading = LibraryLoadingOverlay.Create(null, service.Quit);
-                        loading.Show(song.Title, "正在载入第 1 首…", null, DanStyles.ParseColor(service.Definition.Color));
+                        loading.Show(song.Title, "正在载入第 " + number + " 首…", null, DanStyles.ParseColor(service.Definition.Color));
                         RequestJacket(song, thumbnail =>
                         {
                             if (loading != null) loading.SetArtwork(thumbnail.Sprite, thumbnail.Palette.Accent);
@@ -187,8 +202,25 @@ namespace OpenSekai.App.UI
                     break;
                 default:
                     HideRest(false);
+                    ReleaseJackets();
                     break;
             }
+        }
+
+        /// <summary>
+        /// The overlay stays for the next course, but its jackets need not: once a course is over the
+        /// decoded thumbnails go and come back from the disk cache when the next course rests (X-D9).
+        /// </summary>
+        private void ReleaseJackets()
+        {
+            ++_jacketRequest;
+            if (_jacket != null)
+            {
+                _jacket.sprite = null;
+                _jacket.enabled = false;
+            }
+            _thumbnails?.Dispose();
+            _thumbnails = null;
         }
 
         private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
@@ -203,8 +235,12 @@ namespace OpenSekai.App.UI
             if (scene.name == "Library" || scene.name == "TransitionBlank")
             {
                 if (scene.name == "Library" || !_leaving) HideRest(scene.name == "Library");
+                if (scene.name == "Library" && _phase is DanPhase.Finished or DanPhase.Error or DanPhase.Idle) ReleaseJackets();
             }
         }
+
+        private void OnApplicationPause(bool paused) =>
+            _service?.SetApplicationPaused(paused, Time.realtimeSinceStartupAsDouble);
 
         private void Update()
         {
@@ -264,7 +300,7 @@ namespace OpenSekai.App.UI
         {
             UiSound.Play(UiCue.Warning);
             _quitArmedUntil = Time.unscaledTime + QUIT_WINDOW;
-            ServerWidgets.SetLabelledButton(_quit, "再点一次放弃", LibraryIcon.Close, LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
+            ServerWidgets.SetLabelledButton(_quit, "再点一次放弃挑战", LibraryIcon.Close, LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
         }
 
         private void DisarmQuit()
@@ -284,12 +320,15 @@ namespace OpenSekai.App.UI
 
         private void BindRest(DanDefinition definition, DanAttempt attempt, int songNumber, int life, IReadOnlyList<DanSongInfo> songs)
         {
+            _restDuration = definition.RestSeconds;
+            _countdownShown = -1;
             DisarmQuit();
             _backArmedUntil = -1f;
             Color32 tint = DanStyles.ParseColor(definition.Color);
             _restGlow.color = HomeTheme.Colors.WithAlpha(tint, 54);
             _plate.SetLook(MedalLook.Of(definition));
             _plate.SetLocked(false);
+            _fingerprint.Bind(definition);
             int count = definition.Songs.Count;
             _songCaption.text = "下一首  ·  第 " + songNumber + " / " + count + " 首";
 
@@ -298,7 +337,7 @@ namespace OpenSekai.App.UI
             bool hasDifficulty = next?.Difficulty != null;
             _difficulty.gameObject.SetActive(hasDifficulty);
             if (hasDifficulty) PackWidgets.SetTag(_difficulty, next.Difficulty, LibraryTheme.Colors.Difficulty(next.DifficultyType));
-            _meta.text = next?.Charter != null ? "谱师  " + next.Charter : next?.Host ?? string.Empty;
+            _meta.text = next?.Charter != null ? "谱面作者  " + next.Charter : next?.Host ?? string.Empty;
             _meta.rectTransform.anchoredPosition = new Vector2(hasDifficulty ? _difficulty.sizeDelta.x + 16f : 0f, _meta.rectTransform.anchoredPosition.y);
             _jacketMark.text = songNumber.ToString(CultureInfo.InvariantCulture);
             _jacket.sprite = null;
@@ -328,7 +367,7 @@ namespace OpenSekai.App.UI
             if (last != null)
             {
                 int lost = last.StartingLife - last.Score.life;
-                _lastSong.text = "上一首「" + last.Title + "」" + (lost > 0 ? "  −" + DanCopy.Number(lost) : "  未扣血")
+                _lastSong.text = "上一首「" + last.Title + "」" + (lost > 0 ? "  −" + DanCopy.Number(lost) : "  未损失生命值")
                     + "  ·  " + DanCopy.Number(last.Score.totalScore) + " 分  ·  MISS " + DanCopy.Number(last.Score.missCount);
             }
             else
@@ -346,8 +385,10 @@ namespace OpenSekai.App.UI
         {
             int count = definition.Songs.Count;
             while (_nodes.Count < count) _nodes.Add(new ProgressNode(_progress, _nodes.Count));
-            float width = _progress.rect.width > 0f ? _progress.rect.width : 1000f;
-            float step = count > 1 ? Mathf.Min(220f, width / (count - 1)) : 0f;
+            float width = _progressStrip.rect.width > 0f ? _progressStrip.rect.width : 1000f;
+            float half = ProgressNode.LABEL_WIDTH * 0.5f;
+            float step = count > 1 ? Mathf.Clamp((width - 2f * half) / (count - 1), MIN_STEP, MAX_STEP) : 0f;
+            PlaceProgress(width, 2f * half + (count - 1) * step, half + (Mathf.Clamp(songNumber, 1, count) - 1) * step);
             for (int i = 0; i < _nodes.Count; i++)
             {
                 bool used = i < count;
@@ -356,21 +397,49 @@ namespace OpenSekai.App.UI
                 int number = i + 1;
                 DanSongResult song = attempt != null && i < attempt.Songs.Count ? attempt.Songs[i] : null;
                 string title = song?.Title ?? (i < songs.Count ? songs[i].Title : null);
-                _nodes[i].Root.anchoredPosition = new Vector2(i * step, 0f);
+                _nodes[i].Root.anchoredPosition = new Vector2(half + i * step, 0f);
                 _nodes[i].Bind(number, title, song, number == songNumber, DanStyles.ParseColor(definition.Color),
-                    i < count - 1 ? step : 0f, count > 1 ? Mathf.Min(200f, step - 10f) : 200f);
+                    i < count - 1 ? step : 0f, Mathf.Min(ProgressNode.LABEL_WIDTH, step - 10f));
             }
         }
+
+        /// <summary>
+        /// Slides a strip <paramref name="length"/> long so the next song (at <paramref name="focus"/>)
+        /// sits mid-window, kept from pulling either end in past the window's edge. A side with songs
+        /// beyond it fades out; a side with none is pushed out of the window so its fade covers nothing.
+        /// </summary>
+        private void PlaceProgress(float width, float length, float focus)
+        {
+            float offset = length <= width ? 0f : Mathf.Clamp(width * 0.5f - focus, width - length, 0f);
+            bool moreLeft = offset < -0.5f;
+            bool moreRight = offset + length > width + 0.5f;
+            float left = moreLeft ? 0f : -PROGRESS_FADE;
+            float right = moreRight ? 0f : PROGRESS_FADE;
+            _progressWindow.offsetMin = new Vector2(left, _progressWindow.offsetMin.y);
+            _progressWindow.offsetMax = new Vector2(right, _progressWindow.offsetMax.y);
+            _progress.anchoredPosition = new Vector2(offset - left, 0f);
+            _progressMask.softness = new Vector2Int(moreLeft || moreRight ? (int)PROGRESS_FADE : 0, 0);
+        }
+
+        private float _restDuration;
+        private int _countdownShown = -1;
 
         private void SetCountdown(float remaining)
         {
             float seconds = Mathf.Max(0f, remaining);
-            _countdown.text = Mathf.CeilToInt(seconds).ToString(CultureInfo.InvariantCulture) + " 秒后自动开始";
-            _countdownFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(seconds / DanChallengeService.REST_SECONDS), 1f);
+            // The label only changes once a second; the bar moves every frame.
+            int shown = (int)Math.Ceiling(seconds);
+            if (shown != _countdownShown)
+            {
+                _countdownShown = shown;
+                _countdown.text = shown.ToString(CultureInfo.InvariantCulture) + " 秒后自动开始";
+            }
+            _countdownFill.rectTransform.anchorMax = new Vector2(_restDuration > 0 ? Mathf.Clamp01(seconds / _restDuration) : 0f, 1f);
         }
 
         private void SetLoading(string message)
         {
+            _countdownShown = -1;
             _countdown.text = message;
             _countdownFill.rectTransform.anchorMax = new Vector2(0f, 1f);
             PackWidgets.SetEnabled(_start, false);
@@ -383,15 +452,19 @@ namespace OpenSekai.App.UI
         {
             int request = ++_jacketRequest;
             if (info?.JacketPath == null) return;
-            LoadJacketAsync(info.JacketPath, info.JacketVersion, request, apply).Forget();
+            // A course shows a handful of jackets: keep only those decoded.
+            _thumbnails ??= new JacketThumbnails(Path.Combine(Application.temporaryCachePath, THUMBNAIL_DIRECTORY),
+                JacketThumbnails.DETAIL_SIZE, JACKET_CAPACITY);
+            LoadJacketAsync(_thumbnails, info.JacketPath, info.JacketVersion, request, apply).Forget();
         }
 
-        private async UniTaskVoid LoadJacketAsync(string path, long version, int request, Action<JacketThumbnail> apply)
+        private async UniTaskVoid LoadJacketAsync(JacketThumbnails thumbnails, string path, long version, int request,
+            Action<JacketThumbnail> apply)
         {
             JacketThumbnail thumbnail;
             try
             {
-                thumbnail = await _thumbnails.LoadAsync(path, version, _lifetime.Token);
+                thumbnail = await thumbnails.LoadAsync(path, version, _lifetime.Token);
             }
             catch (OperationCanceledException)
             {
@@ -473,7 +546,6 @@ namespace OpenSekai.App.UI
             scaler.matchWidthOrHeight = 0.5f;
             canvasObject.AddComponent<GraphicRaycaster>();
             _canvasRoot = (RectTransform)canvasObject.transform;
-            _thumbnails = new JacketThumbnails(Path.Combine(Application.temporaryCachePath, THUMBNAIL_DIRECTORY), JacketThumbnails.DETAIL_SIZE);
 
             BuildRest();
             _rest.gameObject.SetActive(false);
@@ -494,12 +566,18 @@ namespace OpenSekai.App.UI
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
             Vector2 topLeft = new Vector2(0f, 1f);
             RectTransform bar = LibraryUi.CreateRect("TopBar", _rest);
-            LibraryWidgets.TopStrip(bar, margin, margin, 28f, 84f);
+            // Centered where the result page's title bar is, so both pages keep the same room at the top.
+            const float BAR_HEIGHT = 84f;
+            LibraryWidgets.TopStrip(bar, margin, margin, DanWidgets.PAGE_TOP + (LibraryTheme.Layout.TOP_BAR_HEIGHT - BAR_HEIGHT) * 0.5f, BAR_HEIGHT);
             _plate = new MedalPlate(bar, "Plate", new Vector2(360f, 72f));
             LibraryWidgets.Place(_plate.Root, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, _plate.Root.sizeDelta);
             var eyebrow = LibraryWidgets.Label("Eyebrow", bar, "休息  ·  REST", 22f, LibraryTheme.Colors.TextSecondary);
             LibraryUi.UseSpacedCondensedFont(eyebrow, 18f);
             LibraryWidgets.Place(eyebrow.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(392f, 0f), new Vector2(520f, 36f));
+            _fingerprint = new DanFingerprint(bar);
+            float eyebrowWidth = Mathf.Ceil(eyebrow.GetPreferredValues(eyebrow.text).x);
+            LibraryWidgets.Place(_fingerprint.Root, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(392f + eyebrowWidth + 28f, 0f),
+                _fingerprint.Root.sizeDelta);
             float control = LibraryTheme.Layout.CONTROL_HEIGHT;
             _settingsButton = ServerWidgets.LabelledButton(bar, "Settings", "设置", LibraryIcon.Settings, OpenSettings, 168f, control,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Open);
@@ -552,7 +630,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Outline(lifeCard, 30f);
             LibraryWidgets.Place(lifeCard.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(580f, 300f));
             Transform life = lifeCard.transform;
-            TextMeshProUGUI lifeCaption = LibraryWidgets.Label("Caption", life, "剩余生命", 20f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
+            TextMeshProUGUI lifeCaption = LibraryWidgets.Label("Caption", life, "剩余生命值", 20f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
             LibraryWidgets.TopStrip(lifeCaption.rectTransform, 36f, 36f, 30f, 30f);
             _life = LibraryWidgets.Label("Life", life, "0", 104f, LibraryTheme.Colors.TextPrimary);
             LibraryUi.UseCondensedFont(_life);
@@ -581,12 +659,25 @@ namespace OpenSekai.App.UI
 
             // ---------------------------------------------------------------- progress and buttons
             RectTransform bottom = LibraryUi.CreateRect("Bottom", _rest);
-            LibraryWidgets.BottomStrip(bottom, margin, margin, 56f, 150f);
-            _progress = LibraryUi.CreateRect("Progress", bottom);
+            LibraryWidgets.BottomStrip(bottom, margin, margin, DanWidgets.PAGE_BOTTOM, 150f);
+            _progressStrip = LibraryUi.CreateRect("Progress", bottom);
+            _progressStrip.anchorMin = new Vector2(0f, 0f);
+            _progressStrip.anchorMax = new Vector2(1f, 1f);
+            _progressStrip.offsetMin = Vector2.zero;
+            _progressStrip.offsetMax = new Vector2(-740f, 0f);
+            // The window reaches a little above the strip for the next song's ring; its sides move with the fades.
+            _progressWindow = LibraryUi.CreateRect("Window", _progressStrip);
+            _progressWindow.anchorMin = Vector2.zero;
+            _progressWindow.anchorMax = Vector2.one;
+            _progressWindow.offsetMin = Vector2.zero;
+            _progressWindow.offsetMax = new Vector2(0f, 12f);
+            _progressMask = _progressWindow.gameObject.AddComponent<RectMask2D>();
+            _progress = LibraryUi.CreateRect("Nodes", _progressWindow);
             _progress.anchorMin = new Vector2(0f, 0f);
-            _progress.anchorMax = new Vector2(1f, 1f);
-            _progress.offsetMin = new Vector2(30f, 0f);
-            _progress.offsetMax = new Vector2(-760f, 0f);
+            _progress.anchorMax = new Vector2(0f, 1f);
+            _progress.pivot = new Vector2(0f, 0.5f);
+            _progress.offsetMin = Vector2.zero;
+            _progress.offsetMax = new Vector2(0f, -12f);
 
             const float BUTTON_HEIGHT = 92f;
             _start = ServerWidgets.LabelledButton(bottom, "Start", "立即开始", LibraryIcon.Play, StartNow, 380f, BUTTON_HEIGHT,
@@ -595,9 +686,9 @@ namespace OpenSekai.App.UI
             _countdown = LibraryWidgets.Label("Countdown", bottom, string.Empty, 18f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                 TextAlignmentOptions.Center);
             LibraryWidgets.Place(_countdown.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(380f, 28f));
-            Image countdownTrack = LibraryWidgets.Panel("CountdownTrack", _start.transform, 3f, new Color32(12, 15, 20, 40));
+            Image countdownTrack = LibraryWidgets.Panel("CountdownTrack", _start.transform, 3f, HomeTheme.Colors.WithAlpha(LibraryTheme.Colors.TextOnAccent, 40));
             LibraryWidgets.BottomStrip(countdownTrack.rectTransform, 46f, 46f, 12f, 6f);
-            _countdownFill = LibraryWidgets.Panel("Fill", countdownTrack.transform, 3f, new Color32(12, 15, 20, 140));
+            _countdownFill = LibraryWidgets.Panel("Fill", countdownTrack.transform, 3f, HomeTheme.Colors.WithAlpha(LibraryTheme.Colors.TextOnAccent, 140));
             _countdownFill.rectTransform.anchorMin = Vector2.zero;
             _countdownFill.rectTransform.anchorMax = Vector2.one;
             _countdownFill.rectTransform.offsetMin = Vector2.zero;
@@ -633,6 +724,9 @@ namespace OpenSekai.App.UI
         {
             private const float SIZE = 46f;
 
+            /// <summary>The widest the title and detail under a node get.</summary>
+            internal const float LABEL_WIDTH = 200f;
+
             private readonly Image _line;
             private readonly Image _disc;
             private readonly Image _ring;
@@ -658,10 +752,10 @@ namespace OpenSekai.App.UI
                 LibraryUi.Stretch(_number.rectTransform);
                 _title = PackWidgets.UserLabel("Title", Root, string.Empty, 17f, LibraryTheme.Colors.TextSecondary, FontStyles.Bold,
                     TextAlignmentOptions.Center);
-                LibraryWidgets.Place(_title.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(200f, 26f));
+                LibraryWidgets.Place(_title.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(LABEL_WIDTH, 26f));
                 _detail = LibraryWidgets.Label("Detail", Root, string.Empty, 15f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                     TextAlignmentOptions.Center);
-                LibraryWidgets.Place(_detail.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(200f, 22f));
+                LibraryWidgets.Place(_detail.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(LABEL_WIDTH, 22f));
             }
 
             internal RectTransform Root { get; }

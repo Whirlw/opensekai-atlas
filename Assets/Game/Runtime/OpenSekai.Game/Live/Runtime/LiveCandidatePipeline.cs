@@ -131,7 +131,7 @@ namespace Sekai.Core.Live
 
 			foreach (var input in inputs)
 			{
-				SortForOneFinger(input.CandidateNotes);
+				SortCandidates(input.CandidateNotes, ref frame, input.Lane);
 				int pick = PickForOneFinger(input.CandidateNotes, input.Touch.musicTime);
 				if (pick < 0)
 				{
@@ -226,7 +226,7 @@ namespace Sekai.Core.Live
 
 				_groupKeys.Clear();
 				_groupKeys.AddRange(keys);
-				SortForOneFinger(_groupKeys);
+				SortCandidates(_groupKeys, ref frame);
 				_assigned.Clear();
 				for (int g = 0; g < _group.Count; g++) _assigned.Add(false);
 
@@ -237,7 +237,7 @@ namespace Sekai.Core.Live
 					for (int g = 0; g < _group.Count; g++)
 					{
 						if (_assigned[g]) continue;
-						if (nearest < 0 || ClaimsSharedNote(key, inputs[_group[g]], inputs[_group[nearest]], ref frame))
+						if (nearest < 0 || ClaimsPairKey(k, inputs[_group[g]], inputs[_group[nearest]], ref frame))
 						{
 							nearest = g;
 						}
@@ -257,6 +257,19 @@ namespace Sekai.Core.Live
 					other.Remove(_groupKeys[1]);
 				}
 			}
+		}
+
+		private bool ClaimsPairKey(int keyIndex, LiveLogic.InputTmp claimant, LiveLogic.InputTmp other, ref MusicScoreInfo frame)
+		{
+			NoteBase first = _groupKeys[0], second = _groupKeys[1];
+			if (LiveConfig.PreferNoteFaceOnSameBeat && keyIndex == 0 && first.MusicScoreInfo.time == second.MusicScoreInfo.time)
+			{
+				// Both fingers can reach both keys. Prefer the pairing with more presses on their key faces.
+				int direct = FaceHit(first, claimant.Lane) + FaceHit(second, other.Lane);
+				int swapped = FaceHit(first, other.Lane) + FaceHit(second, claimant.Lane);
+				if (direct != swapped) return direct > swapped;
+			}
+			return ClaimsSharedNote(_groupKeys[keyIndex], claimant, other, ref frame);
 		}
 
 		private static bool SameKeys(List<NoteBase> a, List<NoteBase> b)
@@ -347,8 +360,7 @@ namespace Sekai.Core.Live
 		}
 
 		/// <summary>
-		/// The order of one finger's own candidates: the earlier chart time first, and at the same time
-		/// the note that comes first in the chart.
+		/// Chart order for a matched pair, or for keys tied in time and distance from one finger.
 		/// </summary>
 		internal static bool PrecedesForOneFinger(NoteBase a, NoteBase b)
 		{
@@ -366,16 +378,16 @@ namespace Sekai.Core.Live
 		}
 
 		/// <summary>
-		/// A stable insertion sort by <see cref="PrecedesForOneFinger"/>. The lists hold a handful of notes,
-		/// and stability keeps two notes the order cannot tell apart in the order they were collected.
+		/// For one press, simultaneous keys optionally prefer face hits, then use centre distance and chart order.
+		/// A matched pair has no single finger yet, so its keys are visited in chart order.
 		/// </summary>
-		private static void SortForOneFinger(List<NoteBase> notes)
+		private static void SortCandidates(List<NoteBase> notes, ref MusicScoreInfo frame, float? lane = null)
 		{
 			for (int i = 1; i < notes.Count; i++)
 			{
 				NoteBase current = notes[i];
 				int j = i - 1;
-				while (j >= 0 && PrecedesForOneFinger(current, notes[j]))
+				while (j >= 0 && Precedes(current, notes[j], ref frame, lane))
 				{
 					notes[j + 1] = notes[j];
 					j--;
@@ -384,6 +396,26 @@ namespace Sekai.Core.Live
 				notes[j + 1] = current;
 			}
 		}
+
+		private static bool Precedes(NoteBase a, NoteBase b, ref MusicScoreInfo frame, float? lane)
+		{
+			if (lane.HasValue && a.MusicScoreInfo.time == b.MusicScoreInfo.time)
+			{
+				if (LiveConfig.PreferNoteFaceOnSameBeat)
+				{
+					int faceA = FaceHit(a, lane.Value), faceB = FaceHit(b, lane.Value);
+					if (faceA != faceB) return faceA > faceB;
+				}
+				float distanceA = a.LaneDistance(ref frame, lane.Value);
+				float distanceB = b.LaneDistance(ref frame, lane.Value);
+				if (distanceA != distanceB) return distanceA < distanceB;
+			}
+			return PrecedesForOneFinger(a, b);
+		}
+
+		// Endpoints are lane centres, including fractional centres on native charts.
+		private static int FaceHit(NoteBase note, float lane) =>
+			lane >= note.LaneStartF - 0.5f && lane <= note.LaneEndF + 0.5f ? 1 : 0;
 
 		/// <summary>
 		/// Decides whether a note joins the list the judging pass walks, and whether it is the note
@@ -403,7 +435,7 @@ namespace Sekai.Core.Live
 			// late (its display lead is divided by the speed ratio) but must still be judgeable 0.35 s
 			// early; tying registration to the display lead put a rub behind a flick into the list only
 			// ~130 ms before its time, already past the edge of the bad window.
-			if (OpenSekai.Shared.Live.JudgeListLead.IsStillTooFarAhead(frameTime, note.MusicScoreInfo.time))
+			if (OpenSekai.Shared.Live.JudgeListLead.IsStillTooFarAhead(frameTime, note.MusicScoreInfo.time, OpenSekai.Shared.Live.JudgeListLead.SECONDS * LiveConfig.PracticeWindowScale))
 			{
 				if (OpenSekai.Shared.Diagnostics.LiveTrace.IsOn(OpenSekai.Shared.Diagnostics.LiveTraceCategory.Resident))
 					OpenSekai.Shared.Diagnostics.LiveTrace.Write(OpenSekai.Shared.Diagnostics.LiveTraceCategory.Resident, $"regSkip id={note.Id} t={note.MusicScoreInfo.time:F3} now={frameTime:F3}");

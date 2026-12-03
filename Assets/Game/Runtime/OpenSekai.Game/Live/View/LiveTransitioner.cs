@@ -51,13 +51,9 @@ namespace Sekai
 
 		private ParticleSystem _startParticle;
 		private Coroutine _destroyCoroutine;
-		private Func<float, UniTask> _onTransitionBGMStop;
-
 		public static LiveTransitioner Instance => _instance;
 
 		public static bool Exists => _instance != null;
-
-		public GameObject ContentObject => loadingContent;
 
 		public static LiveTransitioner Create()
 		{

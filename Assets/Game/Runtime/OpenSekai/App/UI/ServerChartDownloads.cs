@@ -58,7 +58,7 @@ namespace OpenSekai.App.UI
             catch (Exception e) { Current.Report("无法打开谱面服务器：" + e.Message); }
 #else
             Application.OpenURL(url);
-            Current.Report("内置网页下载仅支持 Android；已在系统浏览器中打开，下载的曲包请用曲库“导入”。");
+            Current.Report("已在系统浏览器中打开。下载曲包后，请在曲库点「导入」。");
 #endif
         }
 
@@ -68,7 +68,7 @@ namespace OpenSekai.App.UI
             {
 #if UNITY_ANDROID && !UNITY_EDITOR
                 try { Poll(); }
-                catch (Exception e) { Report("下载状态查询失败：" + e.Message); }
+                catch (Exception e) { Report("无法查询曲包下载状态：" + e.Message); }
 #endif
                 yield return new WaitForSecondsRealtime(1f);
             }
@@ -79,7 +79,7 @@ namespace OpenSekai.App.UI
         {
             if (_import != null && !_import.IsCompleted)
             {
-                Report("正在解压导入 " + Mathf.RoundToInt(Volatile.Read(ref _progress) * 100) + "%");
+                Report("正在解压并导入曲包 " + Mathf.RoundToInt(Volatile.Read(ref _progress) * 100) + "%");
                 return;
             }
             using var plugin = new AndroidJavaClass("com.opensekai.MiniWebView");
@@ -108,12 +108,12 @@ namespace OpenSekai.App.UI
                 }
                 if (status == 16 && _attempted.Add(id))
                 {
-                    Report("谱面下载失败（" + item["reason"] + "），请在服务器中重新下载。");
+                    Report("曲包下载失败（" + item["reason"] + "），请在服务器中重新下载。");
                     plugin.CallStatic("cancel", id);
                 }
-                else if (status == 4) Report("下载已暂停，等待网络恢复（" + item["reason"] + "）");
+                else if (status == 4) Report("曲包下载已暂停，等待网络恢复（" + item["reason"] + "）");
                 else if (status == 1 || status == 2)
-                    Report(total > 0 ? $"谱面下载中 {bytes * 100 / total}%" : $"谱面下载中 {bytes / 1024} KiB");
+                    Report(total > 0 ? $"曲包下载中 {bytes * 100 / total}%" : $"曲包下载中 {bytes / 1024} KiB");
             }
         }
 
@@ -123,7 +123,7 @@ namespace OpenSekai.App.UI
             {
                 string downloads = Path.GetFullPath(Path.Combine(Application.persistentDataPath, "Downloads")) + Path.DirectorySeparatorChar;
                 if (!Path.GetFullPath(path).StartsWith(downloads, StringComparison.Ordinal))
-                    throw new InvalidDataException("下载文件位于应用下载目录之外。");
+                    throw new InvalidDataException("曲包文件位于应用下载目录之外。");
                 // Resolve Shared on Unity's thread before starting work (its paths use Unity APIs).
                 var manager = SongPackageManager.Shared;
                 var package = await manager.ImportDownloadedZipAsync(path, id, value => Volatile.Write(ref _progress, value), source);
@@ -133,13 +133,13 @@ namespace OpenSekai.App.UI
                 using var plugin = new AndroidJavaClass("com.opensekai.MiniWebView");
                 plugin.CallStatic("acknowledge", id);
                 Imported?.Invoke();
-                Report("谱面已自动导入曲库");
+                Report("曲包已自动导入曲库");
                 try { File.Delete(path); } catch (IOException e) { Debug.LogWarning(e.Message); }
             }
             catch (Exception e)
             {
                 Debug.LogWarning("[ServerChartDownloads] " + e);
-                Report("自动导入失败：" + e.Message + "。重新打开服务器可重试。");
+                Report("曲包自动导入失败：" + e.Message + "。重新打开服务器可重试。");
             }
         }
 #endif

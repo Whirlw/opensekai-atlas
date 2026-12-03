@@ -31,8 +31,17 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            NativeFilePicker.PickFile(path => onPicked(string.IsNullOrEmpty(path) ? null : path),
-                "application/zip", "application/x-zip-compressed", "application/octet-stream");
+            try
+            {
+                NativeFilePicker.PickFile(path => onPicked(string.IsNullOrEmpty(path) ? null : path),
+                    "application/zip", "application/x-zip-compressed", "application/octet-stream");
+            }
+            catch (Exception e)
+            {
+                // The plugin could not open the picker: report a cancelled pick rather than stay busy (X-C10).
+                Debug.LogWarning("[PackImport] " + e);
+                onPicked(null);
+            }
 #elif UNITY_EDITOR
             string path = EditorUtility.OpenFilePanelWithFilters(
                 "选择资源包（.zip）", string.Empty, new[] { "资源包", "zip", "所有文件", "*" });
@@ -42,13 +51,26 @@ namespace OpenSekai.App.UI
 #endif
         }
 
+        /// <summary>Whether the system picker is still open.</summary>
+        internal static bool PickerBusy
+        {
+            get
+            {
+#if UNITY_ANDROID || UNITY_IOS
+                return NativeFilePicker.IsFilePickerBusy();
+#else
+                return false;
+#endif
+            }
+        }
+
         /// <summary>What a failed import tells the player; keeps the back end's path, group or slot details.</summary>
         internal static string DescribeImport(Exception exception)
         {
             switch (exception)
             {
                 case null:
-                    return "导入失败。";
+                    return "资源包导入失败。";
                 case OperationCanceledException:
                     return "已取消导入。";
                 case MaterialPackBusyException:
@@ -66,7 +88,7 @@ namespace OpenSekai.App.UI
                     return "资源包索引无法写入：" + json.Message;
                 default:
                     Debug.LogWarning("[PackImport] " + exception);
-                    return "导入失败：" + exception.Message;
+                    return "资源包导入失败：" + exception.Message;
             }
         }
 
@@ -76,9 +98,9 @@ namespace OpenSekai.App.UI
             switch (exception)
             {
                 case null:
-                    return "保存失败。";
+                    return "资源包设置保存失败。";
                 case MaterialPackBusyException:
-                    return "本局进行中，结束后再修改资源包。";
+                    return "本局进行中，结束后再更改资源选择。";
                 case MaterialPackConflictException:
                     return "资源包选择已在别处更新，已显示最新状态，请重新选择。";
                 case InvalidDataException invalid:
@@ -89,7 +111,7 @@ namespace OpenSekai.App.UI
                     return "无法写入资源包设置：" + io.Message;
                 default:
                     Debug.LogWarning("[PackScreen] " + exception);
-                    return "保存失败：" + exception.Message;
+                    return "资源包设置保存失败：" + exception.Message;
             }
         }
 

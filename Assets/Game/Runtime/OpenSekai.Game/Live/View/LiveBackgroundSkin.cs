@@ -16,9 +16,16 @@ namespace Sekai
         internal bool PreferVideo => _scene.PreferVideo;
         internal bool UsesJacket => _scene.Layers.Any(layer => layer.Type == "jacket");
 
-        internal LiveBackgroundComposition Create(Camera reference, Transform parent, Material material, Texture2D jacket)
+        /// <summary>
+        /// Builds the pack's scene. With a <paramref name="floor"/> (a shop stage) the stage is drawn beneath
+        /// everything and stands in for the pack's bottom layer when that is a picture, so the pack's cover
+        /// frame and the rest stay in front of it.
+        /// </summary>
+        internal LiveBackgroundComposition Create(Camera reference, Transform parent, Material material, Texture2D jacket,
+            LiveStageFloor floor = null)
         {
             var composition = new LiveBackgroundComposition(reference, parent, material);
+            if (floor != null) composition.AddFloor(floor);
             for (int i = 0; i < _scene.Layers.Length; i++)
             {
                 var layer = _scene.Layers[i];
@@ -26,10 +33,29 @@ namespace Sekai
                 var masks = layer.Masks?.Select((m, j) => Resolve(MaterialBackgroundScene.MaskKey(i, j), null)?.Sprite).ToArray();
                 if (masks != null && masks.Any(mask => mask == null)) continue;
                 Sprite sprite = layer.Type == "jacket" ? composition.JacketSprite(jacket, layer.Pivot) : Resolve(key, null)?.Sprite;
-                if (sprite != null) composition.Add(key, i, layer, sprite, masks);
+                if (sprite == null) continue;
+                if (floor != null && i == 0 && layer.Type == "image") composition.ReplaceWithFloor();
+                else composition.Add(key, i, layer, sprite, masks);
             }
             return composition;
         }
+    }
+
+    /// <summary>A shop stage drawn where the built-in scene's default background sits, so it lines up with the lanes.</summary>
+    internal sealed class LiveStageFloor
+    {
+        internal LiveStageFloor(Sprite sprite, Material material, Transform placement)
+        {
+            Sprite = sprite;
+            Material = material;
+            Placement = placement;
+        }
+
+        internal Sprite Sprite { get; }
+        internal Material Material { get; }
+
+        /// <summary>The built-in background's transform; the stage copies its local placement.</summary>
+        internal Transform Placement { get; }
     }
 
     internal sealed class LiveBackgroundComposition : IDisposable
@@ -40,7 +66,10 @@ namespace Sekai
         private readonly Material _material;
         private readonly List<(Transform transform, MaterialBackgroundLayer layout, Sprite sprite)> _planes = new();
         private readonly Dictionary<Vector2, Sprite> _jackets = new();
-        internal bool HasVisibleLayers => _planes.Count > 0;
+        private bool _needsMaskWarmup;
+        private bool _floorReplacesLayer;
+        private Vector2Int _laidOutFor;
+        internal bool HasVisibleLayers => _planes.Count > 0 || _floorReplacesLayer;
 
         internal LiveBackgroundComposition(Camera reference, Transform parent, Material material)
         {
@@ -78,6 +107,7 @@ namespace Sekai
             renderer.flipY = layer.FlipY;
             if (layer.Color != null) renderer.color = new Color(layer.Color[0], layer.Color[1], layer.Color[2], layer.Color[3]);
             if (masks == null) return;
+            _needsMaskWarmup = true;
             renderer.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
             for (int i = 0; i < masks.Length; i++)
             {
@@ -90,6 +120,24 @@ namespace Sekai
             }
         }
 
+        /// <summary>Puts the stage beneath every layer, at the built-in background's placement.</summary>
+        internal void AddFloor(LiveStageFloor floor)
+        {
+            var group = new GameObject("background.stage") { layer = _layer }.AddComponent<SortingGroup>();
+            group.transform.SetParent(_root.transform, false);
+            group.sortingOrder = -1;
+            Transform placement = floor.Placement;
+            group.transform.localPosition = placement.localPosition;
+            group.transform.localRotation = placement.localRotation;
+            group.transform.localScale = placement.localScale;
+            var renderer = group.gameObject.AddComponent<SpriteRenderer>();
+            renderer.sharedMaterial = floor.Material;
+            renderer.sprite = floor.Sprite;
+        }
+
+        /// <summary>The pack's bottom picture is left out because the stage stands in for it.</summary>
+        internal void ReplaceWithFloor() => _floorReplacesLayer = true;
+
         private GameObject Plane(Transform parent, string name, MaterialBackgroundLayer layout, Sprite sprite)
         {
             var plane = new GameObject(name) { layer = _layer };
@@ -101,6 +149,25 @@ namespace Sekai
         internal void Render(RenderTexture target)
         {
             _camera.targetTexture = target;
+            var size = new Vector2Int(target.width, target.height);
+            if (size != _laidOutFor)
+            {
+                LayOut(target);
+                _laidOutFor = size;
+            }
+            if (_needsMaskWarmup)
+            {
+                // A cold camera draw can miss the sprite stencil masks. Prime them before
+                // baking the texture that the live scene will sample.
+                _camera.Render();
+                _needsMaskWarmup = false;
+            }
+            _camera.Render();
+        }
+
+        /// <summary>Places the layers for <paramref name="target"/>'s size. A moving stage draws every frame, so this runs only when the size changes.</summary>
+        private void LayOut(RenderTexture target)
+        {
             _camera.aspect = (float)target.width / target.height;
             _camera.ResetProjectionMatrix();
             float distance = -_camera.transform.localPosition.z;
@@ -122,7 +189,6 @@ namespace Sekai
                 if (layout.Rotation != null) plane.localRotation = Quaternion.Euler(layout.Rotation[0], layout.Rotation[1], layout.Rotation[2]);
             }
             SortingGroup.UpdateAllSortingGroups();
-            _camera.Render();
         }
 
         private static Vector2 Vector(float[] pair) => new(pair[0], pair[1]);

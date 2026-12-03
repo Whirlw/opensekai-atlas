@@ -28,6 +28,87 @@ namespace OpenSekai.Tests.EditMode.Packages
         public void TearDown() => Directory.Delete(_root, true);
 
         [Test]
+        public void DebugCodesMatchWholeInputsForEveryMedalAndRankingTier()
+        {
+            foreach (var goal in AchievementGoals.All.Concat(AchievementGoals.Legacy))
+            {
+                string code = "DEBUG-MEDAL-" + goal.Id;
+                bool accepted = ProfileDebugCodes.Medals.TryGetValue(ProfileDebugCodes.Digest(code), out string id);
+                Assert.That(accepted, Is.EqualTo(goal.GivesMedal), goal.Id);
+                if (accepted) Assert.That(id, Is.EqualTo(goal.Id));
+            }
+            for (int number = 1; number <= RankingTiers.Count; number++)
+            {
+                Assert.That(_store.RedeemDebugCode(" debug-rank-" + number + " "), Is.Not.Null);
+                Assert.That(_store.Read().RankingScore, Is.EqualTo(RankingTiers.Start(number - 1)));
+            }
+            Assert.That(_store.RedeemDebugCode("DEBUG-RANK-30"), Is.Null);
+            Assert.That(_store.RedeemDebugCode("HIT-01"), Is.Null);
+            Assert.That(_store.RedeemDebugCode("DEBUG-MEDAL-" + "SET-01"), Is.Null);
+        }
+
+        [Test]
+        public void AllMedalsCodeGrantsMissingAchievementMedalsUntilRefresh()
+        {
+            string course = Pass("一段");
+            File.WriteAllText(Path.Combine(_root, "debug-profile.json"), "{'MedalIds':['first_ap','PRISM-01']}");
+            _store = new PlayerProfileStore(_root);
+            Assert.That(_store.ReadMedals().Any(medal => medal.Key == Medal.AchievementKey("first_ap")), Is.False);
+            var expected = AchievementGoals.All
+                .Where(goal => goal.GivesMedal).Select(goal => Medal.AchievementKey(goal.Id)).Append(course).ToArray();
+            int missing = expected.Length - _store.ReadMedals().Count;
+
+            Assert.That(_store.RedeemDebugCode(" debug-medal-all "), Does.Contain($"{missing} 枚"));
+            _store = new PlayerProfileStore(_root);
+            Assert.That(_store.ReadMedals().Select(medal => medal.Key), Is.EquivalentTo(expected));
+            Assert.That(_store.RedeemDebugCode("DEBUG-MEDAL-ALL"), Does.Contain("已拥有"));
+            _store.RefreshMedals();
+            Assert.That(_store.ReadMedals().Select(medal => medal.Key), Is.EquivalentTo(new[] { course, _dan }));
+        }
+
+        [Test]
+        public void MedalRefreshUsesClaimsAndKeepsEarnedMedalsWorn()
+        {
+            string temporary = Medal.AchievementKey("PRISM-01");
+            Assert.That(_store.RedeemDebugCode("DEBUG-MEDAL-" + "PRISM-01"), Is.Not.Null);
+            Assert.That(_store.RedeemDebugCode("DEBUG-MEDAL-" + "HIT-01"), Is.Not.Null);
+            Assert.That(_store.RedeemDebugCode("DEBUG-MEDAL-" + "HIT-01"), Does.Contain("已拥有"));
+            Assert.That(_store.ReadCoins(), Is.Zero);
+            Assert.That(_store.OwnsAvatar("prism_eye"), Is.False);
+            _store.WearMedal(0, _dan);
+            _store.WearMedal(1, temporary);
+            _store.RedeemDebugCode("DEBUG-RANK-" + 3);
+            _store = new PlayerProfileStore(_root);
+            AssertWorn(_dan, temporary);
+            Assert.That(_store.Read().RankingScore, Is.EqualTo(6900));
+            Assert.That(_store.Read().Best30.Total, Is.Zero);
+
+            Pass("一段");
+            string backup = Path.Combine(_root, "player.zip");
+            _store.ExportBackup(backup);
+            var other = new PlayerProfileStore(Path.Combine(_root, "restored"));
+            var restored = other.ConfirmImport(other.PreviewBackup(backup).Id);
+            Assert.That(restored.RankingScore, Is.Zero);
+            Assert.That(restored.WornMedals.Select(m => m?.Key), Is.EqualTo(new[] { _dan, null }));
+            Assert.That(other.ReadMedals().Any(m => m.Key == temporary), Is.False);
+
+            _store.RefreshRanking();
+            Assert.That(_store.Read().RankingScore, Is.Zero);
+            AssertWorn(_dan, temporary);
+            _store.RedeemDebugCode("DEBUG-RANK-" + 3);
+            _store.RedeemDebugCode("DEBUG-" + "COINS");
+            long coins = _store.ReadCoins();
+            _store.RefreshMedals();
+            _store = new PlayerProfileStore(_root);
+            AssertWorn(_dan, null);
+            Assert.That(_store.ReadMedals().Any(m => m.Key == temporary), Is.False);
+            Assert.That(_store.Read().RankingScore, Is.EqualTo(6900));
+            Assert.That(_store.ReadCoins(), Is.EqualTo(coins));
+            _store.RedeemDebugCode("DEBUG-MEDAL-" + "PRISM-01");
+            AssertWorn(_dan, null);
+        }
+
+        [Test]
         public void PassedCoursesAndUnlockedAchievementsAreTheMedals()
         {
             Assert.That(_store.ReadMedals(), Is.Empty);
@@ -59,6 +140,80 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
+        public void AchievementMedalsFollowThePassedDansByAchievementId()
+        {
+            string course = Pass("一段", unlock: false);
+            foreach (string id in new[] { "PRISM-01", "HIT-01", "FCLVL-10", "AP-02", "FCLVL-09" })
+                Assert.That(_store.RedeemDebugCode("DEBUG-MEDAL-" + id), Is.Not.Null, id);
+            Assert.That(_store.ReadMedals().Select(medal => medal.Key), Is.EqualTo(new[]
+            {
+                course, Medal.AchievementKey("AP-02"), Medal.AchievementKey("FCLVL-09"), Medal.AchievementKey("FCLVL-10"),
+                Medal.AchievementKey("HIT-01"), Medal.AchievementKey("PRISM-01")
+            }));
+        }
+
+        [Test]
+        public void AMedalOfTheOtherSlotsFamilyTradesPlaces()
+        {
+            string hits = Grant("HIT-01");
+            string early = Grant("FCLVL-01");
+            string middle = Grant("FCLVL-09");
+            string limit = Grant("FCLVL-12");
+            string perfect = Grant("APLVL-01");
+            Assert.That(new[] { early, middle, limit }.Select(Family).Distinct().Count(), Is.EqualTo(1), "皆传's three drawings are one family");
+            Assert.That(Family(perfect), Is.Not.EqualTo(Family(early)), "真·皆传 is a family of its own");
+
+            _store.WearMedal(0, hits);
+            _store.WearMedal(1, early);
+            _store.WearMedal(0, middle);
+            AssertWorn(middle, hits);
+            _store.WearMedal(1, limit);
+            AssertWorn(hits, limit);
+            _store.WearMedal(0, perfect);
+            AssertWorn(perfect, limit);
+
+            // Without a slot: in place of the one of its family.
+            Assert.That(_store.WearMedal(early), Is.EqualTo(1));
+            AssertWorn(perfect, early);
+        }
+
+        [Test]
+        public void TwoOfOneFamilyWornBeforeTheRuleShowOnlyTheFirst()
+        {
+            string early = Grant("FCLVL-01");
+            string limit = Grant("FCLVL-12");
+            string hits = Grant("HIT-01");
+            File.WriteAllText(Path.Combine(_root, PlayerProfileStore.DAN_FILE),
+                new JObject { ["Definitions"] = new JArray(), ["Attempts"] = new JArray(), ["Worn"] = new JArray(limit, early) }.ToString());
+            _store = new PlayerProfileStore(_root);
+            AssertWorn(limit, null);
+
+            _store.WearMedal(0, early);
+            AssertWorn(early, null);
+            _store.WearMedal(1, hits);
+            AssertWorn(early, hits);
+        }
+
+        [Test]
+        public void AHiddenTwinStaysOffWhenTheOtherSlotChanges()
+        {
+            string early = Grant("FCLVL-01");
+            string limit = Grant("FCLVL-12");
+            string hits = Grant("HIT-01");
+            string dan = Path.Combine(_root, PlayerProfileStore.DAN_FILE);
+            string twins = new JObject { ["Definitions"] = new JArray(), ["Attempts"] = new JArray(), ["Worn"] = new JArray(limit, early) }.ToString();
+            File.WriteAllText(dan, twins);
+            _store = new PlayerProfileStore(_root);
+            _store.WearMedal(0, hits);
+            AssertWorn(hits, null);
+
+            File.WriteAllText(dan, twins);
+            _store = new PlayerProfileStore(_root);
+            _store.RemoveMedal(limit);
+            AssertWorn(null, null);
+        }
+
+        [Test]
         public void AMedalWornInTheOtherSlotTradesPlaces()
         {
             string first = Pass("一段");
@@ -76,7 +231,7 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
-        public void ALostMedalStopsShowingAndItsSlotCountsAsFree()
+        public void DeletedCourseFreesItsSlotAndTheClaimedAchievementStaysWorn()
         {
             string first = Pass("一段");
             string second = Pass("二段");
@@ -85,8 +240,7 @@ namespace OpenSekai.Tests.EditMode.Packages
             _store.DeleteDanDefinition(Medal.DanIdOf(first));
             AssertWorn(null, _dan);
             _store.DeleteDanDefinition(Medal.DanIdOf(second));
-            // The achievement went with the last pass.
-            AssertWorn(null, null);
+            AssertWorn(null, _dan);
             string third = Pass("三段");
             AssertWorn(null, _dan);
             Assert.That(_store.WearMedal(third), Is.EqualTo(0));
@@ -194,6 +348,15 @@ namespace OpenSekai.Tests.EditMode.Packages
                 previous = strokes;
             }
         }
+
+        /// <summary>Grants the achievement's medal the way a debug code does; returns its key.</summary>
+        private string Grant(string id)
+        {
+            Assert.That(_store.RedeemDebugCode("DEBUG-MEDAL-" + id), Is.Not.Null, id);
+            return Medal.AchievementKey(id);
+        }
+
+        private string Family(string key) => _store.ReadMedals().Single(medal => medal.Key == key).Family;
 
         private void AssertWorn(string first, string second) =>
             Assert.That(_store.Read().WornMedals.Select(medal => medal?.Key), Is.EqualTo(new[] { first, second }));

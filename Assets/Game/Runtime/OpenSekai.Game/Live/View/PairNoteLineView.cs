@@ -31,7 +31,7 @@ namespace Sekai
 			Material = source != null ? new Material(source) : new Material(Shader.Find("Sprites/Default"));
 			renderer.sharedMaterial = Material;
 
-			Texture texture = AssetBundleUtility.LoadAsset<Texture>(LiveConfig.NoteBundleName, "simultaneousLine.png", false);
+			Texture texture = AssetBundleUtility.LoadAsset<Texture>(LiveConfig.NoteBundleName, "simultaneousLine.png");
 			if (texture != null)
 			{
 				Material.SetTexture("_MainTex", texture);
@@ -40,13 +40,19 @@ namespace Sekai
 			skin?.BindLine("notes.line.simultaneous", Material, out _skinScale, out _skinOffset);
 
 			_pairNotes = new List<(INote, INote, bool)>(POOL_COUNT);
-			_scheduledLines = score?.HiddenSimLines?.Select(line =>
-				(start: System.Math.Min(line.left.PrepareNativeVisual(displayLead), line.right.PrepareNativeVisual(displayLead)),
-				 line.left, line.right)).OrderBy(line => line.start).ToArray();
+			ScheduleLines(score, displayLead);
 			_mesh = new Mesh { name = name + "Mesh" };
 			SetMeshCapacity(POOL_COUNT);
 			_mesh.MarkDynamic();
 			_filter.mesh = _mesh;
+		}
+
+		internal void ScheduleLines(MusicScore score, double displayLead)
+		{
+			_nextLine = 0;
+			_scheduledLines = score?.HiddenSimLines?.Select(line =>
+				(start: System.Math.Min(line.left.PrepareNativeVisual(displayLead), line.right.PrepareNativeVisual(displayLead)),
+				 line.left, line.right)).OrderBy(line => line.start).ToArray();
 		}
 
 		private void SetMeshCapacity(int count)
@@ -147,10 +153,11 @@ namespace Sekai
 			for (int i = 0; i < _pairNotes.Count; i++)
 			{
 				var (note, pair, independentTrajectories) = _pairNotes[i];
+				NoteState left = ViewState(note, musicTime), right = ViewState(pair, musicTime);
 				if (independentTrajectories
-					? note.State == NoteState.Done || pair.State == NoteState.Done ||
+					? left == NoteState.Done || right == NoteState.Done ||
 					  musicTime > ((NoteBase)note).NativeTarget.Time
-					: note.State > NoteState.Scrolling || pair.State >= NoteState.InputBegan)
+					: left > NoteState.Scrolling || right >= NoteState.InputBegan)
 				{
 					_pairNotes.RemoveAt(i--);
 				}
@@ -183,7 +190,7 @@ namespace Sekai
 					DrawNativePair(note, pair, musicTime, vertexIndex);
 					continue;
 				}
-				if (note.State == NoteState.Scrolling && LiveConfig.IsKeyVisible(note, musicTime))
+				if (ViewState(note, musicTime) == NoteState.Scrolling && LiveConfig.IsKeyVisible(note, musicTime))
 				{
 					float progress = LiveConfig.GetNoteViewProgress(LiveConfig.ViewProgressOf(note, musicTime));
 					if (musicTime >= note.MusicScoreInfo.time && note is LongNote)
@@ -207,6 +214,9 @@ namespace Sekai
 
 			ApplyMesh();
 		}
+
+		private static NoteState ViewState(INote note, float time) =>
+			note is NoteBase key && key.IsAwaitingJudgmentView(time) ? NoteState.Scrolling : note.State;
 
 		private void DrawNativePair(INote note, INote pair, float time, int vertex)
 		{

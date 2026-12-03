@@ -83,6 +83,11 @@ namespace OpenSekai.MaterialPacks
         public const string METADATA_EXTENSION = "opensekai.metadata";
         public const string PRESET_EXTENSION = "opensekai.preset";
 
+        // Lengths a pack may give its strings (X-C8): ids, names shown in the UI, anything else (paths too).
+        private const int MAX_ID_LENGTH = 128;
+        private const int MAX_NAME_LENGTH = 128;
+        private const int MAX_TEXT_LENGTH = 512;
+
         private static readonly Regex _id = new(@"\A[a-z][a-z0-9.-]*\z");
         private static readonly Regex _reserved = new(@"^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(\.|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -100,7 +105,7 @@ namespace OpenSekai.MaterialPacks
             catch (JsonException e) { throw new InvalidDataException("pack.json：" + e.Message, e); }
             if (Integer(root["schemaVersion"]) != 1) throw Error(root, "不支持 schemaVersion " + root["schemaVersion"]);
             Fields(root, "schemaVersion", "packId", "version", "groups", "extensions");
-            var pack = new InstalledMaterialPack { PackId = Id(root, "packId"), Version = Required(root, "version"), Digest = digest };
+            var pack = new InstalledMaterialPack { PackId = Id(root, "packId"), Version = Name(root, "version"), Digest = digest };
             CheckPath(pack.PackId);
             if (root["groups"] is not JArray groups || groups.Count == 0) throw Error(root, "需要非空 groups 数组");
             var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -109,7 +114,7 @@ namespace OpenSekai.MaterialPacks
                 if (element is not JObject group) throw Error(element, "需要资源组对象");
                 var result = new MaterialPackGroup { Id = Id(group, "id") };
                 if (!ids.Add(result.Id)) throw Error(group, "重复组 ID " + result.Id);
-                if (group["displayName"] != null) result.DisplayName = Required(group, "displayName");
+                if (group["displayName"] != null) result.DisplayName = Name(group, "displayName");
                 result.Category = Required(group, "category");
                 if (result.Category is not ("audio" or "combo" or "judgment" or "hitFx" or "notes" or "lane" or "hud" or "resultFx" or "background")) throw Error(group, "不支持的类别 " + result.Category);
                 if (result.Category == "background")
@@ -134,14 +139,17 @@ namespace OpenSekai.MaterialPacks
                 }
                 if (group.TryGetValue("layout", out var layout))
                 {
-                    if (result.Category != "combo" || layout is not JObject obj) throw Error(layout, "需要 COMBO 布局对象");
+                    if (result.Category != "combo" || layout is not JObject obj) throw Error(layout, "需要 连击布局对象");
                     Fields(obj, "position", "scale", "digitsPosition", "burstPosition", "glowPosition");
                     result.Layout = new MaterialComboLayout { Position = Pair(obj, "position"), Scale = Pair(obj, "scale"),
                         DigitsPosition = Pair(obj, "digitsPosition"), BurstPosition = Pair(obj, "burstPosition"), GlowPosition = Pair(obj, "glowPosition") };
-                    if (!result.Layout.IsValid()) throw Error(layout, "COMBO 布局数值越界");
+                    if (!result.Layout.IsValid()) throw Error(layout, "连击布局数值越界");
                 }
-                if (group["slots"] is not JObject slots || !slots.HasValues && result.Layout == null) throw Error(group, "需要槽位或 COMBO 布局");
-                foreach (var property in slots.Properties())
+                // A combo group may carry only a layout, with no "slots" key at all (X-C8).
+                var slots = group["slots"] as JObject;
+                if (group["slots"] != null && slots == null || slots?.HasValues != true && result.Layout == null)
+                    throw Error(group, "需要槽位或 连击布局");
+                foreach (var property in slots?.Properties() ?? Enumerable.Empty<JProperty>())
                 {
                     if (result.Category != "audio")
                     {
@@ -188,7 +196,7 @@ namespace OpenSekai.MaterialPacks
             {
                 if (metadataToken is not JObject metadata) throw Error(metadataToken, "需要元数据对象");
                 Fields(metadata, "displayName", "icon", "extensions");
-                if (metadata["displayName"] != null) pack.DisplayName = Required(metadata, "displayName").Trim();
+                if (metadata["displayName"] != null) pack.DisplayName = Name(metadata, "displayName").Trim();
                 if (metadata["icon"] != null)
                 {
                     string file = Required(metadata, "icon");
@@ -201,12 +209,12 @@ namespace OpenSekai.MaterialPacks
             {
                 if (presetToken is not JObject presetObject) throw Error(presetToken, "需要预设对象");
                 Fields(presetObject, "name", "categories", "extensions");
-                var preset = new MaterialPackPreset { Name = Required(presetObject, "name").Trim() };
+                var preset = new MaterialPackPreset { Name = Name(presetObject, "name").Trim() };
                 if (presetObject["categories"] is not JObject categories) throw Error(presetObject, "预设需要 categories 对象");
                 foreach (var property in categories.Properties())
                 {
                     if (property.Value is not JObject category) throw Error(property, "需要类别对象");
-                    Fields(category, "groups", "builtinSet", "extensions");
+                    Fields(category, "groups", "builtinSet", "overrides", "extensions");
                     var value = new MaterialPresetCategory();
                     if (category["groups"] != null)
                     {
@@ -218,11 +226,21 @@ namespace OpenSekai.MaterialPacks
                         }
                     }
                     if (category["builtinSet"] != null) value.BuiltinSet = Integer(category["builtinSet"]);
+                    if (category.TryGetValue("overrides", out var overridesToken))
+                    {
+                        if (property.Name != MaterialCategories.AUDIO || overridesToken is not JObject overrides)
+                            throw Error(overridesToken, "overrides 仅适用于音效类别，且必须是对象");
+                        foreach (var slot in overrides.Properties())
+                        {
+                            if (slot.Value.Type is not (JTokenType.Null or JTokenType.String))
+                                throw Error(slot, "需要本包音效组 ID 或 null");
+                            value.Overrides.Add(slot.Name, (string)slot.Value);
+                        }
+                    }
                     preset.Categories.Add(property.Name, value);
                 }
                 pack.Preset = preset;
-                try { MaterialPresets.Validate(pack); }
-                catch (InvalidDataException e) { throw Error(presetObject, e.Message); }
+                MaterialPresets.Validate(pack);
             }
         }
 
@@ -401,7 +419,9 @@ namespace OpenSekai.MaterialPacks
 
         internal static void CheckPath(string path)
         {
-            if (string.IsNullOrEmpty(path) || path.Length > 512 || !path.IsNormalized() ||
+            // Unicode normalization is not checked: macOS stores names decomposed (NFD), and such a
+            // name is as valid as any other; the manifest only has to spell it the same way (X-C7).
+            if (string.IsNullOrEmpty(path) || path.Length > 512 ||
                 path.Any(c => c < 32 || "\\:\"*?<>|".Contains(c)))
                 throw new InvalidDataException("无效的资源包路径 " + path);
             foreach (string part in path.Split('/'))
@@ -419,12 +439,29 @@ namespace OpenSekai.MaterialPacks
         private static string Id(JObject obj, string key)
         {
             string value = Required(obj, key);
-            if (!_id.IsMatch(value)) throw Error(obj[key], "无效 ID");
+            if (value.Length > MAX_ID_LENGTH || !_id.IsMatch(value)) throw Error(obj[key], "无效 ID");
             return value;
         }
 
-        private static string Required(JObject obj, string key) => obj[key]?.Type == JTokenType.String
-            && !string.IsNullOrWhiteSpace((string)obj[key]) ? (string)obj[key] : throw Error(obj, "需要字符串 " + key);
+        /// <summary>
+        /// A non-blank string of at most <see cref="MAX_TEXT_LENGTH"/> characters: names and versions are
+        /// drawn on every row of the pack page and copied into the index, so a pack cannot make them huge (X-C8).
+        /// </summary>
+        private static string Required(JObject obj, string key)
+        {
+            if (obj[key]?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)obj[key])) throw Error(obj, "需要字符串 " + key);
+            string value = (string)obj[key];
+            if (value.Length > MAX_TEXT_LENGTH) throw Error(obj[key], key + " 超过 " + MAX_TEXT_LENGTH + " 个字符");
+            return value;
+        }
+
+        /// <summary>A name or version shown in the UI: <see cref="Required"/>, and at most <see cref="MAX_NAME_LENGTH"/> characters.</summary>
+        private static string Name(JObject obj, string key)
+        {
+            string value = Required(obj, key);
+            if (value.Length > MAX_NAME_LENGTH) throw Error(obj[key], key + " 超过 " + MAX_NAME_LENGTH + " 个字符");
+            return value;
+        }
 
         private static int Integer(JToken value) => value?.Type == JTokenType.Integer && int.TryParse(value.ToString(), out int number)
             ? number : throw Error(value, "需要整数");

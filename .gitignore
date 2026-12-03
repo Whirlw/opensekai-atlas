@@ -85,6 +85,7 @@ mono_crash.*
 *.app
 *.zip
 !/Tools/fixtures/material-audio.zip
+!/Tools/fixtures/material-audio-preset.zip
 
 # Crashlytics generated file
 crashlytics-build.properties
@@ -131,20 +132,12 @@ jsofttool.json
 /_removed/
 /Assets/Screenshots/
 
-# Roslyn helper tool build output
-/Tools/RoslynRename/bin/
-/Tools/RoslynRename/obj/
-/.nuget/
-/.dotnet-home/
-
 # Test runner output
 /TestResults/
 
 
 # Third-party reference articles, linked from docs/reference/judging.md
 /docs/reference/external/
-Assets/_Recovery/
-
 Assets/_Recovery/
 Assets/_Recovery.meta
 
@@ -172,6 +165,10 @@ Assets/_Recovery.meta
 /.nle-semantic/
 *.req.json
 *.res.json
+
+# Claude Code 的本机配置只留在本机；项目说明 CLAUDE.md 和子代理定义 .claude/agents/ 进仓库。
+/.claude/*
+!/.claude/agents/
 
 # Written by BuildStampBuildStep before every player build.
 /Assets/Game/Resources/BuildStamp.txt

@@ -31,10 +31,11 @@ namespace Sekai.Core.Live
 				if (!UseSubtractiveScore) return _score;
 				// A timed-out hold head consumes a judgement but no additive score slot.
 				// Price the remaining Perfects starting at the next actual score slot.
+				// A chart with no judged notes scores 0 in PlayResult; the HUD agrees instead of showing a full score (X-A5).
 				var hud = _score;
 				hud.totalScore += _score.totalComboCount > 0
 					? CumulativeBaseScore(_scoredNoteCount + RemainingNoteCount) - CumulativeBaseScore(_scoredNoteCount)
-					: DEFAULT_TOTAL_SCORE;
+					: 0;
 				hud.rank = _gauge.RankOf(hud.totalScore);
 				return hud;
 			}
@@ -303,6 +304,14 @@ namespace Sekai.Core.Live
 			int damage = (int)System.Math.Ceiling((double)referenceDamage * DAMAGE_REFERENCE_NOTE_COUNT / totalCombo);
 			damage = System.Math.Min(MAX_STANDARD_NOTE_DAMAGE, damage);
 			_score.life = UnityEngine.Mathf.Max(0, _score.life - damage);
+		}
+
+		/// <summary>A 段位 song lost to the app leaving the screen ends as one whose life ran out.</summary>
+		internal void DrainDanLife()
+		{
+			if (_dan == null || _score.life == 0) return;
+			_score.life = 0;
+			_dan.LifeChanged?.Invoke(0);
 		}
 
 		public virtual void UpdateScoreRank()

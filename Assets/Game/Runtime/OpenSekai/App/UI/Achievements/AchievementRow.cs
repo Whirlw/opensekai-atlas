@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using LitMotion;
 using OpenSekai.App.Library;
 using UnityEngine;
@@ -32,18 +33,18 @@ namespace OpenSekai.App.UI
         private const float NEXT_SLIDE = NEXT_STAR + 0.26f;
         private const float NEXT_SLIDE_LENGTH = 0.55f;
 
-        private readonly CanvasGroup _group;
-        private readonly RectTransform _inner;
-        private readonly Image _background;
-        private readonly Image _accent;
-        private readonly Image _outline;
-        private readonly Button _hit;
-        private readonly RectTransform _viewport;
+        private CanvasGroup _group;
+        private RectTransform _inner;
+        private Image _background;
+        private Image _accent;
+        private Image _outline;
+        private Button _hit;
+        private RectTransform _viewport;
         private readonly AchievementPane[] _panes = new AchievementPane[2];
         private readonly Action<AchievementProgress> _onReward;
-        private readonly AchievementStars _stars;
-        private readonly AchievementBurst _burst;
-        private readonly Image _sweep;
+        private AchievementStars _stars;
+        private AchievementBurst _burst;
+        private Image _sweep;
         private readonly Action<AchievementRow> _onUnlock;
 
         private AchievementSeries _before;
@@ -66,8 +67,12 @@ namespace OpenSekai.App.UI
         /// <param name="list">The list it scrolls with.</param>
         /// <param name="onUnlock">A level that can be unlocked was tapped.</param>
         /// <param name="onReward">A level's reward box was tapped.</param>
+        /// <param name="stepwise">
+        /// Build in <see cref="Steps"/>, which the owner advances one a frame: a whole row took ~17 ms on a
+        /// Dimensity 8100. Until the first <see cref="SetTop"/> the row waits above the list, out of sight.
+        /// </param>
         internal AchievementRow(RectTransform content, int index, ScrollRect list, Action<AchievementRow> onUnlock,
-            Action<AchievementProgress> onReward)
+            Action<AchievementProgress> onReward, bool stepwise = false)
         {
             _onUnlock = onUnlock;
             _onReward = onReward;
@@ -76,7 +81,17 @@ namespace OpenSekai.App.UI
             Root.anchorMax = new Vector2(1f, 1f);
             Root.pivot = new Vector2(0.5f, 1f);
             Root.sizeDelta = new Vector2(0f, HEIGHT);
+            Root.anchoredPosition = new Vector2(0f, HEIGHT * 4f);
             AchievementSwipe.Attach(Root.gameObject, this, list);
+            Steps = Build(onReward);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The rest of the row's build, one piece a step.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        private IEnumerator<object> Build(Action<AchievementProgress> onReward)
+        {
             _inner = LibraryUi.CreateRect("Inner", Root);
             LibraryUi.Stretch(_inner);
             _group = _inner.gameObject.AddComponent<CanvasGroup>();
@@ -97,6 +112,7 @@ namespace OpenSekai.App.UI
             _hit.onClick.AddListener(Tap);
             LibraryPressFeedback.Attach(hit.gameObject, _inner, 0.985f);
 
+            yield return null;
             _viewport = LibraryUi.CreateRect("Levels", _inner);
             LibraryUi.Stretch(_viewport);
             _viewport.gameObject.AddComponent<RectMask2D>();
@@ -107,6 +123,7 @@ namespace OpenSekai.App.UI
             _sweep.rectTransform.localEulerAngles = new Vector3(0f, 0f, 22f);
             _sweep.enabled = false;
 
+            yield return null;
             Vector2 left = new Vector2(0f, 0.5f);
             Vector2 center = new Vector2(0.5f, 0.5f);
             float medal = AchievementPane.LEFT + AchievementPane.MEDAL * 0.5f;
@@ -134,11 +151,11 @@ namespace OpenSekai.App.UI
         private float UnlockLength => HasNext ? NEXT_SLIDE + NEXT_SLIDE_LENGTH : SETTLED;
 
         /// <summary>Shows <paramref name="series"/> at the level to work on, and drops any motion.</summary>
-        internal void Bind(AchievementSeries series)
+        internal void Bind(AchievementSeries series, int? step = null)
         {
             Stop();
             Series = series;
-            _position = series.CurrentStep;
+            _position = Mathf.Clamp(step ?? series.CurrentStep, 0, series.OpenCount - 1);
             _starCount = series.OpenCount;
             _blink = 1f;
             BindStars(series);

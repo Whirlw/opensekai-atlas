@@ -102,7 +102,14 @@ namespace OpenSekai.MaterialPacks
 
     public static class MaterialPackResolver
     {
+        /// <summary>Decoded bytes one category may take: its PCM for audio, its RGBA32 textures otherwise.</summary>
         public const int MAX_DECODED_BYTES = 32 * 1024 * 1024;
+
+        /// <summary>
+        /// Decoded RGBA32 bytes the image categories of one configuration may take together: each is
+        /// decoded on its own, so nine categories at their own budget alone came to 288 MB (X-C4).
+        /// </summary>
+        public const int MAX_TOTAL_TEXTURE_BYTES = 96 * 1024 * 1024;
 
         public static List<MaterialAudioBinding> Resolve(IEnumerable<InstalledMaterialPack> packs, MaterialAudioSelection selection, string installedRoot)
         {
@@ -175,9 +182,25 @@ namespace OpenSekai.MaterialPacks
 
         private static void CheckTextureBudget(string category, IEnumerable<MaterialSpriteBinding> images)
         {
-            long bytes = images.GroupBy(b => b.Media.Hash)
-                .Sum(g => (long)g.First().Media.Width * g.First().Media.Height * 4);
+            long bytes = TextureBytes(images);
             if (bytes > MAX_DECODED_BYTES) throw new InvalidDataException($"{category} 纹理需要 {bytes} 字节，预算 {MAX_DECODED_BYTES} 字节。");
+        }
+
+        /// <summary>RGBA32 bytes of the distinct images among <paramref name="images"/>, as one category decodes them.</summary>
+        private static long TextureBytes(IEnumerable<MaterialSpriteBinding> images) =>
+            images.GroupBy(b => b.Media.Hash).Sum(g => (long)g.First().Media.Width * g.First().Media.Height * 4);
+
+        /// <summary>
+        /// Refuses a configuration whose image categories (<paramref name="sprites"/>, each as resolved, and
+        /// <paramref name="background"/>) together decode past <see cref="MAX_TOTAL_TEXTURE_BYTES"/>.
+        /// </summary>
+        public static void CheckTotalTextureBudget(IEnumerable<IReadOnlyList<MaterialSpriteBinding>> sprites, MaterialBackgroundBinding background)
+        {
+            long total = background?.Source != null ? TextureBytes(background.Images()) : 0;
+            foreach (var bindings in sprites)
+                if (bindings != null) total += TextureBytes(bindings.Where(b => b.Source != null).SelectMany(b => b.Images()));
+            if (total > MAX_TOTAL_TEXTURE_BYTES)
+                throw new InvalidDataException($"所选资源的纹理合计需要 {total} 字节，预算 {MAX_TOTAL_TEXTURE_BYTES} 字节。");
         }
 
         private static List<TBinding> ResolveSlots<TMedia, TBinding>(IEnumerable<InstalledMaterialPack> packs,
@@ -225,11 +248,20 @@ namespace OpenSekai.MaterialPacks
         {
             if (configuration == null) throw new ArgumentNullException(nameof(configuration));
             if (configuration.Builtin?.IsValid() != true) throw new InvalidDataException("内置套装选择无效。");
+            var sprites = new List<IReadOnlyList<MaterialSpriteBinding>>();
+            MaterialBackgroundBinding background = null;
             foreach (string category in MaterialCategories.All)
             {
-                try { Describe(packs, category, configuration.Get(category), installedRoot); }
+                try
+                {
+                    var selection = configuration.Get(category);
+                    if (category == MaterialCategories.AUDIO) Resolve(packs, MaterialGroupSelection.CopyAs<MaterialAudioSelection>(selection), installedRoot);
+                    else if (category == MaterialCategories.BACKGROUND) background = ResolveBackground(packs, selection, installedRoot);
+                    else sprites.Add(ResolveSprites(packs, selection, installedRoot, category, MaterialCategories.Slots(category)));
+                }
                 catch (InvalidDataException e) { throw new InvalidDataException(category + "：" + e.Message, e); }
             }
+            CheckTotalTextureBudget(sprites, background);
         }
 
         /// <summary>Every slot of <paramref name="category"/> under <paramref name="selection"/>, in registry order.</summary>

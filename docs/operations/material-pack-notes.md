@@ -45,8 +45,9 @@
 | --- | --- |
 | `notes.notes_0` 至 `notes.notes_3` | 依次为 critical 宽音头、普通长条头、普通点按、普通划键。其他使用同一切片的音符同步换图。 |
 | `notes.notes_4` 至 `notes.notes_6` | 依次为普通摩擦／摩擦长条、critical 摩擦类、普通摩擦划键的细音头。 |
-| `notes.notes_flick_arrow_01` 至 `06` | 不同键宽的普通直划箭头。斜划加后缀 `_diagonal`。两套上游预制体的四轨普通斜划均引用 `03_diagonal`。 |
+| `notes.notes_flick_arrow_01` 至 `06` | 不同键宽的普通直划箭头。斜划加后缀 `_diagonal`，四轨使用 `04_diagonal`。 |
 | `notes.notes_flick_arrow_crtcl_01` 至 `06` | critical 直划箭头，六种宽度均有对应的 `_diagonal` 斜划槽位。 |
+| 上述箭头槽位加 `_down` | 下滑专用图。例如 `notes.notes_flick_arrow_04_diagonal_down` 绘制四轨普通左下箭头，右下水平镜像。省略槽位时，游戏在同键宽的直划或斜划贴图范围内上下翻转。 |
 | `notes.notes_long_among`、`notes.notes_long_among_crtcl` | 普通、critical 长条连接点。 |
 | `notes.notes_friction_among_long`、`notes.notes_friction_among_flick`、`notes.notes_friction_among_crtcl` | 摩擦、摩擦划键和 critical 摩擦的中心图标，按预制体实际引用共享。 |
 | `notes.notes_damage` | 本项目的 NextRUSH 伤害音符。材质包缺少该槽位时，使用当前内置皮肤的紫色 Friction 键身。 |
@@ -64,6 +65,6 @@ python LocalPacks/upstream-notes/32c91d9/build_sample.py
 
 生成器从 `NotesViewManager` 找到普通和 critical 共 14 个音符预制体，从序列化的精灵引用和纹理 GUID 找到对应 PNG。它读取每个精灵的 `m_Rect` 和 `m_Pivot`，将切片纵坐标换算为从上边缘起算，并从两种线视图的调用处取材质贴图名。生成的 `scale: [1,1]` 和 `position: [0,0]` 使用预制体原有布局。
 
-`LocalPacks/upstream-notes/32c91d9/` 中的 `custom01.zip`、`custom02.zip` 各含 38 个槽位和 32 张 PNG。`MaterialPackNoteTests` 在 PlayMode 下将两包分别应用到两套内置样式，验证切片、轴心、池化复用和线网格。可设置 `OPENSEKAI_NOTES_TEST_DIR` 指定这两个 ZIP 的本地目录。普通检出使用测试临时生成的 PNG 验证全部 39 个槽位和非默认布局。上游素材与样包仅保存在忽略 Git 的 `LocalPacks`。
+`LocalPacks/upstream-notes/32c91d9/` 中的 `custom01.zip`、`custom02.zip` 各含 38 个槽位和 32 张 PNG。`MaterialPackNoteTests` 在 PlayMode 下将两包分别应用到两套内置样式，验证切片、轴心、池化复用和线网格。可设置 `OPENSEKAI_NOTES_TEST_DIR` 指定这两个 ZIP 的本地目录。普通检出使用测试临时生成的 PNG 验证全部槽位和非默认布局。上游素材与样包仅保存在忽略 Git 的 `LocalPacks`。
 
 另有 `custom01-layout.zip` 供直接对比。它使用样式 1 的原图，仅把普通点按音头改为 `scale: [1.35, 0.7]` 和 `position: [0.6, 0.35]`。同目录的 `custom01-tap.png` 与 `custom01-layout-tap.png` 是同一摄像机渲染的三轨点按截图。

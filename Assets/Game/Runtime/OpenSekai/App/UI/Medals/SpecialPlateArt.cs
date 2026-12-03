@@ -1,4 +1,5 @@
 using System;
+using OpenSekai.App.Library;
 using Ink = OpenSekai.App.UI.VectorMesh.Ink;
 using Path = OpenSekai.App.UI.VectorMesh.Path;
 using Point = OpenSekai.App.UI.VectorMesh.Point;
@@ -36,19 +37,101 @@ namespace OpenSekai.App.UI
         internal readonly float TextEnd;
     }
 
+    /// <summary>Which of its series' medals one is, and whether it is rare enough to move.</summary>
+    internal readonly struct MedalStep
+    {
+        internal MedalStep(string series, int number, int level, int levels, bool rare)
+        {
+            Series = series;
+            Number = number;
+            Level = level;
+            Levels = levels;
+            Rare = rare;
+        }
+
+        internal readonly string Series;
+
+        /// <summary>The number in the medal's id: 3 for EAR-03.</summary>
+        internal readonly int Number;
+
+        /// <summary>1 for the series' lowest medal; the levels without a medal are not counted.</summary>
+        internal readonly int Level;
+
+        /// <summary>How many medals the series gives.</summary>
+        internal readonly int Levels;
+
+        /// <summary>See <see cref="AchievementGoal.MedalRare"/>.</summary>
+        internal readonly bool Rare;
+
+        /// <summary>0 at the series' lowest medal, 1 at its highest.</summary>
+        internal float Rise => Levels > 1 ? (Level - 1f) / (Levels - 1f) : 1f;
+
+        internal bool IsTop => Level == Levels;
+
+        /// <summary>The step of the medal <paramref name="faceId"/>; false for an id that gives no medal.</summary>
+        internal static bool TryOf(string faceId, out MedalStep step)
+        {
+            AchievementGoal goal = AchievementGoals.Find(faceId);
+            step = default;
+            if (goal == null || goal.MedalName == null) return false;
+            int level = 0;
+            int levels = 0;
+            foreach (AchievementGoal other in AchievementGoals.All)
+            {
+                if (other.Series != goal.Series || other.MedalName == null) continue;
+                levels++;
+                if (ReferenceEquals(other, goal)) level = levels;
+            }
+
+            MedalEmblemArt.SeriesOf(faceId, out int number);
+            step = new MedalStep(goal.Series, number, level, levels, goal.MedalRare);
+            return true;
+        }
+    }
+
     /// <summary>
-    /// The medals of the 特殊 tier, each with a face, a frame, an emblem and motions of its own instead
-    /// of a tint and a tier's frame. They keep the medals' language (a rectangular plate, flat strokes,
-    /// diamonds) and are recognised by their outline: 皆传's frame is one golden line that rises into
-    /// a peak per letter, 真·皆传 is cut like a crystal and carries a crystal per letter, 白昼折光
-    /// comes apart into five colors toward its right end, 不落幕的安可 is a ticket with running lights,
-    /// and 终乐章 keeps 虹阶's frame round a staff that runs into the final barline.
+    /// An achievement medal drawn its own way: a face, a frame and an emblem of its series instead of
+    /// a tint and a tier's frame. One design per series, with a small step up at each level
+    /// (<see cref="MedalStep"/>); a rare medal (<see cref="AchievementGoal.MedalRare"/>) moves, and so,
+    /// more simply, do 皆传 and 真·皆传 VII and VIII.
+    /// They keep the medals' language (a rectangular plate, flat strokes, diamonds) in their series'
+    /// color, and are recognised by an outline or a thing of their own:
+    /// <list type="bullet">
+    /// <item>Practice: 万键之路 a road of keycaps, 再来一曲 repeat signs and first and second endings,
+    /// 谱面地图 a folded map with pins, 练习日记 a ring-bound diary with a ribbon, 再试一次 a loop
+    /// round the grade.</item>
+    /// <item>Technique: 腱鞘炎 bandaged ends, 全连达人 a laurel wreath growing round the plate, 完美无缺
+    /// a pair of wings in the pink-to-blue ALL PERFECT gradient, 校音师 a tuning fork's ends and a
+    /// settling wave, 毫厘之间 cut before the grade into two pieces whose points stop a hair apart,
+    /// 长途旅行 milestones and a road to the horizon, 耐力惊人 lanes of falling notes, 箭羽 an arrow's
+    /// shaft and fletching, 牵丝 a jade scroll with a hold strung between two notes.</item>
+    /// <item>皆传 and 真·皆传, in three sequences: I to VI string gold diamonds and violet crystal stones;
+    /// VII to X are one golden line that rises into a peak per letter, and a plate cut like a crystal
+    /// with a crystal per letter, their colors stepping from VIII on toward α's; α gathers X's row into
+    /// one great summit and one great stone with a star on the tip, points leaving the plate's ends
+    /// and hanging under it; ω is α in moving danger colors with a broken limiter ring; then a sun and
+    /// the Milky Way that stand in for the grade; last, an easter egg more than a reward: no plate at
+    /// all, only a tear in the screen where the medal would be, black inside for 皆传 and white light
+    /// for 真·皆传, pulling debris in, its grade a garble that never settles.</item>
+    /// <item>Consistency: 今日歌单 a checklist taped at its corners, 全连接力 interlocking links, 复习
+    /// index tabs and a bookmark, 半音阶 a stepped top edge, 断点续接 a crack stitched shut, the
+    /// Ranking Score medals a constellation in their tier's color.</item>
+    /// <item>Course: 过段 stacked plates with cut corners, 后光 a halo with rays behind the emblem.</item>
+    /// <item>特殊: 白昼折光 comes apart into five colors toward its right end, 不落幕的安可 is a ticket
+    /// with running lights, 终乐章 keeps 虹阶's frame round a staff that runs into the final
+    /// barline.</item>
+    /// </list>
+    /// A lower level is plainer: fewer things, flat strokes and a lighter, flatter face of the same hue,
+    /// never darker or greyer. A medal without a drawing (the legacy ones) keeps the tint and the
+    /// tier's frame.
     ///
     /// Four layers: the face and what moves on it lie under the text, the frame and what runs along it
-    /// over it. The moving two are drawn again for each moment; nothing else changes. A plate, a chip
-    /// and a thumbnail differ only in their <see cref="PlateSpace"/>; a disc has drawings of its own.
+    /// over it. The moving two are drawn again for each moment, and only for a medal whose art moves
+    /// (<see cref="Animated"/>); nothing else changes. A plate, a chip and a thumbnail differ only in
+    /// their <see cref="PlateSpace"/>; a rare medal may also draw the achievement list's disc
+    /// (<see cref="HasDisc"/>).
     ///
-    /// Pure math with no Unity types.
+    /// Pure math with no Unity types. Each series is a file of its own, SpecialPlateArt.(Series).cs.
     /// </summary>
     internal abstract partial class SpecialPlateArt
     {
@@ -58,10 +141,21 @@ namespace OpenSekai.App.UI
         /// <summary>How far past the plate's rectangle a drawing can reach, against its height.</summary>
         internal const float MARGIN = 0.38f;
 
+        /// <summary>The series' emblem in the band, against <see cref="MedalPlate"/>'s larger square for drawn medals.</summary>
+        private const float SERIES_EMBLEM = 0.92f;
+
         private readonly Path _outline = new Path();
         private PlateSpace _space;
+        private MedalStep _step;
+        private string _faceId;
 
         protected PlateSpace Space => _space;
+
+        /// <summary>Which of its series' medals this is.</summary>
+        protected MedalStep Step => _step;
+
+        /// <summary>The medal's id, which <see cref="MedalEmblemArt"/> draws the series' emblem for.</summary>
+        protected string FaceId => _faceId;
 
         /// <summary>The plate's outline, points close enough for a light to run along it.</summary>
         protected Path OutlinePath => _outline;
@@ -70,20 +164,83 @@ namespace OpenSekai.App.UI
 
         internal static bool Has(string faceId) => Create(faceId) != null;
 
-        /// <summary>The art of <paramref name="faceId"/>; null for a medal that is not special.</summary>
+        /// <summary>The series of every special 段位 plate (<see cref="DanSpecialPlates"/>).</summary>
+        internal const string DAN_SERIES = "DANPLATE";
+
+        /// <summary>The art of <paramref name="faceId"/>; null for an id that is no medal or whose series has no drawing yet.</summary>
         internal static SpecialPlateArt Create(string faceId)
         {
-            string series = MedalEmblemArt.SeriesOf(faceId, out int level);
-            switch (series)
+            SpecialPlateArt dan = DanSpecialPlates.Create(faceId);
+            if (dan != null)
             {
-                case "FCLVL": return level > 10 ? new FullComboArt(Math.Min(4, level - 10)) : null;
-                case "APLVL": return level > 10 ? new AllPerfectArt(Math.Min(4, level - 10)) : null;
+                // A 段位's plate is a series of one, and moves if its drawing has motions.
+                dan._step = new MedalStep(DAN_SERIES, 1, 1, 1, true);
+                dan._faceId = faceId;
+                return dan;
+            }
+
+            if (!MedalStep.TryOf(faceId, out MedalStep step)) return null;
+            SpecialPlateArt art = Of(step);
+            if (art == null) return null;
+            art._step = step;
+            art._faceId = faceId;
+            return art;
+        }
+
+        /// <summary>
+        /// The drawing of each series; a series' own file makes it. <see cref="Step"/> and
+        /// <see cref="FaceId"/> are set once the drawing is made, so a constructor that needs the step
+        /// takes it from the factory. 皆传 and 真·皆传 are three sequences
+        /// each, by how hard they are: levels 1 to 6 (Lv.26 to 31, not hard, drawn as an ordinary
+        /// series), 7 to 10 (from Lv.32 the difficulty shows: the golden line and the crystal, one peak
+        /// or crystal per level) and 11 to 14 (from Lv.36, the human limit, the grandest of the three),
+        /// each drawn in a file of its own (MasteryEarly, Mastery, MasteryLimit).
+        /// </summary>
+        private static SpecialPlateArt Of(in MedalStep step)
+        {
+            switch (step.Series)
+            {
+                case "HIT": return Keystrokes(step);
+                case "SET": return AnotherSong(step);
+                case "MAP": return ChartMap(step);
+                case "DAY": return PracticeDiary(step);
+                case "RETRY": return OneMoreTry(step);
+                case "COMBO": return Tendon(step);
+                case "FC": return FullComboCount(step);
+                case "AP": return Flawless(step);
+                case "EAR": return Tuner(step);
+                case "GREAT": return NearMiss(step);
+                case "LONG": return LongJourney(step);
+                case "DENSE": return Stamina(step);
+                case "FLICK": return Fletching(step);
+                case "HOLD": return Silk(step);
+                case "FCLVL":
+                    return step.Number <= 6 ? EarlyFullCombo(step) : step.Number <= 10 ? new FullComboArt(Rank(step.Number)) : LimitFullCombo(step);
+                case "APLVL":
+                    return step.Number <= 6 ? EarlyAllPerfect(step) : step.Number <= 10 ? new AllPerfectArt(Rank(step.Number)) : LimitAllPerfect(step);
+                case "SETLIST": return Setlist(step);
+                case "CHAIN": return ComboRelay(step);
+                case "REVIEW": return Review(step);
+                case "STAIR": return Chromatic(step);
+                case "FIX": return Mended(step);
+                case "B30": return RankingStars(step);
+                case "DANPASS": return DanClears(step);
+                case "GOLRIOLE": return Halo(step);
                 case "PRISM": return new DaylightArt();
                 case "ENCORE": return new EncoreArt();
                 case "CODA": return new CodaArt();
                 default: return null;
             }
         }
+
+        /// <summary>1 to 4 within 皆传's and 真·皆传's sequence of 7 to 10, and of 11 to 14.</summary>
+        private static int Rank(int number) => (number - 7) % 4 + 1;
+
+        /// <summary>
+        /// True when the motions are drawn: for a rare medal, and for a series that gives the levels
+        /// just below a little motion of its own (皆传 and 真·皆传 VII and VIII). The others stand still.
+        /// </summary>
+        internal virtual bool Animated => _step.Rare;
 
         /// <summary>Runs through the text and the grade, from top to bottom.</summary>
         internal abstract Ink TextTop { get; }
@@ -93,8 +250,32 @@ namespace OpenSekai.App.UI
         /// <summary>True when the frame is one of <see cref="MedalArt"/>'s, under what this draws.</summary>
         internal virtual bool KeepsTierFrame => false;
 
-        /// <summary>True when the face has a divider of its own before the grade.</summary>
+        /// <summary>
+        /// True when the face has a divider of its own before the grade. The plates read it before
+        /// <see cref="SetSpace"/>, so it must not depend on the space.
+        /// </summary>
         internal virtual bool DividesGrade => false;
+
+        /// <summary>
+        /// True when the art draws the grade itself, between <see cref="PlateSpace.Grade"/> and the right
+        /// end (皆传 γ's star): the plates leave its letters out but keep its room. Read before
+        /// <see cref="SetSpace"/>, so it must not depend on the space.
+        /// </summary>
+        internal virtual bool DrawsGrade => false;
+
+        /// <summary>
+        /// For a grade whose letters keep changing (ω's letter on its heartbeat, the last level's garble): the letters at <paramref name="time"/>,
+        /// in seconds; null keeps the medal's own grade. A plate asks every frame while the medal moves and
+        /// shows the letters at 0 while it stands still, so keep it cheap and give back the same string
+        /// while it does not change. Must not depend on the space.
+        /// </summary>
+        internal virtual string GradeAt(float time) => null;
+
+        /// <summary>True when it draws the achievement list's disc (<see cref="Disc"/>); the others keep the plain one.</summary>
+        internal virtual bool HasDisc => false;
+
+        /// <summary>The series' emblem in its own colour; a series may draw one of its own instead.</summary>
+        protected virtual Ink EmblemInk => TextTop;
 
         internal void SetSpace(in PlateSpace space)
         {
@@ -108,22 +289,35 @@ namespace OpenSekai.App.UI
         /// <summary>The face, its band and what stands still on it.</summary>
         internal abstract void Ground(VectorMesh m);
 
-        /// <summary>What moves on the face, under the text.</summary>
-        internal abstract void GroundMotion(VectorMesh m, float time);
+        /// <summary>What moves on the face, under the text; drawn only when <see cref="Animated"/>.</summary>
+        internal virtual void GroundMotion(VectorMesh m, float time)
+        {
+        }
 
         internal abstract void Frame(VectorMesh m);
 
-        /// <summary>What runs along the frame, over the text.</summary>
-        internal abstract void FrameMotion(VectorMesh m, float time);
+        /// <summary>What runs along the frame, over the text; drawn only when <see cref="Animated"/>.</summary>
+        internal virtual void FrameMotion(VectorMesh m, float time)
+        {
+        }
 
-        /// <summary>The emblem, in a square of -0.5..0.5.</summary>
-        internal abstract void Emblem(VectorMesh m);
+        /// <summary>The emblem in the band, in a square of -0.5..0.5: the series' own, unless a series draws one.</summary>
+        internal virtual void Emblem(VectorMesh m)
+        {
+            m.Place(0f, 0f, 0f, SERIES_EMBLEM);
+            MedalEmblemArt.Draw(m, _faceId, EmblemInk);
+            m.Place(0f, 0f);
+        }
 
-        /// <summary>A disc's face and rim; the disc is 1 across.</summary>
-        internal abstract void Disc(VectorMesh m);
+        /// <summary>A disc's face and rim; the disc is 1 across. Only with <see cref="HasDisc"/>.</summary>
+        internal virtual void Disc(VectorMesh m)
+        {
+        }
 
         /// <summary>What moves round a disc.</summary>
-        internal abstract void DiscMotion(VectorMesh m, float time);
+        internal virtual void DiscMotion(VectorMesh m, float time)
+        {
+        }
 
         /// <summary>The closed outline grown by <paramref name="grow"/>, from the middle of the left end, over the top.</summary>
         protected abstract void Outline(Path path, float grow);

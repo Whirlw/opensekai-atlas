@@ -191,7 +191,7 @@ namespace OpenSekai.EditorTools.Screenshots
             plays.Sort((a, b) => string.CompareOrdinal(a.PlayedAtUtc, b.PlayedAtUtc));
 
             var store = new PlayerProfileStore(Path.Combine(root, "local"));
-            store.SetAppearance("Atlas", "halo");
+            store.SetAppearance("Atlas", "wave");
             store.History.Submit(Legacy("sample-legacy", charts[6], now.AddDays(-40)), null, out _);
             foreach (CustomMusicScorePlayHistoryRecord play in plays)
             {
@@ -199,7 +199,7 @@ namespace OpenSekai.EditorTools.Screenshots
             }
 
             var other = new PlayerProfileStore(Path.Combine(root, "other"));
-            other.SetAppearance("Atlas", "halo");
+            other.SetAppearance("Atlas", "wave");
             for (int i = 0; i < 5; i++)
             {
                 other.History.Submit(plays[i], null, out _);

@@ -26,6 +26,21 @@ namespace Sekai.Live
 
 		private bool _isEnablePairNotesLine;
 
+		/// <summary>What <see cref="CreateNotePool"/> loads from the note bundle: the note prefabs and the line textures.</summary>
+		private static readonly string[] _noteAssetNames =
+		{
+			"NormalNote", "NormalCrtNote", "LongNote", "LongCrtNote", "ConnectionNote", "ConnectionCrtNote",
+			"FlickNote", "FlickCrtNote", "FrictionNote", "FrictionCrtNote", "FrictionLongNote", "FrictionLongCrtNote",
+			"FrictionFlickNote", "FrictionFlickCrtNote", "longNoteLine.png", "traceLine_eff.png", "simultaneousLine.png"
+		};
+
+		/// <summary>
+		/// Reads what <see cref="CreateNotePool"/> loads in the background ahead of it. Keep the returned list
+		/// until the pools are built.
+		/// </summary>
+		internal static Awaitable<List<Object>> PreloadNoteAssetsAsync(string bundleName, System.Threading.CancellationToken token) =>
+			AssetBundleUtility.PreloadFromResourcesAsync(bundleName, _noteAssetNames, token);
+
 		public void Setup(Transform liveRoot)
 		{
 			_spawnNoteDict = new Dictionary<INote, BaseNoteView>(_defaultNoteDictCapacity);
@@ -36,9 +51,15 @@ namespace Sekai.Live
 
 		public void CreateNotePool(BaseLiveController baseController, Dictionary<(NoteCategory, NoteType), int> noteCountDictionary)
 		{
+			foreach (object _ in CreateNotePoolSteps(baseController, noteCountDictionary)) { }
+		}
+
+		/// <summary><see cref="CreateNotePool"/> a kind of note per step, then each line view in a step of its own.</summary>
+		internal IEnumerable<object> CreateNotePoolSteps(BaseLiveController baseController, Dictionary<(NoteCategory, NoteType), int> noteCountDictionary)
+		{
 			if (baseController == null || _notePoolDict != null)
 			{
-				return;
+				yield break;
 			}
 
 			_skin = (baseController.BootData as FreeLiveBootData)?.NoteSkin;
@@ -49,30 +70,38 @@ namespace Sekai.Live
 			}
 
 			_isEnablePairNotesLine = baseController.Settings?.UseSimultaneousPushingLine ?? true;
-			_notePoolDict = new Dictionary<NoteCategory, Dictionary<NoteType, NotePool>>(7)
-			{
-				[NoteCategory.Normal] = CreateTypedPools(noteCountDictionary, NoteCategory.Normal, "NormalNotePool", "NormalNote", "NormalCriticalNotePool", "NormalCrtNote", noteShowRate),
-				[NoteCategory.Long] = CreateTypedPools(noteCountDictionary, NoteCategory.Long, "LongNotePool", "LongNote", "LongCriticalPool", "LongCrtNote", noteShowRate),
-				[NoteCategory.Connection] = CreateTypedPools(noteCountDictionary, NoteCategory.Connection, "ConnectionNotePool", "ConnectionNote", "ConnectionCriticalPool", "ConnectionCrtNote", noteShowRate),
-				[NoteCategory.Flick] = CreateTypedPools(noteCountDictionary, NoteCategory.Flick, "FlickNotePool", "FlickNote", "FlickCriticalPool", "FlickCrtNote", noteShowRate),
-				[NoteCategory.Friction] = CreateTypedPools(noteCountDictionary, NoteCategory.Friction, "FrictionNotePool", "FrictionNote", "FrictionCriticalNotePool", "FrictionCrtNote", noteShowRate),
-				[NoteCategory.FrictionLong] = CreateTypedPools(noteCountDictionary, NoteCategory.FrictionLong, "FrictionLongNotePool", "FrictionLongNote", "FrictionLongCriticalNotePool", "FrictionLongCrtNote", noteShowRate),
-				[NoteCategory.FrictionFlick] = CreateTypedPools(noteCountDictionary, NoteCategory.FrictionFlick, "FrictionFlickNotePool", "FrictionFlickNote", "FrictionFlickCriticalNotePool", "FrictionFlickCrtNote", noteShowRate)
-			};
+			_notePoolDict = new Dictionary<NoteCategory, Dictionary<NoteType, NotePool>>(7);
+			_notePoolDict[NoteCategory.Normal] = CreateTypedPools(noteCountDictionary, NoteCategory.Normal, "NormalNotePool", "NormalNote", "NormalCriticalNotePool", "NormalCrtNote", noteShowRate);
+			yield return null;
+			_notePoolDict[NoteCategory.Long] = CreateTypedPools(noteCountDictionary, NoteCategory.Long, "LongNotePool", "LongNote", "LongCriticalPool", "LongCrtNote", noteShowRate);
+			yield return null;
+			_notePoolDict[NoteCategory.Connection] = CreateTypedPools(noteCountDictionary, NoteCategory.Connection, "ConnectionNotePool", "ConnectionNote", "ConnectionCriticalPool", "ConnectionCrtNote", noteShowRate);
+			yield return null;
+			_notePoolDict[NoteCategory.Flick] = CreateTypedPools(noteCountDictionary, NoteCategory.Flick, "FlickNotePool", "FlickNote", "FlickCriticalPool", "FlickCrtNote", noteShowRate);
+			yield return null;
+			_notePoolDict[NoteCategory.Friction] = CreateTypedPools(noteCountDictionary, NoteCategory.Friction, "FrictionNotePool", "FrictionNote", "FrictionCriticalNotePool", "FrictionCrtNote", noteShowRate);
+			yield return null;
+			_notePoolDict[NoteCategory.FrictionLong] = CreateTypedPools(noteCountDictionary, NoteCategory.FrictionLong, "FrictionLongNotePool", "FrictionLongNote", "FrictionLongCriticalNotePool", "FrictionLongCrtNote", noteShowRate);
+			yield return null;
+			_notePoolDict[NoteCategory.FrictionFlick] = CreateTypedPools(noteCountDictionary, NoteCategory.FrictionFlick, "FrictionFlickNotePool", "FrictionFlickNote", "FrictionFlickCriticalNotePool", "FrictionFlickCrtNote", noteShowRate);
+			yield return null;
 
 			bool isCustomMusicScore = baseController.BootData?.IsCustomMusicScore ?? false;
 			LiveBundleBuildData bundleBuildData = baseController.BootData?.BundleBuildData;
 			_noteLineView = CreateLineView<NoteLineView>("NoteLineView");
 			_noteLineView.Setup(bundleBuildData, "longNoteLine.png", LiveConfig.LongNoteAlpha, isCustomMusicScore,
 				baseController.BaseCamera, skin: _skin);
+			yield return null;
 			_guideLineView = CreateLineView<NoteLineView>("GuideLineView");
 			_guideLineView.Setup(bundleBuildData, "traceLine_eff.png", LiveConfig.GuideAlpha, isCustomMusicScore,
 				baseController.BaseCamera, guide: true, skin: _skin);
 			if (_isEnablePairNotesLine)
 			{
+				yield return null;
 				_pairNoteLineView = CreateLineView<PairNoteLineView>("PairNoteLineView");
 				_pairNoteLineView.Setup(baseController.BootData?.MusicData?.MusicScore,
-					LiveConfig.GetNoteDisplayOffsetTime(baseController.BootData?.LiveSettingData?.NoteSpeed ?? 6f), _skin);
+					LiveConfig.GetNoteDisplayOffsetTime(baseController.BootData?.LiveSettingData?.NoteSpeed ?? 6f)
+					* LiveConfig.PracticeScrollScale, _skin);
 			}
 
 			SetupNoteMask(noteShowRate);
@@ -113,20 +142,26 @@ namespace Sekai.Live
 
 		public void OnUpdate(float time)
 		{
-			if (_spawnNoteDict != null)
+			try
 			{
-				foreach (BaseNoteView noteView in _spawnNoteDict.Values)
-				{
-					noteView?.MoveWithSkin(time);
-				}
+				_noteLineView?.PrepareMesh(time);
+				_guideLineView?.PrepareMesh(time);
+				if (_spawnNoteDict != null)
+					foreach (BaseNoteView noteView in _spawnNoteDict.Values)
+						noteView?.MoveWithSkin(time);
 			}
-			_noteLineView?.Excute(time);
-			_guideLineView?.Excute(time);
+			finally
+			{
+				_noteLineView?.CompleteMesh();
+				_guideLineView?.CompleteMesh();
+			}
 			if (_isEnablePairNotesLine)
 			{
 				_pairNoteLineView?.Execute(time);
 			}
 		}
+
+		internal void SchedulePracticeLines(MusicScore score, float lead) => _pairNoteLineView?.ScheduleLines(score, lead);
 
 		public void Clear()
 		{
@@ -160,7 +195,7 @@ namespace Sekai.Live
 				else if (longNote is GuideNote) _guideLineView?.Add(longNote);
 				else _noteLineView?.Add(longNote);
 
-				if (longNote is GuideNote || longNote.State == NoteState.Done) return;
+				if (longNote is GuideNote || longNote.State == NoteState.Done && !longNote.KeepsBarVisual(MusicScore.CurrentFrameInfo.time + LiveConfig.ViewLeadSeconds)) return;
 			}
 
 			NotePool pool = FindPool(note.Category, note.Type);
@@ -224,7 +259,7 @@ namespace Sekai.Live
 			GameObject poolObject = new GameObject(poolName);
 			poolObject.transform.SetParent(_noteRoot, false);
 			NotePool pool = poolObject.AddComponent<NotePool>();
-			GameObject notePrefab = AssetBundleUtility.LoadAsset<GameObject>(LiveConfig.NoteBundleName, noteResourceName, false);
+			GameObject notePrefab = AssetBundleUtility.LoadAsset<GameObject>(LiveConfig.NoteBundleName, noteResourceName);
 			pool.Setup(Mathf.Max(poolCount, 1), notePrefab, noteShowRate, _skin);
 			return pool;
 		}

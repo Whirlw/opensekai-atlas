@@ -181,16 +181,70 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(SonolusText.Localize("Staff Pick", SonolusServerAddress.Parse("example.com")), Is.EqualTo("Staff Pick"));
         }
 
+        [Test]
+        public void RendersTheSonolusTextGrammar()
+        {
+            var now = DateTimeOffset.FromUnixTimeMilliseconds(1_800_000_000_000L);
+            string Render(string text, SonolusServerAddress server = null) => SonolusText.Localize(text, server, now);
+
+            Assert.That(Render("#AUTHOR:#SEPARATOR_COLON:Kai"), Is.EqualTo("作者：Kai"), "keys nest, appending when the text has no {0}");
+            Assert.That(Render("#GRADE:#SEPARATOR_PLUS:#JUDGMENT:#SEPARATOR_PLUS:#ACCURACY_SCORE"), Is.EqualTo("评级 + 判定 + 准确度分数"));
+            Assert.That(Render("#SURROUND_PARENTHESES:#MASTER"), Is.EqualTo("（MASTER）"), "{0} takes the argument");
+            Assert.That(Render("##:LandiaMite#1454780"), Is.EqualTo("LandiaMite#1454780"));
+            Assert.That(Render("##:#TITLE"), Is.EqualTo("#TITLE"), "an escape is not localized");
+            Assert.That(Render("#1"), Is.EqualTo("#1"), "a key starts with a letter");
+            Assert.That(Render("#AUTHOR_PLACEHOLDER"), Is.EqualTo("输入作者"));
+            Assert.That(Render("##LOCALIZE:{\"en\":\"Notes: 1450\",\"zhs\":\"连击: 1450\"}"), Is.EqualTo("连击: 1450"));
+            Assert.That(Render("##LOCALIZE:{\"ja\":\"レベル\",\"en\":\"Level\"}"), Is.EqualTo("Level"));
+            Assert.That(Render("##LOCALIZE:{\"ja\":\"レベル\",\"el\":\"Επίπεδο\"}"), Is.EqualTo("レベル"), "otherwise the first language");
+            Assert.That(Render("##TIME_RELATIVE:" + (now.ToUnixTimeMilliseconds() - 3 * 3_600_000L)), Is.EqualTo("3 小时前"));
+            Assert.That(Render("##TIME_RELATIVE:" + (now.ToUnixTimeMilliseconds() + 2 * 86_400_000L)), Is.EqualTo("2 天后"));
+            Assert.That(Render("##TIME_RELATIVE:" + (now.ToUnixTimeMilliseconds() - 400L * 86_400_000L)), Is.EqualTo("1 年前"));
+            Assert.That(Render("#PREFIX_LIST:##LOCALIZE:{\"en\":\"BPM: 210\"}\n#PREFIX_LIST:Line"), Is.EqualTo("· BPM: 210\n· Line"),
+                "each line is read on its own");
+
+            var untitledCharts = SonolusServerAddress.Parse("untitledcharts.com");
+            Assert.That(Render("2m ago", untitledCharts), Is.EqualTo("2 分钟前"));
+            Assert.That(Render("#GIMMICK"), Is.EqualTo("特殊机制"));
+            Assert.That(Render("Dynamic Stages", untitledCharts), Is.EqualTo("动态舞台"));
+            Assert.That(Render("Sort by options.\nNote: Title is sorted from A-Z when descending.", untitledCharts), Does.StartWith("排序依据。\n"));
+            var nextSekai = SonolusServerAddress.Parse("https://coconut.sonolus.com/next-sekai");
+            Assert.That(Render("6+ Input", nextSekai), Is.EqualTo("6 指以上"));
+            Assert.That(Render("6+ Input", untitledCharts), Is.EqualTo("6+ Input"));
+        }
+
+        [Test]
+        public void ReadsNamesAsTextAndDifficultiesFromConstantTags()
+        {
+            JObject json = JObject.Parse(LEVEL_JSON);
+            json["author"] = "##:LandiaMite#1454780";
+            json["title"] = "##LOCALIZE:{\"en\":\"Party\",\"zhs\":\"派对\"}";
+            json["tags"] = JArray.Parse("[ { \"title\": \"##TIME_RELATIVE:1796211143802\" }, { \"title\": \"#APPEND\", \"icon\": \"level\" } ]");
+            SonolusLevel level = SonolusLevel.From(json);
+            Assert.That(level.Author, Is.EqualTo("LandiaMite#1454780"));
+            Assert.That(level.Title, Is.EqualTo("派对"));
+            Assert.That(level.Tags[0].Title, Is.EqualTo("##TIME_RELATIVE:1796211143802"), "tags stay as sent and render when shown");
+            Assert.That(SonolusLevelInstaller.DifficultyOf(level), Is.EqualTo("append"));
+            Assert.That(SonolusLevelInstaller.DifficultyNamed("Expert"), Is.EqualTo("expert"));
+            Assert.That(SonolusLevelInstaller.DifficultyNamed("#GIMMICK"), Is.Null);
+
+            var records = SonolusRecord.ListFrom(JToken.Parse(@"[ { ""rank"": ""#1"", ""player"": ""##:P#2"", ""value"": ""1000000"" } ]"));
+            Assert.That(records[0].Rank, Is.EqualTo("#1"));
+            Assert.That(records[0].Player, Is.EqualTo("P#2"));
+        }
+
         // ---------------------------------------------------------------- installer mapping
 
         [Test]
-        public void OnlyNextRushLevelsAreSupported()
+        public void RecognizesBothRushDeploymentsAndTheOfficialNextSekaiEngine()
         {
             SonolusLevel level = SonolusLevel.From(JToken.Parse(LEVEL_JSON));
             Assert.That(SonolusLevelInstaller.IsSupported(level, out _), Is.True);
             JObject other = JObject.Parse(LEVEL_JSON);
             other["engine"]["name"] = "next-rush";
             other["engine"]["title"] = "Next RUSH";
+            Assert.That(SonolusLevelInstaller.IsSupported(SonolusLevel.From(other), out _), Is.True);
+            other["engine"]["name"] = "coconut-next-sekai-1";
             Assert.That(SonolusLevelInstaller.IsSupported(SonolusLevel.From(other), out _), Is.True);
             other["engine"]["name"] = "pjsekai";
             other["engine"]["title"] = "PJSekai";
@@ -290,6 +344,42 @@ namespace OpenSekai.Tests.EditMode.Sonolus
                 {
                     Directory.Delete(root, true);
                 }
+            }
+        }
+
+        [Test]
+        public void EditingAServerKeepsItsPlaceAndItsFiltersOnlyAtTheSameAddress()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "servers-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var registry = new ServerRegistry(root);
+                ServerEntry first = registry.TryAdd(ServerKind.Sonolus, "first", "example.com/first", out string error);
+                ServerEntry second = registry.TryAdd(ServerKind.Sonolus, "second", "example.com/second", out error);
+                var query = new[] { new KeyValuePair<string, string>("genre", "a") };
+                Assert.That(registry.TrySaveAdvancedSearch(first, "advanced", query, out error), Is.True, error);
+                int changes = 0;
+                registry.Changed += () => changes++;
+
+                Assert.That(registry.TryUpdate(first, ServerKind.Sonolus, "renamed", "https://example.com/first/", out error), Is.True, error);
+                Assert.That(first.AdvancedSearch, Is.Not.Null, "the same server keeps its filters");
+                Assert.That(registry.TryUpdate(first, ServerKind.Sonolus, "x", "example.com/second", out error), Is.False);
+                Assert.That(error, Does.Contain("second"), "another saved server's address is refused");
+                Assert.That(registry.TryUpdate(first, ServerKind.WebView, "", "example.org/charts", out error), Is.True, error);
+                Assert.That(changes, Is.EqualTo(2));
+
+                Assert.That(registry.Servers, Is.EqualTo(new[] { first, second }), "edited in place");
+                var reopened = new ServerRegistry(root);
+                ServerEntry saved = reopened.Find(first.Id);
+                Assert.That(reopened.Servers.First(), Is.SameAs(saved));
+                Assert.That(saved.Kind, Is.EqualTo(ServerKind.WebView));
+                Assert.That(saved.Name, Is.EqualTo("example.org"), "an empty name falls back to the host");
+                Assert.That(saved.Address, Is.EqualTo("https://example.org/charts"));
+                Assert.That(saved.AdvancedSearch, Is.Null, "a different server drops the old filters");
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
             }
         }
 

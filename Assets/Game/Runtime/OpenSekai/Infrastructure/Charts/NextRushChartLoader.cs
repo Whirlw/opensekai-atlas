@@ -65,6 +65,8 @@ namespace OpenSekai.Infrastructure.Charts
         {
             var compatibility = NextRushCompatibility.Analyze(source);
             if (compatibility.InvalidData.Count > 0) throw Invalid(string.Join("、", compatibility.InvalidData.Take(8)));
+            var stage = compatibility.Archetypes.FirstOrDefault(a => a.Status == NextRushEntityStatus.Unsupported);
+            if (stage.Archetype != null) throw Unsupported("动态舞台（" + stage.Archetype + "）");
             if (compatibility.UnsupportedFeatures.Count > 0) throw Unsupported(string.Join("、", compatibility.UnsupportedFeatures.Take(8)));
             return new Builder(source, config, showPair, isMirror).Build(compatibility);
         }
@@ -145,7 +147,7 @@ namespace OpenSekai.Infrastructure.Charts
             public RuntimeChartDefinition Build(NextRushCompatibilityReport compatibility)
             {
                 _timing = new TimingMap(_source);
-                _groups = NextRushScrollCompiler.Compile(_source, _timing.TimingAt);
+                _groups = NextRushScrollCompiler.Compile(_source, _timing.TimingAt, _config.ConstantScroll);
                 if (_groups.Count != 0 || _source.Entities.Any(e => e.Archetype is
                     "Connector" or "DamageNote" or "TransientHiddenDamageTickNote"
                     || e.Archetype == "SimLine" && NeedsSimLineTimeline(e)
@@ -314,24 +316,26 @@ namespace OpenSekai.Infrastructure.Charts
                 {
                     if (point is not HoldPointNote || !point.HasJudgment ||
                         Kind(entity) != "TickNote" && entity.Archetype != "TransientHiddenTickNote") continue;
-                    void Add((NextRushEntity head, NextRushEntity tail) section)
+                    // A tick joins the first chain whose interval holds it, in the bars' fixed order: one
+                    // lying on two arms of a fork counts once, so there are never more chains than points.
+                    bool Add((NextRushEntity head, NextRushEntity tail) section)
                     {
                         if (entity == section.head || entity == section.tail || Beat(entity) < Beat(section.head) ||
-                            Beat(entity) > Beat(section.tail)) return;
+                            Beat(entity) > Beat(section.tail)) return false;
                         if (!chains.TryGetValue(section, out var points)) chains.Add(section, points = new HashSet<NoteBase>());
                         points.Add(point);
+                        return true;
                     }
 
                     var owner = Resolve(entity, "activeHead", false);
                     if (point.ParentNote is LongNote parent && sections.TryGetValue(parent, out var bound))
                         Add(bound);
                     else if (owner != null)
-                        foreach (var section in byHead[owner]) Add(section);
+                        byHead[owner].Any(Add);
                     else if (_incomingBars.TryGetValue(entity, out var incoming) && sections.TryGetValue(incoming, out var preceding))
                         Add(preceding);
                     else if (_graphNodes.Contains(entity))
-                        foreach (var edge in JunctionEdges[entity])
-                            if (sections.TryGetValue(_graphBars[edge], out var branch)) Add(branch);
+                        JunctionEdges[entity].Any(edge => sections.TryGetValue(_graphBars[edge], out var branch) && Add(branch));
                 }
                 return chains.Values.Select(points => points.ToArray()).ToArray();
             }
@@ -418,7 +422,9 @@ namespace OpenSekai.Infrastructure.Charts
                 var type = TypeOf(entity);
                 var group = Resolve(entity, "#TIMESCALE_GROUP", false);
                 if (group != null && group.Archetype != "#TIMESCALE_GROUP") throw Invalid("音符引用的变速组无效");
-                if (entity.Number("elevation") != 0) throw Unsupported(entity.Archetype + ".elevation");
+                double elevation = entity.Number("elevation");
+                if (elevation != 0)
+                    throw Unsupported(FormattableString.Invariant($"音符高度（第 {entity.Number("#BEAT")} 拍，高度 {elevation}）"));
                 double layer = entity.Number("segmentLayer");
                 if (layer < 0 || layer > 3 || layer % 1 != 0) throw Unsupported("segmentLayer=" + layer);
                 double presentation = entity.Number("segmentPresentation");
@@ -1756,7 +1762,7 @@ namespace OpenSekai.Infrastructure.Charts
                     if (Array.IndexOf(allowed, field) < 0) throw Unsupported(entity.Archetype + "." + field);
             }
         }
-        private static InvalidDataException Unsupported(string feature) => new InvalidDataException("NextRUSH+ 暂不支持：" + feature + "。");
-        private static InvalidDataException Invalid(string reason) => new InvalidDataException("NextRUSH+ 谱面无效：" + reason + "。");
+        private static InvalidDataException Unsupported(string feature) => new InvalidDataException("暂不支持：" + feature + "。");
+        private static InvalidDataException Invalid(string reason) => new InvalidDataException("谱面无效：" + reason + "。");
     }
 }

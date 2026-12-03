@@ -50,18 +50,72 @@ namespace Sekai.Core.Live
 
 		/// <summary>The clock the views draw with, in seconds: the timeline advanced by visual latency.</summary>
 		/// Not clamped at zero: a chart that starts before its music runs the clock from below zero.
-		protected float CurrentViewTimeSeconds =>
-			currentMusicTimeMs / 1000f + timingCompensation.VisualLatencyMs / 1000f;
+		private double ViewAudioSeconds => currentMusicTimeMs / 1000d + ViewClockOffset;
+		protected float CurrentViewTimeSeconds => (float)ViewAudioSeconds;
+		protected float CurrentViewChartTime => ToChartTime(ViewAudioSeconds);
+
+		// Practice and variable-speed courses calibrate the picture and input against source time.
+		private bool UsesSourceClock => BootData is FreeLiveBootData { Practice: not null } or FreeLiveBootData { DanSong: { Rate: not 1f } };
+		internal PracticeRateHistory PracticeRates { get; private set; }
+		protected double ViewClockOffset => UsesSourceClock
+			? PracticeWallOffset((timingCompensation.VisualLatencyMs - timingCompensation.AudioLatencyMs) / 1000d)
+			: timingCompensation.VisualLatencyMs / 1000d;
+		protected double PracticeInputWallOffset =>
+			-(timingCompensation.AudioLatencyMs + timingCompensation.JudgeOffsetMs) / 1000d;
+		protected double LogicClockOffset => UsesSourceClock
+			? PracticeWallOffset(PracticeInputWallOffset) : -timingCompensation.JudgeOffsetMs / 1000d;
+
+		private double PracticeWallOffset(double seconds) => PracticeRates?.Distance(currentGameTime, currentGameTime + seconds)
+			?? seconds * TimelinePlaybackRate;
+
+		protected void ChangePracticeRate(double rate, double wallTime)
+		{
+			PracticeRates ??= new PracticeRateHistory(TimelinePlaybackRate);
+			PracticeRates.Change(wallTime, rate);
+			TimelinePlaybackRate = rate;
+		}
+
+		private int _noteClockFrame = -1;
+		private double _noteClockOrigin = double.NaN;
+		private double _noteClockRate;
+		private double _noteClockLead;
+
+		// Autoplay judges a whole render frame at once. Map chart time onto one continuous DSP
+		// timeline so notes in that frame retain their spacing. Manual hits use the next audio block.
+		internal double NoteDspTime(INote note)
+		{
+			if (BootData?.IsAuto != true && note.Result != NoteResult.Auto) return 0;
+			double rate = TimelinePlaybackRate;
+			if (_noteClockFrame != Time.frameCount)
+			{
+				_noteClockFrame = Time.frameCount;
+				double origin = AudioSettings.dspTime - CurrentLogicChartTime / rate;
+				if (double.IsNaN(_noteClockOrigin) || rate != _noteClockRate || Math.Abs(origin - _noteClockOrigin) > .04)
+				{
+					AudioSettings.GetDSPBufferSize(out int frames, out _);
+					_noteClockOrigin = origin;
+					_noteClockRate = rate;
+					_noteClockLead = Math.Clamp(Time.unscaledDeltaTime, 1f / 60, .1f) + 2d * frames / AudioSettings.outputSampleRate;
+				}
+			}
+			double time = note is NoteBase n ? n.VisualTargetTime : note.MusicScoreInfo.time;
+			return _noteClockOrigin + _noteClockLead + time / rate;
+		}
+
+		protected void ResetPracticeHistory() => PracticeRates?.Reset(TimelinePlaybackRate);
+
+		protected void RefreshPracticeViewLead() => LiveConfig.ViewLeadSeconds = (float)(ViewClockOffset - LogicClockOffset);
+
+		private long TimelineForPlayback(long ms) => UsesSourceClock ? ms : timingCompensation.TimelineAtPlayback(ms);
+		private long PlaybackForTimeline(long ms) => UsesSourceClock ? ms : timingCompensation.PlaybackAt(ms);
 
 		/// <summary>The signed chart clock used for note execution and judgment.</summary>
-		protected float CurrentLogicChartTime
-		{
-			get
-			{
-				double audioSeconds = currentMusicTimeMs / 1000d - timingCompensation.LogicDelaySeconds;
-				return (float)(BootData?.MusicData?.AudioToChartTime(audioSeconds) ?? audioSeconds);
-			}
-		}
+		protected float CurrentLogicChartTime => ToChartTime(currentMusicTimeMs / 1000d + LogicClockOffset);
+
+		// Round both clocks only after removing the BGM offset. Equal clocks must compare equal
+		// at the presentation queue, even when the chart starts well inside the audio file.
+		private float ToChartTime(double audioSeconds) =>
+			(float)(BootData?.MusicData?.AudioToChartTime(audioSeconds) ?? audioSeconds);
 
 		/// <summary>Where the audio is in its life, as the live clock sees it.</summary>
 		protected internal enum MusicPhase
@@ -80,7 +134,7 @@ namespace Sekai.Core.Live
 		private const float MAX_FREE_CLOCK_STEP_SECONDS = 0.1f;
 
 		/// <summary>How long the result effect stays up before the fade to the result.</summary>
-		private const float RESULT_EFFECT_HOLD_SECONDS = 4f;
+		protected const float RESULT_EFFECT_HOLD_SECONDS = 4f;
 
 		/// <summary>How much longer than the start wait the info page may take before the live goes on without it.</summary>
 		private const float INTRO_WAIT_SLACK_SECONDS = 4f;
@@ -108,19 +162,18 @@ namespace Sekai.Core.Live
 		protected long ResultEffectMs => (long)Math.Ceiling(timelineSpan.ResultEffectSeconds * 1000d);
 
 		/// <summary>Where the audio file starts playing (its leading silence included).</summary>
-		protected long MusicStartMs => timingCompensation.TimelineAtPlayback((long)Math.Round(timelineSpan.PlaybackStartSeconds * 1000d));
-
-		/// <summary>
-		/// Where the music's sound ends: the result waits for it, not for the silence after it. The
-		/// clip length when no span was read.
-		/// </summary>
-		protected long MusicEndMs => timelineSpan.MusicEndSeconds > 0f
-			? (long)Math.Round(timelineSpan.MusicEndSeconds * 1000d)
-			: musicLength;
+		protected long MusicStartMs => TimelineForPlayback((long)Math.Round(timelineSpan.PlaybackStartSeconds * 1000d));
 
 		private long _preparedMusicStartMs;
 		private bool _viewPlaybackStarted;
 		private double _freeClockRemainderMs;
+		protected double TimelinePlaybackRate { get; set; } = 1d;
+
+		protected void SetTimelinePosition(long timelineMs)
+		{
+			currentMusicTimeMs = timelineMs;
+			_freeClockRemainderMs = 0d;
+		}
 
 		protected override void OnAwake()
 		{
@@ -156,6 +209,7 @@ namespace Sekai.Core.Live
 				Settings?.AudioLatencyMs ?? 0f,
 				Settings?.VisualLatencyMs ?? 0f,
 				auto ? 0f : Settings?.JudgeOffsetMs ?? 0f);
+			LiveConfig.HasVisualLatency = timingCompensation.VisualLatencyMs != 0f;
 			LiveConfig.ViewLeadSeconds = timingCompensation.ViewLeadSeconds;
 		}
 
@@ -311,6 +365,7 @@ namespace Sekai.Core.Live
 			if (!string.IsNullOrEmpty(cueName))
 			{
 				cueId = SoundManager.Instance.PrepareIngameBGM(cueName, currentMusicTimeMs / 1000f);
+				if (BootData is FreeLiveBootData { DanSong: { Rate: not 1f } dan }) SoundManager.Instance.SetIngameBgmPitch(dan.Rate);
 			}
 
 			musicPhase = MusicPhase.NotStarted;
@@ -369,7 +424,7 @@ namespace Sekai.Core.Live
 		{
 			musicPhase = MusicPhase.Playing;
 			_freeClockRemainderMs = 0d;
-			long playbackMs = timingCompensation.PlaybackAt(currentMusicTimeMs);
+			long playbackMs = PlaybackForTimeline(currentMusicTimeMs);
 			if (playbackMs != _preparedMusicStartMs)
 			{
 				// The run-in overshot the start of the file by part of a frame; begin the audio where the
@@ -403,7 +458,7 @@ namespace Sekai.Core.Live
 				return;
 			}
 
-			SoundManager.Instance.SeekIngame(Math.Max(0L, timingCompensation.PlaybackAt(targetMs)));
+			SoundManager.Instance.SeekIngame(Math.Max(0L, PlaybackForTimeline(targetMs)));
 			currentMusicTimeMs = targetMs;
 			StartViewPlaybackIfDue();
 		}
@@ -413,7 +468,7 @@ namespace Sekai.Core.Live
 		{
 			if (musicPhase == MusicPhase.Playing)
 			{
-				SoundManager.Instance.ResumeIngame(timingCompensation.PlaybackAt(currentMusicTimeMs));
+				SoundManager.Instance.ResumeIngame(PlaybackForTimeline(currentMusicTimeMs));
 			}
 		}
 
@@ -424,42 +479,9 @@ namespace Sekai.Core.Live
 		protected void BuildTimelineSpan(MusicScore musicScore)
 		{
 			LiveMusicData music = BootData?.MusicData;
-			float first = float.NaN;
-			float last = float.NaN;
-			if (musicScore?.HiddenSimLines?.Length > 0)
-			{
-				first = (float)(music?.ChartToAudioTime(musicScore.FirstHiddenLineTime) ?? musicScore.FirstHiddenLineTime);
-				last = (float)(music?.ChartToAudioTime(musicScore.LastHiddenLineTime) ?? musicScore.LastHiddenLineTime);
-			}
-			NoteBase[] roots = musicScore?.NoteArray;
-			if (roots != null)
-			{
-				foreach (NoteBase root in roots)
-				{
-					if (root?.NoteList == null)
-					{
-						continue;
-					}
-
-					foreach (NoteBase note in root.NoteList)
-					{
-						if (note == null)
-						{
-							continue;
-						}
-
-						float time = (float)(music?.ChartToAudioTime(note.MusicScoreInfo.time) ?? note.MusicScoreInfo.time);
-						if (float.IsNaN(first) || time < first)
-						{
-							first = time;
-						}
-						if (float.IsNaN(last) || time > last)
-						{
-							last = time;
-						}
-					}
-				}
-			}
+			var notes = LiveMusicData.ChartNoteBounds(musicScore);
+			float first = (float)(music?.ChartToAudioTime(notes.first) ?? notes.first);
+			float last = (float)(music?.ChartToAudioTime(notes.last) ?? notes.last);
 
 			// The music counts from its first audible sample to its last: that decides the start and end
 			// points and the skips, so silence at either end of a file changes nothing. The silence is
@@ -479,10 +501,13 @@ namespace Sekai.Core.Live
 			}
 
 			float leadIn = LiveConfig.GetNoteDisplayOffsetTime(BootData?.LiveSettingData?.NoteSpeed ?? 6f);
-			float audioAdvance = timingCompensation.AudioAdvanceMs / 1000f;
-			float lastJudgement = last + Math.Max(0f, timingCompensation.LogicDelaySeconds);
+			// Every time here is where it is heard on the timeline. The audio latency L plays the file L
+			// ahead (file = timeline + L) so that each sample reaches the ear at its own file time: the
+			// notes, the audible start and the audible end all keep their file times. Taking L off the end
+			// gave the moment the last sample is sent, cutting the run-out by L (code review X-A8).
+			float lastJudgement = last + Math.Max(0f, (float)-LogicClockOffset);
 			timelineSpan = new OpenSekai.Shared.Live.Simulation.LiveTimelineSpan(
-				musicStart, musicEnd - audioAdvance, first, lastJudgement, leadIn, playbackStart, playbackEnd);
+				musicStart, musicEnd, first, lastJudgement, leadIn, playbackStart, playbackEnd);
 			TraceTimeline("span " + timelineSpan);
 		}
 
@@ -543,7 +568,7 @@ namespace Sekai.Core.Live
 						long audioTime = SoundManager.Instance.GetAudioSyncedUnityTimer();
 						if (audioTime >= 0L)
 						{
-							currentMusicTimeMs = timingCompensation.TimelineAtPlayback(audioTime);
+							currentMusicTimeMs = TimelineForPlayback(audioTime);
 						}
 						return;
 					}
@@ -561,7 +586,7 @@ namespace Sekai.Core.Live
 
 		private void AdvanceFreeClock()
 		{
-			double stepMs = Math.Min(Time.unscaledDeltaTime, MAX_FREE_CLOCK_STEP_SECONDS) * 1000d + _freeClockRemainderMs;
+			double stepMs = Math.Min(Time.unscaledDeltaTime, MAX_FREE_CLOCK_STEP_SECONDS) * TimelinePlaybackRate * 1000d + _freeClockRemainderMs;
 			long wholeMs = (long)stepMs;
 			currentMusicTimeMs += wholeMs;
 			_freeClockRemainderMs = stepMs - wholeMs;
@@ -677,6 +702,7 @@ namespace Sekai.Core.Live
 
 		protected override void OnExit()
 		{
+			LiveConfig.HasVisualLatency = false;
 			LiveConfig.ViewLeadSeconds = 0f;
 			SoundManager.Instance.StopAll();
 			GarbageCollector.GCMode = GarbageCollector.Mode.Enabled;

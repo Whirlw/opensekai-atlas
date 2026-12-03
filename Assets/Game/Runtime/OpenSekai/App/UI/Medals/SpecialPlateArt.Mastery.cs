@@ -8,23 +8,26 @@ namespace OpenSekai.App.UI
     internal abstract partial class SpecialPlateArt
     {
         /// <summary>
-        /// 皆传 α to δ: FULL COMBO as one line that never breaks. The frame is a single golden line; it
-        /// rises out of the top into one peak per letter, and the face carries the same line from the
-        /// band to the grade with the same peaks. A light runs along both without stopping, and each
-        /// peak flashes as it passes.
+        /// 皆传 VII to X: FULL COMBO as one line that never breaks. The frame is a single golden line;
+        /// it rises out of the top into one peak per level of the four, and the face carries the same
+        /// line from the band to the grade with the same peaks. On a rare one a light runs along both
+        /// without stopping, and each peak flashes as it passes; VII and VIII have one light round the
+        /// frame and nothing else. From VIII on the colors warm step by step toward α's.
         /// </summary>
         private sealed class FullComboArt : SpecialPlateArt
         {
             private const float LAP = 4.2f;
-
-            private static readonly Ink _top = Ink.Of(255, 240, 186);
-            private static readonly Ink _deep = Ink.Of(255, 176, 84);
-            private static readonly Ink _gold = Ink.Of(255, 206, 122);
-            private static readonly Ink _white = Ink.Of(255, 252, 238);
-            private static readonly Ink _groundTop = Ink.Of(44, 47, 74);
-            private static readonly Ink _groundBottom = Ink.Of(17, 19, 36);
+            private const float PLAIN_LAP = 5f;
 
             private readonly int _rank;
+            private readonly Ink _top;
+            private readonly Ink _deep;
+            private readonly Ink _gold;
+            private readonly Ink _white;
+            private readonly Ink _warm;
+            private readonly Ink _groundTop;
+            private readonly Ink _groundBottom;
+            private readonly Ink _textBottom;
             private readonly Path _trace = new Path();
             private readonly float[] _tips = new float[4];
             private Peak[] _peaks;
@@ -32,11 +35,29 @@ namespace OpenSekai.App.UI
             private float _traceLeft;
             private float _traceRight;
 
-            internal FullComboArt(int rank) => _rank = rank;
+            internal FullComboArt(int rank)
+            {
+                _rank = rank;
+                // VII keeps its own colors; each level after it goes a quarter of the way on toward α's
+                // (LimitFullComboArt), so X is one step short of α: a plum night and an ember-warm gold.
+                float on = (rank - 1) / 4f;
+                _top = Ink.Lerp(Ink.Of(255, 240, 186), Ink.Of(255, 244, 200), on);
+                _deep = Ink.Lerp(Ink.Of(255, 176, 84), Ink.Of(255, 160, 70), on);
+                _gold = Ink.Lerp(Ink.Of(255, 206, 122), Ink.Of(255, 208, 124), on);
+                _white = Ink.Lerp(Ink.Of(255, 252, 238), Ink.Of(255, 253, 242), on);
+                _warm = Ink.Lerp(_deep, Ink.Of(255, 122, 72), on);
+                _groundTop = Ink.Lerp(Ink.Of(44, 47, 74), Ink.Of(56, 46, 84), on);
+                _groundBottom = Ink.Lerp(Ink.Of(17, 19, 36), Ink.Of(19, 15, 34), on);
+                _textBottom = Ink.Lerp(Ink.Of(255, 200, 118), Ink.Of(255, 204, 122), on);
+            }
 
             internal override Ink TextTop => _top;
 
-            internal override Ink TextBottom => Ink.Of(255, 200, 118);
+            internal override Ink TextBottom => _textBottom;
+
+            internal override bool HasDisc => true;
+
+            internal override bool Animated => true;
 
             private float Base => -0.25f;
 
@@ -104,7 +125,7 @@ namespace OpenSekai.App.UI
                 Path band = m.NewPath();
                 LeftPart(band, Space.Band, Corner.Round, 0f);
                 m.Fill(band, new Point((Space.Band - Space.HalfWidth) * 0.5f, 0f),
-                    new VectorMesh.Rise(_deep.With(0.16f), _gold.With(0.4f), -0.4f, 0.4f));
+                    new VectorMesh.Rise(_warm.With(0.16f), _gold.With(0.4f), -0.4f, 0.4f));
                 m.Line(Space.Band, Space.HalfHeight, Space.Band, -Space.HalfHeight, 0.026f, _top.With(0.95f), _deep.With(0.9f));
 
                 int peaks = _traceRight - _traceLeft > 0.35f ? _rank : 0;
@@ -119,7 +140,7 @@ namespace OpenSekai.App.UI
                         bottom.Add(_trace[i].X, Base - 0.002f);
                     }
 
-                    m.Strip(top, bottom, _gold.With(0.34f), _deep.With(0.1f));
+                    m.Strip(top, bottom, _gold.With(0.34f), _warm.With(0.1f));
                     for (int i = 0; i < peaks; i++)
                     {
                         float x = _traceLeft + (_traceRight - _traceLeft) / _rank * (i + 0.5f);
@@ -137,7 +158,7 @@ namespace OpenSekai.App.UI
 
             internal override void GroundMotion(VectorMesh m, float time)
             {
-                if (Space.Compact) return;
+                if (Space.Compact || !Step.Rare) return;
                 float at = VectorMesh.Cycle(time, LAP) * 1.7f;
                 m.Stroke(_trace, false, 0.06f, new VectorMesh.Comet(_white, _gold, at, 0.3f, false));
                 m.Stroke(_trace, false, 0.14f, new VectorMesh.Comet(_gold.With(0.4f), _deep, at, 0.2f, false));
@@ -213,8 +234,14 @@ namespace OpenSekai.App.UI
             internal override void FrameMotion(VectorMesh m, float time)
             {
                 bool compact = Space.Compact;
-                float at = VectorMesh.Cycle(time, LAP);
                 float width = compact ? 0.075f : 0.05f;
+                if (!Step.Rare)
+                {
+                    RunAround(m, _white, _top, width, VectorMesh.Cycle(time, PLAIN_LAP), 0.2f);
+                    return;
+                }
+
+                float at = VectorMesh.Cycle(time, LAP);
                 int lights = _rank >= 3 ? 2 : 1;
                 for (int i = 0; i < lights; i++)
                 {
@@ -276,6 +303,12 @@ namespace OpenSekai.App.UI
             {
                 Path path = m.NewPath();
                 DiscLine(path, -0.018f);
+                if (!Step.Rare)
+                {
+                    m.Stroke(path, true, 0.05f, new VectorMesh.Comet(_white, _top, VectorMesh.Cycle(time, PLAIN_LAP), 0.28f, true));
+                    return;
+                }
+
                 float at = VectorMesh.Cycle(time, LAP);
                 int lights = _rank >= 3 ? 2 : 1;
                 for (int i = 0; i < lights; i++)
@@ -411,9 +444,11 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
-        /// 真·皆传 α to δ: ALL PERFECT as a crystal without a flaw. The plate's corners are cut, its
-        /// strokes run through the prism, and one crystal per letter stands on its top edge and on its
-        /// face. The colors drift along the frame, and the crystals catch the light one after another.
+        /// 真·皆传 VII to X: ALL PERFECT as a crystal without a flaw. The plate's corners are cut, its
+        /// strokes run through the prism, and one crystal per level of the four stands on its top edge
+        /// and on its face. On a rare one the colors drift along the frame, and the crystals catch the
+        /// light one after another; on VII and VIII only the colors drift. From VIII on the colors step
+        /// toward α's.
         /// </summary>
         private sealed class AllPerfectArt : SpecialPlateArt
         {
@@ -422,21 +457,38 @@ namespace OpenSekai.App.UI
             private const float GLINT = 3.4f;
 
             private static readonly Ink _white = Ink.White(1f);
-            private static readonly Ink _pale = Ink.Of(232, 220, 255);
-            private static readonly Ink _mid = Ink.Of(184, 162, 246);
-            private static readonly Ink _shade = Ink.Of(122, 104, 204);
-            private static readonly Ink _groundTop = Ink.Of(64, 50, 102);
-            private static readonly Ink _groundBottom = Ink.Of(22, 17, 42);
 
             private readonly int _rank;
+            private readonly Ink _pale;
+            private readonly Ink _mid;
+            private readonly Ink _shade;
+            private readonly Ink _groundTop;
+            private readonly Ink _groundBottom;
+            private readonly Ink _textBottom;
             private Crystal[] _crown;
             private Crystal[] _cluster;
 
-            internal AllPerfectArt(int rank) => _rank = rank;
+            internal AllPerfectArt(int rank)
+            {
+                _rank = rank;
+                // VII keeps its own colors; each level after it goes a quarter of the way on toward α's
+                // (LimitAllPerfectArt), so X is one step short of α.
+                float on = (rank - 1) / 4f;
+                _pale = Ink.Lerp(Ink.Of(232, 220, 255), Ink.Of(236, 226, 255), on);
+                _mid = Ink.Lerp(Ink.Of(184, 162, 246), Ink.Of(188, 166, 250), on);
+                _shade = Ink.Lerp(Ink.Of(122, 104, 204), Ink.Of(118, 100, 208), on);
+                _groundTop = Ink.Lerp(Ink.Of(64, 50, 102), Ink.Of(70, 52, 112), on);
+                _groundBottom = Ink.Lerp(Ink.Of(22, 17, 42), Ink.Of(22, 16, 44), on);
+                _textBottom = Ink.Lerp(Ink.Of(214, 196, 255), Ink.Of(218, 200, 255), on);
+            }
 
             internal override Ink TextTop => _white;
 
-            internal override Ink TextBottom => Ink.Of(214, 196, 255);
+            internal override Ink TextBottom => _textBottom;
+
+            internal override bool HasDisc => true;
+
+            internal override bool Animated => true;
 
             private float Turns => 0.5f / (Space.HalfWidth * 2f);
 
@@ -520,6 +572,7 @@ namespace OpenSekai.App.UI
 
             internal override void GroundMotion(VectorMesh m, float time)
             {
+                if (!Step.Rare) return;
                 float at = VectorMesh.Cycle(time, GLINT);
                 for (int i = 0; i < _cluster.Length; i++) Glint(m, _cluster[i], Passed(at, 0.1f + i * 0.09f, 0.22f), 0.85f);
             }
@@ -593,6 +646,7 @@ namespace OpenSekai.App.UI
                 bool compact = Space.Compact;
                 // The prism moves on along the whole outline, over the one that stands still.
                 m.Stroke(OutlinePath, true, compact ? 0.05f : 0.03f, new VectorMesh.Spectrum(Turns * 2f, 0.5f - VectorMesh.Cycle(time, DRIFT), 0.35f, 0.9f));
+                if (!Step.Rare) return;
                 float at = VectorMesh.Cycle(time, GLINT);
                 RunAround(m, _white, _pale, compact ? 0.06f : 0.04f, VectorMesh.Cycle(time, GLINT * 2f), 0.14f);
                 for (int i = 0; i < _crown.Length; i++)
@@ -667,6 +721,7 @@ namespace OpenSekai.App.UI
                 Path path = m.NewPath();
                 path.Arc(0f, 0f, 0.482f, 0.482f, -PI * 0.5f, -PI * 2.5f, 64, false);
                 m.Stroke(path, true, 0.03f, new VectorMesh.Spectrum(1f, 0.5f - VectorMesh.Cycle(time, DRIFT), 0.35f, 0.9f));
+                if (!Step.Rare) return;
                 m.Stroke(path, true, 0.042f, new VectorMesh.Comet(_white, _pale, VectorMesh.Cycle(time, GLINT * 2f), 0.2f, true));
                 float at = VectorMesh.Cycle(time, GLINT);
                 for (int i = 0; i < _rank; i++) Glint(m, DiscCrystal(i), Passed(at, 0.1f + i * 0.1f, 0.24f), 1f);
@@ -698,7 +753,7 @@ namespace OpenSekai.App.UI
             }
 
             /// <summary>One crystal: four flat panes, the light one upper left, a thin prism edge.</summary>
-            private static void Draw(VectorMesh m, in Crystal c, float alpha)
+            private void Draw(VectorMesh m, in Crystal c, float alpha)
             {
                 m.Place(c.X, c.Y, c.Tilt, c.Zoom);
                 var top = new Point(0f, c.Up);
@@ -725,7 +780,7 @@ namespace OpenSekai.App.UI
             }
 
             /// <summary>The same crystal as the light crosses it.</summary>
-            private static void Glint(VectorMesh m, in Crystal c, float flash, float reach)
+            private void Glint(VectorMesh m, in Crystal c, float flash, float reach)
             {
                 if (flash <= 0f) return;
                 m.Glow(c.X, c.Y, c.Up * 1.1f, c.Up * 1.1f, _mid.With(0.5f * flash));

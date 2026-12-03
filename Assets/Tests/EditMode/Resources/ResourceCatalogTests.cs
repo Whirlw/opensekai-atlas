@@ -1,4 +1,6 @@
 using NUnit.Framework;
+using System.Linq;
+using OpenSekai.App.Library;
 using OpenSekai.App.UI;
 using Sekai;
 using TMPro;
@@ -22,6 +24,36 @@ namespace OpenSekai.Tests.EditMode.ResourceLoading
             {
                 Assert.That(entry.Load(), Is.Not.Null, description + ": fallback path is only a rescue");
             }
+        }
+
+        [Test]
+        public void ShippedFontsContainAchievementAndChartDetailsTextWithoutRuntimeRasterization()
+        {
+            string text = string.Concat(AchievementGoals.All.Select(goal =>
+            {
+                var look = AchievementCopy.For(goal.Id);
+                return look.Title + look.Goal + look.Rule + goal.MedalName + goal.AvatarName;
+            })) + LibraryChartInfoPanel.REFRESH_LABEL + "点击这项成就解锁后领取"
+                + "资源包预设混搭添加服务器商店剪辑段位延迟校准判定时机多押分配响度平均系统日志";
+            foreach (var font in new[] { ResourceCatalog.MediumDynamicFont.Load(), ResourceCatalog.BoldDynamicFont.Load() })
+            {
+                font.ReadFontAssetDefinition();
+                var glyphs = font.glyphTable.Select(glyph => glyph.index).ToHashSet();
+                var missing = text.Distinct().Where(c => !font.characterLookupTable.TryGetValue(c, out var character)
+                    || !glyphs.Contains(character.glyphIndex));
+                Assert.That(string.Concat(missing), Is.Empty, font.name);
+            }
+        }
+
+        [Test]
+        public void BakedCondensedFontContainsTheBadgeNamesAndChartVerdicts()
+        {
+            var font = ResourceCatalog.CondensedLatinFont.Load();
+            Assert.That(font, Is.Not.Null);
+            font.ReadFontAssetDefinition();
+            string text = string.Concat(Enumerable.Range(0, RankingTiers.Count).Select(RankingTiers.LatinName))
+                + LibraryChartInfoPanel.RANKED_BANNER + LibraryChartInfoPanel.UNRANKED_BANNER;
+            Assert.That(text.Distinct().Where(c => !font.HasCharacter(c)), Is.Empty);
         }
 
         [Test]
@@ -116,6 +148,13 @@ namespace OpenSekai.Tests.EditMode.ResourceLoading
         }
 
         [Test]
+        public void TheMenuMusicResolvesAsALoop()
+        {
+            AssertEntry(ResourceCatalog.MenuMusic, "menu music");
+            Assert.That(ResourceCatalog.MenuMusic.Load().length, Is.GreaterThan(30f));
+        }
+
+        [Test]
         public void TheFixedPrefabsResolve()
         {
             AssertEntry(ResourceCatalog.LiveTransitioner, "live transitioner");
@@ -130,6 +169,12 @@ namespace OpenSekai.Tests.EditMode.ResourceLoading
         {
             AssertEntry(ResourceCatalog.PairNoteLineMaterial, "pair note line material");
             AssertEntry(ResourceCatalog.LongNoteLineMaterial, "long note line material");
+        }
+
+        [Test]
+        public void TheFixedShadersResolve()
+        {
+            AssertEntry(ResourceCatalog.LiveStageShader, "live stage shader");
         }
 
         /// <summary>

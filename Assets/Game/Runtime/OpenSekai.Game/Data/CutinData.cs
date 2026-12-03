@@ -126,15 +126,5 @@ namespace Sekai
 		private CutinData()
 		{
 		}
-
-		public List<string> GetAssetBundleNames()
-		{
-			throw null;
-		}
-
-		public static CutinData CreateComboCutinData(IngameComboCutin comboCutin)
-		{
-			throw null;
-		}
 	}
 }

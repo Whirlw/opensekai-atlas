@@ -55,14 +55,28 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(pool.Spawn(), Is.SameAs(effect));
                 Assert.That(PlayBurst(), Is.Not.EqualTo(first));
 #if UNITY_EDITOR
-                var previousScheduler = LiveMotion.CaptureScheduler;
+                var previousRandom = LiveMotion.CaptureParticleRandom;
                 try
                 {
-                    LiveMotion.CaptureScheduler = LitMotion.MotionScheduler.Update;
-                    var capture = PlayBurst();
-                    Assert.That(PlayBurst(), Is.EqualTo(capture));
+                    LiveMotion.CaptureParticleRandom = new System.Random(1234);
+                    effect = ParticleSystemController.Create(prefab, host.transform, null, varyBurst: true);
+                    systems = effect.GetComponentsInChildren<ParticleSystem>(true);
+                    star = systems.Single(p => p.name == "Particle_star");
+                    trail = systems.Single(p => p.name == "Particle_tlail");
+                    var autoLayer = systems.Single(p => p.name == "aura");
+                    var firstCapture = PlayBurst();
+                    uint firstSeed = autoLayer.randomSeed;
+                    var secondCapture = PlayBurst();
+                    uint secondSeed = autoLayer.randomSeed;
+                    Assert.That(secondCapture, Is.Not.EqualTo(firstCapture));
+                    Assert.That(secondSeed, Is.Not.EqualTo(firstSeed));
+                    LiveMotion.CaptureParticleRandom = new System.Random(1234);
+                    Assert.That(PlayBurst(), Is.EqualTo(firstCapture));
+                    Assert.That(autoLayer.randomSeed, Is.EqualTo(firstSeed));
+                    Assert.That(PlayBurst(), Is.EqualTo(secondCapture));
+                    Assert.That(autoLayer.randomSeed, Is.EqualTo(secondSeed));
                 }
-                finally { LiveMotion.CaptureScheduler = previousScheduler; }
+                finally { LiveMotion.CaptureParticleRandom = previousRandom; }
 #endif
             }
             finally { Object.DestroyImmediate(host); }

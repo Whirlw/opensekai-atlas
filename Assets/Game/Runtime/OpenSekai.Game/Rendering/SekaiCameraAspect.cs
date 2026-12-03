@@ -48,11 +48,6 @@ namespace Sekai.Core
 			return IsVertical ? CalculateFov(currentFov, TargetAspect, CurrentAspect) : currentFov;
 		}
 
-		public static float CalculateInvertVerticalFov(float currentFov)
-		{
-			return IsVertical ? CalculateFov(currentFov, CurrentAspect, TargetAspect) : currentFov;
-		}
-
 		static SekaiCameraAspect()
 		{
 			TargetAspect = 1.7778f;

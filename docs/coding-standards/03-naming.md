@@ -43,7 +43,7 @@
 
 - **`_` 前缀只给私有字段**，不要用在属性、参数、局部变量上。
 - **不要用匈牙利命名法**（`strName`、`iCount`）。C# 有类型推断和 IDE 提示，前缀只增加噪音。
-- **缩写词按单词处理**：`ID` 写成 `Id`（`ObjectID` 在示例里保留了原样，但新代码建议 `ObjectId`）——这一点以团队 `.editorconfig` 为准，先统一再谈对错。
+- **缩写词按单词处理**：`ID` 写成 `Id`（`ObjectID` 在示例里保留了原样，但新代码建议 `ObjectId`）——这一点 CI 不检查（`.editorconfig` 只约束常量命名），新代码按 `Id` 写。
 - **布尔值**用 `is` / `has` / `can` 开头（`isPlayerDead`、`hasHealthPotion`），方法用 `Is...`（`IsNewPosition`），读起来就是一句判断。
 - **事件用过去分词**表示"已经发生"，别用 `OnXxx`（`OnXxx` 是 Unity 消息方法和 UI 回调的写法，两者混用会分不清谁触发谁）。
 
@@ -55,7 +55,7 @@ Unity 官方电子书原文用的是 **`m_` / `k_` / `s_` 前缀**（`m_` 私有
 
 **结论：以本文为准（`_camelCase` / `MAX_COUNT`），因为团队已经按这个写了。** 两种写法各有拥趸，`m_` 的好处是 `m_`/`s_`/`k_` 一眼区分实例/静态/常量，代价是和 Rider 默认、和微软规范都相反，且下划线前缀在 Unity 社区不流行。电子书原文见 [references/unity-csharp-style-guide-ebook.md](references/unity-csharp-style-guide-ebook.md)。
 
-> 另：电子书建议省略隐式的 `private` 修饰符（直接写 `int _count;`），本文示例保留了 `private`。这一点按 `.editorconfig` 统一即可，不影响语义。
+> 另：电子书建议省略隐式的 `private` 修饰符（直接写 `int _count;`），本文示例保留了 `private`。CI 不检查这一点，不影响语义。
 
 ### 再补一句：微软规范其实禁止下划线
 
@@ -74,7 +74,7 @@ Unity 官方电子书原文用的是 **`m_` / `k_` / `s_` 前缀**（`m_` 私有
 `Assets/Game/Runtime/OpenSekai/` 里私有字段已经在用 `_camelCase`，与规范一致，例如：
 
 - `Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs` 的 `private int _idCount;`
-- `Assets/Game/Runtime/Shared/Audio/PackageAudio.cs` 的 `private AudioClip _audioClip;`
+- `Assets/Game/Runtime/OpenSekai.Game/Shared/Audio/PackageAudio.cs` 的 `private AudioClip _audioClip;`
 
 属性用的是 PascalCase 只读自动属性（`Assets/Game/Runtime/OpenSekai/App/Playback/PlayRequest.cs` 的 `PackageDirectory`、`IsAuto`），同样符合。
 

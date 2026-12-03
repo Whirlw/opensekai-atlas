@@ -74,12 +74,12 @@ namespace OpenSekai.App.UI
             Vector2 center = new Vector2(0.5f, 0.5f);
             LibraryWidgets.Place(Root, center, center, Vector2.zero,
                 new Vector2(segmentWidth * names.Length + INSET * 2f, height));
-            Image pill = LibraryWidgets.Panel("Pill", Root, height * 0.5f, HomeTheme.Colors.Chip);
+            Image pill = LibraryWidgets.Panel("Pill", Root, LibraryTheme.Radius.Pill(height), HomeTheme.Colors.Chip);
             LibraryUi.Stretch(pill.rectTransform);
             LibraryWidgets.Outline(pill, height * 0.5f);
 
             float inner = height - INSET * 2f;
-            Image highlight = LibraryWidgets.Panel("Highlight", Root, inner * 0.5f, LibraryTheme.Colors.ControlActive);
+            Image highlight = LibraryWidgets.Panel("Highlight", Root, LibraryTheme.Radius.Pill(inner), LibraryTheme.Colors.ControlActive);
             _highlight = highlight.rectTransform;
             LibraryWidgets.Place(_highlight, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(INSET, 0f),
                 new Vector2(segmentWidth, inner));
@@ -142,7 +142,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(Root, anchor, new Vector2(0.5f, 0.5f), new Vector2((right ? -1f : 1f) * margin * 0.5f, 0f),
                 new Vector2(WIDTH, HEIGHT));
             _group = Root.gameObject.AddComponent<CanvasGroup>();
-            Image pill = LibraryWidgets.Panel("Pill", Root, WIDTH * 0.5f, HomeTheme.Colors.Chip);
+            Image pill = LibraryWidgets.Panel("Pill", Root, LibraryTheme.Radius.Pill(WIDTH), HomeTheme.Colors.Chip);
             pill.raycastTarget = true;
             LibraryUi.Stretch(pill.rectTransform);
             LibraryWidgets.Outline(pill, WIDTH * 0.5f);
@@ -158,6 +158,9 @@ namespace OpenSekai.App.UI
             }
 
             _glyph = glyph.rectTransform;
+            // The chevron leans every few seconds: on a canvas of its own, so the home's is not batched
+            // again each frame it moves (X-G4).
+            glyph.gameObject.AddComponent<Canvas>();
             _direction = right ? 1f : -1f;
         }
 
@@ -167,13 +170,15 @@ namespace OpenSekai.App.UI
         /// <param name="time">The idle clock: the chevron leans toward its page now and then.</param>
         internal void Apply(float shown, double time)
         {
-            _group.alpha = shown;
+            // Called every idle frame: only what changed is written, which the home's canvas would batch again.
+            if (_group.alpha != shown) _group.alpha = shown;
             bool usable = shown > 0.5f;
-            _group.blocksRaycasts = usable;
-            _button.interactable = usable;
+            if (_group.blocksRaycasts != usable) _group.blocksRaycasts = usable;
+            if (_button.interactable != usable) _button.interactable = usable;
             float phase = (float)(time % 3d / 3d);
             float nudge = Mathf.Sin(HomeMotion.Span(phase, 0f, 0.35f) * Mathf.PI);
-            _glyph.anchoredPosition = new Vector2(_direction * 5f * nudge, 0f);
+            var lean = new Vector2(_direction * 5f * nudge, 0f);
+            if (_glyph.anchoredPosition != lean) _glyph.anchoredPosition = lean;
         }
     }
 

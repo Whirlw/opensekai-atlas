@@ -193,6 +193,10 @@ namespace ArtV2
 
         private const float ComboCap = 126f, ComboWide = 1.15f, ComboThin = 1.1f, ComboY = 1f;
 
+        // How much violet the normal COMBO word and its digits both wear, so the two read as one colour. The digits
+        // run ComboShade lighter to darker around it to keep their shape.
+        private const float ComboViolet = 0.2f, ComboShade = 0.1f;
+
         private static void ComboDigit(Canvas c, Slot s, string digit, bool prism)
         {
             Lettering text = Digit(s, digit, ComboCap, ComboWide, ComboThin, ComboY);
@@ -200,7 +204,9 @@ namespace ArtV2
             Seat(c, text.Field, 3.6f, 0.55f, 1.5f);
             c.Glow(text.Field, 4.5f, prism ? 0.22f : 0.14f, 1f, prism ? Theme.PrismGlow : Theme.Violet);
             if (prism) text.Fill(c, PrismRun(top, ComboCap));
-            else text.Fill(c, Theme.Vertical(top, Theme.White, bottom, Ink.Mix(Theme.TextPrimary, Theme.Violet, 0.16f)));
+            else
+                text.Fill(c, Theme.Vertical(top, Ink.Mix(Theme.TextPrimary, Theme.Violet, ComboViolet - ComboShade),
+                    bottom, Ink.Mix(Theme.TextPrimary, Theme.Violet, ComboViolet + ComboShade)));
         }
 
         // Light behind a digit or the word, flashed over it on ALL PERFECT. It is nearly white with the prism's violet in
@@ -227,7 +233,7 @@ namespace ArtV2
                 Seat(c, text.Field, 2.8f, 0.5f, 1f);
                 c.Glow(text.Field, 3.2f, prism ? 0.3f : 0.12f, 1f, prism ? Theme.PrismGlow : Theme.Violet);
                 if (prism) text.Fill(c, Theme.Horizontal(s.PivotX - 62f, s.PivotX + 62f, Theme.Prism));
-                else text.Fill(c, Ink.Mix(Theme.TextPrimary, Theme.Violet, 0.4f));
+                else text.Fill(c, Ink.Mix(Theme.TextPrimary, Theme.Violet, ComboViolet));
             }
         }
 
@@ -576,7 +582,7 @@ namespace ArtV2
         {
             bool mirror = n.Contains("mirror");
             Sdf outline = JacketOutline(n);
-            float near = mirror ? 0.56f : 0.4f, far = mirror ? 0.86f : 0.66f;
+            float near = mirror ? 0.5f : 0.14f, far = mirror ? 0.82f : 0.34f;
             c.Fill(outline, Theme.Vertical(0f, Theme.Ground.Fade(near), s.H, Theme.Ground.Fade(far)));
             // A breath of the stage's light on the cover, then the card's hairline on top.
             c.Fill(outline, Theme.Vertical(0f, Theme.Violet.Fade(mirror ? 0.02f : 0.07f), s.H * 0.8f, Theme.Violet.Fade(0f)));
@@ -602,24 +608,55 @@ namespace ArtV2
             float top = outer[0].Y, height = outer[2].Y - top;
             if (mirror) { top += height; height = -height; }
 
-            // Keep a readable rim around the darker, muted jacket panel.
-            Paint face = Theme.HudCard(top, height);
-            if (!mirror) c.Glow(Shape.Move(card, 0f, 4f), 14f, 0.34f, 1f, Theme.Black);
+            // The stage's light is behind the card, so it has a halo, not a shadow. The reflection's mesh has no room for one.
+            Paint face = Theme.HudCard(top, height), rim = Theme.HudEdge(top, height);
+            if (!mirror) c.Glow(card, 13f, 0.16f, 1f, Theme.Vertical(top, Theme.Periwinkle, top + height, Theme.Violet));
             c.Fill(card, (x, y) => JacketInk(face(x, y), 0.65f));
-            c.Stroke(card, 2.4f, Theme.LaneEdge, -1f);
 
-            // The rank card's line in the header: a white diamond between two fading lines.
+            // The cover sits in a well with a hairline round it.
+            Sdf well = Shape.RoundPolygon(Shape.Inset(corners, -5f), 28f);
+            c.Fill(well, (x, y) => JacketInk(face(x, y), 0.3f));
+            c.Stroke(well, 1.4f, (x, y) => rim(x, y).Fade(0.32f), 1f);
+
+            // The medals' double frame: the HUD's lit edge, a fine line inside it, and brighter brackets on the corners.
+            // All of it is held back: the card stands behind the lane and must not outshine the notes.
+            c.Stroke(card, 2.4f, (x, y) => rim(x, y).Fade(0.55f), -1f);
+            c.Stroke(Shape.Grow(card, -8f), 1f, (x, y) => rim(x, y).Fade(0.22f), -1f);
+            Ink bright = Theme.Light(Theme.Periwinkle, 0.5f).Fade(0.55f);
+            c.Pixels(delegate(float x, float y)
+            {
+                float cover = c.Line(card(x, y) + 2.5f, 5f);
+                if (cover <= 0f) return default(Ink);
+                float near = float.MaxValue;
+                for (int i = 0; i < 4; i++) near = Math.Min(near, M.Len(x - outer[i].X, y - outer[i].Y));
+                return bright.Fade(cover * M.Smooth(96f, 66f, near));
+            });
+
+            // A badge's diamond half way up each side.
+            for (int side = 0; side < 2; side++)
+            {
+                int upper = side == 0 ? 0 : 1, lower = side == 0 ? 3 : 2;
+                float sx = (outer[upper].X + outer[lower].X + corners[upper].X + corners[lower].X) * 0.25f + (side == 0 ? -2.5f : 2.5f);
+                float sy = (outer[upper].Y + outer[lower].Y) * 0.5f;
+                c.Fill(Shape.Diamond(sx, sy, 7.5f, 7.5f, 0.4f), (x, y) => JacketInk(face(x, y), 0.65f));
+                c.Fill(Shape.Diamond(sx, sy, 4.6f, 4.6f, 0.4f), bright);
+            }
+
+            // The header: the rank card's line as wide as the cover, a white diamond in the middle, a hollow one each side.
             PointF a = corners[mirror ? 2 : 0], b = corners[mirror ? 3 : 1];
             float cx = (a.X + b.X) * 0.5f, cy = (a.Y + b.Y) * 0.5f + (mirror ? 0.5f : -0.5f) * header;
-            Ink ink = JacketInk(Theme.Light(Theme.Periwinkle, 0.4f), 0.65f);
+            float reach = Math.Abs(b.X - a.X) * 0.5f - 34f;
             c.Pixels(delegate(float x, float y)
             {
                 float d = Math.Abs(x - cx);
-                if (d < 13f || d > 92f) return default(Ink);
-                return ink.Fade(c.Line(y - cy, 1.4f) * 0.7f * M.Pow(1f - (d - 13f) / 79f, 1.2f));
+                if (d < 46f || d > reach) return default(Ink);
+                return bright.Fade(c.Line(y - cy, 1.6f) * 0.85f * M.Pow(1f - (d - 46f) / (reach - 46f), 0.8f));
             });
-            foreach (float offset in new[] { -26f, 26f }) c.Fill(Shape.Diamond(cx + offset, cy, 3f, 3f, 0.3f), ink.Fade(0.8f));
-            c.Fill(Shape.Diamond(cx, cy, 6.5f, 6.5f, 0.6f), JacketInk(Theme.White, 0.65f));
+            foreach (float offset in new[] { -30f, 30f })
+                c.Stroke(Shape.Diamond(cx + offset, cy, 5.5f, 5.5f, 0.4f), 1.5f, bright.Fade(0.9f), -1f);
+            Sdf gem = Shape.Diamond(cx, cy, 8.5f, 8.5f, 0.6f);
+            c.Glow(gem, 6f, 0.4f, 1f, bright);
+            c.Fill(gem, Theme.Light(Theme.Periwinkle, 0.7f).Fade(0.75f));
         }
 
         private static Ink JacketInk(Ink ink, float brightness)

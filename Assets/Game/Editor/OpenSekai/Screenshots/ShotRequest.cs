@@ -22,8 +22,27 @@ namespace OpenSekai.EditorTools.Screenshots
         public int width = 2800;
         public int height = 1272;
 
+        /// <summary>
+        /// The interface theme every shot is taken in, as its <c>Sekai.UiThemes</c> id; empty for the default
+        /// look. The player's own choice is neither read nor changed.
+        /// </summary>
+        public string theme;
+
         /// <summary>Quit the editor when done (used when the script launched the editor itself).</summary>
         public bool quitWhenDone;
+
+        public EditorPackPreview editorPreview;
+
+        public sealed class EditorPackPreview
+        {
+            public string id;
+            public string packId;
+            public Dictionary<string, OpenSekai.MaterialPacks.MaterialPresetCategory> categories;
+            public float noteSpeed = 6f;
+            public float brightness = 1f;
+            [JsonIgnore]
+            internal string Directory;
+        }
 
         public List<Shot> shots = new List<Shot>();
 
@@ -33,6 +52,19 @@ namespace OpenSekai.EditorTools.Screenshots
             if (request == null)
             {
                 throw new InvalidDataException("Empty screenshot request: " + path);
+            }
+            if (request.editorPreview != null)
+            {
+                var preview = request.editorPreview;
+                if (!Guid.TryParse(preview.id, out _) || string.IsNullOrWhiteSpace(preview.packId) ||
+                    preview.categories == null || !(preview.noteSpeed >= 1 && preview.noteSpeed <= 12) ||
+                    !(preview.brightness >= 0 && preview.brightness <= 1) ||
+                    request.shots == null || request.shots.Count != 1 ||
+                    request.shots[0]?.kind is not ("live" or "finish"))
+                    throw new InvalidDataException("Invalid editor frame request.");
+                preview.Directory = Path.GetDirectoryName(Path.GetFullPath(path));
+                request.shots[0].package = Path.Combine(preview.Directory, "song");
+                request.outDir = Path.Combine(preview.Directory, "frames");
             }
             request.Normalize();
             return request;
@@ -57,7 +89,7 @@ namespace OpenSekai.EditorTools.Screenshots
     [Serializable]
     public sealed class Shot
     {
-        /// <summary>clip | live | info | finish | library | settings | settings-trace | result | actions | loading | return | home | intro | handoff | about | server | packs | profile | dan | achievements | medals | ranking | sample | library-states</summary>
+        /// <summary>clip | live | info | finish | library | settings | settings-trace | result | actions | loading | return | home | intro | handoff | about | server | packs | profile | dan | achievements | shop | more | medals | ranking | sample | library-states</summary>
         public string kind;
 
         /// <summary>For clip, the animation name. Otherwise the file name stem; defaults to the kind.</summary>
@@ -171,7 +203,7 @@ namespace OpenSekai.EditorTools.Screenshots
         public int bad = 4;
         public int miss = 3;
         public int life = 820;
-        public string message = "找不到音频文件。";
+        public string message = "找不到音乐文件。";
 
         /// <summary>
         /// A named preset: default (first clear) | fc | ap (new chart, tier up) | outside | auto |

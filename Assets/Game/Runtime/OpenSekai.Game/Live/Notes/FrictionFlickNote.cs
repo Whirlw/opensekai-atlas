@@ -18,10 +18,13 @@ namespace Sekai.Live
 		internal float FlickDistance => _flickDistance;
 		internal bool IsTraceTail { get; }
 		private bool UsesTailInputWindow => IsTraceTail || IsTailFlickOwner || IsTailTraceFlickOwner || GradesAsBarPart && ParentRole == NoteParentRole.Tail;
-		private const float GRADE_LATE_WINDOW = 7.5f / 60f;
+		// Windows are in 60 fps frames of real time; on the music clock they stretch with the song rate.
+		private static float GradeEarlyWindow => 6.5f / 60f * LiveConfig.PracticeWindowScale;
+		private static float GradeLateWindow => 7.5f / 60f * LiveConfig.PracticeWindowScale;
+		private static float MissAfter => 8.5f / 60f * LiveConfig.PracticeWindowScale;
 		private bool _everCorrect;
-		private float NextRushEarlyWindow => (UsesTailInputWindow ? 7.5f : 6.5f) / 60f;
-		private float NextRushLateWindow => (UsesTailInputWindow ? 8.5f : 7.5f) / 60f;
+		private float NextRushEarlyWindow => (UsesTailInputWindow ? 7.5f : 6.5f) / 60f * LiveConfig.PracticeWindowScale;
+		private float NextRushLateWindow => (UsesTailInputWindow ? 8.5f : 7.5f) / 60f * LiveConfig.PracticeWindowScale;
 		private float _nextRushCorrectTime;
 		private float _missPendingAt = float.PositiveInfinity;
 		private bool _nextRushHadContact;
@@ -72,9 +75,13 @@ namespace Sekai.Live
 			AdvanceNote(currentFrameInfo, offsetTime, settleTimeout: false);
 			if (State == NoteState.Done) return;
 			float now = currentFrameInfo.time;
-			if (now > _missPendingAt)
+			// An early correct swipe is due at the target, even when a hitch delivers the first later frame past the miss line.
+			if (!IsTailFlickOwner && now >= MusicScoreInfo.time && float.IsPositiveInfinity(_missPendingAt)
+				&& _everCorrect && _nextRushCorrectTime < MusicScoreInfo.time)
+				FinishTraceFlick(MusicScoreInfo.time, true);
+			else if (now > _missPendingAt)
 				FinishNextRushHead((NoteResult.Miss, NoteResultDescription.None));
-			else if (now > MusicScoreInfo.time + 8.5f / 60f)
+			else if (now > MusicScoreInfo.time + MissAfter)
 				_missPendingAt = now;
 			else if (!IsTailFlickOwner && now >= MusicScoreInfo.time && (_everCorrect || !_nextRushHadContact))
 			{
@@ -84,9 +91,17 @@ namespace Sekai.Live
 					moved |= input.distance;
 					correct |= input.trueDirection;
 				}
-				if (moved) FinishTraceFlick(now, correct);
+				if (moved) FinishTraceFlick(GradeTime(now, correct), correct);
 			}
 		}
+
+		/// <summary>
+		/// A correct swipe before the target is graded at the target, whichever frame first sees the
+		/// target pass; otherwise a hitch after an early swipe would turn its Perfect into a late grade,
+		/// and the verdict would depend on whether visual latency let it settle at the swipe.
+		/// </summary>
+		private float GradeTime(float now, bool correct) => correct && _everCorrect && _nextRushCorrectTime < MusicScoreInfo.time
+			? MusicScoreInfo.time : now;
 
 		internal bool ReadNextRushHeadSample(ref LiveTouch touch, float lane, float sampleTime)
 		{
@@ -100,12 +115,23 @@ namespace Sekai.Live
 			State = NoteState.Input;
 			bool moved = false, correct = false;
 			UpdateDelta(touch.delta, ref moved, ref correct);
+			if (moved && (correct || !_everCorrect)) TimingSample = sampleTime;
 			if (unregistered || moved) AddInputResult(ref touch, ref moved, ref correct);
 			if (correct)
 			{
 				_everCorrect = true;
 				_nextRushCorrectTime = sampleTime;
-				if (!IsTailFlickOwner && sampleTime >= MusicScoreInfo.time + LiveConfig.OnTimeWindowHalfSeconds)
+				// Visual latency only decides when the effect plays. An early correct swipe is graded at the
+				// target either way, which is Perfect, so with latency it may settle now and wait for the
+				// note to reach the line on screen (LivePresentationBridge.FeedbackTime). A late swipe is
+				// graded by its own window below, the same as with no latency.
+				if (LiveConfig.HasVisualLatency && UsesTraceFeedback && !IsTailFlickOwner
+					&& sampleTime > MusicScoreInfo.time - NextRushEarlyWindow && sampleTime < MusicScoreInfo.time)
+				{
+					HasNextRushHit = IsNextRush;
+					FinishNextRushHead((CalcNoteResult(MusicScoreInfo.time), NoteResultDescription.None));
+				}
+				else if (!IsTailFlickOwner && sampleTime >= MusicScoreInfo.time + LiveConfig.OnTimeWindowHalfSeconds)
 					FinishTraceFlick(sampleTime, true);
 			}
 			return true;
@@ -134,7 +160,7 @@ namespace Sekai.Live
 			}
 			else if (!IsTailFlickOwner && hasMotion && (!contactRecently || Category == NoteCategory.Flick && correct))
 			{
-				FinishTraceFlick(now, correct);
+				FinishTraceFlick(GradeTime(now, correct), correct);
 			}
 		}
 
@@ -233,7 +259,7 @@ namespace Sekai.Live
 		public override NoteResult CalcNoteResult(float musicTime)
 		{
 			if (IsTailFlickOwner) return LiveConfig.CalculateLongEndFlickNoteResult(this, musicTime, true).Item1;
-			return musicTime >= MusicScoreInfo.time - 6.5f / 60f && musicTime <= MusicScoreInfo.time + GRADE_LATE_WINDOW
+			return musicTime >= MusicScoreInfo.time - GradeEarlyWindow && musicTime <= MusicScoreInfo.time + GradeLateWindow
 				? NoteResult.Perfect : NoteResult.Miss;
 		}
 

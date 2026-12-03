@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
@@ -15,11 +16,25 @@ namespace OpenSekai.App.Library
         private Best30Index _board = new();
         private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
         private readonly Dictionary<string, CustomMusicScorePlayHistoryRecord> _pending = new(StringComparer.Ordinal);
+        private long _playCoins;
+        internal long PlayCoins
+        {
+            get { EnsureLoaded(); return _playCoins; }
+        }
+
         private long _bytes = -1;
+        private Task<Loaded> _preload;
         private RankingSettlement _last;
         private List<CustomMusicScorePlayHistoryRecord> _timeline = new();
         internal Func<DanArchive> DanSource { private get; set; }
         internal Func<AchievementClaims> ClaimsSource { private get; set; }
+
+        /// <summary>
+        /// Reads the 段位 archive and the claims for <see cref="Preload"/>, on a worker thread, with a stamp of
+        /// the files they came from; <see cref="SourcesStamp"/> gives the stamp of the files as they are now.
+        /// </summary>
+        internal Func<(DanArchive Dan, AchievementClaims Claims, string Stamp)> PreloadSources { private get; set; }
+        internal Func<string> SourcesStamp { private get; set; }
         private AchievementIndex _achievements;
         internal event Action Appended;
 
@@ -37,19 +52,30 @@ namespace OpenSekai.App.Library
             return Achievements.LegacySnapshot();
         }
 
-        internal void InvalidateAchievements() => _achievements = null;
+        private long _achievementRevision;
+        internal long AchievementRevision
+        {
+            get { EnsureLoaded(); return _achievementRevision; }
+        }
+
+        internal void InvalidateAchievements()
+        {
+            _achievements = null;
+            _achievementRevision++;
+        }
 
         internal void AppendAchievement(AchievementEvent contribution)
         {
-            if (_achievements != null && !_achievements.TryAppend(contribution)) InvalidateAchievements();
+            _achievementRevision++;
+            if (_achievements != null && !_achievements.TryAppend(contribution)) _achievements = null;
         }
 
         private RankingSettlement WithReached(RankingSettlement receipt)
         {
             var ids = Achievements.ForPlay(receipt.PlayId);
-            if (ids.Count > 0 && ClaimsSource != null) ids = ClaimsSource().WithoutLegacyUnlocks(ids, this);
+            if (ids.Count > 0 && ClaimsSource != null) ids = ClaimsSource().WithoutUnlocks(ids);
             return ids.Count == 0 ? receipt : new RankingSettlement(receipt.PlayId, receipt.ScoreKey, receipt.Eligibility,
-                receipt.SaveState, receipt.Award, receipt.BasePoints, receipt.Before, receipt.After, ids);
+                receipt.SaveState, receipt.Award, receipt.BasePoints, receipt.Before, receipt.After, ids, receipt.CoinReward);
         }
 
         internal bool Contains(CustomMusicScorePlayHistoryRecord record)
@@ -111,6 +137,7 @@ namespace OpenSekai.App.Library
                 _timeline.Insert(index < 0 ? ~index : index, play);
                 _pending.Remove(play.RecordId);
                 _last = _board.Evaluate(play, HistorySaveState.Saved);
+                _playCoins += _last.CoinReward;
                 AppendAchievement(AchievementEvent.FromPlay(play));
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
@@ -135,28 +162,95 @@ namespace OpenSekai.App.Library
             return receipt == null ? null : WithReached(receipt);
         }
 
-        private void EnsureLoaded()
+        internal void Reload() => EnsureLoaded(true);
+
+        /// <summary>
+        /// Starts reading the history on a worker thread, for an app that will show it soon. The
+        /// first read that needs it takes the result if the file is still the size it was then,
+        /// and otherwise reads it again as usual. Nothing here is shared with the worker but the path.
+        /// </summary>
+        internal void Preload()
+        {
+            if (_bytes >= 0 || _preload != null) return;
+            string path = _path;
+            var sources = PreloadSources;
+            _preload = Task.Run(() =>
+            {
+                Loaded loaded = Load(path);
+                if (sources == null) return loaded;
+                // The achievement index is the other long part of a first read (history × every goal);
+                // it is built here too, for the store to take when the 段位 and claim files are unchanged (X-D6).
+                var (dan, claims, stamp) = sources();
+                loaded.Achievements = AchievementIndex.Build(loaded.Timeline, dan, claims?.RetryEvents);
+                loaded.SourcesStamp = stamp;
+                return loaded;
+            });
+        }
+
+        private void EnsureLoaded(bool force = false)
         {
             long bytes = File.Exists(_path) ? new FileInfo(_path).Length : 0;
-            if (_bytes == bytes) return;
-            var board = new Best30Index();
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            RankingSettlement last = null;
-            var timeline = new List<CustomMusicScorePlayHistoryRecord>();
-            foreach (var record in Records())
-            {
-                if (!string.IsNullOrWhiteSpace(record.RecordId) && !ids.Add(record.RecordId)) continue;
-                timeline.Add(record);
-                if (CanRank(record)) last = board.Evaluate(record, HistorySaveState.Saved);
-            }
-            timeline.Sort(CompareTime);
-            _timeline = timeline;
+            if (!force && _bytes == bytes) return;
+            Loaded loaded = force ? null : TakePreload(bytes);
+            loaded ??= Load(_path);
+            _timeline = loaded.Timeline;
             InvalidateAchievements();
-            _board = board;
+            if (loaded.Achievements != null && loaded.SourcesStamp != null && loaded.SourcesStamp == SourcesStamp?.Invoke())
+                _achievements = loaded.Achievements;
+            _board = loaded.Board;
             _ids.Clear();
-            _ids.UnionWith(ids);
-            _last = last;
+            _ids.UnionWith(loaded.Ids);
+            _last = loaded.Last;
+            _playCoins = loaded.PlayCoins;
             _bytes = bytes;
+        }
+
+        /// <summary>The preloaded history when it read the file as it is now; null otherwise.</summary>
+        private Loaded TakePreload(long bytes)
+        {
+            Task<Loaded> preload = _preload;
+            _preload = null;
+            if (preload == null) return null;
+            try
+            {
+                Loaded loaded = preload.GetAwaiter().GetResult();
+                return loaded.Bytes == bytes ? loaded : null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+
+        private static Loaded Load(string path)
+        {
+            // The size first: a play appended while this reads makes it look stale, never current.
+            long bytes = File.Exists(path) ? new FileInfo(path).Length : 0;
+            var loaded = new Loaded { Bytes = bytes };
+            foreach (var record in Records(path))
+            {
+                if (!string.IsNullOrWhiteSpace(record.RecordId) && !loaded.Ids.Add(record.RecordId)) continue;
+                loaded.Timeline.Add(record);
+                if (CanRank(record))
+                {
+                    loaded.Last = loaded.Board.Evaluate(record, HistorySaveState.Saved);
+                    loaded.PlayCoins += loaded.Last.CoinReward;
+                }
+            }
+            loaded.Timeline.Sort(CompareTime);
+            return loaded;
+        }
+
+        private sealed class Loaded
+        {
+            internal readonly Best30Index Board = new();
+            internal readonly HashSet<string> Ids = new(StringComparer.Ordinal);
+            internal readonly List<CustomMusicScorePlayHistoryRecord> Timeline = new();
+            internal RankingSettlement Last;
+            internal long PlayCoins;
+            internal long Bytes;
+            internal AchievementIndex Achievements;
+            internal string SourcesStamp;
         }
 
         // An explicit retry of an older committed play returns its original before/after standings.
@@ -164,7 +258,7 @@ namespace OpenSekai.App.Library
         {
             var board = new Best30Index();
             var ids = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var record in Records())
+            foreach (var record in Records(_path))
             {
                 if (!ids.Add(record.RecordId)) continue;
                 if (!CanRank(record) && record.RecordId != playId) continue;
@@ -174,11 +268,17 @@ namespace OpenSekai.App.Library
             return null;
         }
 
-        private IEnumerable<CustomMusicScorePlayHistoryRecord> Records()
+        private static IEnumerable<CustomMusicScorePlayHistoryRecord> Records(string path)
         {
-            if (!File.Exists(_path)) yield break;
+            if (!File.Exists(path)) yield break;
             int lineNumber = 0;
-            foreach (string line in File.ReadLines(_path))
+            // Shared for writing: a read (the worker's read-ahead above all) must never make a play's save
+            // fail with a sharing violation. A line appended meanwhile is at worst cut off, which is skipped,
+            // and the size taken before the read already marks such a read stale.
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            string line;
+            while ((line = reader.ReadLine()) != null)
             {
                 lineNumber++;
                 CustomMusicScorePlayHistoryRecord record;
@@ -195,7 +295,7 @@ namespace OpenSekai.App.Library
 
         private static int CompareTime(CustomMusicScorePlayHistoryRecord a, CustomMusicScorePlayHistoryRecord b)
         {
-            int order = string.CompareOrdinal(b.PlayedAtUtc, a.PlayedAtUtc);
+            int order = b.PlayedAtTicks.CompareTo(a.PlayedAtTicks);
             return order != 0 ? order : string.CompareOrdinal(a.RecordId, b.RecordId);
         }
     }

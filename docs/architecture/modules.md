@@ -11,14 +11,14 @@
 
 | 程序集 | 路径 | 职责与入口 |
 | --- | --- | --- |
-| OpenSekai.Core | `Assets/Game/Runtime/OpenSekai.Core/` | 输入时钟、判定、计分、设置数据、谱面 JSON 与曲包清单、SUS 解析与时间轴（纯阶段） |
+| OpenSekai.Core | `Assets/Game/Runtime/OpenSekai.Core/` | 输入时钟、判定、计分、设置数据、谱面 JSON 与曲包清单、SUS 解析（纯阶段） |
 | OpenSekai.App | `Assets/Game/Runtime/OpenSekai/App/` | 组合根 `AppContext`：装配曲库页需要的 `SongPackageManager` 与 `PlayService`，由 `LibraryEntryPoint` 创建并交给 `LibraryScreen` |
 | OpenSekai.App | `Assets/Game/Runtime/OpenSekai/App/Bootstrap/` | `LibraryEntryPoint` 装配曲库入口 |
 | OpenSekai.App | `Assets/Game/Runtime/OpenSekai/App/UI/` | `LibraryScreen` 和导入、设置面板，曲库与服务器共用的结算页（`UI/Result/`）；曲库页的基础件：`LibraryTheme`（颜色、尺寸、动画时长的设计 token）、`VirtualListView`/`VirtualListLayout`（只实例化可见单元的回收列表，支持单列与多列）、`JacketThumbnails`（封面缩略图：256px 落盘缓存、后台线程读盘与缩放、`LruCache` 限制内存） |
 | OpenSekai.App | `Assets/Game/Runtime/OpenSekai/App/UI/Home/` | 开屏与首页：`HomeScreen`（首页与曲库之间的切换、返回键）、`HomeSplash`（开屏时间线）、`HomeView`/`HomeCards`（三张入口卡）、`BrandArt`（品牌标与应用图标的纯 C# 栅格化），见 [首页、开屏与品牌标](home-and-brand.md) |
-| OpenSekai.App | `Assets/Game/Runtime/OpenSekai/App/UI/Packs/` | 资源包页面：`PackScreen`（页面栈、保存与导入入口）、总览 / 修订详情 / 类别三种页面、预览与预设卡片，见 [资源包页面](resource-pack-screen.md) |
+| OpenSekai.App | `Assets/Game/Runtime/OpenSekai/App/UI/Packs/` | 资源包页面：`PackScreen`（页面栈、保存与导入入口）、总览 / 修订详情 / 类别三种页面、预览卡片，见 [资源包页面](resource-pack-screen.md) |
 | OpenSekai.App | `Assets/Game/Runtime/OpenSekai/App/Playback/` | `PlayService` 和 `LegacyLiveBootAdapter` 装配开局数据；`IPlayBootPublisher`/`IPlaySurface`/`IPackageAudioRegistrar`/`ILiveDeckSelection` 四个端口及其 `LegacyPlayPorts` 兼容实现（App 里唯一读 `UserDataManager` 的地方） |
-| OpenSekai.App | `Assets/Game/Runtime/OpenSekai/App/Library/` | 玩家曲库的存储与端口实现：`CustomMusicScoreEntry`/`CustomMusicScoreStorage`（`SongPackageStorage` 之上的入口包装）、`CustomMusicScorePlayHistoryStorage`（播放历史 JSONL 的读写与记录模型）、`CustomScorePlayHistoryRecorder`（实现 Game 的 `IPlayHistoryRecorder`） |
+| OpenSekai.App | `Assets/Game/Runtime/OpenSekai/App/Library/`（存储类在 `Storage/`） | 玩家曲库的存储与端口实现：`CustomMusicScoreEntry`/`CustomMusicScoreStorage`（`SongPackageStorage` 之上的入口包装）、`CustomMusicScorePlayHistoryStorage`（播放历史 JSONL 的读写与记录模型）、`CustomScorePlayHistoryRecorder`（实现 Game 的 `IPlayHistoryRecorder`） |
 | OpenSekai.App | `Assets/Game/Runtime/OpenSekai/Charts/` | `ChartTimeline` 和 `RuntimeChartDefinition` |
 | OpenSekai.App | `Assets/Game/Runtime/OpenSekai/Infrastructure/` | `ChartFileReader`、`SongPackageManager` 和曲库导入 |
 | OpenSekai.App | `Assets/Game/Runtime/OpenSekai/Live/Conversion/` | `RuntimeChartConverter` 和 `RuntimeChartImporter` 组装运行时谱面 |
@@ -26,7 +26,7 @@
 | OpenSekai.Game | `Assets/Game/Runtime/OpenSekai.Game/Audio/` | `SoundManager` 门面、`AudioCatalog`、`ExternalSoundPack`、`VolumeService`，以及 ACB 兼容入口 `AcbAssetSource` |
 | OpenSekai.Game | `Assets/Game/Runtime/OpenSekai.Game/Animation/` | `Tween*` 组件与目标适配、加载指示、粒子控制与特效池 |
 | OpenSekai.Game | `Assets/Game/Runtime/OpenSekai.Game/UI/` | `UIParts*` 部件、自定义 UGUI 控件（`Custom*`、`Touch*` 反馈）、数字与图集工具、字体与颜色工具 |
-| OpenSekai.Game | `Assets/Game/Runtime/OpenSekai.Game/Assets/` | `ResourceCatalog`（固定资源的类型化目录）、AssetBundle 下载、加载与管理、清单、`Resources` 回退与 LRU 缓存 |
+| OpenSekai.Game | `Assets/Game/Runtime/OpenSekai.Game/Assets/` | `ResourceCatalog`（固定资源的类型化目录）、AssetBundle 清单、真机上打开 bundle 与引用计数、音符资源的 `Resources` 回退，见 [AssetBundle 与清单](asset-bundles.md) |
 | OpenSekai.Game | `Assets/Game/Runtime/OpenSekai.Game/Data/` | Master 数据模型、曲目与 Live 数据、设置与本地存储入口、玩法枚举 |
 | OpenSekai.Game | `Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/` | Live 帧循环与时钟、输入路由与候选、判定调度、会话状态与统计、控制器、技能逻辑、曲目配置与时间轴 DTO；`LiveContext` 是本局从开局边界拿到的唯一一份依赖（开局数据、模式、会话标识、播放历史记录端口）；`IPlayHistoryRecorder` 是 Game 侧定义、App 侧实现的结算写入口 |
 | OpenSekai.Game | `Assets/Game/Runtime/OpenSekai.Game/Live/View/` | 前场与结算视图、背景、曲目信息、屏幕特效与遮罩、音符视图与 HUD、判定与计分反馈、Live 过场。`CutinManager` 与 `SkillTextView` 是特写和技能文字的占位组件。 |
@@ -40,7 +40,7 @@
 
 构建场景在 `Assets/Game/Scenes/`。依次为 `Library.unity`、`TransitionBlank.unity` 和 `Core.unity`。
 
-固定资源走 `Sekai.ResourceCatalog`：字体、`LiveBundleBuildData`、几个固定 prefab 与音符线材质都以 `ResourceEntry<T>`（路径 + 可选大小写回退 + 类型）登记在那里，调用点写 `ResourceCatalog.LiveBundleConfig.Load()`，不再各自拼 `Resources` 路径。它是静态类，没有实例也没有初始化顺序问题，曲库与 Live 场景取到的是同一份条目。按数据取址的资源（按名字的页面 prefab、按配置选的音符 prefab、文案表、图集 sprite）继续走 `ResourceLoader` 的 `Resources.Load`/`LoadAsync`，那是动态路径。`Tools/verify-resource-paths.ps1` 同时校验这两种写法的字面路径。
+固定资源走 `Sekai.ResourceCatalog`：字体、`LiveBundleBuildData`、几个固定 prefab 与音符线材质都以 `ResourceEntry<T>`（路径 + 可选大小写回退 + 类型）登记在那里，调用点写 `ResourceCatalog.LiveBundleConfig.Load()`，不再各自拼 `Resources` 路径。它是静态类，没有实例也没有初始化顺序问题，曲库与 Live 场景取到的是同一份条目。按数据取址的资源（按名字的页面 prefab、按配置选的视图 prefab、文案表）由 `Tools/verify-structure.ps1` 白名单里的几个文件直接调用 `Resources.Load`/`LoadAsync`，那是动态路径。`Tools/verify-resource-paths.ps1` 同时校验这两种写法的字面路径。
 
 `Assets/Game/Runtime/OpenSekai.Game/` 是 P3-1 目录收敛的结果，按职责分为 `Screens`、`Audio`、`Assets`、`UI`、`Animation`、`Data`、`Live/{Runtime,View,Notes}`、`Rendering`、`Platform`、`Shared`、`Extensions`。代码命名空间保持 `Sekai` 不变，所以搬目录不影响序列化引用，但 `.meta` 必须随文件一起移动（GUID 不变，场景与 prefab 才不会断）。
 
@@ -90,12 +90,11 @@
 
 ## 移植代码中的空实现
 
-2026-11-20 按 `Assets/Game/Runtime/OpenSekai.Game` 中逐文件的字面语句 `throw null;` 计数，共 322 处。下表可用 `rg --count "throw null;" Assets/Game/Runtime/OpenSekai.Game` 复核。次数表示空实现位置，不能据此推断玩家会触发多少次。
+2026-12-03 按 `Assets/Game/Runtime/OpenSekai.Game` 中逐文件的字面语句 `throw null;` 计数，共 126 处（2026-11-20 为 322 处，其后清理了无调用点的空实现与整文件死代码，2026-12-03 删去了整套空实现的 `LruAssetCache`）。下表可用 `rg --count "throw null;" Assets/Game/Runtime/OpenSekai.Game` 复核。次数表示空实现位置，不能据此推断玩家会触发多少次。
 
 | 目录 | 处数 | 文件与处数 |
 | --- | ---: | --- |
-| Assets | 82 | [AssetBundleDownloadHandler](../../Assets/Game/Runtime/OpenSekai.Game/Assets/AssetBundleDownloadHandler.cs) 16、[LruAssetCache](../../Assets/Game/Runtime/OpenSekai.Game/Assets/LruAssetCache.cs) 39、[LruAssetCacheGeneral](../../Assets/Game/Runtime/OpenSekai.Game/Assets/LruAssetCacheGeneral.cs) 1、[LruAssetCacheHandle](../../Assets/Game/Runtime/OpenSekai.Game/Assets/LruAssetCacheHandle.cs) 26 |
-| Data | 89 | [CutinCardData](../../Assets/Game/Runtime/OpenSekai.Game/Data/CutinCardData.cs) 8、[CutinData](../../Assets/Game/Runtime/OpenSekai.Game/Data/CutinData.cs) 18、[MasterIngameCutinCharacters](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterIngameCutinCharacters.cs) 2、[MasterInGameCutInCharactersModel](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterInGameCutInCharactersModel.cs) 13、[MasterMusic](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterMusic.cs) 3、[MasterMusicDifficulty](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterMusicDifficulty.cs) 3、[MasterMusicVocal](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterMusicVocal.cs) 5、[MasterSkill](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterSkill.cs) 2、[MasterSkillEffect](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterSkillEffect.cs) 3、[MasterSkillEffectDetail](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterSkillEffectDetail.cs) 1、[MasterSkillEnhance](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterSkillEnhance.cs) 5、[MasterSkillEnhanceCondition](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterSkillEnhanceCondition.cs) 1、[SkillData](../../Assets/Game/Runtime/OpenSekai.Game/Data/SkillData.cs) 25 |
-| Platform | 110 | [HttpResult](../../Assets/Game/Runtime/OpenSekai.Game/Platform/CP/HttpResult.cs) 12、[UnityWebRequestClient](../../Assets/Game/Runtime/OpenSekai.Game/Platform/CP/UnityWebRequestClient.cs) 41、[InputManager](../../Assets/Game/Runtime/OpenSekai.Game/Platform/InputManager.cs) 31、[BlendColor](../../Assets/Game/Runtime/OpenSekai.Game/Platform/UiEffect/BlendColor.cs) 8、[GradientColor](../../Assets/Game/Runtime/OpenSekai.Game/Platform/UiEffect/GradientColor.cs) 18 |
-| Screens | 15 | [DialogService](../../Assets/Game/Runtime/OpenSekai.Game/Screens/DialogService.cs) 3、[ScreenManager](../../Assets/Game/Runtime/OpenSekai.Game/Screens/ScreenManager.cs) 10、[TransitionService](../../Assets/Game/Runtime/OpenSekai.Game/Screens/TransitionService.cs) 2 |
-| UI | 26 | [UIPartsCharacterIcon](../../Assets/Game/Runtime/OpenSekai.Game/UI/UIPartsCharacterIcon.cs) 26 |
+| Data | 84 | [CutinCardData](../../Assets/Game/Runtime/OpenSekai.Game/Data/CutinCardData.cs) 8、[CutinData](../../Assets/Game/Runtime/OpenSekai.Game/Data/CutinData.cs) 16、[MasterIngameCutinCharacters](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterIngameCutinCharacters.cs) 2、[MasterInGameCutInCharactersModel](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterInGameCutInCharactersModel.cs) 13、[MasterMusic](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterMusic.cs) 3、[MasterMusicDifficulty](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterMusicDifficulty.cs) 3、[MasterMusicVocal](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterMusicVocal.cs) 4、[MasterSkill](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterSkill.cs) 2、[MasterSkillEffect](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterSkillEffect.cs) 3、[MasterSkillEffectDetail](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterSkillEffectDetail.cs) 1、[MasterSkillEnhance](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterSkillEnhance.cs) 5、[MasterSkillEnhanceCondition](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterSkillEnhanceCondition.cs) 1、[SkillData](../../Assets/Game/Runtime/OpenSekai.Game/Data/SkillData.cs) 23 |
+| Platform | 20 | [InputManager](../../Assets/Game/Runtime/OpenSekai.Game/Platform/InputManager.cs) 20 |
+| Screens | 5 | [DialogService](../../Assets/Game/Runtime/OpenSekai.Game/Screens/DialogService.cs) 3、[TransitionService](../../Assets/Game/Runtime/OpenSekai.Game/Screens/TransitionService.cs) 2 |
+| UI | 17 | [UIPartsCharacterIcon](../../Assets/Game/Runtime/OpenSekai.Game/UI/UIPartsCharacterIcon.cs) 17 |

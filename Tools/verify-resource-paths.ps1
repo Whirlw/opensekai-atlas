@@ -41,7 +41,7 @@ foreach ($file in $codeFiles) {
 
         $found = $false
         foreach ($root in $roots) {
-            foreach ($ext in @('.prefab', '.asset', '.mat', '.png', '.ogg', '.wav', '.txt', '.json', '.bytes', '.otf', '.ttf', '.fnt', '')) {
+            foreach ($ext in @('.prefab', '.asset', '.mat', '.shader', '.png', '.ogg', '.wav', '.mp3', '.txt', '.json', '.bytes', '.otf', '.ttf', '.fnt', '.brandlayers', '')) {
                 $candidateFile = Join-Path $root ($call + $ext)
                 if (Test-Path $candidateFile) { $found = $true; break }
             }

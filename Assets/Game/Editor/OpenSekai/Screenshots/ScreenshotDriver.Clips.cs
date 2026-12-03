@@ -134,7 +134,7 @@ namespace OpenSekai.EditorTools.Screenshots
                 ceremony?.Dispose();
                 page?.Dispose();
                 Object.Destroy(host);
-                if (Directory.Exists(temp)) Directory.Delete(temp, true);
+                DeleteTemporary(temp);
             }
         }
 
@@ -160,7 +160,7 @@ namespace OpenSekai.EditorTools.Screenshots
             {
                 home.ShowLibraryImmediately();
                 home.ProfileStore = previous;
-                if (Directory.Exists(temp)) Directory.Delete(temp, true);
+                DeleteTemporary(temp);
             }
         }
     }

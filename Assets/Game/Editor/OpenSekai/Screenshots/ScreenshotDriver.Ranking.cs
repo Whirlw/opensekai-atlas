@@ -70,12 +70,15 @@ namespace OpenSekai.EditorTools.Screenshots
                 home.ShowHomeImmediately();
                 gallery = BuildGallery(out RankingBadge[,] badges, out RankingBadge[] reveals);
                 yield return WaitForCrests();
+                yield return WaitUntil(() => AllSettled(badges), "the gallery badges' crests");
                 foreach (RankingBadge badge in badges) badge.Tick(1.3d);
                 yield return null;
                 yield return Capture(shot, stem + "-badges", "badges at 200, 148, 118 and 58", null);
 
                 gallery.transform.Find("Grid").gameObject.SetActive(false);
                 gallery.transform.Find("Upgrade").gameObject.SetActive(true);
+                // The reveal badges sit under an inactive object until now, so their clocks only start here.
+                yield return WaitUntil(() => AllSettled(reveals), "the upgrade badges' crests");
                 foreach (float reveal in _revealFrames)
                 {
                     foreach (RankingBadge badge in reveals)
@@ -126,6 +129,20 @@ namespace OpenSekai.EditorTools.Screenshots
         {
             yield return WaitUntil(() => !RankingCrests.IsBusy, "the Ranking Score crests");
             yield return new WaitForSecondsRealtime(0.45f);
+        }
+
+        /// <summary>
+        /// True once every badge has its crest fully shown. The crests upload one set per frame
+        /// interval after the workers finish, then fade up, so <see cref="RankingCrests.IsBusy"/> alone is too early.
+        /// </summary>
+        private static bool AllSettled(System.Collections.IEnumerable badges)
+        {
+            foreach (RankingBadge badge in badges)
+            {
+                if (!badge.IsSettled) return false;
+            }
+
+            return true;
         }
 
         /// <summary>

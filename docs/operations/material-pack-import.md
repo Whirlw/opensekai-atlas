@@ -134,7 +134,7 @@ m_RD.texture: {guid: <图集纹理 guid>}   # 指向 sactx-*.png
 | 评级字母 B/C/S 一直是旧图 | 精灵名与文件名不同（R1） | 按 `m_Name` 建索引 |
 | 五种 `among` 音符一直是旧图 | 素材在子目录，脚本不递归（R2） | `-Recurse` |
 | 「素材回退到旧版本」 | 工程内镜像是旧快照（R3） | 导入前镜像 + 核对时间戳 |
-| COMBO 数字 `1` 左下角缺一块，只有设备上出现 | 精灵资产里**烘焙了紧致网格**（`m_RD.m_SubMeshes.vertexCount: 10`，是旧字形的轮廓多边形）。改 import 的 `spriteMeshType` 无效，因为网格随资产序列化 | 绘制端用 `SpriteDrawMode.Sliced` 自建矩形：`renderer.size = sprite.rect.size / sprite.pixelsPerUnit`（`Assets/Game/Runtime/Shared/UI/SpriteQuad.cs`） |
+| COMBO 数字 `1` 左下角缺一块，只有设备上出现 | 精灵资产里**烘焙了紧致网格**（`m_RD.m_SubMeshes.vertexCount: 10`，是旧字形的轮廓多边形）。改 import 的 `spriteMeshType` 无效，因为网格随资产序列化 | 绘制端用 `SpriteDrawMode.Sliced` 自建矩形：`renderer.size = sprite.rect.size / sprite.pixelsPerUnit`（`Assets/Game/Runtime/OpenSekai.Game/Shared/UI/SpriteQuad.cs`） |
 | 同上的修复后，**第一局**数字尺寸异常（AP 偏小、光圈偏大） | 只在「首次可见」时才规范化渲染器，之前沿用预制体里残留的 `size` | 在 `ComboView.Setup()` 里对三组渲染器一次性规范化 |
 | AP 数字变小、灰色光圈变大 | 用 `sprite.bounds.size`（紧致网格外框，比切片小）当尺寸 | 改用 `sprite.rect.size / pixelsPerUnit` |
 | 修完仍怀疑是图集压缩（ASTC 6×6 块混色） | 不是本次根因；换 RGBA32 后现象不变 | 记录备查：ASTC 6×6 会跨块混色，切片离块边界近时边缘可能受影响；但本案是网格问题 |
@@ -223,11 +223,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools/compare-atlas-art.ps1
 
 | 工具 | 职责 | 备注 |
 | --- | --- | --- |
-| `Tools/apply-paint-kit.ps1` | 散图整文件覆盖（递归、按叶子名匹配、尺寸校验） | `-KitRoot` 必填工程内镜像 |
+| `Tools/apply-paint-kit.ps1` | 散图整文件覆盖（递归、按叶子名匹配、尺寸校验） | `-KitRoot` 可选，默认 `ArtSource` |
 | `Tools/apply-atlas-art.ps1` | 图集切片贴像素（按 `m_Name` 索引、按 rect+guid 定位、SourceCopy；同名画包文件优先，其余进 `shadowed`） | 权威路径 |
 | `Tools/compare-atlas-art.ps1` | 逐格比对：画包每张图 vs 图集里那一格的实际像素 | 查出「贴过但其实没进图集」的格子 |
 | `Tools/verify-hud-art.ps1` | 画包 vs 图集逐张对比图 | 导入后必跑 |
-| `Tools/replace-note-skins.ps1` | 早期音符皮肤替换（`-Set` / `-Restore`） | 已被上面两个脚本覆盖 |
+| `Tools/replace-note-skins.ps1` | 音符皮肤整套替换（`-Set` / `-From` / `-Apply` / `-Restore`） | 换整套音符皮肤时用它，见[自己画一套音符皮肤](note-skin-authoring.md)；零散精灵用上面两个脚本 |
 | `OpenSekai/Paint Kit/1,3,4` | 导出画包 | 只用于导出 |
 | `OpenSekai/Atlas Sprites/Migrate …`（`AtlasSpriteMigration.cs`） | 把一个烘焙图集的精灵迁成独立 PNG + Sprite Atlas（沿用 GUID，引用改 `type: 3`，读回比对） | 见「图集精灵迁移到 Sprite Atlas」 |
 

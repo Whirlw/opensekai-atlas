@@ -6,7 +6,7 @@ using OpenSekai.Shared.Scoring;
 namespace OpenSekai.Shared.Playback
 {
     public enum ClearAward { None, Clear, FullCombo, AllPerfect }
-    public enum RankingEligibility { Eligible, Auto, Incomplete, TestPlay, MissingChart, UnknownRules, InvalidChart, LoadError, Unranked, BelowRankC }
+    public enum RankingEligibility { Eligible, Auto, Incomplete, TestPlay, MissingChart, UnknownRules, InvalidChart, LoadError, Unranked, BelowRankC, Practice }
     public enum HistorySaveState { NotRecorded, Saved, SaveFailed }
 
     public static class RankingRules
@@ -18,6 +18,8 @@ namespace OpenSekai.Shared.Playback
 
         /// <summary>Returns the highest tier reached, or -1 below the first threshold.</summary>
         public static int Tier(long total) => Array.FindLastIndex(_tierStarts, threshold => total >= threshold);
+
+        public static int TierStart(int tier) => _tierStarts[tier];
 
         /// <summary>Returns the next tier's starting total, or null at the highest tier.</summary>
         public static int? NextTierThreshold(long total)
@@ -93,6 +95,7 @@ namespace OpenSekai.Shared.Playback
         public RankingEligibility Eligibility { get; }
         public HistorySaveState SaveState { get; }
         public ClearAward Award { get; }
+        public long CoinReward { get; }
         public long BasePoints { get; }
         public int Bonus => Eligibility == RankingEligibility.Eligible ? RankingRules.Bonus(Award) : 0;
         public long Points => BasePoints + Bonus;
@@ -106,13 +109,14 @@ namespace OpenSekai.Shared.Playback
 
         public RankingSettlement(string playId, string scoreKey, RankingEligibility eligibility,
             HistorySaveState saveState, ClearAward award, long basePoints, RankingStanding before, RankingStanding after,
-            IReadOnlyList<string> reachedAchievementIds = null)
+            IReadOnlyList<string> reachedAchievementIds = null, long coinReward = 0)
         {
             PlayId = playId;
             ScoreKey = scoreKey;
             Eligibility = eligibility;
             SaveState = saveState;
             Award = award;
+            CoinReward = coinReward;
             BasePoints = basePoints;
             Before = before;
             After = after;

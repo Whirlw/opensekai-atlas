@@ -19,37 +19,7 @@ namespace Sekai.Live
 			public float JudgeTimeAfter;
 		}
 
-		public const float DEFAULT_NOTE_SPEED = 6f;
-
-		public const int MIN_NOTE_SPEED = 1;
-
-		public const int MAX_NOTE_SPEED = 12;
-
-		public const float DEFAULT_NOTE_TIMING = 0f;
-
-		public const int MIN_NOTE_TIMING = -20;
-
-		public const int MAX_NOTE_TIMING = 20;
-
-		public const int MAX_NOTE_SHOW_RATE = 100;
-
-		public const int MIN_NOTE_SHOW_RATE = 0;
-
 		public static readonly float[][] VariationValues;
-
-		public const int MIN_BRIGHTNESS = 50;
-
-		public const int MAX_BRIGHTNESS = 100;
-
-		public const float VARIATION_BRIGHTNESS = 10f;
-
-		public const int MIN_LANE_ALPHA = 0;
-
-		public const int MAX_LANE_ALPHA = 100;
-
-		public const float VARIATION_LANE_ALPHA = 10f;
-
-		public const string PERCENTAGE_FORMAT = "%";
 
 		public static readonly float ContinueNoDamageTime;
 
@@ -72,6 +42,7 @@ namespace Sekai.Live
 		/// press is judged alone in timestamp order. Loaded from <see cref="LiveSettingData.UseFramePressMatching"/>.
 		/// </summary>
 		public static bool UseFramePressMatching;
+		public static bool PreferNoteFaceOnSameBeat;
 
 		public static readonly int LotteryPraiseCount;
 
@@ -105,12 +76,6 @@ namespace Sekai.Live
 
 		public static float JudgeLineAlpha;
 
-		public const int SCORE_MAKER_PREVIEW_MODE_THUMBNAIL = 0;
-
-		public const int SCORE_MAKER_PREVIEW_MODE_WAVEFORM = 1;
-
-		public const int SCORE_MAKER_PREVIEW_MODE_OVERLAY = 2;
-
 		public static int ScoreMakerPreviewModeIndex;
 
 		public static readonly string[] TimelineBundleNames;
@@ -136,6 +101,7 @@ namespace Sekai.Live
 		/// <see cref="OpenSekai.Shared.Live.Simulation.TimingCompensation"/>). Set by the live controller.
 		/// </summary>
 		public static float ViewLeadSeconds { get; set; }
+		internal static bool HasVisualLatency { get; set; }
 		internal const double NATIVE_KEY_PROGRESS_END = 1.35;
 
 		internal static Vector2 NativeLanePosition(float lane) =>
@@ -160,7 +126,7 @@ namespace Sekai.Live
 			{
 				double now = viewTime;
 				if (native.IsNextRushConnectorHeadVisual) return 1f;
-				if (native.IsNextRushHeadKey && now >= native.NativeTarget.Time) return 0f;
+				if ((native.IsNextRushHeadKey || native is NextRushDamageNote) && now >= native.NativeTarget.Time) return 0f;
 				if (native.IsDecoration && native is not LongNote && now >= native.NativeTarget.Time)
 					return 0f;
 				if (native is LongNote bar && bar.KeepsHeadOnTheLine && now >= native.NativeTarget.Time)
@@ -185,8 +151,9 @@ namespace Sekai.Live
 			}
 			// A scrolling legacy key can cross the line on either clock first. Sample its
 			// trajectory at display time even after the logic position has crossed it.
-			if (ViewLeadSeconds != 0f && note is NoteBase scrolling && scrolling.State == NoteState.Scrolling
-				&& scrolling.offsetTime > 0f)
+			if (note is NoteBase scrolling && scrolling.offsetTime > 0f && (ViewLeadSeconds != 0f && scrolling.State is NoteState.Wait or NoteState.Scrolling
+				|| scrolling.IsAwaitingJudgmentView(viewTime) || scrolling.HasTimedTraceFeedback
+				|| scrolling is LongNote barWithTail && barWithTail.KeepsBarVisual(viewTime)))
 			{
 				return 1f + (viewTime - scrolling.MusicScoreInfo.time) / scrolling.offsetTime;
 			}
@@ -310,7 +277,7 @@ namespace Sekai.Live
 		public static void LoadOptionData()
 		{
 			LiveSettingData liveSettingData = LiveSettingsStore.Shared.Load();
-			LongNoteAlpha = liveSettingData.GetNoteAlpha();
+			LongNoteAlpha = liveSettingData.LongNoteBodyOpacity;
 			GuideAlpha = liveSettingData.GetGuideAlpha();
 			JudgeLineAlpha = liveSettingData.GetJudgeLineAlpha();
 			SetNoteSkinAssetBundleName(Mathf.Clamp(liveSettingData.NoteSkinIndex, 0, 1));
@@ -319,6 +286,7 @@ namespace Sekai.Live
 			ScoreMakerPreviewModeIndex = liveSettingData.ScoreMakerPreviewModeIndex;
 			UseLegacyJudgeTiming = liveSettingData.UseLegacyJudgeTiming;
 			UseFramePressMatching = liveSettingData.UseFramePressMatching;
+			PreferNoteFaceOnSameBeat = liveSettingData.PreferNoteFaceOnSameBeat;
 			CacheSpeedTime = 0f;
 			CacheTimingTime = 0f;
 			NoteSpeedOffset = 0.04f;
@@ -352,7 +320,7 @@ namespace Sekai.Live
 
 		public static bool IsLongEndJudgeTime(float offsetTime)
 		{
-			return -noteTypeJudgeData.JudgeTimeAfter <= offsetTime && noteTypeJudgeData.JudgeTimeBefore >= offsetTime;
+			return -noteTypeJudgeData.JudgeTimeAfter * PracticeWindowScale <= offsetTime && noteTypeJudgeData.JudgeTimeBefore * PracticeWindowScale >= offsetTime;
 		}
 
 		public static float GetNoteViewProgress(float progress)
@@ -419,16 +387,30 @@ namespace Sekai.Live
 			return GetJudgeResultInternal(note.MusicScoreInfo.time - time, LiveUtility.GetINoteToJudgeFrameType(note), isDirection);
 		}
 
-		internal static JudgeTimeData GetJudgeWindow(JudgeFrameType type) =>
-			noteTypeJudgeData.JudgeTimes.TryGetValue(type, out var judgeTimeData)
+		internal static float PracticeScrollScale { get; set; } = 1f;
+
+		internal static float PracticeWindowScale { get; set; } = 1f;
+
+		/// <summary><see cref="JudgeTime"/> on the music clock: it stretches with the song rate like every window.</summary>
+		internal static float ScaledJudgeTime => JudgeTime * PracticeWindowScale;
+
+		internal static JudgeTimeData GetJudgeWindow(JudgeFrameType type)
+		{
+			var window = noteTypeJudgeData.JudgeTimes.TryGetValue(type, out var judgeTimeData)
 				? judgeTimeData
 				: noteTypeJudgeData.JudgeTimes[JudgeFrameType.Normal];
+			float scale = PracticeWindowScale;
+			if (scale == 1f) return window;
+			return new JudgeTimeData(window.NoteType, window.PerfectBeforeJudgeTime * scale, window.PerfectAfterJudgeTime * scale,
+				window.GreatBeforeJudgeTime * scale, window.GreatAfterJudgeTime * scale, window.GoodBeforeJudgeTime * scale,
+				window.GoodAfterJudgeTime * scale, window.BadBeforeJudgeTime * scale, window.BadAfterJudgeTime * scale);
+		}
 
 		internal static bool IsPastJudgeWindow(JudgeFrameType type, float noteMinusNow) =>
 			OpenSekai.Shared.Scoring.JudgeWindow.IsPast(GetJudgeWindow(type), noteMinusNow);
 
 		private static (NoteResult, NoteResultDescription) GetJudgeResultInternal(float offset, JudgeFrameType judgeFrameType, bool isDirection) =>
-			OpenSekai.Shared.Scoring.JudgeWindow.ResultFor(GetJudgeWindow(judgeFrameType), offset, isDirection, OnTimeWindowHalfSeconds);
+			OpenSekai.Shared.Scoring.JudgeWindow.ResultFor(GetJudgeWindow(judgeFrameType), offset, isDirection, OnTimeWindowHalfSeconds * PracticeWindowScale);
 
 		static LiveConfig()
 		{

@@ -58,17 +58,19 @@ namespace Sekai.Core.Live
 			_deviceTouchSource.Camera = camera;
 		}
 
+		internal OpenSekai.Shared.Playback.IPracticeInputArea PracticeInputArea { set => _collector.PracticeInputArea = value; }
+
 		internal void SetTouchSource(ILiveTouchSource source) => _touchSource = source ?? _deviceTouchSource;
 
-		internal void Reset()
+		internal void Reset(bool resetDevices = true)
 		{
-			NativeInput.ResetPointerButtons();
-			foreach (var device in InputSystem.devices)
+			if (resetDevices)
 			{
-				InputSystem.ResetDevice(device);
+				NativeInput.ResetPointerButtons();
+				foreach (var device in InputSystem.devices)
+					InputSystem.ResetDevice(device);
+				NativeInput.Enable();
 			}
-
-			NativeInput.Enable();
 			_collector.Reset();
 			ActiveInputs.Clear();
 			_judgedTouchTimes.Clear();
@@ -78,8 +80,9 @@ namespace Sekai.Core.Live
 			SilencedTouches.Clear();
 		}
 
-		internal void CollectTouches()
+		internal void CollectTouches(double sampleEndTime = double.PositiveInfinity)
 		{
+			_collector.SampleEndTime = sampleEndTime;
 			int activeInputCount = 0;
 			ActiveInputs.Clear();
 			_collector.Collect(_touchSource, _camera, _logic.ResolveInputMusicTime, OnProcessTouch, ref activeInputCount);

@@ -1,13 +1,48 @@
 # 术语表
 
-> 目的：统一文档里出现的名词，避免「谱面/曲包/关卡」混用造成歧义。
+> 目的：统一游戏界面和文档用词，说明同一术语在不同场景中的写法。
 > 适用读者：所有人。
 > 前置条件：无。
-> 最后更新：2026-11-02
+> 最后更新：2026-11-29
 
 ## 概述
 
-按主题分组，每条给出**在本仓库里的确切含义**与对应代码位置。
+玩家可见术语用于标题、按钮、提示和规则说明。工程术语按主题列出含义与对应代码位置。
+
+## 玩家可见术语
+
+界面文案沿用[界面美术风格指南](ui-style-guide.md#文案)。引用操作时，写出玩家在该入口实际看到的按钮名。曲名、作者名、服务器提供的名称和玩家自定义名称保留原文。
+
+| 首选写法 | 用法 | 旧写法或例外 |
+| --- | --- | --- |
+| 自动演奏 / 手动演奏 | 曲库模式、结算和游玩历史使用同一组名称。规则可以写「手动通关」「手动击打」。 | 自动游玩、自动模式。结算标记用 `AUTO`。 |
+| 练习 / 无变速 / 死亡 / 完美 | 沿用「游玩模式」面板中的选项名。引用选项时加「」。 | 「完美」是模式名。单个判定写 `Perfect`。 |
+| 重试 | 暂停页和单曲结算页从头开始同一谱面的按钮。加载失败时也可用作重试加载的按钮。 | 暂停页的「重新开始」「重开」、结算页的「再玩一次」。从第一首重新挑战整套段位用「再次挑战」。 |
+| 判定 / 判定窗口 | 判定是单次击打的结果。判定窗口是各判定对应的时间范围。 | `FAST` / `LATE` 表示击打偏早或偏晚。 |
+| Perfect / Great / Good / Bad / Miss | 中文说明使用这组大小写。 | 打歌反馈、结算统计和装饰性英文可以用全大写。 |
+| 划键 / 划键方向提示 / 同时线 | 需要划动的音符用「划键」。方向错误时，可显示专用提示。「同时线」是连接同时击打的音符的视觉辅助线。 | 滑键、滑反提示。资源包中的素材标记可写「划键 MISS」。 |
+| 连击 / 最大连击 / 断连 | 玩家说明使用「连击」。在成就条件中，Good、Bad、Miss 各计 1 次断连。 | 打歌计数器可用 `COMBO`。断一次、断连判定。 |
+| 总键数 / 生命值 | 总键数是谱面计分判定的数量。生命值是本局或段位的剩余生命。 | 总物量、体力。状态提示可写「生命耗尽」。 |
+| 全连 / 全 Perfect | 中文说明使用这组写法。全连指通关且没有断连。全 Perfect 指通关且所有判定均为 Perfect，也满足全连条件。 | 结算演出和完整徽记用 `FULL COMBO` / `ALL PERFECT`，短徽记可用 `FC` / `AP`。 |
+| 通关 / 失败 / 中途退出 / 加载失败 | 单曲手动成功写「通关」，中途主动离开写「中途退出」。自动演奏正常结束写「完成」，整套段位成功写「通过」。 | 结算演出可用 `CLEAR` / `FAILED` / `RETIRED`。 |
+| 分数 / 成绩评级 / 积分 | 分数是本局成绩。成绩评级是按分数判定的档位，正文写「C 级」「S 级」。积分是符合条件的成绩获得的榜单积分。 | 排行奖励说明写「全连奖励」「全 Perfect 奖励」。 |
+| Ranked / Unranked | 表示谱面或成绩的资格状态，保留大小写，与中文之间留空格。 | 说明资格时写「Ranked 谱面」「Unranked 成绩」。 |
+| Best 30 / Ranking Score | 每张谱面取最高积分。Best 30 是积分最高的最多 30 张谱面的榜单，其积分之和为 Ranking Score。 | 全大写可用于装饰性英文标题。 |
+| 谱面 | 玩家选择、搜索、游玩或核验的对象，用「张」计数。 | Sonolus 的 level 在界面上称「谱面」。曲目的音乐和封面分别写「音乐」「封面」，署名用「谱面作者」。 |
+| 曲包 | 包含谱面、音乐和元数据的文件夹或压缩包，用「个」计数。曲库从文件导入、导出和删除的是曲包。 | 文件选择器用「选择曲包」，来源直链用「曲包下载链接」。 |
+| 资源包 / 音符皮肤 | 「资源包」是可导入安装的外观与音效资源。仅涉及音符外观的类别、套装或内容时，用「音符皮肤」。 | 混搭页按类别启用「资源组」。音符皮肤可以来自内置资源或已安装的资源包。 |
+| 整合包 / 资源组 | 整合包是可一键套用的跨类别配置。资源组是某个类别下可单独启用的一组素材。 | 可在「混搭」中启用资源组并调整顺序。 |
+| 试听 / 预览 | 播放一段音乐或打击音效用「试听」。查看图片、音符皮肤或视觉效果用「预览」。 | 「试听预览」统一写「试听」。 |
+| 临时游玩 / 游玩 | Sonolus 谱面尚未入库时，按钮写「临时游玩」，加载本局所需数据并进入打歌。已有曲包时，按钮写「游玩」。 | 临时游玩的数据暂存在本次游戏进程中。入库用「下载」。 |
+| 下载 / 更新 / 导入 | Sonolus 的「下载」保存曲包并加入曲库，「更新」替换曲库里的旧版本。「导入」用于从本地文件或文件夹添加曲包，或从 ZIP 安装资源包。 | Android 内置网页下载曲包后会自动导入。 |
+| 个人评级 / 评级徽章 | 星尘、新星等档位由 Ranking Score 决定，显示在个人信息和结算中。对应图案称「评级徽章」，随个人评级显示。 | 在评级徽章页可简写「评级」。单局的 C、S 等档位称「成绩评级」。 |
+| 导出备份 / 导入备份 / 合并备份 | 在个人信息中保存档案备份、选择备份文件、确认把备份内容合并到本机档案。 | 「本机档案」指设备上当前保存的资料和记录。 |
+| 段位 / 段位挑战 | 段位是一套依次演奏的曲目和挑战规则。一次尝试称「段位挑战」，整套成功写「通过段位」。 | 段位用「套」计数，曲目用「首」。 |
+| 奖牌 / 成就奖牌 / 段位牌 | 奖牌是个人信息和首页可以佩戴的收藏。部分成就授予成就奖牌，首次通过一套段位取得对应的段位牌。 | 操作用「佩戴」「卸下」。段位牌的「阶位」决定边框，「等级」是牌面上可选的罗马数字或希腊字母。 |
+| 剪辑 / 片段 / 练习 | 剪辑保存谱面、起止时间和练习序列。片段指选取的时间范围。开始实际演奏时写「开始练习」。 | 「选取片段」设定范围，「保存剪辑」新增配置，「更新剪辑」保存修改。曲库的「练习」用于全曲练习，剪辑练习不记录成绩。 |
+| 练习序列 / 练习模板 | 序列指定练习的倍速和重复次数。可复用的序列可存为「练习模板」，对剪辑用「套用模板」。 | 在剪辑的模板编辑区可以简写「模板」。 |
+| 兑换 / 使用 | 「兑换」花费金币以获得商品，历史称「兑换记录」。已有主题和动态背景用「使用」，当前生效写「使用中」，停止使用写「换回默认」。 | 已兑换的头像在「编辑资料」中选择并保存。成就用「解锁」，奖牌用「佩戴」。 |
+| 断点续接 | 成就系列和奖牌名称。条件写「恰好断连 1 次并通关，再在同一张谱面取得全连」。 | 把断点接上。 |
 
 ## 核心内容
 
@@ -18,30 +53,30 @@
 | 曲包（package） | 一个目录，含 `manifest.json` / `score.json` / 音频 / 封面 | `Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/` |
 | `.oskp` | 曲包的打包扩展名（ZIP 结构），导入时解开 | `LibraryImport` / `SongPackageManager` |
 | 谱面（chart） | `score.json` 的内容：音符 + 事件 + 时间信息 | `Assets/Game/Runtime/OpenSekai.Core/Charts/ChartDocument.cs` |
-| 音符（note） | 谱面里的单个可打击对象 | `Charts/ChartNote.cs` |
-| 事件（event） | 谱面里的非音符对象（BPM、流速等） | `Charts/ChartEvent.cs` |
-| AB / AssetBundle | 运行时按需加载的资源包 | `AssetBundleManager`、`Assets/StreamingAssets/data` |
-| 清单（catalog） | `AssetBundleInfo.bytes`，记录 bundle 名、hash、依赖 | `Sekai/AssetBundleInfo.cs` |
+| 音符（note） | 谱面里的单个可打击对象 | `Assets/Game/Runtime/OpenSekai.Core/Charts/ChartNote.cs` |
+| 事件（event） | 谱面里的非音符对象（BPM、流速等） | `Assets/Game/Runtime/OpenSekai.Core/Charts/ChartEvent.cs` |
+| AB / AssetBundle | Unity 运行时按需加载的资产包 | `AssetBundleManager`、`Assets/StreamingAssets/data` |
+| 清单（catalog） | `AssetBundleInfo.bytes`，记录 bundle 名、hash、依赖 | `Assets/Game/Runtime/OpenSekai.Game/Assets/AssetBundleInfo.cs` |
 | 皮肤（skin） | 音符外观套装，当前 0/1 两套 | `live/note/custom01|02` |
 
 ### 运行与判定
 
 | 术语 | 含义 | 位置 |
 | --- | --- | --- |
-| live | 一次打歌会话（从进入 Core 场景到结算） | `Sekai/Core/Live/SoloLiveController.cs` |
-| AUTO / 自动模式 | 全部音符自动命中，用于验证 | `FreeLiveBootData.IsAuto` |
+| live | 一次打歌会话（从进入 Core 场景到结算） | `Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/SoloLiveController.cs` |
+| AUTO / 自动演奏 | 由系统自动演奏谱面 | `FreeLiveBootData.IsAuto` |
 | 判定（judgement） | Perfect / Great / Good / Bad / Miss / Auto | `NoteResult` |
-| 判定窗口 | 以帧定义的容差，`CalcFrameToTime(frame) = frame/60` | `LiveLogic` |
-| 音乐时间 | 按音频进度换算的秒数，判定与谱面推进都用它 | `BaseLiveController.currentAudioLatencyMusicTimeMs` |
+| 判定窗口 | 以帧定义的容差，`CalcFrameToTime(frame) = frame/60` | `LiveConfig` |
+| 音乐时间 | 按音频进度换算的秒数，判定与谱面推进都用它 | `LiveClock`（`OpenSekai.Game/Live/Runtime/LiveClock.cs`） |
 | 回填（input rewind） | 把触摸时间戳折算回判定时刻 | `LiveLogic.ComputeInputMusicTime` |
-| 规则版本（RulesVersion） | 计分/判定口径的编号，当前 3 | `OpenSekai.Game/Shared/Playback/PlaySessionContext.cs` |
+| 规则版本（RulesVersion） | 计分/判定口径的编号，当前 4 | `OpenSekai.Game/Shared/Playback/PlaySessionContext.cs` |
 | 会话（session） | 一次开局的标识，12 位十六进制 | 同上 |
 
 ### 工程与流程
 
 | 术语 | 含义 |
 | --- | --- |
-| 引擎层 | `Assets/Game/Runtime/Sekai/`，页面系统、live、音频等底层运行时逻辑 |
+| 引擎层 | `Assets/Game/Runtime/OpenSekai.Game/`，页面系统、live、音频等底层运行时逻辑 |
 | 新代码层 | `Assets/Game/Runtime/OpenSekai/`，本次重构新增的代码 |
 | `_removed/` | 重构期间的备份目录（已删除，2026-11-03）；需要旧源码时从重构前的 git 提交取回 |
 | 页面（ScreenLayer） | `ScreenManager` 管理的 UI 页面单元 |

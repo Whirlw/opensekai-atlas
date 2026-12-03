@@ -12,7 +12,7 @@ namespace OpenSekai.App.UI
     /// first time it is needed; until it is in, the badge shows its plain face in the tier's color
     /// and then fades the crest up.
     ///
-    /// Crests move a little on their own (<see cref="Tick"/>): rays turn, the satellite rides its
+    /// Crests move a little on their own (<see cref="Tick"/>): rays turn, a satellite rides each
     /// orbit and glints twinkle. The owner drives an upgrade through <see cref="SetMotion"/>; the
     /// higher the new tier, the more there is to it: more rings and sparks, the flank diamonds
     /// sliding out and the rays spinning up.
@@ -32,6 +32,12 @@ namespace OpenSekai.App.UI
         private const float GLINT_SIZE = 0.11f;
         private const float SATELLITE_SIZE = 0.09f;
         private const float SATELLITE_PERIOD = 8f;
+
+        /// <summary>The inner ring's satellite: smaller and quicker, as an inner orbit is.</summary>
+        private const float MOON_SIZE = 0.06f;
+
+        private const float MOON_PERIOD = 5.5f;
+
         /// <summary>How far behind the plaque the flank diamonds start when an upgrade slides them out.</summary>
         private const float SIDE_TUCK = 0.16f;
 
@@ -55,12 +61,14 @@ namespace OpenSekai.App.UI
         private readonly Image _rays;
         private readonly Image _orbitBack;
         private readonly Image _satelliteBack;
+        private readonly Image _moonBack;
         private readonly Image _sideLeft;
         private readonly Image _sideRight;
         private readonly Image _core;
         private readonly Image _heart;
         private readonly Image _orbitFront;
         private readonly Image _satelliteFront;
+        private readonly Image _moonFront;
         private readonly RectTransform _glintLayer;
         private readonly Image _flash;
         private Image[] _glints = new Image[0];
@@ -114,12 +122,14 @@ namespace OpenSekai.App.UI
             _rays = Layer("Rays", _crest.transform, null, size);
             _orbitBack = Layer("OrbitBack", _crest.transform, null, size);
             _satelliteBack = Layer("SatelliteBack", _crest.transform, LibraryShapes.Glow(), size * SATELLITE_SIZE);
+            _moonBack = Layer("MoonBack", _crest.transform, LibraryShapes.Glow(), size * MOON_SIZE);
             _sideLeft = Layer("SideLeft", _crest.transform, null, size);
             _sideRight = Layer("SideRight", _crest.transform, null, size);
             _core = Layer("Core", _crest.transform, null, size);
             _heart = Layer("Heart", _crest.transform, LibraryShapes.Glow(), size * 0.6f);
             _orbitFront = Layer("OrbitFront", _crest.transform, null, size);
             _satelliteFront = Layer("SatelliteFront", _crest.transform, LibraryShapes.Glow(), size * SATELLITE_SIZE);
+            _moonFront = Layer("MoonFront", _crest.transform, LibraryShapes.Glow(), size * MOON_SIZE);
             _glintLayer = LibraryUi.CreateRect("Glints", _crest.transform);
 
             _flash = Layer("Flash", _body, LibraryShapes.Hexagon(), size);
@@ -147,7 +157,8 @@ namespace OpenSekai.App.UI
             _tier = tier;
             _color = RankingTiers.Color(tier);
             Color32 glow = RankingTiers.IsPrismatic(tier) ? LibraryTheme.Colors.AllPerfectStops[1] : _color;
-            _glow.color = new Color32(glow.r, glow.g, glow.b, (byte)(70 + 8 * Mathf.Clamp(tier, 0, RankingTiers.TOP)));
+            // No brighter above 银河: more glow only blurs a crest.
+            _glow.color = new Color32(glow.r, glow.g, glow.b, (byte)(70 + 8 * Mathf.Clamp(tier, 0, 3)));
             _ring.color = _color;
             _inner.color = new Color32(_color.r, _color.g, _color.b, 90);
             _fill.color = Color.Lerp(LibraryTheme.Colors.Surface, _color, 0.22f);
@@ -273,6 +284,8 @@ namespace OpenSekai.App.UI
             bool satellite = _orbits.Length > 0;
             _satelliteBack.enabled = satellite;
             _satelliteFront.enabled = satellite;
+            _moonBack.enabled = _orbits.Length > 1;
+            _moonFront.enabled = _orbits.Length > 1;
 
             _glintPoints = _moves ? RankingCrestArt.Glints(tier) : new RankingCrestArt.Point[0];
             if (_glints.Length < _glintPoints.Length)
@@ -300,7 +313,7 @@ namespace OpenSekai.App.UI
         private void HideCrest()
         {
             _sprites = null;
-            foreach (Image image in new[] { _rays, _orbitBack, _satelliteBack, _sideLeft, _sideRight, _core, _heart, _orbitFront, _satelliteFront })
+            foreach (Image image in new[] { _rays, _orbitBack, _satelliteBack, _moonBack, _sideLeft, _sideRight, _core, _heart, _orbitFront, _satelliteFront, _moonFront })
             {
                 image.enabled = false;
             }
@@ -356,7 +369,7 @@ namespace OpenSekai.App.UI
             // Rays: fade in spinning, then turn slowly.
             float raysIn = HomeMotion.Span(r, 0.15f, 0.45f);
             float spin = (1f - EaseUtility.Evaluate(r, Ease.OutCubic)) * 120f;
-            _rays.rectTransform.localEulerAngles = new Vector3(0f, 0f, -(time * (tier >= RankingTiers.TOP ? 8f : 5f) % 360f) - spin);
+            _rays.rectTransform.localEulerAngles = new Vector3(0f, 0f, -(time * RankingCrestArt.RaySpeed(tier) % 360f) - spin);
             SetAlpha(_rays, raysIn);
 
             // Flank diamonds: slide out from behind the plaque.
@@ -423,7 +436,10 @@ namespace OpenSekai.App.UI
             _sparks?.SetTier(_tier);
         }
 
-        /// <summary>The satellite rides the first orbit, drawn behind the plaque on the far half and over it on the near half.</summary>
+        /// <summary>
+        /// A satellite rides each orbit, drawn behind the plaque on the far half and over it on the
+        /// near half: the first orbit's, and a smaller, quicker one on the ring inside it.
+        /// </summary>
         private void ApplySatellite(float time, float alpha)
         {
             if (_orbits.Length == 0)
@@ -431,19 +447,28 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            // At rest it sits on the near half, low on the left.
-            float angle = -2.3f + time * Mathf.PI * 2f / SATELLITE_PERIOD;
-            RankingCrestArt.Point point = _orbits[0].At(angle);
+            // At rest the first sits on the near half, low on the left, and the second on the near half to the right.
+            Ride(_satelliteBack, _satelliteFront, _orbits[0], -2.3f, SATELLITE_PERIOD, 0f, time, alpha);
+            if (_orbits.Length > 1)
+            {
+                Ride(_moonBack, _moonFront, _orbits[1], -0.75f, MOON_PERIOD, 0.5f, time, alpha);
+            }
+        }
+
+        private void Ride(Image back, Image front, RankingCrestArt.Orbit orbit, float start, float period, float hue, float time, float alpha)
+        {
+            float angle = start + time * Mathf.PI * 2f / period;
+            RankingCrestArt.Point point = orbit.At(angle);
             bool far = Mathf.Sin(angle) > 0f;
             Vector2 position = new Vector2(point.X, point.Y) * _size;
-            _satelliteBack.rectTransform.anchoredPosition = position;
-            _satelliteFront.rectTransform.anchoredPosition = position;
-            Color tint = Color.Lerp(LibraryTheme.Colors.AllPerfectAt(Mathf.Repeat(time / SATELLITE_PERIOD, 1f)), Color.white, 0.5f);
+            back.rectTransform.anchoredPosition = position;
+            front.rectTransform.anchoredPosition = position;
+            Color tint = Color.Lerp(LibraryTheme.Colors.AllPerfectAt(Mathf.Repeat(time / period + hue, 1f)), Color.white, 0.5f);
             tint.a = alpha * (far ? 0.45f : 1f);
-            _satelliteBack.color = tint;
-            _satelliteFront.color = tint;
-            _satelliteBack.enabled = far;
-            _satelliteFront.enabled = !far;
+            back.color = tint;
+            front.color = tint;
+            back.enabled = far;
+            front.enabled = !far;
         }
 
         private static void SetAlpha(Image image, float alpha)

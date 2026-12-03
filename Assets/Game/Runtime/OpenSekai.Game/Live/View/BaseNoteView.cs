@@ -23,6 +23,7 @@ namespace Sekai
 		private MaterialPropertyBlock _palette;
 		private int _style;
 		private NoteSkinRenderer[] _skinRenderers;
+		protected virtual SpriteRenderer DownArrowForSkin => null;
 
 		internal void PrepareSkin()
 		{
@@ -32,13 +33,13 @@ namespace Sekai
 
 		internal void BindSkin(LiveNoteSkin skin)
 		{
-			foreach (var renderer in _skinRenderers) renderer.Bind(skin);
+			var downArrow = DownArrowForSkin;
+			foreach (var renderer in _skinRenderers) renderer.Bind(skin, downArrow);
 		}
 
 		internal void MoveWithSkin(float time)
 		{
-			if (_skinRenderers != null)
-				foreach (var renderer in _skinRenderers) renderer.RestorePose();
+			// No restore before the move: Place tells what the move rewrote from what it left placed (X-B7).
 			Move(time);
 			if (_skinRenderers != null)
 				foreach (var renderer in _skinRenderers) renderer.Place();

@@ -158,22 +158,9 @@ LiveLogic.OnView() → NoteFrame.TickViews()
 
 ## 五、判定窗口
 
-判定表按**帧**配置，`CalcFrameToTime(frame) = frame / 60f` 固定 60 fps 换算，与实际帧率无关。八个数是 Perfect/Great/Good/Bad 的早侧与晚侧。
+判定表按**帧**配置，`CalcFrameToTime(frame) = frame / 60f` 固定 60 fps 换算，与实际帧率无关。各音符类型的帧数、早界和晚界，以及 `LongEndJudgement` 的边界，只在[判定窗口](../reference/judging.md#数据表)一页维护，本节只讲窗口怎么用。
 
-| 音符 | Perfect（早/晚） | Great | Good | Bad | 早界 | 晚界 |
-| --- | --- | --- | --- | --- | --- | --- |
-| `Normal` | 2.5 / 2.5 | 5 / 5 | 6.5 / 6.5 | 7.5 / 7.5 | 125 ms | 125 ms |
-| `Normal_Critical` | 3.3 / 3.3 | 4.5 / 4.5 | 6.5 / 6.5 | 7.5 / 7.5 | 125 ms | 125 ms |
-| `Flick` | 2.5 / 2.5 | 6.5 / 7.5 | 7 / 8 | 7.5 / 8.5 | 125 ms | 141.7 ms |
-| `Flick_Critical` | 3.5 / 3.5 | 6.5 / 7.5 | 7 / 8 | 7.5 / 8.5 | 125 ms | 141.7 ms |
-| `Long`（头） | 2.5 / 2.5 | 5 / 5 | 6.5 / 6.5 | 7.5 / 7.5 | 125 ms | 125 ms |
-| `Long_Critical`（头） | 3.3 / 3.3 | 4.5 / 4.5 | 6.5 / 6.5 | 7.5 / 7.5 | 125 ms | 125 ms |
-| `Long_End` / `Long_End_Flick`（含 Critical） | 3.5 / 4 | 6.5 / 8 | 7.5 / 8.5 | 7.5 / 8.5 | 125 ms | 141.7 ms |
-| `Friction` / `LongHoldCombo` | ±5 帧（±83.3 ms）接触窗 | — | — | — | — |
-| `Friction_Flick` | 复制对应的 `Flick` 表，含 Critical 版本 | — | — | — | — | — |
-| `Friction_Long` / `Friction_Long_End` | 分别复制对应的 `Long` / `Long_End` 表，含 Critical 版本 | — | — | — | — | — |
-
-按下候选先以 `touch.time − note.time` 检查 `PressCandidateWindow`；其常量边界含等号并有 0.001 ms 的浮点容差。随后还会经过音符自己的 `IsJudgmentTiming`：该检查使用 `note.time − touch.time`（正值表示早），外边界是开区间。因此不能只凭候选窗口含等号断言恰在边界的按下一定会被接收。普通尾和划键尾使用 `LongEndJudgement`。普通尾的偏差为抬手样本映射的音乐时间减尾键时间，条内划键尾按驱动手势的帧时间减尾键时间。负值表示早。该表的 Perfect、Great、Good 早侧为 58.3 / 108.3 / 125 ms，晚侧为 66.7 / 133.3 / 141.7 ms，边界包含等号；它没有 Bad 档，Perfect 区间返回 `Perfect`。
+按下候选先以 `touch.time − note.time` 检查 `PressCandidateWindow`；其常量边界含等号并有 0.001 ms 的浮点容差。随后还会经过音符自己的 `IsJudgmentTiming`：该检查使用 `note.time − touch.time`（正值表示早），外边界是开区间。因此不能只凭候选窗口含等号断言恰在边界的按下一定会被接收。普通尾和划键尾使用 `LongEndJudgement`。普通尾的偏差为抬手样本映射的音乐时间减尾键时间，条内划键尾按驱动手势的帧时间减尾键时间。负值表示早。该表的边界见[判定窗口](../reference/judging.md#数据表)；它没有 Bad 档，Perfect 区间返回 `Perfect`。
 
 通用结果表在方向有效且时间落在 Perfect 区间时返回 `Perfect`。正中 ±1/120 秒（约 ±8.33 ms）只用于区分 Fast、Late 和正中。有方向划键若方向不符，在 Perfect 区间返回 Great / `FlickMiss`，更宽的时间区间仍按 Great、Good、Bad 表评级。无方向的 `Default` 划键接受任意方向。`onUpdateResult` 保留技能修正接口。当前单人演奏在导入时过滤技能与 Fever 事件，谱面不会通过该接口触发技能判定修正。
 
@@ -246,7 +233,7 @@ LiveLogic.OnView() → NoteFrame.TickViews()
 
 其他类型的连接点仍由各自状态和时间窗判定。
 
-`JudgedPoints` 收集 combo 点和 `HasJudgment && !IsSkip` 的点，按谱面时间四舍五入到毫秒后在**同一条**内去重；两条的点仍各自处理。隐藏点可以参与条形几何，但不因此获得可计分判定。普通长条与隐藏摩擦载体的结束路径有区别，排查时应核对实例类型，不能只看 `LongNote` 基类。
+哪些点计分、同一条内按毫秒去重、隐藏点不判不掉血，见[中间点的四种形态](interior-point-kinds.md)。普通长条与隐藏摩擦载体的结束路径有区别，排查时应核对实例类型，不能只看 `LongNote` 基类。
 
 `Scrolling` 只表示条还没到判定线。头已结算或已到头时间、且本帧有手指被记录在条上时，条进入按住状态 `Input`（普通条与摩擦条相同）；头未作答、手指只是提前放在车道上时，条仍是 `Scrolling`。`LongNote.Body.Update` 中「`Scrolling` 越线且无手指」的分支只决定条第一次越线时的状态，按住后的丢手由 `Input → Last` 分支处理。条身丢手后，已被接触过的条进入 `Last`，宽限为 `3/60 s`，即约 50 ms 的音乐时间；宽限内有手指被记录在条上（任何一根手指，包括换手接上的那根）即回到 `Input`，不再停留在 `Last`；锯齿条的判定范围逐帧跳车道，跟随的手指偶有一帧出界，属于这种情形；严格超过宽限后进入 `Release`，此后普通条只在头部窗口内可恢复。仅被保活而没有记录手指，不会让条离开 `Last`，否则更新阶段会每帧重新进入宽限。从未接触过的条越过头部时间后走不同的释放分支。多手指覆盖是每帧重新计算的：一条只要有合格手指覆盖即可维持，条身覆盖与按下额度分开。50 ms 的条身宽限使用音乐时间；划尾的 50 ms 延迟同样按音乐时间（离开时刻 + 3/60 s）评分。
 
@@ -293,7 +280,7 @@ LiveLogic.OnView() → NoteFrame.TickViews()
 1. **唯一选择优先**（`KeepSoleOptions`）：某个键出现在多根手指的列表里时，如果其中一根只剩这一个键，就把它从其余还有别的键可打的手指列表里删掉。删除后可能产生新的“只剩一个”，所以重复到没有变化为止。共享这个键的手指都只剩它时，这一步不动它们，也不会清空任何一根。
 2. **两指两键配对**（`AssignMatchedPairs`）：恰好两根手指的列表都恰好是同样两个键时，按谱面顺序分配：较早的键给离它更近的那根，较晚的键给另一根。只处理两指两键；三根及以上手指、或键数不等的情况留给第 3 步。配对后这两个键即分配完毕，从其他所有手指的列表里剔除，即使剔除后列表为空。
 3. **距离归属**（`ClaimsSharedNote`）：仍然共享的键给离音符车道中心更近的手指，距离相同取较小的 `fingerId`。同一手指的多个样本之间不互相争夺。
-4. **单指取键**（`PickForOneFinger`）：每根手指剩下的键按谱面时间排序，同时间按谱面顺序 `ChartOrder` 排序（`LiveNoteSession.Bind` 按谱面数组下标写入，头沿用所属条的值；排序稳定，与本帧注册顺序无关）。取最早的按下步骤；如果它按这次触摸的时间只能拿 Good 或更低，而后面某个键能拿 Great 及以上，就取其中最早的那个。头的评级用所属条的起点窗口（`LongNoteHeadNote.CalcNoteResult`）。
+4. **单指取键**（`PickForOneFinger`）。每根手指剩下的键按谱面时间排序。同一时刻先取车道中心离触点最近的键，等距时按 `ChartOrder` 决定。逐触点模式和同帧匹配模式共用这条规则。取最早的按下步骤；如果它按这次触摸的时间只能拿 Good 或更低，而后面某个键能拿 Great 及以上，就取其中最早的那个。头的评级用所属条的起点窗口（`LongNoteHeadNote.CalcNoteResult`）。
 
 执行前每个输入的候选列表已裁到最多一项。`JudgmentSchedule.Run` 把产生结果、进入 `Done`、或把划键推进到接收滑动阶段记作消费。
 
@@ -398,6 +385,21 @@ LiveLogic.OnView() → NoteFrame.TickViews()
 | 隐藏尾为无可见键的几何锚点 | `LongNote.LineNoteList` |
 | 长按音效每次按住只启动一条：`Last` 帧停粒子但不停音效，宽限内回到条上只重启粒子；进入 `Release` 才停止并清空句柄，之后再按住才会重新启动 | `LongTapEffectView.Excute` |
 | 重开一局必须清空 tick 列表（头/尾）与遍历游标 | `LiveNoteSession.Reset` |
+
+### 谁会黏在判定线上
+
+两条规则要分开，混在一起就会两边都错：
+
+| 对象 | 普通条（`Category == Long`） | 摩擦 / Guide 条 |
+|---|---|---|
+| **条的身体**（`NoteLineView` 网格） | 止于判定线 | **也止于判定线**（身体永远从这条线开始，不分类型） |
+| **条头那颗键**（`LongNoteView`） | 停在线上下不来（那是它的位置） | 没人碰过时**流下判定线**，读作「漏了，过去了」 |
+
+判据是 `LongNote.KeepsHeadOnTheLine`（= `IsOrdinaryHead`），只被条头键消费（`LongNoteView` → `NoteLineProgress.BarKey`）。身体走 `NoteLineProgress.Body`，**永远**夹在 1，不做类型判断。
+
+身体不能放行的原因不只是观感：`startProgress` 一旦超过 1，`splitCount = ceil((start - end) * 100)` 会超过网格缓冲 `SplitMeshBuffer` 的 `SplitMeshCount + 10 = 110` 格，循环在中途停住，**尾键之前那一截就画不出来**。
+
+回归用例 `Assets/Tests/EditMode/Live/NoteLineProgressTests.cs`（断言数值，不是断言意图）。
 
 ---
 

@@ -12,7 +12,6 @@ namespace Sekai.Live
 		[SerializeField]
 		private SpriteRenderer background;
 
-		private bool _shouldPlayVoiceSE;
 		private MotionHandle _backgroundMotion;
 
 		private const int EFFECT_ORDER = 220;
@@ -23,7 +22,7 @@ namespace Sekai.Live
 		private Color _backgroundColor;
 		private bool _customBackground;
 
-		public void Setup(bool shouldPlayVoiceSE, LiveResultEffectSkin skin = null)
+		public void Setup(LiveResultEffectSkin skin = null)
 		{
 			StopPresentation();
 			_skin = skin;
@@ -38,7 +37,6 @@ namespace Sekai.Live
 				if (!_customBackground) _backgroundBaseline.Draw(background, null, _backgroundBaseline.Sprite, true);
 				background.color = _backgroundColor;
 			}
-			_shouldPlayVoiceSE = shouldPlayVoiceSE;
 		}
 
 		public void Execute(LiveResultAnimationType liveResultAnimationType)
@@ -49,26 +47,21 @@ namespace Sekai.Live
 					StopPresentation();
 					return;
 				case LiveResultAnimationType.Failure:
-					PlayEndVoice(LiveSoundDefine.SE_LIVE_END_FINISH);
 					Fade("fx_result_failed_v2");
 					break;
 				case LiveResultAnimationType.LifeZero:
-					PlayEndVoice(LiveSoundDefine.SE_LIVE_END_FINISH);
 					Fade("fx_result_finish");
 					break;
 				case LiveResultAnimationType.Clear:
 					SoundManager.Instance.PlayIngameSE(LiveSoundDefine.SE_LIVE_CLEAR);
-					PlayEndVoice(LiveSoundDefine.SE_LIVE_END_CLEAR);
 					Fade("fx_result_clear_v2");
 					break;
 				case LiveResultAnimationType.FullCombo:
 					SoundManager.Instance.PlayIngameSE(LiveSoundDefine.SE_LIVE_FULL_COMBO);
-					PlayEndVoice(LiveSoundDefine.SE_LIVE_END_PERFECT);
 					Fade("fx_result_full_combo_v2");
 					break;
 				case LiveResultAnimationType.AllPerfect:
 					SoundManager.Instance.PlayIngameSE(LiveSoundDefine.SE_LIVE_ALL_PERFECT);
-					PlayEndVoice(LiveSoundDefine.SE_LIVE_END_ALL_PERFECT);
 					Fade("fx_result_all_perfect_v2");
 					break;
 				default:
@@ -113,7 +106,7 @@ namespace Sekai.Live
 				_sequence = _skin.CreateSequence(key, _instance.transform, EFFECT_ORDER);
 				return;
 			}
-			GameObject prefab = AssetBundleUtility.LoadAsset<GameObject>(LiveConfig.ResultBundleName, prefabName, false);
+			GameObject prefab = AssetBundleUtility.LoadAsset<GameObject>(LiveConfig.ResultBundleName, prefabName);
 			if (prefab == null)
 			{
 				prefab = Resources.Load<GameObject>(prefabName);
@@ -154,14 +147,6 @@ namespace Sekai.Live
 			_backgroundMotion.TryCancel();
 			ClearInstance();
 			if (background != null) background.gameObject.SetActive(false);
-		}
-
-		private void PlayEndVoice(string cueName)
-		{
-			if (_shouldPlayVoiceSE)
-			{
-				SoundManager.Instance.PlayIngameSEOneShot(cueName);
-			}
 		}
 	}
 }

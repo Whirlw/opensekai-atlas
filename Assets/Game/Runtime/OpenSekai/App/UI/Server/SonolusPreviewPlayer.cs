@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Diagnostics;
 using Sekai;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -12,7 +13,8 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// Plays a level's preview clip from the server (falling back to the start of its music when
     /// the server has no preview). The clip is downloaded to the cache, decoded by Unity and looped
-    /// at the 音乐音量 setting with a short fade at each end.
+    /// at the 音乐音量 setting with a short fade at each end. A whole song can loop back to a point
+    /// past the silence ahead of it rather than to its start.
     /// </summary>
     internal sealed class SonolusPreviewPlayer : MonoBehaviour
     {
@@ -21,9 +23,21 @@ namespace OpenSekai.App.UI
 
         private AudioSource _source;
         private AudioClip _clip;
+
+        /// <summary>The file <see cref="_clip"/> streams from, deleted with the clip.</summary>
+        private string _clipFile;
         private CancellationTokenSource _load;
         private float _fade;
         private bool _stopping;
+
+        /// <summary>Where the clip restarts after reaching its end; 0 to loop the whole clip.</summary>
+        private float _loopStart;
+
+        /// <summary>
+        /// Whether playback has reached <see cref="_loopStart"/> since the last seek, so that a time
+        /// before it means the clip looped, not that a seek has yet to show in <see cref="AudioSource.time"/>.
+        /// </summary>
+        private bool _pastLoopStart;
 
         /// <summary>Raised when playback starts, stops or fails; the argument is whether it is playing.</summary>
         internal event Action<bool> StateChanged;
@@ -32,10 +46,13 @@ namespace OpenSekai.App.UI
 
         internal bool IsLoading => _load != null;
 
-        internal void Play(SonolusServerAddress server, SonolusLevel level)
+        internal void Play(SonolusServerAddress server, SonolusLevel level) => Play(server, level?.Preview ?? level?.Bgm, 0f, 0f);
+
+        /// <param name="startSeconds">Where in the clip to start, as for a whole song with a preview point; <paramref name="loopStartSeconds"/> when past its end.</param>
+        /// <param name="loopStartSeconds">Where the clip restarts after its end, as past a song's leading silence; 0 when past its end.</param>
+        internal void Play(SonolusServerAddress server, SonolusSrl resource, float startSeconds, float loopStartSeconds)
         {
             Stop(false);
-            SonolusSrl resource = level?.Preview ?? level?.Bgm;
             if (server == null || resource == null)
             {
                 StateChanged?.Invoke(false);
@@ -43,7 +60,7 @@ namespace OpenSekai.App.UI
             }
 
             _load = new CancellationTokenSource();
-            LoadAsync(server, resource, _load.Token).Forget();
+            LoadAsync(server, resource, Mathf.Max(0f, startSeconds), Mathf.Max(0f, loopStartSeconds), _load.Token).Forget();
         }
 
         /// <param name="fade">Fade out rather than cut.</param>
@@ -75,21 +92,29 @@ namespace OpenSekai.App.UI
             StateChanged?.Invoke(false);
         }
 
-        private async UniTaskVoid LoadAsync(SonolusServerAddress server, SonolusSrl resource, CancellationToken cancellationToken)
+        private async UniTaskVoid LoadAsync(SonolusServerAddress server, SonolusSrl resource, float startSeconds, float loopStartSeconds, CancellationToken cancellationToken)
         {
             string path = null;
             try
             {
                 byte[] bytes = await new SonolusClient(server).DownloadAsync(resource, MAX_BYTES, null, cancellationToken);
-                string extension = SonolusLevelInstaller.AudioExtension(bytes) ?? throw new SonolusException("试听音频格式无法识别。");
+                string extension = SonolusLevelInstaller.AudioExtension(bytes) ?? throw new SonolusException("无法试听，音乐格式无法识别。");
                 AudioType type = extension == ".ogg" ? AudioType.OGGVORBIS : extension == ".wav" ? AudioType.WAV : AudioType.MPEG;
                 string directory = Path.Combine(Application.temporaryCachePath, "SonolusPreview");
-                Directory.CreateDirectory(directory);
                 path = Path.Combine(directory, Guid.NewGuid().ToString("N") + extension);
-                File.WriteAllBytes(path, bytes);
+                // opensekai.com previews the whole song, several megabytes: written on a worker thread.
+                string file = path;
+                await UniTask.RunOnThreadPool(() =>
+                {
+                    Directory.CreateDirectory(directory);
+                    File.WriteAllBytes(file, bytes);
+                }, cancellationToken: cancellationToken);
 
                 using (UnityWebRequest request = UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri, type))
                 {
+                    // Streamed from the file as it plays: decoding a whole song (opensekai.com previews
+                    // the full track) took 115–250 ms of the frame that took the clip, even kept compressed.
+                    ((DownloadHandlerAudioClip)request.downloadHandler).streamAudio = true;
                     UnityWebRequestAsyncOperation operation = request.SendWebRequest();
                     while (!operation.isDone)
                     {
@@ -98,12 +123,19 @@ namespace OpenSekai.App.UI
 
                     if (request.result != UnityWebRequest.Result.Success)
                     {
-                        throw new SonolusException("试听音频无法播放。");
+                        throw new SonolusException("无法播放试听音乐。");
                     }
 
-                    AudioClip clip = DownloadHandlerAudioClip.GetContent(request);
-                    cancellationToken.ThrowIfCancellationRequested();
-                    StartClip(clip);
+                    AudioClip clip;
+                    using (FrameSpans.Measure("preview.clip")) clip = DownloadHandlerAudioClip.GetContent(request);
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        Destroy(clip);
+                        return;
+                    }
+
+                    StartClip(clip, startSeconds, loopStartSeconds, path);
+                    path = null;
                 }
             }
             catch (OperationCanceledException)
@@ -128,22 +160,27 @@ namespace OpenSekai.App.UI
             _load = null;
         }
 
-        private void StartClip(AudioClip clip)
+        private void StartClip(AudioClip clip, float startSeconds, float loopStartSeconds, string file)
         {
             if (_source == null)
             {
                 _source = gameObject.AddComponent<AudioSource>();
                 _source.playOnAwake = false;
+                _source.priority = SoundManager.MUSIC_PRIORITY;
                 _source.spatialBlend = 0f;
                 _source.loop = true;
             }
 
             ReleaseClip();
             _clip = clip;
+            _clipFile = file;
             _source.clip = clip;
             _source.volume = 0f;
             _fade = 0f;
             _stopping = false;
+            _loopStart = loopStartSeconds < clip.length - 1f ? loopStartSeconds : 0f;
+            _pastLoopStart = false;
+            _source.time = startSeconds < clip.length - 1f ? startSeconds : _loopStart;
             _source.Play();
             _load?.Dispose();
             _load = null;
@@ -152,9 +189,25 @@ namespace OpenSekai.App.UI
 
         private void Update()
         {
+            // Only while audible: the menu music keeps playing through the download, then crossfades.
+            MenuMusic.Hold(this, IsPlaying);
             if (_source == null || !_source.isPlaying)
             {
                 return;
+            }
+
+            if (_loopStart > 0f)
+            {
+                if (_source.time >= _loopStart)
+                {
+                    _pastLoopStart = true;
+                }
+                else if (_pastLoopStart)
+                {
+                    // Looped back to the clip's start: past the silence again.
+                    _source.time = _loopStart;
+                    _pastLoopStart = false;
+                }
             }
 
             float step = Time.unscaledDeltaTime / FADE;
@@ -168,7 +221,11 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private void OnDisable() => Stop(false);
+        private void OnDisable()
+        {
+            Stop(false);
+            MenuMusic.Hold(this, false);
+        }
 
         private void OnDestroy()
         {
@@ -199,6 +256,13 @@ namespace OpenSekai.App.UI
             {
                 Destroy(_clip);
                 _clip = null;
+            }
+
+            if (_clipFile != null)
+            {
+                // Android deletes a file a stream still holds open; a failure only leaves it to the cache folder's cleanup.
+                try { File.Delete(_clipFile); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                _clipFile = null;
             }
         }
 

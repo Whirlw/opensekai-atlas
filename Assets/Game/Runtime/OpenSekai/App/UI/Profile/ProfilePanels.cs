@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -12,12 +13,14 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// 编辑资料: the nickname in a text field and the built-in avatars in a grid, with the choice
     /// previewed large on the left. Nothing is saved until 保存; an empty nickname cannot be saved.
-    /// Avatars that achievements give stay dark with a lock until they are unlocked.
+    /// Avatars that achievements give stay dark with a lock until they are unlocked; the ones the
+    /// 商店 sells stay dim with a coin until they are bought.
     /// An avatar id from a newer version or a backup stays as it is unless another one is picked.
     /// </summary>
     internal sealed class ProfileEditPanel : IDisposable
     {
         private const float TILE = 112f;
+        private const float PREVIEW_SIZE = 188f;
         private const int COLUMNS = 6;
         private const float LEFT_WIDTH = 300f;
         private const float BUTTON_WIDTH = 200f;
@@ -35,13 +38,20 @@ namespace OpenSekai.App.UI
         private readonly Func<string, string, bool> _onSave;
         private string _avatarId;
 
+        internal static void PrepareShapes(LibraryShapes.RoundPreload shapes)
+        {
+            ProfileAvatarView.PrepareShapes(shapes, TILE);
+            ProfileAvatarView.PrepareShapes(shapes, PREVIEW_SIZE);
+            shapes.Add((TILE + 12f) * 0.5f, 3f);
+        }
+
         /// <param name="onSave">Saves nickname and avatar id; true closes the card.</param>
-        internal ProfileEditPanel(RectTransform layer, Func<string, string, bool> onSave)
+        internal ProfileEditPanel(RectTransform layer, Func<string, string, bool> onSave, bool deferTiles = false)
         {
             _onSave = onSave;
             _root = LibraryUi.CreateRect("ProfileEdit", layer);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(1240f, 860f), "编辑资料", Close, withSubtitle: true);
+            _modal = new LibraryModal(_root, new Vector2(1240f, 860f), "编辑资料", Close, withSubtitle: true, stayAwake: true);
             _modal.Subtitle.text = "头像与昵称保存在本机，导出备份时一并带走";
             RectTransform body = _modal.Body;
             Vector2 topLeft = new Vector2(0f, 1f);
@@ -52,8 +62,8 @@ namespace OpenSekai.App.UI
             left.pivot = new Vector2(0f, 0.5f);
             left.offsetMin = new Vector2(0f, LibraryTheme.Layout.MODAL_BUTTON_HEIGHT + 24f);
             left.offsetMax = new Vector2(LEFT_WIDTH, 0f);
-            _preview = new ProfileAvatarView(left, "Preview", 188f);
-            LibraryWidgets.Place(_preview.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(188f, 188f));
+            _preview = new ProfileAvatarView(left, "Preview", PREVIEW_SIZE);
+            LibraryWidgets.Place(_preview.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(PREVIEW_SIZE, PREVIEW_SIZE));
             TextMeshProUGUI nameCaption = LibraryWidgets.Label("NameCaption", left, "昵称", 18f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
             LibraryWidgets.TopStrip(nameCaption.rectTransform, 6f, 0f, 228f, 26f);
             _nickname = LibraryWidgets.TextField("Nickname", left, 64f, "输入昵称", LibraryIcon.User, 22f);
@@ -72,8 +82,33 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(gridCaption.rectTransform, 4f, 0f, 0f, 26f);
             RectTransform area = LibraryUi.CreateRect("Grid", right);
             LibraryWidgets.Inset(area, 0f, 0f, 0f, 32f);
-            RectTransform grid = PackWidgets.Scroll(area, out _scroll);
+            PackWidgets.Scroll(area, out _scroll);
+            _scroll.onValueChanged.AddListener(_ => UpdateVisibleAvatars());
+            _lockNote = LibraryWidgets.Label("LockNote", body, string.Empty, 18f, LibraryTheme.Colors.TextMuted);
+            LibraryWidgets.BottomStrip(_lockNote.rectTransform, 4f, (BUTTON_WIDTH + 16f) * 2f + 16f, 0f, LibraryTheme.Layout.MODAL_BUTTON_HEIGHT);
+
+            float height = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
+            _save = ServerWidgets.LabelledButton(body, "Save", "保存", LibraryIcon.Check, Save, BUTTON_WIDTH, height,
+                LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
+            LibraryWidgets.Place((RectTransform)_save.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero,
+                new Vector2(BUTTON_WIDTH, height));
+            Button cancel = LibraryWidgets.PillButton("Cancel", body, "取消", Close, BUTTON_WIDTH, height,
+                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Close);
+            LibraryWidgets.Outline((Image)cancel.targetGraphic, height * 0.5f);
+            LibraryWidgets.Place((RectTransform)cancel.transform, new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-(BUTTON_WIDTH + 16f), 0f), new Vector2(BUTTON_WIDTH, height));
+            // Stays active behind its switched-off canvas (the modal's stayAwake).
+            if (!deferTiles)
+                foreach (var step in BuildTiles()) { }
+        }
+
+        internal IEnumerable<object> BuildTiles()
+        {
+            RectTransform grid = _scroll.content;
             IReadOnlyList<ProfileAvatars.Avatar> avatars = ProfileAvatars.All;
+            // The rows a first opening shows, scrolled to the top, wake as they are built: the card stays awake
+            // behind its canvas, and waking them all in one step rebuilt ~25 ms of graphics on a Dimensity 8100.
+            int shown = (Mathf.CeilToInt(_scroll.viewport.rect.height / ROW_STEP) + 1) * COLUMNS;
             grid.sizeDelta = new Vector2(0f, (avatars.Count + COLUMNS - 1) / COLUMNS * ROW_STEP);
             for (int i = 0; i < avatars.Count; i++)
             {
@@ -100,39 +135,30 @@ namespace OpenSekai.App.UI
                 button.targetGraphic = hit;
                 button.transition = Selectable.Transition.None;
                 var entry = new Tile(id, ring, view.Root);
+                tile.gameObject.SetActive(i < shown);
                 button.onClick.AddListener(() => Tap(entry));
                 LibraryPressFeedback.Attach(hit.gameObject, view.Root);
                 _tiles.Add(entry);
+                yield return null;
             }
 
-            _lockNote = LibraryWidgets.Label("LockNote", body, string.Empty, 18f, LibraryTheme.Colors.TextMuted);
-            LibraryWidgets.BottomStrip(_lockNote.rectTransform, 4f, (BUTTON_WIDTH + 16f) * 2f + 16f, 0f, LibraryTheme.Layout.MODAL_BUTTON_HEIGHT);
-
-            float height = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
-            _save = ServerWidgets.LabelledButton(body, "Save", "保存", LibraryIcon.Check, Save, BUTTON_WIDTH, height,
-                LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
-            LibraryWidgets.Place((RectTransform)_save.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero,
-                new Vector2(BUTTON_WIDTH, height));
-            Button cancel = LibraryWidgets.PillButton("Cancel", body, "取消", Close, BUTTON_WIDTH, height,
-                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Close);
-            LibraryWidgets.Outline((Image)cancel.targetGraphic, height * 0.5f);
-            LibraryWidgets.Place((RectTransform)cancel.transform, new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-(BUTTON_WIDTH + 16f), 0f), new Vector2(BUTTON_WIDTH, height));
-            _root.gameObject.SetActive(false);
+            UpdateVisibleAvatars();
         }
 
         internal bool IsOpen => _modal.IsOpen;
 
         /// <param name="goals">Decide which of the avatars achievements give are unlocked.</param>
+        /// <param name="ownsAvatar">Whether the player has an avatar; without it, nothing sold in the 商店 is bought.</param>
         internal void Open(ProfileAppearance current, IReadOnlyList<AchievementProgress> goals, Func<string, bool> ownsAvatar = null)
         {
             _nickname.SetTextWithoutNotify(current?.Nickname ?? string.Empty);
             _lockNote.text = string.Empty;
-            foreach (Tile tile in _tiles) tile.Bind(goals, ownsAvatar);
-            Choose(current?.AvatarId ?? ProfileAvatars.DEFAULT_ID, false);
+            using (FrameSpans.Measure("edit.bind")) foreach (Tile tile in _tiles) tile.Bind(goals, ownsAvatar);
+            using (FrameSpans.Measure("edit.choose")) Choose(current?.AvatarId ?? ProfileAvatars.DEFAULT_ID, false);
             Validate();
             _modal.Open();
             ShowChosen();
+            using (FrameSpans.Measure("edit.visible")) UpdateVisibleAvatars();
         }
 
         /// <summary>Scrolls to the row with the avatar in use.</summary>
@@ -143,6 +169,19 @@ namespace OpenSekai.App.UI
             float top = index / COLUMNS * ROW_STEP - ROW_STEP;
             _scroll.StopMovement();
             _scroll.content.anchoredPosition = new Vector2(0f, Mathf.Clamp(top, 0f, hidden));
+        }
+
+        private void UpdateVisibleAvatars()
+        {
+            float top = _scroll.content.anchoredPosition.y;
+            int first = Mathf.Max(0, Mathf.FloorToInt(top / ROW_STEP) - 1) * COLUMNS;
+            int end = (Mathf.CeilToInt((top + _scroll.viewport.rect.height) / ROW_STEP) + 1) * COLUMNS;
+            for (int i = 0; i < _tiles.Count; i++)
+            {
+                GameObject tile = _tiles[i].Root;
+                bool visible = i >= first && i < end;
+                if (tile.activeSelf != visible) tile.SetActive(visible);
+            }
         }
 
         internal void Close()
@@ -179,6 +218,13 @@ namespace OpenSekai.App.UI
                 return;
             }
 
+            if (tile.Price > 0)
+            {
+                UiSound.Play(UiCue.Blocked);
+                _lockNote.text = ShopCopy.AvatarOnSale(tile.Price);
+                return;
+            }
+
             _lockNote.text = string.Empty;
             Choose(tile.Id, true);
         }
@@ -212,10 +258,12 @@ namespace OpenSekai.App.UI
         {
             private readonly CanvasGroup _group;
             private readonly Image _lock;
+            private readonly Image _coin;
 
             internal Tile(string id, Image ring, RectTransform avatar)
             {
                 Id = id;
+                Root = avatar.parent.gameObject;
                 Ring = ring;
                 _group = avatar.gameObject.AddComponent<CanvasGroup>();
                 _group.blocksRaycasts = false;
@@ -223,14 +271,21 @@ namespace OpenSekai.App.UI
                 Vector2 center = new Vector2(0.5f, 0.5f);
                 LibraryWidgets.Place(_lock.rectTransform, center, center, new Vector2(TILE * 0.34f, -TILE * 0.34f), new Vector2(32f, 32f));
                 LibraryWidgets.Icon(_lock.transform, LibraryIcon.Lock, LibraryTheme.Colors.TextSecondary, 19f);
+                _coin = LibraryWidgets.Panel("OnSale", avatar.parent, 16f, LibraryTheme.Colors.SurfaceSelected);
+                LibraryWidgets.Place(_coin.rectTransform, center, center, new Vector2(TILE * 0.34f, -TILE * 0.34f), new Vector2(32f, 32f));
+                LibraryWidgets.CoinIcon(_coin.transform, 20f);
             }
 
             internal string Id { get; }
 
+            internal GameObject Root { get; }
             internal Image Ring { get; }
 
             /// <summary>The achievement that gives it, while that is not unlocked; null for an avatar to choose freely.</summary>
             internal AchievementProgress Giver { get; private set; }
+
+            /// <summary>What it costs in the 商店 while it is not bought; 0 for an avatar to choose freely.</summary>
+            internal int Price { get; private set; }
 
             internal void Bind(IReadOnlyList<AchievementProgress> goals, Func<string, bool> ownsAvatar)
             {
@@ -240,8 +295,11 @@ namespace OpenSekai.App.UI
                     if (goal.Goal.AvatarId == Id && goal.State != AchievementState.Unlocked && ownsAvatar?.Invoke(Id) != true) Giver = goal;
                 }
 
-                _group.alpha = Giver != null ? 0.3f : 1f;
+                Price = ShopAvatars.Sells(Id) && ownsAvatar?.Invoke(Id) != true ? ShopAvatars.PriceOf(Id) : 0;
+                // Something on sale stays a little clearer than a reward still to earn: it can be had today.
+                _group.alpha = Giver != null ? 0.3f : Price > 0 ? 0.45f : 1f;
                 _lock.gameObject.SetActive(Giver != null);
+                _coin.gameObject.SetActive(Price > 0);
             }
         }
     }
@@ -334,8 +392,8 @@ namespace OpenSekai.App.UI
         {
             _root = LibraryUi.CreateRect("ProfileImport", layer);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(1120f, 760f), "导入个人档案", () => _onCancel?.Invoke(), withSubtitle: true);
-            _modal.Subtitle.text = "确认前不会改动本机档案；同一局只会计入一次";
+            _modal = new LibraryModal(_root, new Vector2(1120f, 760f), "导入备份", () => _onCancel?.Invoke(), withSubtitle: true);
+            _modal.Subtitle.text = "确认合并前不会改动本机档案，同一局只会计入一次";
             RectTransform body = _modal.Body;
 
             string[] names = { "Added", "Duplicates", "Conflicts" };
@@ -406,10 +464,10 @@ namespace OpenSekai.App.UI
                 ? "恢复备份中的头像与昵称「" + appearance?.Nickname + "」"
                 : "保留本机的头像与昵称「" + appearance?.Nickname + "」";
 
-            long from = before?.Best30.Total ?? 0L;
-            long to = preview.Result?.Best30.Total ?? from;
-            int tierFrom = before?.Best30.TierId ?? 0;
-            int tierTo = preview.Result?.Best30.TierId ?? tierFrom;
+            long from = before?.RankingScore ?? 0L;
+            long to = preview.Result?.RankingScore ?? from;
+            int tierFrom = before?.RankingTier ?? 0;
+            int tierTo = preview.Result?.RankingTier ?? tierFrom;
             _badge.SetTier(tierTo);
             if (to != from)
             {
@@ -425,6 +483,13 @@ namespace OpenSekai.App.UI
             }
 
             var notes = new StringBuilder();
+            if (preview.PurchasesAdded > 0)
+                notes.Append("新增 ").Append(preview.PurchasesAdded).Append(" 笔兑换记录。\n");
+            if (preview.PurchasesRemoved > 0)
+                notes.Append("金币不足，将撤销 ").Append(preview.PurchasesRemoved).Append(" 笔本地兑换。\n");
+            if (before != null && preview.Result != null && before.Coins != preview.Result.Coins)
+                notes.Append("金币余额 ").Append(ProfileCopy.Number(before.Coins)).Append(" → ")
+                    .Append(ProfileCopy.Number(preview.Result.Coins)).Append("。\n");
             if (conflicts > 0)
             {
                 notes.Append("与本机同一局但内容不同：").Append(ProfileCopy.Ids(preview.ConflictingIds)).Append("。这些局保留本机记录。\n");
@@ -441,7 +506,7 @@ namespace OpenSekai.App.UI
             {
                 notes.Append("段位：");
                 var parts = new List<string>();
-                if (preview.DanDefinitionsAdded > 0) parts.Add("新增 " + ProfileCopy.Number(preview.DanDefinitionsAdded) + " 个段位");
+                if (preview.DanDefinitionsAdded > 0) parts.Add("新增 " + ProfileCopy.Number(preview.DanDefinitionsAdded) + " 套段位");
                 if (preview.DanAttemptsAdded > 0) parts.Add(ProfileCopy.Number(preview.DanAttemptsAdded) + " 次挑战记录");
                 if (preview.DanDuplicates > 0) parts.Add(ProfileCopy.Number(preview.DanDuplicates) + " 项已在本机");
                 if (danConflicts > 0) parts.Add(ProfileCopy.Number(danConflicts) + " 次挑战与本机不同，保留本机");
@@ -559,7 +624,7 @@ namespace OpenSekai.App.UI
             Present(ProfileCopy.Title(play),
                 ProfileCopy.Difficulty(play) + "  ·  " + when + "  ·  " + ProfileCopy.Number(play.TotalScore), delete, null);
             _delete.SetText("删除这条记录",
-                standing > 0 ? "Best 30 第 " + standing + " 名，删除后 Ranking Score 会重新计算" : "从全部历史中移除这一局",
+                standing > 0 ? "Best 30 第 " + standing + " 名，删除后重算排名与金币" : "删除后将按剩余记录重算金币",
                 "再点一次确认删除",
                 backedUp ? "可从已导出的备份恢复" : "此操作无法撤销");
         }
@@ -570,7 +635,7 @@ namespace OpenSekai.App.UI
             if (backedUp)
             {
                 Present("清空全部历史", "共 " + ProfileCopy.Number(count) + " 局游玩记录，当前历史已备份", delete, null);
-                _delete.SetText("删除全部记录", "Best 30 与 Ranking Score 会一并清零",
+                _delete.SetText("删除全部记录", "Best 30 清零，金币扣除全部打歌收入",
                     "再点一次确认清空", "可从已导出的备份恢复");
             }
             else

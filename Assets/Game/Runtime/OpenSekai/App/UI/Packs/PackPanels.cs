@@ -27,8 +27,8 @@ namespace OpenSekai.App.UI
         {
             _root = LibraryUi.CreateRect("PackImport", layer);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(780f, 420f), "正在导入…", null, withSubtitle: true);
-            _modal.Subtitle.text = "校验清单、素材与容量后安装，不会改变当前选择";
+            _modal = new LibraryModal(_root, new Vector2(780f, 420f), "正在导入资源包…", null, withSubtitle: true);
+            _modal.Subtitle.text = "校验资源包的清单、文件与大小后安装";
             _file = PackWidgets.UserLabel("File", _modal.Body, string.Empty, 24f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(_file.rectTransform, 0f, 0f, 22f, 36f);
             TextMeshProUGUI status = LibraryWidgets.Label("Status", _modal.Body, "正在读取 ZIP…", LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
@@ -151,7 +151,8 @@ namespace OpenSekai.App.UI
             catch (Exception e) when (e is InvalidDataException or IOException)
             {
                 UiSound.Play(UiCue.Error);
-                _screen.ShowToast("无法预览：" + e.Message);
+                string action = group.Category == MaterialCategories.AUDIO ? "试听" : "预览";
+                _screen.ShowToast("无法" + action + "：" + e.Message);
                 return;
             }
 
@@ -196,20 +197,23 @@ namespace OpenSekai.App.UI
                 foreach (string slot in slots)
                 {
                     string key = "builtin/" + set + "/" + slot;
-                    AddAudioRow(slot, "内置 · " + label, key, () =>
-                    {
-                        if (!_screen.Media.ToggleBuiltin(key, slot))
-                        {
-                            UiSound.Play(UiCue.Error);
-                            _screen.ShowToast("这个内置音效暂时无法试听，打歌时照常使用。");
-                        }
-                    });
+                    AddBuiltinAudioRow(slot, "内置 · " + label, key);
                 }
 
                 return;
             }
 
             ShowNothing("内置" + info.Title + "是打歌画面中的动态演出与界面元素，此处没有可单独预览的图片。\n未被资源包替换的部分会照常使用它们。");
+        }
+
+        private void AddBuiltinAudioRow(string slot, string detail, string key)
+        {
+            AddAudioRow(slot, detail, key, () =>
+            {
+                if (_screen.Media.ToggleBuiltin(key, slot)) return;
+                UiSound.Play(UiCue.Error);
+                _screen.ShowToast("这个内置音效暂时无法试听，打歌时照常使用。");
+            });
         }
 
         internal void Close()
@@ -253,7 +257,7 @@ namespace OpenSekai.App.UI
         {
             if (items.Count == 0)
             {
-                ShowNothing("此来源没有可预览的内容。");
+                ShowNothing(_category == MaterialCategories.AUDIO ? "此资源组没有可试听的音效。" : "此资源组没有可预览的内容。");
                 return;
             }
 
@@ -412,9 +416,9 @@ namespace OpenSekai.App.UI
                 LibraryUi.Stretch(surface.rectTransform);
                 LibraryWidgets.Outline(surface, 18f);
 
-                Image well = LibraryWidgets.Panel("Well", Root, 14f, new Color32(0, 0, 0, 70));
+                Image well = LibraryWidgets.Panel("Well", Root, 14f, LibraryTheme.Colors.Shade(70));
                 LibraryWidgets.TopStrip(well.rectTransform, 10f, 10f, 10f, 180f);
-                Image checker = LibraryWidgets.Shape("Light", well.transform, HomeShapes.FadeUp(), new Color32(255, 255, 255, 10));
+                Image checker = LibraryWidgets.Shape("Light", well.transform, HomeShapes.FadeUp(), LibraryTheme.Colors.Overlay(10));
                 checker.type = Image.Type.Simple;
                 LibraryUi.Stretch(checker.rectTransform);
                 _picture = LibraryUi.CreateImage("Picture", well.transform, Color.white);
@@ -480,171 +484,6 @@ namespace OpenSekai.App.UI
                 _state.text = "无法预览";
                 _state.color = LibraryTheme.Colors.Warning;
             }
-        }
-    }
-
-    /// <summary>
-    /// What a pack's preset sets in each of the nine categories, checked against the budgets before
-    /// anything is saved, and the button that uses it (预设 mode with this preset).
-    /// </summary>
-    internal sealed class PackPresetPanel : IDisposable
-    {
-        private const float ROW_HEIGHT = 74f;
-
-        private readonly PackScreen _screen;
-        private readonly RectTransform _root;
-        private readonly LibraryModal _modal;
-        private readonly RectTransform _content;
-        private readonly ScrollRect _scroll;
-        private readonly TextMeshProUGUI _note;
-        private readonly Button _apply;
-        private readonly List<GameObject> _rows = new List<GameObject>();
-        private InstalledMaterialPack _pack;
-
-        internal PackPresetPanel(PackScreen screen)
-        {
-            _screen = screen;
-            _root = LibraryUi.CreateRect("PackPreset", screen.ModalLayer);
-            LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(1240f, 900f), string.Empty, Close, withSubtitle: true);
-            _modal.Title.richText = false;
-            _modal.Subtitle.richText = false;
-            float button = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
-            RectTransform list = LibraryUi.CreateRect("List", _modal.Body);
-            LibraryWidgets.Inset(list, 0f, button + 70f, 0f, 0f);
-            _content = ServerWidgets.VerticalList(list, out _scroll, 8f, new RectOffset(0, 0, 4, 4));
-            _note = PackWidgets.Paragraph(_modal.Body, "Note", string.Empty, 18f, LibraryTheme.Colors.TextMuted);
-            LibraryWidgets.BottomStrip(_note.rectTransform, 0f, 340f, 0f, button + 56f);
-            _note.alignment = TextAlignmentOptions.MidlineLeft;
-            _apply = ServerWidgets.LabelledButton(_modal.Body, "Apply", "应用预设", LibraryIcon.Check, Apply, 300f, button,
-                PackWidgets.Accent, LibraryTheme.Colors.TextOnAccent, UiCue.None);
-            LibraryWidgets.Place((RectTransform)_apply.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(300f, button));
-            _root.gameObject.SetActive(false);
-        }
-
-        internal bool IsOpen => _modal.IsOpen;
-
-        internal void Open(InstalledMaterialPack pack)
-        {
-            if (pack?.Preset == null) return;
-            _pack = pack;
-            foreach (GameObject row in _rows) UnityEngine.Object.Destroy(row);
-            _rows.Clear();
-            _modal.Title.text = pack.Preset.Name;
-            _modal.Subtitle.text = "随包预设  ·  来自 " + PackWidgets.PackName(pack) + "  " + PackWidgets.Revision(pack);
-
-            MaterialPackConfiguration candidate = null;
-            string error = null;
-            try
-            {
-                candidate = _screen.Store.ResolvePreset(pack.PackId, pack.Digest);
-            }
-            catch (InvalidDataException e)
-            {
-                error = e.Message;
-                try { candidate = MaterialPresets.Build(pack, _screen.State.Preset.GetBuiltinSets(), _screen.State.BundleGroupsOf(pack.PackId, pack.Digest)); }
-                catch (InvalidDataException) { }
-            }
-
-            MaterialPackConfiguration current = SafeActive(_screen.State);
-            bool isCurrent = _screen.State.IsPresetMode ? _screen.State.Preset.IsFrom(pack.PackId, pack.Digest) :
-                candidate?.SameChoicesAs(current) == true;
-            foreach (string category in MaterialCategories.All)
-            {
-                AddRow(category, pack, candidate, current);
-            }
-
-            if (error != null)
-            {
-                _note.text = "无法使用：" + error + "\n当前选择保持不变。";
-                _note.color = LibraryTheme.Colors.Danger;
-                ServerWidgets.SetLabelledButton(_apply, "无法使用", LibraryIcon.Close, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextMuted);
-            }
-            else if (isCurrent)
-            {
-                _note.text = "当前配置已使用这个整合包。";
-                _note.color = LibraryTheme.Colors.TextMuted;
-                ServerWidgets.SetLabelledButton(_apply, "正在使用", LibraryIcon.Check, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextSecondary);
-            }
-            else
-            {
-                _note.text = "缺少的资源跟随游戏内置整合包。下一次开局生效。";
-                _note.color = LibraryTheme.Colors.TextMuted;
-                ServerWidgets.SetLabelledButton(_apply, _screen.State.IsPresetMode ? "使用整合包" : "用作混搭起点",
-                    LibraryIcon.Check, PackWidgets.Accent, LibraryTheme.Colors.TextOnAccent);
-            }
-
-            _apply.interactable = error == null;
-            _scroll.verticalNormalizedPosition = 1f;
-            _modal.Open();
-            _root.SetAsLastSibling();
-        }
-
-        internal void Close() => _modal.Close();
-
-        public void Dispose()
-        {
-            _modal.Dispose();
-            if (_root != null) UnityEngine.Object.Destroy(_root.gameObject);
-        }
-
-        private void Apply()
-        {
-            if (_pack == null) return;
-            if (_screen.UseBundle(MaterialPresetChoice.FromPack(_pack.PackId, _pack.Digest))) Close();
-        }
-
-        private static MaterialPackConfiguration SafeActive(MaterialPackState state)
-        {
-            try { return state.ActiveConfiguration(); }
-            catch (InvalidDataException) { return MaterialPresets.BuildBuiltin(1); }
-        }
-
-        private void AddRow(string category, InstalledMaterialPack pack, MaterialPackConfiguration candidate, MaterialPackConfiguration current)
-        {
-            MaterialSlotCatalog.CategoryInfo info = MaterialSlotCatalog.Category(category);
-            RectTransform row = ServerWidgets.ListItem(_content, "Row-" + category, ROW_HEIGHT);
-            Image surface = LibraryWidgets.Panel("Surface", row, PackWidgets.ROW_RADIUS, LibraryTheme.Colors.Control);
-            LibraryUi.Stretch(surface.rectTransform);
-            LibraryWidgets.Outline(surface, PackWidgets.ROW_RADIUS);
-            Image dot = LibraryWidgets.Panel("Dot", row, 5f, info.Tint);
-            LibraryWidgets.Place(dot.rectTransform, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(28f, 0f), new Vector2(10f, 10f));
-            TextMeshProUGUI title = LibraryWidgets.Label("Title", row, info.Title, 22f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
-            LibraryWidgets.Place(title.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(48f, 0f), new Vector2(170f, 40f));
-
-            bool declared = pack.Preset.Categories.TryGetValue(category, out MaterialPresetCategory value);
-            string text = declared ? DescribeDeclared(category, pack, value, candidate) : "内置整合包 · " + MaterialSlotCatalog.BuiltinLabel(category, candidate?.Builtin);
-            TextMeshProUGUI detail = PackWidgets.UserLabel("Detail", row, text, 19f,
-                declared ? LibraryTheme.Colors.TextSecondary : LibraryTheme.Colors.TextMuted);
-            LibraryWidgets.Inset(detail.rectTransform, 230f, 0f, 150f, 0f);
-
-            bool changes = candidate == null || !candidate.Get(category).SameAs(current.Get(category))
-                || MaterialCategories.HasBuiltinSets(category) && candidate.Builtin.Get(category) != current.Builtin.Get(category);
-            RectTransform tag = PackWidgets.Tag(row, changes ? "与现在不同" : "与现在相同", changes ? PackWidgets.Accent : LibraryTheme.Colors.TextMuted, out _);
-            LibraryWidgets.Place(tag, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-20f, 0f), tag.sizeDelta);
-            _rows.Add(row.gameObject);
-        }
-
-        /// <summary>The category's groups in the order the bundle uses them, with the player's chosen main group first.</summary>
-        private static string DescribeDeclared(string category, InstalledMaterialPack pack, MaterialPresetCategory value, MaterialPackConfiguration candidate)
-        {
-            var parts = new List<string>();
-            List<string> groups = candidate?.Get(category).Groups.Select(r =>
-                InstalledMaterialPack.TryParseReference(r, out _, out _, out string id) ? id : r).ToList() ?? value.Groups;
-            if (groups.Count == 0) parts.Add("仅用内置");
-            for (int i = 0; i < groups.Count; i++)
-            {
-                string id = groups[i];
-                MaterialPackGroup group = pack.Groups.Find(g => g.Id == id);
-                parts.Add((i == 0 ? "选用 " : "补充 ") + PackWidgets.GroupName(group));
-            }
-
-            if (MaterialCategories.HasBuiltinSets(category))
-            {
-                parts.Add("内置整合包 · " + MaterialSlotCatalog.BuiltinLabel(category, candidate?.Builtin));
-            }
-
-            return string.Join("  ·  ", parts);
         }
     }
 
@@ -719,6 +558,10 @@ namespace OpenSekai.App.UI
                     text.AppendLine("将移除 " + impact.Overrides.Count + " 项单独指定：" + string.Join("、", names)
                         + (impact.Overrides.Count > names.Count ? " 等" : string.Empty) + "。");
                 }
+
+                if (impact.ResetCategories.Count > 0)
+                    text.AppendLine("卸载后这些类别剩下的组超出纹理或音频预算，将改回内置：" + string.Join("、",
+                        impact.ResetCategories.Select(c => MaterialSlotCatalog.Category(c).Title)) + "。");
 
                 if (impact.ClearedPreset != null)
                     text.AppendLine("选中的预设「" + impact.ClearedPreset + "」来自这个修订，卸载后预设改为「" + PackScreen.BUILTIN_BUNDLE_NAME + "」"

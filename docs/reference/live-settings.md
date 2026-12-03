@@ -3,18 +3,29 @@
 > 目的：将设置界面与对应字段关联起来，说明落盘位置与生效时机。
 > 适用读者：开发者、使用者。
 > 前置条件：无。
-> 最后更新：2026-11-23
+> 最后更新：2026-12-01
 
 ## 概述
 
 设置有两个来源：`LiveSettingData`（走 `LiveSettingsStore` 存 JSON）与 `ApplicationLocalSettings`（本地音量等）。
-从首页、曲库或服务器页右上角打开同一套设置。面板分为判定与延迟、画面、声音、外观和开发。
+从首页、曲库或服务器页右上角打开同一套设置。面板标题栏有六个标签页，每页左右两栏：
+
+| 标签页 | 分组 |
+| --- | --- |
+| 游玩 | 音符（流速、长条条身不透明度、同时线）；判定与分数显示（准度条及其高度、FAST / LATE、划键方向提示、减法分数） |
+| 判定 | 延迟校准（音频、画面、判定延迟）；判定方式（判定时机、多押分配、同拍键面优先） |
+| 画面 | 打歌背景（播放 2D MV、2D MV 亮度、背景亮度、背景动态）；系统（帧率上限、播放开场动画、识别剪贴板） |
+| 声音 | 音量（音乐、音效、界面）；音乐（响度平均） |
+| 开发 | 诊断（测试模式、追踪选项）；调试（调试码） |
+| 日志 | 左栏：系统日志（保留行数、占用空间与清空、导出）和游玩测试日志（保留局数、占用空间与清空）。右栏：游玩日志列表，每局一行，显示歌曲名、开局时间和大小，各有一个导出按钮，最多列出最近 50 局。不需要开启测试模式，每次切到这一页时重新读取 |
+
+面板重新打开时停在上次使用的标签页（只在本次运行内记住）。
 
 ## 核心内容
 
 ### 判定追踪
 
-设置首页的「测试模式」是诊断总开关。开启后显示「追踪选项」，可选择原始触摸、按下事件、常驻通道、抬起事件、判定结果、长条持握、长条尾键、划动、对象回收、画面表现、画面逐帧和音频同步。关闭测试模式会隐藏入口并停用所有诊断，重新开启后恢复已保存的子项选择。首次使用默认只选择判定结果。全部分类关闭时，开启测试模式仍会记录异常规则检查。日志写入设备持久化目录的 `logs` 文件夹。
+「开发」标签页的「测试模式」是诊断总开关。开启后显示「追踪选项」，可选择原始触摸、按下事件、常驻通道、抬起事件、判定结果、长条持握、长条尾键、划动、对象回收、画面表现、画面逐帧和音频同步。关闭测试模式会隐藏入口并停用所有诊断，重新开启后恢复已保存的子项选择。首次使用默认只选择判定结果。全部分类关闭时，开启测试模式仍会记录异常规则检查。日志写入设备持久化目录的 `logs` 文件夹。
 
 「性能 HUD」控制帧率和耗时显示，默认关闭，关闭时停止采样及性能日志。
 
@@ -33,18 +44,23 @@
 | 判定延迟 | `JudgeOffsetMs` | 毫秒，正值让手动判定窗口推迟 | 下次开局 |
 | 判定时机 / 多押分配 | `UseLegacyJudgeTiming` / `UseFramePressMatching` | 旧判定时机会锁定为逐帧分配 | 下次开局 |
 | 音符流速 | `NoteSpeed` | 步进 0.1 | 下次开局 |
-| 同时押线 | `UseSimultaneousPushingLine` | 开 / 关 | 下次开局（构建运行时谱面时读取） |
+| 长条条身不透明度 | `LongNoteBodyOpacity` | 0–100%，每步 10%。默认 100% 使用皮肤原有的不透明度，0% 隐藏条身 | 下次开局 |
+| 同时线 | `UseSimultaneousPushingLine` | 开 / 关 | 下次开局（构建运行时谱面时读取） |
+| 显示准度条 | `ShowAccuracyBar` | 默认关。手动演奏时，判定线下显示最近 24 次命中的位置，指针标出最新一击。左早右晚，九档次数按普通点按的时间窗累计。练习跳转及重开会清空统计 | 下次开局 |
+| 准度条高度 | `AccuracyBarHeight` | 0–100%，每步 5%。100% 为默认位置，靠近判定线；0% 靠近屏幕安全区域底部 | 下次开局 |
 | 显示 FAST / LATE | `ShowFastLate` | 默认关。开启后，GREAT、GOOD、BAD 上方显示 FAST（偏早）或 LATE（偏晚） | 下次开局 |
-| 显示滑反提示 | `ShowFlickMiss` | 默认关。有方向的 Flick 判为滑反时，在 GREAT 上方显示滑反图标。旧存档的两个开关均继承原快慢提示设置 | 下次开局 |
-| 帧率 | `FrameRateLimit` | 跟随屏幕 / 120 / 144 / 165 / 185 / 240 | **立即**（`FramerateUtility.ApplyFrameRateLimit`） |
+| 显示划键方向提示 | `ShowFlickMiss` | 默认关。有方向的划键划错方向时，在 GREAT 上方显示方向错误图标。旧存档的两个开关均继承原快慢提示设置 | 下次开局 |
+| 帧率 | `FrameRateLimit` | 跟随屏幕 / 90 / 120 / 144 / 165 / 185 / 240。Android 选不超过该值、分辨率不变的最高刷新率模式；屏幕没有 90 Hz 模式时会落到更低档（常见为 60 Hz） | **立即**（`FramerateUtility.ApplyFrameRateLimit`） |
 | 音乐音量 | `ApplicationLocalSettings.LiveVolume` | 0–1 | **立即**（`SoundManager.SetupVolume`） |
 | 音效音量 | `ApplicationLocalSettings.LiveVolume.Se` | 0–100% | 立即 |
 | 界面音量 | `ApplicationLocalSettings.UiVolume` | 0–100% | 立即 |
+| 主界面音乐 | `ApplicationLocalSettings.MenuMusicVolume` | 0–100%，默认 60%。只管主界面背景音乐（`MenuMusic`），不影响试听和演奏 | 立即 |
 | 响度平均 | `ApplicationLocalSettings.LoudnessNormalization` | 用于试听和演奏 | 正在播放的试听立即生效 |
+| 播放 2D MV | `CustomMusicScoreLiveBackgroundMode`（`UsesCustomMusicScore2DMVBackground`） | 默认开。关闭后带 2D MV 的谱面也不播视频，改用封面场景、资源包背景或选用的动态背景 | 下次开局 |
 | 2D MV 亮度 | `MovieBrightness` | 0–100%，每步 10%，默认 100% | 下次开局 |
-| 音符皮肤、打击音与特效 | 跳转行 | 打开资源包页面 | — |
+| 背景亮度 | `Brightness` | 0–100%，每步 10%，默认 100%。用于未播放 2D MV 时的封面、舞台和资源包背景 | 下次开局 |
 
-音符皮肤、打击音和打击特效的两套内置资源已移至资源包页面，由 `MaterialPackState.Builtin` 保存（套装编号 1 / 2）。首次读取缺少该字段的资源包索引时，会从下面三个旧字段导入一次。之后设置面板不再写入这三个字段，见 [资源包页面](../architecture/resource-pack-screen.md)。
+音符皮肤、打击音和打击特效的两套内置资源已移至资源包页面，由 `MaterialPackState.Builtin` 保存（套装编号 1 / 2）。首次读取缺少该字段的资源包索引时，会从下面三个旧字段导入一次。之后设置面板不再写入这三个字段，也没有跳转到资源包页面的入口，资源包只从首页的卡片进入，见 [资源包页面](../architecture/resource-pack-screen.md)。
 
 | 旧字段 | 取值 | 对应资源 |
 | --- | --- | --- |
@@ -58,7 +74,7 @@
 | --- | --- | --- |
 | `Brightness` | float | 背景亮度 |
 | `LaneTransparent` | float | 轨道透明度 |
-| `NoteAlpha` / `GuideAlpha` / `JudgeLineAlpha` | float | 各类元素透明度 |
+| `GuideAlpha` / `JudgeLineAlpha` | float | 引导线和判定线的不透明度 |
 | `UseCutIn` | bool | 是否播放 cut-in |
 | `UseVibration` | bool | 打击震动 |
 | `UseAllPerfectEffect` | bool | AP 特效 |
@@ -75,17 +91,16 @@
 
 ### 读取时机
 
-`LiveConfig` 的 `LoadOptionData()`**每次开局**读盘。之后 `BaseLiveController.Setup` 用本局快照 `BootData.LiveSettingData` 中的三个索引（开局时由资源包页的内置套装写入）覆盖音符和打击特效的资源包名；打击音加载也读取这份快照：
+`LiveConfig` 的 `LoadOptionData()`**每次开局**读盘。之后 `BaseLiveController.Setup` 用本局快照 `BootData.LiveSettingData` 中的三个索引（开局时由资源包页的内置套装写入）覆盖音符和打击特效的资源包名（`NoteSeIndex` 不在这里用，打击音由资源包页的内置套装经 `MaterialPackStore` 决定）：
 
 ```csharp
 SetNoteSkinAssetBundleName(Mathf.Clamp(liveSettingData.NoteSkinIndex, 0, 1));
-SetNoteSeName(liveSettingData.NoteSeIndex);
 SetNoteEffectName(liveSettingData.NoteEffect);
 SetFeverEffectName(liveSettingData.FeverEffectTypeIndex);
 ```
 
 取名规则：`live/note/custom{i+1:00}`、`live/note_preview/custom{i+1:00}`、`custom{i+1:00}`、
-`effect_asset/live/tap_effect/{i}`、`effect_asset/live/fever/{i}`。前三个都在 15 个 AB 白名单里；
+`effect_asset/live/tap_effect/{i}`、`effect_asset/live/fever/{i}`。音符皮肤的 prefab 已经放在 `Assets/Game/Resources/note` 直接打进包，不再是 AssetBundle；打击特效 `tap_effect/0`、`tap_effect/1` 在 `OpenSekaiAssetBundleBuildPipeline` 的白名单里；
 `fever` 不在白名单，所以面板没有做 Fever 选项。
 
 ## 示例

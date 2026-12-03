@@ -46,11 +46,6 @@ namespace Sekai.UI
 			followEffect?.EndEffect();
 		}
 
-		private void StopFollowEffect()
-		{
-			followEffect?.StopEffect();
-		}
-
 		public bool CountLongTap()
 		{
 			return longTapEffect != null && longTapEffect.CountLongTap();
@@ -65,11 +60,6 @@ namespace Sekai.UI
 		public void EndLongTapEffect()
 		{
 			longTapEffect?.EndEffect();
-		}
-
-		private void StopLongTapEffect()
-		{
-			longTapEffect?.StopEffect();
 		}
 
 		private void UpdatePosition(Transform root, Vector3 worldPos)

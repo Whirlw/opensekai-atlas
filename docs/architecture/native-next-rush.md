@@ -1,10 +1,8 @@
 # NextRUSH+ 原生谱面加载
 
-> 更新于 2026-11-18。已实现并行加载、基础玩法、原始曲包导入、P0 兼容预检和 P1 有符号音乐时间映射。
+> 更新于 2026-12-02。本文讲运行时行为；实体与字段的接受范围、固定上游版本和真实样本哈希见 [兼容基线](next-rush-compatibility.md)，阶段计划与验证记录见 [NextRUSH+ 完整支持计划](../plans/next-rush-support-plan.md)。
 
-预检记录 `Skill`、`FeverChance`、`FeverStart` 后跳过其业务逻辑。预检字段、固定版本和真实样本哈希见 [兼容基线](next-rush-compatibility.md)，后续阶段见 [NextRUSH+ 完整支持计划](../plans/next-rush-support-plan.md)。
-
-SUS 解析器识别技能与 Fever 行，旧 JSON 的相应类型会读作 `NonPlaybackChartEvent`。谱面迁移及运行时导入会过滤这些事件，当前单人演奏没有技能发动或 Fever 加成。
+`Skill`、`FeverChance`、`FeverStart` 按约定忽略：保留原始实体，不创建播放事件或判定点。SUS 解析器把技能与 Fever 行读作 `NonPlaybackChartEvent`，谱面迁移及运行时导入会过滤掉，当前单人演奏没有技能发动或 Fever 加成。
 
 ## 结构
 
@@ -72,8 +70,7 @@ manifest 示例：
 
 ## 当前兼容范围
 
-- 接受 Initialization revision 0、1、2，缺省为 1。`initialLife` 接受非负的 32 位整数，缺省为 1000，开局和重开均以谱面值初始化生命和 HUD。旧谱面沿用皮肤配置的初始生命。当前使用项目自己的计分规则。
-- 保留 `Skill`、`FeverChance`、`FeverStart` 原始实体和忽略记录。它们不创建播放事件或判定点。引用方仍须满足所用字段的实体类型。
+- 开局和重开均以 `Initialization.initialLife` 初始化生命和 HUD（取值范围见兼容基线），旧谱面沿用皮肤配置的初始生命。计分使用项目自己的规则，不跟随上游 revision 的计分模式。
 - 第 0 拍对应谱面时间 0 秒。首个 BPM 事件可以在负拍、第 0 拍或正拍。OpenSekai 将首个 BPM 向前延伸，直至覆盖更早的音符和变速事件。此后每次 BPM 变化从事件所在拍生效。数值型 `meter` 可随事件变化，时间换算只使用拍数与 BPM。原生时间计算使用 double，共同运行时的时间字段为 float。
 - Normal/Critical Tap、Flick、Trace、TraceFlick、Release。已支持的 Flick 和 TraceFlick（含划尾）接受 `direction` 0–5，分别显示向上、左上、右上、向下、左下、右下的箭头。直上和直下接受任意划动方向，斜箭头以目标方向为中心接受 ±90° 内的划动。加载器的镜像选项翻转轨道并交换左右斜向。
 - HeadTap、HeadTrace、HeadRelease、HeadFlick、HeadTraceFlick 起点，Tick 中继，TailTap、TailRelease、TailFlick、TailTrace、TailTraceFlick 尾部。Anchor 可作隐藏中继、无判定尾和 Guide 端点，允许同拍几何连接。Guide 可以借用独立键或尾键的几何，自身无判定。
@@ -200,7 +197,6 @@ UntitledCharts 使用 `NextRUSH_P`，Sbuga 使用 `next-rush`。在服务器页�
 
 `Assets/Tests/EditMode/Charts/NextRushChartLoaderTests.cs` 覆盖：原生来源不依赖 ChartDocument、分数轨道、变 BPM、命名长条连接、判定点数量、自动播放、同时押线、坏引用/循环、未知功能拒绝、GZip、失败替换保护和 ZIP 导入导出字节保留。
 
-2026-11-17 实测样本 `UnCh-81fb32f7724a4a1eb92ddbbe045082c9`：995 个实体，848 个判定点，120 Hz 自动播放可完成。完整 EditMode 回归第一轮为 992 项：974 通过、18 跳过、0 失败；后续专项测试最终为 29 项全部通过，包含真实曲包下载、导入后的字节保留与自动播放。
 真实媒体与原谱未加入仓库。重复真实样本集成测试时：
 
 ```powershell
@@ -209,27 +205,7 @@ $env:OPENSEKAI_SONOLUS_PACKAGE = '<download-sonolus-chart.ps1 生成的 .oskp>'
 unity test . --mode EditMode --filter NextRush --output TestResults/next-rush.xml --non-interactive
 ```
 
-第二个变量可选；提供时还验证真实曲包经现有安装链路后媒体存在、谱面字节不变和原生播放完成。
+`unity test` 会另起编辑器实例，先关掉已打开的编辑器（环境变量传不进已运行的编辑器）。第二个变量可选；提供时还验证真实曲包经现有安装链路后媒体存在、谱面字节不变和原生播放完成。
 没有提供第一个变量时，线上样本测试会跳过，其余合成测试不访问网络。
 
-Android 真机画面与音乐同步尚待验收。
-
-2026-11-18，P0 完整 EditMode 回归为 1001 通过、18 跳过、0 失败。其中 NextRUSH+ 专项 39 项全部通过，包含 Hallway 原始 LevelData 的 848 判定点和自动播放回归。
-
-P1 完整 EditMode 回归为 1010 通过、18 跳过、0 失败。其中 NextRUSH+ 专项 46 项全部通过，覆盖 ±0.51 秒、±1 秒、零偏移、负拍与变 BPM、合成音频点击及三种玩家补偿。负时间划键用例验证提前划键松手和尾部即时判定。
-
-早期三秒时序实现的 Windows 曲库 PlayMode 回归有 5 项通过。原生用例使用 +0.51 秒偏移和一段 4 秒音频，验证开局预滚、预滚和音乐播放中暂停恢复、局内重开、音频文件结束后的最后一个音符，以及末音符 3 秒后触发结算演出。旧 JSON 用例在同一轮从曲库完成整首自动播放并返回结算。
-
-P2 在 Windows 的隔离 Unity 项目运行完整 EditMode 回归，1047 通过、19 跳过、0 失败。NextRUSH+ 专项 55 项全部通过，包含 Hallway 的 848 判定点及自动播放、双组独立轨迹、隐藏时手动判定、停止与倒流重入、同拍跳距和混合变速。
-
-P2 使用本地原始谱面单独验证变速编译。Kamisama 的 2 组 7 事件正确读入，核对第 203、204 和 207 拍的速度边界。Life Reset Button 的 3 组 136 事件正确读入。Android 未连设备，未采集真机同步与性能数据。
-
-P3 已用原始 Kamisama 曲包通过安装、原始谱面字节校验和 120 Hz 自动播放。1265 个实体中有 51 个 Anchor 和 154 个隐藏 Tick，共 885 个判定点。全量 EditMode 回归 1048 通过、19 跳过、0 失败。Hallway 原谱单独复验，848 个判定点及自动播放通过。Windows 曲库 PlayMode 5 项通过，合成谱覆盖曲线 Anchor 尾、Guide、暂停恢复、重开和结算。用户已确认 M1 验收。
-
-普通长条头到达判定线后固定在线上，可见性跟随当前连接片段，尾节点到线时退场。合成谱回归覆盖经过 Anchor 继续显示、变速组隐藏与恢复、尾部退场。全量 EditMode 回归 1053 通过、19 跳过、0 失败，包含原始 Kamisama 曲包。修复后的原谱画面待人工复核。
-
-P3 后续全量 EditMode 回归 1058 通过、19 跳过、0 失败。合成谱覆盖可见 Tick 的曲线位置和双组变速、阶跃两侧的命中位置、Guide 末端的独立手动输入以及跨链样式透明度。原始 Kamisama 曲包再次通过导入和自动播放，仍为 885 个判定点。
-
-P4 已用校验过 SHA-256 的 Life Reset Button 原始 LevelData 完成 120 Hz 自动播放，8576 个实体、1837 个判定点。Kamisama 与 Hallway 原谱再次通过，分别为 885 和 848 个判定点。合成输入覆盖普通和高亮 HeadTrace 的早触、晚触和超窗，以及独立 Tick 重开后的接触清除。全量 EditMode 回归 1098 通过、19 跳过、0 失败，Windows 曲库 PlayMode 5 项通过。Life Reset Button 的原谱手动输入、画面与 Android 表现仍待验收。
-
-独立 Release、HeadRelease 和 TailTap 的合成输入验证覆盖了跨帧抬手、松手头漏判后的条身接触、隐藏 Tick 和尾部重新按下。全量 EditMode 回归 1104 通过、19 跳过、0 失败。Kamisama、Hallway、Life Reset Button 原谱再次完成自动播放。
+各阶段的回归数字和原谱核对结果见 [支持计划的验证记录](../plans/next-rush-support-plan.md#10-阶段验证记录)。

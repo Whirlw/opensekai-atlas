@@ -6,7 +6,9 @@
 - [打歌材质包后端实施方案（ZIP v1）](material-pack-backend.md)：普通媒体与声明式演出的包格式、九类素材组合、会话接口和分期验收。
 - [NextRUSH+ 完整谱面支持计划](next-rush-support-plan.md)：原生谱面兼容范围及分阶段验收。
 - [Android 延迟优化计划](android-latency-optimization-plan.md)：触控、音频与画面反馈的后续分析和验证。
-- [截图工具连续帧导出需求](screenshot-sequence-export.md)：把游戏动画导出成 PNG 序列，供宣传片使用。
-- [OpenSekai 代码规范审查与整改计划](coding-standards-audit-2026-11-20.md)：审查证据、整改优先级和验收条件。
+- [游戏内背景重做计划](live-backgrounds.md)：默认静态背景、封面框和商店动态背景的方案、几何数据和进度。
+- [多人模式计划](multiplayer-modes.md)：好友房间、AI 对战和大赛模式的方案与顺序，正式版发布后再做。
+- [代码审查最终报告（2026-12-02）](code-review-2026-12-02-final.md)：两支团队各 24 名审查员、三轮交叉复核后的合并结论，139 条问题与修复顺序；过程文档在 [archive-review-2026-12-02/](archive-review-2026-12-02/README.md)。
+- [代码审查最终报告（2026-11-20）](code-review-2026-11-20-final.md)：第一轮审查的结论与仍开放的 P2 项、专项测量。
 
-已完成或已被后续工作取代的计划见[历史归档](../archive/README.md)。
+代码审查（2026-12-02）的修复汇报与复核已结案，过程文档在 [archive-review-2026-12-02/](archive-review-2026-12-02/README.md)。成就判定口径已移到[参考 · 成就规则](../reference/achievement-rules.md)。已完成或已被后续工作取代的计划见[历史归档](../archive/README.md)。

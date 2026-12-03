@@ -20,10 +20,10 @@ namespace OpenSekai.App.UI
         /// <summary>Height under the cover for the two text lines.</summary>
         internal const float TEXT_HEIGHT = 74f;
 
-        private const float COVER_RADIUS = 18f;
+        private static float COVER_RADIUS => LibraryTheme.Radius.ROW;
         private const float CORNER = 10f;
         private const float ENTER_OFFSET = 16f;
-        private static readonly Color32 _cornerBackground = new Color32(12, 15, 20, 220);
+        private static Color32 CornerBackground => HomeTheme.Colors.WithAlpha(LibraryTheme.Colors.Ground, 220);
 
         private readonly RectTransform _holder;
         private readonly Image _cover;
@@ -35,6 +35,7 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI _artists;
         private readonly CanvasGroup _group;
         private CancellationTokenSource _coverLoad;
+        private SonolusSrl _shownCover;
         private MotionHandle _enter;
 
         internal SonolusLevelTile(RectTransform parent, Action<SonolusLevelTile> onClick)
@@ -63,10 +64,10 @@ namespace OpenSekai.App.UI
             _cover.raycastTarget = false;
             _cover.enabled = false;
             LibraryUi.Stretch(_cover.rectTransform);
-            _ring = LibraryWidgets.Shape("Ring", _holder, LibraryShapes.Ring(COVER_RADIUS, 1f), new Color32(255, 255, 255, 15));
+            _ring = LibraryWidgets.Shape("Ring", _holder, LibraryShapes.Ring(COVER_RADIUS, 1f), LibraryTheme.Colors.Control);
             LibraryUi.Stretch(_ring.rectTransform);
 
-            Image chip = LibraryWidgets.Panel("Level", _holder, 9f, _cornerBackground);
+            Image chip = LibraryWidgets.Panel("Level", _holder, 9f, CornerBackground);
             _levelChip = chip.rectTransform;
             LibraryWidgets.Place(_levelChip, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(CORNER, -CORNER), new Vector2(84f, 32f));
             _level = LibraryWidgets.Label("Label", chip.transform, string.Empty, 21f, LibraryTheme.Colors.TextPrimary,
@@ -74,9 +75,9 @@ namespace OpenSekai.App.UI
             LibraryUi.UseSpacedCondensedFont(_level, 4f);
             LibraryUi.Stretch(_level.rectTransform);
 
-            Image installed = LibraryWidgets.Panel("Installed", _holder, 16f, _cornerBackground);
+            Image installed = LibraryWidgets.Panel("Installed", _holder, 16f, CornerBackground);
             LibraryWidgets.Place(installed.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-CORNER, -CORNER), new Vector2(32f, 32f));
-            LibraryWidgets.Icon(installed.transform, LibraryIcon.Check, new Color32(123, 216, 143, 255), 22f);
+            LibraryWidgets.Icon(installed.transform, LibraryIcon.Check, LibraryTheme.Colors.Success, 22f);
             _installed = installed.gameObject;
 
             _title = LibraryWidgets.Label("Title", Body, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
@@ -91,12 +92,22 @@ namespace OpenSekai.App.UI
 
         internal void Bind(SonolusSession session, SonolusLevel level, RemoteCovers covers, bool installed)
         {
+            Bind(session.Address, level.Title, string.IsNullOrEmpty(level.Artists) ? level.Author : level.Artists,
+                "LV " + level.RatingText, level.Cover, covers, installed);
+            Level = level;
+        }
+
+        /// <summary>Shows any server's item: a website's chart as much as a Sonolus level.</summary>
+        internal void Bind(SonolusServerAddress server, string title, string subtitle, string level, SonolusSrl cover,
+            RemoteCovers covers, bool installed)
+        {
             CancelCover();
             KillEnter();
-            Level = level;
-            _title.text = level.Title;
-            _artists.text = string.IsNullOrEmpty(level.Artists) ? level.Author : level.Artists;
-            _level.text = "LV " + level.RatingText;
+            Level = null;
+            _shownCover = cover;
+            _title.text = title;
+            _artists.text = subtitle;
+            _level.text = level;
             float width = Mathf.Ceil(_level.GetPreferredValues(_level.text).x) + 24f;
             _levelChip.sizeDelta = new Vector2(Mathf.Max(64f, width), 32f);
             _installed.SetActive(installed);
@@ -104,19 +115,19 @@ namespace OpenSekai.App.UI
             _cover.sprite = null;
             _group.alpha = 1f;
 
-            if (level.Cover == null)
+            if (cover == null)
             {
                 return;
             }
 
-            if (covers.TryGetLoaded(session.Address, level.Cover, out JacketThumbnail loaded))
+            if (covers.TryGetLoaded(server, cover, out JacketThumbnail loaded))
             {
                 ShowCover(loaded);
                 return;
             }
 
             _coverLoad = new CancellationTokenSource();
-            LoadCoverAsync(session, level, covers, _coverLoad.Token).Forget();
+            LoadCoverAsync(server, cover, covers, _coverLoad.Token).Forget();
         }
 
         internal void SetInstalled(bool installed) => _installed.SetActive(installed);
@@ -140,14 +151,15 @@ namespace OpenSekai.App.UI
             _cover.sprite = null;
             _cover.enabled = false;
             Level = null;
+            _shownCover = null;
         }
 
-        private async UniTaskVoid LoadCoverAsync(SonolusSession session, SonolusLevel level, RemoteCovers covers, CancellationToken cancellationToken)
+        private async UniTaskVoid LoadCoverAsync(SonolusServerAddress server, SonolusSrl cover, RemoteCovers covers, CancellationToken cancellationToken)
         {
             try
             {
-                JacketThumbnail thumbnail = await covers.LoadAsync(session.Address, level.Cover, false, cancellationToken);
-                if (!cancellationToken.IsCancellationRequested && ReferenceEquals(Level, level))
+                JacketThumbnail thumbnail = await covers.LoadAsync(server, cover, false, cancellationToken);
+                if (!cancellationToken.IsCancellationRequested && ReferenceEquals(_shownCover, cover))
                 {
                     ShowCover(thumbnail);
                 }

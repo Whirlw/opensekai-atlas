@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using Sekai;
 using Sekai.Live;
+using OpenSekai.Shared.UI;
 using Sekai.UI;
 using TMPro;
 using UnityEditor;
@@ -40,20 +41,23 @@ namespace OpenSekai.EditorTools
 		private const float COLUMN_X = -180f;
 		private const float COLUMN_WIDTH = 1000f;
 		private const float CAPTION_WIDTH = 76f;
+		private const float CHART_CAPTION_WIDTH = 112f;
 		private const float CHIP_HEIGHT = 42f;
 
 		/// <summary>Softness of the ground's mask; the edge fades over half of it.</summary>
 		private const int GROUND_SOFTNESS = 600;
 
-		// LibraryTheme.Colors.
-		private static readonly Color _ground = new Color32(12, 15, 20, 255);
-		private static readonly Color _coverPlaceholder = new Color32(37, 44, 56, 255);
-		private static readonly Color _hairline = new Color32(255, 255, 255, 20);
-		private static readonly Color _textPrimary = new Color32(242, 244, 247, 255);
-		private static readonly Color _textSecondary = new Color32(197, 206, 218, 255);
-		private static readonly Color _textMuted = new Color32(154, 166, 181, 255);
-		private static readonly Color _accent = new Color32(157, 184, 255, 255);
-		private static readonly Color _glow = new Color32(37, 52, 92, 255);
+		// The default preset's colors are baked into the prefab; every graphic also carries a
+		// UiPaletteTint, so at run time it follows the preset in use.
+		private const UiColorToken GROUND = UiColorToken.Ground;
+		private const UiColorToken COVER_PLACEHOLDER = UiColorToken.CoverPlaceholder;
+		private const UiColorToken HAIRLINE = UiColorToken.Overlay;
+		private const UiColorToken TEXT_PRIMARY = UiColorToken.TextPrimary;
+		private const UiColorToken TEXT_SECONDARY = UiColorToken.TextSecondary;
+		private const UiColorToken TEXT_MUTED = UiColorToken.TextMuted;
+		private const UiColorToken ACCENT = UiColorToken.Accent;
+		private const UiColorToken GLOW = UiColorToken.AccentGlow;
+		private const float HAIRLINE_ALPHA = 20f / 255f;
 
 		private static TMP_FontAsset _bold;
 		private static TMP_FontAsset _medium;
@@ -306,10 +310,10 @@ namespace OpenSekai.EditorTools
 			groundMask.gameObject.AddComponent<RectMask2D>().softness = new Vector2Int(0, GROUND_SOFTNESS);
 			RectTransform ground = Node("Ground", groundMask);
 			Stretch(ground);
-			AddImage(ground, null, _ground);
-			Image glowMain = AddImage(Node("GlowMain", ground), LoadSprite("ml_glow"), WithAlpha(_glow, 0.62f));
+			AddImage(ground, null, GROUND);
+			Image glowMain = AddImage(Node("GlowMain", ground), LoadSprite("ml_glow"), GLOW, 0.62f, follow: false);
 			Place(glowMain.rectTransform, new Vector2(JACKET_X + 40f, 40f), new Vector2(1700f, 1700f));
-			Image glowSecondary = AddImage(Node("GlowSecondary", ground), LoadSprite("ml_glow"), WithAlpha(_accent, 0.08f));
+			Image glowSecondary = AddImage(Node("GlowSecondary", ground), LoadSprite("ml_glow"), ACCENT, 0.08f, follow: false);
 			Place(glowSecondary.rectTransform, new Vector2(420f, -360f), new Vector2(1200f, 1200f));
 
 			// Jacket: shadow, rounded mask, hairline.
@@ -318,11 +322,11 @@ namespace OpenSekai.EditorTools
 			CanvasGroup jacketGroup = jacketGroupRect.gameObject.AddComponent<CanvasGroup>();
 			jacketGroup.blocksRaycasts = false;
 
-			Image shadow = AddImage(Node("Shadow", jacketGroupRect), LoadSprite("ml_shadow28"), new Color(0f, 0f, 0f, 0.42f));
+			Image shadow = AddImage(Node("Shadow", jacketGroupRect), LoadSprite("ml_shadow28"), UiColorToken.Shade, 0.42f);
 			shadow.type = Image.Type.Sliced;
 			Place(shadow.rectTransform, new Vector2(0f, -8f), new Vector2(JACKET_SIZE + 80f, JACKET_SIZE + 80f));
 
-			Image maskImage = AddImage(Node("JacketMask", jacketGroupRect), LoadSprite("ml_round28"), _coverPlaceholder);
+			Image maskImage = AddImage(Node("JacketMask", jacketGroupRect), LoadSprite("ml_round28"), COVER_PLACEHOLDER);
 			maskImage.type = Image.Type.Sliced;
 			Place(maskImage.rectTransform, Vector2.zero, new Vector2(JACKET_SIZE, JACKET_SIZE));
 			maskImage.gameObject.AddComponent<Mask>().showMaskGraphic = true;
@@ -332,7 +336,7 @@ namespace OpenSekai.EditorTools
 			CustomRawImage jacket = jacketRect.gameObject.AddComponent<CustomRawImage>();
 			jacket.raycastTarget = false;
 
-			Image outline = AddImage(Node("Outline", jacketGroupRect), LoadSprite("ml_ring28"), _hairline);
+			Image outline = AddImage(Node("Outline", jacketGroupRect), LoadSprite("ml_ring28"), HAIRLINE, HAIRLINE_ALPHA);
 			outline.type = Image.Type.Sliced;
 			Place(outline.rectTransform, Vector2.zero, new Vector2(JACKET_SIZE, JACKET_SIZE));
 
@@ -348,25 +352,25 @@ namespace OpenSekai.EditorTools
 			RectTransform diffRect = Node("Difficulty", tagRow);
 			LeftAt(diffRect, 0f, new Vector2(148f, CHIP_HEIGHT));
 			UIPartsMusicDifficulty difficulty = diffRect.gameObject.AddComponent<UIPartsMusicDifficulty>();
-			Image chipFill = AddImage(Node("Fill", diffRect), LoadSprite("ml_round8"), WithAlpha(_textSecondary, 0.14f));
+			Image chipFill = AddImage(Node("Fill", diffRect), LoadSprite("ml_round8"), TEXT_SECONDARY, 0.14f, follow: false);
 			chipFill.type = Image.Type.Sliced;
 			Stretch(chipFill.rectTransform);
-			Image chipRing = AddImage(Node("Ring", diffRect), LoadSprite("ml_ring8"), WithAlpha(_textSecondary, 0.5f));
+			Image chipRing = AddImage(Node("Ring", diffRect), LoadSprite("ml_ring8"), TEXT_SECONDARY, 0.5f, follow: false);
 			chipRing.type = Image.Type.Sliced;
 			Stretch(chipRing.rectTransform);
-			CustomTextMesh diffText = AddText(Node("Label", diffRect), _condensed, 28f, _textSecondary, TextAlignmentOptions.Center, 6f);
+			CustomTextMesh diffText = AddText(Node("Label", diffRect), _condensed, 28f, TEXT_SECONDARY, TextAlignmentOptions.Center, 6f, follow: false);
 			Stretch(diffText.rectTransform);
 			diffText.fontSizeMin = 18f;
 			diffText.margin = new Vector4(12f, 0f, 12f, 0f);
 
-			CustomTextMesh level = AddText(Node("Level", tagRow), _condensed, 30f, _textSecondary, TextAlignmentOptions.Left, 2f);
+			CustomTextMesh level = AddText(Node("Level", tagRow), _condensed, 30f, TEXT_SECONDARY, TextAlignmentOptions.Left, 2f);
 			LeftAt(level.rectTransform, 166f, new Vector2(120f, CHIP_HEIGHT));
 			level.enableAutoSizing = false;
 
 			RectTransform ribbonRect = Node("CollaborationRibbon", tagRow);
 			LeftAt(ribbonRect, 300f, new Vector2(400f, CHIP_HEIGHT));
 			UIPartsMusicCollaborationRibbon ribbon = ribbonRect.gameObject.AddComponent<UIPartsMusicCollaborationRibbon>();
-			CustomTextMesh ribbonText = AddText(Node("Text", ribbonRect), _medium, 22f, _textMuted, TextAlignmentOptions.Left, 0f);
+			CustomTextMesh ribbonText = AddText(Node("Text", ribbonRect), _medium, 22f, TEXT_MUTED, TextAlignmentOptions.Left, 0f);
 			Stretch(ribbonText.rectTransform);
 			ribbonText.enableAutoSizing = false;
 			SetField(ribbon, "collaborationText", ribbonText);
@@ -375,11 +379,11 @@ namespace OpenSekai.EditorTools
 
 			// Row 1: title, with the accent rule under it.
 			RectTransform titleRow = Row("TitleRow", column, 82f, 92f);
-			CustomTextMesh title = AddText(Node("Title", titleRow), _bold, 64f, _textPrimary, TextAlignmentOptions.Left, 0f);
+			CustomTextMesh title = AddText(Node("Title", titleRow), _bold, 64f, TEXT_PRIMARY, TextAlignmentOptions.Left, 0f);
 			Stretch(title.rectTransform);
 			title.fontSizeMin = 34f;
 
-			Image rule = AddImage(Node("Rule", titleRow), LoadSprite("ml_round2"), _accent);
+			Image rule = AddImage(Node("Rule", titleRow), LoadSprite("ml_round2"), ACCENT, follow: false);
 			rule.type = Image.Type.Sliced;
 			RectTransform ruleRect = rule.rectTransform;
 			ruleRect.anchorMin = ruleRect.anchorMax = new Vector2(0f, 0.5f);
@@ -390,16 +394,16 @@ namespace OpenSekai.EditorTools
 			// Row 2: credits. Row 3: chart credits. Captions in the muted color, values beside them.
 			RectTransform musicInfo = Row("MusicInfo", column, -34f, 88f);
 			Caption(musicInfo, "创作", 22f);
-			CustomTextMesh creator = AddText(Node("Creator", musicInfo), _medium, 26f, _textSecondary, TextAlignmentOptions.Left, 0f);
+			CustomTextMesh creator = AddText(Node("Creator", musicInfo), _medium, 26f, TEXT_SECONDARY, TextAlignmentOptions.Left, 0f);
 			ValueLine(creator.rectTransform, 22f, 40f);
 			Caption(musicInfo, "演唱", -22f);
-			CustomTextMesh singer = AddText(Node("Singer", musicInfo), _medium, 26f, _textSecondary, TextAlignmentOptions.Left, 0f);
+			CustomTextMesh singer = AddText(Node("Singer", musicInfo), _medium, 26f, TEXT_SECONDARY, TextAlignmentOptions.Left, 0f);
 			ValueLine(singer.rectTransform, -22f, 40f);
 
 			RectTransform scoreInfo = Row("ScoreInfo", column, -112f, 44f);
-			GameObject scoreCaption = Caption(scoreInfo, "谱面", 0f);
-			CustomTextMesh scoreCreator = AddText(Node("ScoreCreator", scoreInfo), _medium, 26f, _textSecondary, TextAlignmentOptions.Left, 0f);
-			ValueLine(scoreCreator.rectTransform, 0f, 40f);
+			GameObject scoreCaption = Caption(scoreInfo, "谱面作者", 0f, CHART_CAPTION_WIDTH);
+			CustomTextMesh scoreCreator = AddText(Node("ScoreCreator", scoreInfo), _medium, 26f, TEXT_SECONDARY, TextAlignmentOptions.Left, 0f);
+			ValueLine(scoreCreator.rectTransform, 0f, 40f, CHART_CAPTION_WIDTH);
 
 			SetField(view, "viewGroup", viewGroup);
 			SetField(view, "band", groundMask);
@@ -436,10 +440,19 @@ namespace OpenSekai.EditorTools
 
 		// ------------------------------------------------------------------ nodes
 
-		private static Color WithAlpha(Color color, float alpha)
+		/// <summary>
+		/// The default preset's <paramref name="token"/> at <paramref name="alpha"/>, set on the graphic. With
+		/// <paramref name="follow"/> the graphic also follows the preset in use; without, the view colors it.
+		/// </summary>
+		private static void Paint(Graphic graphic, UiColorToken token, float alpha, bool follow)
 		{
+			Color color = UiPalette.Default.Get(token);
 			color.a = alpha;
-			return color;
+			graphic.color = color;
+			if (follow)
+			{
+				graphic.gameObject.AddComponent<UiPaletteTint>().Bind(token, true);
+			}
 		}
 
 		private static RectTransform Node(string name, Transform parent)
@@ -488,36 +501,36 @@ namespace OpenSekai.EditorTools
 		}
 
 		/// <summary>A muted caption at the start of a credit line, centred on <paramref name="y"/>.</summary>
-		private static GameObject Caption(RectTransform row, string text, float y)
+		private static GameObject Caption(RectTransform row, string text, float y, float width = CAPTION_WIDTH)
 		{
-			CustomTextMesh caption = AddText(Node("Caption", row), _medium, 22f, _textMuted, TextAlignmentOptions.Left, 0f);
+			CustomTextMesh caption = AddText(Node("Caption", row), _medium, 22f, TEXT_MUTED, TextAlignmentOptions.Left, 0f);
 			caption.enableAutoSizing = false;
 			caption.text = text;
-			LeftAt(caption.rectTransform, 0f, new Vector2(CAPTION_WIDTH, 40f));
+			LeftAt(caption.rectTransform, 0f, new Vector2(width, 40f));
 			caption.rectTransform.anchoredPosition = new Vector2(0f, y);
 			return caption.gameObject;
 		}
 
 		/// <summary>A credit value after its caption, centred on <paramref name="y"/>.</summary>
-		private static void ValueLine(RectTransform rect, float y, float height)
+		private static void ValueLine(RectTransform rect, float y, float height, float captionWidth = CAPTION_WIDTH)
 		{
 			rect.anchorMin = new Vector2(0f, 0.5f);
 			rect.anchorMax = new Vector2(1f, 0.5f);
 			rect.pivot = new Vector2(0f, 0.5f);
-			rect.anchoredPosition = new Vector2(CAPTION_WIDTH, y);
-			rect.sizeDelta = new Vector2(-CAPTION_WIDTH, height);
+			rect.anchoredPosition = new Vector2(captionWidth, y);
+			rect.sizeDelta = new Vector2(-captionWidth, height);
 		}
 
-		private static Image AddImage(RectTransform rect, Sprite sprite, Color color)
+		private static Image AddImage(RectTransform rect, Sprite sprite, UiColorToken token, float alpha = 1f, bool follow = true)
 		{
 			Image image = rect.gameObject.AddComponent<Image>();
 			image.sprite = sprite;
-			image.color = color;
+			Paint(image, token, alpha, follow);
 			image.raycastTarget = false;
 			return image;
 		}
 
-		private static CustomTextMesh AddText(RectTransform rect, TMP_FontAsset font, float size, Color color, TextAlignmentOptions alignment, float spacing)
+		private static CustomTextMesh AddText(RectTransform rect, TMP_FontAsset font, float size, UiColorToken token, TextAlignmentOptions alignment, float spacing, bool follow = true)
 		{
 			CustomTextMesh text = rect.gameObject.AddComponent<CustomTextMesh>();
 			text.font = font;
@@ -525,7 +538,7 @@ namespace OpenSekai.EditorTools
 			text.enableAutoSizing = true;
 			text.fontSizeMax = size;
 			text.fontSizeMin = Mathf.Round(size * 0.6f);
-			text.color = color;
+			Paint(text, token, 1f, follow);
 			text.alignment = alignment;
 			text.characterSpacing = spacing;
 			text.textWrappingMode = TextWrappingModes.NoWrap;
