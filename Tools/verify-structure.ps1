@@ -332,3 +332,6 @@ if ($issues.Count -gt 0) {
     $issues | ForEach-Object { Write-Host $_ }
     exit 1
 }
+# GitHub Actions ends a pwsh step with `exit $LASTEXITCODE`, and git check-ignore leaves 1 behind when
+# nothing is ignored.
+exit 0
