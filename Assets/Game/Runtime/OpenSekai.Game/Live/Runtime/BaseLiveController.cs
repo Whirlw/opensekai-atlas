@@ -200,6 +200,7 @@ namespace Sekai.Core.Live
 			}
 
 			ApplicationLocalSettings localSettings = ApplicationLocalSettings.LoadFromStorage();
+			LiveOrientationLock.Lock(localSettings.LockOrientationDuringLive);
 			ApplicationLocalSettings.VolumeSettings liveVolume = localSettings.LiveVolume ?? localSettings.SetupLiveVolume();
 			SoundManager.Instance.SetupVolume(1f, liveVolume.Bgm, liveVolume.Se, liveVolume.Voice);
 
@@ -707,6 +708,7 @@ namespace Sekai.Core.Live
 			SoundManager.Instance.StopAll();
 			GarbageCollector.GCMode = GarbageCollector.Mode.Enabled;
 			Screen.sleepTimeout = SleepTimeout.SystemSetting;
+			LiveOrientationLock.Release();
 			ScreenConfig.ResetResolution();
 
 			if (BackgroundTexture != null)

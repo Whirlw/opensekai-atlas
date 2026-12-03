@@ -16,6 +16,9 @@ namespace Sekai
 		/// <summary>识别剪贴板: on opening and on coming back, offer a copied 段位 or level link.</summary>
 		public bool DetectClipboard { get; set; } = true;
 
+		/// <summary>游玩期间关闭自动旋转: hold the screen on its landscape side while a live plays.</summary>
+		public bool LockOrientationDuringLive { get; set; } = true;
+
 		public class VolumeSettings
 		{
 						private float _bgm = 1f;
