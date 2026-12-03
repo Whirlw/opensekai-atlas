@@ -8,8 +8,6 @@ Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。
 
 **当前项目版本 1.0.3** · [Android 下载](https://github.com/Whirlw/opensekai-atlas/releases) · [游玩指南](docs/guides/play-a-chart.md)
 
-<img src="docs/images/promo/hero.gif" width="640" alt="新一代 Sekai 模拟器：打歌画面与全新界面" />
-
 ## 游戏功能
 
 ### 在游戏里找谱
@@ -48,6 +46,9 @@ Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。
 - **剪辑练习**。截取一段谱面，按倍速序列反复练习。
 - **商店**。用打歌得到的金币兑换头像、主题和动态背景。
 - **管理自己的曲库**。导入、导出或删除曲包，按标题、等级或最近修改排序，切换网格或栏目视图。曲库会记住排序、分组和视图。支持 Open Sekai 曲包（`.oskp` 或符合该曲包格式的 `.zip`），桌面编辑器中也可以导入文件夹。
+- **申请 Ranked 谱面**。其他 Sonolus 服务器上的谱面可以在仓库提 issue 申请收录，获批后随下一个版本成为 Ranked，成绩计入 Ranking Score。 [申请 Ranked](CONTRIBUTING.md#申请-ranked)
+- **定做段位牌**。为自己定稿的段位申请一枚专门绘制的特殊段位牌，获批后随下一个版本生效。 [段位特殊奖牌](CONTRIBUTING.md#段位特殊奖牌)
+- **资源包编辑器**。在浏览器里制作和修改资源包，一边播放谱面一边预览音符、判定文字和打击特效，改好后导出 ZIP 直接导入游戏。 [在线使用](https://opensekai-skin-editor.pages.dev/) · [源码仓库](https://github.com/Whirlw/opensekai-skin-editor)
 
 ## 开始游玩
 
