@@ -86,6 +86,9 @@ namespace OpenSekai.EditorTools
                 EditorApplication.Exit(1);
             }
 
+            // game-ci's build validation fails a custom build method's run unless the log carries
+            // this exact text (its own build method prints it on success).
+            Debug.Log("[CliBuild] Build succeeded!");
             EditorApplication.Exit(0);
         }
 

@@ -76,6 +76,8 @@ opensekai.com 和 Sonolus 服务器都在游戏内浏览和下载，两个平台
   类型的地方要包在 `#if UNITY_ANDROID` 里（参照 `BrandIconExporter`）。
 - **export 报 `Machine bindings don't match`**：说明 Unity 读到了机器绑定的 `.ulf`。确认 workflow 没有传
   `UNITY_LICENSE`，激活用的是 `UNITY_EMAIL` 和 `UNITY_PASSWORD`。
+- **export 的 Unity 日志显示 `result=Succeeded`，game-ci 却报 `There was an error building the project`**：
+  game-ci 靠日志里的 `Build succeeded!` 判断成功，`CliBuild.Build` 成功时必须打印这一句，不要删。
 - **export 磁盘空间不足**：先检查 `free-disk-space` 这一步有没有正常执行。
 - **xcodebuild 报签名错误**：确认命令带着 `CODE_SIGNING_ALLOWED=NO`。项目没有开自动签名
   （`appleEnableAutomaticSigning: 0`），不要在 ProjectSettings 里填 Team ID。
