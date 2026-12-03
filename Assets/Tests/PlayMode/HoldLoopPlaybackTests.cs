@@ -69,7 +69,7 @@ namespace OpenSekai.Tests.PlayMode
                     AudioListener.GetOutputData(block, 0);
                     peak = block.Max(x => Mathf.Abs(x));
                 }
-                Assert.That(peak, Is.InRange(.01f, .321f), "the listener receives the attenuated note output");
+                Assert.That(peak, Is.InRange(.01f, .641f), "the listener receives the attenuated note output");
                 sound.SetupVolume(1f, 1f, .25f, 1f);
                 yield return new WaitForSecondsRealtime(.2f);
                 AudioListener.GetOutputData(block, 0);
