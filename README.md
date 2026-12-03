@@ -2,29 +2,58 @@
 
 # Open Sekai Atlas
 
-Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。你可以在游戏里搜索、试听并下载谱面，也可以导入自己的曲包。下载到曲库的谱面可以离线游玩。
+Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。你可以在游戏里搜索、试听并下载谱面，也可以导入自己的曲包。下载到曲库的谱面可以离线游玩。全部功能免费，没有广告和会员。
 
 本项目基于上游 [cubeww/OpenSekai](https://github.com/cubeww/OpenSekai) 进行大规模重构与扩展。
 
 **当前项目版本 1.0.0** · [Android 下载](https://github.com/Whirlw/opensekai-atlas/releases) · [游玩指南](docs/guides/play-a-chart.md)
 
+<img src="docs/images/promo/hero.gif" width="640" alt="新一代 Sekai 模拟器：打歌画面与全新界面" />
+
 ## 游戏功能
 
+### 在游戏里找谱
+
+添加 Sonolus 服务器后，可以浏览推荐栏目、用关键词或高级筛选找谱，在详情页试听、查看评论和排行榜，再下载、更新或直接开打。未下载的谱面可临时游玩，打完可直接保存到曲库。也可以添加网页下载站。 [服务器使用指南](docs/guides/server-chart-downloads.md)
+
+<img src="docs/images/promo/servers.gif" width="640" alt="添加 Sonolus 服务器，浏览社区谱面，试听、下载或临时游玩" />
+
+### 原生支持 Next SEKAI 系谱面
+
+游戏支持 Open Sekai 曲包，以及 Next SEKAI、Next RUSH 和 NextRUSH+ 的普通谱。可从 Next SEKAI 官方服直接游玩或下载到曲库。本地引擎支持变速、弯曲长条、多彩引导线、下划键和伤害键。遇到动态舞台或非零音符高度时，游戏会提示原因。 [服务器游玩与下载](docs/guides/server-chart-downloads.md) · [NextRUSH+ 兼容清单](docs/architecture/next-rush-compatibility.md) · [曲包格式](docs/architecture/chart-package.md)
+
+<img src="docs/images/promo/charts.gif" width="640" alt="Next SEKAI 系谱面：多彩引导线、下划键、伤害键" />
+
+### 资源包与手感
+
+导入资源包，按类别替换音符、打击特效、判定、轨道、HUD、音效和背景，也可以混搭不同资源包。可以调节音符流速、判定延迟、同时押线、2D MV 亮度、音乐与音效音量。帧率可跟随屏幕，也可设为 90、120、144、165、185 或 240 FPS，实际表现取决于设备。 [资源包页面](docs/architecture/resource-pack-screen.md) · [设置项](docs/reference/live-settings.md)
+
+<img src="docs/images/promo/skins.gif" width="640" alt="资源包：音符、打击特效、判定和背景" />
+
+### Ranking Score 与成就
+
+结算显示分数、评级、最大连击和判定分布。手动完成的成绩保存在本地，最好的 30 张谱面合计成 Ranking Score，并按分段显示评级徽章。打歌还会解锁成就、奖牌和头像。 [成就规则](docs/reference/achievement-rules.md)
+
+<img src="docs/images/promo/ranking.gif" width="640" alt="ALL PERFECT 结算、Ranking Score 评级与成就" />
+
+### 段位
+
+把几首谱面和通过条件组成一个段位，连续挑战，通过后取得段位牌。段位可以复制成一段文字分享，别人粘贴后就能保存。复制段位后切回游戏，游戏也会询问是否导入。
+
+<img src="docs/images/promo/dan.gif" width="640" alt="自由制作与分享段位" />
+
+### 更多
+
 - **手动打歌与自动演示**。在手动模式挑战点按、长条、划键和摩擦键，也可以用自动模式观看整张谱面的演出。演奏中可以暂停、继续或重开。
-- **结算与本地成绩**。结算显示分数、评级、最大连击和判定分布。手动完成的成绩保存在本地。
-- **游戏内找谱**。添加 Sonolus 服务器后，可以浏览推荐栏目、用关键词或高级筛选找谱，在详情页试听、查看评论和排行榜，再下载、更新或直接开打。未下载的谱面可临时游玩，打完可直接保存到曲库。也可以添加网页下载站。
+- **剪辑练习**。截取一段谱面，按倍速序列反复练习。
+- **商店**。用打歌得到的金币兑换头像、主题和动态背景。
 - **管理自己的曲库**。导入、导出或删除曲包，按标题、等级或最近修改排序，切换网格或栏目视图。曲库会记住排序、分组和视图。支持 Open Sekai 曲包（`.oskp` 或符合该曲包格式的 `.zip`），桌面编辑器中也可以导入文件夹。
-- **自定义手感和画面**。调节音符流速、判定延迟、同时押线、2D MV 亮度、音乐与音效音量，选择音符皮肤、打击音与打击特效。帧率可跟随屏幕，也可设为 90、120、144、165、185 或 240 FPS，实际表现取决于设备。
 
 ## 开始游玩
 
 1. 在 [GitHub Releases](https://github.com/Whirlw/opensekai-atlas/releases) 下载已发布的 APK。Android 版面向 Android 8.0（API 26）及以上的 ARM64 设备。
 2. 已有曲包时，从首页打开「曲库」并选择「导入 ZIP」。想找新谱时，从首页打开「服务器」，添加你使用的 Sonolus 服务器，然后打开谱面详情下载或游玩。 [服务器使用指南](docs/guides/server-chart-downloads.md)
 3. 在曲库选择「手动」或「自动」。第一次游玩时可在「设置」里调整流速和判定延迟。
-
-## 谱面兼容性
-
-游戏支持 Open Sekai 曲包，以及 Next SEKAI、Next RUSH 和 NextRUSH+ 的普通谱。可从 Next SEKAI 官方服直接游玩或下载到曲库。遇到动态舞台或非零音符高度时，游戏会提示原因。本地引擎支持变速、弯曲长条、装饰引导线和伤害键。 [服务器游玩与下载](docs/guides/server-chart-downloads.md) · [NextRUSH+ 兼容清单](docs/architecture/next-rush-compatibility.md) · [曲包格式](docs/architecture/chart-package.md)
 
 ## 从源码运行
 
