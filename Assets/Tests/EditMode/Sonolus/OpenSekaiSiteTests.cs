@@ -139,7 +139,27 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(detail.UpdatedAt, Is.Null);
             Assert.That(detail.Views, Is.EqualTo(39));
             Assert.That(detail.AudioUrl, Is.EqualTo("/web-api/chart-media.php?id=1102&kind=audio"));
+            Assert.That(detail.FillerSeconds, Is.Zero, "no filler when the detail names none");
             Assert.Throws<InvalidDataException>(() => OpenSekaiChartDetail.Parse(Ok(data), 761), "an answer about another chart");
+        }
+
+        [Test]
+        public void PreviewStartsPastTheLeadingSilence()
+        {
+            JObject item = Item(1100);
+            item["previewClimaxSec"] = null;
+            var data = new JObject { ["chart"] = item, ["detail"] = JObject.Parse(@"{ ""fillerSec"": 9.2, ""previewMode"": ""midpoint-fallback"" }") };
+            OpenSekaiChartDetail detail = OpenSekaiChartDetail.Parse(Ok(data), 1100);
+            Assert.That(detail.FillerSeconds, Is.EqualTo(9.2));
+            Assert.That(detail.PreviewStartSeconds, Is.EqualTo(9.2), "most charts set no preview point: past the filler, as the site's player starts");
+
+            item["previewStartSec"] = 111;
+            Assert.That(OpenSekaiChartDetail.Parse(Ok(data), 1100).PreviewStartSeconds, Is.EqualTo(111d), "a preview point past the filler is kept");
+            item["previewStartSec"] = 1;
+            Assert.That(OpenSekaiChartDetail.Parse(Ok(data), 1100).PreviewStartSeconds, Is.EqualTo(9.2), "a point inside the filler would start on silence");
+
+            data["detail"]["fillerSec"] = -3;
+            Assert.That(OpenSekaiChartDetail.Parse(Ok(data), 1100).FillerSeconds, Is.Zero, "a broken filler is ignored");
         }
 
         [Test]

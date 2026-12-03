@@ -148,6 +148,15 @@ namespace OpenSekai.Infrastructure.OpenSekaiSite
         /// <summary>The song, as a path on the site that redirects to the stored file.</summary>
         public string AudioUrl { get; private set; }
 
+        /// <summary>
+        /// The silence before the song in its audio (the package's <c>fillerSec</c>, 7–10 s on most
+        /// charts), which the site's player skips while its 跳过前置静音 is on, as it is by default; 0 when none.
+        /// </summary>
+        public double FillerSeconds { get; private set; }
+
+        /// <summary>Where a preview of the song starts: the chart's preview point, but never inside the leading filler.</summary>
+        internal double PreviewStartSeconds => Math.Max(Chart.PreviewSeconds ?? 0d, FillerSeconds);
+
         /// <summary>The chart's own text and the detail's, run together: what the fonts need before the page draws it.</summary>
         internal string ShownText => string.Concat(Chart?.ShownText, OriginalTitle, Description, Charter,
             string.Concat(Composer, Lyricist, Arranger, Singer));
@@ -176,7 +185,8 @@ namespace OpenSekai.Infrastructure.OpenSekaiSite
                 Views = Math.Max(0, OpenSekaiChart.Integer(detail["views"]) ?? 0),
                 Downloads = Math.Max(0, OpenSekaiChart.Integer(detail["downloads"]) ?? 0),
                 CommentsCount = Math.Max(0, OpenSekaiChart.Integer(detail["commentsCount"]) ?? 0),
-                AudioUrl = OpenSekaiChart.SitePath(OpenSekaiChart.Text(detail["audioUrl"]))
+                AudioUrl = OpenSekaiChart.SitePath(OpenSekaiChart.Text(detail["audioUrl"])),
+                FillerSeconds = OpenSekaiChart.Real(detail["fillerSec"]) ?? 0d
             };
         }
 

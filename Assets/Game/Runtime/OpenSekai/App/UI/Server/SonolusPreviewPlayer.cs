@@ -13,7 +13,8 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// Plays a level's preview clip from the server (falling back to the start of its music when
     /// the server has no preview). The clip is downloaded to the cache, decoded by Unity and looped
-    /// at the 音乐音量 setting with a short fade at each end.
+    /// at the 音乐音量 setting with a short fade at each end. A whole song can loop back to a point
+    /// past the silence ahead of it rather than to its start.
     /// </summary>
     internal sealed class SonolusPreviewPlayer : MonoBehaviour
     {
@@ -29,6 +30,15 @@ namespace OpenSekai.App.UI
         private float _fade;
         private bool _stopping;
 
+        /// <summary>Where the clip restarts after reaching its end; 0 to loop the whole clip.</summary>
+        private float _loopStart;
+
+        /// <summary>
+        /// Whether playback has reached <see cref="_loopStart"/> since the last seek, so that a time
+        /// before it means the clip looped, not that a seek has yet to show in <see cref="AudioSource.time"/>.
+        /// </summary>
+        private bool _pastLoopStart;
+
         /// <summary>Raised when playback starts, stops or fails; the argument is whether it is playing.</summary>
         internal event Action<bool> StateChanged;
 
@@ -36,10 +46,11 @@ namespace OpenSekai.App.UI
 
         internal bool IsLoading => _load != null;
 
-        internal void Play(SonolusServerAddress server, SonolusLevel level) => Play(server, level?.Preview ?? level?.Bgm, 0f);
+        internal void Play(SonolusServerAddress server, SonolusLevel level) => Play(server, level?.Preview ?? level?.Bgm, 0f, 0f);
 
-        /// <param name="startSeconds">Where in the clip to start, as for a whole song with a preview point; 0 when past its end.</param>
-        internal void Play(SonolusServerAddress server, SonolusSrl resource, float startSeconds)
+        /// <param name="startSeconds">Where in the clip to start, as for a whole song with a preview point; <paramref name="loopStartSeconds"/> when past its end.</param>
+        /// <param name="loopStartSeconds">Where the clip restarts after its end, as past a song's leading silence; 0 when past its end.</param>
+        internal void Play(SonolusServerAddress server, SonolusSrl resource, float startSeconds, float loopStartSeconds)
         {
             Stop(false);
             if (server == null || resource == null)
@@ -49,7 +60,7 @@ namespace OpenSekai.App.UI
             }
 
             _load = new CancellationTokenSource();
-            LoadAsync(server, resource, Mathf.Max(0f, startSeconds), _load.Token).Forget();
+            LoadAsync(server, resource, Mathf.Max(0f, startSeconds), Mathf.Max(0f, loopStartSeconds), _load.Token).Forget();
         }
 
         /// <param name="fade">Fade out rather than cut.</param>
@@ -81,7 +92,7 @@ namespace OpenSekai.App.UI
             StateChanged?.Invoke(false);
         }
 
-        private async UniTaskVoid LoadAsync(SonolusServerAddress server, SonolusSrl resource, float startSeconds, CancellationToken cancellationToken)
+        private async UniTaskVoid LoadAsync(SonolusServerAddress server, SonolusSrl resource, float startSeconds, float loopStartSeconds, CancellationToken cancellationToken)
         {
             string path = null;
             try
@@ -123,7 +134,7 @@ namespace OpenSekai.App.UI
                         return;
                     }
 
-                    StartClip(clip, startSeconds, path);
+                    StartClip(clip, startSeconds, loopStartSeconds, path);
                     path = null;
                 }
             }
@@ -149,7 +160,7 @@ namespace OpenSekai.App.UI
             _load = null;
         }
 
-        private void StartClip(AudioClip clip, float startSeconds, string file)
+        private void StartClip(AudioClip clip, float startSeconds, float loopStartSeconds, string file)
         {
             if (_source == null)
             {
@@ -167,7 +178,9 @@ namespace OpenSekai.App.UI
             _source.volume = 0f;
             _fade = 0f;
             _stopping = false;
-            _source.time = startSeconds < clip.length - 1f ? startSeconds : 0f;
+            _loopStart = loopStartSeconds < clip.length - 1f ? loopStartSeconds : 0f;
+            _pastLoopStart = false;
+            _source.time = startSeconds < clip.length - 1f ? startSeconds : _loopStart;
             _source.Play();
             _load?.Dispose();
             _load = null;
@@ -181,6 +194,20 @@ namespace OpenSekai.App.UI
             if (_source == null || !_source.isPlaying)
             {
                 return;
+            }
+
+            if (_loopStart > 0f)
+            {
+                if (_source.time >= _loopStart)
+                {
+                    _pastLoopStart = true;
+                }
+                else if (_pastLoopStart)
+                {
+                    // Looped back to the clip's start: past the silence again.
+                    _source.time = _loopStart;
+                    _pastLoopStart = false;
+                }
             }
 
             float step = Time.unscaledDeltaTime / FADE;

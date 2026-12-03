@@ -18,7 +18,8 @@ namespace OpenSekai.App.UI
     /// One opensekai.com chart, in the Sonolus level page's layout: cover and actions on the
     /// left; level, zone, title, credits, tags and the uploader's description on the right.
     /// 下载 puts the site's package into the library (游玩 downloads first when it is not there);
-    /// 试听 plays the song from the uploader's preview point. Comments and ratings stay on the
+    /// 试听 plays the song from the uploader's preview point, skipping the silence ahead of the
+    /// song as the site's own player does. Comments and ratings stay on the
     /// site, one tap away.
     /// </summary>
     internal sealed class OpenSekaiChartPage : ServerPage
@@ -770,7 +771,9 @@ namespace OpenSekai.App.UI
 
         private SonolusSrl PreviewAudio => _detail?.AudioUrl != null ? new SonolusSrl(null, _detail.AudioUrl) : null;
 
-        private float PreviewStart => (float)(_chart.PreviewSeconds ?? 0d);
+        /// <summary>The preview point past the song's leading filler; where a loop restarts is just past the filler.</summary>
+        private void PlayPreview(SonolusPreviewPlayer preview, SonolusSrl audio) =>
+            preview.Play(OpenSekaiSiteClient.Address, audio, (float)_detail.PreviewStartSeconds, (float)_detail.FillerSeconds);
 
         /// <summary>Starts the preview once each time the page is shown, as soon as the detail names the song.</summary>
         private void TryAutoPreview()
@@ -794,7 +797,7 @@ namespace OpenSekai.App.UI
             }
 
             _autoPreview = false;
-            preview.Play(OpenSekaiSiteClient.Address, audio, PreviewStart);
+            PlayPreview(preview, audio);
             ServerWidgets.SetLabelledButton(_preview, "加载试听…", LibraryIcon.Wave, LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
         }
 
@@ -819,7 +822,7 @@ namespace OpenSekai.App.UI
             }
 
             UiSound.Play(UiCue.Press);
-            preview.Play(OpenSekaiSiteClient.Address, audio, PreviewStart);
+            PlayPreview(preview, audio);
             ServerWidgets.SetLabelledButton(_preview, "加载试听…", LibraryIcon.Wave, LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
         }
 
