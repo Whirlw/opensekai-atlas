@@ -18,6 +18,9 @@ namespace OpenSekai.Tests.PlayMode
             HomeScreen.Current?.ShowHomeImmediately();
         }
 
+        [UnityOneTimeTearDown]
+        public IEnumerator LeaveLibraryScene() => LibraryTestScene.Leave();
+
         [UnityTest]
         public IEnumerator EscapeClosesDialogAndKeepsTheUnderlyingPage()
         {
@@ -59,6 +62,9 @@ namespace OpenSekai.Tests.PlayMode
 
     public sealed class ReviewInteractionTests
     {
+        [UnityOneTimeTearDown]
+        public IEnumerator LeaveLibraryScene() => LibraryTestScene.Leave();
+
         [UnityTest]
         public IEnumerator SecondPushAndBackDuringPushLeaveOneTransition()
         {

@@ -22,6 +22,7 @@ pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Mode all -IncludeExplicit  
 几点注意：
 
 - 跑完 PlayMode 后，残留的静态状态会让不相干的 EditMode 用例失败（`StallReplayTests`、`LiveContextTests`、`ShopPageTests`、`NextRushChartLoaderTests`）。先跑 EditMode，或者先 recompile 触发一次域重载。
+- PlayMode 各测试类在同一个运行里依次执行，场景和 `DontDestroyOnLoad` 对象会留给后面的类。加载了 Library 场景的测试类要加 `[UnityOneTimeTearDown]` 调用 `LibraryTestScene.Leave()`，换回空场景并关掉菜单音乐。否则菜单音乐会淡入，混进音频用例从监听器读到的输出；场景里留着名为 Library 的场景时，`SceneManager.CreateScene("Library")` 也会报错。这类问题单独跑某个类时不出现，只在全量运行时出现。
 - 从 Bash 用 Windows `powershell -File` 启动这些脚本会无声卡住，要在 PowerShell 7（`pwsh`）里运行。
 
 怀疑编辑器加载的代码和磁盘上的源码不一致时（例如截图退出 Play 模式后复测），可以先跑 `Tools/verify-editor-scripts.ps1`（需要 PowerShell 7.3 以上）。它比对游戏、编辑器与测试程序集实际加载的模块 ID、匹配的 PDB，以及其中每份项目 C# 源码的 SHA-256，也核对新增和删除的脚本。`-Repair` 在发现过期源码时定向导入并复验；省略它就只检查。这一步不是日常必需：它也会报出一些与本次改动无关的旧文件，看到时先核对再处理。

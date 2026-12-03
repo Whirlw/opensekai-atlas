@@ -55,6 +55,9 @@ namespace OpenSekai.Tests.PlayMode
             if (Directory.Exists(_historyRoot)) Directory.Delete(_historyRoot, true);
         }
 
+        [UnityOneTimeTearDown]
+        public IEnumerator LeaveLibraryScene() => LibraryTestScene.Leave();
+
         [Test]
         public void LiveBackgroundCoverFillsTheMasksAtAnySourceResolution()
         {
