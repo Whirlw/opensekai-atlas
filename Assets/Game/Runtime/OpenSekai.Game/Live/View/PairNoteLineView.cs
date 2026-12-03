@@ -31,7 +31,7 @@ namespace Sekai
 			Material = source != null ? new Material(source) : new Material(Shader.Find("Sprites/Default"));
 			renderer.sharedMaterial = Material;
 
-			Texture texture = AssetBundleUtility.LoadAsset<Texture>(LiveConfig.NoteBundleName, "simultaneousLine.png", false);
+			Texture texture = AssetBundleUtility.LoadAsset<Texture>(LiveConfig.NoteBundleName, "simultaneousLine.png");
 			if (texture != null)
 			{
 				Material.SetTexture("_MainTex", texture);

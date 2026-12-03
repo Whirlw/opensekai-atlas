@@ -101,8 +101,7 @@ namespace Sekai
 				return null;
 			}
 
-			AssetBundleLoader loader = LoadAssetBundle(bundleName);
-			return loader != null && loader.AssetBundleLoadState == AssetLoader.LoadState.Done ? loader : null;
+			return LoadAssetBundle(bundleName);
 #endif
 		}
 
@@ -122,7 +121,11 @@ namespace Sekai
 			return dot > slash && dot >= 0 ? name.Substring(0, dot) : name;
 		}
 
-		public static T LoadAsset<T>(string bundleName, string resourceName, bool disposeAssetBundle = false) where T : UnityEngine.Object
+		/// <summary>
+		/// Note assets come from Resources everywhere. Other bundle assets come from their sources in the editor and
+		/// from the packaged bundle on device, where each call adds a reference to the bundle.
+		/// </summary>
+		public static T LoadAsset<T>(string bundleName, string resourceName) where T : UnityEngine.Object
 		{
 			T resourceAsset = LoadFromResources<T>(bundleName, resourceName);
 			if (resourceAsset != null)
@@ -133,59 +136,7 @@ namespace Sekai
 #if UNITY_EDITOR
 			return TryLoadAssetFromEditorSource<T>(bundleName, resourceName);
 #else
-			AssetBundleLoader loader = LoadAssetBundle(bundleName);
-			if (loader == null || loader.AssetBundleLoadState != AssetLoader.LoadState.Done)
-			{
-				return null;
-			}
-
-			T asset = loader.LoadResource<T>(resourceName);
-			if (disposeAssetBundle)
-			{
-				UnloadAssetBundle(bundleName);
-			}
-
-			return asset;
-#endif
-		}
-
-		public static UniTask<T> LoadOrDownloadAssetAsync<T>(string bundleName, string assetName, bool disposeAssetBundle = false, CancellationToken ct = default) where T : UnityEngine.Object
-		{
-			ct.ThrowIfCancellationRequested();
-#if UNITY_EDITOR
-			return UniTask.FromResult(TryLoadAssetFromEditorSource<T>(bundleName, assetName));
-#else
-			return LoadOrDownloadAssetAsyncCore<T>(bundleName, assetName, disposeAssetBundle, ct);
-#endif
-		}
-
-#if !UNITY_EDITOR
-		private static async UniTask<T> LoadOrDownloadAssetAsyncCore<T>(string bundleName, string assetName, bool disposeAssetBundle, CancellationToken ct) where T : UnityEngine.Object
-		{
-			AssetBundleLoader loader = await LoadOrDownloadAsync(bundleName, ct);
-			ct.ThrowIfCancellationRequested();
-			if (loader == null || loader.AssetBundleLoadState != AssetLoader.LoadState.Done)
-			{
-				return null;
-			}
-
-			T asset = loader.LoadResource<T>(assetName);
-			if (disposeAssetBundle)
-			{
-				UnloadAssetBundle(bundleName);
-			}
-
-			return asset;
-		}
-#endif
-
-		public static UniTask<AssetBundleLoader> LoadOrDownloadAsync(string bundleName, CancellationToken cancellationToken = default)
-		{
-			cancellationToken.ThrowIfCancellationRequested();
-#if UNITY_EDITOR
-			return UniTask.FromResult<AssetBundleLoader>(null);
-#else
-			return UniTask.FromResult(LoadAssetBundle(bundleName));
+			return LoadAssetBundle(bundleName)?.LoadResource<T>(resourceName);
 #endif
 		}
 
@@ -197,43 +148,6 @@ namespace Sekai
 			}
 		}
 
-		public static T[] LoadAssets<T>(string bundleName, bool disposeAssetBundle = false) where T : UnityEngine.Object
-		{
-#if UNITY_EDITOR
-			return TryLoadAssetsFromEditorSource<T>(bundleName);
-#else
-			AssetBundleLoader loader = LoadAssetBundle(bundleName);
-			if (loader == null || loader.AssetBundleLoadState != AssetLoader.LoadState.Done)
-			{
-				return null;
-			}
-
-			T[] assets = loader.LoadResources<T>();
-			if (disposeAssetBundle)
-			{
-				UnloadAssetBundle(bundleName);
-			}
-
-			return assets;
-#endif
-		}
-
-		public static T[] LoadAsset<T>(string bundleName, string[] resourceNames) where T : UnityEngine.Object
-		{
-			if (resourceNames == null)
-			{
-				return null;
-			}
-
-			T[] assets = new T[resourceNames.Length];
-			for (int i = 0; i < resourceNames.Length; i++)
-			{
-				assets[i] = LoadAsset<T>(bundleName, resourceNames[i], false);
-			}
-
-			return assets;
-		}
-
 		private static AssetBundleLoader LoadAssetBundle(string bundleName)
 		{
 			if (string.IsNullOrEmpty(bundleName))
@@ -241,7 +155,7 @@ namespace Sekai
 				return null;
 			}
 
-			return AssetManager.Instance.LoadAssetBundle(bundleName, true);
+			return AssetManager.Instance.LoadAssetBundle(bundleName);
 		}
 
 #if UNITY_EDITOR
@@ -271,29 +185,6 @@ namespace Sekai
 			}
 
 			return null;
-		}
-
-		private static T[] TryLoadAssetsFromEditorSource<T>(string bundleName) where T : UnityEngine.Object
-		{
-			if (string.IsNullOrEmpty(bundleName))
-			{
-				return null;
-			}
-
-			List<T> assets = new List<T>();
-			foreach (string path in GetEditorAssetPathsForBundle(bundleName))
-			{
-				T mainAsset = AssetDatabase.LoadAssetAtPath<T>(path);
-				AddUniqueEditorAsset(assets, mainAsset);
-
-				UnityEngine.Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath(path);
-				for (int i = 0; i < subAssets.Length; i++)
-				{
-					AddUniqueEditorAsset(assets, subAssets[i] as T);
-				}
-			}
-
-			return assets.Count > 0 ? assets.ToArray() : null;
 		}
 
 		private static IEnumerable<string> GetEditorCandidateAssetPaths(string bundleName, string resourceName)
@@ -377,16 +268,6 @@ namespace Sekai
 		private static string NormalizeEditorPathPart(string value)
 		{
 			return value.Replace('\\', '/').Trim('/');
-		}
-
-		private static void AddUniqueEditorAsset<T>(List<T> assets, T asset) where T : UnityEngine.Object
-		{
-			if (asset == null || assets.Contains(asset))
-			{
-				return;
-			}
-
-			assets.Add(asset);
 		}
 #endif
 	}

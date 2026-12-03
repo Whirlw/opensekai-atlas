@@ -85,7 +85,7 @@ namespace Sekai
 
 			Material source = ResourceCatalog.LongNoteLineMaterial.Load();
 			Material = source != null ? new Material(source) : new Material(Shader.Find("Sprites/Default"));
-			Texture texture = AssetBundleUtility.LoadAsset<Texture>(LiveConfig.NoteBundleName, textureName, false);
+			Texture texture = AssetBundleUtility.LoadAsset<Texture>(LiveConfig.NoteBundleName, textureName);
 			if (texture != null)
 			{
 				Material.mainTexture = texture;

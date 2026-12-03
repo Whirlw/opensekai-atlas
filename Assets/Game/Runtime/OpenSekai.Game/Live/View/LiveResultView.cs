@@ -106,7 +106,7 @@ namespace Sekai.Live
 				_sequence = _skin.CreateSequence(key, _instance.transform, EFFECT_ORDER);
 				return;
 			}
-			GameObject prefab = AssetBundleUtility.LoadAsset<GameObject>(LiveConfig.ResultBundleName, prefabName, false);
+			GameObject prefab = AssetBundleUtility.LoadAsset<GameObject>(LiveConfig.ResultBundleName, prefabName);
 			if (prefab == null)
 			{
 				prefab = Resources.Load<GameObject>(prefabName);

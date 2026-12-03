@@ -840,29 +840,8 @@ namespace Sekai.Live
 
 		private Texture2D LoadJacketTexture()
 		{
-			Texture2D customTexture = LoadCustomJacketTexture(_baseController?.BootData as FreeLiveBootData);
-			if (customTexture != null)
-			{
-				return customTexture;
-			}
-
-			int musicId = _baseController?.BootData?.MusicData?.Music?.id ?? 0;
-			if (musicId <= 0)
-			{
-				return null;
-			}
-
-			string resourceName = $"jacket_s_{musicId}";
-			Texture2D texture = AssetBundleUtility.LoadAsset<Texture2D>("thumbnail/music_jacket", resourceName, false);
-			return texture != null
-				? texture
-				: AssetBundleUtility.LoadAsset<Texture2D>("startapp/thumbnail/music_jacket", resourceName, false);
-		}
-
-		private Texture2D LoadCustomJacketTexture(FreeLiveBootData bootData)
-		{
 			ClearExternalJacketAssets();
-			_externalJacketTexture = LiveMediaFiles.LoadCustomJacketTexture(bootData);
+			_externalJacketTexture = LiveMediaFiles.LoadCustomJacketTexture(_baseController?.BootData as FreeLiveBootData);
 			return _externalJacketTexture;
 		}
 

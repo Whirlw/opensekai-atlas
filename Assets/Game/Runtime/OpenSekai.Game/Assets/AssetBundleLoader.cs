@@ -1,159 +1,47 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.RegularExpressions;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 namespace Sekai
 {
-	public class AssetBundleLoader : AssetLoader
+	/// <summary>
+	/// One open AssetBundle and the assets already read from it. <see cref="AssetManager"/> creates these and counts
+	/// their references.
+	/// </summary>
+	public class AssetBundleLoader
 	{
-		public class LoadSnippet
+		private readonly Dictionary<string, UnityEngine.Object> _resourceCacheMap = new Dictionary<string, UnityEngine.Object>();
+		private AssetBundle _bundle;
+
+		public AssetBundleLoader(AssetBundle bundle)
 		{
-			public AssetBundleRequest AssetBundleRequest { get; set; }
-			public LoadState LoadStatus { get; set; }
-			public int Id { get; set; }
+			_bundle = bundle;
 		}
 
-		private AssetBundleResource _assetBundle;
-		private LoadState _assetbundleLoadState;
-		private string _bundleName;
-		private LoadSnippet _mainLoadSnippet;
-		protected Action<AssetBundleLoader> onFinishBundle;
-		protected List<LoadSnippet> assetLoadSnippets;
-		protected int nextLoadSnippetIndex;
-		private Dictionary<string, UnityEngine.Object> _resourceCacheMap;
-		private Dictionary<string, UnityEngine.Object[]> _resourceArrayCacheMap;
-
-		public AssetBundleElement AssetBundleElement => _assetBundle?.Element;
-
-		public AssetBundleResource AssetBundleResource => _assetBundle;
-
-		public LoadState AssetBundleLoadState => _assetbundleLoadState;
-
-		public string BundleName => _bundleName;
-
-		public override string AssetName => _bundleName;
-
-		public AssetBundle AB => _assetBundle?.Bundle;
-
-		public override LoadState ResourceLoadState => _mainLoadSnippet?.LoadStatus ?? resourceLoadState;
-
-		public AssetBundleLoader()
+		public T LoadResource<T>(string name) where T : UnityEngine.Object
 		{
-			_assetbundleLoadState = LoadState.Ready;
-			resourceLoadState = LoadState.Ready;
-			_mainLoadSnippet = new LoadSnippet { Id = 0, LoadStatus = LoadState.Ready };
-			assetLoadSnippets = new List<LoadSnippet>();
-			_resourceCacheMap = new Dictionary<string, UnityEngine.Object>();
-			_resourceArrayCacheMap = new Dictionary<string, UnityEngine.Object[]>();
-		}
-
-		public override IEnumerator WaitForLoadedResource()
-		{
-			while (ResourceLoadState == LoadState.Loading)
+			if (_bundle == null)
 			{
-				yield return null;
-			}
-		}
-
-		public IEnumerator WaitForLoadedResource(int id)
-		{
-			LoadSnippet snippet = assetLoadSnippets.Find(x => x.Id == id);
-			while (snippet != null && snippet.LoadStatus == LoadState.Loading)
-			{
-				yield return null;
-			}
-		}
-
-		public void LoadAssetBundleAsync(string _bundleName, MonoBehaviour mb, Action<AssetBundleLoader> onFinish, uint readBufferSize = 65536u)
-		{
-			onFinishBundle = onFinish;
-			LoadAssetBundle(_bundleName);
-			onFinishBundle?.Invoke(this);
-		}
-
-		public void LoadAssetBundle(string _bundleName)
-		{
-			this._bundleName = _bundleName;
-			_assetbundleLoadState = LoadState.Loading;
-			_assetBundle = AssetBundleManager.Instance.LoadAssetBundle(_bundleName);
-			_assetbundleLoadState = _assetBundle?.Bundle != null ? LoadState.Done : LoadState.Error;
-		}
-
-		public string GetFullAssetName(string abbreviatedAssetName)
-		{
-			if (AB == null || string.IsNullOrEmpty(abbreviatedAssetName))
-			{
-				return abbreviatedAssetName;
-			}
-
-			if (AB.Contains(abbreviatedAssetName))
-			{
-				return abbreviatedAssetName;
-			}
-
-			string lowerName = abbreviatedAssetName.ToLowerInvariant();
-			foreach (string assetName in AB.GetAllAssetNames())
-			{
-				string fileName = Path.GetFileNameWithoutExtension(assetName);
-				if (string.Equals(assetName, lowerName, StringComparison.OrdinalIgnoreCase)
-					|| string.Equals(fileName, abbreviatedAssetName, StringComparison.OrdinalIgnoreCase))
-				{
-					return assetName;
-				}
-			}
-
-			return abbreviatedAssetName;
-		}
-
-		public T LoadAssetBundle<T>(string _bundleName, string fileName) where T : UnityEngine.Object
-		{
-			LoadAssetBundle(_bundleName);
-			return LoadResource<T>(fileName);
-		}
-
-		public override T LoadResource<T>(string name)
-		{
-			_mainLoadSnippet.LoadStatus = LoadState.Loading;
-			resourceLoadState = LoadState.Loading;
-			if (_assetbundleLoadState != LoadState.Done || AB == null)
-			{
-				_mainLoadSnippet.LoadStatus = LoadState.Error;
-				resourceLoadState = LoadState.Error;
 				return null;
 			}
 
 			UnityEngine.Object cached = GetResourceCache(name);
 			if (cached != null)
 			{
-				_mainLoadSnippet.LoadStatus = LoadState.Done;
-				resourceLoadState = LoadState.Done;
 				return cached as T;
 			}
 
 			string fullName = GetFullAssetName(name);
-			T asset = AB.LoadAsset<T>(fullName);
+			T asset = _bundle.LoadAsset<T>(fullName);
 			if (asset == null && !string.Equals(fullName, name, StringComparison.Ordinal))
 			{
-				asset = AB.LoadAsset<T>(name);
+				asset = _bundle.LoadAsset<T>(name);
 			}
 
-			if (asset != null)
-			{
-				AddResourceCache(name, asset);
-				_mainLoadSnippet.LoadStatus = LoadState.Done;
-				resourceLoadState = LoadState.Done;
-			}
-			else
-			{
-				_mainLoadSnippet.LoadStatus = LoadState.Error;
-				resourceLoadState = LoadState.Error;
-			}
-
+			AddResourceCache(name, asset);
 			return asset;
 		}
 
@@ -164,12 +52,12 @@ namespace Sekai
 		/// </summary>
 		internal async Awaitable PreloadResourcesAsync<T>(IReadOnlyList<string> names, CancellationToken token) where T : UnityEngine.Object
 		{
-			if (_assetbundleLoadState != LoadState.Done || AB == null) return;
+			if (_bundle == null) return;
 			var requests = new List<(string name, AssetBundleRequest request)>();
 			foreach (string name in names)
 			{
 				if (string.IsNullOrEmpty(name) || GetResourceCache(name) != null) continue;
-				requests.Add((name, AB.LoadAssetAsync<T>(GetFullAssetName(name))));
+				requests.Add((name, _bundle.LoadAssetAsync<T>(GetFullAssetName(name))));
 			}
 
 			foreach ((string name, AssetBundleRequest request) in requests)
@@ -180,171 +68,39 @@ namespace Sekai
 			}
 		}
 
-		public T FindAssetByPattern<T>(AssetBundleLoader loader, Regex pattern) where T : UnityEngine.Object
+		public void Unload(bool unloadLoadedAssets)
 		{
-			if (loader?.AB == null || pattern == null)
+			_resourceCacheMap.Clear();
+			if (_bundle != null)
 			{
-				return null;
+				_bundle.Unload(unloadLoadedAssets);
+				_bundle = null;
+			}
+		}
+
+		/// <summary>
+		/// Callers pass the short names the original bundles used ("FlickNote", "longNoteLine.png"); a bundle
+		/// stores full lower-case asset paths.
+		/// </summary>
+		private string GetFullAssetName(string abbreviatedAssetName)
+		{
+			if (string.IsNullOrEmpty(abbreviatedAssetName) || _bundle.Contains(abbreviatedAssetName))
+			{
+				return abbreviatedAssetName;
 			}
 
-			foreach (string assetName in loader.AB.GetAllAssetNames())
+			string lowerName = abbreviatedAssetName.ToLowerInvariant();
+			foreach (string assetName in _bundle.GetAllAssetNames())
 			{
-				if (pattern.IsMatch(assetName))
+				string fileName = Path.GetFileNameWithoutExtension(assetName);
+				if (string.Equals(assetName, lowerName, StringComparison.OrdinalIgnoreCase)
+					|| string.Equals(fileName, abbreviatedAssetName, StringComparison.OrdinalIgnoreCase))
 				{
-					return loader.AB.LoadAsset<T>(assetName);
+					return assetName;
 				}
 			}
 
-			return null;
-		}
-
-		public Sprite LoadResourceMultipleSprite(string name, string spriteName)
-		{
-			Sprite[] sprites = LoadResourceMultipleSprites(name);
-			return GetSprite(ref sprites, spriteName);
-		}
-
-		public Sprite LoadResourceMultipleSprite(string name, int spriteIndex)
-		{
-			Sprite[] sprites = LoadResourceMultipleSprites(name);
-			return GetSprite(ref sprites, spriteIndex);
-		}
-
-		private Sprite GetSprite(ref Sprite[] sprites, string spriteName)
-		{
-			if (sprites == null)
-			{
-				return null;
-			}
-
-			foreach (Sprite sprite in sprites)
-			{
-				if (sprite != null && sprite.name == spriteName)
-				{
-					return sprite;
-				}
-			}
-			return null;
-		}
-
-		private Sprite GetSprite(ref Sprite[] sprites, int spriteIndex)
-		{
-			return sprites != null && spriteIndex >= 0 && spriteIndex < sprites.Length ? sprites[spriteIndex] : null;
-		}
-
-		public Sprite[] LoadResourceMultipleSprites(string name)
-		{
-			UnityEngine.Object[] cached = GetResourceArrayCache(name);
-			if (cached != null)
-			{
-				return Array.ConvertAll(cached, x => x as Sprite);
-			}
-
-			if (AB == null)
-			{
-				return null;
-			}
-
-			string fullName = GetFullAssetName(name);
-			Sprite[] sprites = AB.LoadAssetWithSubAssets<Sprite>(fullName);
-			if (sprites != null)
-			{
-				AddResourceArrayCache(name, sprites);
-			}
-			return sprites;
-		}
-
-		public T[] LoadResources<T>() where T : UnityEngine.Object
-		{
-			if (AB == null)
-			{
-				return null;
-			}
-
-			string key = typeof(T).FullName;
-			UnityEngine.Object[] cached = GetResourceArrayCache(key);
-			if (cached != null)
-			{
-				return Array.ConvertAll(cached, x => x as T);
-			}
-
-			T[] assets = AB.LoadAllAssets<T>();
-			if (assets != null)
-			{
-				AddResourceArrayCache(key, assets);
-			}
-			return assets;
-		}
-
-		private LoadSnippet GetLoadSnippet()
-		{
-			LoadSnippet snippet = new LoadSnippet
-			{
-				Id = ++nextLoadSnippetIndex,
-				LoadStatus = LoadState.Ready
-			};
-			assetLoadSnippets.Add(snippet);
-			return snippet;
-		}
-
-		public override int LoadResourceAsync<T>(string name, MonoBehaviour mb, Action<T> onFinish)
-		{
-			LoadSnippet snippet = GetLoadSnippet();
-			snippet.LoadStatus = LoadState.Loading;
-			T asset = LoadResource<T>(name);
-			snippet.LoadStatus = asset != null ? LoadState.Done : LoadState.Error;
-			onFinish?.Invoke(asset);
-			return snippet.Id;
-		}
-
-		public int LoadResourceAsync<T>(string name, Action<T> onFinish) where T : UnityEngine.Object
-		{
-			return LoadResourceAsync(name, null, onFinish);
-		}
-
-		public UniTask<T> LoadResourceAsync<T>(string name, CancellationToken ct = default(CancellationToken)) where T : UnityEngine.Object
-		{
-			ct.ThrowIfCancellationRequested();
-			return UniTask.FromResult(LoadResource<T>(name));
-		}
-
-		public IEnumerator LoadResourceAsyncCore<T>(LoadSnippet snippet, string name, Action<T> onFinish) where T : UnityEngine.Object
-		{
-			T asset = LoadResource<T>(name);
-			if (snippet != null)
-			{
-				snippet.LoadStatus = asset != null ? LoadState.Done : LoadState.Error;
-			}
-			onFinish?.Invoke(asset);
-			yield break;
-		}
-
-		public override T GetAsyncLoadedResource<T>()
-		{
-			foreach (UnityEngine.Object value in _resourceCacheMap.Values)
-			{
-				if (value is T typed)
-				{
-					return typed;
-				}
-			}
-			return null;
-		}
-
-		public T GetAsyncLoadedResource<T>(string fileName) where T : UnityEngine.Object
-		{
-			return GetResourceCache(fileName) as T;
-		}
-
-		public T[] GetAsyncLoadedaArrayResource<T>() where T : UnityEngine.Object
-		{
-			return GetAsyncLoadedArrayResource<T>(typeof(T).FullName);
-		}
-
-		public T[] GetAsyncLoadedArrayResource<T>(string fileName) where T : UnityEngine.Object
-		{
-			UnityEngine.Object[] cached = GetResourceArrayCache(fileName);
-			return cached == null ? null : Array.ConvertAll(cached, x => x as T);
+			return abbreviatedAssetName;
 		}
 
 		private UnityEngine.Object GetResourceCache(string name)
@@ -364,56 +120,6 @@ namespace Sekai
 			{
 				_resourceCacheMap[name] = cache;
 			}
-		}
-
-		private UnityEngine.Object[] GetResourceArrayCache(string name)
-		{
-			if (string.IsNullOrEmpty(name))
-			{
-				return null;
-			}
-
-			_resourceArrayCacheMap.TryGetValue(name, out UnityEngine.Object[] cache);
-			return cache;
-		}
-
-		private void AddResourceArrayCache(string name, UnityEngine.Object[] caches)
-		{
-			if (!string.IsNullOrEmpty(name) && caches != null)
-			{
-				_resourceArrayCacheMap[name] = caches;
-			}
-		}
-
-		public override void Unload(bool unloadLoadedAssets)
-		{
-			UnloadAssetBundleCore(unloadLoadedAssets);
-		}
-
-		public override void UnloadImmediate(bool unloadLoadedAssets)
-		{
-			UnloadAssetBundleCore(unloadLoadedAssets);
-		}
-
-		public override void Unload()
-		{
-			Unload(false);
-		}
-
-		public override void OnDestroyUnload()
-		{
-			Unload(false);
-		}
-
-		private void UnloadAssetBundleCore(bool unloadLoadedAssets)
-		{
-			_resourceCacheMap.Clear();
-			_resourceArrayCacheMap.Clear();
-			_assetBundle?.Unload(unloadLoadedAssets);
-			_assetBundle = null;
-			_assetbundleLoadState = LoadState.Ready;
-			resourceLoadState = LoadState.Ready;
-			_mainLoadSnippet.LoadStatus = LoadState.Ready;
 		}
 	}
 }

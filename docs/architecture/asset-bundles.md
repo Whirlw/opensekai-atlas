@@ -3,7 +3,7 @@
 > 目的：说明运行时资源（音符、打击特效、音效、shader、菜单音）怎么打、怎么列清单、怎么被加载。
 > 适用读者：开发者（改资源、改打包、排查「资源加载不到」）。
 > 前置条件：读过 [模块划分](modules.md)。
-> 最后更新：2026-11-11
+> 最后更新：2026-12-03
 
 ## 概述
 
@@ -50,9 +50,14 @@ Assets/StreamingAssets/data/
 
 ### 运行时加载
 
-`Assets/Game/Runtime/OpenSekai.Game/Assets/AssetBundleManager.cs`：读清单 → 按 `bundleName` 找 `AssetBundleElement` →
-从 `StreamingAssets/data`（或平台对应路径）加载 → 按 `paths` 取具体资源。
-`AssetBundleElement` 里的 `dependencies` 决定依赖加载顺序。
+代码在 `Assets/Game/Runtime/OpenSekai.Game/Assets/`，真机上的调用链：
+
+1. `AssetBundleUtility.LoadAsset` / `PreloadAssetsAsync` 是唯一入口。音符资源（`live/note/custom*`）在所有平台都从 `Resources` 读；其余 bundle 在编辑器里经 AssetDatabase 从源文件读，只有在真机上才打开 bundle。
+2. `AssetManager`（单例 MonoBehaviour）先打开清单 `dependencies` 里的依赖包，再打开本包，并给每个包计引用数。真机上每次 `LoadAsset` 加一次引用，`UnloadAssetBundle` 减一次；最后一个引用释放时，包和它持有的依赖一起关闭。
+3. `AssetBundleLoader` 代表一个已打开的包：缓存读过的资源，并把调用方传的短名（`FlickNote`、`longNoteLine.png`）解析成包内的完整路径。
+4. `AssetBundleManager` 读清单，按 `bundleName` 找 `AssetBundleElement`，用 `AssetBundle.LoadFromFile` 打开文件。安卓的 StreamingAssets 在 APK 里（`jar:` 路径），所以启动时 `PackagedBundleStartup` 先调 `PrepareStreamingAssetsAsync`，把 bundle 拷到 `temporaryCachePath`。
+
+编辑器和测试都不会创建 `AssetManager`（`AssetBundleLifetimeTests` 自己建一个），所以第 2–4 步在编辑器里看着像没人用，其实是真机加载打击特效、结算动画、2D 背景和 shader 的唯一路径。改这几个类要出安卓包，在真机上验这几样。
 
 ## 示例
 

@@ -47,7 +47,7 @@ namespace Sekai
 					return null;
 				}
 
-				return AssetBundleUtility.LoadAsset<SoundBundleBuildData>(bundleName, SOUND_BUNDLE_BUILD_DATA_ASSET_NAME, false);
+				return AssetBundleUtility.LoadAsset<SoundBundleBuildData>(bundleName, SOUND_BUNDLE_BUILD_DATA_ASSET_NAME);
 			}
 			catch
 			{
@@ -76,7 +76,7 @@ namespace Sekai
 				{
 					return null;
 				}
-				TextAsset acbAsset = AssetBundleUtility.LoadAsset<TextAsset>(bundleName, acbFileName, false);
+				TextAsset acbAsset = AssetBundleUtility.LoadAsset<TextAsset>(bundleName, acbFileName);
 				return acbAsset != null ? acbAsset.bytes : null;
 			}
 			catch

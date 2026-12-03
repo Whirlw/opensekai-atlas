@@ -13,34 +13,18 @@ using UnityEditor;
 
 namespace Sekai
 {
+	/// <summary>
+	/// Reads the packaged bundle catalog and opens bundle files. On Android the bundles sit inside the APK, so
+	/// <see cref="PrepareStreamingAssetsAsync"/> first copies them to the temporary cache.
+	/// </summary>
 	public class AssetBundleManager
 	{
-
-		public class DeleteOldAssetBundleInfo
-		{
-			public string BundleName { get; }
-			public string FilePath { get; }
-
-			public DeleteOldAssetBundleInfo()
-			{
-			}
-
-			public DeleteOldAssetBundleInfo(string bundleName, string filePath)
-			{
-				BundleName = bundleName;
-				FilePath = filePath;
-			}
-		}
-
 		private const string ASSET_BUNDLE_INFO_FILE_NAME = "AssetBundleInfo.bytes";
 		private const string CACHE_DIRECTORY_NAME = "data";
 
 		private static readonly AssetBundleManager _instance = new AssetBundleManager();
 
 		private AssetBundleInfo _clientAssetBundleInfo;
-		private AssetBundleInfo _serverAssetBundleInfo;
-		private Dictionary<string, List<string>> _categoryResourceMap;
-		private Dictionary<string, AssetBundleElement> _serverAssetBundleCacheFileNameMap;
 		private bool _initialized;
 		private string _preparedCache;
 		private AsyncLazy<bool> _preparation;
@@ -94,8 +78,7 @@ namespace Sekai
 				AtomicFile.Write(destination, temp => File.WriteAllBytes(temp, bytes));
 			}
 			_preparedCache = cache;
-			_clientAssetBundleInfo = _serverAssetBundleInfo = info;
-			ParseServerAssetBundleInfo();
+			_clientAssetBundleInfo = info;
 			return _initialized = true;
 		}
 
@@ -129,38 +112,12 @@ namespace Sekai
 
 		public static AssetBundleManager Instance => _instance;
 
-		public bool IsValid => _clientAssetBundleInfo?.bundles != null && _clientAssetBundleInfo.bundles.Count > 0;
-
-		public bool IsDownloading => false;
-
 		public bool Initialize()
 		{
 			if (!IsDirectFilePath(Application.streamingAssetsPath)) return _initialized;
-			InitLocalPaths();
 			LoadClientAssetBundleInfo();
-			_serverAssetBundleInfo = _clientAssetBundleInfo;
-			ParseServerAssetBundleInfo();
-			_initialized = IsValid;
+			_initialized = _clientAssetBundleInfo?.bundles != null && _clientAssetBundleInfo.bundles.Count > 0;
 			return _initialized;
-		}
-
-		public void ClearServerBundleInfo()
-		{
-			_serverAssetBundleInfo = null;
-			_categoryResourceMap = null;
-			_serverAssetBundleCacheFileNameMap = null;
-		}
-
-		public void ClearCache()
-		{
-			var lifetime = _preparationLifetime;
-			_preparationLifetime = null;
-			_preparation = null;
-			lifetime?.Cancel();
-			ClearServerBundleInfo();
-			_clientAssetBundleInfo = null;
-			_preparedCache = null;
-			_initialized = false;
 		}
 
 		public bool HasBundle(string bundleName)
@@ -181,22 +138,15 @@ namespace Sekai
 			return element;
 		}
 
-		public string GetStreamingAssetsAssetBundleName(string bundleName)
+		private string GetBundlePath(AssetBundleElement element)
 		{
-			AssetBundleElement element = GetAssetBundleElement(bundleName);
-			if (element == null)
-			{
-				return null;
-			}
-
 			return _preparedCache == null
 				? CombineStreamingAssetsPath(CACHE_DIRECTORY_NAME, element.cacheDirectoryName, element.cacheFileName)
 				: CachedBundlePath(_preparedCache, element);
 		}
 
-		public AssetBundleResource LoadAssetBundle(string bundleName, uint readBufferSize = 65536u)
+		public AssetBundle LoadAssetBundle(string bundleName)
 		{
-			EnsureInitialized();
 			AssetBundleElement element = GetAssetBundleElement(bundleName);
 			if (element == null)
 			{
@@ -204,30 +154,22 @@ namespace Sekai
 				return null;
 			}
 
-			string path = GetStreamingAssetsAssetBundleName(bundleName);
+			string path = GetBundlePath(element);
 			if (!ExistsPackagedAssetBundle(element, path))
 			{
 				LogUtility.LogError("AssetBundle file not found. bundle:{0} streamingPath:{1}", bundleName, path);
 				return null;
 			}
 
-			AssetBundle bundle = null;
 			try
 			{
-				bundle = AssetBundle.LoadFromFile(path);
-
+				AssetBundle bundle = AssetBundle.LoadFromFile(path);
 				if (bundle == null)
 				{
 					LogUtility.LogError("Failed to load AssetBundle. bundle:{0} path:{1}", bundleName, path);
-					return null;
 				}
 
-				return new AssetBundleResource
-				{
-					Bundle = bundle,
-					Element = element,
-					DataPath = path
-				};
+				return bundle;
 			}
 			catch (Exception ex)
 			{
@@ -236,48 +178,9 @@ namespace Sekai
 			}
 		}
 
-		public bool ExistsDependencies(string bundleName)
-		{
-			AssetBundleElement element = GetAssetBundleElement(bundleName);
-			return element?.dependencies != null && element.dependencies.Length > 0;
-		}
-
 		public string[] GetDependencies(string bundleName)
 		{
 			return GetAssetBundleElement(bundleName)?.dependencies;
-		}
-
-		public List<string> GetAssetBundleContainsNameFilesInCategory(string categoryName, string[] containNames, string[] excludeNames)
-		{
-			EnsureInitialized();
-			List<string> result = new List<string>();
-			if (_serverAssetBundleInfo?.bundles == null)
-			{
-				return result;
-			}
-
-			foreach (AssetBundleElement element in _serverAssetBundleInfo.bundles.Values)
-			{
-				if (!string.Equals(element.category, categoryName, StringComparison.OrdinalIgnoreCase))
-				{
-					continue;
-				}
-
-				string bundleName = element.bundleName;
-				if (!ContainsAll(bundleName, containNames) || ContainsAny(bundleName, excludeNames))
-				{
-					continue;
-				}
-
-				result.Add(bundleName);
-			}
-
-			return result;
-		}
-
-		public List<string> GetAssetBundleContainsNameFilesInCategory(string categoryName, string[] containNames)
-		{
-			return GetAssetBundleContainsNameFilesInCategory(categoryName, containNames, null);
 		}
 
 		private void EnsureInitialized()
@@ -286,10 +189,6 @@ namespace Sekai
 			{
 				Initialize();
 			}
-		}
-
-		private void InitLocalPaths()
-		{
 		}
 
 		private static bool ExistsPackagedAssetBundle(AssetBundleElement element, string streamingPath)
@@ -402,7 +301,6 @@ namespace Sekai
 					cacheFileName = bundleName,
 					cacheDirectoryName = string.Empty,
 					hash = string.Empty,
-					category = InferEditorCategory(bundleName),
 					crc = 0u,
 					fileSize = 0L,
 					dependencies = GetEditorAssetBundleDependencies(bundleName),
@@ -432,88 +330,10 @@ namespace Sekai
 			return dependencies;
 		}
 
-		private static string InferEditorCategory(string bundleName)
-		{
-			return bundleName.IndexOf("tutorial", StringComparison.OrdinalIgnoreCase) >= 0
-				? "Tutorial"
-				: "StartApp";
-		}
-
 		private static string NormalizeBundleName(string bundleName)
 		{
 			return (bundleName ?? string.Empty).Replace('\\', '/').Trim('/');
 		}
 #endif
-
-		private void ParseServerAssetBundleInfo()
-		{
-			_categoryResourceMap = new Dictionary<string, List<string>>();
-			_serverAssetBundleCacheFileNameMap = new Dictionary<string, AssetBundleElement>();
-			if (_serverAssetBundleInfo?.bundles == null)
-			{
-				return;
-			}
-
-			foreach (AssetBundleElement element in _serverAssetBundleInfo.bundles.Values)
-			{
-				if (element == null)
-				{
-					continue;
-				}
-
-				if (!string.IsNullOrEmpty(element.cacheFileName) && !_serverAssetBundleCacheFileNameMap.ContainsKey(element.cacheFileName))
-				{
-					_serverAssetBundleCacheFileNameMap.Add(element.cacheFileName, element);
-				}
-
-				if (string.IsNullOrEmpty(element.category))
-				{
-					continue;
-				}
-
-				if (!_categoryResourceMap.TryGetValue(element.category, out List<string> list))
-				{
-					list = new List<string>();
-					_categoryResourceMap.Add(element.category, list);
-				}
-				list.Add(element.bundleName);
-			}
-		}
-
-		private static bool ContainsAll(string value, string[] contains)
-		{
-			if (contains == null || contains.Length == 0)
-			{
-				return true;
-			}
-
-			foreach (string contain in contains)
-			{
-				if (!string.IsNullOrEmpty(contain) && (value == null || value.IndexOf(contain, StringComparison.OrdinalIgnoreCase) < 0))
-				{
-					return false;
-				}
-			}
-
-			return true;
-		}
-
-		private static bool ContainsAny(string value, string[] contains)
-		{
-			if (contains == null || contains.Length == 0)
-			{
-				return false;
-			}
-
-			foreach (string contain in contains)
-			{
-				if (!string.IsNullOrEmpty(contain) && value != null && value.IndexOf(contain, StringComparison.OrdinalIgnoreCase) >= 0)
-				{
-					return true;
-				}
-			}
-
-			return false;
-		}
 	}
 }

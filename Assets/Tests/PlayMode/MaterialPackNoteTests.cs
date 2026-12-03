@@ -93,7 +93,7 @@ namespace OpenSekai.Tests.PlayMode
                         foreach (var type in new[] { NoteType.Default, NoteType.Critical })
                         {
                             string name = category + (type == NoteType.Default ? "Note" : "CrtNote");
-                            var prefab = AssetBundleUtility.LoadAsset<GameObject>(LiveConfig.NoteBundleName, name, false);
+                            var prefab = AssetBundleUtility.LoadAsset<GameObject>(LiveConfig.NoteBundleName, name);
                             var pool = Child<NotePool>(host);
                             pool.Setup(1, prefab, 1, prepared.Notes);
                             var builtin = Child<NotePool>(host);
@@ -208,7 +208,7 @@ namespace OpenSekai.Tests.PlayMode
                                 builtin.Setup(null, file, 1, guide: kind == "guide");
                                 CheckConnectorLayout(builtin, line, kind == "guide", group.Sprites[key]);
                             }
-                            CheckTexture(group.Sprites[key].File, material.mainTexture, AssetBundleUtility.LoadAsset<Texture>(LiveConfig.NoteBundleName, file, false), key);
+                            CheckTexture(group.Sprites[key].File, material.mainTexture, AssetBundleUtility.LoadAsset<Texture>(LiveConfig.NoteBundleName, file), key);
                             seen.Add(key);
                         }
                         Assert.That(seen, Is.EquivalentTo(group.Sprites.Keys), group.Id);

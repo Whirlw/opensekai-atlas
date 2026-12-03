@@ -248,7 +248,7 @@ namespace Sekai.Live
 				scoreCreatorLabel?.SetText(freeLiveBootData.CustomMusicScoreAuthorName ?? string.Empty);
 			}
 
-			Texture2D texture = LoadJacketTexture(bootData, musicData);
+			Texture2D texture = LiveMediaFiles.LoadCustomJacketTexture(freeLiveBootData);
 			if (jacket != null)
 			{
 				jacket.texture = texture;
@@ -832,30 +832,5 @@ namespace Sekai.Live
 
 			return string.Empty;
 		}
-
-		private static Texture2D LoadJacketTexture(LiveBootDataBase bootData, LiveMusicData musicData)
-		{
-			Texture2D customTexture = LiveMediaFiles.LoadCustomJacketTexture(bootData as FreeLiveBootData);
-			if (customTexture != null)
-			{
-				return customTexture;
-			}
-
-			int musicId = musicData?.Music?.id ?? 0;
-			string resourceName = musicId > 0 ? $"jacket_s_{musicId}" : null;
-			if (string.IsNullOrEmpty(resourceName))
-			{
-				return null;
-			}
-
-			Texture2D texture = AssetBundleUtility.LoadAsset<Texture2D>("thumbnail/music_jacket", resourceName, false);
-			if (texture == null)
-			{
-				texture = AssetBundleUtility.LoadAsset<Texture2D>("startapp/thumbnail/music_jacket", resourceName, false);
-			}
-			return texture;
-		}
-
-
 	}
 }

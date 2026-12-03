@@ -259,7 +259,7 @@ namespace Sekai.Live
 			GameObject poolObject = new GameObject(poolName);
 			poolObject.transform.SetParent(_noteRoot, false);
 			NotePool pool = poolObject.AddComponent<NotePool>();
-			GameObject notePrefab = AssetBundleUtility.LoadAsset<GameObject>(LiveConfig.NoteBundleName, noteResourceName, false);
+			GameObject notePrefab = AssetBundleUtility.LoadAsset<GameObject>(LiveConfig.NoteBundleName, noteResourceName);
 			pool.Setup(Mathf.Max(poolCount, 1), notePrefab, noteShowRate, _skin);
 			return pool;
 		}
