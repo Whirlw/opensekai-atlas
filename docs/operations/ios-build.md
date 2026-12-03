@@ -11,8 +11,10 @@ iOS 只出未签名的 `.ipa`，由玩家自己签名安装，不进 App Store�
 1. **export**（`ubuntu-latest`）：用 game-ci 的 iOS 编辑器镜像执行 `OpenSekai.EditorTools.CliBuild.PerformIosBuild`。
    它先按 iOS 重建 `Assets/StreamingAssets/data` 的资源包，再导出 Xcode 工程。`AssetBundlePackagingVerifier`
    会核对工程的 `Data/Raw/data` 里资源包数量是否齐全。
-2. **ipa**（`macos-latest`）：`xcodebuild archive` 时关闭签名，把 `Payload/*.app` 打包成 ipa，作为 Actions
-   产物上传，保留 14 天。为 Release 构建时，还会把 ipa 挂到那个 Release 上，并在 release notes 里追加 iOS 一节。
+2. **ipa**（`macos-latest`）：`xcodebuild archive` 时关闭签名，删掉 `.app` 里构建带来的所有 `_CodeSignature`，
+   从内到外给各个 framework 和 `.app` 补一个 ad hoc 签名（没有证书，等同未签名），用
+   `codesign --verify --deep --strict` 校验通过后，把 `Payload/*.app` 打包成 ipa，作为 Actions 产物上传，
+   保留 14 天。为 Release 构建时，还会把 ipa 挂到那个 Release 上，并在 release notes 里追加 iOS 一节。
 
 仓库是公开的，macOS 运行器不计费。
 
@@ -88,5 +90,10 @@ opensekai.com 和 Sonolus 服务器都在游戏内浏览和下载，两个平台
 - **export 的 Unity 日志显示 `result=Succeeded`，game-ci 却报 `There was an error building the project`**：
   game-ci 靠日志里的 `Build succeeded!` 判断成功，`CliBuild.Build` 成功时必须打印这一句，不要删。
 - **export 磁盘空间不足**：先检查 `free-disk-space` 这一步有没有正常执行。
+- **签名混杂或资源清单缺文件**（v1.0.2 的 ipa 有这个问题）：Unity 自带的 `UnityRuntime.framework` 带着
+  Unity Technologies 的签名（分离存放在 `_CodeSignature` 里）。关闭签名时 Xcode 原样嵌入这个签名，但二进制已经换过，
+  签名记录的代码长度对不上；嵌入时又删掉了 `Headers/` 和 `Modules/module.modulemap`，`CodeResources` 却还列着这 3 个文件；
+  二进制本身还另有链接器加的 ad hoc 签名。打包步骤统一删掉旧签名、重签 ad hoc，并用 `codesign --verify` 把关，
+  校验失败时 ipa 作业直接报错，不要跳过这一步。
 - **xcodebuild 报签名错误**：确认命令带着 `CODE_SIGNING_ALLOWED=NO`。项目没有开自动签名
   （`appleEnableAutomaticSigning: 0`），不要在 ProjectSettings 里填 Team ID。

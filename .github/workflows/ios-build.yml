@@ -7,7 +7,8 @@
 # that release.
 #
 # Unity exports the Xcode project on Linux (game-ci's iOS image), then a macOS runner compiles it
-# without signing and packs Payload/*.app into an .ipa.
+# without signing, re-signs every bundle ad hoc so the signatures agree, and packs Payload/*.app into
+# an .ipa.
 #
 # A Personal license is activated with the Unity account (UNITY_EMAIL, UNITY_PASSWORD). A .ulf copied
 # from a desktop is bound to that machine and fails in the container with "Machine bindings don't
@@ -138,6 +139,20 @@ jobs:
           fi
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+          app="$RUNNER_TEMP/ipa/Payload/$(basename "$app")"
+          # Unity's prebuilt UnityRuntime.framework arrives with Unity Technologies' own signature, stored
+          # detached in _CodeSignature. With signing off, Xcode embeds it without re-signing: the binary it
+          # copies no longer matches that signature's code length, its headers and module map are stripped
+          # while CodeResources still lists them, and the linker adds its own ad hoc signature on top.
+          # Drop every signature that came with the build and sign all bundles ad hoc, inside out, so the
+          # ipa carries one consistent signature. Sideloading tools replace it; TrollStore accepts it.
+          find "$app" -name _CodeSignature -type d -prune -exec rm -rf {} +
+          find "$app/Frameworks" -mindepth 1 -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -print0 |
+            while IFS= read -r -d '' nested; do
+              codesign --force --sign - --timestamp=none "$nested"
+            done
+          codesign --force --sign - --timestamp=none "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
           (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/$name" Payload)
           echo "name=$name" >> "$GITHUB_OUTPUT"
           ls -l "$GITHUB_WORKSPACE/$name"
