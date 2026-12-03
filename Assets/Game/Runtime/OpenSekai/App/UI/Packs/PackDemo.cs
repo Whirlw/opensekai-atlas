@@ -138,8 +138,10 @@ namespace OpenSekai.App.UI
                 var bindings = await Task.Run(() => store.Bind(configuration), token);
                 token.ThrowIfCancellationRequested();
                 // Converting the chart is the boot's main cost; the play service converts on a worker too.
+                // Its settings read Screen.dpi, which the Editor allows on the main thread only: build them here first.
                 LiveBundleBuildData config = ResourceCatalog.LiveBundleConfig.Load();
-                MusicScore score = await Task.Run(() => RuntimeChartConverter.Convert(PackDemoChart.Build(), config), token);
+                var conversion = new ChartConversionSettings(config);
+                MusicScore score = await Task.Run(() => RuntimeChartConverter.Convert(PackDemoChart.Build(), conversion, true, false), token);
                 token.ThrowIfCancellationRequested();
                 material = new MaterialAudioPreparation(bindings, null);
                 var diagnostics = new List<string>();
