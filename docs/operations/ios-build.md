@@ -1,7 +1,7 @@
 # iOS 构建（自签安装，不上架）
 
-iOS 只出未签名的 `.ipa`，自己签名安装，不进 App Store，也不在发布页分发。Android 仍是唯一的发行平台，见
-[ADR 0006](../decisions/0006-android-only.md) 的「修订」。
+iOS 只出未签名的 `.ipa`，由玩家自己签名安装，不进 App Store。每个 GitHub Release 会自动附上一个，标明没有经过
+真机测试。正式支持的发行平台仍然只有 Android，见 [ADR 0006](../decisions/0006-android-only.md) 的「修订」。
 
 ## 为什么走 GitHub Actions
 
@@ -11,8 +11,8 @@ iOS 只出未签名的 `.ipa`，自己签名安装，不进 App Store，也不�
 1. **export**（`ubuntu-latest`）：用 game-ci 的 iOS 编辑器镜像执行 `OpenSekai.EditorTools.CliBuild.PerformIosBuild`。
    它先按 iOS 重建 `Assets/StreamingAssets/data` 的资源包，再导出 Xcode 工程。`AssetBundlePackagingVerifier`
    会核对工程的 `Data/Raw/data` 里资源包数量是否齐全。
-2. **ipa**（`macos-latest`）：`xcodebuild archive` 时关闭签名，把 `Payload/*.app` 打包成
-   `OpenSekaiAtlas-unsigned.ipa`，作为 Actions 产物上传，保留 14 天。
+2. **ipa**（`macos-latest`）：`xcodebuild archive` 时关闭签名，把 `Payload/*.app` 打包成 ipa，作为 Actions
+   产物上传，保留 14 天。为 Release 构建时，还会把 ipa 挂到那个 Release 上，并在 release notes 里追加 iOS 一节。
 
 仓库是公开的，macOS 运行器不计费。
 
@@ -34,8 +34,17 @@ Unity 账号给 CI 用。
 
 ## 出包
 
-Actions 页选 `ios-build` → Run workflow，选分支后运行。两个作业跑完后，在本次运行页面下载
-`OpenSekaiAtlas-unsigned-ipa`。下载的 zip 里就是 `.ipa`。
+有三种方式：
+
+- **随 Release 自动出包**：Release 正式发布后自动开始，ipa 以 `OpenSekaiAtlas-<tag>-unsigned.ipa` 挂到这个
+  Release 上。细节见[发布](release.md#ios-安装包)。
+- **给已有的 Release 补传**：Actions → `ios-build` → Run workflow，`release_tag` 填 tag。只对 v1.0.1 之后的
+  tag 有效，更早的 tag 里没有 iOS 构建入口。
+- **只出测试包**：Run workflow 时 `release_tag` 留空，用所选分支的代码构建。跑完后在本次运行页面下载
+  `OpenSekaiAtlas-unsigned-ipa`，下载下来的 zip 解压后就是 `.ipa`。
+
+整个流程大约一小时；macOS 机器排队时，ipa 作业可能因为一直分不到机器被取消（"not acquired by Runner"），
+在运行页面点 Re-run failed jobs 即可，不用重新导出。
 
 ## 安装
 
