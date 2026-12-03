@@ -73,6 +73,9 @@ namespace OpenSekai.App.UI
         private LibraryModal _modal;
         private LibraryModal _timingHelp;
         private TimingPreviewPanel _timingPreview;
+        private RectTransform _timingPreviewRoot;
+        private IEnumerator<object> _timingPreviewBuild;
+        private int _timingPreviewFrame = -1;
         private LocalLogPanel _logs;
         private TextMeshProUGUI _timingDescription;
         private readonly LibrarySettingRows[] _tabRows = new LibrarySettingRows[_tabLabels.Length];
@@ -139,6 +142,7 @@ namespace OpenSekai.App.UI
 
         private void Update()
         {
+            AdvanceTimingPreview();
             if (_refreshLogsFrame < 0 || Time.frameCount == _refreshLogsFrame) return;
             _refreshLogsFrame = -1;
             if (_tab == SettingsTab.Developer && IsOpen)
@@ -233,6 +237,7 @@ namespace OpenSekai.App.UI
             _tabMotion.TryCancel();
             _debugToast?.Dispose();
             _timingPreview?.Dispose();
+            if (_timingPreviewRoot != null) Destroy(_timingPreviewRoot.gameObject);
             _timingHelp?.Dispose();
             _modal?.Dispose();
             foreach (var rows in _tabRows) rows?.Dispose();
@@ -393,6 +398,7 @@ namespace OpenSekai.App.UI
                 () => _settings.JudgeOffsetMs,
                 value => { _settings.JudgeOffsetMs = TimingCompensation.ClampJudgeOffset(value); SaveSettings(); });
             TimingPreviewEntry.Build(latency.AddBlock("TimingPreview", TimingPreviewEntry.HEIGHT), "通过预览进行详细设置", OpenTimingPreview);
+            PrepareTimingPreview();
 
             LibrarySettingRows.Section rules = _rows.AddSection(content, "判定方式", 3, RightColumn, 0f, 0f);
             _rows.AddSegmented(rules, "判定时机", _judgeTimingLabels,
@@ -531,20 +537,41 @@ namespace OpenSekai.App.UI
         /// <summary>Note speed, note position and the offsets, tried out on a playing lane; saved on 确定.</summary>
         private void OpenTimingPreview()
         {
-            if (_timingPreview == null)
-            {
-                RectTransform previewRoot = LibraryUi.CreateRect("TimingPreview", (RectTransform)transform);
-                LibraryUi.Stretch(previewRoot);
-                _timingPreview = new TimingPreviewPanel(previewRoot, () =>
-                {
-                    SaveSettings();
-                    foreach (var rows in _tabRows) rows?.Refresh();
-                });
-                _timingPreview.SetAccent(_accent);
-            }
-
+            PrepareTimingPreview();
+            // Open finishes whatever the frames before it did not build.
+            _timingPreviewBuild = null;
             ApplicationLocalSettings.VolumeSettings volume = _localSettings?.LiveVolume;
             _timingPreview.Open(_settings, volume?.Bgm ?? 1f, (volume?.Se ?? 1f) * SoundManager.NOTE_GAIN);
+        }
+
+        /// <summary>
+        /// Starts building the preview card a piece a frame while the settings are shown (UI frame budget 12.2):
+        /// built in the tap's frame it took 190 ms on a Dimensity 8100.
+        /// </summary>
+        private void PrepareTimingPreview()
+        {
+            if (_timingPreview != null) return;
+            // Beside the settings, not in them: they hide by deactivating, which would wake the whole card each time
+            // they open again; it stays awake and hides by its own canvas.
+            _timingPreviewRoot = LibraryUi.CreateRect("TimingPreview", (RectTransform)transform.parent);
+            LibraryUi.Stretch(_timingPreviewRoot);
+            _timingPreview = new TimingPreviewPanel(_timingPreviewRoot, () =>
+            {
+                SaveSettings();
+                foreach (var rows in _tabRows) rows?.Refresh();
+            }, stepwise: true);
+            _timingPreview.SetAccent(_accent);
+            _timingPreviewBuild = _timingPreview.Steps;
+            // Not in the frame that built the page as well.
+            _timingPreviewFrame = Time.frameCount;
+        }
+
+        private void AdvanceTimingPreview()
+        {
+            if (_timingPreviewBuild == null || Time.frameCount == _timingPreviewFrame || !IsOpen) return;
+            bool more;
+            using (FrameSpans.Measure("settings.preview")) more = _timingPreviewBuild.MoveNext();
+            if (!more) _timingPreviewBuild = null;
         }
 
         private void BuildTracePanel(RectTransform card)

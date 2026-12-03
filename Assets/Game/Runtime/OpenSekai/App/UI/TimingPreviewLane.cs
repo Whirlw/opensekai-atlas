@@ -53,6 +53,7 @@ namespace OpenSekai.App.UI
 
         private readonly AudioClockDrift _drift = new AudioClockDrift();
         private readonly Image[] _notes = new Image[NOTE_POOL];
+        private readonly LaneSlide[] _slides = new LaneSlide[NOTE_POOL];
         private readonly Marker[] _markers = new Marker[MARKERS];
         private readonly long[] _hits = new long[HIT_MEMORY];
         private readonly AudioClip[] _hitClips = new AudioClip[3];
@@ -104,11 +105,17 @@ namespace OpenSekai.App.UI
         internal void Configure(float noteSpeed, float noteShowRate, TimingCompensation compensation)
         {
             _offsetTime = LiveConfig.NoteDisplayOffsetTimeFor(noteSpeed);
-            _showRate = Mathf.Clamp01(noteShowRate);
+            float showRate = Mathf.Clamp01(noteShowRate);
+            if (showRate != _showRate) _graphic.SetVerticesDirty();
+            _showRate = showRate;
             _compensation = compensation;
         }
 
-        internal void SetAccent(Color32 accent) => _accent = accent;
+        internal void SetAccent(Color32 accent)
+        {
+            _accent = accent;
+            _graphic.SetVerticesDirty();
+        }
 
         /// <summary>The note to draw; the lane does not own it. Null draws no notes.</summary>
         /// <summary>The lane and judgement line to draw; the lane does not own it. Null draws its own plain lane.</summary>
@@ -128,6 +135,8 @@ namespace OpenSekai.App.UI
             }
 
             _layoutScale = -1f;
+            // With a pack lane the plain one is no longer drawn.
+            _graphic.SetVerticesDirty();
         }
 
         internal void SetLook(PreviewNoteLook look)
@@ -137,6 +146,12 @@ namespace OpenSekai.App.UI
             foreach (Image note in _notes) Dress(note, sprite);
             _layoutScale = -1f;
             if (look == null) ClearMarkers();
+        }
+
+        /// <summary>Synthesises the click track ahead of <see cref="Play"/>, which otherwise does it in the tap's frame.</summary>
+        internal void Prepare()
+        {
+            if (_clip == null) _clip = BuildClickTrack();
         }
 
         /// <summary>
@@ -153,7 +168,8 @@ namespace OpenSekai.App.UI
             LoadHitSoundsAsync(_hitLoad).Forget();
             Restart();
             _running = true;
-            _graphic.Show(Draw, 1f, true);
+            // Still: drawn again only when the cover, accent, lane or size changes, not every frame.
+            _graphic.Show(Draw, 1f);
         }
 
         internal void Stop()
@@ -240,7 +256,12 @@ namespace OpenSekai.App.UI
             RectTransform moving = LibraryUi.CreateRect("Notes", mask.transform);
             LibraryUi.Stretch(moving);
             _canvas = moving.gameObject.AddComponent<Canvas>();
-            for (int i = 0; i < NOTE_POOL; i++) _notes[i] = NoteImage("Note" + i, moving);
+            for (int i = 0; i < NOTE_POOL; i++)
+            {
+                _notes[i] = NoteImage("Note" + i, moving);
+                _slides[i] = _notes[i].GetComponent<LaneSlide>();
+            }
+
             for (int i = 0; i < MARKERS; i++) _markers[i] = Marker.Create(moving, i);
 
             // At the top, where the notes are still small: under the line they pass at full size.
@@ -438,6 +459,7 @@ namespace OpenSekai.App.UI
         private void Layout(float scale)
         {
             _layoutScale = scale;
+            _graphic.SetVerticesDirty();
             if (scale <= 0f) return;
             LayoutLane(scale);
             if (_look == null) return;
@@ -501,9 +523,8 @@ namespace OpenSekai.App.UI
                     // A live drops a note the moment it is hit, and a missed one after its Bad window.
                     if (WasHit(note) || view - note * BEAT > TapCalibration.MATCH_WINDOW_SECONDS) continue;
                     if (!NotePlace(note, view, out float y, out float progress) || y > coverY + 1e-4f) continue;
-                    Image image = _notes[used++];
-                    Pose(image, y, progress, scale);
-                    image.enabled = true;
+                    Pose(used, y, progress, scale);
+                    _notes[used++].enabled = true;
                 }
             }
 
@@ -511,12 +532,13 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>A note image at a live height and perspective scale, with the pack's own scale and offset.</summary>
-        private void Pose(Image image, float y, float progress, float scale)
+        private void Pose(int index, float y, float progress, float scale)
         {
+            Image image = _notes[index];
             Vector2 offset = _look.Offset * progress;
             image.rectTransform.anchoredPosition = new Vector2(NoteCenterX * progress + offset.x, y - LaneMidY + offset.y) * scale;
             image.rectTransform.localScale = new Vector3(progress * _look.Scale.x, progress * _look.Scale.y, 1f);
-            image.GetComponent<LaneSlide>().Place((y - LaneMidY) * scale, scale * progress);
+            _slides[index].Place((y - LaneMidY) * scale, scale * progress);
         }
 
         // ------------------------------------------------------------------ markers

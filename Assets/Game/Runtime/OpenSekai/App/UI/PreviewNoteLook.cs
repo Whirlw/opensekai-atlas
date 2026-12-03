@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
+using OpenSekai.Shared.Diagnostics;
 using Sekai;
 using Sekai.Live;
 using UnityEngine;
@@ -20,6 +22,9 @@ namespace OpenSekai.App.UI
         private const string PREFAB = "NormalNote";
         private const int NOTE_LANES = 4;
 
+        // The built-in sprites' bounds: they outlive the panel, and reading them back stalls the GPU.
+        private static readonly Dictionary<Sprite, Rect> _builtinBodies = new Dictionary<Sprite, Rect>();
+
         private LiveNoteSkin _skin;
 
         private PreviewNoteLook(Sprite sprite, Vector2 size, Vector2 scale, Vector2 offset, LiveNoteSkin skin)
@@ -29,7 +34,7 @@ namespace OpenSekai.App.UI
             Scale = scale;
             Offset = offset;
             _skin = skin;
-            Body = OpaqueBounds(sprite);
+            Body = skin == null ? BuiltinBounds(sprite) : OpaqueBounds(sprite);
         }
 
         internal Sprite Sprite { get; }
@@ -69,7 +74,8 @@ namespace OpenSekai.App.UI
             LiveNoteSkin skin = null;
             try
             {
-                Sprite reference = Reference(bindings.Builtin.Notes);
+                Sprite reference;
+                using (FrameSpans.Measure("preview.noteAsset")) reference = Reference(bindings.Builtin.Notes);
                 if (reference == null) return Builtin(1);
                 string key = "notes." + reference.name;
                 foreach (MaterialSpriteBinding binding in bindings.Notes)
@@ -111,12 +117,21 @@ namespace OpenSekai.App.UI
             _skin = null;
         }
 
+        private static Rect BuiltinBounds(Sprite sprite)
+        {
+            if (_builtinBodies.TryGetValue(sprite, out Rect body)) return body;
+            body = OpaqueBounds(sprite);
+            _builtinBodies[sprite] = body;
+            return body;
+        }
+
         /// <summary>
         /// The rows and columns of the sprite with any pixel at least half opaque. Read back through a render
         /// texture, since a texture from an asset bundle cannot be read directly; the whole rectangle if that fails.
         /// </summary>
         private static Rect OpaqueBounds(Sprite sprite)
         {
+            using var span = FrameSpans.Measure("preview.noteBounds");
             Rect area = sprite.textureRect;
             var whole = new Rect(0f, 0f, sprite.rect.width, sprite.rect.height);
             Texture2D source = sprite.texture;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using Cysharp.Threading.Tasks;
@@ -32,9 +33,9 @@ namespace OpenSekai.App.UI
         private static readonly float[] _speedSteps = { 0.01f, 0.1f, 1f };
         private static readonly float[] _coarseSteps = { 1f, 10f };
 
-        private readonly LibraryModal _modal;
+        private LibraryModal _modal;
         private readonly LibrarySettingRows _rows = new LibrarySettingRows();
-        private readonly TimingPreviewLane _lane;
+        private TimingPreviewLane _lane;
         private readonly TapCalibration _taps = new TapCalibration();
         private readonly Action _saved;
         private TextMeshProUGUI _measure;
@@ -55,13 +56,36 @@ namespace OpenSekai.App.UI
         private float _visual;
         private float _judge;
 
-        /// <param name="root">Full-screen rect the panel owns.</param>
+        /// <param name="root">Full-screen rect the panel owns; kept active, the card hides by its own canvas.</param>
         /// <param name="saved">Called after 确定 stored the settings.</param>
-        internal TimingPreviewPanel(RectTransform root, Action saved)
+        /// <param name="stepwise">Leave the build to the owner, a piece a frame (<see cref="Steps"/>).</param>
+        internal TimingPreviewPanel(RectTransform root, Action saved, bool stepwise = false)
         {
             _saved = saved;
-            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "预览调整", Cancel, scrimCloses: false);
+            Steps = Build(root);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
+        }
+
+        /// <summary>The build, a piece per step; the panel opens once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        internal bool IsOpen => _modal != null && _modal.IsOpen;
+
+        internal void SetAccent(Color32 accent)
+        {
+            _accent = accent;
+            _rows.SetAccent(accent);
+            _lane?.SetAccent(accent);
+            RefreshMeasure();
+        }
+
+        private IEnumerator<object> Build(RectTransform root)
+        {
+            // Awake: reopening switches the card's canvas on instead of rebuilding every graphic and the scroll view.
+            // It is hidden from the start, so a half-built card is never seen.
+            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "预览调整", Cancel, scrimCloses: false, stayAwake: true);
             RectTransform body = _modal.Body;
+            yield return null;
 
             RectTransform preview = LibraryUi.CreateRect("Preview", body);
             preview.anchorMin = new Vector2(1f, 0f);
@@ -70,23 +94,25 @@ namespace OpenSekai.App.UI
             preview.anchoredPosition = Vector2.zero;
             preview.sizeDelta = new Vector2(PREVIEW_WIDTH, 0f);
             _lane = TimingPreviewLane.Create(preview);
+            _lane.SetAccent(_accent);
             _lane.Tapped += OnTapped;
+            yield return null;
+
+            _lane.Prepare();
+            yield return null;
 
             RectTransform controls = LibraryUi.CreateRect("Controls", body);
             LibraryWidgets.Inset(controls, 0f, FOOTER_HEIGHT + 16f, PREVIEW_WIDTH + COLUMN_GAP, 0f);
-            BuildRows(LibrarySettingsPanel.ScrollBody(controls, out _));
+            RectTransform content = LibrarySettingsPanel.ScrollBody(controls, out _);
+            float top = BuildNoteRows(content);
+            yield return null;
+
+            BuildTimingRows(content, top);
+            yield return null;
+
             BuildFooter(body);
-            _modal.Close();
-        }
-
-        internal bool IsOpen => _modal.IsOpen;
-
-        internal void SetAccent(Color32 accent)
-        {
-            _accent = accent;
-            _rows.SetAccent(accent);
-            _lane.SetAccent(accent);
             RefreshMeasure();
+            _modal.Close();
         }
 
         /// <summary>
@@ -95,6 +121,7 @@ namespace OpenSekai.App.UI
         /// </summary>
         internal void Open(LiveSettingData settings, float musicVolume, float hitVolume)
         {
+            LibraryUi.RunSteps(Steps);
             _settings = settings;
             _speed = Mathf.Clamp(settings.NoteSpeed, MIN_SPEED, MAX_SPEED);
             _hidden = Mathf.Clamp(Mathf.Round((1f - settings.NoteShowRate) * 100f), 0f, MAX_HIDDEN);
@@ -119,16 +146,16 @@ namespace OpenSekai.App.UI
         /// <summary>Leaves without saving.</summary>
         internal void Cancel()
         {
-            if (!_modal.IsOpen) return;
+            if (!IsOpen) return;
             Close();
         }
 
         public void Dispose()
         {
-            if (_modal.IsOpen) Close();
-            _lane.Tapped -= OnTapped;
+            if (IsOpen) Close();
+            if (_lane != null) _lane.Tapped -= OnTapped;
             _rows.Dispose();
-            _modal.Dispose();
+            _modal?.Dispose();
         }
 
         private void Close()
@@ -154,6 +181,8 @@ namespace OpenSekai.App.UI
             PreviewLaneLook laneLook = null;
             try
             {
+                // Not in the tap's frame: finding the note can load its asset bundle and read its texture back.
+                await UniTask.Yield(PlayerLoopTiming.Update, load.Token);
                 look = await PreviewNoteLook.LoadAsync(load.Token);
             }
             catch (OperationCanceledException)
@@ -209,7 +238,8 @@ namespace OpenSekai.App.UI
             Close();
         }
 
-        private void BuildRows(RectTransform content)
+        /// <returns>Where the next section starts.</returns>
+        private float BuildNoteRows(RectTransform content)
         {
             LibrarySettingRows.Section notes = _rows.AddSection(content, "音符", 2, 0f, 0f, 0f);
             _rows.AddStepGrid(notes, "音符流速", () => _speed, value => { _speed = value; Configure(); },
@@ -217,7 +247,11 @@ namespace OpenSekai.App.UI
             _rows.AddStepGrid(notes, "音符出现位置", () => _hidden, value => { _hidden = value; Configure(); },
                 0f, MAX_HIDDEN, _coarseSteps, value => Mathf.RoundToInt(value).ToString(CultureInfo.InvariantCulture));
 
-            float top = LibrarySettingRows.SectionHeight(2) + LibraryTheme.Layout.SECTION_GAP;
+            return LibrarySettingRows.SectionHeight(2) + LibraryTheme.Layout.SECTION_GAP;
+        }
+
+        private void BuildTimingRows(RectTransform content, float top)
+        {
             LibrarySettingRows.Section timing = _rows.AddSection(content, "时机", 4, 0f, 0f, top);
             _rows.AddStepGrid(timing, "音频延迟", () => _audio, value => { _audio = value; TimingChanged(); },
                 TimingCompensation.MIN_AUDIO_LATENCY_MS, TimingCompensation.MAX_AUDIO_LATENCY_MS, _coarseSteps, Milliseconds);
