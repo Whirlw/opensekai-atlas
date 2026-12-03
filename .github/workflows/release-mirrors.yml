@@ -1,0 +1,100 @@
+# Adds a "网盘下载" section with cloud-drive mirror links to a release's notes.
+# See docs/operations/release.md#网盘镜像.
+#
+# The links come from the repository variable RELEASE_MIRRORS (Settings → Secrets and variables →
+# Actions → Variables), one mirror per line:
+#
+#   百度网盘|https://pan.baidu.com/s/xxxxxxxx|abcd
+#   夸克网盘（需安装客户端）|https://pan.quark.cn/s/xxxxxxxx|
+#
+# name|link|extraction code (the code may be empty). Each link should be a long-lived share of a
+# folder, so it stays the same across releases; the APK itself is put into that folder by hand.
+#
+# Runs when a release is published, or by hand with `release_tag` after the variable changed. The
+# section sits between <!-- release-mirrors --> and <!-- /release-mirrors -->, is replaced in place
+# on re-runs, and is kept ahead of the iOS section that ios-build.yml appends (that workflow drops
+# everything after its own marker).
+name: release-mirrors
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag whose notes get the mirror section (e.g. v1.0.2)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+      MIRRORS: ${{ vars.RELEASE_MIRRORS }}
+    steps:
+      - name: Write the mirror section
+        run: |
+          if [ -z "$(printf '%s' "$MIRRORS" | tr -d '[:space:]')" ]; then
+            echo "::notice::RELEASE_MIRRORS is not set; release notes left unchanged."
+            exit 0
+          fi
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+
+          printf '%s\n' "$MIRRORS" | awk -F'|' '
+            function trim(s) { sub(/^[ \t\r]+/, "", s); sub(/[ \t\r]+$/, "", s); return s }
+            {
+              name = trim($1); link = trim($2); code = trim($3)
+              if (name == "" && link == "") next
+              if (link !~ /^https:\/\//) { printf "::error::Mirror line %d has no https link: %s\n", NR, $0 > "/dev/stderr"; bad = 1; next }
+              line = "- " name "：<" link ">"
+              if (code != "") line = line "（提取码 `" code "`）"
+              print line
+            }
+            END { exit bad }
+          ' > links.md
+          if [ ! -s links.md ]; then
+            echo "::error::RELEASE_MIRRORS has no usable lines."
+            exit 1
+          fi
+
+          {
+            echo "<!-- release-mirrors -->"
+            echo "### 网盘下载"
+            echo ""
+            echo "GitHub 下载慢时可以用下面的网盘，内容和本页附件相同："
+            echo ""
+            cat links.md
+            echo ""
+            echo "- 请下载文件名带 \`$RELEASE_TAG\` 的 APK（之后的版本也会放进同一个文件夹）。"
+            echo "- 网盘不是官方发布渠道。安装前请把文件的 SHA-256 与本页上方给出的逐字符核对，不一致就不要安装。"
+            echo "<!-- /release-mirrors -->"
+          } > section.md
+
+          # Drop an earlier mirror section, then put the new one before the iOS section if there is
+          # one, else at the end. Trailing blank lines and CRs are trimmed.
+          awk -v section=section.md '
+            function emit_section(  l) {
+              if (printed) print ""
+              while ((getline l < section) > 0) print l
+              done = 1; printed = 1; blank = 0
+            }
+            { line = $0; sub(/\r$/, "", line) }
+            line == "<!-- release-mirrors -->" { skipping = 1; next }
+            skipping { if (line == "<!-- /release-mirrors -->") skipping = 0; next }
+            line == "" { blank++; next }
+            line == "<!-- ios-build -->" && !done { emit_section(); blank = 1 }
+            {
+              if (printed) { while (blank > 0) { print ""; blank-- } }
+              blank = 0; print line; printed = 1
+            }
+            END { if (!done) emit_section() }
+          ' notes.md > new-notes.md
+
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file new-notes.md
+          echo "Mirror section written to $RELEASE_TAG:"
+          cat section.md
