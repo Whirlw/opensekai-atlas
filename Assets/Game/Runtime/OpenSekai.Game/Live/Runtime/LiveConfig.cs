@@ -297,13 +297,19 @@ namespace Sekai.Live
 		{
 			if (CacheSpeedTime <= 0f)
 			{
-				var rate = Math.Max(noteSpeed - 1f, 0f) / 11f;
-				var reverseRate = 1f - Math.Min(rate, 1f);
-				var eased = 1f - Mathf.Pow(Math.Max(reverseRate, 0f), 1.31f);
-				CacheSpeedTime = Math.Max(eased, 0f) * -3.65f + 4f;
+				CacheSpeedTime = NoteDisplayOffsetTimeFor(noteSpeed);
 			}
 
 			return CacheSpeedTime;
+		}
+
+		/// <summary>Seconds a note is in view at <paramref name="noteSpeed"/>, without the live's cache.</summary>
+		public static float NoteDisplayOffsetTimeFor(float noteSpeed)
+		{
+			var rate = Math.Max(noteSpeed - 1f, 0f) / 11f;
+			var reverseRate = 1f - Math.Min(rate, 1f);
+			var eased = 1f - Mathf.Pow(Math.Max(reverseRate, 0f), 1.31f);
+			return Math.Max(eased, 0f) * -3.65f + 4f;
 		}
 
 		public static float CalcFrameToTime(float frame)

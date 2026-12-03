@@ -72,6 +72,7 @@ namespace OpenSekai.App.UI
 
         private LibraryModal _modal;
         private LibraryModal _timingHelp;
+        private TimingPreviewPanel _timingPreview;
         private LocalLogPanel _logs;
         private TextMeshProUGUI _timingDescription;
         private readonly LibrarySettingRows[] _tabRows = new LibrarySettingRows[_tabLabels.Length];
@@ -126,6 +127,7 @@ namespace OpenSekai.App.UI
         {
             if (_tracePanel != null) _tracePanel.SetActive(false);
             _timingHelp?.Close();
+            _timingPreview?.Cancel();
             _modal.Close();
         }
 
@@ -193,6 +195,13 @@ namespace OpenSekai.App.UI
         /// <summary>The Android back key: leaves the trace page first, then closes the panel.</summary>
         internal void Back()
         {
+            if (_timingPreview?.IsOpen == true)
+            {
+                _timingPreview.Cancel();
+                UiSound.Play(UiCue.Back);
+                return;
+            }
+
             if (_timingHelp?.IsOpen == true)
             {
                 _timingHelp.Close();
@@ -216,12 +225,14 @@ namespace OpenSekai.App.UI
         {
             _accent = accent;
             foreach (var rows in _tabRows) rows?.SetAccent(accent);
+            _timingPreview?.SetAccent(accent);
         }
 
         private void OnDestroy()
         {
             _tabMotion.TryCancel();
             _debugToast?.Dispose();
+            _timingPreview?.Dispose();
             _timingHelp?.Dispose();
             _modal?.Dispose();
             foreach (var rows in _tabRows) rows?.Dispose();
@@ -332,7 +343,7 @@ namespace OpenSekai.App.UI
             _rows.AddStepper(notes, "音符流速",
                 () => _settings.NoteSpeed,
                 value => { _settings.NoteSpeed = value; SaveSettings(); },
-                0.5f, 12f, 0.1f, "0.0");
+                0.5f, 12f, 0.1f, "0.0#");
             _rows.AddStepper(notes, "长条条身不透明度",
                 () => _settings.LongNoteBodyOpacity,
                 value => { _settings.LongNoteBodyOpacity = value; SaveSettings(); },
@@ -381,6 +392,7 @@ namespace OpenSekai.App.UI
                 "移动手动演奏的判定窗口。如果打在节拍上却经常显示 LATE，可以增大这个值；经常显示 FAST 则可以减小。\n\n+30 ms 会让判定中心推迟 30 毫秒，−30 ms 会让它提前 30 毫秒。此设置对自动演奏无效。",
                 () => _settings.JudgeOffsetMs,
                 value => { _settings.JudgeOffsetMs = TimingCompensation.ClampJudgeOffset(value); SaveSettings(); });
+            TimingPreviewEntry.Build(latency.AddBlock("TimingPreview", TimingPreviewEntry.HEIGHT), "通过预览进行详细设置", OpenTimingPreview);
 
             LibrarySettingRows.Section rules = _rows.AddSection(content, "判定方式", 3, RightColumn, 0f, 0f);
             _rows.AddSegmented(rules, "判定时机", _judgeTimingLabels,
@@ -395,7 +407,7 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(rules, "同拍键面优先",
                 () => _settings.PreferNoteFaceOnSameBeat,
                 value => { _settings.PreferNoteFaceOnSameBeat = value; SaveSettings(); });
-            SetContentRows(content, 3, 3);
+            content.sizeDelta = new Vector2(0f, LibrarySettingRows.SectionHeight(3) + TimingPreviewEntry.HEIGHT + 8f);
         }
 
         private void BuildDisplayPage(RectTransform content, RectTransform overlay)
@@ -514,6 +526,25 @@ namespace OpenSekai.App.UI
                 _timingDescription.text = description + "\n\n设为 0 可取消此项调整。修改从下次开局生效。";
                 _timingHelp.Open();
             });
+        }
+
+        /// <summary>Note speed, note position and the offsets, tried out on a playing lane; saved on 确定.</summary>
+        private void OpenTimingPreview()
+        {
+            if (_timingPreview == null)
+            {
+                RectTransform previewRoot = LibraryUi.CreateRect("TimingPreview", (RectTransform)transform);
+                LibraryUi.Stretch(previewRoot);
+                _timingPreview = new TimingPreviewPanel(previewRoot, () =>
+                {
+                    SaveSettings();
+                    foreach (var rows in _tabRows) rows?.Refresh();
+                });
+                _timingPreview.SetAccent(_accent);
+            }
+
+            ApplicationLocalSettings.VolumeSettings volume = _localSettings?.LiveVolume;
+            _timingPreview.Open(_settings, volume?.Bgm ?? 1f, (volume?.Se ?? 1f) * SoundManager.NOTE_GAIN);
         }
 
         private void BuildTracePanel(RectTransform card)

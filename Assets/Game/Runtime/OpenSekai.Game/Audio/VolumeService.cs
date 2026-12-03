@@ -10,7 +10,7 @@ namespace Sekai
 
 		internal float Bgm => _master * _bgm;
 		internal float SoundEffect => _master * _se;
-		internal float Note => SoundEffect * .8f; // -2 dB, applied after note limiting.
+		internal float Note => SoundEffect * SoundManager.NOTE_GAIN; // Applied after note limiting.
 
 		internal void Set(float master, float bgm, float se)
 		{

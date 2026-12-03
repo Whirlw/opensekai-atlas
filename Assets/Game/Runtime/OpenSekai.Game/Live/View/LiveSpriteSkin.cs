@@ -81,9 +81,15 @@ namespace Sekai
             renderer.sprite = Sprite;
             renderer.drawMode = SpriteDrawMode.Sliced;
             renderer.size = Size;
+            renderer.transform.localPosition = Place(anchor, relativePosition);
+        }
+
+        /// <summary>The local position <see cref="Draw"/> gives a renderer the prefab puts at <paramref name="anchor"/>.</summary>
+        internal Vector3 Place(Vector3 anchor, bool relativePosition = false)
+        {
             if (_position.HasValue)
                 anchor = relativePosition ? anchor + (Vector3)_position.Value : new Vector3(_position.Value.x, _position.Value.y, anchor.z);
-            renderer.transform.localPosition = anchor + (Vector3)Offset;
+            return anchor + (Vector3)Offset;
         }
     }
     internal sealed class SpriteRendererBaseline

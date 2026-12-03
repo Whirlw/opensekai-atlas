@@ -48,6 +48,18 @@ namespace Sekai.Live
 			return views;
 		}
 
+		/// <summary>
+		/// The lane of the live's front view, read from the prefab without placing it, for a page that draws the
+		/// lane itself; null when the prefab cannot be loaded.
+		/// </summary>
+		public static async Awaitable<LaneView> LoadLaneAsync(CancellationToken token)
+		{
+			var request = Resources.LoadAsync<GameObject>(_paths[0]);
+			await request;
+			token.ThrowIfCancellationRequested();
+			return request.asset is GameObject prefab ? prefab.GetComponentInChildren<LaneView>(true) : null;
+		}
+
 		private static LiveViewBase GetView(string path, GameObject instance, Transform root)
 		{
 			if (instance == null)

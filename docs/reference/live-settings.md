@@ -42,6 +42,7 @@
 | 音频延迟 | `AudioLatencyMs` | 毫秒，正值让背景音乐提前播放 | 下次开局 |
 | 画面延迟 | `VisualLatencyMs` | 毫秒，正值让音符提前到线 | 下次开局 |
 | 判定延迟 | `JudgeOffsetMs` | 毫秒，正值让手动判定窗口推迟 | 下次开局 |
+| 通过预览进行详细设置 | `NoteSpeed`、`NoteShowRate`（音符出现位置）、上面三个延迟 | 「延迟校准」组底部的插图卡片（`TimingPreviewEntry`），点按钮打开「预览调整」，见下文 | 点「确定」后保存，下次开局生效 |
 | 判定时机 / 多押分配 | `UseLegacyJudgeTiming` / `UseFramePressMatching` | 旧判定时机会锁定为逐帧分配 | 下次开局 |
 | 音符流速 | `NoteSpeed` | 步进 0.1 | 下次开局 |
 | 长条条身不透明度 | `LongNoteBodyOpacity` | 0–100%，每步 10%。默认 100% 使用皮肤原有的不透明度，0% 隐藏条身 | 下次开局 |
@@ -68,6 +69,15 @@
 | `NoteSkinIndex` | 0 / 1 | `live/note/custom01|02` |
 | `NoteSeIndex` | 历史字段 | 内置打击音统一使用 `live/tap_se/live_se_key` |
 | `NoteEffect` | 0 / 1 | `effect_asset/live/tap_effect/0|1` |
+
+### 预览调整
+
+「判定」页的「通过预览进行详细设置」打开一张卡片，左边是设置，右边是一条正在播放的轨道。卡片里的改动先只作用于预览，点「确定」才保存；「取消」、关闭按钮和返回键都不保存。卡片打开期间，主界面音乐和试听会暂停（`AudioListener.pause`），关闭后继续。
+
+- 轨道以 120 BPM 播放合成的敲击声（木鱼似的短促敲击，每小节第一拍略高，峰值归一到满幅），音量跟随「音乐」设置，每拍有一个音符到线。音符的透视、流速与打歌画面使用同一套换算（`LiveConfig.GetNoteViewProgress`、`NoteDisplayOffsetTimeFor`），外观使用当前资源包的点按音符（`notes.notes_2`），并像打歌的 `note-slide.shader` 一样把音符平躺在轨道上（`LaneSlide`：顶点 x 乘以 `1 − ly / 8.42`，两个文件的 `LaneDepth` 要一起改）；资源包没有替换这个槽位时，使用所选内置套装的音符。轨道底板、分道线和判定线也和打歌一样：取打歌画面 `LaneView` 的三层，资源包的 `lane.base`、`lane.dividers`、`lane.judgeLine` 槽位替换对应的层（`LaneView.Describe`），透明度跟随轨道透明度和判定线透明度设置；读不到打歌画面的轨道时，改画预览自带的简易轨道。
+- 音符流速可按 ±0.01、±0.1、±1 调整，范围 0.5–12。音符出现位置是轨道上方被遮住的比例，0–80，对应 `NoteShowRate = 1 − 值/100`，打歌时由 `NoteShowRateView` 绘制遮挡。三个延迟可按 ±1、±10 ms 调整，取值范围和 `TimingCompensation` 相同。
+- 点击轨道按打歌的方式判定：使用触摸事件自带的时间戳，时钟由 `AudioClockDrift` 校准到节拍声的采样位置，匹配 ±125 ms 内最近的音符。命中的音符立即消失，并按判定档播放打击音（Perfect / Great / Good 用资源包当前配置的 `audio.perfect` / `audio.great` / `audio.good`，没有则用内置音效，Bad 不发声，和打歌一致；音量为音效设置的 `SoundManager.NOTE_GAIN` 倍）。原位置留下一个描边框，框住按下那一刻音符的可见部分（点早时在判定线上方，点晚时在下方），误差毫秒数写在框内，框和数字的颜色表示对应的判定档。负数表示点早，正数表示点晚。
+- 「点击误差」显示最近 16 次命中的平均误差和标准差。满 4 次后，「修正判定延迟」会把平均值加到判定延迟上。改动任一延迟都会清空统计。计算见 `TapCalibration`。
 
 ### 其余常用字段（无界面入口）
 

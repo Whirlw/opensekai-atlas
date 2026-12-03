@@ -44,6 +44,19 @@ namespace Sekai
             return part;
         }
 
+        /// <summary>
+        /// The pack's replacement for <paramref name="reference"/> as a live note draws it: the sprite, the scale
+        /// on the note's own, and the offset in live units. False when the pack keeps the built-in sprite.
+        /// </summary>
+        public bool TryResolve(Sprite reference, out Sprite sprite, out Vector2 scale, out Vector2 offset)
+        {
+            Part part = ResolvePart(reference);
+            sprite = part?.Sprite;
+            scale = part?.Scale ?? Vector2.one;
+            offset = part?.Offset ?? Vector2.zero;
+            return part != null;
+        }
+
         internal void BindLine(string key, Material material, out Vector2 scale, out Vector2 offset)
         {
             bool bound = TryGetBinding(key, out var b);
