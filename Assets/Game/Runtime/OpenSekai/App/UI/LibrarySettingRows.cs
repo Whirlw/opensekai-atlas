@@ -91,11 +91,16 @@ namespace OpenSekai.App.UI
         {
             private readonly RectTransform _group;
             private int _count;
+            private float _height;
+            private RectTransform _lastRow;
 
             internal Section(RectTransform group)
             {
                 _group = group;
             }
+
+            /// <summary>Height of the lines added so far.</summary>
+            internal float Height => _height;
 
             internal void SetVisibleRowCount(int rows)
             {
@@ -107,7 +112,7 @@ namespace OpenSekai.App.UI
             {
                 float height = LibraryTheme.Layout.SETTING_ROW_HEIGHT;
                 RectTransform row = LibraryUi.CreateRect("Row-" + label, _group);
-                LibraryWidgets.TopStrip(row, 0f, 0f, _count * height, height);
+                LibraryWidgets.TopStrip(row, 0f, 0f, _height, height);
                 if (_count > 0)
                 {
                     Image divider = LibraryUi.CreateImage("Divider", row, LibraryTheme.Colors.Hairline);
@@ -119,7 +124,26 @@ namespace OpenSekai.App.UI
                     "Label", row, label, 22f, LibraryTheme.Colors.TextPrimary);
                 LibraryWidgets.Inset(labelText.rectTransform, LABEL_INSET, 0f, 0f, 0f);
                 _count++;
+                _height += height;
+                _lastRow = row;
                 return row;
+            }
+
+            /// <summary>
+            /// Makes the line added last taller by <paramref name="extra"/>; the group grows with it, so
+            /// the lines added after it start lower.
+            /// </summary>
+            internal void ExtendLastRow(float extra)
+            {
+                if (_lastRow == null || extra <= 0f)
+                {
+                    return;
+                }
+
+                float current = _lastRow.rect.height;
+                LibraryWidgets.TopStrip(_lastRow, 0f, 0f, _height - current, current + extra);
+                _height += extra;
+                _group.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, _group.rect.height + extra);
             }
         }
 
@@ -509,26 +533,29 @@ namespace OpenSekai.App.UI
             });
         }
 
-        /// <summary>Chips that switch on and off independently, for a choice of several at once.</summary>
+        /// <summary>
+        /// Chips that switch on and off independently, for a choice of several at once. They sit
+        /// flush right like the other controls; when they do not fit on one line they wrap onto more,
+        /// each line flush right, and the row grows to hold them.
+        /// </summary>
         internal void AddChips(Section section, string label, IReadOnlyList<string> options, Func<int, bool> get, Action<int, bool> set)
         {
+            const float CHIP_HEIGHT = 44f;
+            const float CHIP_GAP = 8f;
+            float rowHeight = LibraryTheme.Layout.SETTING_ROW_HEIGHT;
             RectTransform row = section.AddRow(label, out TextMeshProUGUI labelText);
             RectTransform group = LibraryUi.CreateRect("Chips", row);
             group.anchorMin = new Vector2(0.38f, 0f);
             group.anchorMax = new Vector2(1f, 1f);
             group.offsetMin = Vector2.zero;
             group.offsetMax = new Vector2(-CONTROL_INSET, 0f);
+            // The label stays level with the first line of chips when the row grows.
+            LibraryWidgets.TopStrip(labelText.rectTransform, LABEL_INSET, 0f, 0f, rowHeight);
             labelText.rectTransform.anchorMax = new Vector2(0.38f, 1f);
-            var layout = group.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.childAlignment = TextAnchor.MiddleRight;
-            layout.spacing = 8f;
-            layout.childControlWidth = false;
-            layout.childControlHeight = false;
-            layout.childForceExpandWidth = false;
-            layout.childForceExpandHeight = false;
 
+            float available = group.rect.width;
             var chips = new List<(Image Background, TextMeshProUGUI Text)>();
-            const float CHIP_HEIGHT = 44f;
+            var rects = new List<RectTransform>(options.Count);
             for (int i = 0; i < options.Count; i++)
             {
                 int index = i;
@@ -536,7 +563,18 @@ namespace OpenSekai.App.UI
                     LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, LibraryTheme.FontSize.CAPTION, sound: UiCue.None);
                 TextMeshProUGUI text = chip.GetComponentInChildren<TextMeshProUGUI>();
                 float width = Mathf.Ceil(text.GetPreferredValues(options[i]).x) + 36f;
-                ((RectTransform)chip.transform).sizeDelta = new Vector2(width, CHIP_HEIGHT);
+                if (available > 0f && width > available)
+                {
+                    width = available;
+                    text.overflowMode = TextOverflowModes.Ellipsis;
+                }
+
+                var rect = (RectTransform)chip.transform;
+                rect.anchorMin = new Vector2(1f, 1f);
+                rect.anchorMax = new Vector2(1f, 1f);
+                rect.pivot = new Vector2(0f, 1f);
+                rect.sizeDelta = new Vector2(width, CHIP_HEIGHT);
+                rects.Add(rect);
                 chip.onClick.AddListener(() =>
                 {
                     bool on = !get(index);
@@ -547,6 +585,10 @@ namespace OpenSekai.App.UI
                 chips.Add(((Image)chip.targetGraphic, text));
             }
 
+            float lineStep = CHIP_HEIGHT + CHIP_GAP;
+            int lines = FlowRight(rects, available, CHIP_GAP, (rowHeight - CHIP_HEIGHT) * 0.5f, lineStep);
+            section.ExtendLastRow((lines - 1) * lineStep);
+
             _refreshers.Add(() =>
             {
                 for (int i = 0; i < chips.Count; i++)
@@ -556,6 +598,36 @@ namespace OpenSekai.App.UI
                     chips[i].Text.color = on ? LibraryTheme.Colors.TextOnAccent : LibraryTheme.Colors.TextPrimary;
                 }
             });
+        }
+
+        // Lays chips anchored to the top right corner out in lines, each flush right; a chip that
+        // does not fit in the width starts the next line. Returns the number of lines, at least one.
+        private static int FlowRight(List<RectTransform> chips, float width, float gap, float top, float lineStep)
+        {
+            int lines = 0;
+            int start = 0;
+            while (start < chips.Count)
+            {
+                float lineWidth = chips[start].sizeDelta.x;
+                int end = start + 1;
+                while (end < chips.Count && (width <= 0f || lineWidth + gap + chips[end].sizeDelta.x <= width))
+                {
+                    lineWidth += gap + chips[end].sizeDelta.x;
+                    end++;
+                }
+
+                float x = -lineWidth;
+                for (int i = start; i < end; i++)
+                {
+                    chips[i].anchoredPosition = new Vector2(x, -(top + lines * lineStep));
+                    x += chips[i].sizeDelta.x + gap;
+                }
+
+                lines++;
+                start = end;
+            }
+
+            return Mathf.Max(1, lines);
         }
 
         /// <summary>A line that opens a sub-page: a muted summary and a chevron.</summary>

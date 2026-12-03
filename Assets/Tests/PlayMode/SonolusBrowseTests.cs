@@ -57,6 +57,66 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ManySearchTagsWrapInsideTheirRowAndPushTheNextRowDown()
+        {
+            // Next SEKAI's 包含标签 / 排除标签 list every tag the server knows.
+            var values = new JArray(Enumerable.Range(1, 24).Select(i => new JObject { ["name"] = "tag" + i, ["title"] = "Tag number " + i }));
+            var info = SonolusLevelsInfo.From(new JObject
+            {
+                ["searches"] = new JArray(new JObject
+                {
+                    ["type"] = "advanced",
+                    ["title"] = "#ADVANCED",
+                    ["options"] = new JArray(
+                        new JObject { ["query"] = "tags", ["name"] = "Include tags", ["type"] = "multi", ["values"] = values },
+                        new JObject { ["query"] = "author", ["name"] = "Author", ["type"] = "text" })
+                })
+            });
+            var screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                using var panel = new SonolusSearchPanel(screen, SonolusServerAddress.Parse("example.com"), null);
+                panel.SetSearch(info.Searches.Single());
+                Transform root = screen.ModalLayer.Find("AdvancedSearch");
+                var tagRow = (RectTransform)root.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == "Row-Include tags");
+                var authorRow = (RectTransform)root.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == "Row-Author");
+                var chipArea = (RectTransform)tagRow.Find("Chips");
+                var chips = chipArea.Cast<RectTransform>().ToList();
+                Assert.That(chips, Has.Count.EqualTo(24));
+
+                Rect area = WorldRect(chipArea);
+                Rect row = WorldRect(tagRow);
+                foreach (RectTransform chip in chips)
+                {
+                    Rect bounds = WorldRect(chip);
+                    string name = chip.GetComponentInChildren<TMP_Text>().text;
+                    Assert.That(bounds.xMin, Is.GreaterThanOrEqualTo(area.xMin - 0.5f), name + " stays right of the label");
+                    Assert.That(bounds.xMax, Is.LessThanOrEqualTo(area.xMax + 0.5f), name + " is not cut off on the right");
+                    Assert.That(bounds.yMin, Is.GreaterThanOrEqualTo(row.yMin - 0.5f), name + " is inside its row");
+                }
+
+                Assert.That(chips.Select(chip => Mathf.Round(chip.anchoredPosition.y)).Distinct().Count(), Is.GreaterThan(1), "the tags wrap");
+                Assert.That(WorldRect(authorRow).yMax, Is.LessThanOrEqualTo(row.yMin + 0.5f), "the next row starts below the last line of tags");
+                var group = (RectTransform)tagRow.parent;
+                Assert.That(WorldRect(group).yMin, Is.LessThanOrEqualTo(WorldRect(authorRow).yMin + 0.5f), "the group holds every row");
+                Assert.That(WorldRect((RectTransform)group.parent).yMin, Is.LessThanOrEqualTo(WorldRect(group).yMin), "the list scrolls down to the last row");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+            yield return null;
+        }
+
+        private static Rect WorldRect(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+        }
+
+        [UnityTest]
         public IEnumerator DetailErrorFollowsTheSelectedTabAndRetryLoadsIt()
         {
             var first = new UniTaskCompletionSource<SonolusLevelDetails>();
