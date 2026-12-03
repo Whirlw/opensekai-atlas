@@ -118,7 +118,7 @@ GitHub 在国内下载慢，所以 APK 另外放一份到网盘。网盘只是�
 
 链接写进 release notes 是自动的；把 APK 传到网盘目前是手动的。
 
-1. 每个网盘建一个固定的发布文件夹，给**文件夹**开一个永久有效的分享链接。以后每次只往里面加文件，链接不变。百度建分享时的「以知识库分享」不用勾：普通文件夹分享也能看到后来加进去的文件（2026-12-03 测过）。勾上会多出订阅和问答，问答要有人管。
+1. 每个网盘建一个固定的发布文件夹，给**这个文件夹**开一个永久有效的分享链接。每个版本在里面建一个以 tag 命名的子文件夹（如 `v1.0.3`），链接不变。百度建分享时的「以知识库分享」不用勾：普通文件夹分享也能看到后来加进去的文件（2026-12-03 测过）。勾上会多出订阅和问答，问答要有人管。
 2. 把链接存进仓库变量 `RELEASE_MIRRORS`（Settings → Secrets and variables → Actions → Variables），每行一个网盘，格式是 `名称|链接|提取码`，没有提取码就留空：
 
    ```text
@@ -126,7 +126,7 @@ GitHub 在国内下载慢，所以 APK 另外放一份到网盘。网盘只是�
    夸克网盘（需安装客户端）|https://pan.quark.cn/s/xxxxxxxx|
    ```
 
-3. 每次发版前，把 APK 以 `OpenSekaiAtlas-<tag>.apk` 为名传进这些文件夹。notes 里会提示玩家找带 tag 的文件名。旧版本可以留着。
+3. 每次发版前，在这些发布文件夹里新建 `<tag>` 子文件夹，把 APK 以 `OpenSekaiAtlas-<tag>.apk` 为名传进去。notes 里会提示玩家进入以 tag 命名的文件夹。旧版本的文件夹可以留着。
 4. Release 发布（`published`）后，`.github/workflows/release-mirrors.yml` 在 notes 里写一节「网盘下载」：列出链接，并提醒玩家用 notes 上方的 SHA-256 核对文件。这一节夹在 `<!-- release-mirrors -->` 和 `<!-- /release-mirrors -->` 之间，重跑时原地替换，并且总排在 iOS 一节前面（ios-build 重跑时会丢掉它自己标记之后的内容）。
 
 - 改了变量或想给旧 Release 补上：Actions → `release-mirrors` → Run workflow，`release_tag` 填 tag。
