@@ -3,7 +3,7 @@
 > 目的：把「从当前源码打一个能发到 GitHub Releases 的包」这件事固定下来，包括版本号、签名、校验和与说明模板。
 > 适用读者：要发版或做发布验证的人。
 > 前置条件：读过 [Android 构建](android-build.md)，本机已装 Unity 6000.6.7f1 与 Android Build Support。
-> 最后更新：2026-12-03（Release 自动附上未签名的 iOS ipa）
+> 最后更新：2026-12-03（v1 签名文件挪到包的最前面；Release 自动附上未签名的 iOS ipa）
 
 ## 概述
 
@@ -31,6 +31,7 @@ unity command build run --target Android `
 
 # 4. 校验签名与权限
 apksigner verify -v --print-certs --min-sdk-version 23 Builds/Release/OpenSekai.apk   # v1 和 v2 都应为 true
+jarsigner -verify Builds/Release/OpenSekai.apk   # 不应报 internal inconsistencies（签名文件要在包的最前面）
 aapt2 dump badging Builds/Release/OpenSekai.apk |
   Select-String "package:|sdkVersion|targetSdkVersion|native-code|uses-permission"
 
@@ -62,6 +63,19 @@ gh run list --workflow ios-build.yml --limit 1
 
 APK 同时带 v1（JAR）和 v2 签名。minSdk 26 时 Android Gradle 插件默认只签 v2，所有支持的设备都认，但只读 `META-INF` 的工具和部分安装器会把这样的包报成「未签名」（`jarsigner -verify` 输出 `jar is unsigned`）。`Assets/Game/Editor/ReleaseSigningGradleStep.cs` 在 Gradle 工程生成后给 release 签名配置加上 `enableV1Signing true` 和 `enableV2Signing true`；找不到 release 签名配置时让构建失败，避免发出只有 v2 的包。1.0.0 及更早的发布包只有 v2 签名，证书相同，可以直接覆盖安装。
 
+v1 签名文件还必须排在包的**最前面**。Gradle 插件把 `META-INF/MANIFEST.MF`、`CERT.SF`、`CERT.RSA` 写在所有条目之后，而按顺序读包的工具（`JarInputStream` 以及基于它的第三方安装器、文件管理器和部分 ROM 的安装前扫描）只在开头找清单，找不到就报「安装包没有签名文件」。1.0.1 就是这样：v1 签名有效，但在 Android 17 上有用户被这样拦下。`apksigner verify` 和 `jarsigner -verify` 都按 zip 末尾的目录随机读取，查不出这个问题。
+
+`Assets/Game/Editor/ReleaseSigningPostBuildStep.cs` 在 APK 生成后处理这件事：`ApkJarSignatureOrder` 把这三个文件原样挪到最前面（其他条目的字节和顺序不变），再用 Android SDK 里的 apksigner 加 `--append-signature` 重签 v2（同一把 key，apksigner 顺带做 16 KB 对齐），最后校验 v1、v2 都有效且签名文件仍在最前面，否则让构建失败。只签 v2 时不能省掉 `--append-signature`，否则 apksigner 会删掉已有的 v1 文件。
+
+核对顺序时用 `jarsigner -verify`：输出里不应出现 `internal inconsistencies`（中文环境为「内部不一致」）和 `Manifest is missing when reading via JarInputStream`。也可以直接看第一个条目：
+
+```powershell
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [IO.Compression.ZipFile]::OpenRead("$PWD/Builds/Release/OpenSekai.apk")
+$zip.Entries[0].FullName   # 应为 META-INF/MANIFEST.MF
+$zip.Dispose()
+```
+
 核对 v1 时要给 `apksigner verify` 加 `--min-sdk-version 23`。apksigner 按包的 minSdk 模拟系统的校验：minSdk 不低于 24 且包里有 v2 签名时，它和 Android 7.0 以后的系统一样跳过 v1，即使包里有有效的 JAR 签名也报 `Verified using v1 scheme (JAR signing): false`。把 minSdk 指定为 23（低于 24），它才会去校验 `META-INF` 里的 JAR 签名。也可以用 JDK 的 `jarsigner -verify` 交叉核对，应输出「jar 已验证」（英文环境为 `jar verified.`），自签名证书和缺少时间戳的警告是预期的。
 
 > Unity 6 里 `PlayerSettings.Android.keystorePass` / `keyaliasPass` 不写进 `ProjectSettings.asset`（明文口令不落 ProjectSettings），所以 `ProjectSettings.asset` 里看不到口令是正常的；打包时由上面那个预处理步骤注入。
@@ -78,7 +92,7 @@ APK 同时带 v1（JAR）和 v2 签名。minSdk 26 时 Android Gradle 插件默�
 
 1. 编辑器门禁：Play → 曲库 → 自动打歌 → `1,000,000 / S`。
 2. 真机门禁：见 [Android 构建](android-build.md) 的「真机门禁」小节（`Test` 谱总键数 209，`Unity:E` 除 AssetPackManager 外无日志）。
-3. `apksigner verify -v --min-sdk-version 23` 显示 v1 和 v2 都已签名，证书 SHA-256 与上表一致。不加 `--min-sdk-version` 时 v1 总是显示 false，原因见[签名](#签名)。
+3. `apksigner verify -v --min-sdk-version 23` 显示 v1 和 v2 都已签名，证书 SHA-256 与上表一致。不加 `--min-sdk-version` 时 v1 总是显示 false，原因见[签名](#签名)。`jarsigner -verify` 不报内部不一致，第一个条目是 `META-INF/MANIFEST.MF`。
 4. `aapt2 dump badging` 里 `sdkVersion:'26'`、`targetSdkVersion:'36'`、`native-code:'arm64-v8a'`、权限只有 `INTERNET`。
 5. 用同构建配置的 APK 比较字节数。0.6.0 发布包为 95,176,430 字节（90.77 MiB）。 [Android 构建](android-build.md#060-发布包)
 
