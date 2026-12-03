@@ -177,6 +177,6 @@ jobs:
             echo "- SHA-256：\`$hash\`"
             echo "- 构建：提交 \`$commit\`，[Actions 运行]($RUN_URL)"
             echo "- 没有经过真机测试。请用 Sideloadly、AltStore 或 SideStore 以自己的 Apple ID 签名安装；免费账号每 7 天要续签一次。"
-            echo "- iOS 版不提供网页服务器和网页浏览，曲包请先用浏览器下载再从曲库导入。详见 [iOS 构建](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/operations/ios-build.md)。"
+            echo "- iOS 版可以正常浏览、下载和游玩 Sonolus 服务器与 opensekai.com 的谱面，只是打不开网页服务器（用内置浏览器打开的下载站）。这类下载站的曲包请先用浏览器下载，再从曲库导入。详见 [iOS 构建](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/operations/ios-build.md)。"
           } >> new-notes.md
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file new-notes.md
