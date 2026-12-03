@@ -80,7 +80,7 @@ Library 场景（首页、曲库，代码构建的 UI）→ `PlayService` 生成
 
 ### 资源加载与结构门禁
 
-- 固定资源一律通过 `ResourceCatalog`（`OpenSekai.Game/Assets/`）用类型化条目加载，按名字动态取的走 `ResourceLoader`。直接调用 `Resources.Load*` 有白名单，新文件想直连要连同理由加进 `verify-structure.ps1` 的白名单。
+- 固定资源一律通过 `ResourceCatalog`（`OpenSekai.Game/Assets/`）用类型化条目加载。只有按运行时算出的名字取资源时才直接调用 `Resources.Load*`，这有白名单，新文件想直连要连同理由加进 `verify-structure.ps1` 的白名单。
 - 几个门面文件（如 `ScreenManager.cs`、`LibraryScreen.cs`、`LongNote.cs`）有行数门禁，超限按 `verify-structure.ps1` 的提示把逻辑拆出去，不要放宽上限。确实要放宽时，和用到它的代码同批提交。
 
 ### 改这些之前先读

@@ -29,7 +29,6 @@ namespace OpenSekai.App.Bootstrap
             TextMeshProUtility.SetupBuiltinFontAsset();
             GarbageCollector.GCMode = GarbageCollector.Mode.Enabled;
 
-            AssetBundleMetaManager.Instance.Initialize();
             SoundUtility.SetupGlobalSeSettings(GlobalSeSettings.Normal);
 
             // The home page shows the profile on its first frame, and its first read of each file is slow,

@@ -222,13 +222,11 @@ namespace Sekai
 					return null;
 				}
 
-				AssetBundleMetaManager.Instance.UpdateClientMetaLastCheckDate(bundleName);
 				return new AssetBundleResource
 				{
 					Bundle = bundle,
 					Element = element,
-					DataPath = path,
-					Stream = null
+					DataPath = path
 				};
 			}
 			catch (Exception ex)

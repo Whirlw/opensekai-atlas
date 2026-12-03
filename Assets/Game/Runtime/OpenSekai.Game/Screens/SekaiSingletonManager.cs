@@ -33,7 +33,6 @@ namespace Sekai
 			FramerateUtility.SetFrameRate();
 			EnsureEventSystem();
 			TextMeshProUtility.SetupBuiltinFontAsset();
-			AssetBundleMetaManager.Instance.Initialize();
 			SoundUtility.SetupGlobalSeSettings(GlobalSeSettings.Normal);
 		}
 

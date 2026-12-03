@@ -157,7 +157,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools\compare-test-runs.ps1 
 结构门禁（P4-4 起，`Tools/verify-structure.ps1` 默认执行，无需额外开关）：
 
 - **门面规模**：`ScreenManager.cs` ≤ 600、`LibraryScreen.cs` ≤ 100、`LongNote.cs` ≤ 500 个非空行。超过就报错并提示「拆开而不是把门面养大」；要放宽得和用到它的代码同批提交，改动可见。
-- **直接 `Resources.Load*` 白名单**：只有 12 个文件可以直连（目录与加载器 4 个 + P3-2 记录在案的动态取址 8 个，每个都在脚本里带一句理由）。新文件要直连就得往白名单里加，否则失败——正常路径是 `ResourceCatalog`（固定资产）或 `ResourceLoader`（动态键）。
+- **直接 `Resources.Load*` 白名单**：只有 10 个文件可以直连（`ResourceCatalog` 与 `AssetBundleUtility` 2 个 + 按运行时名字取址的 8 个，每个都在脚本里带一句理由）。新文件要直连就得往白名单里加，否则失败——固定资产的正常路径是 `ResourceCatalog`。
 - **缺失脚本为 0**：`MissingScriptAuditTests` 在 EditMode 里跑一遍扫描，断言 `TestResults/missing-scripts.tsv` 只有表头。P4-4 之前这张表有 3 行，来自两个真缺失的脚本；修完为 0，之后由这条测试盯住。
 
 隔离审计（同轮核对）：

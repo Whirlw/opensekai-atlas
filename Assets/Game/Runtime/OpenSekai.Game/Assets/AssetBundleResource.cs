@@ -25,30 +25,12 @@ namespace Sekai
 		    set => _dataPath = value;
 		}
 
-				private AssetBundleStream _stream;
-		public AssetBundleStream Stream
-		{
-		    get => _stream;
-		    set => _stream = value;
-		}
-
 		public void Unload(bool unloadLoadedAsset)
 		{
 			if (Bundle != null)
 			{
 				Bundle.Unload(unloadLoadedAsset);
 				Bundle = null;
-			}
-
-			CloseStream();
-		}
-
-		public void CloseStream()
-		{
-			if (Stream != null)
-			{
-				Stream.Close();
-				Stream = null;
 			}
 		}
 

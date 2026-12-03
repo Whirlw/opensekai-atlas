@@ -10,8 +10,8 @@ namespace Sekai
 	/// </summary>
 	/// <remarks>
 	/// Loads are plain synchronous <c>Resources.Load</c> calls, exactly what the call sites did before,
-	/// so the fallback order and the null result keep their old meaning. Async and batched loading stay on
-	/// <see cref="ResourceLoader"/>, which is the dynamic path.
+	/// so the fallback order and the null result keep their old meaning. Assets addressed by a key computed
+	/// at runtime are loaded directly by the few files on the Resources allowlist in Tools/verify-structure.ps1.
 	/// </remarks>
 	public readonly struct ResourceEntry<T> where T : Object
 	{

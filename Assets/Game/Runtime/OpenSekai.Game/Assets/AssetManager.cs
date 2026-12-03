@@ -11,83 +11,10 @@ namespace Sekai
 {
 	public class AssetManager : SingletonMonoBehaviour<AssetManager>
 	{
-		public enum BundleElementLoadStatus
-		{
-			Ready = 0,
-			Downloading = 1,
-			Downloded = 2,
-			AssetLoading = 3,
-			AssetLoaded = 4,
-			ResourceLoading = 5,
-			ResourceLoaded = 6,
-			Abort = 7,
-			Success = 8,
-			Error = 9
-		}
-
-		public enum BundleElementLoadMode
-		{
-			AllLoad = 0,
-			OnlyDownload = 1
-		}
-
-		public class BundleElementLoadDevice
-		{
-			public List<BundleElement> LoadQueue { get; set; }
-
-			public BundleElementLoadDevice()
-			{
-				LoadQueue = new List<BundleElement>();
-			}
-		}
-
-		public class BundleElement
-		{
-			public string BundleName { get; set; }
-			public string FileName { get; set; }
-			public UnityEngine.Object LoadedResource { get; set; }
-			public bool DoCache { get; set; }
-			public bool ShowDLIndicator { get; set; }
-			public BundleElementLoadStatus LoadStatus { get; set; }
-			public BundleElementLoadMode Mode { get; set; }
-			public Action<BundleElement> OnLoadFinished { get; set; }
-
-			public BundleElement(BundleElementLoadMode mode, string bundleName, string fileName, bool doCache, bool showDLIndicator, Action<BundleElement> onLoadFinished)
-			{
-				Mode = mode;
-				BundleName = bundleName;
-				FileName = fileName;
-				DoCache = doCache;
-				ShowDLIndicator = showDLIndicator;
-				OnLoadFinished = onLoadFinished;
-				LoadStatus = BundleElementLoadStatus.Ready;
-			}
-
-			public T GetLoadedResource<T>() where T : UnityEngine.Object
-			{
-				return LoadedResource as T;
-			}
-		}
-
-		private const int PARALLEL_LOAD_BUFFER_SIZE = 4;
-
 		private Dictionary<string, AssetLoader> _loadAssets;
-		private List<BundleElement> _downloadQueue;
-		private BundleElementLoadDevice[] _loadDecices;
-		private int _loadDeviceMax;
-		private List<string> _downloadBundleNames;
-		private Dictionary<string, Dictionary<string, BundleElement>> _cacheMap;
 		private Dictionary<string, int> _referenceCountTable;
 		private readonly Dictionary<string, List<string>> _ownedDependencies = new Dictionary<string, List<string>>();
-		private Dictionary<string, List<bool>> _callDisposseHistoryTable;
-		private HashSet<string> _loadedAtlasAssetBundleNames;
 		private HashSet<string> _protectedAssetBundleNames;
-
-		public int BundleElementParallelLoadSize
-		{
-			get => _loadDeviceMax;
-			set => _loadDeviceMax = Mathf.Max(1, value);
-		}
 
 		public bool IsDownloading => false;
 
@@ -169,19 +96,6 @@ namespace Sekai
 		{
 			onFinish?.Invoke(LoadAssetBundle<T>(bundleName, fileName));
 			yield break;
-		}
-
-		public T LoadResource<T>(string resourceName) where T : UnityEngine.Object
-		{
-			return Resources.Load<T>(resourceName);
-		}
-
-		public ResourceLoader LoadResourceAsync<T>(string resourceName, Action<T> onFinish) where T : UnityEngine.Object
-		{
-			ResourceLoader loader = new ResourceLoader();
-			loader.LoadResource<T>(resourceName);
-			onFinish?.Invoke(loader.GetAsyncLoadedResource<T>());
-			return loader;
 		}
 
 		public bool Exists(string assetName)
@@ -319,7 +233,6 @@ namespace Sekai
 			}
 
 			SafeClearReferenceCountOf(assetName);
-			ClearBundleElementCache(assetName);
 			if (_ownedDependencies.TryGetValue(assetName, out var acquired))
 			{
 				_ownedDependencies.Remove(assetName);
@@ -349,21 +262,6 @@ namespace Sekai
 			}
 		}
 
-		public void ClearBundleElementCache(string bundleName)
-		{
-			EnsureInitialized();
-			_cacheMap.Remove(bundleName);
-		}
-
-		public void ClearBundleElementCache(string bundleName, string fileName)
-		{
-			EnsureInitialized();
-			if (_cacheMap.TryGetValue(bundleName, out Dictionary<string, BundleElement> fileMap))
-			{
-				fileMap.Remove(fileName);
-			}
-		}
-
 		private void EnsureInitialized()
 		{
 			if (_loadAssets != null)
@@ -372,18 +270,7 @@ namespace Sekai
 			}
 
 			_loadAssets = new Dictionary<string, AssetLoader>();
-			_downloadQueue = new List<BundleElement>();
-			_loadDeviceMax = PARALLEL_LOAD_BUFFER_SIZE;
-			_loadDecices = new BundleElementLoadDevice[_loadDeviceMax];
-			for (int i = 0; i < _loadDecices.Length; i++)
-			{
-				_loadDecices[i] = new BundleElementLoadDevice();
-			}
-			_downloadBundleNames = new List<string>();
-			_cacheMap = new Dictionary<string, Dictionary<string, BundleElement>>();
 			_referenceCountTable = new Dictionary<string, int>();
-			_callDisposseHistoryTable = new Dictionary<string, List<bool>>();
-			_loadedAtlasAssetBundleNames = new HashSet<string>();
 			_protectedAssetBundleNames = new HashSet<string>();
 		}
 

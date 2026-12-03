@@ -40,7 +40,7 @@
 
 构建场景在 `Assets/Game/Scenes/`。依次为 `Library.unity`、`TransitionBlank.unity` 和 `Core.unity`。
 
-固定资源走 `Sekai.ResourceCatalog`：字体、`LiveBundleBuildData`、几个固定 prefab 与音符线材质都以 `ResourceEntry<T>`（路径 + 可选大小写回退 + 类型）登记在那里，调用点写 `ResourceCatalog.LiveBundleConfig.Load()`，不再各自拼 `Resources` 路径。它是静态类，没有实例也没有初始化顺序问题，曲库与 Live 场景取到的是同一份条目。按数据取址的资源（按名字的页面 prefab、按配置选的音符 prefab、文案表、图集 sprite）继续走 `ResourceLoader` 的 `Resources.Load`/`LoadAsync`，那是动态路径。`Tools/verify-resource-paths.ps1` 同时校验这两种写法的字面路径。
+固定资源走 `Sekai.ResourceCatalog`：字体、`LiveBundleBuildData`、几个固定 prefab 与音符线材质都以 `ResourceEntry<T>`（路径 + 可选大小写回退 + 类型）登记在那里，调用点写 `ResourceCatalog.LiveBundleConfig.Load()`，不再各自拼 `Resources` 路径。它是静态类，没有实例也没有初始化顺序问题，曲库与 Live 场景取到的是同一份条目。按数据取址的资源（按名字的页面 prefab、按配置选的视图 prefab、文案表）由 `Tools/verify-structure.ps1` 白名单里的几个文件直接调用 `Resources.Load`/`LoadAsync`，那是动态路径。`Tools/verify-resource-paths.ps1` 同时校验这两种写法的字面路径。
 
 `Assets/Game/Runtime/OpenSekai.Game/` 是 P3-1 目录收敛的结果，按职责分为 `Screens`、`Audio`、`Assets`、`UI`、`Animation`、`Data`、`Live/{Runtime,View,Notes}`、`Rendering`、`Platform`、`Shared`、`Extensions`。代码命名空间保持 `Sekai` 不变，所以搬目录不影响序列化引用，但 `.meta` 必须随文件一起移动（GUID 不变，场景与 prefab 才不会断）。
 
@@ -90,11 +90,10 @@
 
 ## 移植代码中的空实现
 
-2026-12-02 按 `Assets/Game/Runtime/OpenSekai.Game` 中逐文件的字面语句 `throw null;` 计数，共 179 处（2026-11-20 为 322 处，其后清理了无调用点的空实现与整文件死代码）。下表可用 `rg --count "throw null;" Assets/Game/Runtime/OpenSekai.Game` 复核。次数表示空实现位置，不能据此推断玩家会触发多少次。
+2026-12-03 按 `Assets/Game/Runtime/OpenSekai.Game` 中逐文件的字面语句 `throw null;` 计数，共 126 处（2026-11-20 为 322 处，其后清理了无调用点的空实现与整文件死代码，2026-12-03 删去了整套空实现的 `LruAssetCache`）。下表可用 `rg --count "throw null;" Assets/Game/Runtime/OpenSekai.Game` 复核。次数表示空实现位置，不能据此推断玩家会触发多少次。
 
 | 目录 | 处数 | 文件与处数 |
 | --- | ---: | --- |
-| Assets | 53 | [LruAssetCache](../../Assets/Game/Runtime/OpenSekai.Game/Assets/LruAssetCache.cs) 33、[LruAssetCacheGeneral](../../Assets/Game/Runtime/OpenSekai.Game/Assets/LruAssetCacheGeneral.cs) 1、[LruAssetCacheHandle](../../Assets/Game/Runtime/OpenSekai.Game/Assets/LruAssetCacheHandle.cs) 19 |
 | Data | 84 | [CutinCardData](../../Assets/Game/Runtime/OpenSekai.Game/Data/CutinCardData.cs) 8、[CutinData](../../Assets/Game/Runtime/OpenSekai.Game/Data/CutinData.cs) 16、[MasterIngameCutinCharacters](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterIngameCutinCharacters.cs) 2、[MasterInGameCutInCharactersModel](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterInGameCutInCharactersModel.cs) 13、[MasterMusic](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterMusic.cs) 3、[MasterMusicDifficulty](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterMusicDifficulty.cs) 3、[MasterMusicVocal](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterMusicVocal.cs) 4、[MasterSkill](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterSkill.cs) 2、[MasterSkillEffect](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterSkillEffect.cs) 3、[MasterSkillEffectDetail](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterSkillEffectDetail.cs) 1、[MasterSkillEnhance](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterSkillEnhance.cs) 5、[MasterSkillEnhanceCondition](../../Assets/Game/Runtime/OpenSekai.Game/Data/MasterSkillEnhanceCondition.cs) 1、[SkillData](../../Assets/Game/Runtime/OpenSekai.Game/Data/SkillData.cs) 23 |
 | Platform | 20 | [InputManager](../../Assets/Game/Runtime/OpenSekai.Game/Platform/InputManager.cs) 20 |
 | Screens | 5 | [DialogService](../../Assets/Game/Runtime/OpenSekai.Game/Screens/DialogService.cs) 3、[TransitionService](../../Assets/Game/Runtime/OpenSekai.Game/Screens/TransitionService.cs) 2 |
