@@ -792,7 +792,8 @@ namespace Sekai.Core.Live
 				if (BootData is FreeLiveBootData free && free.ReturnScene == SceneManager.Scene.Library)
 					PlayResultHandoff.Publish(PlayResult.FromBootData(free, kind, score, _settlement)
 						.WithRate(double.IsInfinity(_rateLow) ? 1d : _rateLow, double.IsInfinity(_rateHigh) ? 1d : _rateHigh,
-							PracticePlan?.JudgmentFollows ?? false));
+							PracticePlan?.JudgmentFollows ?? false)
+						.WithTiming(_liveLogic?.scoreLogic?.SummarizeTimings()));
 			}
 
 			// The chart is done but the music runs on: the result effect waits for it unless the player

@@ -1,4 +1,5 @@
 using System;
+using OpenSekai.Shared.Scoring;
 using Sekai;
 using Sekai.Core.Live;
 using UnityEngine;
@@ -39,6 +40,12 @@ namespace OpenSekai.Shared.Playback
         public int Bad { get; }
         public int Miss { get; }
         public int AutoCount { get; }
+
+        /// <summary>Flicks swiped the wrong way, which a PERFECT's timing could not save from GREAT (the FLICK MISS caption).</summary>
+        public int WrongFlicks { get; }
+
+        /// <summary>Flick notes the chart has; 0 means there was nothing to swipe the wrong way.</summary>
+        public int FlickNotes { get; }
         public bool IsAllPerfect => Award == ClearAward.AllPerfect;
 
         /// <summary>Played as 练习 (a full-song practice).</summary>
@@ -81,6 +88,16 @@ namespace OpenSekai.Shared.Playback
             RateLow = Math.Min(low, high);
             RateHigh = Math.Max(low, high);
             JudgmentFollowsRate = judgmentFollows;
+            return this;
+        }
+
+        /// <summary>The offsets of the run's hits, for the result page's timing view; empty for autoplay and a load error.</summary>
+        public HitTimingSummary Timing { get; private set; } = HitTimingSummary.Empty;
+
+        /// <summary>Records what the run's hits say about the player's timing.</summary>
+        public PlayResult WithTiming(HitTimingSummary timing)
+        {
+            Timing = timing ?? HitTimingSummary.Empty;
             return this;
         }
 
@@ -136,6 +153,8 @@ namespace OpenSekai.Shared.Playback
             Bad = score.badCount;
             Miss = score.missCount;
             AutoCount = score.autoCount;
+            WrongFlicks = score.flickCount;
+            FlickNotes = score.flickJudgments;
         }
 
         public static PlayResult FromLoadError(string title, bool isAuto, string packageDirectory, string message)

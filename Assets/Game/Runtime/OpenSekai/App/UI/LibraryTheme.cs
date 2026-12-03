@@ -83,6 +83,10 @@ namespace OpenSekai.App.UI
                 new Color32(154, 166, 181, 255)
             };
 
+            /// <summary>The two sides of a hit's timing on the result page's 延迟统计: before the note, cool; after it, warm.</summary>
+            internal static readonly Color32 TimingEarly = new Color32(112, 196, 255, 255);
+            internal static readonly Color32 TimingLate = new Color32(255, 158, 112, 255);
+
             /// <summary>Ranked charts: the 详情 banner and the RANKED tag on list cells.</summary>
             internal static readonly Color32 Ranked = new Color32(255, 210, 122, 255);
             internal static readonly Color32 RankedLight = new Color32(255, 247, 222, 255);
