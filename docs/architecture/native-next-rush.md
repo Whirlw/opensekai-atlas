@@ -143,7 +143,7 @@ manifest 示例：
 
 当前仍有限制：
 
-- 动态舞台不走本加载器：带 `Stage`、`CameraChange` 等实体的谱面由动态舞台引擎（`OpenSekai.NextSekai`）直接运行上游游玩模式，见 [Next SEKAI 动态舞台引擎计划](../plans/next-sekai-stage-engine.md)。本加载器遇到它们仍会拒绝。
+- `DynamicStageSwitch` 打开时，动态舞台不走本加载器：带 `Stage`、`CameraChange` 等实体的谱面由动态舞台引擎（`OpenSekai.NextSekai`）直接运行上游游玩模式（开关默认关闭），见 [Next SEKAI 动态舞台引擎计划](../plans/next-sekai-stage-engine.md)。本加载器遇到它们仍会拒绝。
 - 未知实体或字段。
 
 原生数据加载支持不等于复刻完整 NextRUSH+ 引擎。目前复用本项目判定、计分、音效和画面；后续玩法扩展应在原始数据保留的前提下逐项接入运行时。

@@ -372,7 +372,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                     var chart = NextRushChartLoader.Read(stream);
                     // A dynamic-stage chart is played by its own engine, which runs the upstream play mode as is;
                     // the original engine's compiler would only reject it.
-                    if (checkGameplay && !NextRushCompatibility.Analyze(chart).IsDynamicStagePlayable)
+                    if (checkGameplay && !DynamicStageSwitch.Plays(NextRushCompatibility.Analyze(chart)))
                     {
                         // Use the play compiler: entity preflight alone misses elevated notes and invalid connector graphs.
                         var compiled = NextRushChartLoader.Load(chart, settings, showPair: true, isMirror: false);

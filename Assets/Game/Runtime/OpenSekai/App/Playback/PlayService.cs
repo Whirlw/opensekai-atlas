@@ -317,8 +317,7 @@ namespace OpenSekai.App.Playback
                 ?? (RuntimeChartLoader.IsNextRushChart(entry) ? NextRushChartLoader.ReadFile(entry.ScorePath) : null);
             if (nextRush != null)
             {
-                var compatibility = NextRushCompatibility.Analyze(nextRush);
-                if (compatibility.IsDynamicStagePlayable)
+                if (DynamicStageSwitch.Plays(NextRushCompatibility.Analyze(nextRush)))
                 {
                     using Stream level = temporary != null
                         ? new MemoryStream(temporary.ChartData, writable: false)
