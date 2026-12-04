@@ -109,6 +109,7 @@ namespace OpenSekai.Tests.Core
             foreach (string name in _engine.SpriteNames)
             {
                 var style = SonolusSpriteStyle.For(name);
+                if (style.Kind == SonolusSpriteKind.Hidden) continue;
                 if (style.IsDrawn)
                 {
                     Assert.That(style.Region, Is.InRange(0, NextSekaiSkinLayout.RegionCount - 1), name);
@@ -227,6 +228,77 @@ namespace OpenSekai.Tests.Core
         }
 
         [Test]
+        public void BatchLaysStagePiecesOutAlongTheirDepth()
+        {
+            var batch = new SonolusQuadBatch(new[] { "Sekai Lane Background" });
+            batch.SetStageDepths(0.0, 3.0);
+            batch.Draw(0, -1, 0, -1, 3, 1, 3, 1, 0, 0, 1);
+            batch.Sort();
+            Assert.That(batch.Count, Is.EqualTo(SonolusQuadBatch.STAGE_STRIPS));
+
+            // Each strip's rows are the depths at its edges: depth 3 at the bottom, 0 at the top, so depth d at y 3 - d
+            // and the art's judgement line (depth 1) at y 2. Past the art's last row the strips repeat it.
+            var floor = NextSekaiSkinLayout.Of(SkinPiece.StageFloor);
+            const float ROWS = NextSekaiSkinLayout.STAGE_ROWS;
+            for (int k = 0; k < batch.Count; k++)
+            {
+                double y = 3.0 * k / SonolusQuadBatch.STAGE_STRIPS;
+                Assert.That(batch.Corners[k * 8 + 1], Is.EqualTo(y).Within(1e-5));
+                double row = Math.Max(0.5, Math.Min(ROWS - 0.5, (3.0 - y) / NextSekaiSkinLayout.STAGE_DEPTH * ROWS));
+                float v = 1f - (float)(floor.Y + row) / NextSekaiSkinLayout.HEIGHT;
+                Assert.That(batch.TextureRects[k * 4 + 1], Is.EqualTo(v).Within(1e-6), $"strip {k}");
+            }
+        }
+
+        [Test]
+        public void BatchKeepsTheJudgementLinesEndsAtTheirShape()
+        {
+            var batch = new SonolusQuadBatch(new[] { "Sekai Judgment Background", "Sekai Judgment Gradient Neutral" });
+            const float SLAB = NextSekaiSkinLayout.BAR_SLAB, MARGIN = NextSekaiSkinLayout.BAR_MARGIN, CAP = NextSekaiSkinLayout.BAR_CAP;
+
+            // A line ten units long and 0.83 high: a texture pixel is 0.01 units either way.
+            batch.Draw(0, 0, 0, 0, SLAB * 0.01, 10, SLAB * 0.01, 10, 0, 0, 1);
+            batch.Draw(1, 0, 0, 0, 1, 10, 1, 10, 0, 0, 1);
+            batch.Sort();
+            Assert.That(batch.Count, Is.EqualTo(3), "the gradient is part of the line's art");
+            Assert.That(batch.HasSprite(1), Is.True);
+            Assert.That(batch.Corners[0], Is.EqualTo(-MARGIN * 0.01).Within(1e-4));
+            Assert.That(batch.Corners[6], Is.EqualTo((CAP - MARGIN) * 0.01).Within(1e-4));
+            Assert.That(batch.Corners[16 + 6], Is.EqualTo(10 + MARGIN * 0.01).Within(1e-4));
+            Assert.That(batch.Corners[1], Is.EqualTo(-MARGIN * 0.01).Within(1e-4));
+            var bar = NextSekaiSkinLayout.Of(SkinPiece.JudgeBar);
+            float texel = 1f / NextSekaiSkinLayout.WIDTH;
+            Assert.That(batch.TextureRects[2], Is.EqualTo((bar.X + CAP) * texel).Within(1e-6));
+            Assert.That(batch.TextureRects[4 + 2], Is.EqualTo((bar.X + CAP + NextSekaiSkinLayout.BAR_MIDDLE) * texel).Within(1e-6));
+
+            // Half a unit long: the two ends meet in the middle with no stretched part.
+            batch.Clear();
+            batch.Draw(0, 0, 0, 0, SLAB * 0.01, 0.5, SLAB * 0.01, 0.5, 0, 0, 1);
+            batch.Sort();
+            Assert.That(batch.Count, Is.EqualTo(2));
+            Assert.That(batch.Corners[6], Is.EqualTo(0.25).Within(1e-4));
+            Assert.That(batch.TextureRects[2], Is.EqualTo((bar.X + MARGIN + 25) * texel).Within(1e-6));
+        }
+
+        [Test]
+        public void RibbonsKeepTheirRailsInsideTheirLanesAtThePlayersOpacity()
+        {
+            var batch = new SonolusQuadBatch(new[] { "Sekai Normal Active Slide Connection Normal" }, 0.5f);
+            batch.Draw(0, 0, 0, 0, 1, 3, 1, 3, 0, 0, 1);
+            batch.Sort();
+            Assert.That(batch.Count, Is.EqualTo(1));
+            Assert.That(batch.Corners[0], Is.EqualTo(0).Within(1e-6));
+            Assert.That(batch.Corners[6], Is.EqualTo(3).Within(1e-6));
+
+            // The rails (longNoteLine.png x 34 to 38 and 268 to 272) start at the quad's edges.
+            var line = NextSekaiSkinLayout.Of(SkinPiece.HoldLine);
+            float texel = 1f / NextSekaiSkinLayout.WIDTH;
+            Assert.That(batch.TextureRects[0], Is.EqualTo((line.X + 33.5f) * texel).Within(1e-6));
+            Assert.That(batch.TextureRects[2], Is.EqualTo((line.X + 272.5f) * texel).Within(1e-6));
+            Assert.That(batch.Colors[3], Is.EqualTo(128).Within(1));
+        }
+
+        [Test]
         public void TestLevelFramesStayInsideTheAtlas()
         {
             SonolusLevel level;
@@ -244,6 +316,7 @@ namespace OpenSekai.Tests.Core
             for (double time = -1; time < 20; time += STEP)
             {
                 host.Batch.Clear();
+                host.Batch.SetStageDepths(runtime);
                 runtime.Step(time, STEP, autoplay.Touches(time, STEP));
                 host.Batch.Sort();
                 quads = Math.Max(quads, host.Batch.Count);

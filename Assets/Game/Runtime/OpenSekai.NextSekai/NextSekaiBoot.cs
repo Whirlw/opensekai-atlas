@@ -19,6 +19,9 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>The player's built-in note skin, 0 or 1; the stage draws with that skin's art.</summary>
         public int NoteSkinIndex { get; set; }
 
+        /// <summary>The player's long-note body opacity, 0 to 1 (LiveSettingData.LongNoteBodyOpacity).</summary>
+        public float LongNoteOpacity { get; set; } = 1f;
+
         /// <summary>The player's note speed, 1 to 12; the engine's #NOTE_SPEED option.</summary>
         public double NoteSpeed { get; set; } = 6;
 

@@ -346,6 +346,7 @@ namespace OpenSekai.App.Playback
                 IsAuto = request.IsAuto,
                 IsMirror = settings.IsMirror,
                 NoteSkinIndex = Math.Clamp(data.NoteSkinIndex, 0, 1),
+                LongNoteOpacity = data.LongNoteBodyOpacity,
                 NoteSpeed = data.NoteSpeed,
                 AudioLatencyMs = data.AudioLatencyMs,
                 VisualLatencyMs = data.VisualLatencyMs,

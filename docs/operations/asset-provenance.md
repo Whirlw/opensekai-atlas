@@ -19,8 +19,8 @@
 
 | 资源组 | 路径 | 文件 | 体积 | 来源 / 许可 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| 音符皮肤 custom01 | `Assets/Game/Resources/live/note/custom01` | 94 | 2.13 MB | 自制，素材目录 `ArtSource/Notes`；含动态舞台图集 `next_sekai.png`（由同一生成器把本皮肤的音符、箭头、节点和长条拼成一张） | 现行 |
-| 音符皮肤 custom02 | `Assets/Game/Resources/live/note/custom02` | 94 | 2.13 MB | 自制，素材目录 `ArtSource/NotesV2`；同样含 `next_sekai.png` | 现行 |
+| 音符皮肤 custom01 | `Assets/Game/Resources/live/note/custom01` | 94 | 2.17 MB | 自制，素材目录 `ArtSource/Notes`；含动态舞台图集 `next_sekai.png`（由同一生成器把本皮肤的音符、箭头、节点、长条和摊平的车道、判定线拼成一张） | 现行 |
+| 音符皮肤 custom02 | `Assets/Game/Resources/live/note/custom02` | 94 | 2.17 MB | 自制，素材目录 `ArtSource/NotesV2`；同样含 `next_sekai.png` | 现行 |
 | 打击音 live_se_key | `Assets/StreamingAssets/sound/live/tap_se/live_se_key` | 13 | 2.23 MB | AI 生成后由作者手动编辑，CC0-1.0 | 现行 |
 | 共享演出音 | `Assets/StreamingAssets/sound/live/sound/live_se/common` | 5 | 2.36 MB | 自制与 CC0 素材，详见音频署名 | 现行 |
 | CRI 音频负载 | 全仓 | 0 | 0 | 已删除 | 已删 |
@@ -34,7 +34,7 @@
 | HUD sprite | `Assets/Graphics/Sprites` | 14 | 0.09 MB | 自制（画包 `new_hud` + 程序化替身） | 现行 |
 | 图集精灵 | `Assets/Graphics/Textures/sactx-*.png` | — | — | 自制 / CC0 | 已删除，精灵迁入 SpriteAtlases（见[材质包导入](material-pack-import.md)） |
 | 示例封面 | `ArtSource/SampleCovers` | 22 | 2.4 MB | 自制，用几何图形画出（生成脚本不在仓库里）；只用于截图和宣传片，不进安装包 | 现行 |
-| 打歌素材 | `ArtSource` 下的五个打歌素材目录 | 220 | 15.77 MB | 自制，`ArtSource/Tools/render.ps1` 按界面风格绘制，两套皮肤各含紫色 Damage 键身和节点。字形取自 Barlow Condensed（OFL）。预览目录另存 3 张示例工作区截图和 3 张音符预览 | 现行 |
+| 打歌素材 | `ArtSource` 下的五个打歌素材目录 | 220 | 15.83 MB | 自制，`ArtSource/Tools/render.ps1` 按界面风格绘制，两套皮肤各含紫色 Damage 键身和节点。字形取自 Barlow Condensed（OFL）。预览目录另存 3 张示例工作区截图和 3 张音符预览 | 现行 |
 | 文档截图 | `docs/images/ui-style` | 81 | 6.2 MB | 自制界面与示例封面的截图，不含第三方素材，见[截图工具](screenshot-tools.md#示例工作区) | 现行 |
 | 应用图标 | `Assets/Graphics/Icons` | 3 | 0.95 MB | 程序生成（`BrandArt`，菜单 `OpenSekai/Brand/Export App Icons`；原 398 B 占位图已删） | 现行 |
 | 字体 | `Assets/Game/Resources/Fonts` | 5 | 32.07 MB | OFL（思源黑体 SC；Barlow Condensed SemiBold，许可见 `BarlowCondensed-OFL.txt`） | 保留 |

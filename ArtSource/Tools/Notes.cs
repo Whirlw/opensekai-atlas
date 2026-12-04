@@ -82,8 +82,8 @@ namespace ArtV2
 
         // ------------------------------------------------------------------------------------ next_sekai.png
         // The dynamic-stage engine draws one texture, so its skin is this skin's own pieces put in one atlas where
-        // NextSekaiSkinLayout says: the note cells, the nodes, the arrows and the lines as they are drawn above, and
-        // three white shapes it tints for the stage.
+        // NextSekaiSkinLayout says: the note cells, the nodes, the arrows and the lines as they are drawn above, the
+        // live view's lane and judgement line laid flat (StagePieces.cs), and three white shapes it tints.
         private static byte[] StageAtlas(string data, bool inset)
         {
             var atlas = new byte[NextSekaiSkinLayout.WIDTH * NextSekaiSkinLayout.HEIGHT * 4];
@@ -112,6 +112,11 @@ namespace ArtV2
                 float across = 1f - Math.Abs(2f * x / c.W - 1f);
                 return Theme.White.Fade(y / c.H * (float)Math.Sqrt(M.Unit(across * 2f)));
             }));
+            Place(atlas, SkinPiece.StageFloor, 2, StagePieces.Floor);
+            Place(atlas, SkinPiece.StageDivider, 4, StagePieces.Divider);
+            Place(atlas, SkinPiece.StageBorder, 4, StagePieces.Border);
+            Place(atlas, SkinPiece.JudgeBar, 4, StagePieces.Bar);
+            Place(atlas, SkinPiece.JudgeTick, 4, StagePieces.Tick);
 
             foreach (KeyValuePair<string, Arrow> pair in Arrow.Load(Path.Combine(data, "flick-arrows.csv")))
                 foreach (bool critical in new[] { false, true })

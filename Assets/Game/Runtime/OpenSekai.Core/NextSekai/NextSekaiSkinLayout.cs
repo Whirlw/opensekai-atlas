@@ -50,6 +50,25 @@ namespace OpenSekai.NextSekai
         Solid,
         Gradient,
         Glow,
+
+        /// <summary>
+        /// The live view's lane (lane_base and lane_line) laid flat: x runs across the stage or the line, y down the
+        /// stage from depth 0 (the vanishing point) to <see cref="NextSekaiSkinLayout.STAGE_DEPTH"/> (the judgement
+        /// line is depth 1). The renderer cuts the quads in strips to keep y along the depth.
+        /// </summary>
+        StageFloor,
+        StageDivider,
+        StageBorder,
+
+        /// <summary>
+        /// The live view's judgeLine laid flat: its ends (<see cref="NextSekaiSkinLayout.BAR_CAP"/> px each) keep their
+        /// shape and the middle stretches. The slab is <see cref="NextSekaiSkinLayout.BAR_SLAB"/> rows high, with
+        /// <see cref="NextSekaiSkinLayout.BAR_MARGIN"/> clear pixels around it.
+        /// </summary>
+        JudgeBar,
+
+        /// <summary>A lane mark on the judgement line, as tall as the line between its two gradient strips.</summary>
+        JudgeTick,
     }
 
     /// <summary>
@@ -62,12 +81,26 @@ namespace OpenSekai.NextSekai
     {
         public const string FILE_NAME = "next_sekai.png";
         public const int WIDTH = 2048;
-        public const int HEIGHT = 1440;
+        public const int HEIGHT = 1536;
 
         /// <summary>Clear pixels around every piece, so bilinear sampling and block compression stay inside it.</summary>
         public const int GUTTER = 4;
 
         public const int ARROW_SIZES = 6;
+
+        /// <summary>The depth the stage pieces reach at their last row; the judgement line is at depth 1.</summary>
+        public const float STAGE_DEPTH = 1.5f;
+
+        /// <summary>The stage pieces' height in pixels.</summary>
+        public const int STAGE_ROWS = 256;
+
+        /// <summary>How far the border's texture reaches past the stage's edge, as a share of the border quad.</summary>
+        public const float BORDER_REACH = 0.25f;
+
+        public const int BAR_CAP = 48;
+        public const int BAR_MARGIN = 6;
+        public const int BAR_SLAB = 83;
+        public const int BAR_MIDDLE = 256;
 
         // Width and height of flick arrows 1 to 6, then of the diagonal ones (ArtSource/Tools/data/flick-arrows.csv).
         private static readonly int[] _arrowSizes =
@@ -139,6 +172,23 @@ namespace OpenSekai.NextSekai
                     return;
                 case SkinPiece.Glow:
                     width = 64;
+                    height = 64;
+                    return;
+                case SkinPiece.StageFloor:
+                case SkinPiece.StageBorder:
+                    width = 32;
+                    height = STAGE_ROWS;
+                    return;
+                case SkinPiece.StageDivider:
+                    width = 16;
+                    height = STAGE_ROWS;
+                    return;
+                case SkinPiece.JudgeBar:
+                    width = 2 * BAR_CAP + BAR_MIDDLE;
+                    height = BAR_SLAB + 2 * BAR_MARGIN;
+                    return;
+                case SkinPiece.JudgeTick:
+                    width = 16;
                     height = 64;
                     return;
                 default:

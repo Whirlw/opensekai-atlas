@@ -26,9 +26,10 @@ namespace OpenSekai.NextSekai.Live
         private int[] _triangles;
 
         /// <param name="noteSkinIndex">The built-in note skin whose atlas the stage draws with, 0 or 1.</param>
-        public NextSekaiQuadRenderer(SonolusEngine engine, Transform parent, int noteSkinIndex)
+        /// <param name="longNoteOpacity">The player's long-note body opacity, applied to hold ribbons.</param>
+        public NextSekaiQuadRenderer(SonolusEngine engine, Transform parent, int noteSkinIndex, float longNoteOpacity = 1f)
         {
-            _batch = new SonolusQuadBatch(engine.SpriteNames);
+            _batch = new SonolusQuadBatch(engine.SpriteNames, longNoteOpacity);
             Texture texture = AssetBundleUtility.LoadAsset<Texture>(LiveConfig.GetNoteBundleName(noteSkinIndex), NextSekaiSkinLayout.FILE_NAME);
             if (texture == null)
             {
@@ -53,7 +54,12 @@ namespace OpenSekai.NextSekai.Live
 
         public int QuadCount => _batch.Count;
 
-        public void BeginFrame() => _batch.Clear();
+        /// <summary>Starts a frame; the stage pieces follow the runtime's stage layout (<see cref="SonolusQuadBatch.SetStageDepths(SonolusPlayRuntime)"/>).</summary>
+        public void BeginFrame(SonolusPlayRuntime runtime)
+        {
+            _batch.Clear();
+            _batch.SetStageDepths(runtime);
+        }
 
         /// <summary>Sorts this frame's quads and uploads them.</summary>
         public void EndFrame()

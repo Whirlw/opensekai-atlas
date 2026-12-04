@@ -23,16 +23,16 @@ namespace OpenSekai.NextSekai
         /// <summary>Texture pixels per lane at the live view's scale.</summary>
         public const float LANE_PIXELS = 108 * 1.19f;
 
-        // longNoteLine.png: 306 px wide, the ribbon's edges 38.25 px in, its rails reaching out to 33 px.
-        private const float RIBBON_WIDTH = 306;
-        private const float RIBBON_INNER = 38.25f;
-        private const float RIBBON_OUTER = 33;
+        // longNoteLine.png: 306 px wide, its rails from x 34 to 38 and 268 to 272. The live view puts the rails' outer
+        // edges at the lanes' edges (NoteLineView: the fill 0.1 units narrower than the lanes, 0.4 units of texture
+        // outside it); x 33.5 and 272.5 are those edges.
+        private const float RIBBON_LEFT = 33.5f;
+        private const float RIBBON_RIGHT = 272.5f;
 
         private const string NEUTRAL = " Neutral";
 
         // The interface's colours (ArtSource/Tools/Core/Theme.cs), sRGB.
         private static readonly float[] _ground = Rgb(12, 15, 20);
-        private static readonly float[] _violet = Rgb(172, 146, 255);
         private static readonly float[] _violetLight = Mix(Rgb(172, 146, 255), Rgb(255, 255, 255), 0.62f);
         private static readonly float[] _rim = Mix(Rgb(172, 146, 255), Rgb(255, 255, 255), 0.8f);
         private static readonly float[] _laneEdge = Mix(Rgb(120, 156, 255), Rgb(255, 255, 255), 0.1f);
@@ -44,6 +44,10 @@ namespace OpenSekai.NextSekai
         private static readonly float[] _blue = Rgb(122, 182, 255);
         private static readonly float[] _neutral = Rgb(197, 206, 218);
         private static readonly float[] _black = Rgb(0, 0, 0);
+        private static readonly float[] _white = Rgb(255, 255, 255);
+
+        private static readonly SonolusSpriteStyle _hidden =
+            new SonolusSpriteStyle(SonolusSpriteKind.Hidden, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0);
 
         public static SonolusSpriteStyle For(string name)
         {
@@ -62,8 +66,12 @@ namespace OpenSekai.NextSekai
             if (name.Contains("Slot Glow")) return Shape(SkinPiece.Glow).WithTint(Word(name) ?? Kind(name), 0.8f);
             if (name.StartsWith("Sekai Slot", StringComparison.Ordinal)) return Shape(SkinPiece.Glow).WithTint(Word(name) ?? Kind(name), 0.5f);
             if (name.StartsWith("Sekai Lane Background", StringComparison.Ordinal)) return Lane(Word(name));
-            if (name.StartsWith("Sekai Lane Divider", StringComparison.Ordinal)) return Shape(SkinPiece.Solid).WithTint(_violetLight, 0.3f);
-            if (name.StartsWith("Sekai Stage Border", StringComparison.Ordinal)) return Shape(SkinPiece.Solid).WithTint(_laneEdge, 0.86f);
+            if (name.StartsWith("Sekai Lane Divider", StringComparison.Ordinal)) return Stage(SkinPiece.StageDivider, 0, 1);
+            if (name.StartsWith("Sekai Stage Border", StringComparison.Ordinal))
+            {
+                return Stage(SkinPiece.StageBorder, 0, 1 + NextSekaiSkinLayout.BORDER_REACH);
+            }
+
             if (name.StartsWith("Sekai Judgment", StringComparison.Ordinal)) return Judgment(name);
             if (name.Contains("Note")) return Body(name);
 
@@ -173,8 +181,8 @@ namespace OpenSekai.NextSekai
         }
 
         /// <summary>
-        /// A hold's ribbon between two notes: a band of longNoteLine.png across the slide's width. The ribbon's rails
-        /// lie just outside its edges (x 33.75 to 38.25 and the same on the right), so they reach past the quad a little.
+        /// A hold's ribbon between two notes: a band of longNoteLine.png across the slide's width, which upstream makes
+        /// the notes' width. As in the live view the rails lie just inside the lanes' edges, not past them.
         /// </summary>
         private static SonolusSpriteStyle Connection(string name)
         {
@@ -182,26 +190,57 @@ namespace OpenSekai.NextSekai
             if (name.Contains("Damage")) return Shape(SkinPiece.Solid).WithTint(_damage, held ? 0.7f : 0.45f);
             bool critical = name.Contains("Critical") || name.Contains("Yellow");
             int band = (critical ? 2 : 0) + (held ? 0 : 1);
-            float reach = (RIBBON_INNER - RIBBON_OUTER) / (RIBBON_WIDTH - 2 * RIBBON_INNER);
-            return Plain((int)SkinPiece.HoldLine, RIBBON_OUTER, band * 4 + 1, RIBBON_WIDTH - RIBBON_OUTER, band * 4 + 3, -reach,
-                1 + reach, 0, 1);
+            return Plain((int)SkinPiece.HoldLine, RIBBON_LEFT, band * 4 + 1, RIBBON_RIGHT, band * 4 + 3, 0, 1, 0, 1);
         }
 
-        private static SonolusSpriteStyle Lane(float[] color) =>
-            color == null ? Shape(SkinPiece.Solid).WithTint(_ground, 0.66f) : Shape(SkinPiece.Solid).WithTint(Scale(color, 0.35f), 0.9f);
+        /// <summary>
+        /// The lane background: the live view's lane_base laid flat. Upstream draws it at 0.4 alpha only while it
+        /// crossfades two colours, so the art carries its own alpha. The texture is read from the middle of its first
+        /// and last columns so the stage's edges stay sharp. A coloured lane (Sekai Lane Background Red, ...) is a
+        /// flat tint of its colour: the floor art is near black and would not show one.
+        /// </summary>
+        private static SonolusSpriteStyle Lane(float[] color)
+        {
+            NextSekaiSkinLayout.SizeOf((int)SkinPiece.StageFloor, out int width, out _);
+            var floor = new SonolusSpriteStyle(SonolusSpriteKind.Floor, (int)SkinPiece.StageFloor, 0.5f, 0, width - 0.5f,
+                NextSekaiSkinLayout.STAGE_ROWS, 0, 1, 0, 1, false, 1, 1, 1, 1);
+            return color == null ? floor : Shape(SkinPiece.Solid).WithTint(Scale(color, 0.35f), 0.9f);
+        }
 
+        private static SonolusSpriteStyle Stage(SkinPiece piece, float u0, float u1)
+        {
+            NextSekaiSkinLayout.SizeOf((int)piece, out int width, out int height);
+            return new SonolusSpriteStyle(SonolusSpriteKind.Floor, (int)piece, 0, 0, width, height, u0, u1, 0, 1, false, 1, 1, 1, 1);
+        }
+
+        /// <summary>
+        /// The judgement line is the live view's judgeLine: the background quad carries the slab with its rim, ends
+        /// and diamonds, the per-lane dividers carry its lane marks. The gradient strips and end borders upstream
+        /// draws on top are part of that art already. A coloured line tints the art toward its colour.
+        /// </summary>
         private static SonolusSpriteStyle Judgment(string name)
         {
             float[] color = Word(name);
-            if (name.StartsWith("Sekai Judgment Gradient", StringComparison.Ordinal))
+            float[] tint = color == null ? _white : Mix(color, _white, 0.5f);
+            if (name.StartsWith("Sekai Judgment Gradient", StringComparison.Ordinal)) return _hidden;
+            if (name.StartsWith("Sekai Judgment Edge Left", StringComparison.Ordinal)) return _hidden;
+            if (name.StartsWith("Sekai Judgment Background", StringComparison.Ordinal))
             {
-                return Plain((int)SkinPiece.Gradient, 6, 0, 10, 64, 0, 1, 0, 1).WithTint(color ?? _violet, 0.3f);
+                const float MARGIN = NextSekaiSkinLayout.BAR_MARGIN / (float)NextSekaiSkinLayout.BAR_SLAB;
+                NextSekaiSkinLayout.SizeOf((int)SkinPiece.JudgeBar, out int width, out int height);
+                return new SonolusSpriteStyle(SonolusSpriteKind.Bar, (int)SkinPiece.JudgeBar, 0, 0, width, height, 0, 1, -MARGIN,
+                    1 + MARGIN, false, 1, 1, 1, 1).WithTint(tint, 1);
             }
 
-            if (name.StartsWith("Sekai Judgment Background", StringComparison.Ordinal)) return Shape(SkinPiece.Solid).WithTint(color ?? _ground, 0.46f);
-            if (name.StartsWith("Sekai Judgment Center", StringComparison.Ordinal)) return Shape(SkinPiece.Solid).WithTint(color ?? _violet, 0.45f);
+            if (name.StartsWith("Sekai Judgment Center", StringComparison.Ordinal) || name.StartsWith("Sekai Judgment Edge", StringComparison.Ordinal))
+            {
+                return Plain((int)SkinPiece.JudgeTick, 0, 0, 16, 64, 0, 1, 0, 1).WithTint(tint, 0.6f);
+            }
+
+            // The single-line style: the rim alone.
             return Shape(SkinPiece.Solid).WithTint(color ?? _rim, 0.95f);
         }
+
 
         private static SonolusSpriteStyle Shape(SkinPiece piece)
         {

@@ -18,6 +18,18 @@ namespace OpenSekai.NextSekai
         private const float TEXEL_WIDTH = 1f / NextSekaiSkinLayout.WIDTH;
         private const float TEXEL_HEIGHT = 1f / NextSekaiSkinLayout.HEIGHT;
 
+        /// <summary>How many strips a stage piece is cut into, so its texture follows the depth down the screen.</summary>
+        public const int STAGE_STRIPS = 32;
+
+        // Where upstream's stage quads end when the level has dynamic stages and the camera is level
+        // (DynamicLayout.stage_lane_t and stage_lane_b, sekai/lib/layout.py: LANE_T and LANE_B + 3).
+        public const double DEFAULT_STAGE_TOP = 47.0 / 850.0;
+        public const double DEFAULT_STAGE_BOTTOM = 1176.0 / 850.0 + 3.0;
+
+        // DynamicLayout.stage_lane_t and stage_lane_b: fields 15 and 16 of the level memory, which the class starts.
+        private const int STAGE_TOP_FIELD = 15;
+        private const int STAGE_BOTTOM_FIELD = 16;
+
         private readonly SonolusSpriteStyle[] _styles;
         private readonly byte[] _spriteColors;
 
@@ -30,6 +42,9 @@ namespace OpenSekai.NextSekai
         private readonly double[] _quad = new double[8];
         private readonly double[] _placed = new double[8];
         private readonly double[] _slices = new double[24];
+        private readonly double[] _strip = new double[8];
+        private double _stageTop = DEFAULT_STAGE_TOP;
+        private double _stageBottom = DEFAULT_STAGE_BOTTOM;
 
         private float[] _corners = new float[INITIAL_QUADS * 8];
         private float[] _texture = new float[INITIAL_QUADS * 4];
@@ -38,7 +53,9 @@ namespace OpenSekai.NextSekai
         private int[] _order = new int[INITIAL_QUADS];
         private int[] _merge = new int[INITIAL_QUADS];
 
-        public SonolusQuadBatch(IReadOnlyList<string> spriteNames)
+        /// <param name="spriteNames">The engine's sprites, in id order.</param>
+        /// <param name="ribbonOpacity">The player's long-note body opacity (0 to 1), applied to hold ribbons as the live view does.</param>
+        public SonolusQuadBatch(IReadOnlyList<string> spriteNames, float ribbonOpacity = 1f)
         {
             _styles = new SonolusSpriteStyle[spriteNames.Count];
             _spriteColors = new byte[spriteNames.Count * 4];
@@ -49,7 +66,8 @@ namespace OpenSekai.NextSekai
                 _spriteColors[i * 4] = Byte(style.R);
                 _spriteColors[i * 4 + 1] = Byte(style.G);
                 _spriteColors[i * 4 + 2] = Byte(style.B);
-                _spriteColors[i * 4 + 3] = Byte(style.A);
+                bool ribbon = style.Region == (int)SkinPiece.HoldLine;
+                _spriteColors[i * 4 + 3] = Byte(ribbon ? style.A * ribbonOpacity : style.A);
             }
         }
 
@@ -73,6 +91,24 @@ namespace OpenSekai.NextSekai
         public ref readonly SonolusSpriteStyle StyleOf(int spriteId) => ref _styles[spriteId];
 
         public bool HasSprite(int spriteId) => spriteId >= 0 && spriteId < _styles.Length && _styles[spriteId].IsDrawn;
+
+        /// <summary>
+        /// The depths the engine's stage quads run between, top and bottom (DynamicLayout.stage_lane_t and
+        /// stage_lane_b, read from the level memory); <see cref="SonolusSpriteKind.Floor"/> pieces put their rows by
+        /// them. The engine lays the stage out as a frame starts, so the values read before a frame are the last
+        /// frame's, which is close enough for a camera that moves smoothly.
+        /// </summary>
+        public void SetStageDepths(SonolusPlayRuntime runtime) =>
+            SetStageDepths(runtime.ReadGlobal(SonolusPlayRuntime.LEVEL_MEMORY, STAGE_TOP_FIELD),
+                runtime.ReadGlobal(SonolusPlayRuntime.LEVEL_MEMORY, STAGE_BOTTOM_FIELD));
+
+        /// <inheritdoc cref="SetStageDepths(SonolusPlayRuntime)"/>
+        public void SetStageDepths(double top, double bottom)
+        {
+            if (double.IsNaN(top) || double.IsNaN(bottom) || Math.Abs(bottom - top) < 1e-6) return;
+            _stageTop = top;
+            _stageBottom = bottom;
+        }
 
         public void Clear()
         {
@@ -160,6 +196,16 @@ namespace OpenSekai.NextSekai
                     Flush();
                     AddBodySlice(spriteId, quad, z, a, 2, 1);
                     return;
+                case SonolusSpriteKind.Floor:
+                    Flush();
+                    AddFloor(spriteId, quad, z, a);
+                    return;
+                case SonolusSpriteKind.Bar:
+                    Flush();
+                    AddBar(spriteId, quad, z, a);
+                    return;
+                case SonolusSpriteKind.Hidden:
+                    return;
                 default:
                     Flush();
                     SonolusSkinGeometry.Place(quad, style, _placed);
@@ -216,6 +262,86 @@ namespace OpenSekai.NextSekai
                 AddBodySlice(rightSprite, new ReadOnlySpan<double>(_slices, part * 8, 8), z, alpha, part, endShare);
             }
         }
+
+        /// <summary>
+        /// A stage piece in <see cref="STAGE_STRIPS"/> strips across its length. The quad's bottom edge is at the stage's
+        /// bottom depth and its top edge at the top one, and on a stage seen at the engine's tilt the depth runs evenly
+        /// along the screen between them, so each strip's rows are the depths at its two edges. Drawing the whole quad
+        /// with one texture rectangle would spread the rows as a plane seen in perspective does, which puts the art
+        /// for the judgement line far from it.
+        /// </summary>
+        private void AddFloor(int spriteId, double[] quad, double z, double alpha)
+        {
+            ref readonly SonolusSpriteStyle style = ref _styles[spriteId];
+            for (int k = 0; k < STAGE_STRIPS; k++)
+            {
+                double from = (double)k / STAGE_STRIPS, to = (double)(k + 1) / STAGE_STRIPS;
+                Edge(quad, 0, 2, from, _strip, 0);
+                Edge(quad, 0, 2, to, _strip, 2);
+                Edge(quad, 6, 4, to, _strip, 4);
+                Edge(quad, 6, 4, from, _strip, 6);
+                SonolusSkinGeometry.Place(_strip, style, _placed);
+                float bottom = StageRow(style, _stageBottom + (_stageTop - _stageBottom) * from);
+                float top = StageRow(style, _stageBottom + (_stageTop - _stageBottom) * to);
+                Add(_placed, spriteId, style.X0, top, style.X1, bottom, alpha, z);
+            }
+        }
+
+        /// <summary>The row of a stage piece at a depth, kept within the outer rows' middles.</summary>
+        private static float StageRow(in SonolusSpriteStyle style, double depth)
+        {
+            float rows = style.Y1 - style.Y0;
+            float row = (float)(depth / NextSekaiSkinLayout.STAGE_DEPTH * rows);
+            return style.Y0 + Math.Max(0.5f, Math.Min(rows - 0.5f, row));
+        }
+
+        private static void Edge(double[] quad, int from, int to, double t, double[] into, int at)
+        {
+            into[at] = quad[from] + (quad[to] - quad[from]) * t;
+            into[at + 1] = quad[from + 1] + (quad[to + 1] - quad[from + 1]) * t;
+        }
+
+        /// <summary>
+        /// The judgement line in three slices: its ends drawn at the quad's height, so the rounded corners and the
+        /// diamonds keep their shape, and the middle stretched between them. A line too short for both ends keeps
+        /// as much of each as fits.
+        /// </summary>
+        private void AddBar(int spriteId, double[] quad, double z, double alpha)
+        {
+            ref readonly SonolusSpriteStyle style = ref _styles[spriteId];
+            double bottom = Distance(quad, 0, 6), top = Distance(quad, 2, 4);
+            double height = Math.Sqrt(Square(quad[2] + quad[4] - quad[0] - quad[6]) + Square(quad[3] + quad[5] - quad[1] - quad[7])) * 0.5;
+            double width = (bottom + top) * 0.5;
+            if (width <= 1e-9 || height <= 1e-9) return;
+
+            // u per texture pixel, at the quad's own height.
+            double perPixel = height / NextSekaiSkinLayout.BAR_SLAB / width;
+            double cut = Math.Min(0.5, (NextSekaiSkinLayout.BAR_CAP - NextSekaiSkinLayout.BAR_MARGIN) * perPixel);
+            float end = (float)(NextSekaiSkinLayout.BAR_MARGIN + cut / perPixel);
+            float outside = (float)(NextSekaiSkinLayout.BAR_MARGIN * perPixel);
+            AddBarSlice(spriteId, quad, style, style.X0, style.X0 + end, -outside, (float)cut, alpha, z);
+            if (cut < 0.5)
+            {
+                float middle = style.X0 + NextSekaiSkinLayout.BAR_CAP;
+                AddBarSlice(spriteId, quad, style, middle, middle + NextSekaiSkinLayout.BAR_MIDDLE, (float)cut, (float)(1 - cut), alpha, z);
+            }
+
+            AddBarSlice(spriteId, quad, style, style.X1 - end, style.X1, (float)(1 - cut), 1 + outside, alpha, z);
+        }
+
+        private void AddBarSlice(int spriteId, double[] quad, in SonolusSpriteStyle style, float x0, float x1, float u0, float u1,
+            double alpha, double z)
+        {
+            var slice = new SonolusSpriteStyle(SonolusSpriteKind.Plain, style.Region, x0, style.Y0, x1, style.Y1, u0, u1, style.V0,
+                style.V1, false, 1, 1, 1, 1);
+            SonolusSkinGeometry.Place(quad, slice, _placed);
+            Add(_placed, spriteId, x0, style.Y0, x1, style.Y1, alpha, z);
+        }
+
+        private static double Distance(double[] quad, int a, int b) =>
+            Math.Sqrt(Square(quad[b] - quad[a]) + Square(quad[b + 1] - quad[a + 1]));
+
+        private static double Square(double value) => value * value;
 
         private void AddBodySlice(int spriteId, ReadOnlySpan<double> slice, double z, double alpha, int part, double endShare)
         {

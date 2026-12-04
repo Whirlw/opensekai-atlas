@@ -18,6 +18,22 @@ namespace OpenSekai.NextSekai
         BodyLeft,
         BodyMiddle,
         BodyRight,
+
+        /// <summary>
+        /// A piece of the stage that runs down it (the lane background, a divider, a border): the texture's rows are
+        /// depths (<see cref="NextSekaiSkinLayout.STAGE_DEPTH"/>) and the renderer cuts the quad in strips so each row
+        /// lands where the engine's perspective puts that depth. U0..U1 place the texture across the quad.
+        /// </summary>
+        Floor,
+
+        /// <summary>
+        /// The judgement line: the texture's ends keep their shape at the quad's height and the middle stretches
+        /// (<see cref="SonolusQuadBatch"/>, <see cref="NextSekaiSkinLayout.BAR_CAP"/>).
+        /// </summary>
+        Bar,
+
+        /// <summary>The skin has the sprite and draws nothing for it, because another sprite's art already shows it.</summary>
+        Hidden,
     }
 
     /// <summary>
@@ -86,8 +102,8 @@ namespace OpenSekai.NextSekai
 
         /// <summary>
         /// Maps an upstream sprite name (the Next SEKAI extended skin, "Sekai Critical Flick Note Left") to this
-        /// skin. Notes, arrows, nodes and hold ribbons use the note skin's own art; the stage, the judgement line,
-        /// guides and lane effects are white shapes tinted with the interface's colours. Preview-mode sprites,
+        /// skin. Notes, arrows, nodes and hold ribbons use the note skin's own art, the stage and the judgement line
+        /// the live view's lane art laid flat; guides and lane effects are white shapes tinted with the interface's colours. Preview-mode sprites,
         /// the standard Sonolus fallbacks and anything unrecognised are reported missing, so the engine picks the
         /// extended sprite or draws nothing.
         /// </summary>
