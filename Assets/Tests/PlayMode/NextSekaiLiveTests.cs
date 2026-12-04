@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.IO;
 using NUnit.Framework;
@@ -5,15 +6,18 @@ using OpenSekai.NextSekai;
 using OpenSekai.NextSekai.Live;
 using OpenSekai.Shared.Playback;
 using Sekai;
+using Sekai.Live;
 using UnityEngine;
 using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
 using UnitySceneManager = UnityEngine.SceneManagement.SceneManager;
 
 namespace OpenSekai.Tests.PlayMode
 {
     /// <summary>
     /// The dynamic-stage scene end to end: an upstream test level (no music, so the clock runs free) is played by
-    /// autoplay from boot to result. Frames on a few beats are written to TestResults/next-sekai for a look.
+    /// autoplay from boot to result, alone and among the original live's views. Frames on a few beats are written
+    /// to TestResults/next-sekai for a look.
     /// </summary>
     public sealed class NextSekaiLiveTests
     {
@@ -21,7 +25,12 @@ namespace OpenSekai.Tests.PlayMode
         private static readonly double[] _snapshots = { 2.0, 5.0, 8.0 };
 
         [UnityTest]
-        public IEnumerator AutoplayPlaysADynamicStageLevelToAFullScore()
+        public IEnumerator AutoplayPlaysADynamicStageLevelToAFullScore() => Play(null);
+
+        [UnityTest]
+        public IEnumerator AutoplayPlaysADynamicStageLevelAmongTheLivesViews() => Play(CreateViews());
+
+        private static IEnumerator Play(FreeLiveBootData views)
         {
             SonolusLevel level;
             using (var stream = File.OpenRead(Path.Combine("Tools/fixtures/next-sekai-stage", LEVEL, "level-data.json.gz")))
@@ -32,7 +41,7 @@ namespace OpenSekai.Tests.PlayMode
             PlayResultHandoff.Clear();
             NextSekaiBoot.Publish(new NextSekaiBootData
             {
-                Level = level, BgmOffset = level.BgmOffset, IsAuto = true, Title = LEVEL,
+                Level = level, BgmOffset = level.BgmOffset, IsAuto = true, Title = LEVEL, Views = views,
                 ReturnScene = SceneManager.Scene.None,
             });
             UnitySceneManager.LoadScene("NextSekaiLive");
@@ -41,6 +50,7 @@ namespace OpenSekai.Tests.PlayMode
             string output = Path.GetFullPath(Path.Combine("TestResults", "next-sekai"));
             Directory.CreateDirectory(output);
             NextSekaiLiveController live = null;
+            string suffix = views != null ? "-views" : "";
             int shot = 0;
             float until = Time.realtimeSinceStartup + 60f;
             while (PlayResultHandoff.Pending == null)
@@ -49,7 +59,13 @@ namespace OpenSekai.Tests.PlayMode
                 if (live == null) live = Object.FindFirstObjectByType<NextSekaiLiveController>();
                 if (live != null && shot < _snapshots.Length && live.EngineTime >= _snapshots[shot])
                 {
-                    Capture(live.StageCamera, Path.Combine(output, $"{LEVEL}-{_snapshots[shot]:0.0}s.png"));
+                    if (views != null)
+                    {
+                        Assert.That(live.StageCamera.CompareTag("FrontCamera"), Is.True, "the stage should be drawn by the views' camera");
+                        Assert.That(live.StageCamera.transform.Find("NextSekaiStage/NextSekaiQuads"), Is.Not.Null);
+                    }
+
+                    Capture(live.StageCamera, Path.Combine(output, $"{LEVEL}{suffix}-{_snapshots[shot]:0.0}s.png"));
                     shot++;
                 }
 
@@ -63,6 +79,28 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(result.IsDynamicStage, Is.True);
             Assert.That(result.Score, Is.EqualTo(1_000_000));
             Assert.That(shot, Is.EqualTo(_snapshots.Length));
+        }
+
+        /// <summary>The views' boot the library makes for a dynamic-stage live (LegacyLiveBootAdapter.CreateStageViews), without a package.</summary>
+        private static FreeLiveBootData CreateViews()
+        {
+            var settings = new LiveSettingData { ShowAccuracyBar = false };
+            var boot = new FreeLiveBootData(0, "master", 0, 0, LivePlayMode.Free, LiveMusicData.CollaborationModeState.Off, MusicCategory.image)
+            {
+                LiveEventData = new LiveEventData(Array.Empty<IngameLotterySkill>(), Array.Empty<IngameComboCutin>(), 0, true),
+                LiveSettingData = settings,
+                MaterialAudio = new LiveMaterialAudio(null),
+                MVQualityType = settings.QualityType,
+                MusicCategory = MusicCategory.image,
+                IsAuto = true,
+                IsCustomMusicScore = true,
+                CustomMusicScoreTitle = LEVEL,
+            };
+            boot.MusicData.Music = new MasterMusic { id = 0, title = LEVEL };
+            boot.MusicData.Difficulty = new MasterMusicDifficulty { id = MasterMusicDifficulty.INVALID_ID, musicDifficulty = "master" };
+            boot.MusicData.Score = new MasterPlayLevelScore { liveType = LiveType.solo.ToString() };
+            boot.MusicData.PlayStartEffectEnabled = false;
+            return boot;
         }
 
         private static void Capture(Camera camera, string path)

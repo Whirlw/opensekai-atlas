@@ -32,6 +32,13 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>The player's frame rate limit (FramerateUtility); 0 follows the display.</summary>
         public int FrameRateLimit { get; set; }
 
+        /// <summary>
+        /// The boot the original live's views are set up with around the stage (its background, score, combo,
+        /// judgement text and result effect, with the resource pack's skins); it carries no chart. The live takes
+        /// it over and releases its skins. Null draws the stage alone.
+        /// </summary>
+        public FreeLiveBootData Views { get; set; }
+
         public string PackageDirectory { get; set; }
         public string Title { get; set; }
         public string Difficulty { get; set; }

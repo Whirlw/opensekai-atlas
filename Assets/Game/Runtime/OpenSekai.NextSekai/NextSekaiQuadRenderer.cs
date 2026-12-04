@@ -55,6 +55,9 @@ namespace OpenSekai.NextSekai.Live
 
         public int QuadCount => _batch.Count;
 
+        /// <summary>The object the stage mesh is drawn on; the live's views take it in front of their camera.</summary>
+        public GameObject Object => _object;
+
         /// <summary>Starts a frame; the stage pieces follow the runtime's stage layout (<see cref="SonolusQuadBatch.SetStageDepths(SonolusPlayRuntime)"/>).</summary>
         public void BeginFrame(SonolusPlayRuntime runtime)
         {

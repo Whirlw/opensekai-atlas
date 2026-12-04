@@ -46,6 +46,26 @@ namespace OpenSekai.Tests.Core
         }
 
         [Test]
+        public void EachCountedNoteIsRaisedWithThePointsItAdded()
+        {
+            var runtime = Prepare("color-demo");
+            var tally = new SonolusJudgmentTally(runtime);
+            int raised = 0, points = 0, misses = 0;
+            tally.Judged += (judgment, added) =>
+            {
+                raised++;
+                points += added;
+                if (judgment == SonolusJudgmentTally.JUDGMENT_MISS) misses++;
+                Assert.That(tally.Score.totalScore, Is.EqualTo(points), "the score already includes the raised note");
+            };
+            Run(runtime, tally, null);
+
+            Assert.That(raised, Is.EqualTo(tally.NoteCount));
+            Assert.That(points, Is.EqualTo(tally.Score.totalScore));
+            Assert.That(misses, Is.EqualTo(tally.Score.missCount));
+        }
+
+        [Test]
         public void WithoutFingersOnlyTheAvoidedDamageNotesScore()
         {
             var runtime = Prepare("color-demo");

@@ -71,6 +71,65 @@ namespace OpenSekai.App.Playback
             return boot;
         }
 
+        /// <summary>
+        /// The boot a dynamic-stage live sets the original live's views up with: the background, the HUD and the
+        /// result effect, with the resource pack's skins (<paramref name="material"/>, which it takes over; null
+        /// for the built-in ones). It has no chart: the stage engine plays the level and feeds the views its score.
+        /// </summary>
+        internal static FreeLiveBootData CreateStageViews(PlayRequest request, SongPackage entry, LiveSettingData settings,
+            MaterialAudioPreparation material, int deckId)
+        {
+            MusicCategory category = ResolveCategory(settings);
+            var difficulty = new MasterMusicDifficulty
+            {
+                id = MasterMusicDifficulty.INVALID_ID,
+                musicId = entry.MusicId,
+                musicDifficulty = DifficultyName(entry),
+                playLevel = entry.Manifest.playLevel,
+            };
+            var boot = new FreeLiveBootData(entry.MusicId, difficulty.musicDifficulty, 0, deckId,
+                LivePlayMode.Free, LiveMusicData.CollaborationModeState.Off, category)
+            {
+                LiveEventData = new LiveEventData(Array.Empty<IngameLotterySkill>(), Array.Empty<IngameComboCutin>(), deckId, request.IsAuto),
+                LiveSettingData = settings,
+                MaterialAudio = material?.Audio,
+                ComboSkin = material?.Combo,
+                JudgmentSkin = material?.Judgment,
+                HitFxSkin = material?.HitFx,
+                BackgroundSkin = material?.Background,
+                ResultFxSkin = material?.ResultFx,
+                HudSkin = material?.Hud,
+                LaneSkin = material?.Lane,
+                NoteSkin = material?.Notes,
+                MVQualityType = settings.QualityType,
+                MusicCategory = category,
+                IsAuto = request.IsAuto,
+                IsCustomMusicScore = true,
+                IsOfficialMusicScore = false,
+                ReturnScene = request.ReturnScene,
+                canSkipDisplayMusicInfo = false,
+                CustomMusicScoreId = entry.Manifest.id,
+                CustomMusicScorePath = entry.RootDirectory,
+                TemporaryJacketData = request.TemporaryPackage?.CoverData,
+                CustomMusicScoreTitle = entry.Manifest.scoreTitle,
+                CustomMusicScoreAuthorName = entry.Manifest.userName,
+                CustomMusicScoreCollaborationLabel = entry.Manifest.collaborationLabel
+            };
+            boot.MusicData.Music = CreateMusic(entry);
+            boot.MusicData.Difficulty = difficulty;
+            boot.MusicData.Vocal = CreateVocal(entry);
+            boot.MusicData.Score = new MasterPlayLevelScore
+            {
+                liveType = LiveType.solo.ToString(),
+                playLevel = entry.Manifest.playLevel
+            };
+            boot.MusicData.IsUseCustomScore = true;
+            boot.MusicData.CustomPlayLevel = entry.Manifest.playLevel;
+            // The stage starts with its own run-in; the song's info page would cover it.
+            boot.MusicData.PlayStartEffectEnabled = false;
+            return boot;
+        }
+
         internal static MusicCategory ResolveCategory(LiveSettingData settings)
         {
             return settings?.UsesCustomMusicScore2DMVBackground == true ? MusicCategory.mv_2d : MusicCategory.image;
@@ -78,16 +137,21 @@ namespace OpenSekai.App.Playback
 
         internal static MasterMusicDifficulty CreateDifficulty(SongPackage entry, MusicScore score)
         {
-            string difficulty = entry.Manifest.musicDifficultyType;
             return new MasterMusicDifficulty
             {
                 id = MasterMusicDifficulty.INVALID_ID,
                 musicId = entry.MusicId,
-                musicDifficulty = string.IsNullOrWhiteSpace(difficulty) || string.Equals(difficulty, "none", StringComparison.OrdinalIgnoreCase)
-                    ? "master" : difficulty.ToLowerInvariant(),
+                musicDifficulty = DifficultyName(entry),
                 playLevel = entry.Manifest.playLevel,
                 totalNoteCount = LiveUtility.CalculateTotalComboCount(score)
             };
+        }
+
+        private static string DifficultyName(SongPackage entry)
+        {
+            string difficulty = entry.Manifest.musicDifficultyType;
+            return string.IsNullOrWhiteSpace(difficulty) || string.Equals(difficulty, "none", StringComparison.OrdinalIgnoreCase)
+                ? "master" : difficulty.ToLowerInvariant();
         }
 
         internal static MasterMusic CreateMusic(SongPackage entry)

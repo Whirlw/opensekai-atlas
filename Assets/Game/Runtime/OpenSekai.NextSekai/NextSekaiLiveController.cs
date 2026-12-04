@@ -20,7 +20,9 @@ namespace OpenSekai.NextSekai.Live
     /// The clock is the chart's own time (level second zero is the audio file's bgmOffset). It runs free for a
     /// run-in before the music and after it, and follows the audio clock while the music plays. The engine runs
     /// on that time minus the judge offset; it draws on the same time, so the visual latency setting does not
-    /// apply yet. Per frame the controller allocates nothing.
+    /// apply yet. When the library sends the original live's views along (<see cref="NextSekaiBootData.Views"/>),
+    /// the stage is drawn among them, over the live's background and under its score, and a completed run plays
+    /// the live's result effect before it returns. Per frame the controller allocates nothing.
     /// </remarks>
     public sealed class NextSekaiLiveController : SceneEntryPoint
     {
@@ -40,6 +42,7 @@ namespace OpenSekai.NextSekai.Live
 
         private NextSekaiBootData _boot;
         private Camera _camera;
+        private NextSekaiViewHost _views;
         private NextSekaiQuadRenderer _renderer;
         private SonolusPlayRuntime _runtime;
         private SonolusJudgmentTally _tally;
@@ -56,12 +59,17 @@ namespace OpenSekai.NextSekai.Live
         private double _lastNoteTime;
         private double _judgedAt = double.NaN;
 
+        // A completed run's result, held while the views play the result effect.
+        private PlayResult _heldResult;
+        private double _returnAt;
+
         protected override void Start()
         {
             base.Start();
             _boot = NextSekaiBoot.Take();
             if (_boot?.Level == null)
             {
+                ReleaseViews();
                 ReturnToLibrary(null);
                 return;
             }
@@ -83,11 +91,17 @@ namespace OpenSekai.NextSekai.Live
             catch (Exception exception)
             {
                 Debug.LogException(exception);
+                ReleaseViews();
                 ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory, "动态舞台引擎加载失败。"));
                 return;
             }
 
-            if (this == null) return;
+            if (this == null)
+            {
+                ReleaseViews();
+                return;
+            }
+
             try
             {
                 Begin(engine);
@@ -117,6 +131,7 @@ namespace OpenSekai.NextSekai.Live
             _autoplay = _boot.IsAuto ? new SonolusAutoplay(_runtime) : null;
             _input = _boot.IsAuto ? null : new NextSekaiTouchInput(aspect);
             _lastNoteTime = LastNoteTime(_runtime);
+            CreateViews();
 
             double start = -RUN_IN_SECONDS;
             _timeline = start + _boot.BgmOffset;
@@ -130,16 +145,64 @@ namespace OpenSekai.NextSekai.Live
             }
 
             _phase = Phase.RunIn;
+            if (_views != null)
+            {
+                _tally.Judged += OnJudged;
+                _views.StartViews(_timeline, _tally.Score);
+            }
         }
+
+        /// <summary>
+        /// Sets the original live's views up around the stage. Without them, or when they cannot be set up, the
+        /// stage is drawn alone by the scene's camera, as before.
+        /// </summary>
+        private void CreateViews()
+        {
+            FreeLiveBootData views = _boot.Views;
+            _boot.Views = null;
+            if (views == null) return;
+            try
+            {
+                _views = NextSekaiViewHost.Create(transform, views);
+            }
+            catch (Exception exception)
+            {
+                // The host released the views' skins as it went.
+                Debug.LogException(exception);
+                return;
+            }
+
+            _views.Attach(_renderer.Object);
+            // The views' cameras draw the whole live; the scene's camera only clears the screen under them.
+            _camera.cullingMask = 0;
+        }
+
+        /// <summary>Releases the views' skins when the views were never made.</summary>
+        private void ReleaseViews()
+        {
+            _boot?.Views?.ReleaseMaterialAudio();
+            if (_boot != null) _boot.Views = null;
+        }
+
+        private void OnJudged(int judgment, int points) => _views.Judge(judgment, points, _tally.Score);
 
         /// <summary>The time the engine ran its last frame at (chart seconds minus the judge offset).</summary>
         public double EngineTime => _logicTime;
 
         /// <summary>The camera the stage is drawn with, in Sonolus screen units.</summary>
-        public Camera StageCamera => _camera;
+        public Camera StageCamera => _views != null ? _views.BaseCamera : _camera;
 
         private void Update()
         {
+            if (_phase == Phase.Finished && _heldResult != null && Time.realtimeSinceStartupAsDouble >= _returnAt)
+            {
+                PlayResult result = _heldResult;
+                _heldResult = null;
+                SoundManager.Instance.StopIngame();
+                ReturnToLibrary(result);
+                return;
+            }
+
             if (_phase == Phase.Loading || _phase == Phase.Finished) return;
             if (Keyboard.current?.escapeKey.wasPressedThisFrame == true)
             {
@@ -148,6 +211,7 @@ namespace OpenSekai.NextSekai.Live
             }
 
             AdvanceClock();
+            _views?.Draw(_timeline);
             double logic = _timeline - _boot.BgmOffset - _compensation.LogicDelaySeconds;
             if (logic <= _logicTime) return;
             double delta = double.IsNegativeInfinity(_logicTime) ? 0.0 : logic - _logicTime;
@@ -189,6 +253,7 @@ namespace OpenSekai.NextSekai.Live
                     {
                         SoundManager.Instance.ResumePreparedPlaybackIngame();
                         _phase = Phase.Playing;
+                        _views?.MusicPlaybackStarted(_timeline);
                     }
                     else if (!_hasMusic && _timeline >= 0)
                     {
@@ -222,10 +287,20 @@ namespace OpenSekai.NextSekai.Live
         {
             if (_phase == Phase.Finished) return;
             _phase = Phase.Finished;
-            SoundManager.Instance.StopIngame();
             LiveScore score = _tally?.Score ?? default;
-            ReturnToLibrary(new PlayResult(kind, _boot.IsAuto, _boot.PackageDirectory, _boot.Title, _boot.PlayLevel, score,
-                difficulty: _boot.Difficulty).AsDynamicStage());
+            var result = new PlayResult(kind, _boot.IsAuto, _boot.PackageDirectory, _boot.Title, _boot.PlayLevel, score,
+                difficulty: _boot.Difficulty).AsDynamicStage();
+            float hold = kind == PlayResultKind.Completed && _views != null ? _views.PlayResultEffect(score) : 0f;
+            if (hold > 0f)
+            {
+                // The music plays on under the result effect, as in the original live.
+                _heldResult = result;
+                _returnAt = Time.realtimeSinceStartupAsDouble + hold;
+                return;
+            }
+
+            SoundManager.Instance.StopIngame();
+            ReturnToLibrary(result);
         }
 
         private void ReturnToLibrary(PlayResult result)
@@ -239,12 +314,15 @@ namespace OpenSekai.NextSekai.Live
         protected override void ExitScene()
         {
             base.ExitScene();
-            if (_phase != Phase.Finished) SoundManager.Instance.StopIngame();
+            if (_phase != Phase.Finished || _heldResult != null) SoundManager.Instance.StopIngame();
             Screen.sleepTimeout = SleepTimeout.SystemSetting;
+            _heldResult = null;
         }
 
         private void OnDestroy()
         {
+            ReleaseViews();
+            if (_tally != null && _views != null) _tally.Judged -= OnJudged;
             _renderer?.Dispose();
             _input?.Dispose();
         }

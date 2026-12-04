@@ -1,6 +1,6 @@
 # Next SEKAI 动态舞台引擎计划
 
-> 状态：S0–S3 已完成（2026-12-04），带音乐的开局和手动演奏待真机验收；S4 未开始。第 7 节的决策已于 2026-12-03 由用户确认；2026-12-04 选定以解释器执行上游编译产物（第 4 节）。
+> 状态：S0–S3 已完成（2026-12-04），带音乐的开局和手动演奏待真机验收；S4 进行中（背景、HUD 与结算特效已接入局内视图，待编辑器截图核对）。第 7 节的决策已于 2026-12-03 由用户确认；2026-12-04 选定以解释器执行上游编译产物（第 4 节）。
 >
 > **默认关闭（2026-12-04）**：真机实测时，服务器上的大部分动态舞台谱面跑不起来。1.0.4 起由 `DynamicStageSwitch.Enabled`（`OpenSekai.App.Playback`，默认 `false`）控制：关闭时开局和服务器入库都按原来的方式拒绝动态舞台谱面（「动态舞台（…）」），引擎代码随包但不被调用。原因已查清并修复（第 6.1 节）：Next SEKAI 编辑器把显示名写成指向不存在实体的引用，解释器加载时报错。开关仍保持关闭，通过真机验收后再打开。
 > 制定日期：2026-12-03，仓库基线 `c799eab7`。
@@ -108,7 +108,7 @@
 
 - `PlayService.PrepareChart` 对 NextRUSH+ 谱面（服务器临时游玩和已入库的都算）先做兼容预检：报告里出现第 3.1 节任一实体，且没有无效数据和未知实体（`NextRushCompatibilityReport.IsDynamicStagePlayable`）时，直接把原始关卡数据读成 `SonolusLevel` 交给新引擎，不经 `NextRushChartLoader`；否则照旧编译。`NextRushChartLoader` 本身仍拒绝动态舞台。`SonolusLevelInstaller` 入库时对这类谱面跳过原引擎的编译检查。
 - 动态舞台暂不支持练习、段位、无变速、死亡和完美模式，开局时直接拒绝。
-- 开局时先加载引擎（`NextSekaiEngineCache`，节点图在线程池解析，一个进程只加载一次），再把开局数据（`NextSekaiBootData`）写进 `NextSekaiBoot` 静态槽，切到 `NextSekaiLive` 场景（`SceneManager.Scene.NextSekaiLive`）。和 `Core` 一样从曲库直接进入，结束后经 `TransitionBlank` 回到曲库或服务器详情页。
+- 开局时先加载引擎（`NextSekaiEngineCache`，节点图在线程池解析，一个进程只加载一次），准备资源包的贴图（与原引擎开局相同的 `MaterialAudioPreparation.PrepareAsync`），再把开局数据（`NextSekaiBootData`，其中 `Views` 是给局内视图用的 `FreeLiveBootData`，见第 4.7 节）写进 `NextSekaiBoot` 静态槽，切到 `NextSekaiLive` 场景（`SceneManager.Scene.NextSekaiLive`）。和 `Core` 一样从曲库直接进入，结束后经 `TransitionBlank` 回到曲库或服务器详情页。
 - 成绩经 `PlayResultHandoff` 返回，曲库和服务器页照常显示结算。按第 7 节决策 3 不上 Rank；单独的规则标识定下来之前，也不写游玩历史和 Best 30。结果带 `PlayResult.IsDynamicStage` 标记，结算页按「未记录」显示（`RankingEligibility.DynamicStage`，自动演奏仍显示为自动演奏），Ranking Score 只展示当前总分。自动演奏的判定和原引擎一样计入「自动判定」（`autoCount`），不算 Perfect。
 
 ### 4.5 每帧流程
@@ -117,7 +117,7 @@
 2. 把本帧触点换算成 Sonolus 屏幕坐标（y 从下 -1 到上 1，x 按宽高比缩放），连同按下、抬起、位移、速度写进触摸数组。事件时间按 `InputTimeMapping.FromClock` 的规则从帧时钟回推（最多 250 ms，不超前），用双精度。自动播放时换成 `SonolusAutoplay` 的触点。
 3. `Step` 跑一帧生命周期；绘制调用经宿主接口进渲染缓冲。音效和粒子暂不播放（S4）。
 4. 渲染缓冲按 z 排序后提交。
-5. `SonolusJudgmentTally` 统计本帧结束判定的音符。全部判定完再过 2 秒结束；最后一个音符过后 10 秒仍未判定完也结束。返回键中途退出。
+5. `SonolusJudgmentTally` 统计本帧结束判定的音符，每计一个音符触发一次 `Judged`，局内视图据此更新判定字、分数和连击。全部判定完再过 2 秒结束；最后一个音符过后 10 秒仍未判定完也结束。返回键中途退出。有局内视图时，完成的一局先按原引擎的规则播结算特效（全 Perfect、Full Combo、Clear；自动演奏为 Clear），音乐照常播放，4 秒后再回到结算页。
 
 上游在同一次 `Step` 里既判定又绘制，画面延迟设置暂不生效。
 
@@ -140,7 +140,8 @@
 
 ### 4.7 渲染
 
-- 一台正交相机（`orthographicSize` 为 1），坐标系与 Sonolus 屏幕坐标一致。
+- 舞台画在原引擎的局内视图里（`NextSekaiViewHost`）：`LiveViewFactory` 建出 `FrontUIView` 和 `Background2DView`，背景（谱面视频、商店舞台或封面）、分数、连击、生命值、判定字和结算特效都是普通模式的原样，资源包的皮肤照常生效。视图的车道、音符显示率线不显示（舞台自己画），暂停按钮显示为不可用。舞台网格挂在前景相机下，按相机的 `orthographicSize` 缩放（Sonolus 屏幕坐标 y 从 -1 到 1），`sortingOrder` 为 -95：在视图车道（-100 左右）之上、分数与生命值（-92 起）之下；背景在几何队列里，先于舞台画出。场景自带的相机不再画任何层，只在最底下清屏。视图不判定、不生成音符，时钟由控制器给（音频文件时间），谱面视频在背景音乐开始时起播。
+- 没有 `Views`（测试直接发布开局数据）或视图建立失败时，退回到场景相机单独画舞台：正交相机（`orthographicSize` 为 1），坐标系与 Sonolus 屏幕坐标一致。
 - 绘制调用给出精灵 id、四个顶点、z 和透明度。外壳把精灵 id 映射到项目素材（`SonolusSkinMap`，经 `SonolusSpriteStyle.For`）：上游皮肤 1351 个精灵名按种类归到图集里的一块区域、区域内的像素矩形、这块矩形在上游四边形里的位置（可以伸出四边形，像 Sonolus 皮肤的精灵变换）和颜色。映射表在加载时按名字建好，每帧只查数组。没映射到的精灵（预览用精灵、按颜色重染的音符和箭头、整块音符精灵、固定舞台图）在 `HasSprite` 里报告缺失，上游会自己走回退。
 - 图集是每套音符皮肤纹理目录里的 `next_sekai.png`（2048 × 1536），由 `ArtSource/Tools/Notes.cs` 和 `notes.png` 等同一套代码画出，布局在 `NextSekaiSkinLayout`（Core，生成器也编译它）。内容：8 个 354 × 188 的音符格（与 `notes.png` 的格子一致，外加 Damage）、6 种节点、长条带、同时线、各尺寸的普通与斜向箭头（普通、关键各一套）、摊平的车道和判定线（`ArtSource/Tools/StagePieces.cs`），以及纯色、渐变、光晕三种白色形状。每块四周留 4 px 透明边。来源登记为自制，见 [素材来源](../operations/asset-provenance.md)；不使用上游参考皮肤。
 - 音符本体、箭头、节点和长条是皮肤本身的美术。舞台和判定线是局内 `lane_base`、`lane_line`、`judgeLine`（`ArtSource/Tools/Hud.cs`）用同一套公式摊平后的图：纵向是深度（0 为消失点，1 为判定线，画到 1.5），横向是上游四边形的宽度。车道背景是地面（越近越实、判定线附近一抹紫光），分割线是细的内线，舞台边线是外侧的亮边（中心在舞台边缘，一半伸进舞台），判定线是带圆角、边框和两颗菱形的横条，上游的每车道判定分隔线画成局内判定线上的刻度。上游判定线的上下渐变条和两端边框已经包含在横条里，报告为「有但不画」（`SonolusSpriteKind.Hidden`）。带颜色的车道背景仍是纯色，带颜色的判定线把横条往该颜色染。引导线和槽位光效仍用白色形状按 `ArtSource/Tools/Core/Theme.cs` 的配色上色。
@@ -164,13 +165,13 @@
 | S1 解释器 | `SonolusEngine`、`SonolusLevel`、`SonolusPlayRuntime`；全部用到的运行时函数；加载时检查 | 8 张关卡在采样帧上与基准逐项一致（误差 2×10⁻⁶），包括全部绘制调用 | 完成 |
 | S2 外壳与画面 | 新程序集、场景、开局与结算路径、时钟与背景音乐；精灵映射与渲染；自动播放 | 动态舞台谱面自动播放完整跑完并回到结算；关键拍截图与上游画面构图一致；不可上 Rank | 完成（2026-12-04）。带音乐的完整开局待真机验收 |
 | S3 输入与计分 | 触点喂入、按 `EntityInput` 计分、结算数据 | 脚本化触点的判定与基准一致；手动演奏可玩 | 完成（2026-12-04）。手动演奏待真机验收 |
-| S4 画面补全 | 全部样式与交叉淡化、特效、粒子、背景、镜像 | 样本逐项核对无缺失 | |
+| S4 画面补全 | 全部样式与交叉淡化、特效、粒子、背景、镜像 | 样本逐项核对无缺失 | 进行中：背景、HUD 与结算特效已接入局内视图（2026-12-04），待编辑器截图核对 |
 | S5 性能与真机 | 零分配、帧耗时、发热 | 参考设备达标，按 [真机验收清单](../operations/device-acceptance-checklist.md) 完成验收，再决定是否开放 Rank | |
 
 S2、S3 在编辑器里的验收：
 
 - `NextSekaiAutoplayTests`：8 张上游关卡自动播放，每个计分音符都是 Perfect。
-- `PlayMode/NextSekaiLiveTests`：`NextSekaiLive` 场景从开局数据跑到结算，自动播放得 1,000,000，并在几个时刻把画面写到 `TestResults/next-sekai/`。
+- `PlayMode/NextSekaiLiveTests`：`NextSekaiLive` 场景从开局数据跑到结算，自动播放得 1,000,000，并在几个时刻把画面写到 `TestResults/next-sekai/`；舞台单独画一遍，再在局内视图里画一遍（文件名带 `-views`）。
 - `NextSekaiStageGoldenTests.ScriptedTouchesMatchUpstream`：3 张关卡按脚本化触点（准时、早、晚、漏按、正反划动、松手）运行，逐帧比对和每个音符的 `EntityInput` 都与上游一致。
 - `PlayServiceDependencyTests.DynamicStageChartsStartTheDynamicStageEngine`：路由与开局数据。
 

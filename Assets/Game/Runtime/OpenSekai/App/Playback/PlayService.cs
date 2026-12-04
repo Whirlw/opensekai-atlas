@@ -164,19 +164,28 @@ namespace OpenSekai.App.Playback
                     progress?.Invoke("正在加载动态舞台引擎…");
                     await NextSekaiEngineCache.LoadAsync();
                     cancellationToken.ThrowIfCancellationRequested();
+                    // The stage is drawn among the original live's views, with the resource pack's skins.
+                    if (material != null) await material.PrepareAsync(materialDiagnostics, cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (!IsRequestSceneReady(request))
                         return Result(PlayStartStatus.Failed, "当前界面已切换，请返回后重试。");
-                    DisposeMaterial(material);
-                    material = null;
                     _surface.SubscribeSceneExit(ReleaseStartLock);
                     _releaseOnSceneExit = true;
-                    NextSekaiBoot.Publish(CreateStageBoot(request, entry, stageLevel, chartHash, settings));
+                    NextSekaiBootData stageBoot = CreateStageBoot(request, entry, stageLevel, chartHash, settings);
+                    LiveSettingData viewSettings = settings.ToLegacyData();
+                    // The stage draws its own lane, and the views see no notes to show the accuracy of.
+                    viewSettings.ShowAccuracyBar = false;
+                    stageBoot.Views = LegacyLiveBootAdapter.CreateStageViews(request, entry, viewSettings, material,
+                        _deckSelection.SelectedDeckId);
+                    NextSekaiBoot.Publish(stageBoot);
                     using (FrameSpans.Measure("play.enter"))
                     {
                         _surface.ForceFinishTransition();
                         _surface.EnterDynamicStage();
                     }
                     transitionAccepted = true;
+                    // The live owns the skins now and releases them when it goes.
+                    material = null;
                     string started = request.IsAuto ? "正在开始自动演奏…" : "正在开始游玩…";
                     return new PlayStartResult(PlayStartStatus.Started, started, materialDiagnostics.ToArray());
                 }
