@@ -83,18 +83,22 @@ namespace OpenSekai.Tests.PlayMode
             Directory.CreateDirectory(output);
             NextSekaiLiveController live = null;
             string suffix = views != null ? "-views" : "";
-            int shot = 0;
+            int shot = 0, mostParticles = 0;
             float until = Time.realtimeSinceStartup + 60f;
             while (PlayResultHandoff.Pending == null)
             {
                 Assert.That(Time.realtimeSinceStartup, Is.LessThan(until), "the level should end within a minute");
                 if (live == null) live = Object.FindFirstObjectByType<NextSekaiLiveController>();
+                if (live != null) mostParticles = Math.Max(mostParticles, live.ParticleCount);
                 if (live != null && shot < _snapshots.Length && live.EngineTime >= _snapshots[shot])
                 {
                     if (views != null)
                     {
                         Assert.That(live.StageCamera.CompareTag("FrontCamera"), Is.True, "the stage should be drawn by the views' camera");
                         Assert.That(live.StageCamera.transform.Find("NextSekaiStage/NextSekaiQuads"), Is.Not.Null);
+                        var particles = live.StageCamera.transform.Find("NextSekaiStage/NextSekaiQuads/NextSekaiParticles");
+                        Assert.That(particles, Is.Not.Null);
+                        Assert.That(particles.GetComponent<Renderer>().sortingOrder, Is.EqualTo(-94), "over the stage, under the score");
                     }
 
                     Capture(live.StageCamera, Path.Combine(output, $"{LEVEL}{suffix}-{_snapshots[shot]:0.0}s.png"));
@@ -112,6 +116,8 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(result.IsDynamicStage, Is.True);
             Assert.That(result.Score, Is.EqualTo(1_000_000));
             Assert.That(shot, Is.EqualTo(_snapshots.Length));
+            Assert.That(mostParticles, Is.GreaterThan(0), "the hits light up");
+            Assert.That(live.ParticleCount, Is.Zero, "the light goes out with the run");
         }
 
         /// <summary>The views' boot the library makes for a dynamic-stage live (LegacyLiveBootAdapter.CreateStageViews), without a package.</summary>

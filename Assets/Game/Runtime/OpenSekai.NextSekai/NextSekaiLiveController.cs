@@ -204,6 +204,9 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>The time the engine ran its last frame at (chart seconds minus the judge offset).</summary>
         public double EngineTime => _logicTime;
 
+        /// <summary>Particle effects on the stage now.</summary>
+        internal int ParticleCount => _renderer?.ParticleCount ?? 0;
+
         /// <summary>The camera the stage is drawn with, in Sonolus screen units.</summary>
         public Camera StageCamera => _views != null ? _views.BaseCamera : _camera;
 
@@ -237,12 +240,12 @@ namespace OpenSekai.NextSekai.Live
                 var touches = _autoplay != null
                     ? _autoplay.Touches(logic, delta)
                     : _input.Read(logic, Time.realtimeSinceStartupAsDouble, delta);
-                _renderer.BeginFrame(_runtime);
+                _renderer.BeginFrame(_runtime, logic);
                 _soundOutput.BeginFrame(logic);
                 _sounds.BeginFrame(logic);
                 _runtime.Step(logic, delta, touches);
                 _sounds.Update(logic);
-                _renderer.EndFrame();
+                _renderer.EndFrame(logic);
                 _tally.Update();
             }
             catch (Exception exception)
@@ -250,6 +253,7 @@ namespace OpenSekai.NextSekai.Live
                 // A frame the interpreter cannot run would otherwise throw every frame and freeze the stage.
                 Debug.LogException(exception);
                 _sounds.StopAll();
+                _renderer.ClearParticles();
                 SoundManager.Instance.StopIngame();
                 ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory,
                     FormattableString.Invariant($"动态舞台引擎在 {logic:0.0} 秒处出错，已停止游玩。")));
@@ -307,6 +311,8 @@ namespace OpenSekai.NextSekai.Live
             if (_phase == Phase.Finished) return;
             _phase = Phase.Finished;
             _sounds?.StopAll();
+            // The stage stays as it was under the result effect; the hits' light goes out with the run.
+            _renderer?.ClearParticles();
             LiveScore score = _tally?.Score ?? default;
             var result = new PlayResult(kind, _boot.IsAuto, _boot.PackageDirectory, _boot.Title, _boot.PlayLevel, score,
                 difficulty: _boot.Difficulty).AsDynamicStage();

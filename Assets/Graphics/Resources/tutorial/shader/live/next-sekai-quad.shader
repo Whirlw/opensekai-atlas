@@ -1,11 +1,14 @@
-// The dynamic-stage engine's quads: unlit, vertex-coloured, alpha-blended, with the texture coordinate divided by
-// its third component per pixel. NextSekaiQuadRenderer writes (u q, v q, q) for each corner of a quad, which
-// interpolates a trapezoid the way a perspective plane would, instead of folding the texture along the diagonal.
+// The dynamic-stage engine's quads: unlit, vertex-coloured, alpha-blended (additive for the particles, through
+// _SrcBlend and _DstBlend), with the texture coordinate divided by its third component per pixel. NextSekaiQuadMesh
+// writes (u q, v q, q) for each corner of a quad, which interpolates a trapezoid the way a perspective plane would,
+// instead of folding the texture along the diagonal.
 Shader "Sekai/NextSekai/Quad"
 {
     Properties
     {
         _MainTex ("Texture", 2D) = "white" {}
+        [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend ("Source Blend", Float) = 5
+        [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Destination Blend", Float) = 10
     }
 
     SubShader
@@ -20,7 +23,7 @@ Shader "Sekai/NextSekai/Quad"
         Cull Off
         Lighting Off
         ZWrite Off
-        Blend SrcAlpha OneMinusSrcAlpha
+        Blend [_SrcBlend] [_DstBlend]
 
         Pass
         {

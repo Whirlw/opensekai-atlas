@@ -2,37 +2,38 @@ using System;
 using Sekai;
 using Sekai.Live;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace OpenSekai.NextSekai.Live
 {
     /// <summary>
     /// The dynamic-stage engine's host: collects a frame's draw calls as quads of the note skin's atlas
     /// (<see cref="SonolusQuadBatch"/>), sorts them by z (ties keep call order, as in Sonolus, with hold ribbons under
-    /// the notes of their depth) and writes them into
-    /// one mesh drawn by an orthographic camera in Sonolus screen units, with texture coordinates set up for the
-    /// perspective shader. Sound effects go to <see cref="SonolusSoundEffects"/>; particles are not played yet (plan
-    /// S4). Allocates only when a frame has more quads than any frame before it.
+    /// the notes of their depth) and writes them into one mesh drawn by an orthographic camera in Sonolus screen
+    /// units, with texture coordinates set up for the perspective shader. Particle effects are drawn with the live's
+    /// hit effect atlas (<see cref="SonolusParticles"/>) into a second mesh over the stage, adding their light to it.
+    /// Sound effects go to <see cref="SonolusSoundEffects"/>. Allocates only when a frame has more quads or effects
+    /// than any frame before it.
     /// </summary>
     internal sealed class NextSekaiQuadRenderer : ISonolusPlayHost, IDisposable
     {
+        /// <summary>The bundle with the live's hit effect atlas; both built-in effect sets draw with it.</summary>
+        private const string EFFECT_BUNDLE = "effect_asset/live/tap_effect/0";
+
+        private const string EFFECT_ATLAS = "tex_note_common_all_v2.png";
+
         private readonly SonolusQuadBatch _batch;
-        private readonly Mesh _mesh;
-        private readonly Material _material;
-        private readonly GameObject _object;
+        private readonly NextSekaiQuadMesh _stage;
+        private readonly SonolusParticles _particles;
+        private readonly NextSekaiQuadMesh _particleMesh;
         private readonly SonolusSoundEffects _sounds;
         private int _nextHandle = 1;
-
-        private Vector3[] _vertices;
-        private Vector3[] _uvBuffer;
-        private Color32[] _colorBuffer;
-        private int[] _triangles;
 
         /// <param name="noteSkinIndex">The built-in note skin whose atlas the stage draws with, 0 or 1.</param>
         /// <param name="longNoteOpacity">The player's long-note body opacity, applied to hold ribbons.</param>
         /// <param name="sounds">Where the engine's sound effects go; null plays none.</param>
+        /// <param name="particles">Whether the engine's particle effects are drawn; without them it falls back.</param>
         public NextSekaiQuadRenderer(SonolusEngine engine, Transform parent, int noteSkinIndex, float longNoteOpacity = 1f,
-            SonolusSoundEffects sounds = null)
+            SonolusSoundEffects sounds = null, bool particles = true)
         {
             _sounds = sounds;
             _batch = new SonolusQuadBatch(engine.SpriteNames, longNoteOpacity);
@@ -43,79 +44,67 @@ namespace OpenSekai.NextSekai.Live
                 texture = Texture2D.whiteTexture;
             }
 
-            Resize(_batch.Capacity);
-            _mesh = new Mesh { name = "NextSekaiQuads", indexFormat = IndexFormat.UInt32 };
-            _mesh.MarkDynamic();
-            _mesh.bounds = new Bounds(Vector3.zero, new Vector3(1000, 1000, 10));
-            var shader = ResourceCatalog.NextSekaiQuadShader.Load();
-            _material = new Material(shader != null ? shader : Shader.Find("Sprites/Default")) { mainTexture = texture };
-            _object = new GameObject("NextSekaiQuads");
-            _object.transform.SetParent(parent, false);
-            _object.AddComponent<MeshFilter>().sharedMesh = _mesh;
-            var meshRenderer = _object.AddComponent<MeshRenderer>();
-            meshRenderer.sharedMaterial = _material;
-            meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
-            meshRenderer.receiveShadows = false;
+            _stage = new NextSekaiQuadMesh("NextSekaiQuads", parent, texture, false, _batch.Capacity);
+            Texture effects = particles ? AssetBundleUtility.LoadAsset<Texture>(EFFECT_BUNDLE, EFFECT_ATLAS) : null;
+            if (effects != null)
+            {
+                _particles = new SonolusParticles(engine.ParticleEffectNames);
+                _particleMesh = new NextSekaiQuadMesh("NextSekaiParticles", _stage.Object.transform, effects, true, 256);
+            }
+            else if (particles)
+            {
+                Debug.LogError($"The live has no {EFFECT_ATLAS}; the dynamic stage plays no particle effects.");
+            }
         }
 
         public int QuadCount => _batch.Count;
 
-        /// <summary>The object the stage mesh is drawn on; the live's views take it in front of their camera.</summary>
-        public GameObject Object => _object;
+        /// <summary>Particle effects alive.</summary>
+        public int ParticleCount => _particles?.Count ?? 0;
 
-        /// <summary>Starts a frame; the stage pieces follow the runtime's stage layout (<see cref="SonolusQuadBatch.SetStageDepths(SonolusPlayRuntime)"/>).</summary>
-        public void BeginFrame(SonolusPlayRuntime runtime)
+        /// <summary>Quads the particle effects drew in the last frame.</summary>
+        public int ParticleQuadCount => _particles?.QuadCount ?? 0;
+
+        /// <summary>
+        /// The object the stage mesh is drawn on, with the particles' as its child; the live's views take it in front
+        /// of their camera.
+        /// </summary>
+        public GameObject Object => _stage.Object;
+
+        /// <summary>
+        /// Starts a frame at engine time <paramref name="now"/>; the stage pieces follow the runtime's stage layout
+        /// (<see cref="SonolusQuadBatch.SetStageDepths(SonolusPlayRuntime)"/>).
+        /// </summary>
+        public void BeginFrame(SonolusPlayRuntime runtime, double now)
         {
             _batch.Clear();
             _batch.SetStageDepths(runtime);
+            _particles?.BeginFrame(now);
         }
 
-        /// <summary>Sorts this frame's quads and uploads them.</summary>
-        public void EndFrame()
+        /// <summary>Sorts this frame's quads and uploads them with the particle effects as they are at <paramref name="now"/>.</summary>
+        public void EndFrame(double now)
         {
             _batch.Sort();
-            int count = _batch.Count;
-            if (_vertices.Length < _batch.Capacity * 4) Resize(_batch.Capacity);
-            float[] corners = _batch.Corners, rects = _batch.TextureRects;
-            byte[] colors = _batch.Colors;
-            int[] order = _batch.Order;
-            for (int i = 0; i < count; i++)
-            {
-                int quad = order[i];
-                int c = quad * 8;
-                int r = quad * 4;
-                int v = i * 4;
-                float x0 = corners[c], y0 = corners[c + 1], x1 = corners[c + 2], y1 = corners[c + 3];
-                float x2 = corners[c + 4], y2 = corners[c + 5], x3 = corners[c + 6], y3 = corners[c + 7];
-                _vertices[v] = new Vector3(x0, y0, 0);
-                _vertices[v + 1] = new Vector3(x1, y1, 0);
-                _vertices[v + 2] = new Vector3(x2, y2, 0);
-                _vertices[v + 3] = new Vector3(x3, y3, 0);
-                SonolusQuadBatch.Weights(x0, y0, x1, y1, x2, y2, x3, y3, out float q0, out float q1, out float q2, out float q3);
-                float left = rects[r], bottom = rects[r + 1], right = rects[r + 2], top = rects[r + 3];
-                _uvBuffer[v] = new Vector3(left * q0, bottom * q0, q0);
-                _uvBuffer[v + 1] = new Vector3(left * q1, top * q1, q1);
-                _uvBuffer[v + 2] = new Vector3(right * q2, top * q2, q2);
-                _uvBuffer[v + 3] = new Vector3(right * q3, bottom * q3, q3);
-                var color = new Color32(colors[r], colors[r + 1], colors[r + 2], colors[r + 3]);
-                _colorBuffer[v] = color;
-                _colorBuffer[v + 1] = color;
-                _colorBuffer[v + 2] = color;
-                _colorBuffer[v + 3] = color;
-            }
+            _stage.Upload(_batch.Corners, _batch.TextureRects, _batch.Colors, _batch.Order, _batch.Count);
+            if (_particles == null) return;
+            _particles.Emit(now);
+            _particleMesh.Upload(_particles.Corners, _particles.TextureRects, _particles.Colors, null, _particles.QuadCount);
+        }
 
-            _mesh.Clear(true);
-            _mesh.SetVertices(_vertices, 0, count * 4);
-            _mesh.SetUVs(0, _uvBuffer, 0, count * 4);
-            _mesh.SetColors(_colorBuffer, 0, count * 4);
-            _mesh.SetTriangles(_triangles, 0, count * 6, 0, false);
+        /// <summary>Takes every particle effect off the stage: the run is over.</summary>
+        public void ClearParticles()
+        {
+            if (_particles == null) return;
+            _particles.Clear();
+            _particleMesh.Upload(_particles.Corners, _particles.TextureRects, _particles.Colors, null, 0);
         }
 
         public bool HasSprite(int spriteId) => _batch.HasSprite(spriteId);
 
         public bool HasEffectClip(int clipId) => _sounds != null && _sounds.Has(clipId);
 
-        public bool HasParticleEffect(int effectId) => false;
+        public bool HasParticleEffect(int effectId) => _particles != null && _particles.Has(effectId);
 
         public void Draw(int spriteId, double x1, double y1, double x2, double y2, double x3, double y3, double x4,
             double y4, double z, double alpha) =>
@@ -128,41 +117,21 @@ namespace OpenSekai.NextSekai.Live
         public void StopLoopedEffect(int handle, double time) => _sounds?.StopLooped(handle, time);
 
         public int SpawnParticleEffect(int effectId, double x1, double y1, double x2, double y2, double x3, double y3,
-            double x4, double y4, double duration, bool loop) => _nextHandle++;
+            double x4, double y4, double duration, bool loop) =>
+            _particles != null ? _particles.Spawn(effectId, x1, y1, x2, y2, x3, y3, x4, y4, duration, loop) : _nextHandle++;
 
         public void MoveParticleEffect(int handle, double x1, double y1, double x2, double y2, double x3, double y3,
-            double x4, double y4)
-        {
-        }
+            double x4, double y4) =>
+            _particles?.Move(handle, x1, y1, x2, y2, x3, y3, x4, y4);
 
-        public void DestroyParticleEffect(int handle)
-        {
-        }
+        public void DestroyParticleEffect(int handle) => _particles?.Destroy(handle);
 
         public void Dispose()
         {
-            if (_object != null) UnityEngine.Object.Destroy(_object);
-            if (_mesh != null) UnityEngine.Object.Destroy(_mesh);
-            if (_material != null) UnityEngine.Object.Destroy(_material);
-        }
-
-        private void Resize(int quads)
-        {
-            _vertices = new Vector3[quads * 4];
-            _uvBuffer = new Vector3[quads * 4];
-            _colorBuffer = new Color32[quads * 4];
-            _triangles = new int[quads * 6];
-            for (int q = 0; q < quads; q++)
-            {
-                int t = q * 6;
-                int v = q * 4;
-                _triangles[t] = v;
-                _triangles[t + 1] = v + 1;
-                _triangles[t + 2] = v + 2;
-                _triangles[t + 3] = v;
-                _triangles[t + 4] = v + 2;
-                _triangles[t + 5] = v + 3;
-            }
+            _particleMesh?.Dispose();
+            _stage.Dispose();
+            // The atlas's load took a reference to its bundle on device.
+            if (_particleMesh != null) AssetBundleUtility.UnloadAssetBundle(EFFECT_BUNDLE);
         }
     }
 }

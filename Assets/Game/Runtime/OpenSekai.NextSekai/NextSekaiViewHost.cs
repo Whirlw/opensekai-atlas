@@ -19,7 +19,10 @@ namespace OpenSekai.NextSekai.Live
     /// </remarks>
     internal sealed class NextSekaiViewHost : BaseLiveController
     {
-        /// <summary>Where the stage sits among the front view's sprites: above its lane, under its score and life.</summary>
+        /// <summary>
+        /// Where the stage sits among the front view's sprites: above its lane, under its score and life (from -92),
+        /// with the particles one above it.
+        /// </summary>
         private const int STAGE_SORTING_ORDER = -95;
 
         private LiveViewBase[] _views;
@@ -101,14 +104,16 @@ namespace OpenSekai.NextSekai.Live
 
         /// <summary>
         /// Puts the stage renderer's object in front of the views' camera, scaled from Sonolus screen units (y from
-        /// -1 to 1) to the camera's, between the views' lane and their score.
+        /// -1 to 1) to the camera's, between the views' lane and their score; its children (the particles) draw over it.
         /// </summary>
         public void Attach(GameObject stage)
         {
             stage.transform.SetParent(_stageRoot, false);
-            stage.layer = gameObject.layer;
-            var stageRenderer = stage.GetComponent<Renderer>();
-            if (stageRenderer != null) stageRenderer.sortingOrder = STAGE_SORTING_ORDER;
+            foreach (Renderer part in stage.GetComponentsInChildren<Renderer>(true))
+            {
+                part.gameObject.layer = gameObject.layer;
+                part.sortingOrder = part.gameObject == stage ? STAGE_SORTING_ORDER : STAGE_SORTING_ORDER + 1;
+            }
         }
 
         /// <summary>The views' intro and fade-in, at <paramref name="timeline"/> (seconds on the audio file).</summary>

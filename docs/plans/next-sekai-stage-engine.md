@@ -1,6 +1,6 @@
 # Next SEKAI 动态舞台引擎计划
 
-> 状态：S0–S3 已完成并通过真机验收（2026-12-04）；S4 进行中：背景、HUD、结算特效和打击音效已接入，打击光效与粒子待做。第 7 节的决策已于 2026-12-03 由用户确认；2026-12-04 选定以解释器执行上游编译产物（第 4 节）。
+> 状态：S0–S3 已完成并通过真机验收（2026-12-04）；S4 进行中：背景、HUD、结算特效、打击音效和打击光效（粒子）已接入，样式交叉淡化等待做。第 7 节的决策已于 2026-12-03 由用户确认；2026-12-04 选定以解释器执行上游编译产物（第 4 节）。
 >
 > **默认打开（2026-12-04）**：1.0.4 发布时 `DynamicStageSwitch.Enabled`（`OpenSekai.App.Playback`）默认 `false`，因为真机实测时服务器上的大部分动态舞台谱面跑不起来：Next SEKAI 编辑器把显示名写成指向不存在实体的引用，解释器加载时报错。原因已查清并修复（第 6.1 节），并在真机上验收（同一天又修了长条身盖住音符的叠放问题，见 4.7 节），默认值改为 `true`。关闭开关时，开局和服务器入库都按原来的方式拒绝动态舞台谱面（「动态舞台（…）」）。
 > 制定日期：2026-12-03，仓库基线 `c799eab7`。
@@ -100,7 +100,7 @@
 | 原始触摸采集 | `NativeInput.ActiveTouches`（与 `InputSystemTouchSource` 同源），由 `NextSekaiTouchInput` 换算 |
 | 计分 | 累积摊分（`ScoreLogic` 的规则），由 `SonolusJudgmentTally` 读解释器写进各实体 `EntityInput` 的判定 |
 | 结算 | `PlayResult`、`PlayResultHandoff`；历史记录待定（见 4.4 节） |
-| 素材 | 音符、箭头、节点和长条用当前音符皮肤的图集 `next_sekai.png`（和局内同一套代码生成的美术）；舞台、判定线和光效用同一图集里的白色形状按界面配色上色；音效用局内的打击音和资源包音效（4.9 节）；粒子在 S4 接入 |
+| 素材 | 音符、箭头、节点和长条用当前音符皮肤的图集 `next_sekai.png`（和局内同一套代码生成的美术）；舞台、判定线和光效用同一图集里的白色形状按界面配色上色；音效用局内的打击音和资源包音效（4.9 节）；粒子用局内打击特效的图集 `tex_note_common_all_v2.png`（4.10 节） |
 
 不复用：`LiveLogic`、`NoteBase` 体系、`LiveInputRouter`、`TouchLane`、`BaseNoteView`、`LongNote` 网格、`LaneView`。
 
@@ -115,8 +115,8 @@
 
 1. 时钟（`NextSekaiLiveController`）：开局前 2 秒起自由走时；走到背景音乐的起点时恢复播放，之后跟随音频时钟（扣除音频延迟），音乐结束后再自由走时。谱面时间等于音频文件时间减 `bgmOffset`；扣除判定偏移后作为解释器的时间（`RuntimeUpdate.time`），只增不减。
 2. 把本帧触点换算成 Sonolus 屏幕坐标（y 从下 -1 到上 1，x 按宽高比缩放），连同按下、抬起、位移、速度写进触摸数组。事件时间按 `InputTimeMapping.FromClock` 的规则从帧时钟回推（最多 250 ms，不超前），用双精度。自动播放时换成 `SonolusAutoplay` 的触点。
-3. `Step` 跑一帧生命周期；绘制调用经宿主接口进渲染缓冲，音效进 `SonolusSoundEffects`（4.9 节），之后播出本帧到点的排定音效。粒子暂不播放（S4）。
-4. 渲染缓冲按 z 排序后提交。
+3. `Step` 跑一帧生命周期；绘制调用经宿主接口进渲染缓冲，音效进 `SonolusSoundEffects`（4.9 节），之后播出本帧到点的排定音效；粒子的生成、移动和销毁进 `SonolusParticles`（4.10 节）。
+4. 渲染缓冲按 z 排序后提交；粒子按本帧时刻算出各自的画面，写进叠在舞台上的第二张网格。
 5. `SonolusJudgmentTally` 统计本帧结束判定的音符，每计一个音符触发一次 `Judged`，局内视图据此更新判定字、分数和连击。全部判定完再过 2 秒结束；最后一个音符过后 10 秒仍未判定完也结束。返回键中途退出。有局内视图时，完成的一局先按原引擎的规则播结算特效（全 Perfect、Full Combo、Clear；自动演奏为 Clear），音乐照常播放，4 秒后再回到结算页。
 
 上游在同一次 `Step` 里既判定又绘制，画面延迟设置暂不生效。
@@ -140,7 +140,7 @@
 
 ### 4.7 渲染
 
-- 舞台画在原引擎的局内视图里（`NextSekaiViewHost`）：`LiveViewFactory` 建出 `FrontUIView` 和 `Background2DView`，背景（谱面视频、商店舞台或封面）、分数、连击、生命值、判定字和结算特效都是普通模式的原样，资源包的皮肤照常生效。视图的车道、音符显示率线不显示（舞台自己画），暂停按钮显示为不可用。舞台网格挂在前景相机下，按相机的 `orthographicSize` 缩放（Sonolus 屏幕坐标 y 从 -1 到 1），`sortingOrder` 为 -95：在视图车道（-100 左右）之上、分数与生命值（-92 起）之下；背景在几何队列里，先于舞台画出。场景自带的相机不再画任何层，只在最底下清屏。视图不判定、不生成音符，时钟由控制器给（音频文件时间），谱面视频在背景音乐开始时起播。
+- 舞台画在原引擎的局内视图里（`NextSekaiViewHost`）：`LiveViewFactory` 建出 `FrontUIView` 和 `Background2DView`，背景（谱面视频、商店舞台或封面）、分数、连击、生命值、判定字和结算特效都是普通模式的原样，资源包的皮肤照常生效。视图的车道、音符显示率线不显示（舞台自己画），暂停按钮显示为不可用。舞台网格挂在前景相机下，按相机的 `orthographicSize` 缩放（Sonolus 屏幕坐标 y 从 -1 到 1），`sortingOrder` 为 -95，粒子网格是它的子物体，为 -94：都在视图车道（-100 左右）之上、分数与生命值（-92 起）之下；背景在几何队列里，先于舞台画出。场景自带的相机不再画任何层，只在最底下清屏。视图不判定、不生成音符，时钟由控制器给（音频文件时间），谱面视频在背景音乐开始时起播。
 - 没有 `Views`（测试直接发布开局数据）或视图建立失败时，退回到场景相机单独画舞台：正交相机（`orthographicSize` 为 1），坐标系与 Sonolus 屏幕坐标一致。
 - 绘制调用给出精灵 id、四个顶点、z 和透明度。外壳把精灵 id 映射到项目素材（`SonolusSkinMap`，经 `SonolusSpriteStyle.For`）：上游皮肤 1351 个精灵名按种类归到图集里的一块区域、区域内的像素矩形、这块矩形在上游四边形里的位置（可以伸出四边形，像 Sonolus 皮肤的精灵变换）和颜色。映射表在加载时按名字建好，每帧只查数组。没映射到的精灵（预览用精灵、按颜色重染的音符和箭头、整块音符精灵、固定舞台图）在 `HasSprite` 里报告缺失，上游会自己走回退。
 - 图集是每套音符皮肤纹理目录里的 `next_sekai.png`（2048 × 1536），由 `ArtSource/Tools/Notes.cs` 和 `notes.png` 等同一套代码画出，布局在 `NextSekaiSkinLayout`（Core，生成器也编译它）。内容：8 个 354 × 188 的音符格（与 `notes.png` 的格子一致，外加 Damage）、6 种节点、长条带、同时线、各尺寸的普通与斜向箭头（普通、关键各一套）、摊平的车道和判定线（`ArtSource/Tools/StagePieces.cs`），以及纯色、渐变、光晕三种白色形状。每块四周留 4 px 透明边。来源登记为自制，见 [素材来源](../operations/asset-provenance.md)；不使用上游参考皮肤。
@@ -167,6 +167,30 @@
 - **自动演奏**打开上游的 `#EFFECT_AUTO`：引擎在预处理时把每个音符的音效排在它的判定时刻，长条的循环音从头排到尾，判定时不再另播。排定的音效按原引擎自动演奏的办法换算到音频时钟（`BaseLiveController.NoteDspTime`：帧时刻对应的 DSP 时间加一个固定提前量），一帧里的几个音效保持原来的间隔。自动演奏的手指落在音符旁的台外，所以不用空按音。
 - 手动演奏时引擎在判定那一帧播，立即进下一个音频块，和原引擎手动判定的音效一样。
 
+### 4.10 粒子
+
+上游引擎自己决定在哪里放什么粒子（`sekai/lib/note.py` 的 `play_note_hit_effects`、`connector.py`）：给出效果名、四边形、时长和是否循环，长条的循环效果每帧移动，结束时销毁。某个效果不可用时它会自己退回。外壳给每个效果名找画法，在引擎给的四边形里按进度画出来。
+
+- **素材**：普通模式打击特效用的图集 `tex_note_common_all_v2.png`（1024 × 1024，`ArtSource/Tools/Effects.cs` 生成，两套内置特效都用它），从 `effect_asset/live/tap_effect/0` 加载，用完释放这个包的引用。图集按音符分四套配色：Tap 蓝、长条薄荷绿、Flick 粉、Critical 金，每套有星、环、钉环、涟漪、光柱、小环、闪光、碎光、光球、脉冲等格子，Flick 和 Critical 另有斜向光带；还有白色的光柱、闪光、碎光和光核。
+- **分类**（`SonolusParticleStyle`，Core）：按效果名归到九种画法，按名字里的音符种类选配色。上游引擎的 505 个效果名全部有画法。
+
+  | 画法 | 上游效果 | 画面 |
+  | --- | --- | --- |
+  | `Lane` | `Lane Linear`、`#LANE_LINEAR` | 从判定线沿车道升起的光柱，逐渐变淡；空按（`#LANE_LINEAR`）只是一闪的白光 |
+  | `Circular` | `Note Circular` | 贴在舞台上的环、涟漪和星向外扩散，Critical 多一圈钉环 |
+  | `Linear` | `Note Linear` | 立在音符上的半个光球和光核，几颗碎光往上飘 |
+  | `Directional` | `Note Directional`、`#NOTE_LINEAR_ALTERNATIVE_*` | Flick 的斜向光带，跟着引擎给的方向倾斜 |
+  | `Tick` | `Tick Note`、`Trace` 的 `Circular`、`#NOTE_CIRCULAR_ALTERNATIVE_*` | 小环加一颗闪光 |
+  | `Slot` | `Slot Linear` | 每个车道一根细光柱 |
+  | `Trail` | `Trail Linear` | 长条尾迹的细光柱 |
+  | `HoldCircular` | `Connector Circular`、`#NOTE_CIRCULAR_HOLD_*` | 长按时贴在舞台上的脉冲光和反复扩散的环（循环） |
+  | `HoldLinear` | `Connector Linear`、`#NOTE_LINEAR_HOLD_*` | 长按时立着的光球和反复上升的碎光（循环） |
+
+  配色：名字以颜色结尾时（谱面自定义音符颜色，如 `Sekai Flick Note Circular Blue`、`#NOTE_CIRCULAR_TAP_CYAN`）按颜色取：红用 Flick、绿用长条、黄用 Critical，紫和黑没有对应的一套，用 Tap 那套染色，其余用 Tap。否则按名字里的音符种类取：Critical、Flick、长条类（Slide、Trace、Tick、Hold）、伤害音符（Tap 染紫）、其余为 Tap。
+- **动画**（`SonolusParticles`，Core）：每个效果从生成那一帧的引擎时间算进度，到时长结束；循环效果按时长循环，直到引擎销毁。每帧把活着的效果写成图集格子的四边形，格子的位置用效果四边形四个角做双线性插值，所以贴在倾斜舞台上的效果也贴着舞台；每个效果有固定的随机种子，碎光的位置每帧一致。立着的效果（`Linear` 一类）的四边形从音符所在的边往上，所以光球只画上半个，不伸到判定线下面。
+- **绘制**：粒子网格叠加发光（`SrcAlpha One`；着色器 `Sekai/NextSekai/Quad` 的混合模式由 `_SrcBlend`、`_DstBlend` 控制，舞台仍是普通透明混合），不按 z 排序。结束（包括播结算特效时）和出错时清空。每帧不分配，除非同时存在的效果比以往都多。
+- **暂不跟随**：资源包的打击特效皮肤（`LiveHitEffectSkin`）和设置里选的特效套数。两套内置特效的图集相同，动态舞台总用这张图集，按自己的动画画。上游的效果大小、开关类选项（`#NOTE_EFFECT`、`#LANE_EFFECT`、`#SLOT_EFFECT` 等）保持默认。
+
 ## 5. 分阶段
 
 | 阶段 | 内容 | 退出条件 | 状态 |
@@ -175,7 +199,7 @@
 | S1 解释器 | `SonolusEngine`、`SonolusLevel`、`SonolusPlayRuntime`；全部用到的运行时函数；加载时检查 | 8 张关卡在采样帧上与基准逐项一致（误差 2×10⁻⁶），包括全部绘制调用 | 完成 |
 | S2 外壳与画面 | 新程序集、场景、开局与结算路径、时钟与背景音乐；精灵映射与渲染；自动播放 | 动态舞台谱面自动播放完整跑完并回到结算；关键拍截图与上游画面构图一致；不可上 Rank | 完成（2026-12-04），真机验收通过 |
 | S3 输入与计分 | 触点喂入、按 `EntityInput` 计分、结算数据 | 脚本化触点的判定与基准一致；手动演奏可玩 | 完成（2026-12-04），真机验收通过 |
-| S4 画面补全 | 全部样式与交叉淡化、特效、粒子、背景、镜像 | 样本逐项核对无缺失 | 进行中：背景、HUD、结算特效和打击音效已接入（2026-12-04）；打击光效、粒子、样式交叉淡化待做 |
+| S4 画面补全 | 全部样式与交叉淡化、特效、粒子、背景、镜像 | 样本逐项核对无缺失 | 进行中：背景、HUD、结算特效、打击音效和打击光效（粒子）已接入（2026-12-04）；样式交叉淡化、彩色车道与判定线、资源包音符贴图和打击特效皮肤待做 |
 | S5 性能与真机 | 零分配、帧耗时、发热 | 参考设备达标，按 [真机验收清单](../operations/device-acceptance-checklist.md) 完成验收，再决定是否开放 Rank | |
 
 S2、S3 在编辑器里的验收：
@@ -185,6 +209,7 @@ S2、S3 在编辑器里的验收：
 - `NextSekaiStageGoldenTests.ScriptedTouchesMatchUpstream`：3 张关卡按脚本化触点（准时、早、晚、漏按、正反划动、松手）运行，逐帧比对和每个音符的 `EntityInput` 都与上游一致。
 - `PlayServiceDependencyTests.DynamicStageChartsStartTheDynamicStageEngine`：路由与开局数据。
 - `SonolusSoundEffectsTests`、`NextSekaiLiveTests.EveryEngineClipHasAHitSound`：音效的播放规则、上游关卡发出的音效，以及每个上游音效都有局内打击音（4.9 节）。
+- `SonolusParticlesTests`：每个上游效果名都有画法和配色，效果的生命周期，画出的格子在效果四边形和图集之内，上游关卡跑完所有效果都熄灭（4.10 节）；`NextSekaiLiveTests` 核对局内有粒子、粒子网格的层级，以及结束后清空。
 
 构图：画面几何就是上游的绘制调用，黄金测试已逐项比对（误差 2×10⁻⁶），截图只用来看精灵映射是否合理。
 
