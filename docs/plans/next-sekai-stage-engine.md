@@ -179,6 +179,24 @@ S2、S3 在编辑器里的验收：
 - **真实样本**：第三方谱面不入库。`NextSekaiServerSampleTests`（EditMode，`[Explicit]`）读环境变量 `OPENSEKAI_NEXT_SEKAI_SAMPLES` 指向的本地目录（每张谱面一个文件夹，内含 `level-data.json.gz`），按开局的路径读取、分类、加载、准备并自动播放到底，结果写到 `TestResults/next-sekai/server-samples.tsv`。结果见 6.1 节。
 - **回归**：现有引擎的测试不应受影响。路由改动后跑 [测试说明](../operations/testing.md) 中 NextRUSH+ 相关的用例。
 
+### 6.1 服务器样本排查（2026-12-04）
+
+样本：Next SEKAI 官方服（coconut）标签「Dynamic Stages」的全部 117 张，UntitledCharts 搜「dynamic」的前 80 张，共 197 张，只存在本地。按 `NextSekaiServerSampleTests` 的路径在桌面 .NET 上逐张跑到底。
+
+修复前：coconut 的 117 张全部在加载时失败。Next SEKAI 编辑器把显示名写成引用（`{"name":"editorName","ref":"Default"}`，出现在舞台、`#TIMESCALE_GROUP` 和 `Editor*Folder` 实体上），指向的实体并不存在。解释器把这当成坏数据抛错，真机上就是开局失败。sonolus.py 1.3.0 的 `parse_level_data` 把找不到的引用读作 0，解释器和基准脚本已改成同样处理（`SonolusPlayRuntimeTests.ReferencesThatNameNoEntityReadAsZero`）。
+
+修复后：
+
+| 结果 | coconut | UntitledCharts | 例子 | 说明 |
+| --- | --- | --- | --- | --- |
+| 自动播放全 Perfect | 110 | 74 | `coconut-next-sekai-26843`、`coconut-next-sekai-29827` | |
+| 跑完，伤害音符记 Miss | 6 | 1 | `coconut-next-sekai-19265`、`coconut-next-sekai-26134` | 滑条带内躲闪的设计，自动播放不躲（4.6 节） |
+| 跑完，个别音符没打到 Perfect | 1 | 3 | `coconut-next-sekai-24953`、`UnCh-79831aaa9bb94cc2b32858e43225478d` | 自动播放安排触点的边角情形：曲末最后一个音符、一个点按、同一时刻的多个松手没有打到，一个 Flick 记 Great。引擎本身无报错 |
+| 读取时拒绝 | 0 | 2 | `UnCh-7172497ec8cb465fa6cd633d53574912` | 解压后 44 MB、47 MB，超过 `NextRushChart.MAX_JSON_CHARACTERS`（32 MiB）。这是为手机内存设的上限，有意保留 |
+| 加载、准备或运行中出错，或有音符没判定 | 0 | 0 | | |
+
+耗时（桌面 .NET，60 fps 逐帧）：多数谱面每帧 1–2 ms；最重的 `coconut-next-sekai-19265`（4261 个音符）平均 9 ms，偶发 50–60 ms 的帧；准备阶段最长约 1.1 s。IL2CPP 真机上可能更慢，需要在真机上实测。
+
 ## 7. 已定决策
 
 以下四项已于 2026-12-03 由用户确认。
