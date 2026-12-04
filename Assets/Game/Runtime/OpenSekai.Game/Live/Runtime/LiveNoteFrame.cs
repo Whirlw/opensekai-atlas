@@ -40,6 +40,7 @@ namespace Sekai.Core.Live
 					float lead = DisplayOffsetForFrame(note, note.IsHighSpeedNote);
 					if (lead <= 0f || note.MusicScoreInfo.time - PreloadTime > lead + PRELOAD_MARGIN_SECONDS) continue;
 					note.PreviewPosition(Frame, lead);
+					if (note is LongNote bar) bar.PreviewLanes(Frame);
 					PreloadView(note, lead);
 				}
 			}

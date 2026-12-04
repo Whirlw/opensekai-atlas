@@ -329,5 +329,51 @@ namespace OpenSekai.Tests.EditMode.Live
 			for (; f * FRAME < lifted + 0.2f; f++) harness.Step(f * FRAME, INPUT_BASE + f * FRAME);
 			Assert.That(bar.State, Is.EqualTo(NoteState.Release), "with no finger left the grace runs out");
 		}
+
+		[Test]
+		public void ABarTakenAfterItsHeadWindowKeepsOneHoldLoop()
+		{
+			using var harness = new LiveHarness();
+			var chart = ChartJson.Read(File.ReadAllText("Tools/fixtures/head-settlement/score.json"));
+			var score = RuntimeChartConverter.Convert(chart, Resources.Load<LiveBundleBuildData>("live/config/LiveBundleBuildData"));
+			var bar = score.NoteArray.OfType<LongNote>().OrderBy(note => note.LaneStartF).First();
+			harness.Arrange(score, new NoteBase[] { bar });
+			Vector3 onTheBar = LiveConfig.JudgmentPositions[2];
+			const float FRAME = 1f / 60f;
+			const double INPUT_BASE = 10d;
+			var host = new GameObject("holds");
+			try
+			{
+				var view = host.AddComponent<LongTapEffectView>();
+				// Nobody presses the head: its window closes and the uncovered bar is let go.
+				int f = Mathf.FloorToInt(bar.MusicScoreInfo.time / FRAME) - 1;
+				for (; f * FRAME < bar.MusicScoreInfo.time + 0.5f; f++) harness.Step(f * FRAME, INPUT_BASE + f * FRAME);
+				Assert.That(bar.State, Is.EqualTo(NoteState.Release));
+
+				// A finger taken onto the body later lights the bar while the bar stays Release. Its loop
+				// must keep playing instead of being stopped and started again on every frame.
+				for (int i = 0; i < 30; i++, f++)
+				{
+					harness.Step(f * FRAME, INPUT_BASE + f * FRAME,
+						LiveHarness.Touch(1, onTheBar, INPUT_BASE + f * FRAME, i == 0 ? TouchPhase.Began : TouchPhase.Moved));
+					bool held = view.IsHeldForVisuals(bar, f * FRAME);
+					Assert.That(bar.State, Is.EqualTo(NoteState.Release), $"frame {i}");
+					Assert.That(held, Is.True, $"frame {i}");
+					Assert.That(LongTapEffectView.StopsHoldSound(bar, held, soundRequested: true, autoplay: false), Is.False, $"frame {i}");
+				}
+
+				harness.Step(f * FRAME, INPUT_BASE + f * FRAME, LiveHarness.Touch(1, onTheBar, INPUT_BASE + f * FRAME, TouchPhase.Ended));
+				f++;
+				harness.Step(f * FRAME, INPUT_BASE + f * FRAME);
+				bool letGo = view.IsHeldForVisuals(bar, f * FRAME);
+				Assert.That(letGo, Is.False);
+				Assert.That(LongTapEffectView.StopsHoldSound(bar, letGo, soundRequested: true, autoplay: false), Is.True,
+					"lifting the finger stops the loop");
+			}
+			finally
+			{
+				UnityEngine.Object.DestroyImmediate(host);
+			}
+		}
 	}
 }

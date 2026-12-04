@@ -38,6 +38,10 @@ namespace Sekai.Live
 			return new Vector2(LaneStartF, LaneEndF);
 		}
 
+		// A paused practice frame never walks the bar, so its lanes stay where the last walked frame left
+		// them. Place them at the previewed time, as the next walk would.
+		internal void PreviewLanes(MusicScoreInfo frame) => BarView.UpdateLane(this, ref frame);
+
 		// The native visual endpoint can differ from its judgement time.
 		internal double VisualTailTime => childNote?.VisualTargetTime ?? double.NegativeInfinity;
 		internal bool KeepsBarVisual(double viewTime) => LiveConfig.HasVisualLatency && viewTime < VisualTailTime;
