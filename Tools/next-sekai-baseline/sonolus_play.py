@@ -407,9 +407,9 @@ class PlayRuntime(Interpreter):
             values = {}
             for entry in source.get("data", []):
                 if "ref" in entry:
-                    if entry["ref"] not in names:
-                        raise ValueError(f"Entity {i} refers to unknown entity {entry['ref']!r}")
-                    values[entry["name"]] = float(names[entry["ref"]])
+                    # As sonolus.py's parse_level_data: an unresolved reference reads as 0. The Next SEKAI editor
+                    # writes display names (editorName) as references that name no entity.
+                    values[entry["name"]] = float(names.get(entry["ref"], 0))
                 else:
                     values[entry["name"]] = float(entry["value"])
             for name, value in values.items():

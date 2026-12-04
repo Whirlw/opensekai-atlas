@@ -108,6 +108,25 @@ namespace OpenSekai.Tests.Core
             Assert.That(error.Message, Does.Contain("StackPush"));
         }
 
+        [Test]
+        public void ReferencesThatNameNoEntityReadAsZero()
+        {
+            // The Next SEKAI editor writes display names as references to nothing: {"name":"editorName","ref":"Default"}.
+            string play = "{\"archetypes\":[{\"name\":\"A\",\"hasInput\":false,\"imports\":[{\"name\":\"target\",\"index\":0}],"
+                + "\"exports\":[]}],\"nodes\":[{\"value\":0}],\"entityDataLength\":1,\"entityMemoryLength\":1,\"entitySharedMemoryLength\":1}";
+            var engine = SonolusEngine.Load(new MemoryStream(Encoding.UTF8.GetBytes(play)), null, Array.Empty<byte>());
+            var level = new SonolusLevel(0, new[]
+            {
+                new SonolusLevelEntity("A", "first", new[] { new SonolusLevelValue("target", 0, "second") }),
+                new SonolusLevelEntity("A", "second", new[] { new SonolusLevelValue("target", 0, "Default") }),
+            });
+
+            var runtime = new SonolusPlayRuntime(engine, level, new NullSonolusPlayHost(), 16.0 / 9.0);
+
+            Assert.That(runtime.EntityData(0, 0), Is.EqualTo(1.0));
+            Assert.That(runtime.EntityData(1, 0), Is.EqualTo(0.0));
+        }
+
         private static int Constant(List<string> nodes, double value)
         {
             nodes.Add("{\"value\":" + value.ToString("R", CultureInfo.InvariantCulture) + "}");

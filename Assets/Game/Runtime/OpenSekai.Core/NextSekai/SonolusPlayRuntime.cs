@@ -204,12 +204,9 @@ namespace OpenSekai.NextSekai
                     double number = value.Value;
                     if (value.Reference != null)
                     {
-                        if (!names.TryGetValue(value.Reference, out int target))
-                        {
-                            throw new InvalidDataException($"Entity {i} refers to unknown entity {value.Reference}.");
-                        }
-
-                        number = target;
+                        // As sonolus.py's parse_level_data: a reference that names no entity reads as 0. The Next
+                        // SEKAI editor writes display names (editorName) as references to nothing.
+                        number = names.TryGetValue(value.Reference, out int target) ? target : 0.0;
                     }
 
                     if (value.Name == "#BEAT") beat = number;
