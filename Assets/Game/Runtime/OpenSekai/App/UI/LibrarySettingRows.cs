@@ -261,11 +261,14 @@ namespace OpenSekai.App.UI
         /// +0.1 +1). The group is as wide for two steps as for three, so the values of a section line up.
         /// </summary>
         /// <param name="steps">Step sizes, finest first; at most <see cref="GRID_SLOTS"/>.</param>
-        internal void AddStepGrid(
+        /// <param name="showHelp">An "i" button beside the label calls it; null leaves the button out.</param>
+        /// <returns>The row's label.</returns>
+        internal TextMeshProUGUI AddStepGrid(
             Section section, string label, Func<float> get, Action<float> set,
-            float min, float max, float[] steps, Func<float, string> display)
+            float min, float max, float[] steps, Func<float, string> display, Action showHelp = null)
         {
             RectTransform row = section.AddRow(label, out TextMeshProUGUI labelText);
+            if (showHelp != null) InfoButton(row, labelText, label, showHelp);
             float width = GRID_BUTTON * GRID_SLOTS * 2f + GRID_VALUE + GRID_GAP * GRID_SLOTS * 2f;
             labelText.rectTransform.offsetMax = new Vector2(-(width + CONTROL_INSET * 2f), 0f);
             RectTransform group = ControlGroup(row, width);
@@ -298,6 +301,17 @@ namespace OpenSekai.App.UI
             }
 
             _refreshers.Add(() => value.text = display(get()));
+            return labelText;
+        }
+
+        /// <summary>An "i" button just after the label's text that opens an explanation of the row.</summary>
+        private static void InfoButton(RectTransform row, TextMeshProUGUI labelText, string label, Action showHelp)
+        {
+            const float INFO_SIZE = 44f;
+            Button info = LibraryWidgets.PillButton("Info", row, "i", () => showHelp(), INFO_SIZE, INFO_SIZE,
+                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextSecondary, sound: UiCue.None);
+            LibraryWidgets.Place((RectTransform)info.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(LABEL_INSET + labelText.GetPreferredValues(label).x + 8f, 0f), Vector2.one * INFO_SIZE);
         }
 
         private static void GridButton(RectTransform group, string label, float x, Action onClick)
@@ -316,11 +330,7 @@ namespace OpenSekai.App.UI
         internal void AddMilliseconds(Section section, string label, Func<float> get, Action<float> set, Action showHelp)
         {
             RectTransform row = section.AddRow(label, out TextMeshProUGUI labelText);
-            const float INFO_SIZE = 44f;
-            Button info = LibraryWidgets.PillButton("Info", row, "i", () => showHelp(), INFO_SIZE, INFO_SIZE,
-                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextSecondary, sound: UiCue.None);
-            LibraryWidgets.Place((RectTransform)info.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(LABEL_INSET + labelText.GetPreferredValues(label).x + 8f, 0f), Vector2.one * INFO_SIZE);
+            InfoButton(row, labelText, label, showHelp);
 
             const float FIELD_WIDTH = 136f;
             float width = STEP_BUTTON * 2f + FIELD_WIDTH + 16f;

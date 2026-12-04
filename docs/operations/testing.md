@@ -88,7 +88,7 @@ Unity 扫描将缺失脚本的资产路径、GUID、fileID 和数量写入 `Test
 EditMode：
 
 - `Core/HitTimingTests`：结算页「延迟统计」的数据。准时带（±1/120 s）不算偏早偏晚、平均值与标准差、空局、日志扩容与重置、最远一次命中落在末柱、8 ms 分柱的边界和柱的主判定档。界面这一半在 `App/ResultPageTests`（翻页、自动演奏没有第二页、横滑翻页而竖滑不翻、调整建议的文案）。
-- `Core/TapCalibrationTests`：设置里「预览调整」的点击判定，包括匹配最近音符的 ±125 ms 窗口、判定延迟对误差的影响、点按音符的判定档、最近 16 次的平均值与标准差，以及「修正判定延迟」的取整和钳制。
+- `Core/TapCalibrationTests`：设置里「预览调整」的点击判定，包括匹配最近音符的 ±125 ms 窗口、判定延迟对误差的影响、点按音符的判定档、最近 16 次的平均值与标准差，以及「修正音频延迟」的取整和钳制。
 - `Core/TimingCompensationTests`：三个时机补偿各自移动哪条时钟（音频延迟只移背景音乐播放位置、画面延迟只移画面、判定偏移只移判定）、组合后键与条身共用一条画面时钟、时钟不小于 0、取值钳制、旧帧数迁移的符号，以及 `ViewProgress` 的规则（在途键提前且不过线、在线/越线的键不动、负提前、无提前或无窗口不变）。`Live/ViewLeadTests` 在真实音符与 `LongNoteView` 上固定同一规则；`Settings/LiveSettingsStoreTests` 固定旧值迁移只发生一次、已有毫秒值优先、三个值往返保存。
 - `Core/AudioOutputPlanTests`：音频输出配置的选择。改到设备原生采样率；混音块对齐到硬件 burst 的整数倍、不低于 128 帧、且永不变大；设备给不出有效值时保持原配置。真机上的实际结果看 `[AudioOut]` 日志（`AudioOutputTuning`）。
 - `Core/NextSekaiStageGoldenTests`：动态舞台引擎（`OpenSekai.Core/NextSekai/` 的 Sonolus 游玩模式解释器）与上游参考实现逐帧一致。8 张上游测试关卡跑完整个时长，在采样帧上比对关卡数据、实体字段与判定框、镜头与动态布局、每块舞台的共享内存和全部绘制调用。`ScriptedTouchesMatchUpstream` 另有 3 张关卡喂入脚本化触点，比对到每个音符的判定。改 `NextSekai/` 下任何文件、`Assets/Game/Resources/NextSekai/` 或升级上游后必跑；基准怎么来、失败怎么查见 [Next SEKAI 引擎编译与几何基准](next-sekai-baseline.md)。

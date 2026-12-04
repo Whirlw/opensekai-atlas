@@ -82,6 +82,8 @@ namespace OpenSekai.App.UI
 
         private bool _running;
         private bool _synced;
+        private bool _covered;
+        private int _uncoveredFrame = -1;
         private double _clockBase;
         private double _realBase;
         private double _holdUntil;
@@ -91,6 +93,20 @@ namespace OpenSekai.App.UI
 
         /// <summary>A tap reached a note; the error in milliseconds, positive late.</summary>
         internal event Action<double> Tapped;
+
+        /// <summary>
+        /// A card lies over the lane: touches go to it, not to the notes under it, until the frame after it
+        /// goes, so the tap that closes it does not count either.
+        /// </summary>
+        internal bool Covered
+        {
+            get => _covered;
+            set
+            {
+                if (_covered && !value) _uncoveredFrame = Time.frameCount;
+                _covered = value;
+            }
+        }
 
         internal static TimingPreviewLane Create(RectTransform parent)
         {
@@ -319,7 +335,7 @@ namespace OpenSekai.App.UI
             double now = Time.realtimeSinceStartupAsDouble;
             Reconcile(now);
             float view = _compensation.ViewTime(Timeline(ClockAt(now)));
-            ReadTaps(now);
+            if (!_covered && Time.frameCount > _uncoveredFrame) ReadTaps(now);
             float scale = Scale();
             if (!Mathf.Approximately(scale, _layoutScale)) Layout(scale);
             PlaceNotes(view, scale);

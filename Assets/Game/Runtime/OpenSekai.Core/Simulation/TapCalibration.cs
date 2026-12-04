@@ -5,7 +5,7 @@ namespace OpenSekai.Shared.Live.Simulation
 	/// <summary>
 	/// Taps of the settings' timing preview against its notes, one on every beat from time zero. A tap
 	/// matches the nearest note inside the tap note's Bad window, like a live; the last few errors give
-	/// an average that the judge offset can be moved by.
+	/// an average that the audio latency can be moved by.
 	/// </summary>
 	public sealed class TapCalibration
 	{
@@ -50,7 +50,7 @@ namespace OpenSekai.Shared.Live.Simulation
 			}
 		}
 
-		/// <summary>True once enough taps were made for <see cref="SuggestJudgeOffset"/> to be offered.</summary>
+		/// <summary>True once enough taps were made for <see cref="SuggestAudioLatency"/> to be offered.</summary>
 		public bool CanSuggest => _count >= MIN_SAMPLES;
 
 		/// <summary>
@@ -101,10 +101,11 @@ namespace OpenSekai.Shared.Live.Simulation
 		}
 
 		/// <summary>
-		/// The judge offset that centres the taps so far: positive judge offset accepts later input, so the
-		/// average error is added to it. Whole milliseconds, clamped like the setting.
+		/// The audio latency that centres the taps so far: taps follow the click they hear, and a larger
+		/// latency plays the track earlier and moves the chart's clock back by as much, so the average error is
+		/// added to it. Whole milliseconds, clamped like the setting.
 		/// </summary>
-		public float SuggestJudgeOffset(float currentMs) =>
-			TimingCompensation.ClampJudgeOffset((float)Math.Round(currentMs + MeanMs, MidpointRounding.AwayFromZero));
+		public float SuggestAudioLatency(float currentMs) =>
+			TimingCompensation.ClampAudioLatency((float)Math.Round(currentMs + MeanMs, MidpointRounding.AwayFromZero));
 	}
 }

@@ -58,8 +58,8 @@ namespace OpenSekai.Tests.Core
             Assert.That(calibration.CanSuggest, Is.True);
             Assert.That(calibration.MeanMs, Is.EqualTo(12d).Within(1e-9d));
             Assert.That(calibration.SpreadMs, Is.EqualTo(1.633d).Within(1e-3d));
-            Assert.That(calibration.SuggestJudgeOffset(-5f), Is.EqualTo(7f));
-            Assert.That(calibration.SuggestJudgeOffset(195f), Is.EqualTo(TimingCompensation.MAX_JUDGE_OFFSET_MS));
+            Assert.That(calibration.SuggestAudioLatency(-5f), Is.EqualTo(7f));
+            Assert.That(calibration.SuggestAudioLatency(495f), Is.EqualTo(TimingCompensation.MAX_AUDIO_LATENCY_MS));
         }
 
         [Test]

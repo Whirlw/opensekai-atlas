@@ -201,7 +201,7 @@ namespace OpenSekai.App.UI
         {
             if (_timingPreview?.IsOpen == true)
             {
-                _timingPreview.Cancel();
+                _timingPreview.Back();
                 UiSound.Play(UiCue.Back);
                 return;
             }
@@ -344,11 +344,7 @@ namespace OpenSekai.App.UI
 
         private void BuildGameplayPage(RectTransform content)
         {
-            LibrarySettingRows.Section notes = _rows.AddSection(content, "音符", 4, 0f, RightColumn, 0f);
-            _rows.AddStepper(notes, "音符流速",
-                () => _settings.NoteSpeed,
-                value => { _settings.NoteSpeed = value; SaveSettings(); },
-                0.5f, 12f, 0.1f, "0.0#");
+            LibrarySettingRows.Section notes = _rows.AddSection(content, "音符", 3, 0f, RightColumn, 0f);
             _rows.AddStepper(notes, "长条条身不透明度",
                 () => _settings.LongNoteBodyOpacity,
                 value => { _settings.LongNoteBodyOpacity = value; SaveSettings(); },
@@ -378,25 +374,20 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(feedback, "减法分数",
                 () => _settings.UseSubtractiveScore,
                 value => { _settings.UseSubtractiveScore = value; SaveSettings(); });
-            SetContentRows(content, 4, 5);
+            SetContentRows(content, 3, 5);
         }
 
         private void BuildTimingPage(RectTransform content)
         {
-            LibrarySettingRows.Section latency = _rows.AddSection(content, "延迟校准", 3, 0f, RightColumn, 0f);
-            // See TimingCompensation for what each one moves.
-            AddTimingRow(latency, "音频延迟",
-                "调整打歌时背景音乐的播放时间。如果音符先到线、鼓点随后才响，可以增大这个值。\n\n+30 ms 会让音乐提前 30 毫秒，−30 ms 会让音乐推迟 30 毫秒。打击音仍在触发判定时播放。",
+            // The visual latency and judge offset are set in the preview card, beside the lane they move.
+            LibrarySettingRows.Section latency = _rows.AddSection(content, "延迟校准", 2, 0f, RightColumn, 0f);
+            AddTimingRow(latency, "音频延迟", TimingPreviewPanel.AUDIO_HELP,
                 () => _settings.AudioLatencyMs,
                 value => { _settings.AudioLatencyMs = TimingCompensation.ClampAudioLatency(value); SaveSettings(); });
-            AddTimingRow(latency, "画面延迟",
-                "调整音符到达判定线的时间。如果听到鼓点时音符还在判定线上方，可以增大这个值。\n\n+30 ms 会让音符提前 30 毫秒到线，−30 ms 会让音符推迟 30 毫秒到线。",
-                () => _settings.VisualLatencyMs,
-                value => { _settings.VisualLatencyMs = TimingCompensation.ClampVisualLatency(value); SaveSettings(); });
-            AddTimingRow(latency, "判定延迟",
-                "移动手动演奏的判定窗口。如果打在节拍上却经常显示 LATE，可以增大这个值；经常显示 FAST 则可以减小。\n\n+30 ms 会让判定中心推迟 30 毫秒，−30 ms 会让它提前 30 毫秒。此设置对自动演奏无效。",
-                () => _settings.JudgeOffsetMs,
-                value => { _settings.JudgeOffsetMs = TimingCompensation.ClampJudgeOffset(value); SaveSettings(); });
+            _rows.AddStepper(latency, "音符流速",
+                () => _settings.NoteSpeed,
+                value => { _settings.NoteSpeed = value; SaveSettings(); },
+                0.5f, 12f, 0.1f, "0.0#");
             TimingPreviewEntry.Build(latency.AddBlock("TimingPreview", TimingPreviewEntry.HEIGHT), "通过预览进行详细设置", OpenTimingPreview);
             PrepareTimingPreview();
 
@@ -413,7 +404,8 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(rules, "同拍键面优先",
                 () => _settings.PreferNoteFaceOnSameBeat,
                 value => { _settings.PreferNoteFaceOnSameBeat = value; SaveSettings(); });
-            content.sizeDelta = new Vector2(0f, LibrarySettingRows.SectionHeight(3) + TimingPreviewEntry.HEIGHT + 8f);
+            float left = LibrarySettingRows.SectionHeight(2) + TimingPreviewEntry.HEIGHT;
+            content.sizeDelta = new Vector2(0f, Mathf.Max(left, LibrarySettingRows.SectionHeight(3)) + 8f);
         }
 
         private void BuildDisplayPage(RectTransform content, RectTransform overlay)
@@ -611,14 +603,15 @@ namespace OpenSekai.App.UI
             float rightStart = RightColumn;
             float gap = LibraryTheme.Layout.SECTION_GAP;
 
-            LibrarySettingRows.Section shown = _rows.AddSection(content, "诊断工具", 4, 0f, rightStart, 0f);
+            LibrarySettingRows.Section shown = _rows.AddSection(content, "诊断工具", 5, 0f, rightStart, 0f);
             _rows.AddSwitch(shown, "性能 HUD", () => PerformanceHud.Enabled, value => PerformanceHud.Enabled = value);
+            _rows.AddSwitch(shown, "显示触摸点", () => LiveTrace.ShowTouches, value => LiveTrace.ShowTouches = value);
             _rows.AddSwitch(shown, "Last 长条标红", () => LiveTrace.HighlightLast, value => LiveTrace.HighlightLast = value);
             _rows.AddSwitch(shown, "延迟采样", () => LatencyCapture.Enabled, value => LatencyCapture.Enabled = value);
             _rows.AddSwitch(shown, "打击音混音采样", () => LatencyCapture.MixProbeEnabled,
                 value => LatencyCapture.MixProbeEnabled = value);
 
-            float top = LibrarySettingRows.SectionHeight(4) + gap;
+            float top = LibrarySettingRows.SectionHeight(5) + gap;
             LibrarySettingRows.Section input = _rows.AddSection(content, "输入与判定", _inputCategories.Length, 0f, rightStart, top);
             AddCategories(input, _inputCategories, _inputCategoryLabels);
             float leftHeight = top + LibrarySettingRows.SectionHeight(_inputCategories.Length);
