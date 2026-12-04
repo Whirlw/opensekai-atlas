@@ -19,6 +19,8 @@ using OpenSekai.Live.Conversion;
 using Sekai.Core;
 using Sekai.Core.Live;
 using OpenSekai.Shared.Diagnostics;
+using OpenSekai.NextSekai.Live;
+using StageLevel = OpenSekai.NextSekai.SonolusLevel;
 
 namespace OpenSekai.App.Playback
 {
@@ -142,11 +144,42 @@ namespace OpenSekai.App.Playback
                 LiveBundleBuildData config = ResourceCatalog.LiveBundleConfig.Load();
                 if (config == null) throw new InvalidOperationException("Live bundle configuration is missing.");
                 var conversion = new ChartConversionSettings(config, request.ConstantScroll);
-                var (entry, chart, chartHash) = await Task.Run(
+                var (entry, chart, chartHash, stageLevel) = await Task.Run(
                     () => PrepareChart(request, cached, conversion, settings, cancellationToken), cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!IsRequestSceneReady(request))
                     return Result(PlayStartStatus.Failed, "当前界面已切换，请返回后重试。");
+                if (stageLevel != null)
+                {
+                    // Dynamic-stage charts run on their own engine and scene (docs/plans/next-sekai-stage-engine.md).
+                    if (request.Practice != null || request.DanSong != null || request.ConstantScroll || request.Death || request.Perfect)
+                        return Result(PlayStartStatus.Failed, "动态舞台谱面暂不支持练习、段位和特殊模式。");
+                    _surface.BeginSession(chartHash);
+                    progress?.Invoke("正在加载音乐…");
+                    audioRegistrationStarted = true;
+                    if (temporary != null)
+                        await RegisterTemporaryAudio(temporary, cancellationToken);
+                    else if (!await _audio.RegisterAsync(entry, cancellationToken))
+                        return Result(PlayStartStatus.Failed, "无法加载音乐文件。");
+                    progress?.Invoke("正在加载动态舞台引擎…");
+                    await NextSekaiEngineCache.LoadAsync();
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!IsRequestSceneReady(request))
+                        return Result(PlayStartStatus.Failed, "当前界面已切换，请返回后重试。");
+                    DisposeMaterial(material);
+                    material = null;
+                    _surface.SubscribeSceneExit(ReleaseStartLock);
+                    _releaseOnSceneExit = true;
+                    NextSekaiBoot.Publish(CreateStageBoot(request, entry, stageLevel, chartHash, settings));
+                    using (FrameSpans.Measure("play.enter"))
+                    {
+                        _surface.ForceFinishTransition();
+                        _surface.EnterDynamicStage();
+                    }
+                    transitionAccepted = true;
+                    string started = request.IsAuto ? "正在开始自动演奏…" : "正在开始游玩…";
+                    return new PlayStartResult(PlayStartStatus.Started, started, materialDiagnostics.ToArray());
+                }
                 if (chart == null || !chart.HasPlayableNotes)
                 {
                     if (chart?.NextRush == null || chart.Score?.HasVisualNotes != true)
@@ -248,15 +281,7 @@ namespace OpenSekai.App.Playback
                 // Keep the lock until the scene transition actually starts.
                 if (!transitionAccepted)
                 {
-                    material?.Background?.Dispose();
-                    material?.ResultFx?.Dispose();
-                    material?.Hud?.Dispose();
-                    material?.Lane?.Dispose();
-                    material?.Notes?.Dispose();
-                    material?.HitFx?.Dispose();
-                    material?.Judgment?.Dispose();
-                    material?.Combo?.Dispose();
-                    material?.Audio.Dispose();
+                    DisposeMaterial(material);
                     if (bootPublished && _surface.CurrentScene == request.SourceScene)
                     {
                         _boot.Restore(previousBoot);
@@ -273,7 +298,11 @@ namespace OpenSekai.App.Playback
             return _surface.Exists && _surface.CurrentScene == request.ReturnScene && _surface.IsLibraryReady;
         }
 
-        private static (SongPackage entry, RuntimeChartDefinition chart, string hash) PrepareChart(
+        /// <summary>
+        /// Reads and compiles the chart. A NextRUSH+ chart with a dynamic stage is not compiled: it comes back as
+        /// the Sonolus level the dynamic-stage engine runs, with a null chart.
+        /// </summary>
+        private static (SongPackage entry, RuntimeChartDefinition chart, string hash, StageLevel stageLevel) PrepareChart(
             PlayRequest request, SongPackage cached, ChartConversionSettings config, PlaybackSettingsSnapshot settings,
             CancellationToken token)
         {
@@ -283,11 +312,64 @@ namespace OpenSekai.App.Playback
             if (temporary == null && !File.Exists(entry.ScorePath)) throw new InvalidDataException("找不到谱面文件。");
             if (temporary == null && !File.Exists(entry.AudioPath)) throw new InvalidDataException("找不到音乐文件。");
             token.ThrowIfCancellationRequested();
-            var chart = temporary == null
-                ? RuntimeChartLoader.Load(entry, config, settings.ShowSimultaneousLine, settings.IsMirror)
-                : NextRushChartLoader.Load(temporary.Chart, config, settings.ShowSimultaneousLine, settings.IsMirror);
+            string hash = temporary?.ChartHash ?? SongPackageHash.Compute(entry.ScorePath);
+            NextRushChart nextRush = temporary?.Chart
+                ?? (RuntimeChartLoader.IsNextRushChart(entry) ? NextRushChartLoader.ReadFile(entry.ScorePath) : null);
+            if (nextRush != null)
+            {
+                var compatibility = NextRushCompatibility.Analyze(nextRush);
+                if (compatibility.IsDynamicStagePlayable)
+                {
+                    using Stream level = temporary != null
+                        ? new MemoryStream(temporary.ChartData, writable: false)
+                        : File.OpenRead(entry.ScorePath);
+                    return (entry, null, hash, StageLevel.Load(level));
+                }
+            }
+
+            var chart = nextRush != null
+                ? NextRushChartLoader.Load(nextRush, config, settings.ShowSimultaneousLine, settings.IsMirror)
+                : RuntimeChartLoader.Load(entry, config, settings.ShowSimultaneousLine, settings.IsMirror);
             token.ThrowIfCancellationRequested();
-            return (entry, chart, temporary?.ChartHash ?? SongPackageHash.Compute(entry.ScorePath));
+            return (entry, chart, hash, null);
+        }
+
+        private static NextSekaiBootData CreateStageBoot(PlayRequest request, SongPackage entry, StageLevel level,
+            string chartHash, PlaybackSettingsSnapshot settings)
+        {
+            LiveSettingData data = settings.ToLegacyData();
+            var manifest = entry.Manifest;
+            return new NextSekaiBootData
+            {
+                Level = level,
+                MusicCueName = entry.AudioCueName,
+                BgmOffset = level.BgmOffset,
+                IsAuto = request.IsAuto,
+                IsMirror = settings.IsMirror,
+                NoteSpeed = data.NoteSpeed,
+                AudioLatencyMs = data.AudioLatencyMs,
+                VisualLatencyMs = data.VisualLatencyMs,
+                JudgeOffsetMs = data.JudgeOffsetMs,
+                FrameRateLimit = settings.FrameRateLimit,
+                PackageDirectory = request.PackageDirectory ?? entry.RootDirectory,
+                Title = manifest.title,
+                Difficulty = manifest.musicDifficultyType,
+                PlayLevel = manifest.playLevel,
+                ChartHash = chartHash,
+            };
+        }
+
+        private static void DisposeMaterial(MaterialAudioPreparation material)
+        {
+            material?.Background?.Dispose();
+            material?.ResultFx?.Dispose();
+            material?.Hud?.Dispose();
+            material?.Lane?.Dispose();
+            material?.Notes?.Dispose();
+            material?.HitFx?.Dispose();
+            material?.Judgment?.Dispose();
+            material?.Combo?.Dispose();
+            material?.Audio.Dispose();
         }
 
         private static async UniTask RegisterTemporaryAudio(TemporarySongPackage package, CancellationToken token)

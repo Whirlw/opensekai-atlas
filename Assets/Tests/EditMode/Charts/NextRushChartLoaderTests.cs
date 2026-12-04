@@ -796,6 +796,8 @@ namespace OpenSekai.Tests.EditMode.Charts
             Assert.That(report.Archetypes.Single(a => a.Archetype == "StaticStage").Status, Is.EqualTo(NextRushEntityStatus.RuntimeOnly));
             Assert.That(report.Archetypes.Single(a => a.Archetype == "FeverStartV2").Status, Is.EqualTo(NextRushEntityStatus.Unknown));
             Assert.That(report.Archetypes.Single(a => a.Archetype == "CameraChange").Status, Is.EqualTo(NextRushEntityStatus.Unsupported));
+            Assert.That(report.HasDynamicStage, Is.True);
+            Assert.That(report.IsDynamicStagePlayable, Is.False, "unknown and engine-only entities refuse it on either engine");
             Assert.That(() => Load(Chart(E("FeverStartV2", null))), Throws.TypeOf<InvalidDataException>().With.Message.Contains("FeverStartV2"));
         }
 
@@ -803,6 +805,18 @@ namespace OpenSekai.Tests.EditMode.Charts
         public void UnsupportedArchetypesAreRefused(string archetype)
         {
             Assert.Throws<InvalidDataException>(() => Load(Chart(N(archetype, null, 1))));
+        }
+
+        [TestCase("Stage")]
+        [TestCase("CameraChange")]
+        [TestCase("StageTransformChange")]
+        public void DynamicStageChartsGoToTheDynamicStageEngine(string archetype)
+        {
+            var dynamic = NextRushCompatibility.Analyze(NextRushChart.Parse(Chart(E(archetype, null), N("NormalTapNote", null, 4)).ToString()));
+            var plain = NextRushCompatibility.Analyze(NextRushChart.Parse(Chart(N("NormalTapNote", null, 4)).ToString()));
+
+            Assert.That(dynamic.HasDynamicStage && dynamic.IsDynamicStagePlayable, Is.True);
+            Assert.That(plain.HasDynamicStage || plain.IsDynamicStagePlayable, Is.False);
         }
 
         [TestCase(false)]

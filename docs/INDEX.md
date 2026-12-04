@@ -62,6 +62,7 @@
 - [轨道皮肤资源包](operations/material-pack-lane.md)
 - [音符皮肤资源包](operations/material-pack-notes.md)
 - [结算特效资源包](operations/material-pack-result-fx.md)
+- [Next SEKAI 引擎编译与几何基准](operations/next-sekai-baseline.md)
 - [自己画一套音符皮肤](operations/note-skin-authoring.md)
 - [notes.png 约束（音符本体图集）](operations/notes-atlas-spec.md)
 - [发布前的素材来源总检](operations/pre-release-asset-audit.md)

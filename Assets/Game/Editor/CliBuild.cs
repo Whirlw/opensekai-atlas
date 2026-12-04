@@ -21,6 +21,7 @@ namespace OpenSekai.EditorTools
             "Assets/Game/Scenes/Library.unity",
             "Assets/Game/Scenes/TransitionBlank.unity",
             "Assets/Game/Scenes/Core.unity",
+            "Assets/Game/Scenes/NextSekaiLive.unity",
         };
 
         private const string DEFAULT_OUTPUT_PATH = "Builds/Android/OpenSekaiAtlas.apk";

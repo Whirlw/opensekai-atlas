@@ -1,6 +1,6 @@
 # Next SEKAI 动态舞台引擎计划
 
-> 状态：方案阶段，尚未动工。第 7 节的四项决策已于 2026-12-03 由用户确认。
+> 状态：S0–S3 已完成（2026-12-04），带音乐的开局和手动演奏待真机验收；S4 未开始。第 7 节的决策已于 2026-12-03 由用户确认；2026-12-04 选定以解释器执行上游编译产物（第 4 节）。
 > 制定日期：2026-12-03，仓库基线 `c799eab7`。
 > 上游锁定：Next SEKAI 官方引擎 `bfe61449e20484fd403d5314aba61a740aab3486`（2026-11-01）；NextRUSH+ `5dd119156a7f9041403086134cd0a10c66a3d4c1`（2026-11-28）。两者均为 MIT 许可，NextRUSH+ 是官方引擎的 fork，舞台实体的字段一致。
 > 关系：本文取代 [NextRUSH+ 完整谱面支持计划](next-rush-support-plan.md) 中 P5（动态舞台）的做法。固定舞台的原生谱面继续走现有加载器，见 [NextRUSH+ 原生加载](../architecture/native-next-rush.md)。
@@ -13,7 +13,7 @@
 
 不做的事：
 
-- Sonolus 虚拟机或通用 Sonolus 引擎。只实现 Next SEKAI 系这一套语义。
+- 通用 Sonolus 播放器。解释器只实现游玩模式、只覆盖锁定版本用到的运行时函数；加载时检查，遇到没实现的函数直接拒绝。
 - 技能与 Fever。沿用 [NextRUSH+ 计划 3.2 节](next-rush-support-plan.md#32-技能与-fever-的明确处理) 的约定，相关实体只校验语法后忽略。上游依赖 Fever 的绘制（`fever_boundary`）也不实现。
 - 预览（preview）和观看（watch）模式。只做游玩，以及游玩引擎里的自动播放。
 - 旧 JSON / SUS 谱面。它们与动态舞台无关，继续走现有引擎。
@@ -66,89 +66,113 @@
 
 ## 4. 架构
 
-### 4.1 程序集与目录
+### 4.1 做法：执行上游编译产物
+
+不逐行移植上游的 Python 源码，而是在 C# 里实现一个 Sonolus 游玩模式解释器，直接执行上游引擎编译出来的节点图。上游每次更新，重新编译、重新生成基准即可，不用跟着改移植代码。
+
+| 部分 | 内容 |
+| --- | --- |
+| 编译产物 | 锁定版本的游玩模式：27 万个节点、89 个原型、ROM 和选项配置。由 `Tools/next-sekai-baseline.ps1 -Prepare` 编译并发布到 `Assets/Game/Resources/NextSekai/`，见 [引擎编译与几何基准](../operations/next-sekai-baseline.md) |
+| 解释器 | `SonolusPlayRuntime`（Core）。节点图展平成数组后递归求值，数值一律用 `double`，运算语义逐条对照 sonolus.py 的参考解释器。实现游玩生命周期：预处理、出生排序、出生、初始化、顺序更新、触摸、并行更新、终止 |
+| 宿主接口 | `ISonolusPlayHost`：绘制、音效、粒子，以及皮肤是否有某个精灵等查询。解释器只调接口，不知道 Unity |
+| 引擎外壳 | 新程序集 `OpenSekai.NextSekai`：场景、时钟、背景音乐、触摸输入、四边形渲染、精灵映射、结算 |
+
+解释器在编辑器里跑 `lane-color-demo`（293 个实体）约 0.3 ms 一帧。
+
+### 4.2 程序集与目录
 
 | 部分 | 位置 | 说明 |
 | --- | --- | --- |
-| 纯数据与数学 | `Runtime/OpenSekai.Core/NextSekai/`，命名空间 `OpenSekai.NextSekai` | 舞台与镜头事件的编译和求值、接近曲线、仿射变换、判定框、遮罩。纯 C#，测试放 `Assets/Tests/Core` |
-| 引擎运行时 | 新程序集 `OpenSekai.NextSekai`，目录 `Runtime/OpenSekai.NextSekai/` | 每帧调度、输入与判定、渲染、场景入口。引用 Core 和 Game |
+| 解释器 | `Runtime/OpenSekai.Core/NextSekai/`，命名空间 `OpenSekai.NextSekai` | 纯 C#。测试放 `Assets/Tests/Core` |
+| 引擎外壳 | 新程序集 `OpenSekai.NextSekai`，目录 `Runtime/OpenSekai.NextSekai/` | 引用 Core 和 Game |
 | 接入 | `OpenSekai.App` | 路由、开局、结算回到曲库或服务器详情页 |
 
 依赖方向变为 `App → NextSekai → Game → Core`，App 同时直接引用 Game 和 Core。Game 不得引用 `OpenSekai.NextSekai`。新程序集要加进 `Tools/verify-structure.ps1 -CheckAssemblies` 的边界规则，禁止它引用 App 和 Editor。
 
-纯数学放 Core 而不另建程序集，是因为谱面解析（`NextRushChart`、`NextRushCompatibility`）和缓动（`NextRushScrollTimeline`）已经在 Core，且 `OpenSekai.Tests.Core` 规定只引用 Core 一个项目程序集。
-
-### 4.2 与原引擎的共享边界
+### 4.3 与原引擎的共享边界
 
 | 复用 | 现有代码 |
 | --- | --- |
-| 谱面解析与兼容预检 | `NextRushChart`、`NextRushCompatibility` |
-| 分组变速与 0–41 号缓动 | `NextRushScrollTimeline`（Core）、`NextRushScrollCompiler` 的规则 |
-| 时钟与补偿 | `TimingCompensation`、`InputTimeMapping`、`AudioOutputPlan`、`LiveClock` 的音乐时间回推 |
-| 原始触摸采集 | `LiveInputCollector`。新场景的正交相机直接用上游屏幕坐标系，`SimTouch.WorldPosition` 即为上游坐标，不用改采集器 |
-| 判定窗口与计分 | `JudgeWindow`、`LiveScore`、`ScoreGauge`，数值见 [判定参考](../reference/judging.md) |
-| 结算与历史 | `PlayResult`、`PlayResultHandoff`、`IPlayHistoryRecorder`、`PlaySessionContext` |
-| 素材 | 当前皮肤的音符、箭头、长条贴图和音效包；连接颜色沿用 `NextRushPalette` 的约定 |
+| 谱面解析与兼容预检 | `NextRushChart`、`NextRushCompatibility`（只用来判断该不该走新引擎；新引擎直接吃 Sonolus 关卡数据） |
+| 时钟与补偿 | `TimingCompensation`（音频延迟、判定偏移）、`InputTimeMapping` 的回推规则、`SoundManager` 的局内背景音乐 |
+| 原始触摸采集 | `NativeInput.ActiveTouches`（与 `InputSystemTouchSource` 同源），由 `NextSekaiTouchInput` 换算 |
+| 计分 | 累积摊分（`ScoreLogic` 的规则），由 `SonolusJudgmentTally` 读解释器写进各实体 `EntityInput` 的判定 |
+| 结算 | `PlayResult`、`PlayResultHandoff`；历史记录待定（见 4.4 节） |
+| 素材 | 舞台和音符都由代码生成的图集绘制（`NextSekaiAtlas`）；音效包和粒子在 S4 接入 |
 
-不复用：`LiveLogic`、`NoteBase` 体系、`LiveInputRouter`、`TouchLane`、`JudgeLaneRange`、`BaseNoteView`、`LongNote` 网格、`LaneView`、`ScreenManager` 的打歌页面。
+不复用：`LiveLogic`、`NoteBase` 体系、`LiveInputRouter`、`TouchLane`、`BaseNoteView`、`LongNote` 网格、`LaneView`。
 
-这样分开后，固定舞台谱面的连接、附着、Guide、Damage、Fake 等语义会在两套引擎里各有一份实现。处理方式见第 7 节的决策 2。
+### 4.4 开局与路由
 
-### 4.3 开局与路由
+- `PlayService.PrepareChart` 对 NextRUSH+ 谱面（服务器临时游玩和已入库的都算）先做兼容预检：报告里出现第 3.1 节任一实体，且没有无效数据和未知实体（`NextRushCompatibilityReport.IsDynamicStagePlayable`）时，直接把原始关卡数据读成 `SonolusLevel` 交给新引擎，不经 `NextRushChartLoader`；否则照旧编译。`NextRushChartLoader` 本身仍拒绝动态舞台。`SonolusLevelInstaller` 入库时对这类谱面跳过原引擎的编译检查。
+- 动态舞台暂不支持练习、段位、无变速、死亡和完美模式，开局时直接拒绝。
+- 开局时先加载引擎（`NextSekaiEngineCache`，节点图在线程池解析，一个进程只加载一次），再把开局数据（`NextSekaiBootData`）写进 `NextSekaiBoot` 静态槽，切到 `NextSekaiLive` 场景（`SceneManager.Scene.NextSekaiLive`）。和 `Core` 一样从曲库直接进入，结束后经 `TransitionBlank` 回到曲库或服务器详情页。
+- 成绩经 `PlayResultHandoff` 返回，曲库和服务器页照常显示结算。按第 7 节决策 3 不上 Rank；单独的规则标识定下来之前，也不写游玩历史和 Best 30。
 
-- `NextRushCompatibility` 的报告里出现第 3.1 节任一实体时，App 把谱面交给新引擎；否则仍走 `NextRushChartLoader`。`NextRushChartLoader.cs` 里对动态舞台的拒绝改为交给路由判断。
-- 新引擎的开局数据放在 `OpenSekai.NextSekai` 自己的静态槽里，由 `PlayService` 在切场景前写入。App 直接引用新程序集，不需要在 Game 里开端口。
-- 新引擎用自己的场景（暂名 `NextSekaiLive.unity`，加入构建场景列表），经 `TransitionBlank` 进入，与 `Core` 场景互不加载。
-- 成绩经 `PlayResultHandoff` 返回，历史记录走 `PlayHistoryRecorder.Current`，与现有引擎相同。
+### 4.5 每帧流程
 
-### 4.4 每帧流程
+1. 时钟（`NextSekaiLiveController`）：开局前 2 秒起自由走时；走到背景音乐的起点时恢复播放，之后跟随音频时钟（扣除音频延迟），音乐结束后再自由走时。谱面时间等于音频文件时间减 `bgmOffset`；扣除判定偏移后作为解释器的时间（`RuntimeUpdate.time`），只增不减。
+2. 把本帧触点换算成 Sonolus 屏幕坐标（y 从下 -1 到上 1，x 按宽高比缩放），连同按下、抬起、位移、速度写进触摸数组。事件时间按 `InputTimeMapping.FromClock` 的规则从帧时钟回推（最多 250 ms，不超前），用双精度。自动播放时换成 `SonolusAutoplay` 的触点。
+3. `Step` 跑一帧生命周期；绘制调用经宿主接口进渲染缓冲。音效和粒子暂不播放（S4）。
+4. 渲染缓冲按 z 排序后提交。
+5. `SonolusJudgmentTally` 统计本帧结束判定的音符。全部判定完再过 2 秒结束；最后一个音符过后 10 秒仍未判定完也结束。返回键中途退出。
 
-每帧求两个时间：判定时间（音乐时间加判定偏移）和画面时间（加画面延迟）。
+上游在同一次 `Step` 里既判定又绘制，画面延迟设置暂不生效。
 
-1. 按判定时间采样镜头和各舞台的事件轨，得到判定几何；按画面时间再采样一次，得到画面几何。两次采样都是纯函数，只读编译好的数据。
-2. 判定：处理本帧触点，见 4.5 节。
-3. 画面：按画面几何生成舞台、音符、连接、特效的四边形，提交渲染。
+### 4.6 输入与判定
 
-事件轨采样用游标前进，不在事件之间二分查找。静止的轨在编译时标记为常量，跳过采样。上游 10–11 月的性能提交（变换复用、事件游标、采样区间缓存）可以直接参考。
+判定完全由上游引擎决定：判定框、挑选音符、长按与滑条的常驻检查、Flick 方向、空按都在节点图里。外壳只负责把触点按 Sonolus 的约定喂进去（同一触点的 id 稳定、首帧 `started`、末帧 `ended`、时间是音乐时间）。
 
-### 4.5 输入与判定
+上游判定窗口和项目的 [判定参考](../reference/judging.md) 逐帧相同（S0 已核对 `sekai/lib/buckets.py`），所以第 7 节决策 1 不需要改写判定，只需要计分走项目规则：`SonolusJudgmentTally` 遍历带输入的原型实体，按消失顺序把 `EntityInput` 的判定档（1 Perfect、2 Great、3 Good、0 Miss）累积摊分，Great 85%、Good 50%，Perfect 和 Great 保持连击。伤害音符和原引擎的 NextRUSH+ 路径一样算作计分音符：避开记 Perfect，碰到记 Miss。
 
-- 保留 [判定设计](../architecture/judging-design.md) 的不变量：每个可计分判定点只发布一次；按下、抬起、常驻三条通道各管一类事；判定不读视图状态。
-- 按下与抬起：音符的判定框在编译时按判定时刻求好。触点落在多个判定框里时，按到判定线段的距离和时间先后挑选。
-- 常驻（长按、滑条、Trace）：每帧按判定时间的舞台几何，把触点反算回该舞台的轨道坐标，再检查覆盖。
-- Flick：方向先扣掉镜头和舞台的旋转角，再和音符方向比较。
-- 空按：归给最近那块舞台的轨道，只决定特效和音效位置，不计分。
-- 遮罩：`maskNotes` 打开时裁剪判定框；只影响画面的遮罩不能删掉输入候选。
+暂未实现：`accuracy` 进入延迟统计；生命值扣减与失败（目前生命值固定 1000，结算总是「完成」或「中途退出」）。
 
-### 4.6 渲染
+**自动播放**（`SonolusAutoplay`）：Sonolus 的游玩模式没有自动播放（上游的自动播放是另一个观看模式）。预处理之后，每个计分音符的判定时刻和判定框都在内存里（`target_time` 在实体数据第 26 位，判定框在共享内存第 19 位起，`NextSekaiAutoplayTests` 用引擎布局核对这两个位置）。自动播放据此安排触点，走与手动演奏相同的输入路径，由引擎自己判定：
 
-- 一台正交相机，坐标系与上游屏幕坐标一致。
-- 所有四边形在 CPU 上算好顶点，写进按层排序的动态网格，每层一次绘制。排序键是上游的 z 序（舞台抬升、层级、音符种类）。
-- 舞台由程序化四边形拼成：轨道底、分割线（按轨道中心和奇偶）、三种边框、判定线样式、全宽遮盖，样式切换按上游做交叉淡化。舞台贴图沿用项目现有的代码绘制流程：在 `ArtSource/Tools/render.ps1` 里加入分割线、边框、判定线样式等部件，从现有轨道和判定线（如 `HUD/judgeLine.png`）的画法改出来，按 [界面美术风格指南](../reference/ui-style-guide.md) 绘制，来源登记为自制，见 [素材来源](../operations/asset-provenance.md)。不使用上游参考皮肤。
-- 长条与连接按段细分，每个顶点各自套用该点插值出的舞台变换。
-- 打击特效只取锚点的位置和旋转，保持原尺寸。背景随镜头缩放做补偿。
+- 一条滑条是一根手指，从第一个计分音符按下，依时刻经过链上（`next`）和附着在链上的每个计分音符的判定框中心，到最后一个音符抬起；尾部是 Release 时在它的时刻抬起。
+- 不在滑条上的 Tap、Trace、Release 各用一个短触点。
+- Flick 加三个相隔 120° 的短划动：引擎按音符方向加上镜头和舞台的旋转角判方向，容差 90°，三个里总有一个对。
+- 触点时间取音符自己的时刻，所以每个音符都是 0 误差的 Perfect。同一时刻普通触点排在划动前面，因为引擎只读前 16 个触点。
 
-### 4.7 性能约束
+### 4.7 渲染
 
-和 [打歌运行时](../architecture/live-runtime.md) 一样，真机开局后关 GC，每帧零分配。编译阶段把事件链展开成数组，运行时不建对象、不用 LINQ、不装箱。网格写入用 `NativeArray`。参考设备 60 FPS，用 Life Reset Button 一类的大谱面和多舞台样本测量。
+- 一台正交相机（`orthographicSize` 为 1），坐标系与 Sonolus 屏幕坐标一致。
+- 绘制调用给出精灵 id、四个顶点、z 和透明度。外壳把精灵 id 映射到项目素材：上游皮肤 1351 个精灵名按种类（舞台部件、各色音符、长条、连接、判定线等）归到一张图集里的形状和颜色（`SonolusSpriteStyle.For`）；映射表在加载时按名字建好，每帧只查数组。没映射到的精灵（含预览用精灵）在 `HasSprite` 里报告缺失，上游会自己走回退。
+- `NextSekaiQuadRenderer` 把四边形写进一张动态网格，按 z 稳定排序（同 z 保持绘制顺序，与 Sonolus 一致）后一次绘制。图集 `NextSekaiAtlas` 在运行时由代码生成：纯色、音符左中右三段、菱形、箭头、渐变和光晕九种形状，白色，靠顶点色上色。
+- 舞台贴图沿用项目现有的代码绘制流程：在 `ArtSource/Tools/render.ps1` 里加入分割线、边框、判定线样式等部件，按 [界面美术风格指南](../reference/ui-style-guide.md) 绘制，来源登记为自制，见 [素材来源](../operations/asset-provenance.md)。不使用上游参考皮肤。
+
+### 4.8 性能约束
+
+和 [打歌运行时](../architecture/live-runtime.md) 一样，真机开局后关 GC，每帧零分配。解释器在内存块长到稳定大小后不再分配；节点求值是递归，最深 65 层。真机上 IL2CPP 的求值耗时在 S5 测量；不够时的办法依次是：缓存只读子树的结果、把热点原型的回调预编译成 C# 委托树、按需跳过不可见舞台的绘制。
 
 ## 5. 分阶段
 
-| 阶段 | 内容 | 退出条件 |
-| --- | --- | --- |
-| S0 规格与基准 | 锁定上游版本；搭建在 CPython 里运行上游 `sekai.lib` 的基准生成脚本（上游 `tests/` 已用 `unittest` 直接导入这些模块）；收集真实样本 | 基准脚本能对任意谱面和时刻输出镜头、舞台变换、音符屏幕坐标和判定框；至少 3 张公开可分享的动态舞台谱面入库 |
-| S1 Core 模型 | 舞台与镜头事件的编译和求值、接近曲线、仿射与伪逆、判定框、遮罩，以及各 `revision` 的差异 | 与基准逐项比对通过，误差上限在测试里写明 |
-| S2 引擎骨架与画面 | 新程序集、场景、开局与结算路径、时钟与音频；音符、连接、舞台绘制；只开放自动播放 | 样本自动播放完整跑完，关键拍和上游渲染截图比对一致；不可上 Rank |
-| S3 输入与判定 | 4.5 节全部内容；建立新引擎自己的判定测试夹具，用真实谱面驱动 | 判定用例通过；手动演奏可玩；多舞台交叠、旋转、移动、遮罩的参考用例通过 |
-| S4 画面补全 | 全部样式与交叉淡化、特效、粒子、背景补偿、镜像 | 样本逐项核对无缺失 |
-| S5 性能与真机 | 零分配、帧耗时、发热 | 参考设备达标，按 [真机验收清单](../operations/device-acceptance-checklist.md) 完成验收，再决定是否开放 Rank |
+| 阶段 | 内容 | 退出条件 | 状态 |
+| --- | --- | --- | --- |
+| S0 规格与基准 | 锁定上游版本；编译游玩模式；在 CPython 里补齐游玩生命周期，对任意关卡、时刻和触点脚本输出基准 | 基准脚本可用；上游 8 张测试关卡（MIT）和基准入库 | 完成 |
+| S1 解释器 | `SonolusEngine`、`SonolusLevel`、`SonolusPlayRuntime`；全部用到的运行时函数；加载时检查 | 8 张关卡在采样帧上与基准逐项一致（误差 2×10⁻⁶），包括全部绘制调用 | 完成 |
+| S2 外壳与画面 | 新程序集、场景、开局与结算路径、时钟与背景音乐；精灵映射与渲染；自动播放 | 动态舞台谱面自动播放完整跑完并回到结算；关键拍截图与上游画面构图一致；不可上 Rank | 完成（2026-12-04）。带音乐的完整开局待真机验收 |
+| S3 输入与计分 | 触点喂入、按 `EntityInput` 计分、结算数据 | 脚本化触点的判定与基准一致；手动演奏可玩 | 完成（2026-12-04）。手动演奏待真机验收 |
+| S4 画面补全 | 全部样式与交叉淡化、特效、粒子、背景、镜像 | 样本逐项核对无缺失 | |
+| S5 性能与真机 | 零分配、帧耗时、发热 | 参考设备达标，按 [真机验收清单](../operations/device-acceptance-checklist.md) 完成验收，再决定是否开放 Rank | |
+
+S2、S3 在编辑器里的验收：
+
+- `NextSekaiAutoplayTests`：8 张上游关卡自动播放，每个计分音符都是 Perfect。
+- `PlayMode/NextSekaiLiveTests`：`NextSekaiLive` 场景从开局数据跑到结算，自动播放得 1,000,000，并在几个时刻把画面写到 `TestResults/next-sekai/`。
+- `NextSekaiStageGoldenTests.ScriptedTouchesMatchUpstream`：3 张关卡按脚本化触点（准时、早、晚、漏按、正反划动、松手）运行，逐帧比对和每个音符的 `EntityInput` 都与上游一致。
+- `PlayServiceDependencyTests.DynamicStageChartsStartTheDynamicStageEngine`：路由与开局数据。
+
+构图：画面几何就是上游的绘制调用，黄金测试已逐项比对（误差 2×10⁻⁶），截图只用来看精灵映射是否合理。
+
+还需真机确认：带背景音乐的开局与音画同步、手指触控（编辑器里用鼠标模拟）、返回键、长谱面的帧耗时。
 
 ## 6. 验证
 
-- **几何基准**：S0 的脚本对锁定版本求值，导出 JSON 放在 `Tools/fixtures/next-sekai-stage/`。Core 测试读取后逐项比较，覆盖镜头各字段、旋转中心的各种取值、抬升翻转保护、舞台压成线时的伪逆、`stageTilt` 中间值、镜像。
-- **判定**：不手搓音符。用真实谱面经新引擎的编译器转换，由新夹具驱动真实的每帧流程，时钟只前进。
-- **画面**：在关键拍用编辑器截图，和上游在同一时刻的渲染对比。截图含第三方谱面内容的不提交。
-- **真实样本**：Next SEKAI 官方服的 `coconut-next-sekai-26843` 已知包含动态舞台，可作为第一个样本。另外补充多舞台、相机旋转、抬升、遮罩各至少一张。
+- **几何与生命周期基准**：`NextSekaiStageGoldenTests`，做法见 [引擎编译与几何基准](../operations/next-sekai-baseline.md)。
+- **判定**：`touch_script.py` 按关卡生成脚本化触点，`-Touches` 生成带触点的基准（`baseline-touches.json.gz`，触点脚本和每个音符的 `EntityInput` 都存在里面），由 `ScriptedTouchesMatchUpstream` 比对。新引擎的判定测试同样不手搓音符，时钟只前进。
+- **画面**：`NextSekaiLiveTests` 在关键拍渲染相机写 PNG。构图由黄金测试的绘制调用比对保证。截图含第三方谱面内容的不提交。
+- **真实样本**：第三方谱面不入库，经环境变量 `OPENSEKAI_SONOLUS_SAMPLE_DIR` 指向本地样本。Next SEKAI 官方服的 `coconut-next-sekai-26843` 已知包含动态舞台。
 - **回归**：现有引擎的测试不应受影响。路由改动后跑 [测试说明](../operations/testing.md) 中 NextRUSH+ 相关的用例。
 
 ## 7. 已定决策
@@ -158,14 +182,15 @@
 1. **判定窗口与计分**：沿用项目规则（`JudgeWindow` 与累积摊分），与现有成绩、Best 30 口径一致。成绩记录里另用一个规则标识，与现有引擎的成绩分开。不照搬上游的判定窗口和计分模式。
 2. **新引擎的范围**：先只接动态舞台谱面。新引擎稳定后，再决定是否让它接管全部 Next SEKAI 系谱面，并让现有原生路径退回只服务 JSON / SUS，以免两套连接语义长期并存、行为分叉。
 3. **Rank**：S5 前一律不可上 Rank。之后是否开放，看判定手感的真机验收结果。
-4. **舞台素材**：用项目自己的代码绘制流程改出来，不使用上游参考皮肤。做法见 4.6 节。
+4. **舞台素材**：用项目自己的代码绘制流程改出来，不使用上游参考皮肤。做法见 4.7 节。
 
 ## 8. 风险
 
 - **上游变动快**：锁定版本后跟进上游时，先更新基准再改代码，在本文记录每次升级的差异。
 - **两套语义分叉**：见第 7 节决策 2。在接管之前，固定舞台的修复要评估是否同步到新引擎。
 - **手感**：判定框按判定时刻定死，舞台高速移动时，画面上看到的音符位置可能和判定框有偏差。这是上游的设计，照搬，并在真机验收中专门检查。
-- **工作量**：上游舞台和布局相关代码约 5000 行（`lib/layout.py` 2933 行，`lib/stage.py` 2055 行，`play/dynamic_stage.py` 402 行），还不算音符和连接里接舞台的部分。
+- **解释器性能**：真机上未测。对策见 4.8 节。
+- **NextRUSH+ 与官方引擎的差异**：编译产物来自官方引擎。NextRUSH+ 谱面若用到官方引擎没有的原型，加载时报错；需要时另外编译一份 NextRUSH+ 的游玩模式，解释器不变。
 
 ## 9. 参考
 
@@ -174,3 +199,5 @@
 - [NextRUSH+ 兼容基线](../architecture/next-rush-compatibility.md)：实体和字段清单
 - [NextRUSH+ 完整谱面支持计划](next-rush-support-plan.md)：固定舞台部分的进度
 - [开局数据契约](../architecture/play-session.md)
+- sonolus.py 1.3.0 的参考解释器 `sonolus/backend/interpret.py`：解释器运算语义的依据
+- [Sonolus 游玩生命周期](https://wiki.sonolus.com/engine-specs/play-lifecycle/overview)

@@ -89,6 +89,8 @@ namespace OpenSekai.App.Playback
 
         public void EnterCore() => SceneManager.Instance.RequestScene(SceneManager.Scene.Core);
 
+        public void EnterDynamicStage() => SceneManager.Instance.RequestScene(SceneManager.Scene.NextSekaiLive);
+
         public void PushLiveLoading()
         {
             ScreenManager screens = ScreenManager.Instance;

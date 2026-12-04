@@ -4,6 +4,7 @@
     "references": [
         "OpenSekai.Core",
         "OpenSekai.Game",
+        "OpenSekai.NextSekai",
         "OpenSekai.App",
         "OpenSekai.Editor",
         "Unity.InputSystem",

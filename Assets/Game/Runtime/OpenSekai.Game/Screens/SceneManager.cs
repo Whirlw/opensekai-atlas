@@ -19,7 +19,10 @@ namespace Sekai
 			SuperVirtualLiveLobby = 7,
 			Mysekai = 8,
 			MusicScoreMaker = 9,
-			Library = 10
+			Library = 10,
+
+			/// <summary>The dynamic-stage engine's live (OpenSekai.NextSekai).</summary>
+			NextSekaiLive = 11
 		}
 
 		private static SceneManager _instance;
@@ -135,6 +138,7 @@ namespace Sekai
 				case Scene.SuperVirtualLiveLobby:
 				case Scene.MusicScoreMaker:
 				case Scene.Library:
+				case Scene.NextSekaiLive:
 					return true;
 				default:
 					return false;
@@ -170,6 +174,8 @@ namespace Sekai
 					return "MusicScoreMaker";
 				case Scene.Library:
 					return "Library";
+				case Scene.NextSekaiLive:
+					return "NextSekaiLive";
 				default:
 					return string.Empty;
 			}

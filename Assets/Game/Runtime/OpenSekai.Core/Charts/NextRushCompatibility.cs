@@ -30,6 +30,19 @@ namespace OpenSekai.Charts
         public IReadOnlyList<string> InvalidData { get; }
         public bool PassesPreflight => UnsupportedFeatures.Count == 0 && InvalidData.Count == 0;
 
+        /// <summary>
+        /// The chart uses the dynamic stage (Stage, CameraChange and the Stage*Change entities, the ones classified
+        /// Unsupported). The original engine cannot play it; the dynamic-stage engine (OpenSekai.NextSekai) can.
+        /// </summary>
+        public bool HasDynamicStage => Archetypes.Any(a => a.Status == NextRushEntityStatus.Unsupported);
+
+        /// <summary>
+        /// A dynamic-stage chart the dynamic-stage engine can load: it runs the upstream engine itself, so the
+        /// original engine's feature limits do not apply, but malformed data and unknown entities still do.
+        /// </summary>
+        public bool IsDynamicStagePlayable => HasDynamicStage && InvalidData.Count == 0
+            && Archetypes.All(a => a.Status != NextRushEntityStatus.Unknown);
+
         internal NextRushCompatibilityReport(NextRushRevision? revision, int initialLife,
             List<(string, NextRushEntityStatus, int)> archetypes, List<string> unsupported, List<string> invalid)
         {
@@ -157,7 +170,8 @@ namespace OpenSekai.Charts
 
             try
             {
-                var camera = entity.Reference("firstCamera");
+                // Upstream's own levels write "no camera" as the number 0 instead of a reference.
+                var camera = IsZero(entity, "firstCamera") ? null : entity.Reference("firstCamera");
                 if (camera != null)
                 {
                     if (source.NamedEntities.TryGetValue(camera, out var target) && target.Archetype == "CameraChange")
@@ -169,6 +183,19 @@ namespace OpenSekai.Charts
             catch (InvalidDataException) { invalid.Add("Initialization.firstCamera 需要实体引用"); }
 
             return revision;
+        }
+
+        private static bool IsZero(NextRushEntity entity, string field)
+        {
+            if (!entity.Has(field)) return false;
+            try
+            {
+                return entity.Number(field, double.NaN) == 0;
+            }
+            catch (InvalidDataException)
+            {
+                return false;
+            }
         }
     }
 }
