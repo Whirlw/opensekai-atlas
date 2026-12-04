@@ -6,10 +6,16 @@ namespace OpenSekai.NextSekai
     /// <summary>What a quad is, for ordering quads of the same depth (<see cref="SonolusSkinMap.LayerOf"/>).</summary>
     public enum SonolusDrawLayer : byte
     {
-        /// <summary>The stage, the judgement line, effects: kept where the engine's calls put them.</summary>
+        /// <summary>Effects, covers and the rest: kept where the engine's calls put them.</summary>
         Other,
 
-        /// <summary>The body of a hold or a guide, which the notes on it are drawn over.</summary>
+        /// <summary>
+        /// A piece of the stage (the lane floor, a divider, a border) or the judgement line, which everything else of
+        /// its depth is drawn over.
+        /// </summary>
+        Stage,
+
+        /// <summary>The body of a hold, a guide or a simultaneous line, which the notes on it are drawn over.</summary>
         Ribbon,
 
         /// <summary>A note body, a flick arrow or a node.</summary>
@@ -39,6 +45,9 @@ namespace OpenSekai.NextSekai
         public const double DEFAULT_STAGE_TOP = 47.0 / 850.0;
         public const double DEFAULT_STAGE_BOTTOM = 1176.0 / 850.0 + 3.0;
 
+        // longNoteLine.png's bands of rows: normal held, normal, critical held, critical (SonolusSkinMap.Connection).
+        private const int RIBBON_BAND_ROWS = 4;
+
         // DynamicLayout.stage_lane_t and stage_lane_b: fields 15 and 16 of the level memory, which the class starts.
         private const int STAGE_TOP_FIELD = 15;
         private const int STAGE_BOTTOM_FIELD = 16;
@@ -59,6 +68,8 @@ namespace OpenSekai.NextSekai
         private readonly double[] _strip = new double[8];
         private double _stageTop = DEFAULT_STAGE_TOP;
         private double _stageBottom = DEFAULT_STAGE_BOTTOM;
+        private int _lastSprite = -1;
+        private double _lastAlpha;
 
         private float[] _corners = new float[INITIAL_QUADS * 8];
         private float[] _texture = new float[INITIAL_QUADS * 4];
@@ -108,7 +119,7 @@ namespace OpenSekai.NextSekai
 
         /// <summary>
         /// The quads in drawing order after <see cref="Sort"/>: ascending z, equal z in call order, except that the
-        /// ribbons of a depth come before the first note of that depth.
+        /// stage of a depth comes first and its ribbons come before its first note.
         /// </summary>
         public int[] Order => _order;
 
@@ -140,6 +151,7 @@ namespace OpenSekai.NextSekai
         public void Clear()
         {
             Count = 0;
+            _lastSprite = -1;
             _pending = 0;
         }
 
@@ -158,8 +170,9 @@ namespace OpenSekai.NextSekai
         /// <summary>
         /// Stores held slices and fills <see cref="Order"/>, with a stable merge sort that does not allocate. Ties keep
         /// call order as in Sonolus, which for this engine means the level's entity order, since it gives nearly every
-        /// sprite the same z; a level lists its hold bodies after its notes, so quads of one depth are then arranged
-        /// so that the ribbons lie under the notes (<see cref="SeatRibbons"/>).
+        /// sprite the same z; a level lists its hold bodies after its notes, and a level without stage entities has
+        /// its default stage drawn after everything, so quads of one depth are then arranged so that the stage lies
+        /// under the ribbons and the ribbons under the notes (<see cref="Seat"/>).
         /// </summary>
         public void Sort()
         {
@@ -183,18 +196,19 @@ namespace OpenSekai.NextSekai
                 to = swap;
             }
 
-            SeatRibbons(from, to, count);
+            Seat(from, to, count);
             _order = to;
             _merge = from;
         }
 
         /// <summary>
-        /// Within each run of equal z, moves the ribbons that come after the run's first note up to just before it, in
-        /// their own order, so the notes (and their arrows and nodes) are drawn over every ribbon of that depth. What
-        /// lies before the first note, and the order of everything else, stay as the calls left them: the stage still
-        /// lies under the ribbons it was drawn before. Writes the result to <paramref name="to"/>.
+        /// Within each run of equal z, moves the stage pieces to its start, in their own order, as the live view draws
+        /// its lane and judgement line under the notes; then moves the ribbons that come after the run's first note up
+        /// to just before it, in their own order, so the notes (and their arrows and nodes) are drawn over every
+        /// ribbon of that depth. Everything else keeps the order the calls left it in. Writes the result to
+        /// <paramref name="to"/>.
         /// </summary>
-        private void SeatRibbons(int[] from, int[] to, int count)
+        private void Seat(int[] from, int[] to, int count)
         {
             int start = 0;
             while (start < count)
@@ -203,33 +217,28 @@ namespace OpenSekai.NextSekai
                 int end = start + 1;
                 while (end < count && _depths[from[end]] == z) end++;
 
-                int firstNote = -1;
+                int w = start, firstNote = end;
                 for (int k = start; k < end; k++)
                 {
-                    if (_layers[from[k]] == SonolusDrawLayer.Note)
-                    {
-                        firstNote = k;
-                        break;
-                    }
+                    SonolusDrawLayer layer = _layers[from[k]];
+                    if (layer == SonolusDrawLayer.Stage) to[w++] = from[k];
+                    else if (layer == SonolusDrawLayer.Note && firstNote == end) firstNote = k;
                 }
 
-                int w = start;
-                if (firstNote < 0)
+                for (int k = start; k < firstNote; k++)
                 {
-                    for (int k = start; k < end; k++) to[w++] = from[k];
+                    if (_layers[from[k]] != SonolusDrawLayer.Stage) to[w++] = from[k];
                 }
-                else
-                {
-                    for (int k = start; k < firstNote; k++) to[w++] = from[k];
-                    for (int k = firstNote; k < end; k++)
-                    {
-                        if (_layers[from[k]] == SonolusDrawLayer.Ribbon) to[w++] = from[k];
-                    }
 
-                    for (int k = firstNote; k < end; k++)
-                    {
-                        if (_layers[from[k]] != SonolusDrawLayer.Ribbon) to[w++] = from[k];
-                    }
+                for (int k = firstNote; k < end; k++)
+                {
+                    if (_layers[from[k]] == SonolusDrawLayer.Ribbon) to[w++] = from[k];
+                }
+
+                for (int k = firstNote; k < end; k++)
+                {
+                    SonolusDrawLayer layer = _layers[from[k]];
+                    if (layer != SonolusDrawLayer.Ribbon && layer != SonolusDrawLayer.Stage) to[w++] = from[k];
                 }
 
                 start = end;
@@ -290,6 +299,7 @@ namespace OpenSekai.NextSekai
                 default:
                     Flush();
                     SonolusSkinGeometry.Place(quad, style, _placed);
+                    if (PulseLastRibbon(spriteId, z, a)) return;
                     Add(_placed, spriteId, style.X0, style.Y0, style.X1, style.Y1, a, z);
                     return;
             }
@@ -434,8 +444,47 @@ namespace OpenSekai.NextSekai
             Add(_placed, spriteId, x0, style.Y0, x1, style.Y1, alpha, z);
         }
 
+        /// <summary>
+        /// A held hold's body: upstream draws each piece of it in the normal band and then again, at the same corners,
+        /// in the held band, the two alphas crossfading in turn (sekai/lib/connector.py). Two half-clear layers cover
+        /// more than one, so the body would be less clear than the live view's, which draws one layer whose colour
+        /// moves between the two bands. The held piece is folded into the normal one before it instead: the piece
+        /// takes the two layers' combined alpha, and samples the row where the two bands meet, which the bilinear
+        /// filter blends in the held layer's share. Returns false when the sprite is not a held band or the quad
+        /// before it is not its normal piece.
+        /// </summary>
+        private bool PulseLastRibbon(int spriteId, double z, double alpha)
+        {
+            ref readonly SonolusSpriteStyle style = ref _styles[spriteId];
+            if (style.Region != (int)SkinPiece.HoldLine || Count == 0 || _lastSprite < 0) return false;
+            int band = (int)style.Y0 / RIBBON_BAND_ROWS;
+            ref readonly SonolusSpriteStyle last = ref _styles[_lastSprite];
+            if (band % 2 != 0 || last.Region != (int)SkinPiece.HoldLine || (int)last.Y0 / RIBBON_BAND_ROWS != band + 1) return false;
+
+            int quad = Count - 1;
+            if (_depths[quad] != z) return false;
+            for (int k = 0; k < 8; k++)
+            {
+                if (_corners[quad * 8 + k] != (float)_placed[k]) return false;
+            }
+
+            // The held layer over the normal one; its share runs from the middle of the normal band's first row to the
+            // middle of the held band's last row.
+            double cover = _lastAlpha + alpha - _lastAlpha * alpha;
+            float held = (float)(alpha / cover);
+            float row = (band + 1) * RIBBON_BAND_ROWS + 0.5f - held;
+            float v = 1f - (NextSekaiSkinLayout.RegionAt(style.Region).Y + row) * TEXEL_HEIGHT;
+            _texture[quad * 4 + 1] = v;
+            _texture[quad * 4 + 3] = v;
+            _colors[quad * 4 + 3] = (byte)Math.Round(_spriteColors[_lastSprite * 4 + 3] * cover);
+            _lastAlpha = cover;
+            return true;
+        }
+
         private void Add(double[] corners, int spriteId, float x0, float y0, float x1, float y1, double alpha, double z)
         {
+            _lastSprite = spriteId;
+            _lastAlpha = alpha;
             if (Count == _depths.Length) Grow();
             int i = Count++;
             int c = i * 8;

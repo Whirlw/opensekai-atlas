@@ -308,15 +308,54 @@ namespace OpenSekai.Tests.Core
             batch.Draw(1, 0, 0, 0, 1, 1, 1, 1, 0, 12, 1); // 6: a node behind by depth
             batch.Sort();
 
-            Assert.That(batch.LayerOfQuad(0), Is.EqualTo(SonolusDrawLayer.Other));
+            Assert.That(batch.LayerOfQuad(0), Is.EqualTo(SonolusDrawLayer.Stage));
             Assert.That(batch.LayerOfQuad(1), Is.EqualTo(SonolusDrawLayer.Note));
             Assert.That(batch.LayerOfQuad(2), Is.EqualTo(SonolusDrawLayer.Ribbon));
             Assert.That(batch.LayerOfQuad(4), Is.EqualTo(SonolusDrawLayer.Ribbon));
 
-            // Depth still decides first; at depth 16 the line stays where it was called, the two ribbons come up to the
-            // first note in their own order, and the node and the arrow keep theirs.
+            // Depth still decides first; at depth 16 the line stays first, the two ribbons come up to the first note in
+            // their own order, and the node and the arrow keep theirs.
             var order = batch.Order.Take(batch.Count).ToArray();
             Assert.That(order, Is.EqualTo(new[] { 6, 0, 2, 4, 1, 3, 5 }));
+        }
+
+        // Upstream draws a held hold's body twice, in the normal band and over it in the held band, the alphas
+        // crossfading; the live view draws one layer whose colour moves between the bands. The held piece is folded
+        // into the normal piece at the same corners: the two layers' combined alpha, and the row where the bands meet,
+        // in the held layer's share.
+        [Test]
+        public void BatchFoldsAHeldRibbonIntoTheNormalPieceUnderIt()
+        {
+            var names = new[]
+            {
+                "Sekai Critical Active Slide Connection Normal", "Sekai Critical Active Slide Connection Active",
+                "Sekai Normal Active Slide Connection Active",
+            };
+            var batch = new SonolusQuadBatch(names);
+            SkinRegion line = NextSekaiSkinLayout.Of(SkinPiece.HoldLine);
+            float RowV(float row) => 1f - (line.Y + row) / NextSekaiSkinLayout.HEIGHT;
+
+            batch.Draw(0, 0, 0, 0, 1, 1, 1, 1, 0, 16, 0.8); // the normal piece
+            batch.Draw(1, 0, 0, 0, 1, 1, 1, 1, 0, 16, 0.6); // the held piece over it: together 0.92, the held 0.6 of it
+            Assert.That(batch.Count, Is.EqualTo(1));
+            Assert.That(batch.TextureRects[1], Is.EqualTo(RowV(12.5f - 0.6f / 0.92f)).Within(1e-5), "between the critical bands");
+            Assert.That(batch.TextureRects[3], Is.EqualTo(batch.TextureRects[1]));
+            Assert.That(batch.Colors[3], Is.EqualTo(Math.Round(255 * 0.92)).Within(1), "the two layers' alpha");
+
+            batch.Draw(0, 0, 0, 0, 1, 1, 1, 1, 0, 16, 0.5);
+            batch.Draw(1, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1); // the held layer covers all: the held band's last row
+            Assert.That(batch.Count, Is.EqualTo(2));
+            Assert.That(batch.TextureRects[4 + 1], Is.EqualTo(RowV(11.5f)).Within(1e-6));
+            Assert.That(batch.Colors[4 + 3], Is.EqualTo(255));
+
+            batch.Draw(0, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1);
+            batch.Draw(1, 0, 0, 0, 2, 1, 2, 1, 0, 16, 1); // elsewhere
+            batch.Draw(0, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1);
+            batch.Draw(2, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1); // another kind's held band
+            batch.Draw(0, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1);
+            batch.Draw(1, 0, 0, 0, 1, 1, 1, 1, 0, 20, 1); // another depth
+            Assert.That(batch.Count, Is.EqualTo(8), "each drawn as it was called");
+            Assert.That(batch.TextureRects[2 * 4 + 1], Is.EqualTo(RowV(15f)).Within(1e-6), "the critical band's own rows");
         }
 
         [Test]
@@ -324,18 +363,51 @@ namespace OpenSekai.Tests.Core
         {
             var names = new[] { "#JUDGMENT_LINE", "Sekai Normal Slide Diamond", "Sekai Normal Active Slide Connection Normal" };
             var batch = new SonolusQuadBatch(names);
-            batch.Draw(2, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1); // depth 1: a ribbon, then the line: no note
-            batch.Draw(0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1);
+            batch.Draw(0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1); // depth 1: the line, then a ribbon: no note
+            batch.Draw(2, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1);
             batch.Draw(2, 0, 0, 0, 1, 1, 1, 1, 0, 2, 1); // depth 2: a ribbon already under a node
             batch.Draw(1, 0, 0, 0, 1, 1, 1, 1, 0, 2, 1);
             batch.Draw(2, 0, 0, 0, 1, 1, 1, 1, 0, 3, 1); // depth 3: ribbons only
             batch.Draw(2, 0, 0, 0, 1, 1, 1, 1, 0, 3, 1);
-            batch.Draw(1, 0, 0, 0, 1, 1, 1, 1, 0, 4, 1); // depth 4: a node, then the line: no ribbon
-            batch.Draw(0, 0, 0, 0, 1, 1, 1, 1, 0, 4, 1);
+            batch.Draw(0, 0, 0, 0, 1, 1, 1, 1, 0, 4, 1); // depth 4: the line, then a node: no ribbon
+            batch.Draw(1, 0, 0, 0, 1, 1, 1, 1, 0, 4, 1);
             batch.Sort();
 
             var order = batch.Order.Take(batch.Count).ToArray();
             Assert.That(order, Is.EqualTo(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }));
+        }
+
+        // A level without stage entities has the engine draw its default stage after every note and hold body of the
+        // same depth; as in the live view, the lane floor, the dividers, the borders and the judgement line lie under
+        // them, the simultaneous line lies under the notes, and the stage cover stays over everything drawn before it.
+        [Test]
+        public void BatchDrawsTheStageUnderTheNotesAndRibbonsOfTheSameDepth()
+        {
+            var names = new[]
+            {
+                "Sekai Normal Slide Diamond", "Sekai Normal Active Slide Connection Normal", "#SIMULTANEOUS_CONNECTION_NEUTRAL",
+                "Sekai Lane Background", "Sekai Lane Divider", "Sekai Judgment Center Purple", "#STAGE_COVER",
+            };
+            var batch = new SonolusQuadBatch(names);
+            batch.Draw(0, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1); // quad 0: a node
+            batch.Draw(1, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1); // 1: a hold body
+            batch.Draw(2, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1); // 2: a simultaneous line
+            batch.Draw(3, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1); // 3: the lane floor
+            batch.Draw(4, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1); // 4: a divider
+            batch.Draw(5, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1); // 5: the judgement line
+            batch.Draw(6, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1); // 6: the cover
+            batch.Sort();
+
+            // The floor and the divider are cut in strips along the depth; the runs of layers are what counts.
+            var runs = new List<SonolusDrawLayer>();
+            foreach (int quad in batch.Order.Take(batch.Count))
+            {
+                SonolusDrawLayer layer = batch.LayerOfQuad(quad);
+                if (runs.Count == 0 || runs[runs.Count - 1] != layer) runs.Add(layer);
+            }
+
+            Assert.That(runs, Is.EqualTo(new[] { SonolusDrawLayer.Stage, SonolusDrawLayer.Ribbon, SonolusDrawLayer.Note, SonolusDrawLayer.Other }));
+            Assert.That(batch.Order.Take(batch.Count).Last(), Is.EqualTo(batch.Count - 1), "the cover, last as it was called");
         }
 
         // A level without stages draws the engine's default stage, whose judgement line is purple by fiat: it is the
@@ -397,10 +469,13 @@ namespace OpenSekai.Tests.Core
         [TestCase("Sekai Normal Active Slide Connection Active", SonolusDrawLayer.Ribbon)]
         [TestCase("Sekai Critical Active Slide Connection Normal", SonolusDrawLayer.Ribbon)]
         [TestCase("Sekai Guide Yellow", SonolusDrawLayer.Ribbon)]
-        [TestCase("Sekai Lane Background", SonolusDrawLayer.Other)]
-        [TestCase("Sekai Judgment Center Green", SonolusDrawLayer.Other)]
-        [TestCase("#SIMULTANEOUS_CONNECTION_NEUTRAL", SonolusDrawLayer.Other)]
-        [TestCase("#JUDGMENT_LINE", SonolusDrawLayer.Other)]
+        [TestCase("Sekai Lane Background", SonolusDrawLayer.Stage)]
+        [TestCase("Sekai Lane Divider", SonolusDrawLayer.Stage)]
+        [TestCase("Sekai Stage Border", SonolusDrawLayer.Stage)]
+        [TestCase("Sekai Judgment Center Green", SonolusDrawLayer.Stage)]
+        [TestCase("#SIMULTANEOUS_CONNECTION_NEUTRAL", SonolusDrawLayer.Ribbon)]
+        [TestCase("#JUDGMENT_LINE", SonolusDrawLayer.Stage)]
+        [TestCase("#STAGE_COVER", SonolusDrawLayer.Other)]
         public void SpritesBelongToTheLayerTheirNameSays(string name, SonolusDrawLayer layer)
         {
             Assert.That(SonolusSkinMap.LayerOf(name), Is.EqualTo(layer));

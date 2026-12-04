@@ -108,10 +108,20 @@ namespace OpenSekai.NextSekai
         /// Which layer a sprite belongs to when quads of the same depth are drawn (<see cref="SonolusQuadBatch.Sort"/>).
         /// The engine gives almost every sprite the same z, so what lies over what is the order of the entities in the
         /// level, and a level lists its hold bodies after the notes: the bodies would cover every note they pass under.
+        /// A level without stage entities has its default stage drawn after every note, so the lane floor would darken
+        /// the notes and the hold bodies under it.
         /// </summary>
         public static SonolusDrawLayer LayerOf(string name)
         {
-            if (string.IsNullOrEmpty(name) || !name.StartsWith("Sekai ", StringComparison.Ordinal)) return SonolusDrawLayer.Other;
+            if (string.IsNullOrEmpty(name)) return SonolusDrawLayer.Other;
+            if (name.StartsWith("#", StringComparison.Ordinal)) return StandardLayerOf(name);
+            if (!name.StartsWith("Sekai ", StringComparison.Ordinal)) return SonolusDrawLayer.Other;
+            if (name.StartsWith("Sekai Lane", StringComparison.Ordinal) || name.StartsWith("Sekai Stage", StringComparison.Ordinal)
+                || name.StartsWith("Sekai Judgment", StringComparison.Ordinal))
+            {
+                return SonolusDrawLayer.Stage;
+            }
+
             if (name.Contains("Flick Arrow") || name.Contains("Diamond")) return SonolusDrawLayer.Note;
             if (name.Contains("Slide Connection") || name.StartsWith("Sekai Guide", StringComparison.Ordinal))
             {
@@ -124,6 +134,24 @@ namespace OpenSekai.NextSekai
             bool slice = name.EndsWith(" Left", StringComparison.Ordinal) || name.EndsWith(" Middle", StringComparison.Ordinal)
                 || name.EndsWith(" Right", StringComparison.Ordinal);
             return name.Contains("Note") && slice ? SonolusDrawLayer.Note : SonolusDrawLayer.Other;
+        }
+
+        private static SonolusDrawLayer StandardLayerOf(string name)
+        {
+            switch (name)
+            {
+                case "#LANE":
+                case "#STAGE_MIDDLE":
+                case "#STAGE_LEFT_BORDER":
+                case "#STAGE_RIGHT_BORDER":
+                case "#JUDGMENT_LINE":
+                    return SonolusDrawLayer.Stage;
+                case "#SIMULTANEOUS_CONNECTION_NEUTRAL":
+                    return SonolusDrawLayer.Ribbon;
+                default:
+                    // The stage cover hides what lies past the stage's top, notes included.
+                    return SonolusDrawLayer.Other;
+            }
         }
 
         private static SonolusSpriteStyle Standard(string name)
