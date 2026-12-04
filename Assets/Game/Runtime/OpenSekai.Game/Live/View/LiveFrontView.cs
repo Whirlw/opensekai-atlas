@@ -124,6 +124,7 @@ namespace Sekai.Live
 		private readonly Dictionary<SpriteRenderer, float> _spriteRendererAlphaDict = new Dictionary<SpriteRenderer, float>();
 		private bool _isAuto;
 		private AccuracyBarView _accuracyBar;
+		private LiveTouchOverlay _touchOverlay;
 		private bool _isPlayedHaptic;
 		private int _life;
 		private int _lastScreenWidth;
@@ -205,6 +206,9 @@ namespace Sekai.Live
 			ResolveChildViews();
 			if (controller?.Settings?.ShowAccuracyBar == true && !_isAuto)
 				_accuracyBar = AccuracyBarView.Create(transform);
+			// The resource pack page's demo has no judging to diagnose.
+			if (LiveTouchOverlay.IsRequested && controller is not LiveDemoController)
+				_touchOverlay = LiveTouchOverlay.Create(transform, liveRoot);
 			// Update lays the view out when the screen size changes; the last step does it once, so until
 			// then it should see nothing new.
 			_lastScreenWidth = Screen.width;
@@ -238,6 +242,7 @@ namespace Sekai.Live
 		public override void OnUnload()
 		{
 			if (_accuracyBar != null) _accuracyBar.Remove();
+			if (_touchOverlay != null) Destroy(_touchOverlay.gameObject);
 			_hitFxSkin?.ResetPlayback();
 			_longTapEffectView?.Clear();
 			CancelMotions();
@@ -540,6 +545,7 @@ namespace Sekai.Live
 		{
 			CancelMotions();
 			if (_accuracyBar != null) _accuracyBar.gameObject.SetActive(false);
+			if (_touchOverlay != null) _touchOverlay.Clear();
 			ClearPracticeFrame();
 			if (autoLabel != null)
 			{

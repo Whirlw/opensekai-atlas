@@ -43,6 +43,7 @@ namespace OpenSekai.Shared.Diagnostics
         public const string ENABLED_PREF_KEY = "diagnostics.trace.enabled";
         public const string CATEGORY_PREF_KEY = "diagnostics.trace.categories";
         public const string HIGHLIGHT_LAST_PREF_KEY = "diagnostics.highlight_last";
+        public const string SHOW_TOUCHES_PREF_KEY = "diagnostics.show_touches";
 
         private const int BUFFER_SIZE = 4096;
         private static readonly string[] _buffer = new string[BUFFER_SIZE];
@@ -52,6 +53,7 @@ namespace OpenSekai.Shared.Diagnostics
         private static bool _enabled;
         private static bool _loaded;
         private static bool _highlightLast;
+        private static bool _showTouches;
         private static LiveTraceCategory _categories = LiveTraceCategory.Judge;
         private static StreamWriter _sink;
         private static string _logFilePath;
@@ -69,6 +71,22 @@ namespace OpenSekai.Shared.Diagnostics
                 EnsureLoaded();
                 _highlightLast = value;
                 PlayerPrefs.SetInt(HIGHLIGHT_LAST_PREF_KEY, value ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+        }
+
+        /// <summary>
+        /// Draws every touch where judging placed it, with the lane it resolved to. Takes effect at the
+        /// next live start, and only while test mode is on.
+        /// </summary>
+        public static bool ShowTouches
+        {
+            get { EnsureLoaded(); return _showTouches; }
+            set
+            {
+                EnsureLoaded();
+                _showTouches = value;
+                PlayerPrefs.SetInt(SHOW_TOUCHES_PREF_KEY, value ? 1 : 0);
                 PlayerPrefs.Save();
             }
         }
@@ -219,6 +237,7 @@ namespace OpenSekai.Shared.Diagnostics
             _loaded = true;
             _enabled = PlayerPrefs.GetInt(ENABLED_PREF_KEY, 0) != 0;
             _highlightLast = PlayerPrefs.GetInt(HIGHLIGHT_LAST_PREF_KEY, 0) != 0;
+            _showTouches = PlayerPrefs.GetInt(SHOW_TOUCHES_PREF_KEY, 0) != 0;
             _categories = (LiveTraceCategory)PlayerPrefs.GetInt(CATEGORY_PREF_KEY, (int)_categories);
         }
 
