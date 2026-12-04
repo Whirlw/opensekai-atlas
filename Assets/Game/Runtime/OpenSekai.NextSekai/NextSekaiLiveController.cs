@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using CP;
 using CriWare;
-using OpenSekai.Charts;
 using OpenSekai.Shared.Live.Simulation;
 using OpenSekai.Shared.Playback;
 using Sekai;
@@ -94,10 +92,13 @@ namespace OpenSekai.NextSekai.Live
             {
                 Begin(engine);
             }
-            catch (Exception exception) when (exception is System.IO.InvalidDataException or InvalidOperationException)
+            catch (Exception exception)
             {
                 Debug.LogException(exception);
-                ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory, exception.Message));
+                string message = exception is System.IO.InvalidDataException or InvalidOperationException
+                    ? exception.Message
+                    : "动态舞台引擎无法加载这张谱面。";
+                ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory, message));
             }
         }
 
@@ -110,7 +111,7 @@ namespace OpenSekai.NextSekai.Live
             };
             double aspect = (double)Screen.width / Math.Max(1, Screen.height);
             _renderer = new NextSekaiQuadRenderer(engine, transform);
-            _runtime = new SonolusPlayRuntime(engine, Playable(engine, _boot.Level), _renderer, aspect, options);
+            _runtime = new SonolusPlayRuntime(engine, _boot.Level.PlayableBy(engine), _renderer, aspect, options);
             _runtime.Prepare();
             _tally = new SonolusJudgmentTally(_runtime, _boot.IsAuto);
             _autoplay = _boot.IsAuto ? new SonolusAutoplay(_runtime) : null;
@@ -152,13 +153,25 @@ namespace OpenSekai.NextSekai.Live
             double delta = double.IsNegativeInfinity(_logicTime) ? 0.0 : logic - _logicTime;
             _logicTime = logic;
 
-            var touches = _autoplay != null
-                ? _autoplay.Touches(logic, delta)
-                : _input.Read(logic, Time.realtimeSinceStartupAsDouble, delta);
-            _renderer.BeginFrame();
-            _runtime.Step(logic, delta, touches);
-            _renderer.EndFrame();
-            _tally.Update();
+            try
+            {
+                var touches = _autoplay != null
+                    ? _autoplay.Touches(logic, delta)
+                    : _input.Read(logic, Time.realtimeSinceStartupAsDouble, delta);
+                _renderer.BeginFrame();
+                _runtime.Step(logic, delta, touches);
+                _renderer.EndFrame();
+                _tally.Update();
+            }
+            catch (Exception exception)
+            {
+                // A frame the interpreter cannot run would otherwise throw every frame and freeze the stage.
+                Debug.LogException(exception);
+                SoundManager.Instance.StopIngame();
+                ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory,
+                    FormattableString.Invariant($"动态舞台引擎在 {logic:0.0} 秒处出错，已停止游玩。")));
+                return;
+            }
 
             if (_tally.Remaining == 0 && double.IsNaN(_judgedAt)) _judgedAt = logic;
             bool judged = !double.IsNaN(_judgedAt) && logic >= _judgedAt + END_MARGIN_SECONDS;
@@ -249,15 +262,6 @@ namespace OpenSekai.NextSekai.Live
             camera.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             transform.position = Vector3.zero;
             return camera;
-        }
-
-        /// <summary>Drops the entities the engine does not define and the project ignores (skills, fever, editor folders).</summary>
-        private static SonolusLevel Playable(SonolusEngine engine, SonolusLevel level)
-        {
-            if (level.Entities.All(e => engine.ArchetypeId(e.Archetype) >= 0)) return level;
-            var kept = level.Entities.Where(e => engine.ArchetypeId(e.Archetype) >= 0
-                || NextRushCompatibility.Classify(e.Archetype) != NextRushEntityStatus.IgnoredByProject).ToList();
-            return new SonolusLevel(level.BgmOffset, kept);
         }
 
         private static double LastNoteTime(SonolusPlayRuntime runtime)

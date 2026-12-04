@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Newtonsoft.Json.Linq;
+using OpenSekai.Charts;
 
 namespace OpenSekai.NextSekai
 {
@@ -49,6 +51,19 @@ namespace OpenSekai.NextSekai
         {
             BgmOffset = bgmOffset;
             Entities = entities ?? throw new ArgumentNullException(nameof(entities));
+        }
+
+        /// <summary>
+        /// The level without the entities the engine does not define and the project ignores (skills, fever, editor
+        /// folders). Entities of any other undefined archetype stay, so the runtime still refuses them.
+        /// </summary>
+        public SonolusLevel PlayableBy(SonolusEngine engine)
+        {
+            if (engine == null) throw new ArgumentNullException(nameof(engine));
+            if (Entities.All(e => engine.ArchetypeId(e.Archetype) >= 0)) return this;
+            var kept = Entities.Where(e => engine.ArchetypeId(e.Archetype) >= 0
+                || NextRushCompatibility.Classify(e.Archetype) != NextRushEntityStatus.IgnoredByProject).ToList();
+            return new SonolusLevel(BgmOffset, kept);
         }
 
         /// <summary>Reads LevelData JSON, gzip-compressed or not.</summary>
