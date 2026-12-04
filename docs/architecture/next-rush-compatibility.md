@@ -14,7 +14,7 @@
 | `DamageNote`、`TransientHiddenDamageTickNote` | 独立伤害键和隐藏伤害点均已接入。隐藏点可沿连接路径附着 |
 | `Fake` 系列 | 32 个 Normal/Critical 组合及 Anchor、Damage、隐藏 Tick、隐藏 Damage Tick 的 Fake 版本均已接入。Fake 只影响几何和显示 |
 | `#TIMESCALE_CHANGE` | 编译链接事件，供原生分组轨迹求值 |
-| `Stage`、`CameraChange`、`StageTransformChange`、`StageMaskChange`、`StagePivotChange`、`StageStyleChange` | 动态舞台。预检报 `Unsupported`（`HasDynamicStage`），本加载器拒绝；`DynamicStageSwitch` 打开时，开局和入库时整张谱面改交动态舞台引擎（`IsDynamicStagePlayable`：无无效数据、无未知实体）；开关默认关闭。见 [Next SEKAI 动态舞台引擎计划](../plans/next-sekai-stage-engine.md) |
+| `Stage`、`CameraChange`、`StageTransformChange`、`StageMaskChange`、`StagePivotChange`、`StageStyleChange` | 动态舞台。预检报 `Unsupported`（`HasDynamicStage`），本加载器拒绝；`DynamicStageSwitch` 打开时，开局和入库时整张谱面改交动态舞台引擎（`IsDynamicStagePlayable`：无无效数据、无未知实体）；开关默认打开。见 [Next SEKAI 动态舞台引擎计划](../plans/next-sekai-stage-engine.md) |
 | `Skill`、`FeverChance`、`FeverStart`、`EditorGroupFolder`、`EditorStageFolder` | 约定忽略。保留原始实体，只校验 LevelData 语法 |
 | `StaticStage`、`_InputManager`、`SlideManager`、`ConnectorSfxManager`、`SlotGlowEffect`、`SlotEffect`、`ComboJudge`、`JudgmentAccuracy`、`DamageFlash`、`ParticleManager` | 引擎生成，作为 LevelData 输入时拒绝 |
 | 其余名称 | 未知输入，拒绝 |
