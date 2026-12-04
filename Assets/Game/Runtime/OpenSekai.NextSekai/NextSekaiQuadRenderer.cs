@@ -11,8 +11,8 @@ namespace OpenSekai.NextSekai.Live
     /// (<see cref="SonolusQuadBatch"/>), sorts them by z (ties keep call order, as in Sonolus, with hold ribbons under
     /// the notes of their depth) and writes them into
     /// one mesh drawn by an orthographic camera in Sonolus screen units, with texture coordinates set up for the
-    /// perspective shader. Sound effects and particles are not played yet (plan S4). Allocates only when a frame has
-    /// more quads than any frame before it.
+    /// perspective shader. Sound effects go to <see cref="SonolusSoundEffects"/>; particles are not played yet (plan
+    /// S4). Allocates only when a frame has more quads than any frame before it.
     /// </summary>
     internal sealed class NextSekaiQuadRenderer : ISonolusPlayHost, IDisposable
     {
@@ -20,6 +20,7 @@ namespace OpenSekai.NextSekai.Live
         private readonly Mesh _mesh;
         private readonly Material _material;
         private readonly GameObject _object;
+        private readonly SonolusSoundEffects _sounds;
         private int _nextHandle = 1;
 
         private Vector3[] _vertices;
@@ -29,8 +30,11 @@ namespace OpenSekai.NextSekai.Live
 
         /// <param name="noteSkinIndex">The built-in note skin whose atlas the stage draws with, 0 or 1.</param>
         /// <param name="longNoteOpacity">The player's long-note body opacity, applied to hold ribbons.</param>
-        public NextSekaiQuadRenderer(SonolusEngine engine, Transform parent, int noteSkinIndex, float longNoteOpacity = 1f)
+        /// <param name="sounds">Where the engine's sound effects go; null plays none.</param>
+        public NextSekaiQuadRenderer(SonolusEngine engine, Transform parent, int noteSkinIndex, float longNoteOpacity = 1f,
+            SonolusSoundEffects sounds = null)
         {
+            _sounds = sounds;
             _batch = new SonolusQuadBatch(engine.SpriteNames, longNoteOpacity);
             Texture texture = AssetBundleUtility.LoadAsset<Texture>(LiveConfig.GetNoteBundleName(noteSkinIndex), NextSekaiSkinLayout.FILE_NAME);
             if (texture == null)
@@ -109,7 +113,7 @@ namespace OpenSekai.NextSekai.Live
 
         public bool HasSprite(int spriteId) => _batch.HasSprite(spriteId);
 
-        public bool HasEffectClip(int clipId) => false;
+        public bool HasEffectClip(int clipId) => _sounds != null && _sounds.Has(clipId);
 
         public bool HasParticleEffect(int effectId) => false;
 
@@ -117,15 +121,11 @@ namespace OpenSekai.NextSekai.Live
             double y4, double z, double alpha) =>
             _batch.Draw(spriteId, x1, y1, x2, y2, x3, y3, x4, y4, z, alpha);
 
-        public void PlayEffect(int clipId, double time, double minDistance)
-        {
-        }
+        public void PlayEffect(int clipId, double time, double minDistance) => _sounds?.Play(clipId, time, minDistance);
 
-        public int PlayLoopedEffect(int clipId, double time) => _nextHandle++;
+        public int PlayLoopedEffect(int clipId, double time) => _sounds != null ? _sounds.PlayLooped(clipId, time) : _nextHandle++;
 
-        public void StopLoopedEffect(int handle, double time)
-        {
-        }
+        public void StopLoopedEffect(int handle, double time) => _sounds?.StopLooped(handle, time);
 
         public int SpawnParticleEffect(int effectId, double x1, double y1, double x2, double y2, double x3, double y3,
             double x4, double y4, double duration, bool loop) => _nextHandle++;

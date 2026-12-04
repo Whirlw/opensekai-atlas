@@ -5,3 +5,6 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("OpenSekai.Tests.EditMode")]
 [assembly: InternalsVisibleTo("OpenSekai.Tests.PlayMode")]
 [assembly: InternalsVisibleTo("OpenSekai.Editor")]
+
+// The dynamic-stage live plays its hit sounds through the original live's note bus and cue fallbacks.
+[assembly: InternalsVisibleTo("OpenSekai.NextSekai")]

@@ -6,6 +6,7 @@ using OpenSekai.Shared.Live.Simulation;
 using OpenSekai.Shared.Playback;
 using Sekai;
 using Sekai.Core.Live;
+using Sekai.Live;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using SonolusLevel = OpenSekai.NextSekai.SonolusLevel;
@@ -22,7 +23,9 @@ namespace OpenSekai.NextSekai.Live
     /// on that time minus the judge offset; it draws on the same time, so the visual latency setting does not
     /// apply yet. When the library sends the original live's views along (<see cref="NextSekaiBootData.Views"/>),
     /// the stage is drawn among them, over the live's background and under its score, and a completed run plays
-    /// the live's result effect before it returns. Per frame the controller allocates nothing.
+    /// the live's result effect before it returns. The engine's sound effects are the live's hit sounds
+    /// (<see cref="NextSekaiSoundOutput"/>); autoplay has the engine schedule them at the notes' times. Per frame
+    /// the controller allocates nothing.
     /// </remarks>
     public sealed class NextSekaiLiveController : SceneEntryPoint
     {
@@ -44,6 +47,8 @@ namespace OpenSekai.NextSekai.Live
         private Camera _camera;
         private NextSekaiViewHost _views;
         private NextSekaiQuadRenderer _renderer;
+        private NextSekaiSoundOutput _soundOutput;
+        private SonolusSoundEffects _sounds;
         private SonolusPlayRuntime _runtime;
         private SonolusJudgmentTally _tally;
         private SonolusAutoplay _autoplay;
@@ -122,16 +127,31 @@ namespace OpenSekai.NextSekai.Live
             {
                 ["#NOTE_SPEED"] = Math.Clamp(_boot.NoteSpeed, 1.0, 12.0),
                 ["#MIRROR"] = _boot.IsMirror ? 1 : 0,
+                // Autoplay hits every note on time, so the engine schedules its sounds at the notes' times instead
+                // of playing them on the frame that judges them.
+                ["#EFFECT_AUTO"] = _boot.IsAuto ? 1 : 0,
             };
             double aspect = (double)Screen.width / Math.Max(1, Screen.height);
-            _renderer = new NextSekaiQuadRenderer(engine, transform, _boot.NoteSkinIndex, _boot.LongNoteOpacity);
+            // The views come first: they make the resource pack's sounds the live's, which the sounds look for.
+            CreateViews();
+            SoundManager.Instance.LoadSoundBundle(LiveConfig.LIVE_COMMON_SOUND_BUNDLE, true);
+            SoundManager.Instance.LoadSoundBundle(LiveConfig.BUILTIN_HIT_SOUND_BUNDLE, true);
+            _soundOutput = new NextSekaiSoundOutput(engine.EffectClipNames, _boot.IsAuto);
+            _sounds = new SonolusSoundEffects(_soundOutput.Available, _soundOutput);
+            _renderer = new NextSekaiQuadRenderer(engine, transform, _boot.NoteSkinIndex, _boot.LongNoteOpacity, _sounds);
+            if (_views != null)
+            {
+                _views.Attach(_renderer.Object);
+                // The views' cameras draw the whole live; the scene's camera only clears the screen under them.
+                _camera.cullingMask = 0;
+            }
+
             _runtime = new SonolusPlayRuntime(engine, _boot.Level.PlayableBy(engine), _renderer, aspect, options);
             _runtime.Prepare();
             _tally = new SonolusJudgmentTally(_runtime, _boot.IsAuto);
             _autoplay = _boot.IsAuto ? new SonolusAutoplay(_runtime) : null;
             _input = _boot.IsAuto ? null : new NextSekaiTouchInput(aspect);
             _lastNoteTime = LastNoteTime(_runtime);
-            CreateViews();
 
             double start = -RUN_IN_SECONDS;
             _timeline = start + _boot.BgmOffset;
@@ -169,12 +189,7 @@ namespace OpenSekai.NextSekai.Live
             {
                 // The host released the views' skins as it went.
                 Debug.LogException(exception);
-                return;
             }
-
-            _views.Attach(_renderer.Object);
-            // The views' cameras draw the whole live; the scene's camera only clears the screen under them.
-            _camera.cullingMask = 0;
         }
 
         /// <summary>Releases the views' skins when the views were never made.</summary>
@@ -223,7 +238,10 @@ namespace OpenSekai.NextSekai.Live
                     ? _autoplay.Touches(logic, delta)
                     : _input.Read(logic, Time.realtimeSinceStartupAsDouble, delta);
                 _renderer.BeginFrame(_runtime);
+                _soundOutput.BeginFrame(logic);
+                _sounds.BeginFrame(logic);
                 _runtime.Step(logic, delta, touches);
+                _sounds.Update(logic);
                 _renderer.EndFrame();
                 _tally.Update();
             }
@@ -231,6 +249,7 @@ namespace OpenSekai.NextSekai.Live
             {
                 // A frame the interpreter cannot run would otherwise throw every frame and freeze the stage.
                 Debug.LogException(exception);
+                _sounds.StopAll();
                 SoundManager.Instance.StopIngame();
                 ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory,
                     FormattableString.Invariant($"动态舞台引擎在 {logic:0.0} 秒处出错，已停止游玩。")));
@@ -287,6 +306,7 @@ namespace OpenSekai.NextSekai.Live
         {
             if (_phase == Phase.Finished) return;
             _phase = Phase.Finished;
+            _sounds?.StopAll();
             LiveScore score = _tally?.Score ?? default;
             var result = new PlayResult(kind, _boot.IsAuto, _boot.PackageDirectory, _boot.Title, _boot.PlayLevel, score,
                 difficulty: _boot.Difficulty).AsDynamicStage();
@@ -321,6 +341,7 @@ namespace OpenSekai.NextSekai.Live
 
         private void OnDestroy()
         {
+            _sounds?.StopAll();
             ReleaseViews();
             if (_tally != null && _views != null) _tally.Judged -= OnJudged;
             _renderer?.Dispose();

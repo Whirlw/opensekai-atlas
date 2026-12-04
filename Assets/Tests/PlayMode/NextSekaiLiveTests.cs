@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using OpenSekai.NextSekai;
 using OpenSekai.NextSekai.Live;
@@ -23,6 +24,37 @@ namespace OpenSekai.Tests.PlayMode
     {
         private const string LEVEL = "arc-test";
         private static readonly double[] _snapshots = { 2.0, 5.0, 8.0 };
+
+        private FreeLiveBootData _retainedBoot;
+
+        // The views make their boot the retained live boot, as the original live's does.
+        [SetUp]
+        public void KeepRetainedBoot() => _retainedBoot = UserDataManager.Instance.FreeLiveBootData;
+
+        [TearDown]
+        public void RestoreRetainedBoot() => UserDataManager.Instance.FreeLiveBootData = _retainedBoot;
+
+        /// <summary>Every upstream clip has a hit sound from the built-in set; autoplay drops the empty-lane one.</summary>
+        [UnityTest]
+        public IEnumerator EveryEngineClipHasAHitSound()
+        {
+            var loading = NextSekaiEngineCache.LoadAsync();
+            while (!loading.IsCompleted) yield return null;
+            SonolusEngine engine = loading.Result;
+            UserDataManager.Instance.FreeLiveBootData = null;
+            // The built-in hit sounds, which the library registers when it starts.
+            bool loaded = false;
+            SoundManager.Instance.LoadExternalSoundPack(() => loaded = true);
+            float until = Time.realtimeSinceStartup + 30f;
+            while (!loaded && Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(loaded, Is.True, "the built-in sound pack should load");
+
+            var names = engine.EffectClipNames;
+            Assert.That(names.Where(name => NextSekaiSoundOutput.CueOf(name) == null), Is.Empty, "clips without a cue");
+            Assert.That(new NextSekaiSoundOutput(names, false).Available, Is.All.True);
+            bool[] auto = new NextSekaiSoundOutput(names, true).Available;
+            for (int i = 0; i < names.Count; i++) Assert.That(auto[i], Is.EqualTo(names[i] != "#STAGE"), names[i]);
+        }
 
         [UnityTest]
         public IEnumerator AutoplayPlaysADynamicStageLevelToAFullScore() => Play(null);
@@ -72,6 +104,7 @@ namespace OpenSekai.Tests.PlayMode
                 yield return null;
             }
 
+            if (views != null) Assert.That(UserDataManager.Instance.FreeLiveBootData, Is.SameAs(views), "the retained boot");
             var result = PlayResultHandoff.Take();
             Assert.That(result.Kind, Is.EqualTo(PlayResultKind.Completed), result.Message);
             Assert.That(result.TotalCombo, Is.GreaterThan(0));

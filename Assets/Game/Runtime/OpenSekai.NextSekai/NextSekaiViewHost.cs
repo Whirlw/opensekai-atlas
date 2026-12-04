@@ -14,7 +14,8 @@ namespace OpenSekai.NextSekai.Live
     /// are left out. The views run on the controller's clock and show the tally's score; they judge nothing.
     /// </summary>
     /// <remarks>
-    /// The host takes over its boot and releases its skins when it goes. Per frame it allocates nothing.
+    /// The host takes over its boot, makes it the retained live boot (UserDataManager.FreeLiveBootData) and releases
+    /// its skins when it goes. Per frame it allocates nothing.
     /// </remarks>
     internal sealed class NextSekaiViewHost : BaseLiveController
     {
@@ -59,6 +60,9 @@ namespace OpenSekai.NextSekai.Live
         private void Begin(FreeLiveBootData boot)
         {
             BootData = boot ?? throw new ArgumentNullException(nameof(boot));
+            // The retained boot, as for the original live: the sound manager plays the resource pack's sounds from
+            // it, and going back to the library releases its skins (again; releasing twice is harmless).
+            UserDataManager.Instance.FreeLiveBootData = boot;
             Settings = boot.LiveSettingData;
             _auto = boot.IsAuto;
             liveBundleBuildData = ResourceCatalog.LiveBundleConfig.Load();
