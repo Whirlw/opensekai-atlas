@@ -80,7 +80,7 @@ try {
     $null = Invoke-Adb ($target + @('shell', 'chmod', '-R', '777', $destination))
 
     Write-Host "Pushed $($files.Count) files to $destination on $($target[1])"
-    Write-Host "Restart the app, press refresh, then play the 'Test' row (expect 1,000,000 / S with 209 judged notes)."
+    Write-Host "Restart the app, press refresh, then play the 'Test' row (expect 1,000,000 / S with 221 judged notes)."
 }
 finally {
     Pop-Location

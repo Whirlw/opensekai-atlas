@@ -110,7 +110,8 @@ EditMode：
 - `Live/ScoreLogicTests`：1/7/64/221/348/1000/2019 音符全 Perfect 严格合计 1,000,000、Perfect/Great/Good/Bad/Miss 的 100%/85%/50%/20%/0%、技能倍率、装饰音符不计分、连击在 Great 及以上累加、空谱基分为 0。
 - `Live/ScoreGaugeCalculatorTests`：S/A/B/C 阈值、gauge 单调与夹紧。
 - `Live/PlayResultTests`：`IsAllPerfectClear` 的六种边界、`KindText`、`PlayResultHandoff` 单槽语义。
-- `Charts/RuntimeChartConverterTests`：七类 `noteBaseType` 到具体 Note 的映射、长条是「一个 root + hold 子节点」、连接音符并入同一 root、装饰音符不参与计数、Critical 保留类型、BPM 事件进时间轴、只有链头成为 root、孤立尾巴被丢弃、悬空 `nextConnectionId` 不致命、环形连接抛 `InvalidDataException`、FrictionLong 对折叠成 `FrictionHideLongNote`。
+- `Charts/RuntimeChartConverterTests`：七类 `noteBaseType` 到具体 Note 的映射、长条是「一个 root + hold 子节点」、连接音符并入同一 root、装饰音符不参与计数、Critical 保留类型、BPM 事件进时间轴、只有链头成为 root、孤立尾巴被丢弃、悬空 `nextConnectionId` 不致命、环形连接抛 `InvalidDataException`、FrictionLong 对折叠成 `FrictionHideLongNote`；自动中间点每个 1/8 小节格点都生成，本条自己的连接点所在格点也不避让（与上游一致）。
+- `Live/InteriorPointJudgingTests`：长条中间点的四种形态（见[中间点的四种形态](../architecture/interior-point-kinds.md)）。`Tools/fixtures/grid-connections` 经转换器和 `LiveHarness` 固定：隐藏连接点所在格点照样有自动点并计入总连击，可见连接点和它下面的自动点各判一次、各计一次，总连击等于实际判定点数、全 Auto 为 1,000,000。**动到 `AddComboNote`（JSON 或 SUS）、`LongNote.BuildJudgedPoints` 或 `LiveUtility.CalculateTotalComboCount` 时必须跑它**，连同 `AutoplayFrameSkipTests`、`AutoplayCompletionTests`、`SusChartSnapshotTests`。
 - `Packages/PlayHistoryRecordTests`：旧记录（无 `chartHash`/`rulesVersion`/`sessionId`）仍可反序列化、新字段回落、新记录往返、未知字段忽略。
 - `Packages/SongPackageManagerTests`：新建/列出/删除/复制、导出 `.oskp` 后导入回读、导出归档里含 `manifest.json` 与 `score.json`、导入的副本沿用 manifest id 但拿到新目录、坏包与缺失文件的处理。
 - `Settings/LiveSettingsStoreTests`：缺文件默认值、保存读回、自动建目录、从 120 Hz 改为跟随屏幕后重启生效、坏 JSON 回落、`null` 路径拒绝。

@@ -16,7 +16,9 @@
 ## 判定规则
 
 1. **三个计分点共用条身接触窗**：自动点、预设点和添加点按同一套条身规则判定（见上方链接）。
-2. **同一位置只判一次**：同一根条里两个中间点落在同一时刻，`JudgedPoints` 只保留一个。
+2. **同一位置各判一次**：与上游一致，自动点在条头之后、条尾之前的开区间内每个 1/8 小节（240 tick）格点都生成，
+   不避让本条自己的连接点、隐藏连接点和添加点。同一根条里两个中间点落在同一时刻（例如预设点和它下面的自动点）
+   是两个判定点，`JudgedPoints` 都保留，各判一次、各计一次连击。隐藏连接点下面的自动点照常判定和计分。
 3. **两根条同一位置各判一次**：列表是每根条自己的，互不影响。
 4. **隐藏点不判、也不掉血**：既不在 `JudgedPoints` 里，过期时也按 `Pass` 收场
    （`ConnectionNote` 的 `IsSkip` 走隐藏分支并在 `Terminate` 时记为 Pass，
@@ -40,18 +42,22 @@ NextRUSH+ 原生 Tick 按[原生谱规则](native-next-rush.md)处理。未绑�
 | 关注点 | 位置 |
 |---|---|
 | 什么算要判的中间点 | `LongNote.IsJudgedInteriorPoint` / `LongNote.JudgedPoints` |
-| 按条去重 | `LongNote.BuildJudgedPoints`（按毫秒时刻去重） |
+| 按条收集（不去重） | `LongNote.BuildJudgedPoints` |
 | 条身接触及尾键关联判定 | `HoldPointNote`，由条身更新、输入和尾键结算驱动 |
 | 自动播放时的判定 | `LongNote.ConnectionNoteAutoJudgment` |
 | 隐藏点的静默 | `ConnectionNote.Excute/Terminate/PublishResult` 的 `IsSkip` 分支 |
 | 计分口径 | `LiveUtility.CalculateTotalComboCount` |
 | 菱形特效 | `TapEffectView.Excute` 的 `Connection` / `Combo` 分支 |
-| 自动点的生成避让 | `RuntimeChartConverter.OccupiedGridIndices`（本条自己的头、尾、连接点、添加点） |
+| 自动点的生成（不避让） | JSON：`RuntimeChartConverter.AddComboNote`；SUS：`SusNoteConverter.AddComboNote` |
 
 ## 测试
 
 `Assets/Tests/EditMode/Live/InteriorPointJudgingTests.cs`：
-三种形态都判、隐藏不判、同位只判一次、两跟条各判一次、自动播放只回答判定点。
+三种形态都判、隐藏不判、同位各判一次、两根条各判一次、自动播放只回答判定点；
+用 `Tools/fixtures/grid-connections` 经转换器和 `LiveHarness` 固定：隐藏连接点所在格点有自动点且计入总连击，
+可见连接点和它下面的自动点各判一次、各计一次连击，总连击等于实际判定点数、全 Auto 为 1,000,000。
 
 回归：`AutoplayFrameSkipTests`（DEINOS 整曲丢帧仍 1,000,000）、
-`RuntimeChartConverterTests`（生成避让自己的位置、别人的位置不避让）。
+`RuntimeChartConverterTests`（本条自己的连接点所在格点也生成自动点，别人的位置同样不避让）、
+`AutoplayCompletionTests.BaselineTapHas221JudgedNotes`（真机门禁谱的总键数）、
+`SusChartSnapshotTests`（SUS 通道，`Tools/fixtures/sus-p2-6/expected.txt`）。

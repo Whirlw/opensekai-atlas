@@ -62,7 +62,7 @@ public static float ComputeInputMusicTime(double frameMusicTime, double frameGam
 - 连击清零规则：`effectiveResult < NoteResult.Great` 时 `combo = 0`
 - 百万制评级线为 C 900,000、B 950,000、A 975,000、S 990,000。左上角分数条在各线之间线性填充，到达评级线时分别填至 45%、60%、75%、90%，在 1,000,000 分填满。
 
-计分规则版本记在 `PlaySessionContext.RULES_VERSION`。版本 1 使用 `floor(1e6/n)`，版本 2 引入累积摊分，版本 3 将 Great 和 Bad 的得分比例调整为 85% 和 20%，当前版本 **4** 让抬手、尾划、擦滑的窗口随倍速缩放，画面延迟不再改变擦滑判定，并调整同拍候选归属与扣血缩放。各版本的说明以 `PlaySessionContext.cs` 的注释为准。
+计分规则版本记在 `PlaySessionContext.RULES_VERSION`。版本 1 使用 `floor(1e6/n)`，版本 2 引入累积摊分，版本 3 将 Great 和 Bad 的得分比例调整为 85% 和 20%，版本 4 让抬手、尾划、擦滑的窗口随倍速缩放，画面延迟不再改变擦滑判定，并调整同拍候选归属与扣血缩放，当前版本 **5** 让旧格式谱面的长条自动连击点与上游一致（不避让本条节点、同一时刻的点各判各的）。各版本的说明以 `PlaySessionContext.cs` 的注释为准。
 
 ### 结算与返回
 

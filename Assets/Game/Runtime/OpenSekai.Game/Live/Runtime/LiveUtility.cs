@@ -135,7 +135,8 @@ namespace Sekai
 					}
 
 					// A hidden interior point is never judged, so it may not be counted either: the
-					// score has to stay reachable when every judged note is a hit.
+					// score has to stay reachable when every judged note is a hit. Points sharing a
+					// position are judged each for itself (LongNote.JudgedPoints), so each counts once.
 					bool isInteriorPoint = note is LongHoldCombo || note is ConnectionNote || note is HiddenConnectionNote;
 					if (isInteriorPoint && !LongNote.IsJudgedInteriorPoint(note))
 					{

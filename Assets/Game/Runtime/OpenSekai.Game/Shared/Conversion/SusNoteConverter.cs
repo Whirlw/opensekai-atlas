@@ -29,7 +29,6 @@ namespace OpenSekai.Shared.Conversion
 		private bool _isMirror;
 		private bool _isShowPair;
 		private NoteBase _pair;
-		private Dictionary<int, List<float>> _chainPositions;
 
 		/// <summary>
 		/// Converts the note tables of <paramref name="chart"/> into note roots, sorted by time and
@@ -50,7 +49,6 @@ namespace OpenSekai.Shared.Conversion
 			_isMirror = isMirror;
 			_isShowPair = showPair;
 			_pair = null;
-			_chainPositions = new Dictionary<int, List<float>>();
 
 			ConvertNoteTable(chart.NoteInfos, isNeedCombo);
 			ConvertNoteTable(chart.GuideInfos, false);
@@ -77,18 +75,6 @@ namespace OpenSekai.Shared.Conversion
 				foreach (int laneKey in laneDict.Keys.OrderBy(value => value).ToArray())
 				{
 					NoteInfo noteInfo = laneDict[laneKey];
-					if (noteInfo != null && noteInfo.LongNo != -1)
-					{
-						// Only the bar's own chain occupies a position; another bar at the same moment
-						// is a different note and must not suppress this bar's middle point.
-						if (!_chainPositions.TryGetValue(noteInfo.LongNo, out List<float> chain))
-						{
-							chain = new List<float>();
-							_chainPositions[noteInfo.LongNo] = chain;
-						}
-
-						chain.Add(key);
-					}
 					MusicScoreInfo info = MusicScore.GenerateNoteMusicScoreInfo(noteInfo.Bar, noteInfo.BarProgress, _frames);
 					int laneStart = noteInfo.Lane;
 					int laneEnd = noteInfo.Lane + noteInfo.Width - 1;
@@ -259,11 +245,11 @@ namespace OpenSekai.Shared.Conversion
 			LongConnectionCheck(noteInfo, note);
 			if (note.ParentNote is LongNote parent)
 			{
-				AddComboNote(noteInfo, note, isNeedCombo, parent);
+				AddComboNote(note, isNeedCombo, parent);
 			}
 		}
 
-		private void AddComboNote(NoteInfo noteInfo, NoteBase note, bool isNeedCombo, LongNote longNote)
+		private void AddComboNote(NoteBase note, bool isNeedCombo, LongNote longNote)
 		{
 			int longNoteComboBeat = _config.LongNoteComboBeat;
 			if (!isNeedCombo || note == null || longNote == null || longNoteComboBeat <= 0)
@@ -274,49 +260,16 @@ namespace OpenSekai.Shared.Conversion
 			int startIndex = Mathf.FloorToInt(longNote.MusicScoreInfo.barProgress * longNoteComboBeat) + 1 + longNote.MusicScoreInfo.bar * longNoteComboBeat;
 			int endIndex = Mathf.CeilToInt(note.MusicScoreInfo.barProgress * longNoteComboBeat) - 1 + note.MusicScoreInfo.bar * longNoteComboBeat;
 
-			// A grid position this bar's own chain already occupies is not a middle: the head, the
-			// connection notes and the end own their positions. Other bars at the same moment are
-			// separate notes and do not suppress this bar's middles.
-			HashSet<int> occupied = ComboOccupiedIndices(noteInfo.LongNo, longNoteComboBeat);
-
+			// Every grid point strictly between the head and the end gets a point, as upstream does: a
+			// note of the bar's own chain on the same position does not take it away.
 			for (int i = startIndex; i <= endIndex; i++)
 			{
-				if (occupied.Contains(i))
-				{
-					continue;
-				}
-
 				MusicScoreInfo comboInfo = MusicScore.GenerateNoteMusicScoreInfo(i / longNoteComboBeat, i % longNoteComboBeat / (float)longNoteComboBeat, _frames);
 				LongHoldCombo combo = new LongHoldCombo(comboInfo, longNote.Type, 0, longNote.speedRatio, _config.LaneOffsetFor(NoteCategory.Combo));
 				combo.SetSkip(true);
 				longNote.AddHoldCombo(combo);
 			}
 			longNote.SortNoteList();
-		}
-
-		/// <summary>Grid positions (in combo-beat indices) that this bar's own chain already occupies.</summary>
-		private HashSet<int> ComboOccupiedIndices(int longNo, int longNoteComboBeat)
-		{
-			var indices = new HashSet<int>();
-			if (_chainPositions == null || longNoteComboBeat <= 0
-				|| !_chainPositions.TryGetValue(longNo, out List<float> chain))
-			{
-				return indices;
-			}
-
-			foreach (float position in chain)
-			{
-				float beat = position * longNoteComboBeat;
-				float rounded = Mathf.Round(beat);
-				if (Mathf.Abs(beat - rounded) > 0.01f)
-				{
-					continue;
-				}
-
-				indices.Add(Mathf.RoundToInt(beat));
-			}
-
-			return indices;
 		}
 
 		private void GuideJoinCheck(NoteInfo noteInfo, NoteBase note)

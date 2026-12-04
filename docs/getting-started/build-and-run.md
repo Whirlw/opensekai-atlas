@@ -58,8 +58,8 @@
 1. 进入 Play 前，可用菜单 OpenSekai/Dev/Install Test Chart 把 Tools/fixtures/baseline_tap 装进玩家目录
 2. Play
 3. 菜单 OpenSekai/Library/Play Local Baseline Automatically（优先使用已安装的同 ID 曲包，随后查找仓库样本）
-4. 等待约 60 秒（总键数 209 / 120 BPM / 9 秒前奏）
-5. 结果面板显示 1,000,000 / S / 总键数 209 · 自动判定 209 / 完成
+4. 等待约 60 秒（总键数 221 / 120 BPM / 9 秒前奏）
+5. 结果面板显示 1,000,000 / S / 总键数 221 · 自动判定 221 / 完成
 ```
 
 ## 常见问题与故障排查
