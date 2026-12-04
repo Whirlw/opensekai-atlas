@@ -122,6 +122,17 @@ namespace OpenSekai.NextSekai.Live
         }
 
         /// <summary>
+        /// The views' own hit effects, to play the engine's particle effects (<see cref="NextSekaiHitEffects"/>); null
+        /// when the views have none.
+        /// </summary>
+        public NextSekaiHitEffects CreateHitEffects(SonolusEngine engine, double aspectRatio, bool mirror)
+        {
+            TapEffectView tap = _front.TapEffect;
+            LongTapEffectView hold = _front.LongTapEffect;
+            return tap != null && hold != null ? new NextSekaiHitEffects(engine, tap, hold, aspectRatio, mirror) : null;
+        }
+
+        /// <summary>
         /// The views' intro at <paramref name="timeline"/> (seconds on the audio file): the song's info page when the
         /// settings show it, with an empty score under it.
         /// </summary>

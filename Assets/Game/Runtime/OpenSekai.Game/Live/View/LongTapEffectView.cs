@@ -333,6 +333,29 @@ namespace Sekai
 			RenderPair(hold.Pair, left, right, style);
 		}
 
+		/// <summary>A dynamic stage's hold (OpenSekai.NextSekai) takes a pair of hold effects; null when none is free.</summary>
+		internal EffectPair ReserveDynamicHold(bool critical) => Reserve(critical);
+
+		/// <summary>
+		/// Draws a dynamic stage's held hold over lanes <paramref name="left"/> to <paramref name="right"/>, carried by
+		/// <paramref name="map"/> to where the stage put it. The engine plays its own hold sound.
+		/// </summary>
+		internal void RenderDynamicHold(EffectPair pair, float left, float right, int style, in HitFxScreenMap map)
+		{
+			pair.Gen?.SetScreenMap(map);
+			pair.Aura?.SetScreenMap(map);
+			RenderPair(pair, left, right, style);
+		}
+
+		/// <summary>A dynamic stage's hold is let go: its effects fade out and the pair is free again.</summary>
+		internal static void ReleaseDynamicHold(EffectPair pair)
+		{
+			if (pair == null) return;
+			pair.Gen?.ReleaseHold();
+			pair.Aura?.ReleaseHold();
+			pair.IsUsed = false;
+		}
+
 		private static void ReleaseNativePair(NativeHold hold)
 		{
 			if (hold.Pair == null) return;

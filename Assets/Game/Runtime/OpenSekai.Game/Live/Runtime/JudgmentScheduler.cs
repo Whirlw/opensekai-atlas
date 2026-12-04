@@ -629,8 +629,10 @@ namespace Sekai.Core.Live
 			else if (cue != null && _session.Views != null)
 				foreach (var view in _session.Views) view?.NativeHitSound(note, cue);
 
-			// Avoidance and autoplay count towards the result without playing a Friction hit effect.
-			if (note is NextRushHiddenTickNote) return;
+			// Avoidance and autoplay count towards the result without playing a Friction hit effect. A hidden tick
+			// bound into a hold became one of its half beat points: undrawn, it shows nothing either, as the
+			// generated points of an ordinary chart (skipped) and the upstream engine do.
+			if (note is NextRushHiddenTickNote or LongHoldCombo { IsNextRush: true, IsVisible: false }) return;
 			if (note is NextRushDamageNote && note.Result != NoteResult.Miss)
 			{
 				// Avoidance has no feedback animation to schedule the key's removal on the view clock.

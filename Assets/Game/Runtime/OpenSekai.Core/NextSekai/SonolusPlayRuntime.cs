@@ -113,6 +113,9 @@ namespace OpenSekai.NextSekai
         public int LevelEntityCount => _levelEntityCount;
         public double Time { get; private set; }
 
+        /// <summary>The entity whose callback is running, or -1 between callbacks: the one a host call comes from.</summary>
+        public int CurrentEntity => _current;
+
         /// <param name="aspectRatio">Screen width over height; the engine lays the stage out for it.</param>
         /// <param name="options">Level option values by name; unnamed options keep their defaults.</param>
         public SonolusPlayRuntime(SonolusEngine engine, SonolusLevel level, ISonolusPlayHost host, double aspectRatio,

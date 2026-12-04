@@ -176,8 +176,9 @@ namespace OpenSekai.NextSekai.Live
             SoundManager.Instance.LoadSoundBundle(LiveConfig.BUILTIN_HIT_SOUND_BUNDLE, true);
             _soundOutput = new NextSekaiSoundOutput(engine.EffectClipNames, _boot.IsAuto);
             _sounds = new SonolusSoundEffects(_soundOutput.Available, _soundOutput);
+            NextSekaiHitEffects hitEffects = _views?.CreateHitEffects(engine, _aspect, _boot.IsMirror);
             _renderer = new NextSekaiQuadRenderer(engine, transform, _boot.NoteSkinIndex, _boot.LongNoteOpacity, _sounds,
-                packNotes: packNotes, packEffects: packEffects, effectSet: effectSet);
+                packNotes: packNotes, packEffects: packEffects, effectSet: effectSet, hitEffects: hitEffects);
             if (_views != null)
             {
                 _views.Attach(_renderer.Object);
@@ -261,6 +262,12 @@ namespace OpenSekai.NextSekai.Live
 
         /// <summary>Particle effects on the stage now.</summary>
         internal int ParticleCount => _renderer?.ParticleCount ?? 0;
+
+        /// <summary>Hits the live's own effects played for the engine.</summary>
+        internal int HitCount => _renderer?.HitCount ?? 0;
+
+        /// <summary>Holds whose effect is on now.</summary>
+        internal int HeldCount => _renderer?.HeldCount ?? 0;
 
         /// <summary>The resource pack's note slots drawn over the stage's atlas.</summary>
         internal int PackSlotCount => _renderer?.PackSlotCount ?? 0;

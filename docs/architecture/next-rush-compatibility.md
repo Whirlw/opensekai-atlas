@@ -9,7 +9,7 @@
 | `Initialization`、`#BPM_CHANGE`、`#TIMESCALE_GROUP` | 接受兼容子集，限制见字段表 |
 | `Connector`、`SimLine` | 校验连接，重建长条、Guide、Damage 和 Fake 条身及同时押线 |
 | `Normal`、`Critical` 音符 | 两个前缀分别与下表各行组合，再加 `Note` 后缀 |
-| `TransientHiddenTickNote` | 附着时沿长条取位置。未附着时使用自己的轨道与宽度，可独立接触、引用判定段或作为连接端点。每个实体结算一次 |
+| `TransientHiddenTickNote` | 附着时沿长条取位置，作为长条的半拍点计分，不画也不播打击特效（和普通谱面生成的半拍点一样）。未附着时使用自己的轨道与宽度，可独立接触、引用判定段或作为连接端点。每个实体结算一次 |
 | `AnchorNote` | 隐藏几何点、无判定长条尾和独立 Guide 端点 |
 | `DamageNote`、`TransientHiddenDamageTickNote` | 独立伤害键和隐藏伤害点均已接入。隐藏点可沿连接路径附着 |
 | `Fake` 系列 | 32 个 Normal/Critical 组合及 Anchor、Damage、隐藏 Tick、隐藏 Damage Tick 的 Fake 版本均已接入。Fake 只影响几何和显示 |

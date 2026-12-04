@@ -96,7 +96,8 @@ namespace OpenSekai.Tests.PlayMode
             {
                 Assert.That(Time.realtimeSinceStartup, Is.LessThan(until), "the level should end within a minute and a half");
                 if (live == null) live = Object.FindFirstObjectByType<NextSekaiLiveController>();
-                if (live != null) mostParticles = Math.Max(mostParticles, live.ParticleCount);
+                // Among the views the live's own hit effects play the engine's; alone, the stage draws them.
+                if (live != null) mostParticles = Math.Max(mostParticles, views != null ? live.HitCount : live.ParticleCount);
                 if (live != null && live.IsInIntro)
                 {
                     sawIntro = true;
@@ -112,6 +113,7 @@ namespace OpenSekai.Tests.PlayMode
                     Assert.That(live.IsPaused, Is.False);
                     Assert.That(live.EngineTime, Is.LessThan(0.0), "the level starts over");
                     Assert.That(live.ParticleCount, Is.Zero);
+                    Assert.That(live.HeldCount, Is.Zero, "the holds let go");
                     retried = true;
                 }
 
@@ -121,14 +123,10 @@ namespace OpenSekai.Tests.PlayMode
                     {
                         Assert.That(live.StageCamera.CompareTag("FrontCamera"), Is.True, "the stage should be drawn by the views' camera");
                         Assert.That(live.StageCamera.transform.Find("NextSekaiStage/NextSekaiQuads"), Is.Not.Null);
-                        var particles = live.StageCamera.transform.Find("NextSekaiStage/NextSekaiQuads/NextSekaiParticles");
-                        Assert.That(particles, Is.Not.Null);
-                        Assert.That(particles.GetComponent<Renderer>().sortingOrder, Is.EqualTo(-94), "over the stage, under the score");
+                        Assert.That(live.StageCamera.transform.Find("NextSekaiStage/NextSekaiQuads/NextSekaiParticles"), Is.Null,
+                            "the live's own hit effects play the engine's");
                         Assert.That(live.PackSlotCount, Is.EqualTo(1), "the pack's tap note is drawn over the atlas");
-                        Assert.That(live.PackEffectAtlasCount, Is.EqualTo(1), "the pack's hold effects share one atlas");
-                        var packParticles = live.StageCamera.transform.Find("NextSekaiStage/NextSekaiQuads/NextSekaiParticles1");
-                        Assert.That(packParticles, Is.Not.Null);
-                        Assert.That(packParticles.GetComponent<Renderer>().sortingOrder, Is.EqualTo(-94));
+                        Assert.That(live.PackEffectAtlasCount, Is.Zero);
                     }
 
                     Capture(live.StageCamera, Path.Combine(output, $"{LEVEL}{suffix}-{_snapshots[shot]:0.0}s.png"));
@@ -154,6 +152,7 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(shot, Is.EqualTo(_snapshots.Length));
             Assert.That(mostParticles, Is.GreaterThan(0), "the hits light up");
             Assert.That(live.ParticleCount, Is.Zero, "the light goes out with the run");
+            Assert.That(live.HeldCount, Is.Zero, "the holds let go with the run");
         }
 
         private static IEnumerator PauseAndResume(NextSekaiLiveController live)
@@ -162,10 +161,12 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(live.IsPaused, Is.True);
             Assert.That(GameObject.Find("LivePausePanel"), Is.Not.Null, "the pause card");
             double held = live.EngineTime;
-            int particles = live.ParticleCount;
+            int particles = live.ParticleCount, hits = live.HitCount, holds = live.HeldCount;
             for (int i = 0; i < 30; i++) yield return null;
             Assert.That(live.EngineTime, Is.EqualTo(held), "the clock stands still");
             Assert.That(live.ParticleCount, Is.EqualTo(particles), "the hits' light stays as it was");
+            Assert.That(live.HitCount, Is.EqualTo(hits), "no hit plays while paused");
+            Assert.That(live.HeldCount, Is.EqualTo(holds), "the holds stay lit as they were");
 
             live.ResumeFromPause();
             Assert.That(live.IsPaused, Is.True, "counting down");

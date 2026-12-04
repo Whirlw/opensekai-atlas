@@ -10,9 +10,10 @@ namespace OpenSekai.NextSekai.Live
     /// The dynamic-stage engine's host: collects a frame's draw calls as quads of the note skin's atlas
     /// (<see cref="SonolusQuadBatch"/>), sorts them by z (ties keep call order, as in Sonolus, with hold ribbons under
     /// the notes of their depth) and writes them into one mesh drawn by an orthographic camera in Sonolus screen
-    /// units, with texture coordinates set up for the perspective shader. Particle effects are drawn with the live's
-    /// hit effect atlas (<see cref="SonolusParticles"/>), and a resource pack's atlases where it gives them, into meshes over
-    /// the stage, adding their light to it.
+    /// units, with texture coordinates set up for the perspective shader. Particle effects are the live's own hit
+    /// effects (<see cref="NextSekaiHitEffects"/>) when the live's views are up; without them they are drawn with the
+    /// live's hit effect atlas (<see cref="SonolusParticles"/>), and a resource pack's atlases where it gives them, into
+    /// meshes over the stage, adding their light to it.
     /// Sound effects go to <see cref="SonolusSoundEffects"/>. Allocates only when a frame has more quads or effects
     /// than any frame before it. A resource pack's note art is drawn over the atlas when the run starts.
     /// </summary>
@@ -23,6 +24,7 @@ namespace OpenSekai.NextSekai.Live
         private readonly SonolusQuadBatch _batch;
         private readonly NextSekaiQuadMesh _stage;
         private readonly SonolusParticles _particles;
+        private readonly NextSekaiHitEffects _hitEffects;
         private readonly NextSekaiQuadMesh[] _particleMeshes;
         private readonly string _effectBundle;
         private readonly int[][] _layerOrders;
@@ -41,11 +43,14 @@ namespace OpenSekai.NextSekai.Live
         /// gives a template file draws from it; null draws every effect from the built-in atlas.
         /// </param>
         /// <param name="effectSet">The hit effect set chosen in the settings, 0 or 1, whose atlas the effects draw with.</param>
+        /// <param name="hitEffects">The live's own hit effects, which play the engine's particle effects instead.</param>
         public NextSekaiQuadRenderer(SonolusEngine engine, Transform parent, int noteSkinIndex, float longNoteOpacity = 1f,
             SonolusSoundEffects sounds = null, bool particles = true, LiveNoteSkin packNotes = null,
-            LiveHitEffectSkin packEffects = null, int effectSet = 0)
+            LiveHitEffectSkin packEffects = null, int effectSet = 0, NextSekaiHitEffects hitEffects = null)
         {
             _sounds = sounds;
+            _hitEffects = particles ? hitEffects : null;
+            if (_hitEffects != null) particles = false;
             _batch = new SonolusQuadBatch(engine.SpriteNames, longNoteOpacity);
             Texture texture = AssetBundleUtility.LoadAsset<Texture>(LiveConfig.GetNoteBundleName(noteSkinIndex), NextSekaiSkinLayout.FILE_NAME);
             if (texture == null)
@@ -97,6 +102,12 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>The texture the stage draws with.</summary>
         public Texture StageTexture => _stage.Texture;
 
+        /// <summary>Hits the live's own effects played, when they play the engine's.</summary>
+        public int HitCount => _hitEffects?.HitCount ?? 0;
+
+        /// <summary>Holds whose effect the live's own effects show now.</summary>
+        public int HeldCount => _hitEffects?.HeldCount ?? 0;
+
         /// <summary>Particle effects alive.</summary>
         public int ParticleCount => _particles?.Count ?? 0;
 
@@ -119,6 +130,7 @@ namespace OpenSekai.NextSekai.Live
             _batch.Clear();
             _batch.SetStageDepths(runtime);
             _particles?.BeginFrame(now);
+            _hitEffects?.BeginFrame(runtime);
         }
 
         /// <summary>Sorts this frame's quads and uploads them with the particle effects as they are at <paramref name="now"/>.</summary>
@@ -126,6 +138,7 @@ namespace OpenSekai.NextSekai.Live
         {
             _batch.Sort();
             _stage.Upload(_batch.Corners, _batch.TextureRects, _batch.Colors, _batch.Order, _batch.Count);
+            _hitEffects?.EndFrame();
             if (_particles == null) return;
             _particles.Emit(now);
             UploadParticles(_particles.QuadCount);
@@ -134,6 +147,7 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>Takes every particle effect off the stage: the run is over.</summary>
         public void ClearParticles()
         {
+            _hitEffects?.Clear();
             if (_particles == null) return;
             _particles.Clear();
             UploadParticles(0);
@@ -196,7 +210,8 @@ namespace OpenSekai.NextSekai.Live
 
         public bool HasEffectClip(int clipId) => _sounds != null && _sounds.Has(clipId);
 
-        public bool HasParticleEffect(int effectId) => _particles != null && _particles.Has(effectId);
+        public bool HasParticleEffect(int effectId) =>
+            _hitEffects != null ? _hitEffects.Has(effectId) : _particles != null && _particles.Has(effectId);
 
         public void Draw(int spriteId, double x1, double y1, double x2, double y2, double x3, double y3, double x4,
             double y4, double z, double alpha) =>
@@ -209,14 +224,24 @@ namespace OpenSekai.NextSekai.Live
         public void StopLoopedEffect(int handle, double time) => _sounds?.StopLooped(handle, time);
 
         public int SpawnParticleEffect(int effectId, double x1, double y1, double x2, double y2, double x3, double y3,
-            double x4, double y4, double duration, bool loop) =>
-            _particles != null ? _particles.Spawn(effectId, x1, y1, x2, y2, x3, y3, x4, y4, duration, loop) : _nextHandle++;
+            double x4, double y4, double duration, bool loop)
+        {
+            if (_hitEffects != null) return _hitEffects.Spawn(effectId, x1, y1, x2, y2, x3, y3, x4, y4, loop);
+            return _particles != null ? _particles.Spawn(effectId, x1, y1, x2, y2, x3, y3, x4, y4, duration, loop) : _nextHandle++;
+        }
 
         public void MoveParticleEffect(int handle, double x1, double y1, double x2, double y2, double x3, double y3,
-            double x4, double y4) =>
+            double x4, double y4)
+        {
+            _hitEffects?.Move(handle, x1, y1, x2, y2, x3, y3, x4, y4);
             _particles?.Move(handle, x1, y1, x2, y2, x3, y3, x4, y4);
+        }
 
-        public void DestroyParticleEffect(int handle) => _particles?.Destroy(handle);
+        public void DestroyParticleEffect(int handle)
+        {
+            _hitEffects?.Destroy(handle);
+            _particles?.Destroy(handle);
+        }
 
         public void Dispose()
         {
