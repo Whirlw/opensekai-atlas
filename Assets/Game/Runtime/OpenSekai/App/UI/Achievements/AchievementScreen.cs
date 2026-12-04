@@ -331,8 +331,11 @@ namespace OpenSekai.App.UI
                 return null;
             }
 
-            // Rows are mid-burst and reorder after it: the next opening binds the page afresh.
-            _prepared = false;
+            // Rows are mid-burst and reorder after it: the next opening binds the page afresh. The whole
+            // preparation goes, not just the flag: its finished task still holds the progress from before
+            // this unlock, and the home's draw-ahead would bind that again under the new source, so the
+            // unlocked level showed as claimable on every later opening.
+            ResetPreparation();
             try
             {
                 ReadItems();
