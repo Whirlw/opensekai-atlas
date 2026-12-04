@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using OpenSekai.MaterialPacks;
 using OpenSekai.NextSekai;
 
 namespace OpenSekai.Tests.Core
@@ -160,6 +161,37 @@ namespace OpenSekai.Tests.Core
 
             Assert.That(SonolusSkinMap.LayerOf("Sekai Normal Note Left Red"), Is.EqualTo(SonolusDrawLayer.Note));
             Assert.That(SonolusSkinMap.LayerOf("Sekai Slide Note Middle Neutral"), Is.EqualTo(SonolusDrawLayer.Note));
+        }
+
+        [Test]
+        public void PackNoteSlotsEachReplaceTheirOwnRegion()
+        {
+            IReadOnlyList<NextSekaiSkinSlot> slots = NextSekaiSkinSlots.All;
+            Assert.That(slots.Select(s => s.Key), Is.Unique);
+            Assert.That(slots.Select(s => s.Region), Is.Unique);
+            foreach (NextSekaiSkinSlot slot in slots)
+            {
+                Assert.That(MaterialNoteSlots.HasSlot(slot.Key), slot.Key);
+                bool cell = slot.Region <= (int)SkinPiece.DamageNote;
+                Assert.That(slot.Cell, Is.EqualTo(cell), slot.Key);
+            }
+
+            // Every note piece but the damage trace node, which has no slot, and every arrow.
+            var covered = new HashSet<int>(slots.Select(s => s.Region));
+            for (int piece = (int)SkinPiece.CriticalNote; piece <= (int)SkinPiece.SimultaneousLine; piece++)
+            {
+                if (piece == (int)SkinPiece.DamageNode) continue;
+                Assert.That(covered, Does.Contain(piece), ((SkinPiece)piece).ToString());
+            }
+
+            int arrows = Enum.GetValues(typeof(SkinPiece)).Length;
+            for (int region = arrows; region < NextSekaiSkinLayout.RegionCount; region++)
+            {
+                Assert.That(covered, Does.Contain(region), $"arrow region {region}");
+            }
+
+            // The upward arrows only: downward ones are drawn by turning these over.
+            Assert.That(slots.Any(s => s.Key.EndsWith("_down", StringComparison.Ordinal)), Is.False);
         }
 
         [Test]

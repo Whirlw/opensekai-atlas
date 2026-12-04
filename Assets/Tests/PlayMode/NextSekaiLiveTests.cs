@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using OpenSekai.MaterialPacks;
 using OpenSekai.NextSekai;
 using OpenSekai.NextSekai.Live;
 using OpenSekai.Shared.Playback;
@@ -123,6 +124,7 @@ namespace OpenSekai.Tests.PlayMode
                         var particles = live.StageCamera.transform.Find("NextSekaiStage/NextSekaiQuads/NextSekaiParticles");
                         Assert.That(particles, Is.Not.Null);
                         Assert.That(particles.GetComponent<Renderer>().sortingOrder, Is.EqualTo(-94), "over the stage, under the score");
+                        Assert.That(live.PackSlotCount, Is.EqualTo(1), "the pack's tap note is drawn over the atlas");
                     }
 
                     Capture(live.StageCamera, Path.Combine(output, $"{LEVEL}{suffix}-{_snapshots[shot]:0.0}s.png"));
@@ -197,7 +199,32 @@ namespace OpenSekai.Tests.PlayMode
             boot.MusicData.Difficulty = new MasterMusicDifficulty { id = MasterMusicDifficulty.INVALID_ID, musicDifficulty = "master" };
             boot.MusicData.Score = new MasterPlayLevelScore { liveType = LiveType.solo.ToString() };
             boot.MusicData.PlayStartEffectEnabled = true;
+            boot.NoteSkin = PackNotes();
             return boot;
+        }
+
+        /// <summary>A resource pack's tap note: a plain magenta body where the skin's body is, so the shots show it.</summary>
+        private static LiveNoteSkin PackNotes()
+        {
+            const int WIDTH = 354, HEIGHT = 186;
+            var pixels = new Color32[WIDTH * HEIGHT];
+            for (int y = 0; y < HEIGHT; y++)
+            {
+                for (int x = 0; x < WIDTH; x++)
+                {
+                    // Rows from the top: the body covers 49 to 132 of the sprite, 55 to 299 across.
+                    int row = HEIGHT - 1 - y;
+                    bool body = row >= 49 && row <= 132 && x >= 55 && x <= 299;
+                    pixels[y * WIDTH + x] = body ? new Color32(230, 40, 200, 255) : new Color32(230, 40, 200, 0);
+                }
+            }
+
+            var texture = new Texture2D(WIDTH, HEIGHT, TextureFormat.RGBA32, false);
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            var skin = new LiveNoteSkin();
+            skin.Bind("notes.notes_2", texture, new MaterialSpriteSlot { Width = WIDTH, Height = HEIGHT });
+            return skin;
         }
 
         private static void Capture(Camera camera, string path)

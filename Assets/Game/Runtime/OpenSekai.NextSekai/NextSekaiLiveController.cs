@@ -160,13 +160,17 @@ namespace OpenSekai.NextSekai.Live
             };
             _aspect = (double)Screen.width / Math.Max(1, Screen.height);
             _level = _boot.Level.PlayableBy(engine);
-            // The views come first: they make the resource pack's sounds the live's, which the sounds look for.
+            // The views come first: they make the resource pack's sounds the live's, which the sounds look for. They take
+            // the pack's note art too, which the stage draws with while they last (a failed start released it).
+            LiveNoteSkin packNotes = _boot.Views?.NoteSkin;
             CreateViews();
+            if (_views == null) packNotes = null;
             SoundManager.Instance.LoadSoundBundle(LiveConfig.LIVE_COMMON_SOUND_BUNDLE, true);
             SoundManager.Instance.LoadSoundBundle(LiveConfig.BUILTIN_HIT_SOUND_BUNDLE, true);
             _soundOutput = new NextSekaiSoundOutput(engine.EffectClipNames, _boot.IsAuto);
             _sounds = new SonolusSoundEffects(_soundOutput.Available, _soundOutput);
-            _renderer = new NextSekaiQuadRenderer(engine, transform, _boot.NoteSkinIndex, _boot.LongNoteOpacity, _sounds);
+            _renderer = new NextSekaiQuadRenderer(engine, transform, _boot.NoteSkinIndex, _boot.LongNoteOpacity, _sounds,
+                packNotes: packNotes);
             if (_views != null)
             {
                 _views.Attach(_renderer.Object);
@@ -250,6 +254,9 @@ namespace OpenSekai.NextSekai.Live
 
         /// <summary>Particle effects on the stage now.</summary>
         internal int ParticleCount => _renderer?.ParticleCount ?? 0;
+
+        /// <summary>The resource pack's note slots drawn over the stage's atlas.</summary>
+        internal int PackSlotCount => _renderer?.PackSlotCount ?? 0;
 
         /// <summary>The camera the stage is drawn with, in Sonolus screen units.</summary>
         public Camera StageCamera => _views != null ? _views.BaseCamera : _camera;

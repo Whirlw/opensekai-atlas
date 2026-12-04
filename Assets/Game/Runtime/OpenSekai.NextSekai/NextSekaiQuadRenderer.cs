@@ -12,7 +12,7 @@ namespace OpenSekai.NextSekai.Live
     /// units, with texture coordinates set up for the perspective shader. Particle effects are drawn with the live's
     /// hit effect atlas (<see cref="SonolusParticles"/>) into a second mesh over the stage, adding their light to it.
     /// Sound effects go to <see cref="SonolusSoundEffects"/>. Allocates only when a frame has more quads or effects
-    /// than any frame before it.
+    /// than any frame before it. A resource pack's note art is drawn over the atlas when the run starts.
     /// </summary>
     internal sealed class NextSekaiQuadRenderer : ISonolusPlayHost, IDisposable
     {
@@ -26,14 +26,16 @@ namespace OpenSekai.NextSekai.Live
         private readonly SonolusParticles _particles;
         private readonly NextSekaiQuadMesh _particleMesh;
         private readonly SonolusSoundEffects _sounds;
+        private readonly NextSekaiSkinPatch _skinPatch;
         private int _nextHandle = 1;
 
         /// <param name="noteSkinIndex">The built-in note skin whose atlas the stage draws with, 0 or 1.</param>
         /// <param name="longNoteOpacity">The player's long-note body opacity, applied to hold ribbons.</param>
         /// <param name="sounds">Where the engine's sound effects go; null plays none.</param>
         /// <param name="particles">Whether the engine's particle effects are drawn; without them it falls back.</param>
+        /// <param name="packNotes">The resource pack's note art, drawn over the atlas (<see cref="NextSekaiSkinPatch"/>); null keeps the atlas.</param>
         public NextSekaiQuadRenderer(SonolusEngine engine, Transform parent, int noteSkinIndex, float longNoteOpacity = 1f,
-            SonolusSoundEffects sounds = null, bool particles = true)
+            SonolusSoundEffects sounds = null, bool particles = true, LiveNoteSkin packNotes = null)
         {
             _sounds = sounds;
             _batch = new SonolusQuadBatch(engine.SpriteNames, longNoteOpacity);
@@ -42,6 +44,11 @@ namespace OpenSekai.NextSekai.Live
             {
                 Debug.LogError($"The note skin has no {NextSekaiSkinLayout.FILE_NAME}; the dynamic stage draws without art.");
                 texture = Texture2D.whiteTexture;
+            }
+            else
+            {
+                _skinPatch = NextSekaiSkinPatch.Create(texture, packNotes);
+                if (_skinPatch != null) texture = _skinPatch.Texture;
             }
 
             _stage = new NextSekaiQuadMesh("NextSekaiQuads", parent, texture, false, _batch.Capacity);
@@ -58,6 +65,12 @@ namespace OpenSekai.NextSekai.Live
         }
 
         public int QuadCount => _batch.Count;
+
+        /// <summary>The resource pack's note slots drawn over the atlas.</summary>
+        public int PackSlotCount => _skinPatch?.SlotCount ?? 0;
+
+        /// <summary>The texture the stage draws with.</summary>
+        public Texture StageTexture => _stage.Texture;
 
         /// <summary>Particle effects alive.</summary>
         public int ParticleCount => _particles?.Count ?? 0;
@@ -77,6 +90,7 @@ namespace OpenSekai.NextSekai.Live
         /// </summary>
         public void BeginFrame(SonolusPlayRuntime runtime, double now)
         {
+            _skinPatch?.Restore();
             _batch.Clear();
             _batch.SetStageDepths(runtime);
             _particles?.BeginFrame(now);
@@ -130,6 +144,7 @@ namespace OpenSekai.NextSekai.Live
         {
             _particleMesh?.Dispose();
             _stage.Dispose();
+            _skinPatch?.Dispose();
             // The atlas's load took a reference to its bundle on device.
             if (_particleMesh != null) AssetBundleUtility.UnloadAssetBundle(EFFECT_BUNDLE);
         }

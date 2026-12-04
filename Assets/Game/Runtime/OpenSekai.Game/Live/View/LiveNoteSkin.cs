@@ -24,10 +24,7 @@ namespace Sekai
             if (TryGetBinding("notes." + name, out var b))
             {
                 var slot = b.slot;
-                var r = slot.NoteSlice;
-                var rect = r == null ? new Rect(0, 0, slot.Width, slot.Height) :
-                    new Rect(r[0], Mathf.Max(0, slot.Height - r[1] - r[3]),
-                        Mathf.Min(r[2], slot.Width - r[0]), Mathf.Min(r[3], slot.Height - r[1]));
+                var rect = SliceOf(slot);
                 Vector2 pivot = Pair(slot.Pivot, reference.pivot / reference.rect.size);
                 Vector2 ratio = rect.size / reference.rect.size;
                 var border = Vector4.Scale(reference.border, new Vector4(ratio.x, ratio.y, ratio.x, ratio.y));
@@ -55,6 +52,32 @@ namespace Sekai
             scale = part?.Scale ?? Vector2.one;
             offset = part?.Offset ?? Vector2.zero;
             return part != null;
+        }
+
+        /// <summary>
+        /// The pack's texture for the note slot <paramref name="key"/> (e.g. <c>notes.notes_2</c>) and the pixels of
+        /// it the live draws, measured from its bottom-left corner. False when the pack keeps the built-in art.
+        /// </summary>
+        public bool TryGetArt(string key, out Texture2D texture, out Rect rect)
+        {
+            if (!TryGetBinding(key, out var b))
+            {
+                texture = null;
+                rect = default;
+                return false;
+            }
+
+            texture = b.texture;
+            rect = SliceOf(b.slot);
+            return true;
+        }
+
+        private static Rect SliceOf(MaterialSpriteSlot slot)
+        {
+            var r = slot.NoteSlice;
+            return r == null ? new Rect(0, 0, slot.Width, slot.Height) :
+                new Rect(r[0], Mathf.Max(0, slot.Height - r[1] - r[3]),
+                    Mathf.Min(r[2], slot.Width - r[0]), Mathf.Min(r[3], slot.Height - r[1]));
         }
 
         internal void BindLine(string key, Material material, out Vector2 scale, out Vector2 offset)

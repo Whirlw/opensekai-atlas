@@ -22,6 +22,8 @@ namespace OpenSekai.NextSekai.Live
         private Color32[] _colorBuffer;
         private int[] _triangles;
 
+        public Texture Texture => _material.mainTexture;
+
         /// <param name="additive">Adds the quads' light to what is under them instead of covering it.</param>
         public NextSekaiQuadMesh(string name, Transform parent, Texture texture, bool additive, int capacity)
         {

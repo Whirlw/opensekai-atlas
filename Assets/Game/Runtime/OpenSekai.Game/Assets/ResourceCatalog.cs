@@ -161,5 +161,9 @@ namespace Sekai
 		/// </summary>
 		public static readonly ResourceEntry<Shader> NextSekaiQuadShader =
 			new ResourceEntry<Shader>("tutorial/shader/live/next-sekai-quad");
+
+		/// <summary>Draws a resource pack's note art over its region of the dynamic stage's atlas, replacing it.</summary>
+		public static readonly ResourceEntry<Shader> NextSekaiSkinPatchShader =
+			new ResourceEntry<Shader>("tutorial/shader/live/next-sekai-skin-patch");
 	}
 }
