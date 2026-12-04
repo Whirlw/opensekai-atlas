@@ -228,6 +228,72 @@ namespace OpenSekai.Tests.Core
         }
 
         [Test]
+        public void BatchDrawsHoldRibbonsUnderTheNotesOfTheSameDepth()
+        {
+            // The engine gives nearly every sprite the same z, and a level lists its hold bodies after its notes.
+            var names = new[]
+            {
+                "#JUDGMENT_LINE", "Sekai Normal Slide Diamond", "Sekai Normal Active Slide Connection Normal", "Sekai Guide Green",
+                "Sekai Flick Arrow Up 2",
+            };
+            var batch = new SonolusQuadBatch(names);
+            batch.Draw(0, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1); // quad 0: the line, before every note
+            batch.Draw(1, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1); // 1: a node
+            batch.Draw(2, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1); // 2: a ribbon after it
+            batch.Draw(4, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1); // 3: a flick arrow
+            batch.Draw(3, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1); // 4: a guide after it
+            batch.Draw(2, 0, 0, 0, 1, 1, 1, 1, 0, 20, 1); // 5: a ribbon in front by depth
+            batch.Draw(1, 0, 0, 0, 1, 1, 1, 1, 0, 12, 1); // 6: a node behind by depth
+            batch.Sort();
+
+            Assert.That(batch.LayerOfQuad(0), Is.EqualTo(SonolusDrawLayer.Other));
+            Assert.That(batch.LayerOfQuad(1), Is.EqualTo(SonolusDrawLayer.Note));
+            Assert.That(batch.LayerOfQuad(2), Is.EqualTo(SonolusDrawLayer.Ribbon));
+            Assert.That(batch.LayerOfQuad(4), Is.EqualTo(SonolusDrawLayer.Ribbon));
+
+            // Depth still decides first; at depth 16 the line stays where it was called, the two ribbons come up to the
+            // first note in their own order, and the node and the arrow keep theirs.
+            var order = batch.Order.Take(batch.Count).ToArray();
+            Assert.That(order, Is.EqualTo(new[] { 6, 0, 2, 4, 1, 3, 5 }));
+        }
+
+        [Test]
+        public void BatchLeavesTheOrderAloneWhereRibbonsAreAlreadyUnderTheNotesOrThereAreNone()
+        {
+            var names = new[] { "#JUDGMENT_LINE", "Sekai Normal Slide Diamond", "Sekai Normal Active Slide Connection Normal" };
+            var batch = new SonolusQuadBatch(names);
+            batch.Draw(2, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1); // depth 1: a ribbon, then the line: no note
+            batch.Draw(0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1);
+            batch.Draw(2, 0, 0, 0, 1, 1, 1, 1, 0, 2, 1); // depth 2: a ribbon already under a node
+            batch.Draw(1, 0, 0, 0, 1, 1, 1, 1, 0, 2, 1);
+            batch.Draw(2, 0, 0, 0, 1, 1, 1, 1, 0, 3, 1); // depth 3: ribbons only
+            batch.Draw(2, 0, 0, 0, 1, 1, 1, 1, 0, 3, 1);
+            batch.Draw(1, 0, 0, 0, 1, 1, 1, 1, 0, 4, 1); // depth 4: a node, then the line: no ribbon
+            batch.Draw(0, 0, 0, 0, 1, 1, 1, 1, 0, 4, 1);
+            batch.Sort();
+
+            var order = batch.Order.Take(batch.Count).ToArray();
+            Assert.That(order, Is.EqualTo(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }));
+        }
+
+        [TestCase("Sekai Normal Note Left", SonolusDrawLayer.Note)]
+        [TestCase("Sekai Critical Flick Note Middle", SonolusDrawLayer.Note)]
+        [TestCase("Sekai Normal Slide Note Right", SonolusDrawLayer.Note)]
+        [TestCase("Sekai Critical Trace Diamond", SonolusDrawLayer.Note)]
+        [TestCase("Sekai Flick Arrow Up Left 6", SonolusDrawLayer.Note)]
+        [TestCase("Sekai Normal Active Slide Connection Active", SonolusDrawLayer.Ribbon)]
+        [TestCase("Sekai Critical Active Slide Connection Normal", SonolusDrawLayer.Ribbon)]
+        [TestCase("Sekai Guide Yellow", SonolusDrawLayer.Ribbon)]
+        [TestCase("Sekai Lane Background", SonolusDrawLayer.Other)]
+        [TestCase("Sekai Judgment Center Green", SonolusDrawLayer.Other)]
+        [TestCase("#SIMULTANEOUS_CONNECTION_NEUTRAL", SonolusDrawLayer.Other)]
+        [TestCase("#JUDGMENT_LINE", SonolusDrawLayer.Other)]
+        public void SpritesBelongToTheLayerTheirNameSays(string name, SonolusDrawLayer layer)
+        {
+            Assert.That(SonolusSkinMap.LayerOf(name), Is.EqualTo(layer));
+        }
+
+        [Test]
         public void BatchLaysStagePiecesOutAlongTheirDepth()
         {
             var batch = new SonolusQuadBatch(new[] { "Sekai Lane Background" });

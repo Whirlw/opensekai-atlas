@@ -79,6 +79,25 @@ namespace OpenSekai.NextSekai
             return SonolusSpriteStyle.Missing;
         }
 
+        /// <summary>
+        /// Which layer a sprite belongs to when quads of the same depth are drawn (<see cref="SonolusQuadBatch.Sort"/>).
+        /// The engine gives almost every sprite the same z, so what lies over what is the order of the entities in the
+        /// level, and a level lists its hold bodies after the notes: the bodies would cover every note they pass under.
+        /// </summary>
+        public static SonolusDrawLayer LayerOf(string name)
+        {
+            if (string.IsNullOrEmpty(name) || !name.StartsWith("Sekai ", StringComparison.Ordinal)) return SonolusDrawLayer.Other;
+            if (name.Contains("Flick Arrow") || name.Contains("Diamond")) return SonolusDrawLayer.Note;
+            if (name.Contains("Slide Connection") || name.StartsWith("Sekai Guide", StringComparison.Ordinal))
+            {
+                return SonolusDrawLayer.Ribbon;
+            }
+
+            bool slice = name.EndsWith(" Left", StringComparison.Ordinal) || name.EndsWith(" Middle", StringComparison.Ordinal)
+                || name.EndsWith(" Right", StringComparison.Ordinal);
+            return name.Contains("Note") && slice ? SonolusDrawLayer.Note : SonolusDrawLayer.Other;
+        }
+
         private static SonolusSpriteStyle Standard(string name)
         {
             switch (name)

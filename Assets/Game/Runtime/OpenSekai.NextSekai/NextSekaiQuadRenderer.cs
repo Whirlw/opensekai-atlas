@@ -8,7 +8,8 @@ namespace OpenSekai.NextSekai.Live
 {
     /// <summary>
     /// The dynamic-stage engine's host: collects a frame's draw calls as quads of the note skin's atlas
-    /// (<see cref="SonolusQuadBatch"/>), sorts them by z (ties keep call order, as in Sonolus) and writes them into
+    /// (<see cref="SonolusQuadBatch"/>), sorts them by z (ties keep call order, as in Sonolus, with hold ribbons under
+    /// the notes of their depth) and writes them into
     /// one mesh drawn by an orthographic camera in Sonolus screen units, with texture coordinates set up for the
     /// perspective shader. Sound effects and particles are not played yet (plan S4). Allocates only when a frame has
     /// more quads than any frame before it.

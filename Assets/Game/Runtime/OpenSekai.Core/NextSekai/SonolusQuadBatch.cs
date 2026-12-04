@@ -3,6 +3,19 @@ using System.Collections.Generic;
 
 namespace OpenSekai.NextSekai
 {
+    /// <summary>What a quad is, for ordering quads of the same depth (<see cref="SonolusSkinMap.LayerOf"/>).</summary>
+    public enum SonolusDrawLayer : byte
+    {
+        /// <summary>The stage, the judgement line, effects: kept where the engine's calls put them.</summary>
+        Other,
+
+        /// <summary>The body of a hold or a guide, which the notes on it are drawn over.</summary>
+        Ribbon,
+
+        /// <summary>A note body, a flick arrow or a node.</summary>
+        Note,
+    }
+
     /// <summary>
     /// A frame's draw calls turned into textured quads of the skin atlas (<see cref="SonolusSpriteStyle"/>), in call
     /// order. A note body arrives as three slices; they are held until the last one and cut again at the skin's end
@@ -32,6 +45,7 @@ namespace OpenSekai.NextSekai
 
         private readonly SonolusSpriteStyle[] _styles;
         private readonly byte[] _spriteColors;
+        private readonly SonolusDrawLayer[] _spriteLayers;
 
         // The body slices waiting for the rest of their note: left, then middle.
         private readonly double[] _pendingCorners = new double[16];
@@ -50,6 +64,7 @@ namespace OpenSekai.NextSekai
         private float[] _texture = new float[INITIAL_QUADS * 4];
         private byte[] _colors = new byte[INITIAL_QUADS * 4];
         private double[] _depths = new double[INITIAL_QUADS];
+        private SonolusDrawLayer[] _layers = new SonolusDrawLayer[INITIAL_QUADS];
         private int[] _order = new int[INITIAL_QUADS];
         private int[] _merge = new int[INITIAL_QUADS];
 
@@ -59,10 +74,12 @@ namespace OpenSekai.NextSekai
         {
             _styles = new SonolusSpriteStyle[spriteNames.Count];
             _spriteColors = new byte[spriteNames.Count * 4];
+            _spriteLayers = new SonolusDrawLayer[spriteNames.Count];
             for (int i = 0; i < spriteNames.Count; i++)
             {
                 var style = SonolusSpriteStyle.For(spriteNames[i]);
                 _styles[i] = style;
+                _spriteLayers[i] = SonolusSkinMap.LayerOf(spriteNames[i]);
                 _spriteColors[i * 4] = Byte(style.R);
                 _spriteColors[i * 4 + 1] = Byte(style.G);
                 _spriteColors[i * 4 + 2] = Byte(style.B);
@@ -85,8 +102,14 @@ namespace OpenSekai.NextSekai
 
         public double[] Depths => _depths;
 
-        /// <summary>The quads in drawing order after <see cref="Sort"/>: ascending z, equal z in call order.</summary>
+        /// <summary>
+        /// The quads in drawing order after <see cref="Sort"/>: ascending z, equal z in call order, except that the
+        /// ribbons of a depth come before the first note of that depth.
+        /// </summary>
         public int[] Order => _order;
+
+        /// <summary>What quad <paramref name="quad"/> is (see <see cref="SonolusDrawLayer"/>).</summary>
+        public SonolusDrawLayer LayerOfQuad(int quad) => _layers[quad];
 
         public ref readonly SonolusSpriteStyle StyleOf(int spriteId) => ref _styles[spriteId];
 
@@ -128,7 +151,12 @@ namespace OpenSekai.NextSekai
             _pending = 0;
         }
 
-        /// <summary>Stores held slices and fills <see cref="Order"/>, with a stable merge sort that does not allocate.</summary>
+        /// <summary>
+        /// Stores held slices and fills <see cref="Order"/>, with a stable merge sort that does not allocate. Ties keep
+        /// call order as in Sonolus, which for this engine means the level's entity order, since it gives nearly every
+        /// sprite the same z; a level lists its hold bodies after its notes, so quads of one depth are then arranged
+        /// so that the ribbons lie under the notes (<see cref="SeatRibbons"/>).
+        /// </summary>
         public void Sort()
         {
             Flush();
@@ -151,8 +179,57 @@ namespace OpenSekai.NextSekai
                 to = swap;
             }
 
-            _order = from;
-            _merge = to;
+            SeatRibbons(from, to, count);
+            _order = to;
+            _merge = from;
+        }
+
+        /// <summary>
+        /// Within each run of equal z, moves the ribbons that come after the run's first note up to just before it, in
+        /// their own order, so the notes (and their arrows and nodes) are drawn over every ribbon of that depth. What
+        /// lies before the first note, and the order of everything else, stay as the calls left them: the stage still
+        /// lies under the ribbons it was drawn before. Writes the result to <paramref name="to"/>.
+        /// </summary>
+        private void SeatRibbons(int[] from, int[] to, int count)
+        {
+            int start = 0;
+            while (start < count)
+            {
+                double z = _depths[from[start]];
+                int end = start + 1;
+                while (end < count && _depths[from[end]] == z) end++;
+
+                int firstNote = -1;
+                for (int k = start; k < end; k++)
+                {
+                    if (_layers[from[k]] == SonolusDrawLayer.Note)
+                    {
+                        firstNote = k;
+                        break;
+                    }
+                }
+
+                int w = start;
+                if (firstNote < 0)
+                {
+                    for (int k = start; k < end; k++) to[w++] = from[k];
+                }
+                else
+                {
+                    for (int k = start; k < firstNote; k++) to[w++] = from[k];
+                    for (int k = firstNote; k < end; k++)
+                    {
+                        if (_layers[from[k]] == SonolusDrawLayer.Ribbon) to[w++] = from[k];
+                    }
+
+                    for (int k = firstNote; k < end; k++)
+                    {
+                        if (_layers[from[k]] != SonolusDrawLayer.Ribbon) to[w++] = from[k];
+                    }
+                }
+
+                start = end;
+            }
         }
 
         public void Draw(int spriteId, double x1, double y1, double x2, double y2, double x3, double y3, double x4, double y4,
@@ -373,11 +450,13 @@ namespace OpenSekai.NextSekai
             _colors[r + 2] = _spriteColors[s + 2];
             _colors[r + 3] = (byte)Math.Round(_spriteColors[s + 3] * alpha);
             _depths[i] = z;
+            _layers[i] = _spriteLayers[spriteId];
         }
 
         private void Grow()
         {
             int size = _depths.Length * 2;
+            Array.Resize(ref _layers, size);
             Array.Resize(ref _corners, size * 8);
             Array.Resize(ref _texture, size * 4);
             Array.Resize(ref _colors, size * 4);
