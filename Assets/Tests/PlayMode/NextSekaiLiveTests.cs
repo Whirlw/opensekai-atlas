@@ -105,7 +105,8 @@ namespace OpenSekai.Tests.PlayMode
 
         private static void Capture(Camera camera, string path)
         {
-            var target = RenderTexture.GetTemporary(1280, 720, 24);
+            // The screen's own size: the views lay themselves out for the screen, not for the target.
+            var target = RenderTexture.GetTemporary(Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height), 24);
             var previous = camera.targetTexture;
             var active = RenderTexture.active;
             try
