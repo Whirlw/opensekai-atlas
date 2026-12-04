@@ -36,7 +36,7 @@
 | `App/UI/Server/ServerAddPanel.cs` | 添加服务器卡：地址、名称；需要时先请求 `/sonolus/info`，是 Sonolus 服务器就验证并取默认名称。「编辑」复用同一张卡（`OpenEdit`），经 `ServerRegistry.TryUpdate` 原位保存，换了地址的服务器清掉旧的高级筛选 |
 | `App/UI/Server/SonolusBrowsePage.cs` | 首页栏目（横向封面行）、全部谱面与搜索结果（虚拟网格，滚到底自动加载下一页）、快速搜索、筛选 |
 | `App/UI/Server/SonolusSearchPanel.cs` | 按服务器 `searches` 声明生成的高级搜索表单 |
-| `App/UI/Server/SonolusLevelPage.cs` | 谱面详情含封面、等级、难度、引擎、署名和标签。提供试听、临时游玩 / 游玩、下载 / 更新，以及简介、社区和排行榜。 |
+| `App/UI/Server/SonolusLevelPage.cs` | 谱面详情含封面、等级、难度、引擎、署名和标签。提供试听、临时游玩 / 游玩、下载 / 更新，以及简介、社区和排行榜。顶栏「复制链接」复制服务器网站上的谱面页地址（`LevelPage`）。 |
 | `App/UI/Server/SonolusLevelTile.cs` | 封面格子（等级角标、已下载标记），栏目行与网格共用 |
 | `App/UI/Server/RemoteCovers.cs` | 远程封面磁盘缓存（按 SHA-1 命名），解码与取色复用曲库的 `JacketThumbnails` |
 | `App/UI/Server/SonolusPreviewPlayer.cs` | 试听：下载 preview（没有则用 bgm），按音乐音量循环播放并淡入淡出；也可从给定秒数起播（opensekai.com 的整首音乐） |
@@ -44,7 +44,7 @@
 | `Infrastructure/OpenSekaiSite/OpenSekaiSiteClient.cs` | 谱面广场、详情、下载签名链接；复用 `SonolusClient.SendAsync` 的超时、大小上限和错误提示 |
 | `Infrastructure/OpenSekaiSite/OpenSekaiChartInstaller.cs` | 下载网站曲包并经 `SongPackageManager.ImportOpenSekaiZipAsync` 入库到 `opensekai-<id>`，记录 Ranked；按 `os-<id>` 找已下载的副本 |
 | `App/UI/Server/OpenSekaiBrowsePage.cs` | 谱面广场：搜索、排序、分区、难度，虚拟网格滚到底加载下一页；`OpenSekaiSession` |
-| `App/UI/Server/OpenSekaiChartPage.cs` | 谱面详情：封面、等级、难度、分区、署名、标签、简介与数据；试听、下载、游玩，评论在网页里看 |
+| `App/UI/Server/OpenSekaiChartPage.cs` | 谱面详情：封面、等级、难度、分区、署名、标签、简介与数据；试听、下载、游玩，评论在网页里看；顶栏「复制链接」复制网站详情页地址 |
 | `App/UI/UiToast.cs` | 首页与服务器页共用的底部提示条 |
 
 路径均相对 `Assets/Game/Runtime/OpenSekai/`。复用的曲库部件：`LibraryWidgets`（新增 `TextField`）、`LibrarySettingRows`（新增文本、数值、多选行，供高级搜索）、`LibraryModal`、`LibraryDropdown`、`VirtualListView`、`JacketThumbnails`、首页的 `HomeCardFrame`。
