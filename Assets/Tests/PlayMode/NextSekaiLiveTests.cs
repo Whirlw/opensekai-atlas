@@ -125,6 +125,10 @@ namespace OpenSekai.Tests.PlayMode
                         Assert.That(particles, Is.Not.Null);
                         Assert.That(particles.GetComponent<Renderer>().sortingOrder, Is.EqualTo(-94), "over the stage, under the score");
                         Assert.That(live.PackSlotCount, Is.EqualTo(1), "the pack's tap note is drawn over the atlas");
+                        Assert.That(live.PackEffectAtlasCount, Is.EqualTo(1), "the pack's hold effects share one atlas");
+                        var packParticles = live.StageCamera.transform.Find("NextSekaiStage/NextSekaiQuads/NextSekaiParticles1");
+                        Assert.That(packParticles, Is.Not.Null);
+                        Assert.That(packParticles.GetComponent<Renderer>().sortingOrder, Is.EqualTo(-94));
                     }
 
                     Capture(live.StageCamera, Path.Combine(output, $"{LEVEL}{suffix}-{_snapshots[shot]:0.0}s.png"));
@@ -200,6 +204,7 @@ namespace OpenSekai.Tests.PlayMode
             boot.MusicData.Score = new MasterPlayLevelScore { liveType = LiveType.solo.ToString() };
             boot.MusicData.PlayStartEffectEnabled = true;
             boot.NoteSkin = PackNotes();
+            boot.HitFxSkin = PackEffects();
             return boot;
         }
 
@@ -224,6 +229,24 @@ namespace OpenSekai.Tests.PlayMode
             texture.Apply();
             var skin = new LiveNoteSkin();
             skin.Bind("notes.notes_2", texture, new MaterialSpriteSlot { Width = WIDTH, Height = HEIGHT });
+            return skin;
+        }
+
+        /// <summary>
+        /// A resource pack's hit effects: one magenta atlas for the slide hits and the held slide's glow, so the shots
+        /// show them.
+        /// </summary>
+        private static LiveHitEffectSkin PackEffects()
+        {
+            const int SIZE = 64;
+            var pixels = new Color32[SIZE * SIZE];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(230, 40, 200, 160);
+            var texture = new Texture2D(SIZE, SIZE, TextureFormat.RGBA32, false);
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            var skin = new LiveHitEffectSkin();
+            skin.Bind("hitFx.long.aura", texture, new MaterialSpriteSlot { Width = SIZE, Height = SIZE });
+            skin.Bind("hitFx.long.hold.aura", texture, new MaterialSpriteSlot { Width = SIZE, Height = SIZE });
             return skin;
         }
 

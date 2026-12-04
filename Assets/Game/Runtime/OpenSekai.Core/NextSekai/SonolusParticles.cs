@@ -33,6 +33,9 @@ namespace OpenSekai.NextSekai
         private float[] _corners = new float[INITIAL_EFFECTS * MAX_QUADS_PER_EFFECT * 8];
         private float[] _texture = new float[INITIAL_EFFECTS * MAX_QUADS_PER_EFFECT * 4];
         private byte[] _colors = new byte[INITIAL_EFFECTS * MAX_QUADS_PER_EFFECT * 4];
+        private byte[] _layers = new byte[INITIAL_EFFECTS * MAX_QUADS_PER_EFFECT];
+        private readonly byte[] _layerOf;
+        private byte _layer;
 
         private struct Effect
         {
@@ -85,6 +88,7 @@ namespace OpenSekai.NextSekai
         {
             _styles = new SonolusParticleStyle[effectNames.Count];
             for (int i = 0; i < _styles.Length; i++) _styles[i] = SonolusParticleStyle.For(effectNames[i]);
+            _layerOf = new byte[_styles.Length];
         }
 
         /// <summary>Effects alive.</summary>
@@ -98,6 +102,12 @@ namespace OpenSekai.NextSekai
         public float[] TextureRects => _texture;
 
         public byte[] Colors => _colors;
+
+        /// <summary>Which texture each quad draws with, by <see cref="SetLayer"/>; 0 is the built-in atlas.</summary>
+        public byte[] Layers => _layers;
+
+        /// <summary>Draws effect <paramref name="effectId"/> with texture <paramref name="layer"/> from now on.</summary>
+        public void SetLayer(int effectId, byte layer) => _layerOf[effectId] = layer;
 
         public bool Has(int effectId) => effectId >= 0 && effectId < _styles.Length && _styles[effectId].IsDrawn;
 
@@ -162,6 +172,7 @@ namespace OpenSekai.NextSekai
                 _corners = new float[quads * 8];
                 _texture = new float[quads * 4];
                 _colors = new byte[quads * 4];
+                _layers = new byte[quads];
             }
 
             for (int i = 0; i < _count;)
@@ -176,6 +187,7 @@ namespace OpenSekai.NextSekai
 
                 float progress = e.Loop ? (float)(elapsed - Math.Floor(elapsed)) : (float)Math.Max(0.0, elapsed);
                 _effect = e;
+                _layer = _layerOf[e.Id];
                 Draw(_styles[e.Id], progress);
                 i++;
             }
@@ -316,6 +328,7 @@ namespace OpenSekai.NextSekai
             _colors[r + 1] = (byte)(_tint >> 8);
             _colors[r + 2] = (byte)_tint;
             _colors[r + 3] = (byte)(Math.Min(1f, alpha) * 255f + 0.5f);
+            _layers[q] = _layer;
             return true;
         }
 

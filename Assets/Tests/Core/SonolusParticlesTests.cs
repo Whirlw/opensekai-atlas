@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using OpenSekai.MaterialPacks;
 using OpenSekai.NextSekai;
 
 namespace OpenSekai.Tests.Core
@@ -46,6 +47,64 @@ namespace OpenSekai.Tests.Core
             SonolusParticleStyle style = SonolusParticleStyle.For(name);
             Assert.That(style.Kind, Is.EqualTo(kind));
             Assert.That(style.Palette, Is.EqualTo(palette));
+        }
+
+        [Test]
+        public void EffectsDrawWithTheirHitEffectSlotsAtlas()
+        {
+            var slots = new HashSet<string>();
+            foreach (string name in _engine.ParticleEffectNames)
+            {
+                string slot = SonolusParticleSlots.SlotOf(name);
+                Assert.That(slot != null, Is.EqualTo(SonolusParticleStyle.For(name).IsDrawn && !IsSlotOrTrail(name)), name);
+                if (slot == null) continue;
+                Assert.That(MaterialHitFxSlots.HasSlot(slot), Is.True, $"{name} -> {slot}");
+                Assert.That(MaterialHitFxSlots.IsTrail(slot), Is.False, name);
+                slots.Add(slot);
+            }
+
+            // Every common-atlas slot but the Great and Good ones, which upstream never plays, and the damage flash.
+            var expected = MaterialHitFxSlots.Slots.Where(slot => !MaterialHitFxSlots.IsTrail(slot) && !slot.Contains(".great.")
+                && !slot.Contains(".good.") && slot != "hitFx.screen.damage");
+            Assert.That(slots, Is.EquivalentTo(expected));
+        }
+
+        [Test]
+        public void EachEffectsQuadsCarryItsTextureLayer()
+        {
+            var particles = new SonolusParticles(new[] { "#NOTE_CIRCULAR_TAP_CYAN", "#NOTE_LINEAR_TAP_CYAN" });
+            particles.SetLayer(1, 2);
+            particles.BeginFrame(0);
+            particles.Spawn(0, -1, -1, -1, 1, 1, 1, 1, -1, 1.0, false);
+            particles.Emit(0.1);
+            int first = particles.QuadCount;
+            particles.Spawn(1, -1, -1, -1, 1, 1, 1, 1, -1, 1.0, false);
+            particles.Emit(0.1);
+            Assert.That(first, Is.GreaterThan(0));
+            Assert.That(particles.QuadCount, Is.GreaterThan(first));
+            Assert.That(particles.Layers.Take(first), Is.All.EqualTo(0));
+            Assert.That(particles.Layers.Skip(first).Take(particles.QuadCount - first), Is.All.EqualTo(2));
+        }
+
+        [TestCase("#LANE_LINEAR", "hitFx.lane.tap")]
+        [TestCase("Sekai Critical Down Flick Lane Linear", "hitFx.lane.critical.flick")]
+        [TestCase("Sekai Normal Note Circular", "hitFx.normal.perfect.aura")]
+        [TestCase("Sekai Critical Slide Note Linear", "hitFx.critical.long.particles")]
+        [TestCase("Sekai Flick Note Directional", "hitFx.flick.flash")]
+        [TestCase("Sekai Critical Trace Note Circular", "hitFx.critical.trace.aura")]
+        [TestCase("Sekai Normal Slide Tick Note", "hitFx.tick.aura")]
+        [TestCase("Sekai Normal Slide Connector Linear", "hitFx.long.hold.particles")]
+        // A colour picks the art: red the flick set, yellow the critical set, green the hold set.
+        [TestCase("Sekai Slide Note Circular Red", "hitFx.flick.aura")]
+        [TestCase("#NOTE_LINEAR_TAP_YELLOW", "hitFx.critical.particles")]
+        [TestCase("#NOTE_CIRCULAR_HOLD_GREEN", "hitFx.long.hold.aura")]
+        public void AnEffectTakesTheSlotOfItsKindAndColour(string name, string slot) =>
+            Assert.That(SonolusParticleSlots.SlotOf(name), Is.EqualTo(slot));
+
+        private static bool IsSlotOrTrail(string name)
+        {
+            SonolusParticleKind kind = SonolusParticleStyle.For(name).Kind;
+            return kind == SonolusParticleKind.Slot || kind == SonolusParticleKind.Trail;
         }
 
         [Test]

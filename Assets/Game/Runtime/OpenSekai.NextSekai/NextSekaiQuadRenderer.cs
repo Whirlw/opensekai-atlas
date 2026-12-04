@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Sekai;
 using Sekai.Live;
 using UnityEngine;
@@ -10,21 +11,22 @@ namespace OpenSekai.NextSekai.Live
     /// (<see cref="SonolusQuadBatch"/>), sorts them by z (ties keep call order, as in Sonolus, with hold ribbons under
     /// the notes of their depth) and writes them into one mesh drawn by an orthographic camera in Sonolus screen
     /// units, with texture coordinates set up for the perspective shader. Particle effects are drawn with the live's
-    /// hit effect atlas (<see cref="SonolusParticles"/>) into a second mesh over the stage, adding their light to it.
+    /// hit effect atlas (<see cref="SonolusParticles"/>), and a resource pack's atlases where it gives them, into meshes over
+    /// the stage, adding their light to it.
     /// Sound effects go to <see cref="SonolusSoundEffects"/>. Allocates only when a frame has more quads or effects
     /// than any frame before it. A resource pack's note art is drawn over the atlas when the run starts.
     /// </summary>
     internal sealed class NextSekaiQuadRenderer : ISonolusPlayHost, IDisposable
     {
-        /// <summary>The bundle with the live's hit effect atlas; both built-in effect sets draw with it.</summary>
-        private const string EFFECT_BUNDLE = "effect_asset/live/tap_effect/0";
-
         private const string EFFECT_ATLAS = "tex_note_common_all_v2.png";
 
         private readonly SonolusQuadBatch _batch;
         private readonly NextSekaiQuadMesh _stage;
         private readonly SonolusParticles _particles;
-        private readonly NextSekaiQuadMesh _particleMesh;
+        private readonly NextSekaiQuadMesh[] _particleMeshes;
+        private readonly string _effectBundle;
+        private readonly int[][] _layerOrders;
+        private readonly int[] _layerCounts;
         private readonly SonolusSoundEffects _sounds;
         private readonly NextSekaiSkinPatch _skinPatch;
         private int _nextHandle = 1;
@@ -34,8 +36,14 @@ namespace OpenSekai.NextSekai.Live
         /// <param name="sounds">Where the engine's sound effects go; null plays none.</param>
         /// <param name="particles">Whether the engine's particle effects are drawn; without them it falls back.</param>
         /// <param name="packNotes">The resource pack's note art, drawn over the atlas (<see cref="NextSekaiSkinPatch"/>); null keeps the atlas.</param>
+        /// <param name="packEffects">
+        /// The resource pack's hit effect atlases: an effect whose slot (<see cref="SonolusParticleSlots"/>) the pack
+        /// gives a template file draws from it; null draws every effect from the built-in atlas.
+        /// </param>
+        /// <param name="effectSet">The hit effect set chosen in the settings, 0 or 1, whose atlas the effects draw with.</param>
         public NextSekaiQuadRenderer(SonolusEngine engine, Transform parent, int noteSkinIndex, float longNoteOpacity = 1f,
-            SonolusSoundEffects sounds = null, bool particles = true, LiveNoteSkin packNotes = null)
+            SonolusSoundEffects sounds = null, bool particles = true, LiveNoteSkin packNotes = null,
+            LiveHitEffectSkin packEffects = null, int effectSet = 0)
         {
             _sounds = sounds;
             _batch = new SonolusQuadBatch(engine.SpriteNames, longNoteOpacity);
@@ -52,11 +60,25 @@ namespace OpenSekai.NextSekai.Live
             }
 
             _stage = new NextSekaiQuadMesh("NextSekaiQuads", parent, texture, false, _batch.Capacity);
-            Texture effects = particles ? AssetBundleUtility.LoadAsset<Texture>(EFFECT_BUNDLE, EFFECT_ATLAS) : null;
+            _effectBundle = LiveConfig.GetEffectBundleName(Mathf.Clamp(effectSet, 0, 1));
+            Texture effects = particles ? AssetBundleUtility.LoadAsset<Texture>(_effectBundle, EFFECT_ATLAS) : null;
             if (effects != null)
             {
                 _particles = new SonolusParticles(engine.ParticleEffectNames);
-                _particleMesh = new NextSekaiQuadMesh("NextSekaiParticles", _stage.Object.transform, effects, true, 256);
+                List<Texture> textures = EffectTextures(engine.ParticleEffectNames, effects, packEffects, _particles);
+                _particleMeshes = new NextSekaiQuadMesh[textures.Count];
+                for (int i = 0; i < textures.Count; i++)
+                {
+                    string name = i == 0 ? "NextSekaiParticles" : "NextSekaiParticles" + i;
+                    _particleMeshes[i] = new NextSekaiQuadMesh(name, _stage.Object.transform, textures[i], true, 256);
+                }
+
+                if (textures.Count > 1)
+                {
+                    _layerOrders = new int[textures.Count][];
+                    for (int i = 0; i < textures.Count; i++) _layerOrders[i] = new int[256];
+                    _layerCounts = new int[textures.Count];
+                }
             }
             else if (particles)
             {
@@ -65,6 +87,9 @@ namespace OpenSekai.NextSekai.Live
         }
 
         public int QuadCount => _batch.Count;
+
+        /// <summary>The resource pack's hit effect atlases the particles draw with besides the built-in one.</summary>
+        public int PackEffectAtlasCount => _particleMeshes == null ? 0 : _particleMeshes.Length - 1;
 
         /// <summary>The resource pack's note slots drawn over the atlas.</summary>
         public int PackSlotCount => _skinPatch?.SlotCount ?? 0;
@@ -103,7 +128,7 @@ namespace OpenSekai.NextSekai.Live
             _stage.Upload(_batch.Corners, _batch.TextureRects, _batch.Colors, _batch.Order, _batch.Count);
             if (_particles == null) return;
             _particles.Emit(now);
-            _particleMesh.Upload(_particles.Corners, _particles.TextureRects, _particles.Colors, null, _particles.QuadCount);
+            UploadParticles(_particles.QuadCount);
         }
 
         /// <summary>Takes every particle effect off the stage: the run is over.</summary>
@@ -111,7 +136,60 @@ namespace OpenSekai.NextSekai.Live
         {
             if (_particles == null) return;
             _particles.Clear();
-            _particleMesh.Upload(_particles.Corners, _particles.TextureRects, _particles.Colors, null, 0);
+            UploadParticles(0);
+        }
+
+        /// <summary>
+        /// The built-in hit effect atlas, then each pack atlas an effect draws with, telling the particles which one
+        /// each effect takes.
+        /// </summary>
+        private static List<Texture> EffectTextures(IReadOnlyList<string> names, Texture builtIn, LiveHitEffectSkin pack,
+            SonolusParticles particles)
+        {
+            var textures = new List<Texture> { builtIn };
+            if (pack == null) return textures;
+            for (int i = 0; i < names.Count; i++)
+            {
+                string slot = SonolusParticleSlots.SlotOf(names[i]);
+                if (slot == null || !pack.TryGetAtlas(slot, out Texture2D atlas)) continue;
+                int layer = textures.IndexOf(atlas);
+                if (layer < 0)
+                {
+                    if (textures.Count > byte.MaxValue) continue;
+                    textures.Add(atlas);
+                    layer = textures.Count - 1;
+                }
+
+                particles.SetLayer(i, (byte)layer);
+            }
+
+            return textures;
+        }
+
+        /// <summary>
+        /// Writes the particles' quads into their textures' meshes. Their light adds up, so it does not matter which
+        /// mesh draws first.
+        /// </summary>
+        private void UploadParticles(int count)
+        {
+            float[] corners = _particles.Corners, rects = _particles.TextureRects;
+            byte[] colors = _particles.Colors;
+            if (_layerOrders == null)
+            {
+                _particleMeshes[0].Upload(corners, rects, colors, null, count);
+                return;
+            }
+
+            Array.Clear(_layerCounts, 0, _layerCounts.Length);
+            byte[] layers = _particles.Layers;
+            for (int q = 0; q < count; q++)
+            {
+                int layer = layers[q];
+                if (_layerCounts[layer] == _layerOrders[layer].Length) Array.Resize(ref _layerOrders[layer], _layerCounts[layer] * 2);
+                _layerOrders[layer][_layerCounts[layer]++] = q;
+            }
+
+            for (int i = 0; i < _particleMeshes.Length; i++) _particleMeshes[i].Upload(corners, rects, colors, _layerOrders[i], _layerCounts[i]);
         }
 
         public bool HasSprite(int spriteId) => _batch.HasSprite(spriteId);
@@ -142,11 +220,15 @@ namespace OpenSekai.NextSekai.Live
 
         public void Dispose()
         {
-            _particleMesh?.Dispose();
+            if (_particleMeshes != null)
+            {
+                foreach (NextSekaiQuadMesh mesh in _particleMeshes) mesh.Dispose();
+            }
+
             _stage.Dispose();
             _skinPatch?.Dispose();
             // The atlas's load took a reference to its bundle on device.
-            if (_particleMesh != null) AssetBundleUtility.UnloadAssetBundle(EFFECT_BUNDLE);
+            if (_particleMeshes != null) AssetBundleUtility.UnloadAssetBundle(_effectBundle);
         }
     }
 }

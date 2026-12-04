@@ -161,16 +161,23 @@ namespace OpenSekai.NextSekai.Live
             _aspect = (double)Screen.width / Math.Max(1, Screen.height);
             _level = _boot.Level.PlayableBy(engine);
             // The views come first: they make the resource pack's sounds the live's, which the sounds look for. They take
-            // the pack's note art too, which the stage draws with while they last (a failed start released it).
+            // the pack's note art and hit effects too, which the stage draws with while they last (a failed start
+            // released them), and the settings' hit effect set.
             LiveNoteSkin packNotes = _boot.Views?.NoteSkin;
+            LiveHitEffectSkin packEffects = _boot.Views?.HitFxSkin;
+            int effectSet = _boot.Views?.LiveSettingData?.NoteEffect ?? 0;
             CreateViews();
-            if (_views == null) packNotes = null;
+            if (_views == null)
+            {
+                packNotes = null;
+                packEffects = null;
+            }
             SoundManager.Instance.LoadSoundBundle(LiveConfig.LIVE_COMMON_SOUND_BUNDLE, true);
             SoundManager.Instance.LoadSoundBundle(LiveConfig.BUILTIN_HIT_SOUND_BUNDLE, true);
             _soundOutput = new NextSekaiSoundOutput(engine.EffectClipNames, _boot.IsAuto);
             _sounds = new SonolusSoundEffects(_soundOutput.Available, _soundOutput);
             _renderer = new NextSekaiQuadRenderer(engine, transform, _boot.NoteSkinIndex, _boot.LongNoteOpacity, _sounds,
-                packNotes: packNotes);
+                packNotes: packNotes, packEffects: packEffects, effectSet: effectSet);
             if (_views != null)
             {
                 _views.Attach(_renderer.Object);
@@ -257,6 +264,9 @@ namespace OpenSekai.NextSekai.Live
 
         /// <summary>The resource pack's note slots drawn over the stage's atlas.</summary>
         internal int PackSlotCount => _renderer?.PackSlotCount ?? 0;
+
+        /// <summary>The resource pack's hit effect atlases the particles draw with besides the built-in one.</summary>
+        internal int PackEffectAtlasCount => _renderer?.PackEffectAtlasCount ?? 0;
 
         /// <summary>The camera the stage is drawn with, in Sonolus screen units.</summary>
         public Camera StageCamera => _views != null ? _views.BaseCamera : _camera;
