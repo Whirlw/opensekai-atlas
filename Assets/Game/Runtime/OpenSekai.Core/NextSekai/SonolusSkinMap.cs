@@ -261,11 +261,13 @@ namespace OpenSekai.NextSekai
         /// <summary>
         /// The judgement line is the live view's judgeLine: the background quad carries the slab with its rim, ends
         /// and diamonds, the per-lane dividers carry its lane marks. The gradient strips and end borders upstream
-        /// draws on top are part of that art already. A coloured line tints the art toward its colour.
+        /// draws on top are part of that art already. A coloured line tints the art toward its colour, except purple:
+        /// it is the engine's default line (a stage without a colour of its own, sekai/lib/stage.py), so it is the art
+        /// as the live view draws it. Every other colour, and a fade from or to one, still shows.
         /// </summary>
         private static SonolusSpriteStyle Judgment(string name)
         {
-            float[] color = Word(name);
+            float[] color = Has(name, "Purple") ? null : Word(name);
             float[] tint = color == null ? _white : Mix(color, _white, 0.5f);
             if (name.StartsWith("Sekai Judgment Gradient", StringComparison.Ordinal)) return _hidden;
             if (name.StartsWith("Sekai Judgment Edge Left", StringComparison.Ordinal)) return _hidden;

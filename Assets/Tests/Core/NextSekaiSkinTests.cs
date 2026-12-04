@@ -338,6 +338,25 @@ namespace OpenSekai.Tests.Core
             Assert.That(order, Is.EqualTo(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }));
         }
 
+        // The engine's default judgement line is purple: drawn as the live view's own line, untinted. Other colours tint it.
+        [Test]
+        public void TheDefaultJudgementLineIsTheLiveViewsOwn()
+        {
+            foreach (string piece in new[] { "Background", "Center", "Edge" })
+            {
+                var purple = SonolusSpriteStyle.For($"Sekai Judgment {piece} Purple");
+                var plain = SonolusSpriteStyle.For($"Sekai Judgment {piece}");
+                Assert.That((purple.R, purple.G, purple.B), Is.EqualTo((1f, 1f, 1f)), piece);
+                Assert.That((purple.R, purple.G, purple.B, purple.A), Is.EqualTo((plain.R, plain.G, plain.B, plain.A)), piece);
+                var red = SonolusSpriteStyle.For($"Sekai Judgment {piece} Red");
+                Assert.That(red.G, Is.LessThan(0.9f), piece + " red is still red");
+            }
+
+            var line = SonolusSpriteStyle.For("Sekai Judgment Single Line Purple");
+            var standard = SonolusSpriteStyle.For("#JUDGMENT_LINE");
+            Assert.That((line.R, line.G, line.B), Is.EqualTo((standard.R, standard.G, standard.B)), "the single line is the rim");
+        }
+
         [TestCase("Sekai Normal Note Left", SonolusDrawLayer.Note)]
         [TestCase("Sekai Critical Flick Note Middle", SonolusDrawLayer.Note)]
         [TestCase("Sekai Normal Slide Note Right", SonolusDrawLayer.Note)]
