@@ -23,14 +23,18 @@ namespace OpenSekai.NextSekai
         private const int MAXIMUM_SCORE = ScoreGauge.MAXIMUM_SCORE;
 
         private readonly SonolusPlayRuntime _runtime;
+        private readonly bool _auto;
         private readonly int[] _pending;
         private int _pendingCount;
         private int _scored;
         private LiveScore _score;
 
-        public SonolusJudgmentTally(SonolusPlayRuntime runtime)
+        /// <param name="auto">An autoplay run: its Perfect judgments count as auto, as ScoreLogic counts NoteResult.Auto,
+        /// so the result shows them as autoplay and the run earns no clear award.</param>
+        public SonolusJudgmentTally(SonolusPlayRuntime runtime, bool auto = false)
         {
             _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
+            _auto = auto;
             var archetypes = runtime.Engine.Archetypes;
             _pending = new int[runtime.LevelEntityCount];
             for (int e = 0; e < runtime.LevelEntityCount; e++)
@@ -76,7 +80,8 @@ namespace OpenSekai.NextSekai
             switch (judgment)
             {
                 case JUDGMENT_PERFECT:
-                    _score.perfectCount++;
+                    if (_auto) _score.autoCount++;
+                    else _score.perfectCount++;
                     _score.totalScore += baseScore;
                     break;
                 case JUDGMENT_GREAT:

@@ -107,7 +107,7 @@
 - `PlayService.PrepareChart` 对 NextRUSH+ 谱面（服务器临时游玩和已入库的都算）先做兼容预检：报告里出现第 3.1 节任一实体，且没有无效数据和未知实体（`NextRushCompatibilityReport.IsDynamicStagePlayable`）时，直接把原始关卡数据读成 `SonolusLevel` 交给新引擎，不经 `NextRushChartLoader`；否则照旧编译。`NextRushChartLoader` 本身仍拒绝动态舞台。`SonolusLevelInstaller` 入库时对这类谱面跳过原引擎的编译检查。
 - 动态舞台暂不支持练习、段位、无变速、死亡和完美模式，开局时直接拒绝。
 - 开局时先加载引擎（`NextSekaiEngineCache`，节点图在线程池解析，一个进程只加载一次），再把开局数据（`NextSekaiBootData`）写进 `NextSekaiBoot` 静态槽，切到 `NextSekaiLive` 场景（`SceneManager.Scene.NextSekaiLive`）。和 `Core` 一样从曲库直接进入，结束后经 `TransitionBlank` 回到曲库或服务器详情页。
-- 成绩经 `PlayResultHandoff` 返回，曲库和服务器页照常显示结算。按第 7 节决策 3 不上 Rank；单独的规则标识定下来之前，也不写游玩历史和 Best 30。
+- 成绩经 `PlayResultHandoff` 返回，曲库和服务器页照常显示结算。按第 7 节决策 3 不上 Rank；单独的规则标识定下来之前，也不写游玩历史和 Best 30。结果带 `PlayResult.IsDynamicStage` 标记，结算页按「未记录」显示（`RankingEligibility.DynamicStage`，自动演奏仍显示为自动演奏），Ranking Score 只展示当前总分。自动演奏的判定和原引擎一样计入「自动判定」（`autoCount`），不算 Perfect。
 
 ### 4.5 每帧流程
 

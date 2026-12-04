@@ -59,7 +59,8 @@ namespace OpenSekai.Tests.PlayMode
             var result = PlayResultHandoff.Take();
             Assert.That(result.Kind, Is.EqualTo(PlayResultKind.Completed), result.Message);
             Assert.That(result.TotalCombo, Is.GreaterThan(0));
-            Assert.That(result.Perfect, Is.EqualTo(result.TotalCombo));
+            Assert.That(result.AutoCount, Is.EqualTo(result.TotalCombo));
+            Assert.That(result.IsDynamicStage, Is.True);
             Assert.That(result.Score, Is.EqualTo(1_000_000));
             Assert.That(shot, Is.EqualTo(_snapshots.Length));
         }

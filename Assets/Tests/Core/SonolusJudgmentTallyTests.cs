@@ -34,12 +34,13 @@ namespace OpenSekai.Tests.Core
         {
             var runtime = Prepare("color-demo");
             var autoplay = new SonolusAutoplay(runtime);
-            var tally = new SonolusJudgmentTally(runtime);
+            var tally = new SonolusJudgmentTally(runtime, auto: true);
             Run(runtime, tally, autoplay);
 
             var score = tally.Score;
             Assert.That(tally.Remaining, Is.Zero);
-            Assert.That(score.perfectCount, Is.EqualTo(tally.NoteCount));
+            Assert.That(score.autoCount, Is.EqualTo(tally.NoteCount), "autoplay counts its notes as auto, as ScoreLogic does");
+            Assert.That(score.perfectCount, Is.Zero);
             Assert.That(score.totalScore, Is.EqualTo(1_000_000));
             Assert.That(score.maxCombo, Is.EqualTo(tally.NoteCount));
         }

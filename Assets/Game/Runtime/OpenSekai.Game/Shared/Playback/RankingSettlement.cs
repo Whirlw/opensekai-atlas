@@ -6,7 +6,7 @@ using OpenSekai.Shared.Scoring;
 namespace OpenSekai.Shared.Playback
 {
     public enum ClearAward { None, Clear, FullCombo, AllPerfect }
-    public enum RankingEligibility { Eligible, Auto, Incomplete, TestPlay, MissingChart, UnknownRules, InvalidChart, LoadError, Unranked, BelowRankC, Practice }
+    public enum RankingEligibility { Eligible, Auto, Incomplete, TestPlay, MissingChart, UnknownRules, InvalidChart, LoadError, Unranked, BelowRankC, Practice, DynamicStage }
     public enum HistorySaveState { NotRecorded, Saved, SaveFailed }
 
     public static class RankingRules

@@ -112,7 +112,7 @@ namespace OpenSekai.NextSekai.Live
             _renderer = new NextSekaiQuadRenderer(engine, transform);
             _runtime = new SonolusPlayRuntime(engine, Playable(engine, _boot.Level), _renderer, aspect, options);
             _runtime.Prepare();
-            _tally = new SonolusJudgmentTally(_runtime);
+            _tally = new SonolusJudgmentTally(_runtime, _boot.IsAuto);
             _autoplay = _boot.IsAuto ? new SonolusAutoplay(_runtime) : null;
             _input = _boot.IsAuto ? null : new NextSekaiTouchInput(aspect);
             _lastNoteTime = LastNoteTime(_runtime);
@@ -212,7 +212,7 @@ namespace OpenSekai.NextSekai.Live
             SoundManager.Instance.StopIngame();
             LiveScore score = _tally?.Score ?? default;
             ReturnToLibrary(new PlayResult(kind, _boot.IsAuto, _boot.PackageDirectory, _boot.Title, _boot.PlayLevel, score,
-                difficulty: _boot.Difficulty));
+                difficulty: _boot.Difficulty).AsDynamicStage());
         }
 
         private void ReturnToLibrary(PlayResult result)
