@@ -1,5 +1,6 @@
 using System;
 using OpenSekai.Shared.Live.Simulation;
+using OpenSekai.Shared.UI;
 using Sekai;
 using Sekai.Core.Live;
 using Sekai.Live;
@@ -8,10 +9,11 @@ using UnityEngine;
 namespace OpenSekai.NextSekai.Live
 {
     /// <summary>
-    /// The original live's own views around the dynamic stage: the background (the chart's movie, the shop stage or
-    /// the cover), the score, combo, life and judgement text, and the result effect, each with the resource pack's
-    /// skins. The engine draws the stage itself, so the views' lane, their note-show-rate line and the pause button
-    /// are left out. The views run on the controller's clock and show the tally's score; they judge nothing.
+    /// The original live's own views around the dynamic stage: the song's info page, the background (the chart's
+    /// movie, the shop stage or the cover), the score, combo, life and judgement text, the pause button and the
+    /// resume countdown, and the result effect, each with the resource pack's skins. The engine draws the stage
+    /// itself, so the views' lane and their note-show-rate line are left out. The views run on the controller's
+    /// clock and show the tally's score; they judge nothing, and the pause button only asks the controller.
     /// </summary>
     /// <remarks>
     /// The host takes over its boot, makes it the retained live boot (UserDataManager.FreeLiveBootData) and releases
@@ -30,7 +32,11 @@ namespace OpenSekai.NextSekai.Live
         private JudgmentView _judgment;
         private JudgmentDescriptionView _description;
         private Transform _stageRoot;
+        private MusicInfoView _musicInfo;
         private bool _auto;
+
+        /// <summary>The views' pause button was pressed.</summary>
+        public event Action PauseRequested;
 
         /// <summary>
         /// Builds the views under <paramref name="parent"/> and sets them up. On failure the host is gone and its
@@ -86,10 +92,9 @@ namespace OpenSekai.NextSekai.Live
 
             _judgment = _front.GetComponentInChildren<JudgmentView>(true);
             _description = _front.GetComponentInChildren<JudgmentDescriptionView>(true);
+            _musicInfo = _front.GetComponentInChildren<MusicInfoView>(true);
             Hide<LaneView>();
             Hide<NoteShowRateView>();
-            // No pause yet: the button shows as unavailable, as in a 段位 song that allows none.
-            _front.GetComponentInChildren<LifeView>(true)?.Setup(null, null);
 
             _stageRoot = new GameObject("NextSekaiStage").transform;
             _stageRoot.SetParent(BaseCamera.transform, false);
@@ -116,15 +121,81 @@ namespace OpenSekai.NextSekai.Live
             }
         }
 
-        /// <summary>The views' intro and fade-in, at <paramref name="timeline"/> (seconds on the audio file).</summary>
-        public void StartViews(double timeline, LiveScore score)
+        /// <summary>
+        /// The views' intro at <paramref name="timeline"/> (seconds on the audio file): the song's info page when the
+        /// settings show it, with an empty score under it.
+        /// </summary>
+        public void BeginIntro(double timeline, LiveScore score)
         {
-            float time = (float)timeline;
-            LiveViewExt.MusicStart(_views, time);
-            LiveViewExt.RhythmGameStart(_views);
+            state = LiveControllerState.None;
+            LiveViewExt.MusicStart(_views, (float)timeline);
             LiveViewExt.SetupScore(_views, score);
             LiveViewExt.UpdateCombo(_views, score);
+        }
+
+        /// <summary>Whether the info page is done: it has faded out, or it was never shown.</summary>
+        public bool IsIntroFinished => LiveViewExt.IsIntroFinished(_views);
+
+        /// <summary>How long the info page stays up; 0 when it is not shown.</summary>
+        public float IntroDurationSeconds => LiveViewExt.IntroDurationSeconds(_views);
+
+        /// <summary>The info page is gone: the HUD fades in and the pause button takes touches.</summary>
+        public void StartRhythmGame()
+        {
+            LiveViewExt.RhythmGameStart(_views);
             state = LiveControllerState.Playing;
+        }
+
+        /// <summary>The run is paused: the views' effects stop where they are.</summary>
+        public void PauseViews()
+        {
+            state = LiveControllerState.Pause;
+            LiveViewExt.Pause(_views);
+        }
+
+        /// <summary>The resume countdown, over the paused stage.</summary>
+        public void CountDown()
+        {
+            state = LiveControllerState.ResumeCountDown;
+            LiveViewExt.Countdown(_views);
+        }
+
+        /// <summary>The run goes on at <paramref name="timeline"/>.</summary>
+        public void ResumeViews(double timeline)
+        {
+            state = LiveControllerState.Playing;
+            LiveViewExt.Resume(_views, (float)timeline);
+        }
+
+        /// <summary>The run starts over: the views clear what the last one left, before <see cref="BeginIntro"/>.</summary>
+        public void RetryViews()
+        {
+            state = LiveControllerState.None;
+            LiveViewExt.Retry(_views);
+        }
+
+        /// <summary>What the pause card names: the song, its difficulty, and the jacket the info page loaded.</summary>
+        public LivePauseInfo PauseInfo()
+        {
+            var boot = (FreeLiveBootData)BootData;
+            LiveMusicData music = boot.MusicData;
+            string title = music?.Music?.title;
+            if (string.IsNullOrWhiteSpace(title)) title = boot.CustomMusicScoreTitle;
+            var info = new LivePauseInfo
+            {
+                Title = title ?? string.Empty,
+                Charter = boot.CustomMusicScoreAuthorName ?? string.Empty,
+                Difficulty = music?.DifficultyString ?? string.Empty,
+                Level = music?.PlayLevel ?? 0,
+                IsAuto = boot.IsAuto,
+            };
+            if (_musicInfo != null)
+            {
+                info.Jacket = _musicInfo.JacketTexture;
+                info.Accent = _musicInfo.Accent;
+            }
+
+            return info;
         }
 
         /// <summary>The music started: the chart's movie, if any, starts with it.</summary>
@@ -183,11 +254,12 @@ namespace OpenSekai.NextSekai.Live
             if (scale.x != size || scale.y != size) _stageRoot.localScale = new Vector3(size, size, 1f);
         }
 
-        // The controller has its own back key; the views have no pause yet.
-        protected override void OnPause()
-        {
-        }
+        // The pause button: the controller pauses the run, or leaves it be when it cannot pause now.
+        protected override void OnPause() => RaisePauseRequested();
 
+        private void RaisePauseRequested() => PauseRequested?.Invoke();
+
+        // The controller has its own back key.
         protected override void OnBackKey()
         {
         }

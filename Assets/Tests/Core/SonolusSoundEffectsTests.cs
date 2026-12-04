@@ -118,6 +118,68 @@ namespace OpenSekai.Tests.Core
         }
 
         [Test]
+        public void APauseQuietsTheLoopsAndKeepsTheSchedule()
+        {
+            var recorder = new Recorder();
+            var sounds = Create(recorder);
+            int held = sounds.PlayLooped(0, double.NaN);
+            sounds.Play(2, 5.0, 0);
+            int scheduled = sounds.PlayLooped(1, 3.0);
+
+            sounds.Pause();
+            Assert.That(recorder.Stopped, Is.EqualTo(new[] { 1u }));
+            Assert.That(sounds.OpenLoops, Is.EqualTo(1), "still open");
+            sounds.Resume();
+            Assert.That(recorder.Played.Count(p => p.loop && p.clip == 0), Is.EqualTo(2), "plays again");
+            sounds.Update(5.0);
+            Assert.That(recorder.Played.Count(p => !p.loop), Is.EqualTo(1), "the schedule waited");
+            Assert.That(sounds.OpenLoops, Is.EqualTo(2));
+
+            sounds.StopLooped(held, double.NaN);
+            sounds.StopLooped(scheduled, double.NaN);
+            Assert.That(recorder.Stopped, Is.EqualTo(new[] { 1u, 2u, 3u }));
+            Assert.That(sounds.OpenLoops, Is.Zero);
+        }
+
+        [Test]
+        public void ALoopStoppedWhilePausedNeverPlaysAgain()
+        {
+            var recorder = new Recorder();
+            var sounds = Create(recorder);
+            int handle = sounds.PlayLooped(0, double.NaN);
+            sounds.Pause();
+            sounds.StopLooped(handle, double.NaN);
+            sounds.Resume();
+
+            Assert.That(recorder.Played.Count, Is.EqualTo(1));
+            Assert.That(recorder.Stopped, Is.EqualTo(new[] { 1u }), "stopped once, by the pause");
+            Assert.That(sounds.OpenLoops, Is.Zero);
+        }
+
+        // A retry starts the clock over from before the first note: a clip played late in the last run must not keep
+        // the same clip quiet in the new one.
+        [Test]
+        public void AResetStartsOverFromAnEarlierTime()
+        {
+            var recorder = new Recorder();
+            var sounds = Create(recorder);
+            sounds.BeginFrame(30.0);
+            sounds.Play(0, double.NaN, 0.02);
+            sounds.Play(1, 40.0, 0);
+            sounds.PlayLooped(2, double.NaN);
+
+            sounds.Reset();
+            sounds.BeginFrame(-2.0);
+            sounds.Play(0, double.NaN, 0.02);
+            sounds.Update(50.0);
+
+            Assert.That(recorder.Played.Count(p => p.clip == 0), Is.EqualTo(2));
+            Assert.That(recorder.Played.Count(p => p.clip == 1), Is.Zero, "the old schedule is gone");
+            Assert.That(sounds.OpenLoops, Is.Zero);
+            Assert.That(sounds.Pending, Is.Zero);
+        }
+
+        [Test]
         public void AClipWithoutASoundIsReportedMissingAndNeverPlays()
         {
             var recorder = new Recorder();

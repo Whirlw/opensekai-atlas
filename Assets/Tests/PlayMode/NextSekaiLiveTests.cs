@@ -62,7 +62,12 @@ namespace OpenSekai.Tests.PlayMode
         [UnityTest]
         public IEnumerator AutoplayPlaysADynamicStageLevelAmongTheLivesViews() => Play(CreateViews());
 
-        private static IEnumerator Play(FreeLiveBootData views)
+        // Paused in the middle, the run stands still under the pause card, counts down after resuming and goes on
+        // from where it stopped; a retry from a second pause plays the level again from the start to a full score.
+        [UnityTest]
+        public IEnumerator APauseHoldsTheRunAndARetryStartsItOver() => Play(CreateViews(), pause: true);
+
+        private static IEnumerator Play(FreeLiveBootData views, bool pause = false)
         {
             SonolusLevel level;
             using (var stream = File.OpenRead(Path.Combine("Tools/fixtures/next-sekai-stage", LEVEL, "level-data.json.gz")))
@@ -83,13 +88,32 @@ namespace OpenSekai.Tests.PlayMode
             Directory.CreateDirectory(output);
             NextSekaiLiveController live = null;
             string suffix = views != null ? "-views" : "";
-            int shot = 0, mostParticles = 0;
-            float until = Time.realtimeSinceStartup + 60f;
+            int shot = pause ? _snapshots.Length : 0, mostParticles = 0;
+            bool sawIntro = false, retried = false;
+            float until = Time.realtimeSinceStartup + 90f;
             while (PlayResultHandoff.Pending == null)
             {
-                Assert.That(Time.realtimeSinceStartup, Is.LessThan(until), "the level should end within a minute");
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(until), "the level should end within a minute and a half");
                 if (live == null) live = Object.FindFirstObjectByType<NextSekaiLiveController>();
                 if (live != null) mostParticles = Math.Max(mostParticles, live.ParticleCount);
+                if (live != null && live.IsInIntro)
+                {
+                    sawIntro = true;
+                    Assert.That(live.EngineTime, Is.LessThan(-1.0), "the clock waits at the start under the info page");
+                }
+
+                if (pause && !retried && live != null && live.EngineTime >= 3.0)
+                {
+                    yield return PauseAndResume(live);
+                    live.Pause();
+                    Assert.That(live.IsPaused, Is.True);
+                    live.Retry();
+                    Assert.That(live.IsPaused, Is.False);
+                    Assert.That(live.EngineTime, Is.LessThan(0.0), "the level starts over");
+                    Assert.That(live.ParticleCount, Is.Zero);
+                    retried = true;
+                }
+
                 if (live != null && shot < _snapshots.Length && live.EngineTime >= _snapshots[shot])
                 {
                     if (views != null)
@@ -108,7 +132,13 @@ namespace OpenSekai.Tests.PlayMode
                 yield return null;
             }
 
-            if (views != null) Assert.That(UserDataManager.Instance.FreeLiveBootData, Is.SameAs(views), "the retained boot");
+            if (views != null)
+            {
+                Assert.That(UserDataManager.Instance.FreeLiveBootData, Is.SameAs(views), "the retained boot");
+                Assert.That(sawIntro, Is.True, "the song's info page came first");
+            }
+
+            Assert.That(retried, Is.EqualTo(pause));
             var result = PlayResultHandoff.Take();
             Assert.That(result.Kind, Is.EqualTo(PlayResultKind.Completed), result.Message);
             Assert.That(result.TotalCombo, Is.GreaterThan(0));
@@ -118,6 +148,34 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(shot, Is.EqualTo(_snapshots.Length));
             Assert.That(mostParticles, Is.GreaterThan(0), "the hits light up");
             Assert.That(live.ParticleCount, Is.Zero, "the light goes out with the run");
+        }
+
+        private static IEnumerator PauseAndResume(NextSekaiLiveController live)
+        {
+            live.Pause();
+            Assert.That(live.IsPaused, Is.True);
+            Assert.That(GameObject.Find("LivePausePanel"), Is.Not.Null, "the pause card");
+            double held = live.EngineTime;
+            int particles = live.ParticleCount;
+            for (int i = 0; i < 30; i++) yield return null;
+            Assert.That(live.EngineTime, Is.EqualTo(held), "the clock stands still");
+            Assert.That(live.ParticleCount, Is.EqualTo(particles), "the hits' light stays as it was");
+
+            live.ResumeFromPause();
+            Assert.That(live.IsPaused, Is.True, "counting down");
+            float countdown = Time.realtimeSinceStartup;
+            while (live.IsPaused)
+            {
+                Assert.That(live.EngineTime, Is.EqualTo(held));
+                Assert.That(Time.realtimeSinceStartup - countdown, Is.LessThan(5f), "the countdown ends");
+                yield return null;
+            }
+
+            Assert.That(Time.realtimeSinceStartup - countdown, Is.GreaterThanOrEqualTo(2.9f), "three seconds");
+            yield return null;
+            yield return null;
+            Assert.That(live.EngineTime, Is.GreaterThan(held), "the run goes on");
+            Assert.That(live.EngineTime, Is.LessThan(held + 0.5), "from where it stopped");
         }
 
         /// <summary>The views' boot the library makes for a dynamic-stage live (LegacyLiveBootAdapter.CreateStageViews), without a package.</summary>
@@ -138,7 +196,7 @@ namespace OpenSekai.Tests.PlayMode
             boot.MusicData.Music = new MasterMusic { id = 0, title = LEVEL };
             boot.MusicData.Difficulty = new MasterMusicDifficulty { id = MasterMusicDifficulty.INVALID_ID, musicDifficulty = "master" };
             boot.MusicData.Score = new MasterPlayLevelScore { liveType = LiveType.solo.ToString() };
-            boot.MusicData.PlayStartEffectEnabled = false;
+            boot.MusicData.PlayStartEffectEnabled = true;
             return boot;
         }
 

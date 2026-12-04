@@ -4,11 +4,11 @@ using CP;
 using CriWare;
 using OpenSekai.Shared.Live.Simulation;
 using OpenSekai.Shared.Playback;
+using OpenSekai.Shared.UI;
 using Sekai;
 using Sekai.Core.Live;
 using Sekai.Live;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using SonolusLevel = OpenSekai.NextSekai.SonolusLevel;
 
 namespace OpenSekai.NextSekai.Live
@@ -18,8 +18,12 @@ namespace OpenSekai.NextSekai.Live
     /// player's touches (or autoplay's), draws what it draws and hands the score back to the library.
     /// </summary>
     /// <remarks>
-    /// The clock is the chart's own time (level second zero is the audio file's bgmOffset). It runs free for a
-    /// run-in before the music and after it, and follows the audio clock while the music plays. The engine runs
+    /// The clock is the chart's own time (level second zero is the audio file's bgmOffset). With the original live's
+    /// views it waits at the start while the song's info page is up; then it runs free for a run-in before the music
+    /// and after it, and follows the audio clock while the music plays. A pause (the views' pause button, the back
+    /// key, or the system taking the screen) stops the clock, the music and the hold loops and opens the original
+    /// live's pause card: resuming counts down three seconds first, a retry starts the level over in the same
+    /// scene, and quitting counts as retired. The engine runs
     /// on that time minus the judge offset; it draws on the same time, so the visual latency setting does not
     /// apply yet. When the library sends the original live's views along (<see cref="NextSekaiBootData.Views"/>),
     /// the stage is drawn among them, over the live's background and under its score, and a completed run plays
@@ -33,17 +37,33 @@ namespace OpenSekai.NextSekai.Live
         private const double END_MARGIN_SECONDS = 2.0;
         private const double LAST_NOTE_TIMEOUT_SECONDS = 10.0;
         private const double MAX_FREE_STEP_SECONDS = 0.1;
+        private const double RESUME_COUNTDOWN_SECONDS = 3.0;
+
+        // How long the info page may hold the start at most, as in the original live (LiveStart's wait).
+        private const double INTRO_WAIT_SECONDS = 6.0;
+        private const double INTRO_WAIT_SLACK_SECONDS = 1.0;
 
         private enum Phase
         {
             Loading,
+
+            /// <summary>The song's info page is up; the clock waits at the start.</summary>
+            Intro,
             RunIn,
             Playing,
             Free,
+            Paused,
+
+            /// <summary>The resume countdown; the clock still waits.</summary>
+            CountDown,
             Finished,
         }
 
         private NextSekaiBootData _boot;
+        private SonolusEngine _engine;
+        private SonolusLevel _level;
+        private Dictionary<string, double> _options;
+        private double _aspect;
         private Camera _camera;
         private NextSekaiViewHost _views;
         private NextSekaiQuadRenderer _renderer;
@@ -56,6 +76,12 @@ namespace OpenSekai.NextSekai.Live
         private TimingCompensation _compensation;
         private Phase _phase = Phase.Loading;
         private bool _hasMusic;
+        private ILivePauseMenu _pauseMenu;
+
+        // The phase a pause interrupted, and when the countdown back to it ends (real time).
+        private Phase _resumePhase;
+        private double _countdownEnd;
+        private double _introEnd;
 
         // Seconds on the audio file's timeline (chart time + bgmOffset), as the original live keeps it.
         private double _timeline;
@@ -123,7 +149,8 @@ namespace OpenSekai.NextSekai.Live
 
         private void Begin(SonolusEngine engine)
         {
-            var options = new Dictionary<string, double>
+            _engine = engine;
+            _options = new Dictionary<string, double>
             {
                 ["#NOTE_SPEED"] = Math.Clamp(_boot.NoteSpeed, 1.0, 12.0),
                 ["#MIRROR"] = _boot.IsMirror ? 1 : 0,
@@ -131,7 +158,8 @@ namespace OpenSekai.NextSekai.Live
                 // of playing them on the frame that judges them.
                 ["#EFFECT_AUTO"] = _boot.IsAuto ? 1 : 0,
             };
-            double aspect = (double)Screen.width / Math.Max(1, Screen.height);
+            _aspect = (double)Screen.width / Math.Max(1, Screen.height);
+            _level = _boot.Level.PlayableBy(engine);
             // The views come first: they make the resource pack's sounds the live's, which the sounds look for.
             CreateViews();
             SoundManager.Instance.LoadSoundBundle(LiveConfig.LIVE_COMMON_SOUND_BUNDLE, true);
@@ -144,14 +172,25 @@ namespace OpenSekai.NextSekai.Live
                 _views.Attach(_renderer.Object);
                 // The views' cameras draw the whole live; the scene's camera only clears the screen under them.
                 _camera.cullingMask = 0;
+                _views.PauseRequested += Pause;
             }
 
-            _runtime = new SonolusPlayRuntime(engine, _boot.Level.PlayableBy(engine), _renderer, aspect, options);
+            _input = _boot.IsAuto ? null : new NextSekaiTouchInput(_aspect);
+            StartRun();
+        }
+
+        /// <summary>Runs the level from the start: at the beginning, and again for each retry.</summary>
+        private void StartRun()
+        {
+            if (_tally != null && _views != null) _tally.Judged -= OnJudged;
+            _runtime = new SonolusPlayRuntime(_engine, _level, _renderer, _aspect, _options);
             _runtime.Prepare();
             _tally = new SonolusJudgmentTally(_runtime, _boot.IsAuto);
             _autoplay = _boot.IsAuto ? new SonolusAutoplay(_runtime) : null;
-            _input = _boot.IsAuto ? null : new NextSekaiTouchInput(aspect);
+            _input?.Reset();
             _lastNoteTime = LastNoteTime(_runtime);
+            _logicTime = double.NegativeInfinity;
+            _judgedAt = double.NaN;
 
             double start = -RUN_IN_SECONDS;
             _timeline = start + _boot.BgmOffset;
@@ -164,12 +203,17 @@ namespace OpenSekai.NextSekai.Live
                 _hasMusic = SoundManager.Instance.GetIngameStatus() != CriAtomExPlayback.Status.Error;
             }
 
-            _phase = Phase.RunIn;
-            if (_views != null)
+            if (_views == null)
             {
-                _tally.Judged += OnJudged;
-                _views.StartViews(_timeline, _tally.Score);
+                _phase = Phase.RunIn;
+                return;
             }
+
+            _tally.Judged += OnJudged;
+            _views.BeginIntro(_timeline, _tally.Score);
+            _introEnd = Time.realtimeSinceStartupAsDouble + Math.Max(INTRO_WAIT_SECONDS, _views.IntroDurationSeconds) +
+                INTRO_WAIT_SLACK_SECONDS;
+            _phase = Phase.Intro;
         }
 
         /// <summary>
@@ -222,14 +266,37 @@ namespace OpenSekai.NextSekai.Live
             }
 
             if (_phase == Phase.Loading || _phase == Phase.Finished) return;
-            if (Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+            if (NativeInput.BackPressedThisFrame && !DialogBase.OwnsHardwareBack) OnBackKey();
+            switch (_phase)
             {
-                Finish(PlayResultKind.Retired);
-                return;
+                case Phase.Paused:
+                    return;
+
+                case Phase.CountDown:
+                    if (Time.realtimeSinceStartupAsDouble < _countdownEnd) return;
+                    ResumeRun();
+                    break;
+
+                case Phase.Intro:
+                    // The stage's first frame goes up under the page, which fades out over it.
+                    if (double.IsNegativeInfinity(_logicTime)) Step();
+                    if (_phase == Phase.Intro && (_views.IsIntroFinished || Time.realtimeSinceStartupAsDouble >= _introEnd))
+                    {
+                        _phase = Phase.RunIn;
+                        _views.StartRhythmGame();
+                    }
+
+                    return;
             }
 
             AdvanceClock();
             _views?.Draw(_timeline);
+            Step();
+        }
+
+        /// <summary>Runs the engine for the frame at the clock's time, and ends the run once it is over.</summary>
+        private void Step()
+        {
             double logic = _timeline - _boot.BgmOffset - _compensation.LogicDelaySeconds;
             if (logic <= _logicTime) return;
             double delta = double.IsNegativeInfinity(_logicTime) ? 0.0 : logic - _logicTime;
@@ -254,6 +321,7 @@ namespace OpenSekai.NextSekai.Live
                 Debug.LogException(exception);
                 _sounds.StopAll();
                 _renderer.ClearParticles();
+                _pauseMenu?.Hide();
                 SoundManager.Instance.StopIngame();
                 ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory,
                     FormattableString.Invariant($"动态舞台引擎在 {logic:0.0} 秒处出错，已停止游玩。")));
@@ -306,10 +374,90 @@ namespace OpenSekai.NextSekai.Live
 
         private void AdvanceFree() => _timeline += Math.Min(Time.unscaledDeltaTime, MAX_FREE_STEP_SECONDS);
 
+        /// <summary>Whether the run is paused or counting down back to play.</summary>
+        internal bool IsPaused => _phase == Phase.Paused || _phase == Phase.CountDown;
+
+        /// <summary>Whether the song's info page holds the start.</summary>
+        internal bool IsInIntro => _phase == Phase.Intro;
+
+        // The back key, as in the original live: it pauses, and resumes from the pause card. The info page waits.
+        private void OnBackKey()
+        {
+            if (_phase == Phase.Paused) ResumeFromPause();
+            else Pause();
+        }
+
+        /// <summary>
+        /// Pauses the run and opens the pause card. Only while it plays (from the run-in to the end) or counts down
+        /// back to it; otherwise nothing happens.
+        /// </summary>
+        internal void Pause()
+        {
+            if (_phase != Phase.RunIn && _phase != Phase.Playing && _phase != Phase.Free && _phase != Phase.CountDown) return;
+            if (_phase != Phase.CountDown) _resumePhase = _phase;
+            _phase = Phase.Paused;
+            // Before the music the prepared playback waits on its own; resuming it would start it early.
+            if (_resumePhase == Phase.Playing) SoundManager.Instance.Pause();
+            _sounds.Pause();
+            _views?.PauseViews();
+            _pauseMenu ??= LivePauseMenus.Create(transform);
+            LivePauseInfo info = _views != null ? _views.PauseInfo() : new LivePauseInfo { Title = _boot.Title, IsAuto = _boot.IsAuto };
+            _pauseMenu.Show(info, ResumeFromPause, Retry, Quit);
+        }
+
+        /// <summary>Closes the pause card and counts down back to play.</summary>
+        internal void ResumeFromPause()
+        {
+            if (_phase != Phase.Paused) return;
+            _pauseMenu?.Hide();
+            _phase = Phase.CountDown;
+            _countdownEnd = Time.realtimeSinceStartupAsDouble + RESUME_COUNTDOWN_SECONDS;
+            _views?.CountDown();
+        }
+
+        private void ResumeRun()
+        {
+            _phase = _resumePhase;
+            if (_phase == Phase.Playing) SoundManager.Instance.Resume();
+            _sounds.Resume();
+            _views?.ResumeViews(_timeline);
+        }
+
+        /// <summary>Starts the level over, from the pause card.</summary>
+        internal void Retry()
+        {
+            if (_phase == Phase.Loading || _phase == Phase.Finished) return;
+            _pauseMenu?.Hide();
+            _sounds.Reset();
+            _renderer.ClearParticles();
+            SoundManager.Instance.StopIngame();
+            _views?.RetryViews();
+            StartRun();
+        }
+
+        private void Quit()
+        {
+            _pauseMenu?.Hide();
+            Finish(PlayResultKind.Retired);
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) Pause();
+        }
+
+        // The notification shade or a call overlay takes the focus without pausing the app; the live stops for them
+        // too, as the original does. Not in the editor, where clicking another window would pause every test play.
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused && !Application.isEditor) Pause();
+        }
+
         private void Finish(PlayResultKind kind)
         {
             if (_phase == Phase.Finished) return;
             _phase = Phase.Finished;
+            _pauseMenu?.Hide();
             _sounds?.StopAll();
             // The stage stays as it was under the result effect; the hits' light goes out with the run.
             _renderer?.ClearParticles();
@@ -350,6 +498,7 @@ namespace OpenSekai.NextSekai.Live
             _sounds?.StopAll();
             ReleaseViews();
             if (_tally != null && _views != null) _tally.Judged -= OnJudged;
+            if (_views != null) _views.PauseRequested -= Pause;
             _renderer?.Dispose();
             _input?.Dispose();
         }

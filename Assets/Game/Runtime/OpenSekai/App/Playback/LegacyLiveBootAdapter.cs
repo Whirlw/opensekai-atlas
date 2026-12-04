@@ -125,8 +125,8 @@ namespace OpenSekai.App.Playback
             };
             boot.MusicData.IsUseCustomScore = true;
             boot.MusicData.CustomPlayLevel = entry.Manifest.playLevel;
-            // The stage starts with its own run-in; the song's info page would cover it.
-            boot.MusicData.PlayStartEffectEnabled = false;
+            // The song's info page, as before an ordinary live; the stage's run-in starts once it is gone.
+            boot.MusicData.PlayStartEffectEnabled = !settings.SkipsCustomMusicScoreMusicInfo;
             return boot;
         }
 

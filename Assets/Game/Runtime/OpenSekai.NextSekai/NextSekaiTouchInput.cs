@@ -12,7 +12,8 @@ namespace OpenSekai.NextSekai.Live
     /// The player's fingers as the dynamic-stage engine reads them: Sonolus screen units (y from -1 at the bottom
     /// to 1 at the top, x scaled by the aspect ratio), a stable id per finger, started on the first frame and ended
     /// on the last, and times on the engine's clock. An event's time is carried back from the frame's clock by the
-    /// same rule as the original live (InputTimeMapping.FromClock: up to 250 ms, never ahead of the frame).
+    /// same rule as the original live (InputTimeMapping.FromClock: up to 250 ms, never ahead of the frame). A
+    /// finger that disappears without an end (lifted during a pause) ends on the next frame where it was last seen.
     /// Allocates nothing per frame.
     /// </summary>
     internal sealed class NextSekaiTouchInput : IDisposable
@@ -28,6 +29,7 @@ namespace OpenSekai.NextSekai.Live
         private readonly double[] _lastXs = new double[MAXIMUM_TOUCHES];
         private readonly double[] _lastYs = new double[MAXIMUM_TOUCHES];
         private readonly bool[] _seen = new bool[MAXIMUM_TOUCHES];
+        private readonly bool[] _reported = new bool[MAXIMUM_TOUCHES];
         private int _tracked;
         private readonly bool _simulating;
 
@@ -49,7 +51,11 @@ namespace OpenSekai.NextSekai.Live
         /// <param name="frameClock">Time.realtimeSinceStartupAsDouble read this frame, the clock input events use.</param>
         public ReadOnlySpan<SonolusTouch> Read(double engineTime, double frameClock, double deltaTime)
         {
-            for (int i = 0; i < _tracked; i++) _seen[i] = false;
+            for (int i = 0; i < _tracked; i++)
+            {
+                _seen[i] = false;
+                _reported[i] = false;
+            }
             int count = 0;
             var active = NativeInput.ActiveTouches;
             for (int i = 0; i < active.Count && count < MAXIMUM_TOUCHES; i++)
@@ -77,6 +83,7 @@ namespace OpenSekai.NextSekai.Live
                 }
 
                 _seen[slot] = true;
+                _reported[slot] = true;
                 double dx = x - _lastXs[slot];
                 double dy = y - _lastYs[slot];
                 double vx = deltaTime > 0 ? dx / deltaTime : 0;
@@ -90,6 +97,20 @@ namespace OpenSekai.NextSekai.Live
                 _lastXs[slot] = x;
                 _lastYs[slot] = y;
                 if (ended) _seen[slot] = false;
+            }
+
+            // A finger that went missing without an end (lifted while the run was paused, or lost by the system)
+            // ends where it was last seen, so the engine sees it let go.
+            for (int i = 0; i < _tracked && count < MAXIMUM_TOUCHES; i++)
+            {
+                if (_reported[i]) continue;
+                double x = _lastXs[i], y = _lastYs[i];
+                _touches[count++] = new SonolusTouch
+                {
+                    Id = Id(_fingers[i]), Started = false, Ended = true, Time = engineTime, StartTime = _startTimes[i],
+                    X = x, Y = y, StartX = _startXs[i], StartY = _startYs[i], DeltaX = 0, DeltaY = 0,
+                    VelocityX = 0, VelocityY = 0, Speed = 0, Angle = 0,
+                };
             }
 
             // Fingers that ended, or went missing without an end, stop being tracked.
@@ -109,6 +130,9 @@ namespace OpenSekai.NextSekai.Live
             _tracked = kept;
             return new ReadOnlySpan<SonolusTouch>(_touches, 0, count);
         }
+
+        /// <summary>A new run: fingers still down are new touches to it, and none from the last run ends in it.</summary>
+        public void Reset() => _tracked = 0;
 
         public void Dispose()
         {

@@ -18,8 +18,10 @@ namespace OpenSekai.NextSekai
     /// <summary>
     /// An engine's sound effects as Sonolus plays them: a clip played within its minimum distance of the last time
     /// the same clip played is dropped, scheduled clips and looped clips' scheduled stops wait for their time, and a
-    /// looped clip's handle stands for its playback. The engine schedules autoplay's effects while it prepares the
-    /// level; after that, a frame allocates nothing unless more loops are open at once than ever before.
+    /// looped clip's handle stands for its playback. A pause stops the looped clips' playbacks and keeps them open,
+    /// and the scheduled clips wait, so resuming takes up where the pause left off. The engine schedules autoplay's
+    /// effects while it prepares the level; after that, a frame allocates nothing unless more loops are open at once
+    /// than ever before.
     /// </summary>
     public sealed class SonolusSoundEffects
     {
@@ -31,8 +33,9 @@ namespace OpenSekai.NextSekai
         private readonly ISonolusSoundOutput _output;
         private readonly bool[] _available;
         private readonly double[] _lastPlayed;
-        private readonly Dictionary<int, uint> _loops = new Dictionary<int, uint>(64);
+        private readonly Dictionary<int, Loop> _loops = new Dictionary<int, Loop>(64);
         private readonly List<int> _stopping = new List<int>(64);
+        private bool _paused;
 
         // The scheduled events, in the order the engine gave them until they are sorted by time (ties keep it).
         private Event[] _events = new Event[INITIAL_EVENTS];
@@ -41,6 +44,14 @@ namespace OpenSekai.NextSekai
         private bool _sorted = true;
         private int _nextHandle = 1;
         private double _now = double.NegativeInfinity;
+
+        private struct Loop
+        {
+            internal int Clip;
+
+            // 0 while paused, or when the output played nothing.
+            internal uint Playback;
+        }
 
         private struct Event
         {
@@ -65,8 +76,10 @@ namespace OpenSekai.NextSekai
         /// <summary>Scheduled events not played yet.</summary>
         public int Pending => _count - _next;
 
-        /// <summary>Looped clips playing.</summary>
+        /// <summary>Looped clips open: playing, or held by a pause.</summary>
         public int OpenLoops => _loops.Count;
+
+        public bool IsPaused => _paused;
 
         public bool Has(int clipId) => clipId >= 0 && clipId < _available.Length && _available[clipId];
 
@@ -123,9 +136,58 @@ namespace OpenSekai.NextSekai
         public void StopAll()
         {
             _next = _count;
+            _paused = false;
+            CollectLoops();
+            for (int i = 0; i < _stopping.Count; i++) StopLoop(_stopping[i]);
+        }
+
+        /// <summary>
+        /// Starts over for a new run from an earlier time: stops everything, drops the schedule and forgets when each
+        /// clip last played.
+        /// </summary>
+        public void Reset()
+        {
+            StopAll();
+            _count = 0;
+            _next = 0;
+            _sorted = true;
+            _now = double.NegativeInfinity;
+            for (int i = 0; i < _lastPlayed.Length; i++) _lastPlayed[i] = double.NegativeInfinity;
+        }
+
+        /// <summary>The run is paused: the looped clips go quiet but stay open; the schedule waits.</summary>
+        public void Pause()
+        {
+            if (_paused) return;
+            _paused = true;
+            CollectLoops();
+            for (int i = 0; i < _stopping.Count; i++)
+            {
+                int handle = _stopping[i];
+                Loop loop = _loops[handle];
+                if (loop.Playback != 0) _output.Stop(loop.Playback);
+                _loops[handle] = new Loop { Clip = loop.Clip, Playback = 0 };
+            }
+        }
+
+        /// <summary>The run goes on: the looped clips still open play again.</summary>
+        public void Resume()
+        {
+            if (!_paused) return;
+            _paused = false;
+            CollectLoops();
+            for (int i = 0; i < _stopping.Count; i++)
+            {
+                int handle = _stopping[i];
+                int clip = _loops[handle].Clip;
+                _loops[handle] = new Loop { Clip = clip, Playback = _output.Play(clip, true, double.NaN) };
+            }
+        }
+
+        private void CollectLoops()
+        {
             _stopping.Clear();
             foreach (int handle in _loops.Keys) _stopping.Add(handle);
-            for (int i = 0; i < _stopping.Count; i++) StopLoop(_stopping[i]);
         }
 
         private void PlayAt(int clipId, double at, double time, double minDistance)
@@ -137,16 +199,16 @@ namespace OpenSekai.NextSekai
 
         private void StartLoop(int handle, int clipId, double at)
         {
-            uint playback = _output.Play(clipId, true, at);
-            if (playback != 0) _loops[handle] = playback;
+            uint playback = _paused ? 0 : _output.Play(clipId, true, at);
+            if (playback != 0 || _paused) _loops[handle] = new Loop { Clip = clipId, Playback = playback };
         }
 
         private void StopLoop(int handle)
         {
-            if (_loops.TryGetValue(handle, out uint playback))
+            if (_loops.TryGetValue(handle, out Loop loop))
             {
                 _loops.Remove(handle);
-                _output.Stop(playback);
+                if (loop.Playback != 0) _output.Stop(loop.Playback);
             }
         }
 
