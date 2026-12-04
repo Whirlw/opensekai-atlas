@@ -10,8 +10,8 @@ namespace OpenSekai.Tests.Core
     /// <summary>
     /// <see cref="SonolusHitGeometry"/> knows where the upstream engine puts its hit effects on its default stage: for
     /// a level without a stage, at 16:9 and narrower or wider screens, every hit's quad is the reference shape at the
-    /// lane read back from it, so the map from one to the other is the identity. The map takes any quad's corners to
-    /// another's.
+    /// lane read back from it, so the map from one to the other is the identity; so is a tap's light on an empty lane,
+    /// in its own shape. The map takes any quad's corners to another's.
     /// </summary>
     public class SonolusHitGeometryTests
     {
@@ -59,6 +59,40 @@ namespace OpenSekai.Tests.Core
             }
 
             Assert.That(host.Lanes, Is.SupersetOf(new[] { -3, 2, 0, -4, 4, 1, -2, 3 }), "the notes' lanes, read back");
+        }
+
+        [TestCase(16.0 / 9.0)]
+        [TestCase(4.0 / 3.0)]
+        [TestCase(21.0 / 9.0)]
+        public void ATapOnAnEmptyLaneLightsTheEmptyLaneReferenceShape(double aspectRatio)
+        {
+            double scale = SonolusHitGeometry.StageScale(aspectRatio);
+            var host = new Host(_engine, scale);
+            var runtime = new SonolusPlayRuntime(_engine, DefaultStageLevel().PlayableBy(_engine), host, aspectRatio,
+                new Dictionary<string, double>());
+            runtime.Prepare();
+            double unit = SonolusHitGeometry.LANE_WIDTH * scale, line = SonolusHitGeometry.JUDGE_Y * scale;
+            var touches = new SonolusTouch[1];
+            // Before the first note, a tap on the middle of each lane in turn, every fourth frame.
+            for (int n = 0; n < 60; n++)
+            {
+                double time = -2.0 + n * DELTA_TIME;
+                int lane = (n - 6) / 4;
+                bool tap = n >= 6 && (n - 6) % 4 == 0 && lane < 12;
+                if (tap)
+                {
+                    double x = (lane - 5.5) * unit;
+                    touches[0] = new SonolusTouch
+                    {
+                        Id = lane + 1, Started = true, Ended = true, Time = time, StartTime = time, X = x, Y = line,
+                        StartX = x, StartY = line,
+                    };
+                }
+
+                runtime.Step(time, DELTA_TIME, tap ? touches : ReadOnlySpan<SonolusTouch>.Empty);
+            }
+
+            Assert.That(host.EmptyLanes, Is.EquivalentTo(new[] { -5.5, -4.5, -3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5, 4.5, 5.5 }));
         }
 
         [Test]
@@ -165,6 +199,7 @@ namespace OpenSekai.Tests.Core
         private sealed class Host : NullSonolusPlayHost
         {
             private readonly SonolusParticleKind[] _kinds;
+            private readonly bool[] _plain;
             private readonly double _scale;
             private readonly double[] _quad = new double[8];
             private readonly double[] _reference = new double[8];
@@ -175,11 +210,20 @@ namespace OpenSekai.Tests.Core
             {
                 _scale = scale;
                 _kinds = new SonolusParticleKind[engine.ParticleEffectNames.Count];
-                for (int i = 0; i < _kinds.Length; i++) _kinds[i] = SonolusParticleStyle.For(engine.ParticleEffectNames[i]).Kind;
+                _plain = new bool[_kinds.Length];
+                for (int i = 0; i < _kinds.Length; i++)
+                {
+                    SonolusParticleStyle style = SonolusParticleStyle.For(engine.ParticleEffectNames[i]);
+                    _kinds[i] = style.Kind;
+                    _plain[i] = style.Plain;
+                }
             }
 
             internal readonly Dictionary<SonolusParticleKind, int> Checked = new Dictionary<SonolusParticleKind, int>();
             internal readonly HashSet<int> Lanes = new HashSet<int>();
+
+            /// <summary>The lanes empty taps lit, read back from their lights.</summary>
+            internal readonly List<double> EmptyLanes = new List<double>();
 
             // The engine asks after effects the skin may not have, ids past its list included.
             public override bool HasParticleEffect(int effectId) =>
@@ -188,7 +232,8 @@ namespace OpenSekai.Tests.Core
             public override int SpawnParticleEffect(int effectId, double x1, double y1, double x2, double y2, double x3,
                 double y3, double x4, double y4, double duration, bool loop)
             {
-                Check(_kinds[effectId], false, x1, y1, x2, y2, x3, y3, x4, y4);
+                bool empty = _kinds[effectId] == SonolusParticleKind.Lane && _plain[effectId];
+                Check(_kinds[effectId], false, x1, y1, x2, y2, x3, y3, x4, y4, empty);
                 return _handle++;
             }
 
@@ -197,7 +242,7 @@ namespace OpenSekai.Tests.Core
                 Check(SonolusParticleKind.HoldLinear, true, x1, y1, x2, y2, x3, y3, x4, y4);
 
             private void Check(SonolusParticleKind kind, bool moved, double x1, double y1, double x2, double y2, double x3, double y3,
-                double x4, double y4)
+                double x4, double y4, bool empty = false)
             {
                 _quad[0] = x1;
                 _quad[1] = y1;
@@ -209,7 +254,8 @@ namespace OpenSekai.Tests.Core
                 _quad[7] = y4;
                 double lane = SonolusHitGeometry.LaneOf(kind, _quad, _scale);
                 double width = kind == SonolusParticleKind.Lane ? SonolusHitGeometry.LaneWidthOf(_quad, _scale) : 0.0;
-                if (!SonolusHitGeometry.Reference(kind, lane, width, _scale, _reference)) return;
+                if (empty) SonolusHitGeometry.EmptyLaneReference(lane, width, _scale, _reference);
+                else if (!SonolusHitGeometry.Reference(kind, lane, width, _scale, _reference)) return;
                 // A hold moves its lying glow (HoldCircular) too, which has no reference shape: only the standing one.
                 if (moved && Math.Abs(_reference[1] - y1) > TOLERANCE) return;
                 for (int i = 0; i < 8; i++)
@@ -219,6 +265,12 @@ namespace OpenSekai.Tests.Core
 
                 SonolusHitGeometry.Map(_reference, _quad, _map);
                 AssertIdentity(_map, TOLERANCE * 10);
+                if (empty)
+                {
+                    EmptyLanes.Add(Math.Round(lane * 2) / 2);
+                    return;
+                }
+
                 Checked[kind] = Checked.TryGetValue(kind, out int count) ? count + 1 : 1;
                 if (kind is SonolusParticleKind.Circular or SonolusParticleKind.Tick) Lanes.Add((int)Math.Round(lane * 2) / 2);
             }

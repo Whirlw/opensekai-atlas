@@ -10,8 +10,8 @@ using Object = UnityEngine.Object;
 namespace OpenSekai.Tests.PlayMode
 {
     /// <summary>
-    /// A resource pack's note art drawn over the dynamic stage's atlas on the GPU (<see cref="NextSekaiSkinPatch"/>),
-    /// read back pixel by pixel.
+    /// A resource pack's note art and stage art drawn over the dynamic stage's atlas on the GPU
+    /// (<see cref="NextSekaiSkinPatch"/>), read back pixel by pixel.
     /// </summary>
     public sealed class NextSekaiSkinPatchTests
     {
@@ -22,12 +22,15 @@ namespace OpenSekai.Tests.PlayMode
 
         private readonly List<Object> _objects = new List<Object>();
         private LiveNoteSkin _skin;
+        private LiveSpriteSkin _lane;
 
         [TearDown]
         public void TearDown()
         {
             _skin?.Dispose();
             _skin = null;
+            _lane?.Dispose();
+            _lane = null;
             foreach (Object item in _objects) Object.Destroy(item);
             _objects.Clear();
         }
@@ -77,6 +80,41 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [Test]
+        public void ThePackLanesStageSlotsReplaceTheirPiecesAndTheLiveViewsLayersDoNot()
+        {
+            Texture2D atlas = Solid(NextSekaiSkinLayout.WIDTH, NextSekaiSkinLayout.HEIGHT, _atlasColor, owned: true);
+            _lane = new LiveSpriteSkin();
+            _lane.Bind(MaterialLaneSlots.STAGE_FLOOR, Solid(32, 64, _tapArt), new MaterialSpriteSlot { Width = 32, Height = 64 });
+            // The bar in the lower half of a taller image, taken by its rect, measured from the top as a pack writes it.
+            Texture2D bar = Solid(40, 40, _tapArt);
+            for (int y = 0; y < 20; y++)
+                for (int x = 0; x < 40; x++) bar.SetPixel(x, y, _lineArt);
+            bar.Apply();
+            _lane.Bind(MaterialLaneSlots.STAGE_JUDGE_LINE, bar,
+                new MaterialSpriteSlot { Width = 40, Height = 40, Rect = new[] { 0, 20, 40, 20 } });
+            // The live view's own layers are in its perspective, not the stage's.
+            _lane.Bind(MaterialLaneSlots.BASE, Solid(8, 8, _arrowArt), new MaterialSpriteSlot { Width = 8, Height = 8 });
+            _lane.Bind(MaterialLaneSlots.JUDGE_LINE, Solid(8, 8, _arrowArt), new MaterialSpriteSlot { Width = 8, Height = 8 });
+
+            using NextSekaiSkinPatch patch = NextSekaiSkinPatch.Create(atlas, null, _lane);
+            Assert.That(patch, Is.Not.Null);
+            Assert.That(patch.SlotCount, Is.EqualTo(2));
+            Texture2D pixels = Read(patch.Texture);
+
+            SkinRegion floor = NextSekaiSkinLayout.Of(SkinPiece.StageFloor);
+            AssertPixel(pixels, floor.X + floor.Width / 2, floor.Y + 1, _tapArt, "the floor's top");
+            AssertPixel(pixels, floor.X + floor.Width / 2, floor.Y + floor.Height - 2, _tapArt, "the floor's bottom");
+            SkinRegion judge = NextSekaiSkinLayout.Of(SkinPiece.JudgeBar);
+            AssertPixel(pixels, judge.X + judge.Width / 2, judge.Y + 2, _lineArt, "the judgement line's top");
+            AssertPixel(pixels, judge.X + judge.Width / 2, judge.Y + judge.Height - 3, _lineArt, "the judgement line's bottom");
+            foreach (SkinPiece kept in new[] { SkinPiece.StageDivider, SkinPiece.StageBorder, SkinPiece.JudgeTick })
+            {
+                SkinRegion region = NextSekaiSkinLayout.Of(kept);
+                AssertPixel(pixels, region.X + region.Width / 2, region.Y + region.Height / 2, _atlasColor, kept.ToString());
+            }
+        }
+
+        [Test]
         public void APackWithoutTheStagesSlotsLeavesTheAtlasAsItIs()
         {
             Texture2D atlas = Solid(8, 8, _atlasColor, owned: true);
@@ -84,6 +122,9 @@ namespace OpenSekai.Tests.PlayMode
             _skin = new LiveNoteSkin();
             _skin.Bind("notes.line.guide", Solid(8, 8, _lineArt), new MaterialSpriteSlot { Width = 8, Height = 8 });
             Assert.That(NextSekaiSkinPatch.Create(atlas, _skin), Is.Null);
+            _lane = new LiveSpriteSkin();
+            _lane.Bind(MaterialLaneSlots.BASE, Solid(8, 8, _lineArt), new MaterialSpriteSlot { Width = 8, Height = 8 });
+            Assert.That(NextSekaiSkinPatch.Create(atlas, null, _lane), Is.Null);
         }
 
         /// <param name="owned">Whether the test destroys it; the textures bound to the skin are the skin's.</param>

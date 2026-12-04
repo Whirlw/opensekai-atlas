@@ -58,7 +58,7 @@ namespace Sekai
         /// The pack's texture for the note slot <paramref name="key"/> (e.g. <c>notes.notes_2</c>) and the pixels of
         /// it the live draws, measured from its bottom-left corner. False when the pack keeps the built-in art.
         /// </summary>
-        public bool TryGetArt(string key, out Texture2D texture, out Rect rect)
+        public override bool TryGetArt(string key, out Texture2D texture, out Rect rect)
         {
             if (!TryGetBinding(key, out var b))
             {

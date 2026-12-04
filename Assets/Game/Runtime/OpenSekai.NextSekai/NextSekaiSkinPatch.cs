@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Sekai;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -6,23 +7,25 @@ using Object = UnityEngine.Object;
 namespace OpenSekai.NextSekai.Live
 {
     /// <summary>
-    /// The note skin's dynamic-stage atlas with a resource pack's note art drawn over it: a render texture holding
-    /// the atlas, where every note slot the pack replaces (<see cref="NextSekaiSkinSlots"/>) has the pack's art in its
-    /// region, scaled to the region's size. Drawn once when the run starts, again only if the GPU loses the texture.
+    /// The note skin's dynamic-stage atlas with a resource pack's art drawn over it: a render texture holding the atlas,
+    /// where every note slot and stage slot the pack replaces (<see cref="NextSekaiSkinSlots"/>) has the pack's art in
+    /// its region, scaled to the region's size. Drawn once when the run starts, again only if the GPU loses the texture.
     /// </summary>
     internal sealed class NextSekaiSkinPatch : IDisposable
     {
         private static readonly int _sourceProperty = Shader.PropertyToID("_Source");
 
         private readonly Texture _atlas;
-        private readonly LiveNoteSkin _skin;
+        private readonly LiveNoteSkin _notes;
+        private readonly LiveSpriteSkin _lane;
         private readonly Material _material;
         private readonly RenderTexture _texture;
 
-        private NextSekaiSkinPatch(Texture atlas, LiveNoteSkin skin, Shader shader, int slots)
+        private NextSekaiSkinPatch(Texture atlas, LiveNoteSkin notes, LiveSpriteSkin lane, Shader shader, int slots)
         {
             _atlas = atlas;
-            _skin = skin;
+            _notes = notes;
+            _lane = lane;
             SlotCount = slots;
             _material = new Material(shader) { name = "NextSekaiSkinPatch" };
             _texture = new RenderTexture(NextSekaiSkinLayout.WIDTH, NextSekaiSkinLayout.HEIGHT, 0, RenderTextureFormat.ARGB32,
@@ -39,31 +42,38 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>The atlas with the pack's art; the stage draws with it.</summary>
         public Texture Texture => _texture;
 
-        /// <summary>The note slots the pack replaces.</summary>
+        /// <summary>The note and stage slots the pack replaces.</summary>
         public int SlotCount { get; }
 
         /// <summary>
-        /// The atlas with <paramref name="skin"/>'s note art drawn over it, or null when the skin replaces none of the
-        /// stage's slots and the stage draws the atlas as it is.
+        /// The atlas with the note art of <paramref name="notes"/> and the stage art of <paramref name="lane"/> drawn
+        /// over it, or null when they replace none of the stage's slots and the stage draws the atlas as it is.
         /// </summary>
-        public static NextSekaiSkinPatch Create(Texture atlas, LiveNoteSkin skin)
+        public static NextSekaiSkinPatch Create(Texture atlas, LiveNoteSkin notes, LiveSpriteSkin lane = null)
         {
-            if (skin == null) return null;
-            int slots = 0;
-            foreach (NextSekaiSkinSlot slot in NextSekaiSkinSlots.All)
-            {
-                if (skin.TryGetArt(slot.Key, out _, out _)) slots++;
-            }
+            int slots = Count(notes, NextSekaiSkinSlots.All) + Count(lane, NextSekaiSkinSlots.Stage);
 
             if (slots == 0) return null;
             Shader shader = ResourceCatalog.NextSekaiSkinPatchShader.Load();
             if (shader == null)
             {
-                Debug.LogError("The skin patch shader is missing; the dynamic stage draws the built-in note art.");
+                Debug.LogError("The skin patch shader is missing; the dynamic stage draws the built-in art.");
                 return null;
             }
 
-            return new NextSekaiSkinPatch(atlas, skin, shader, slots);
+            return new NextSekaiSkinPatch(atlas, notes, lane, shader, slots);
+        }
+
+        private static int Count(LiveSpriteSkin skin, IReadOnlyList<NextSekaiSkinSlot> slots)
+        {
+            if (skin == null) return 0;
+            int count = 0;
+            foreach (NextSekaiSkinSlot slot in slots)
+            {
+                if (skin.TryGetArt(slot.Key, out _, out _)) count++;
+            }
+
+            return count;
         }
 
         /// <summary>Draws the atlas again when the GPU lost the texture; true when it did.</summary>
@@ -83,13 +93,19 @@ namespace OpenSekai.NextSekai.Live
             GL.PushMatrix();
             // Pixels from the bottom-left corner, like texture coordinates; the regions are measured from the top.
             GL.LoadPixelMatrix(0, NextSekaiSkinLayout.WIDTH, 0, NextSekaiSkinLayout.HEIGHT);
-            foreach (NextSekaiSkinSlot slot in NextSekaiSkinSlots.All)
-            {
-                if (_skin.TryGetArt(slot.Key, out Texture2D art, out Rect rect) && art != null) Patch(slot, art, rect);
-            }
-
+            Patch(_notes, NextSekaiSkinSlots.All);
+            Patch(_lane, NextSekaiSkinSlots.Stage);
             GL.PopMatrix();
             RenderTexture.active = previous;
+        }
+
+        private void Patch(LiveSpriteSkin skin, IReadOnlyList<NextSekaiSkinSlot> slots)
+        {
+            if (skin == null) return;
+            foreach (NextSekaiSkinSlot slot in slots)
+            {
+                if (skin.TryGetArt(slot.Key, out Texture2D art, out Rect rect) && art != null) Patch(slot, art, rect);
+            }
         }
 
         /// <summary>

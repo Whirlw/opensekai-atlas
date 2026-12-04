@@ -314,10 +314,9 @@ namespace OpenSekai.NextSekai.Live
             double width = SonolusHitGeometry.LaneWidthOf(quad, _scale);
             Span<double> reference = stackalloc double[QUAD];
             Span<double> map = stackalloc double[9];
-            if (SonolusHitGeometry.Reference(SonolusParticleKind.Lane, lane, width, _scale, reference))
-                SonolusHitGeometry.Map(reference, quad, map);
-            else
-                SonolusHitGeometry.Identity(map);
+            // The stage's own light, not a note's: it reaches further up, so a note's shape would skew the map.
+            SonolusHitGeometry.EmptyLaneReference(lane, width, _scale, reference);
+            SonolusHitGeometry.Map(reference, quad, map);
             int native = (int)Math.Round(lane + NATIVE_LANE_OFFSET);
             _tap.PlayDynamicEmptyLane(Math.Clamp(native, 0, LAST_NATIVE_LANE), ToScreenMap(map, map));
             HitCount++;

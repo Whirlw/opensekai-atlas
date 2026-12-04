@@ -249,6 +249,13 @@ namespace OpenSekai.NextSekai.Live
             return RESULT_EFFECT_HOLD_SECONDS;
         }
 
+        /// <summary>The views fade to black over <paramref name="seconds"/>, the way out of the live.</summary>
+        public void FadeOut(float seconds)
+        {
+            state = LiveControllerState.Finish;
+            LiveViewExt.Finish(_views, seconds);
+        }
+
         internal static LiveResultAnimationType ResultOf(LiveScore score)
         {
             if (score.totalComboCount == 0) return LiveResultAnimationType.None;

@@ -27,9 +27,9 @@ namespace OpenSekai.NextSekai.Live
     /// on that time minus the judge offset; it draws on the same time, so the visual latency setting does not
     /// apply yet. When the library sends the original live's views along (<see cref="NextSekaiBootData.Views"/>),
     /// the stage is drawn among them, over the live's background and under its score, and a completed run plays
-    /// the live's result effect before it returns. The engine's sound effects are the live's hit sounds
-    /// (<see cref="NextSekaiSoundOutput"/>); autoplay has the engine schedule them at the notes' times. Per frame
-    /// the controller allocates nothing.
+    /// the live's result effect before it returns; every run leaves as the live does, fading to black. The engine's
+    /// sound effects are the live's hit sounds (<see cref="NextSekaiSoundOutput"/>); autoplay has the engine schedule
+    /// them at the notes' times. Per frame the controller allocates nothing.
     /// </remarks>
     public sealed class NextSekaiLiveController : SceneEntryPoint
     {
@@ -38,6 +38,13 @@ namespace OpenSekai.NextSekai.Live
         private const double LAST_NOTE_TIMEOUT_SECONDS = 10.0;
         private const double MAX_FREE_STEP_SECONDS = 0.1;
         private const double RESUME_COUNTDOWN_SECONDS = 3.0;
+
+        // The original live's way out: the views fade to black over this long before the scene goes (and with it
+        // the resource pack's skins, which the library releases as it is asked for).
+        private const double FINISH_FADE_SECONDS = 2.0;
+
+        // The fade runs on the frame clock; the scene goes a little after it is surely black.
+        private const double FINISH_FADE_SLACK_SECONDS = 0.1;
 
         // How long the info page may hold the start at most, as in the original live (LiveStart's wait).
         private const double INTRO_WAIT_SECONDS = 6.0;
@@ -90,9 +97,11 @@ namespace OpenSekai.NextSekai.Live
         private double _lastNoteTime;
         private double _judgedAt = double.NaN;
 
-        // A completed run's result, held while the views play the result effect.
+        // A run's result, held while the views play the result effect and then fade out (real time).
         private PlayResult _heldResult;
+        private double _fadeAt;
         private double _returnAt;
+        private bool _fading;
 
         protected override void Start()
         {
@@ -162,14 +171,16 @@ namespace OpenSekai.NextSekai.Live
             _level = _boot.Level.PlayableBy(engine);
             // The views come first: they make the resource pack's sounds the live's, which the sounds look for. They take
             // the pack's note art and hit effects too, which the stage draws with while they last (a failed start
-            // released them), and the settings' hit effect set.
+            // released them), and the settings' hit effect set. The pack's lane gives the stage's own slots, if any.
             LiveNoteSkin packNotes = _boot.Views?.NoteSkin;
+            LiveSpriteSkin packLane = _boot.Views?.LaneSkin;
             LiveHitEffectSkin packEffects = _boot.Views?.HitFxSkin;
             int effectSet = _boot.Views?.LiveSettingData?.NoteEffect ?? 0;
             CreateViews();
             if (_views == null)
             {
                 packNotes = null;
+                packLane = null;
                 packEffects = null;
             }
             SoundManager.Instance.LoadSoundBundle(LiveConfig.LIVE_COMMON_SOUND_BUNDLE, true);
@@ -179,7 +190,7 @@ namespace OpenSekai.NextSekai.Live
             NextSekaiHitEffects hitEffects = _views?.CreateHitEffects(engine, _aspect, _boot.IsMirror);
             _renderer = new NextSekaiQuadRenderer(engine, transform, _boot.NoteSkinIndex, _boot.LongNoteOpacity, _sounds,
                 packNotes: packNotes, packEffects: packEffects, effectSet: effectSet, hitEffects: hitEffects,
-                defaultStage: !_level.HasStages);
+                defaultStage: !_level.HasStages, packLane: packLane);
             if (_views != null)
             {
                 _views.Attach(_renderer.Object);
@@ -218,6 +229,8 @@ namespace OpenSekai.NextSekai.Live
 
             if (_views == null)
             {
+                // No info page to fade the library's loading screen into: it goes now, over the stage.
+                LiveEntryCurtain.Release();
                 _phase = Phase.RunIn;
                 return;
             }
@@ -270,7 +283,7 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>Holds whose effect is on now.</summary>
         internal int HeldCount => _renderer?.HeldCount ?? 0;
 
-        /// <summary>The resource pack's note slots drawn over the stage's atlas.</summary>
+        /// <summary>The resource pack's note and stage slots drawn over the stage's atlas.</summary>
         internal int PackSlotCount => _renderer?.PackSlotCount ?? 0;
 
         /// <summary>The resource pack's hit effect atlases the particles draw with besides the built-in one.</summary>
@@ -281,8 +294,16 @@ namespace OpenSekai.NextSekai.Live
 
         private void Update()
         {
-            if (_phase == Phase.Finished && _heldResult != null && Time.realtimeSinceStartupAsDouble >= _returnAt)
+            if (_phase == Phase.Finished && _heldResult != null)
             {
+                double now = Time.realtimeSinceStartupAsDouble;
+                if (!_fading && now >= _fadeAt)
+                {
+                    FadeOut();
+                    _returnAt = now + FINISH_FADE_SECONDS + FINISH_FADE_SLACK_SECONDS;
+                }
+
+                if (now < _returnAt) return;
                 PlayResult result = _heldResult;
                 _heldResult = null;
                 SoundManager.Instance.StopIngame();
@@ -489,17 +510,27 @@ namespace OpenSekai.NextSekai.Live
             LiveScore score = _tally?.Score ?? default;
             var result = new PlayResult(kind, _boot.IsAuto, _boot.PackageDirectory, _boot.Title, _boot.PlayLevel, score,
                 difficulty: _boot.Difficulty).AsDynamicStage();
-            float hold = kind == PlayResultKind.Completed && _views != null ? _views.PlayResultEffect(score) : 0f;
-            if (hold > 0f)
+            if (_views == null)
             {
-                // The music plays on under the result effect, as in the original live.
-                _heldResult = result;
-                _returnAt = Time.realtimeSinceStartupAsDouble + hold;
+                SoundManager.Instance.StopIngame();
+                ReturnToLibrary(result);
                 return;
             }
 
-            SoundManager.Instance.StopIngame();
-            ReturnToLibrary(result);
+            // As in the original live: a completed run plays the result effect with the music on under it, then the
+            // views fade to black (a retired run fades at once) and the scene goes behind the black.
+            float hold = kind == PlayResultKind.Completed ? _views.PlayResultEffect(score) : 0f;
+            _heldResult = result;
+            _fading = false;
+            _fadeAt = Time.realtimeSinceStartupAsDouble + hold;
+            _returnAt = _fadeAt + FINISH_FADE_SECONDS + FINISH_FADE_SLACK_SECONDS;
+            if (hold <= 0f) FadeOut();
+        }
+
+        private void FadeOut()
+        {
+            _fading = true;
+            _views.FadeOut((float)FINISH_FADE_SECONDS);
         }
 
         private void ReturnToLibrary(PlayResult result)

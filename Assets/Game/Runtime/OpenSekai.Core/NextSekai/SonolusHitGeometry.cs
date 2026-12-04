@@ -42,6 +42,11 @@ namespace OpenSekai.NextSekai
         private const double LANE_NEAR = 1.383532;
         private const double LANE_FAR = 0.090606;
 
+        // A tap on an empty lane lights it the stage's way (#LANE_LINEAR): the same lane, on the same lines, but up to
+        // the screen's top edge, so narrower at its far end than a note's light.
+        private const double EMPTY_LANE_TOP_Y = 1.0;
+        private const double EMPTY_LANE_FAR = 0.0552937;
+
         /// <summary>The engine lays its stage out for 16:9 and shrinks it on narrower screens.</summary>
         public static double StageScale(double aspectRatio) => Math.Min(1.0, aspectRatio / (16.0 / 9.0));
 
@@ -76,16 +81,27 @@ namespace OpenSekai.NextSekai
                     return true;
                 }
                 case SonolusParticleKind.Lane:
-                {
-                    double near = LANE_NEAR * unit, far = LANE_FAR * unit, half = width * 0.5;
-                    double bottom = LANE_BOTTOM_Y * scale, top = LANE_TOP_Y * scale;
-                    Set(quad, (lane - half) * near, bottom, (lane - half) * far, top, (lane + half) * far, top,
-                        (lane + half) * near, bottom);
+                    LaneLight(lane, width, scale, LANE_TOP_Y, LANE_FAR, quad);
                     return true;
-                }
                 default:
                     return false;
             }
+        }
+
+        /// <summary>
+        /// The quad the engine gives a tap on an empty lane on its default stage (a plain Lane effect, the stage's
+        /// own), for a light centred on <paramref name="lane"/> and <paramref name="width"/> lanes wide. It lies on the
+        /// same lines as a note's light (<see cref="Reference"/>) but reaches the screen's top.
+        /// </summary>
+        public static void EmptyLaneReference(double lane, double width, double scale, Span<double> quad) =>
+            LaneLight(lane, width, scale, EMPTY_LANE_TOP_Y, EMPTY_LANE_FAR, quad);
+
+        private static void LaneLight(double lane, double width, double scale, double topY, double farFactor, Span<double> quad)
+        {
+            double unit = LANE_WIDTH * scale, near = LANE_NEAR * unit, far = farFactor * unit, half = width * 0.5;
+            double bottom = LANE_BOTTOM_Y * scale, top = topY * scale;
+            Set(quad, (lane - half) * near, bottom, (lane - half) * far, top, (lane + half) * far, top,
+                (lane + half) * near, bottom);
         }
 
         /// <summary>

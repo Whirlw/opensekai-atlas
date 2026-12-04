@@ -38,6 +38,7 @@ namespace OpenSekai.NextSekai.Live
         /// <param name="sounds">Where the engine's sound effects go; null plays none.</param>
         /// <param name="particles">Whether the engine's particle effects are drawn; without them it falls back.</param>
         /// <param name="packNotes">The resource pack's note art, drawn over the atlas (<see cref="NextSekaiSkinPatch"/>); null keeps the atlas.</param>
+        /// <param name="packLane">The resource pack's lane skin, whose stage slots are drawn over the atlas likewise.</param>
         /// <param name="packEffects">
         /// The resource pack's hit effect atlases: an effect whose slot (<see cref="SonolusParticleSlots"/>) the pack
         /// gives a template file draws from it; null draws every effect from the built-in atlas.
@@ -48,7 +49,7 @@ namespace OpenSekai.NextSekai.Live
         public NextSekaiQuadRenderer(SonolusEngine engine, Transform parent, int noteSkinIndex, float longNoteOpacity = 1f,
             SonolusSoundEffects sounds = null, bool particles = true, LiveNoteSkin packNotes = null,
             LiveHitEffectSkin packEffects = null, int effectSet = 0, NextSekaiHitEffects hitEffects = null,
-            bool defaultStage = false)
+            bool defaultStage = false, LiveSpriteSkin packLane = null)
         {
             _sounds = sounds;
             _hitEffects = particles ? hitEffects : null;
@@ -62,7 +63,7 @@ namespace OpenSekai.NextSekai.Live
             }
             else
             {
-                _skinPatch = NextSekaiSkinPatch.Create(texture, packNotes);
+                _skinPatch = NextSekaiSkinPatch.Create(texture, packNotes, packLane);
                 if (_skinPatch != null) texture = _skinPatch.Texture;
             }
 
@@ -98,7 +99,7 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>The resource pack's hit effect atlases the particles draw with besides the built-in one.</summary>
         public int PackEffectAtlasCount => _particleMeshes == null ? 0 : _particleMeshes.Length - 1;
 
-        /// <summary>The resource pack's note slots drawn over the atlas.</summary>
+        /// <summary>The resource pack's note and stage slots drawn over the atlas.</summary>
         public int PackSlotCount => _skinPatch?.SlotCount ?? 0;
 
         /// <summary>The texture the stage draws with.</summary>
