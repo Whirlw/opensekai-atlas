@@ -31,6 +31,9 @@ namespace OpenSekai.NextSekai
 
         private const string NEUTRAL = " Neutral";
 
+        // The note styles a level can give its notes (sekai/lib/note_style.py), as the last word of a sprite's name.
+        private static readonly string[] _styleWords = { "Red", "Green", "Blue", "Yellow", "Purple", "Cyan", "Black" };
+
         // The interface's colours (ArtSource/Tools/Core/Theme.cs), sRGB.
         private static readonly float[] _ground = Rgb(12, 15, 20);
         private static readonly float[] _violetLight = Mix(Rgb(172, 146, 255), Rgb(255, 255, 255), 0.62f);
@@ -46,6 +49,9 @@ namespace OpenSekai.NextSekai
         private static readonly float[] _black = Rgb(0, 0, 0);
         private static readonly float[] _white = Rgb(255, 255, 255);
 
+        // A black note is the art darkened: black itself would not show on the floor.
+        private static readonly float[] _shade = Rgb(96, 96, 108);
+
         private static readonly SonolusSpriteStyle _hidden =
             new SonolusSpriteStyle(SonolusSpriteKind.Hidden, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0);
 
@@ -54,12 +60,16 @@ namespace OpenSekai.NextSekai
             if (string.IsNullOrEmpty(name) || name.Contains("Preview")) return SonolusSpriteStyle.Missing;
             if (name.StartsWith("#", StringComparison.Ordinal)) return Standard(name);
             if (!name.StartsWith("Sekai ", StringComparison.Ordinal)) return SonolusSpriteStyle.Missing;
-            if (name.EndsWith(NEUTRAL, StringComparison.Ordinal) && (name.Contains("Note") || name.Contains("Diamond")))
+            bool styled = name.Contains("Note") || name.Contains("Diamond") || name.Contains("Flick Arrow");
+            if (name.EndsWith(NEUTRAL, StringComparison.Ordinal) && styled)
             {
                 name = name.Substring(0, name.Length - NEUTRAL.Length);
             }
 
-            if (name.Contains("Flick Arrow")) return Arrow(name);
+            // A note restyled in a colour ("Sekai Slide Note Left Red"): the colour picks the art, the name the shape.
+            string style = styled ? StyleOf(name) : null;
+            if (style != null && !name.Contains("Diamond")) name = name.Substring(0, name.Length - style.Length - 1);
+            if (name.Contains("Flick Arrow")) return Arrow(name, style);
             if (name.Contains("Diamond")) return Node(name);
             if (name.Contains("Slide Connection")) return Connection(name);
             if (name.StartsWith("Sekai Guide", StringComparison.Ordinal)) return Shape(SkinPiece.Solid).WithTint(Word(name) ?? _hold, 0.4f);
@@ -73,7 +83,7 @@ namespace OpenSekai.NextSekai
             }
 
             if (name.StartsWith("Sekai Judgment", StringComparison.Ordinal)) return Judgment(name);
-            if (name.Contains("Note")) return Body(name);
+            if (name.Contains("Note")) return Body(name, style);
 
             // "Sekai Stage" is the fixed stage picture; without it upstream draws the lanes, dividers and borders.
             return SonolusSpriteStyle.Missing;
@@ -93,6 +103,9 @@ namespace OpenSekai.NextSekai
                 return SonolusDrawLayer.Ribbon;
             }
 
+            string style = StyleOf(name);
+            if (style != null) name = name.Substring(0, name.Length - style.Length - 1);
+            else if (name.EndsWith(NEUTRAL, StringComparison.Ordinal)) name = name.Substring(0, name.Length - NEUTRAL.Length);
             bool slice = name.EndsWith(" Left", StringComparison.Ordinal) || name.EndsWith(" Middle", StringComparison.Ordinal)
                 || name.EndsWith(" Right", StringComparison.Ordinal);
             return name.Contains("Note") && slice ? SonolusDrawLayer.Note : SonolusDrawLayer.Other;
@@ -123,7 +136,12 @@ namespace OpenSekai.NextSekai
             return SonolusSpriteStyle.Missing;
         }
 
-        private static SonolusSpriteStyle Body(string name)
+        /// <summary>
+        /// A note body's slice. The note's kind picks the cell of notes.png, or its style colour when it has one: red
+        /// the flick art, green the hold art, yellow the critical art, purple the damage art; blue and cyan the tap
+        /// art, black the tap art darkened. A trace keeps its slim shape in the colour's trace art where there is one.
+        /// </summary>
+        private static SonolusSpriteStyle Body(string name, string style)
         {
             SonolusSpriteKind kind;
             if (name.EndsWith(" Left", StringComparison.Ordinal)) kind = SonolusSpriteKind.BodyLeft;
@@ -132,20 +150,23 @@ namespace OpenSekai.NextSekai
             else return SonolusSpriteStyle.Missing; // "... Basic" and whole-note sprites: upstream uses the slices.
 
             SkinPiece cell;
-            bool critical = name.Contains("Critical") || name.Contains("Yellow");
-            bool flick = name.Contains("Flick") || name.Contains("Red");
-            if (name.Contains("Damage") || name.Contains("Purple")) cell = SkinPiece.DamageNote;
+            bool critical = style != null ? style == "Yellow" : name.Contains("Critical");
+            bool flick = style != null ? style == "Red" : name.Contains("Flick");
+            bool damage = style != null ? style == "Purple" : name.Contains("Damage");
+            bool hold = style != null ? style == "Green" : name.Contains("Slide");
+            if (damage) cell = SkinPiece.DamageNote;
             else if (name.Contains("Trace")) cell = critical ? SkinPiece.CriticalTraceNote : flick ? SkinPiece.FlickTraceNote : SkinPiece.TraceNote;
             else if (critical) cell = SkinPiece.CriticalNote;
             else if (flick) cell = SkinPiece.FlickNote;
-            else if (name.Contains("Slide") || name.Contains("Green")) cell = SkinPiece.HoldNote;
+            else if (hold) cell = SkinPiece.HoldNote;
             else cell = SkinPiece.TapNote;
 
             bool slim = cell >= SkinPiece.TraceNote;
 
             // The renderer cuts the body again and picks x per slice; this is the whole cell's height.
-            return new SonolusSpriteStyle(kind, (int)cell, 0, CELL_TOP, 354, CELL_BOTTOM, 0, 1, BodyV(CELL_BOTTOM), BodyV(CELL_TOP),
-                slim, 1, 1, 1, 1);
+            var body = new SonolusSpriteStyle(kind, (int)cell, 0, CELL_TOP, 354, CELL_BOTTOM, 0, 1, BodyV(CELL_BOTTOM),
+                BodyV(CELL_TOP), slim, 1, 1, 1, 1);
+            return style == "Black" ? body.WithTint(_shade, 1) : body;
         }
 
         /// <summary>Where a row of a note cell goes along v: the body's bottom (row 133) at 0, its top (row 50) at 1.</summary>
@@ -156,7 +177,11 @@ namespace OpenSekai.NextSekai
         /// lanes) and moving up as it animates. The arrows here are drawn for notes 1 to 6 lanes wide, standing on
         /// the note's middle; upstream picks arrow n for a note n lanes wide, so the square is n / 2 lanes.
         /// </summary>
-        private static SonolusSpriteStyle Arrow(string name)
+        /// <remarks>
+        /// The arrows come in the flick and the critical colours; a style colour picks the critical ones for yellow,
+        /// the flick ones darkened for black, and the flick ones otherwise.
+        /// </remarks>
+        private static SonolusSpriteStyle Arrow(string name, string style)
         {
             int space = name.LastIndexOf(' ');
             if (!int.TryParse(name.Substring(space + 1), out int size) || size < 1 || size > NextSekaiSkinLayout.ARROW_SIZES)
@@ -164,7 +189,7 @@ namespace OpenSekai.NextSekai
                 return SonolusSpriteStyle.Missing;
             }
 
-            bool critical = name.Contains("Critical") || name.Contains("Yellow");
+            bool critical = style != null ? style == "Yellow" : name.Contains("Critical");
             bool down = name.Contains(" Down");
             bool diagonal = name.Contains(" Left");
             int region = NextSekaiSkinLayout.ArrowIndex(size, diagonal, critical);
@@ -173,7 +198,8 @@ namespace OpenSekai.NextSekai
             float half = width * 0.5f / square, top = height / square;
 
             // Pointing down, the same picture turned over: the tip at the note, the tail above.
-            return Plain(region, 0, 0, width, height, 0.5f - half, 0.5f + half, down ? top : 0, down ? 0 : top);
+            var arrow = Plain(region, 0, 0, width, height, 0.5f - half, 0.5f + half, down ? top : 0, down ? 0 : top);
+            return style == "Black" ? arrow.WithTint(_shade, 1) : arrow;
         }
 
         /// <summary>Upstream lays a node out as a square as high as a note body, centred on the lane.</summary>
@@ -274,6 +300,20 @@ namespace OpenSekai.NextSekai
 
         private static SonolusSpriteStyle Plain(int region, float x0, float y0, float x1, float y1, float u0, float u1, float v0, float v1) =>
             new SonolusSpriteStyle(SonolusSpriteKind.Plain, region, x0, y0, x1, y1, u0, u1, v0, v1, false, 1, 1, 1, 1);
+
+        /// <summary>The style colour a note's sprite name ends with ("... Red"), or null.</summary>
+        private static string StyleOf(string name)
+        {
+            foreach (string word in _styleWords)
+            {
+                if (name.Length > word.Length && name.EndsWith(word, StringComparison.Ordinal) && name[name.Length - word.Length - 1] == ' ')
+                {
+                    return word;
+                }
+            }
+
+            return null;
+        }
 
         /// <summary>The colour a colour word in the name asks for, or null.</summary>
         private static float[] Word(string name)
