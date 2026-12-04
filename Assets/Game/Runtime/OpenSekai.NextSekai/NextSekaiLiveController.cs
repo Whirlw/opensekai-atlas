@@ -178,7 +178,8 @@ namespace OpenSekai.NextSekai.Live
             _sounds = new SonolusSoundEffects(_soundOutput.Available, _soundOutput);
             NextSekaiHitEffects hitEffects = _views?.CreateHitEffects(engine, _aspect, _boot.IsMirror);
             _renderer = new NextSekaiQuadRenderer(engine, transform, _boot.NoteSkinIndex, _boot.LongNoteOpacity, _sounds,
-                packNotes: packNotes, packEffects: packEffects, effectSet: effectSet, hitEffects: hitEffects);
+                packNotes: packNotes, packEffects: packEffects, effectSet: effectSet, hitEffects: hitEffects,
+                defaultStage: !_level.HasStages);
             if (_views != null)
             {
                 _views.Attach(_renderer.Object);

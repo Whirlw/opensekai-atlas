@@ -55,6 +55,21 @@ namespace OpenSekai.NextSekai
         private static readonly SonolusSpriteStyle _hidden =
             new SonolusSpriteStyle(SonolusSpriteKind.Hidden, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0);
 
+        /// <summary>
+        /// The sprite a level without stages of its own draws in place of <paramref name="name"/>. Such a level gets
+        /// the engine's default stage, whose judgement line is purple by fiat (sekai/lib/stage.py, draw_basic_stage):
+        /// no level chose that colour, so it is drawn as the live view's own line, untinted. A level with stages
+        /// colours every line itself (a stage style without one is neutral), so its purple stays purple.
+        /// </summary>
+        public static string OnDefaultStage(string name)
+        {
+            const string PURPLE = " Purple";
+            return name != null && name.StartsWith("Sekai Judgment", StringComparison.Ordinal)
+                && name.EndsWith(PURPLE, StringComparison.Ordinal)
+                ? name.Substring(0, name.Length - PURPLE.Length)
+                : name;
+        }
+
         public static SonolusSpriteStyle For(string name)
         {
             if (string.IsNullOrEmpty(name) || name.Contains("Preview")) return SonolusSpriteStyle.Missing;
@@ -261,13 +276,11 @@ namespace OpenSekai.NextSekai
         /// <summary>
         /// The judgement line is the live view's judgeLine: the background quad carries the slab with its rim, ends
         /// and diamonds, the per-lane dividers carry its lane marks. The gradient strips and end borders upstream
-        /// draws on top are part of that art already. A coloured line tints the art toward its colour, except purple:
-        /// it is the engine's default line (a stage without a colour of its own, sekai/lib/stage.py), so it is the art
-        /// as the live view draws it. Every other colour, and a fade from or to one, still shows.
+        /// draws on top are part of that art already. A coloured line tints the art toward its colour.
         /// </summary>
         private static SonolusSpriteStyle Judgment(string name)
         {
-            float[] color = Has(name, "Purple") ? null : Word(name);
+            float[] color = Word(name);
             float[] tint = color == null ? _white : Mix(color, _white, 0.5f);
             if (name.StartsWith("Sekai Judgment Gradient", StringComparison.Ordinal)) return _hidden;
             if (name.StartsWith("Sekai Judgment Edge Left", StringComparison.Ordinal)) return _hidden;

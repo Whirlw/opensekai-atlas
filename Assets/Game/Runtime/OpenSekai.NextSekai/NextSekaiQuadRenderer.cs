@@ -44,14 +44,16 @@ namespace OpenSekai.NextSekai.Live
         /// </param>
         /// <param name="effectSet">The hit effect set chosen in the settings, 0 or 1, whose atlas the effects draw with.</param>
         /// <param name="hitEffects">The live's own hit effects, which play the engine's particle effects instead.</param>
+        /// <param name="defaultStage">The level has no stages of its own: its default stage's purple judgement line is the live view's.</param>
         public NextSekaiQuadRenderer(SonolusEngine engine, Transform parent, int noteSkinIndex, float longNoteOpacity = 1f,
             SonolusSoundEffects sounds = null, bool particles = true, LiveNoteSkin packNotes = null,
-            LiveHitEffectSkin packEffects = null, int effectSet = 0, NextSekaiHitEffects hitEffects = null)
+            LiveHitEffectSkin packEffects = null, int effectSet = 0, NextSekaiHitEffects hitEffects = null,
+            bool defaultStage = false)
         {
             _sounds = sounds;
             _hitEffects = particles ? hitEffects : null;
             if (_hitEffects != null) particles = false;
-            _batch = new SonolusQuadBatch(engine.SpriteNames, longNoteOpacity);
+            _batch = new SonolusQuadBatch(engine.SpriteNames, longNoteOpacity, defaultStage);
             Texture texture = AssetBundleUtility.LoadAsset<Texture>(LiveConfig.GetNoteBundleName(noteSkinIndex), NextSekaiSkinLayout.FILE_NAME);
             if (texture == null)
             {

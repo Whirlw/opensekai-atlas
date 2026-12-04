@@ -70,14 +70,18 @@ namespace OpenSekai.NextSekai
 
         /// <param name="spriteNames">The engine's sprites, in id order.</param>
         /// <param name="ribbonOpacity">The player's long-note body opacity (0 to 1), applied to hold ribbons as the live view does.</param>
-        public SonolusQuadBatch(IReadOnlyList<string> spriteNames, float ribbonOpacity = 1f)
+        /// <param name="defaultStage">
+        /// The level has no stages of its own and is drawn on the engine's default stage (<see cref="SonolusLevel.HasStages"/>):
+        /// its sprites are looked up as <see cref="SonolusSkinMap.OnDefaultStage"/> says.
+        /// </param>
+        public SonolusQuadBatch(IReadOnlyList<string> spriteNames, float ribbonOpacity = 1f, bool defaultStage = false)
         {
             _styles = new SonolusSpriteStyle[spriteNames.Count];
             _spriteColors = new byte[spriteNames.Count * 4];
             _spriteLayers = new SonolusDrawLayer[spriteNames.Count];
             for (int i = 0; i < spriteNames.Count; i++)
             {
-                var style = SonolusSpriteStyle.For(spriteNames[i]);
+                var style = SonolusSpriteStyle.For(defaultStage ? SonolusSkinMap.OnDefaultStage(spriteNames[i]) : spriteNames[i]);
                 _styles[i] = style;
                 _spriteLayers[i] = SonolusSkinMap.LayerOf(spriteNames[i]);
                 _spriteColors[i * 4] = Byte(style.R);

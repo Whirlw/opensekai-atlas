@@ -338,23 +338,55 @@ namespace OpenSekai.Tests.Core
             Assert.That(order, Is.EqualTo(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }));
         }
 
-        // The engine's default judgement line is purple: drawn as the live view's own line, untinted. Other colours tint it.
+        // A level without stages draws the engine's default stage, whose judgement line is purple by fiat: it is the
+        // live view's own line, untinted. A level with stages chose its purple, which stays purple; other colours tint.
         [Test]
-        public void TheDefaultJudgementLineIsTheLiveViewsOwn()
+        public void OnlyTheDefaultStagesPurpleJudgementLineIsTheLiveViewsOwn()
         {
-            foreach (string piece in new[] { "Background", "Center", "Edge" })
+            var names = new List<string>();
+            foreach (string piece in new[] { "Background", "Center", "Edge", "Single Line" })
             {
-                var purple = SonolusSpriteStyle.For($"Sekai Judgment {piece} Purple");
-                var plain = SonolusSpriteStyle.For($"Sekai Judgment {piece}");
-                Assert.That((purple.R, purple.G, purple.B), Is.EqualTo((1f, 1f, 1f)), piece);
-                Assert.That((purple.R, purple.G, purple.B, purple.A), Is.EqualTo((plain.R, plain.G, plain.B, plain.A)), piece);
-                var red = SonolusSpriteStyle.For($"Sekai Judgment {piece} Red");
-                Assert.That(red.G, Is.LessThan(0.9f), piece + " red is still red");
+                names.Add($"Sekai Judgment {piece} Purple");
+                names.Add($"Sekai Judgment {piece} Red");
             }
 
-            var line = SonolusSpriteStyle.For("Sekai Judgment Single Line Purple");
-            var standard = SonolusSpriteStyle.For("#JUDGMENT_LINE");
-            Assert.That((line.R, line.G, line.B), Is.EqualTo((standard.R, standard.G, standard.B)), "the single line is the rim");
+            var levelStages = new SonolusQuadBatch(names);
+            var defaultStage = new SonolusQuadBatch(names, defaultStage: true);
+            for (int i = 0; i < names.Count; i += 2)
+            {
+                string piece = names[i];
+                var plain = SonolusSpriteStyle.For(SonolusSkinMap.OnDefaultStage(piece));
+                Assert.That(SonolusSkinMap.OnDefaultStage(piece), Does.Not.EndWith("Purple"), piece);
+                SonolusSpriteStyle chosen = levelStages.StyleOf(i), byDefault = defaultStage.StyleOf(i);
+                Assert.That(chosen.G, Is.LessThan(byDefault.G), piece + ": a level's purple is purple");
+                Assert.That((byDefault.R, byDefault.G, byDefault.B, byDefault.A), Is.EqualTo((plain.R, plain.G, plain.B, plain.A)), piece);
+                Assert.That(defaultStage.StyleOf(i + 1).G, Is.EqualTo(levelStages.StyleOf(i + 1).G), names[i + 1] + " is unchanged");
+            }
+
+            Assert.That(SonolusSkinMap.OnDefaultStage("Sekai Lane Background Purple"), Is.EqualTo("Sekai Lane Background Purple"));
+            Assert.That(SonolusSkinMap.OnDefaultStage("Sekai Normal Note Left Purple"), Is.EqualTo("Sekai Normal Note Left Purple"));
+        }
+
+        [TestCase("arc-test")]
+        [TestCase("lane-color-demo")]
+        public void ALevelWithAStageEntityHasStages(string fixture)
+        {
+            using (var stream = File.OpenRead(Path.Combine(FIXTURE_DIRECTORY, fixture, "level-data.json.gz")))
+            {
+                Assert.That(SonolusLevel.Load(stream).HasStages, Is.True);
+            }
+        }
+
+        // Stage events alone do not make a stage: the engine still draws its default one.
+        [Test]
+        public void ALevelWithoutAStageEntityHasNone()
+        {
+            var level = new SonolusLevel(0, new[]
+            {
+                new SonolusLevelEntity("Initialization", null, Array.Empty<SonolusLevelValue>()),
+                new SonolusLevelEntity("StageStyleChange", null, Array.Empty<SonolusLevelValue>()),
+            });
+            Assert.That(level.HasStages, Is.False);
         }
 
         [TestCase("Sekai Normal Note Left", SonolusDrawLayer.Note)]
