@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Sekai;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -7,55 +6,42 @@ using UnityEngine.Rendering;
 namespace OpenSekai.NextSekai.Live
 {
     /// <summary>
-    /// The dynamic-stage engine's host: collects a frame's draw calls, sorts them by z (ties keep call order, as
-    /// in Sonolus) and writes them into one mesh drawn by an orthographic camera in Sonolus screen units.
-    /// Sound effects and particles are not played yet (plan S4). Allocates only when a frame has more quads
-    /// than any frame before it.
+    /// The dynamic-stage engine's host: collects a frame's draw calls as quads of the note skin's atlas
+    /// (<see cref="SonolusQuadBatch"/>), sorts them by z (ties keep call order, as in Sonolus) and writes them into
+    /// one mesh drawn by an orthographic camera in Sonolus screen units, with texture coordinates set up for the
+    /// perspective shader. Sound effects and particles are not played yet (plan S4). Allocates only when a frame has
+    /// more quads than any frame before it.
     /// </summary>
     internal sealed class NextSekaiQuadRenderer : ISonolusPlayHost, IDisposable
     {
-        private const int INITIAL_QUADS = 2048;
-
-        private readonly SonolusSpriteStyle[] _styles;
-        private readonly Rect[] _uvs;
-        private readonly Color[] _colors;
+        private readonly SonolusQuadBatch _batch;
         private readonly Mesh _mesh;
         private readonly Material _material;
         private readonly GameObject _object;
-        private readonly DepthOrder _depthOrder = new DepthOrder();
         private int _nextHandle = 1;
 
-        private int _count;
-        private int[] _order = new int[INITIAL_QUADS];
-        private int[] _sprites = new int[INITIAL_QUADS];
-        private float[] _corners = new float[INITIAL_QUADS * 8];
-        private float[] _alphas = new float[INITIAL_QUADS];
-        private double[] _depths = new double[INITIAL_QUADS];
-        private Vector3[] _vertices = new Vector3[INITIAL_QUADS * 4];
-        private Vector2[] _uvBuffer = new Vector2[INITIAL_QUADS * 4];
-        private Color32[] _colorBuffer = new Color32[INITIAL_QUADS * 4];
-        private int[] _triangles = new int[INITIAL_QUADS * 6];
+        private Vector3[] _vertices;
+        private Vector3[] _uvBuffer;
+        private Color32[] _colorBuffer;
+        private int[] _triangles;
 
-        public NextSekaiQuadRenderer(SonolusEngine engine, Transform parent)
+        /// <param name="noteSkinIndex">The built-in note skin whose atlas the stage draws with, 0 or 1.</param>
+        public NextSekaiQuadRenderer(SonolusEngine engine, Transform parent, int noteSkinIndex)
         {
-            var names = engine.SpriteNames;
-            _styles = new SonolusSpriteStyle[names.Count];
-            _uvs = new Rect[names.Count];
-            _colors = new Color[names.Count];
-            for (int i = 0; i < names.Count; i++)
+            _batch = new SonolusQuadBatch(engine.SpriteNames);
+            Texture texture = AssetBundleUtility.LoadAsset<Texture>(LiveConfig.GetNoteBundleName(noteSkinIndex), NextSekaiSkinLayout.FILE_NAME);
+            if (texture == null)
             {
-                var style = SonolusSpriteStyle.For(names[i]);
-                _styles[i] = style;
-                _uvs[i] = NextSekaiAtlas.UvOf(style.Shape);
-                _colors[i] = new Color(style.R, style.G, style.B, style.A);
+                Debug.LogError($"The note skin has no {NextSekaiSkinLayout.FILE_NAME}; the dynamic stage draws without art.");
+                texture = Texture2D.whiteTexture;
             }
 
-            FillTriangles(0);
+            Resize(_batch.Capacity);
             _mesh = new Mesh { name = "NextSekaiQuads", indexFormat = IndexFormat.UInt32 };
             _mesh.MarkDynamic();
             _mesh.bounds = new Bounds(Vector3.zero, new Vector3(1000, 1000, 10));
-            var shader = ResourceCatalog.AlphaBlendedParticleShader.Load();
-            _material = new Material(shader != null ? shader : Shader.Find("Sprites/Default")) { mainTexture = NextSekaiAtlas.Texture };
+            var shader = ResourceCatalog.NextSekaiQuadShader.Load();
+            _material = new Material(shader != null ? shader : Shader.Find("Sprites/Default")) { mainTexture = texture };
             _object = new GameObject("NextSekaiQuads");
             _object.transform.SetParent(parent, false);
             _object.AddComponent<MeshFilter>().sharedMesh = _mesh;
@@ -65,72 +51,60 @@ namespace OpenSekai.NextSekai.Live
             meshRenderer.receiveShadows = false;
         }
 
-        public int QuadCount => _count;
+        public int QuadCount => _batch.Count;
 
-        public void BeginFrame() => _count = 0;
+        public void BeginFrame() => _batch.Clear();
 
         /// <summary>Sorts this frame's quads and uploads them.</summary>
         public void EndFrame()
         {
-            for (int i = 0; i < _count; i++) _order[i] = i;
-            _depthOrder.Depths = _depths;
-            Array.Sort(_order, 0, _count, _depthOrder);
-            for (int i = 0; i < _count; i++)
+            _batch.Sort();
+            int count = _batch.Count;
+            if (_vertices.Length < _batch.Capacity * 4) Resize(_batch.Capacity);
+            float[] corners = _batch.Corners, rects = _batch.TextureRects;
+            byte[] colors = _batch.Colors;
+            int[] order = _batch.Order;
+            for (int i = 0; i < count; i++)
             {
-                int quad = _order[i];
-                int sprite = _sprites[quad];
-                var uv = _uvs[sprite];
-                var color = _colors[sprite];
-                color.a *= Mathf.Clamp01(_alphas[quad]);
-                var color32 = (Color32)color;
+                int quad = order[i];
                 int c = quad * 8;
+                int r = quad * 4;
                 int v = i * 4;
-                _vertices[v] = new Vector3(_corners[c], _corners[c + 1], 0);
-                _vertices[v + 1] = new Vector3(_corners[c + 2], _corners[c + 3], 0);
-                _vertices[v + 2] = new Vector3(_corners[c + 4], _corners[c + 5], 0);
-                _vertices[v + 3] = new Vector3(_corners[c + 6], _corners[c + 7], 0);
-                _uvBuffer[v] = new Vector2(uv.xMin, uv.yMin);
-                _uvBuffer[v + 1] = new Vector2(uv.xMin, uv.yMax);
-                _uvBuffer[v + 2] = new Vector2(uv.xMax, uv.yMax);
-                _uvBuffer[v + 3] = new Vector2(uv.xMax, uv.yMin);
-                _colorBuffer[v] = color32;
-                _colorBuffer[v + 1] = color32;
-                _colorBuffer[v + 2] = color32;
-                _colorBuffer[v + 3] = color32;
+                float x0 = corners[c], y0 = corners[c + 1], x1 = corners[c + 2], y1 = corners[c + 3];
+                float x2 = corners[c + 4], y2 = corners[c + 5], x3 = corners[c + 6], y3 = corners[c + 7];
+                _vertices[v] = new Vector3(x0, y0, 0);
+                _vertices[v + 1] = new Vector3(x1, y1, 0);
+                _vertices[v + 2] = new Vector3(x2, y2, 0);
+                _vertices[v + 3] = new Vector3(x3, y3, 0);
+                SonolusQuadBatch.Weights(x0, y0, x1, y1, x2, y2, x3, y3, out float q0, out float q1, out float q2, out float q3);
+                float left = rects[r], bottom = rects[r + 1], right = rects[r + 2], top = rects[r + 3];
+                _uvBuffer[v] = new Vector3(left * q0, bottom * q0, q0);
+                _uvBuffer[v + 1] = new Vector3(left * q1, top * q1, q1);
+                _uvBuffer[v + 2] = new Vector3(right * q2, top * q2, q2);
+                _uvBuffer[v + 3] = new Vector3(right * q3, bottom * q3, q3);
+                var color = new Color32(colors[r], colors[r + 1], colors[r + 2], colors[r + 3]);
+                _colorBuffer[v] = color;
+                _colorBuffer[v + 1] = color;
+                _colorBuffer[v + 2] = color;
+                _colorBuffer[v + 3] = color;
             }
 
             _mesh.Clear(true);
-            _mesh.SetVertices(_vertices, 0, _count * 4);
-            _mesh.SetUVs(0, _uvBuffer, 0, _count * 4);
-            _mesh.SetColors(_colorBuffer, 0, _count * 4);
-            _mesh.SetTriangles(_triangles, 0, _count * 6, 0, false);
+            _mesh.SetVertices(_vertices, 0, count * 4);
+            _mesh.SetUVs(0, _uvBuffer, 0, count * 4);
+            _mesh.SetColors(_colorBuffer, 0, count * 4);
+            _mesh.SetTriangles(_triangles, 0, count * 6, 0, false);
         }
 
-        public bool HasSprite(int spriteId) => spriteId >= 0 && spriteId < _styles.Length && _styles[spriteId].IsDrawn;
+        public bool HasSprite(int spriteId) => _batch.HasSprite(spriteId);
 
         public bool HasEffectClip(int clipId) => false;
 
         public bool HasParticleEffect(int effectId) => false;
 
         public void Draw(int spriteId, double x1, double y1, double x2, double y2, double x3, double y3, double x4,
-            double y4, double z, double alpha)
-        {
-            if (!HasSprite(spriteId) || alpha <= 0) return;
-            if (_count == _sprites.Length) Grow();
-            int i = _count++;
-            _sprites[i] = spriteId;
-            _depths[i] = z;
-            _alphas[i] = (float)alpha;
-            int c = i * 8;
-            _corners[c] = (float)x1;
-            _corners[c + 1] = (float)y1;
-            _corners[c + 2] = (float)x2;
-            _corners[c + 3] = (float)y2;
-            _corners[c + 4] = (float)x3;
-            _corners[c + 5] = (float)y3;
-            _corners[c + 6] = (float)x4;
-            _corners[c + 7] = (float)y4;
-        }
+            double y4, double z, double alpha) =>
+            _batch.Draw(spriteId, x1, y1, x2, y2, x3, y3, x4, y4, z, alpha);
 
         public void PlayEffect(int clipId, double time, double minDistance)
         {
@@ -161,25 +135,13 @@ namespace OpenSekai.NextSekai.Live
             if (_material != null) UnityEngine.Object.Destroy(_material);
         }
 
-        private void Grow()
+        private void Resize(int quads)
         {
-            int size = _sprites.Length * 2;
-            Array.Resize(ref _order, size);
-            Array.Resize(ref _sprites, size);
-            Array.Resize(ref _corners, size * 8);
-            Array.Resize(ref _alphas, size);
-            Array.Resize(ref _depths, size);
-            Array.Resize(ref _vertices, size * 4);
-            Array.Resize(ref _uvBuffer, size * 4);
-            Array.Resize(ref _colorBuffer, size * 4);
-            int filled = _triangles.Length / 6;
-            Array.Resize(ref _triangles, size * 6);
-            FillTriangles(filled);
-        }
-
-        private void FillTriangles(int from)
-        {
-            for (int q = from; q < _triangles.Length / 6; q++)
+            _vertices = new Vector3[quads * 4];
+            _uvBuffer = new Vector3[quads * 4];
+            _colorBuffer = new Color32[quads * 4];
+            _triangles = new int[quads * 6];
+            for (int q = 0; q < quads; q++)
             {
                 int t = q * 6;
                 int v = q * 4;
@@ -189,18 +151,6 @@ namespace OpenSekai.NextSekai.Live
                 _triangles[t + 3] = v;
                 _triangles[t + 4] = v + 2;
                 _triangles[t + 5] = v + 3;
-            }
-        }
-
-        /// <summary>Ascending z; equal z keeps the order the engine drew in.</summary>
-        private sealed class DepthOrder : IComparer<int>
-        {
-            public double[] Depths { get; set; }
-
-            public int Compare(int a, int b)
-            {
-                int byDepth = Depths[a].CompareTo(Depths[b]);
-                return byDepth != 0 ? byDepth : a.CompareTo(b);
             }
         }
     }

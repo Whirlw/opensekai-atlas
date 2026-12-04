@@ -110,7 +110,7 @@ namespace OpenSekai.NextSekai.Live
                 ["#MIRROR"] = _boot.IsMirror ? 1 : 0,
             };
             double aspect = (double)Screen.width / Math.Max(1, Screen.height);
-            _renderer = new NextSekaiQuadRenderer(engine, transform);
+            _renderer = new NextSekaiQuadRenderer(engine, transform, _boot.NoteSkinIndex);
             _runtime = new SonolusPlayRuntime(engine, _boot.Level.PlayableBy(engine), _renderer, aspect, options);
             _runtime.Prepare();
             _tally = new SonolusJudgmentTally(_runtime, _boot.IsAuto);

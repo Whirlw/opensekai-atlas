@@ -1,0 +1,253 @@
+using System;
+
+namespace OpenSekai.NextSekai
+{
+    /// <summary>
+    /// The upstream sprite names and what this skin draws for each (<see cref="SonolusSpriteStyle.For"/>). Sizes follow
+    /// the live view's: a lane is 1.19 units, a texture pixel 1/108 of a unit, and a note body is the 83 rows between
+    /// notes.png rows 50 and 133, which is the height upstream gives a note.
+    /// </summary>
+    public static class SonolusSkinMap
+    {
+        // A note cell of notes.png (docs/operations/notes-atlas-spec.md): the body from x 55 to 299 and rows 50 to 133,
+        // its ends 45 px wide, its glow out to 35 px beyond the edge and over rows 1 to 186.
+        public const float BODY_LEFT = 55;
+        public const float BODY_RIGHT = 299;
+        public const float BODY_END = 45;
+        public const float BODY_GLOW = 35;
+        public const float BODY_TOP = 50;
+        public const float BODY_BOTTOM = 133;
+        private const float CELL_TOP = 1;
+        private const float CELL_BOTTOM = 187;
+
+        /// <summary>Texture pixels per lane at the live view's scale.</summary>
+        public const float LANE_PIXELS = 108 * 1.19f;
+
+        // longNoteLine.png: 306 px wide, the ribbon's edges 38.25 px in, its rails reaching out to 33 px.
+        private const float RIBBON_WIDTH = 306;
+        private const float RIBBON_INNER = 38.25f;
+        private const float RIBBON_OUTER = 33;
+
+        private const string NEUTRAL = " Neutral";
+
+        // The interface's colours (ArtSource/Tools/Core/Theme.cs), sRGB.
+        private static readonly float[] _ground = Rgb(12, 15, 20);
+        private static readonly float[] _violet = Rgb(172, 146, 255);
+        private static readonly float[] _violetLight = Mix(Rgb(172, 146, 255), Rgb(255, 255, 255), 0.62f);
+        private static readonly float[] _rim = Mix(Rgb(172, 146, 255), Rgb(255, 255, 255), 0.8f);
+        private static readonly float[] _laneEdge = Mix(Rgb(120, 156, 255), Rgb(255, 255, 255), 0.1f);
+        private static readonly float[] _tap = Rgb(120, 156, 255);
+        private static readonly float[] _hold = Rgb(110, 214, 192);
+        private static readonly float[] _flick = Rgb(255, 150, 210);
+        private static readonly float[] _critical = Rgb(255, 198, 112);
+        private static readonly float[] _damage = Rgb(178, 99, 255);
+        private static readonly float[] _blue = Rgb(122, 182, 255);
+        private static readonly float[] _neutral = Rgb(197, 206, 218);
+        private static readonly float[] _black = Rgb(0, 0, 0);
+
+        public static SonolusSpriteStyle For(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name.Contains("Preview")) return SonolusSpriteStyle.Missing;
+            if (name.StartsWith("#", StringComparison.Ordinal)) return Standard(name);
+            if (!name.StartsWith("Sekai ", StringComparison.Ordinal)) return SonolusSpriteStyle.Missing;
+            if (name.EndsWith(NEUTRAL, StringComparison.Ordinal) && (name.Contains("Note") || name.Contains("Diamond")))
+            {
+                name = name.Substring(0, name.Length - NEUTRAL.Length);
+            }
+
+            if (name.Contains("Flick Arrow")) return Arrow(name);
+            if (name.Contains("Diamond")) return Node(name);
+            if (name.Contains("Slide Connection")) return Connection(name);
+            if (name.StartsWith("Sekai Guide", StringComparison.Ordinal)) return Shape(SkinPiece.Solid).WithTint(Word(name) ?? _hold, 0.4f);
+            if (name.Contains("Slot Glow")) return Shape(SkinPiece.Glow).WithTint(Word(name) ?? Kind(name), 0.8f);
+            if (name.StartsWith("Sekai Slot", StringComparison.Ordinal)) return Shape(SkinPiece.Glow).WithTint(Word(name) ?? Kind(name), 0.5f);
+            if (name.StartsWith("Sekai Lane Background", StringComparison.Ordinal)) return Lane(Word(name));
+            if (name.StartsWith("Sekai Lane Divider", StringComparison.Ordinal)) return Shape(SkinPiece.Solid).WithTint(_violetLight, 0.3f);
+            if (name.StartsWith("Sekai Stage Border", StringComparison.Ordinal)) return Shape(SkinPiece.Solid).WithTint(_laneEdge, 0.86f);
+            if (name.StartsWith("Sekai Judgment", StringComparison.Ordinal)) return Judgment(name);
+            if (name.Contains("Note")) return Body(name);
+
+            // "Sekai Stage" is the fixed stage picture; without it upstream draws the lanes, dividers and borders.
+            return SonolusSpriteStyle.Missing;
+        }
+
+        private static SonolusSpriteStyle Standard(string name)
+        {
+            switch (name)
+            {
+                case "#STAGE_COVER":
+                    return Shape(SkinPiece.Solid).WithTint(_black, 1);
+                case "#LANE":
+                case "#STAGE_MIDDLE":
+                    return Lane(null);
+                case "#STAGE_LEFT_BORDER":
+                case "#STAGE_RIGHT_BORDER":
+                    return Shape(SkinPiece.Solid).WithTint(_laneEdge, 0.86f);
+                case "#JUDGMENT_LINE":
+                    return Shape(SkinPiece.Solid).WithTint(_rim, 0.95f);
+                case "#SIMULTANEOUS_CONNECTION_NEUTRAL":
+                    // 40 rows high, the line in the middle; the quad is a body high (83 rows).
+                    return Plain((int)SkinPiece.SimultaneousLine, 2, 0, 8, 40, 0, 1, 0.5f - 20 / 83f, 0.5f + 20 / 83f);
+            }
+
+            if (name.StartsWith("#GRID", StringComparison.Ordinal)) return Shape(SkinPiece.Solid).WithTint(_violetLight, 0.22f);
+
+            // Note heads, ticks, markers and connections have extended sprites above.
+            return SonolusSpriteStyle.Missing;
+        }
+
+        private static SonolusSpriteStyle Body(string name)
+        {
+            SonolusSpriteKind kind;
+            if (name.EndsWith(" Left", StringComparison.Ordinal)) kind = SonolusSpriteKind.BodyLeft;
+            else if (name.EndsWith(" Middle", StringComparison.Ordinal)) kind = SonolusSpriteKind.BodyMiddle;
+            else if (name.EndsWith(" Right", StringComparison.Ordinal)) kind = SonolusSpriteKind.BodyRight;
+            else return SonolusSpriteStyle.Missing; // "... Basic" and whole-note sprites: upstream uses the slices.
+
+            SkinPiece cell;
+            bool critical = name.Contains("Critical") || name.Contains("Yellow");
+            bool flick = name.Contains("Flick") || name.Contains("Red");
+            if (name.Contains("Damage") || name.Contains("Purple")) cell = SkinPiece.DamageNote;
+            else if (name.Contains("Trace")) cell = critical ? SkinPiece.CriticalTraceNote : flick ? SkinPiece.FlickTraceNote : SkinPiece.TraceNote;
+            else if (critical) cell = SkinPiece.CriticalNote;
+            else if (flick) cell = SkinPiece.FlickNote;
+            else if (name.Contains("Slide") || name.Contains("Green")) cell = SkinPiece.HoldNote;
+            else cell = SkinPiece.TapNote;
+
+            bool slim = cell >= SkinPiece.TraceNote;
+
+            // The renderer cuts the body again and picks x per slice; this is the whole cell's height.
+            return new SonolusSpriteStyle(kind, (int)cell, 0, CELL_TOP, 354, CELL_BOTTOM, 0, 1, BodyV(CELL_BOTTOM), BodyV(CELL_TOP),
+                slim, 1, 1, 1, 1);
+        }
+
+        /// <summary>Where a row of a note cell goes along v: the body's bottom (row 133) at 0, its top (row 50) at 1.</summary>
+        public static float BodyV(float row) => (BODY_BOTTOM - row) / (BODY_BOTTOM - BODY_TOP);
+
+        /// <summary>
+        /// Upstream lays a flick arrow out as a square on the judgement line, as wide as half the note (at most 3
+        /// lanes) and moving up as it animates. The arrows here are drawn for notes 1 to 6 lanes wide, standing on
+        /// the note's middle; upstream picks arrow n for a note n lanes wide, so the square is n / 2 lanes.
+        /// </summary>
+        private static SonolusSpriteStyle Arrow(string name)
+        {
+            int space = name.LastIndexOf(' ');
+            if (!int.TryParse(name.Substring(space + 1), out int size) || size < 1 || size > NextSekaiSkinLayout.ARROW_SIZES)
+            {
+                return SonolusSpriteStyle.Missing;
+            }
+
+            bool critical = name.Contains("Critical") || name.Contains("Yellow");
+            bool down = name.Contains(" Down");
+            bool diagonal = name.Contains(" Left");
+            int region = NextSekaiSkinLayout.ArrowIndex(size, diagonal, critical);
+            NextSekaiSkinLayout.SizeOf(region, out int width, out int height);
+            float square = size * 0.5f * LANE_PIXELS;
+            float half = width * 0.5f / square, top = height / square;
+
+            // Pointing down, the same picture turned over: the tip at the note, the tail above.
+            return Plain(region, 0, 0, width, height, 0.5f - half, 0.5f + half, down ? top : 0, down ? 0 : top);
+        }
+
+        /// <summary>Upstream lays a node out as a square as high as a note body, centred on the lane.</summary>
+        private static SonolusSpriteStyle Node(string name)
+        {
+            bool critical = name.Contains("Critical") || name.Contains("Yellow");
+            SkinPiece piece;
+            if (name.Contains("Trace"))
+            {
+                if (name.Contains("Purple")) piece = SkinPiece.DamageNode;
+                else if (critical) piece = SkinPiece.CriticalTraceNode;
+                else if (name.Contains("Flick") || name.Contains("Red")) piece = SkinPiece.FlickTraceNode;
+                else piece = SkinPiece.TraceNode;
+            }
+            else
+            {
+                piece = critical ? SkinPiece.CriticalNode : SkinPiece.Node;
+            }
+
+            NextSekaiSkinLayout.SizeOf((int)piece, out int width, out int height);
+            float body = BODY_BOTTOM - BODY_TOP;
+            float half = width * 0.5f / body, high = height * 0.5f / body;
+            return Plain((int)piece, 0, 0, width, height, 0.5f - half, 0.5f + half, 0.5f - high, 0.5f + high);
+        }
+
+        /// <summary>
+        /// A hold's ribbon between two notes: a band of longNoteLine.png across the slide's width. The ribbon's rails
+        /// lie just outside its edges (x 33.75 to 38.25 and the same on the right), so they reach past the quad a little.
+        /// </summary>
+        private static SonolusSpriteStyle Connection(string name)
+        {
+            bool held = name.EndsWith("Active", StringComparison.Ordinal);
+            if (name.Contains("Damage")) return Shape(SkinPiece.Solid).WithTint(_damage, held ? 0.7f : 0.45f);
+            bool critical = name.Contains("Critical") || name.Contains("Yellow");
+            int band = (critical ? 2 : 0) + (held ? 0 : 1);
+            float reach = (RIBBON_INNER - RIBBON_OUTER) / (RIBBON_WIDTH - 2 * RIBBON_INNER);
+            return Plain((int)SkinPiece.HoldLine, RIBBON_OUTER, band * 4 + 1, RIBBON_WIDTH - RIBBON_OUTER, band * 4 + 3, -reach,
+                1 + reach, 0, 1);
+        }
+
+        private static SonolusSpriteStyle Lane(float[] color) =>
+            color == null ? Shape(SkinPiece.Solid).WithTint(_ground, 0.66f) : Shape(SkinPiece.Solid).WithTint(Scale(color, 0.35f), 0.9f);
+
+        private static SonolusSpriteStyle Judgment(string name)
+        {
+            float[] color = Word(name);
+            if (name.StartsWith("Sekai Judgment Gradient", StringComparison.Ordinal))
+            {
+                return Plain((int)SkinPiece.Gradient, 6, 0, 10, 64, 0, 1, 0, 1).WithTint(color ?? _violet, 0.3f);
+            }
+
+            if (name.StartsWith("Sekai Judgment Background", StringComparison.Ordinal)) return Shape(SkinPiece.Solid).WithTint(color ?? _ground, 0.46f);
+            if (name.StartsWith("Sekai Judgment Center", StringComparison.Ordinal)) return Shape(SkinPiece.Solid).WithTint(color ?? _violet, 0.45f);
+            return Shape(SkinPiece.Solid).WithTint(color ?? _rim, 0.95f);
+        }
+
+        private static SonolusSpriteStyle Shape(SkinPiece piece)
+        {
+            switch (piece)
+            {
+                case SkinPiece.Glow:
+                    return Plain((int)piece, 0, 0, 64, 64, 0, 1, 0, 1);
+                default:
+                    return Plain((int)piece, 4, 4, 12, 12, 0, 1, 0, 1);
+            }
+        }
+
+        private static SonolusSpriteStyle Plain(int region, float x0, float y0, float x1, float y1, float u0, float u1, float v0, float v1) =>
+            new SonolusSpriteStyle(SonolusSpriteKind.Plain, region, x0, y0, x1, y1, u0, u1, v0, v1, false, 1, 1, 1, 1);
+
+        /// <summary>The colour a colour word in the name asks for, or null.</summary>
+        private static float[] Word(string name)
+        {
+            if (Has(name, "Red")) return _flick;
+            if (Has(name, "Green")) return _hold;
+            if (Has(name, "Blue")) return _blue;
+            if (Has(name, "Yellow")) return _critical;
+            if (Has(name, "Purple")) return _damage;
+            if (Has(name, "Cyan")) return _tap;
+            if (Has(name, "Black")) return _ground;
+            if (Has(name, "Neutral")) return _neutral;
+            return null;
+        }
+
+        /// <summary>The colour of a note kind named in the sprite, for slot effects without a colour word.</summary>
+        private static float[] Kind(string name)
+        {
+            if (name.Contains("Critical")) return _critical;
+            if (name.Contains("Flick")) return _flick;
+            if (name.Contains("Slide")) return _hold;
+            return _tap;
+        }
+
+        private static bool Has(string name, string word) =>
+            name.EndsWith(" " + word, StringComparison.Ordinal) || name.Contains(" " + word + " ");
+
+        private static float[] Rgb(int r, int g, int b) => new[] { r / 255f, g / 255f, b / 255f };
+
+        private static float[] Mix(float[] a, float[] b, float t) =>
+            new[] { a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t };
+
+        private static float[] Scale(float[] color, float k) => new[] { color[0] * k, color[1] * k, color[2] * k };
+    }
+}

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using OpenSekai.NextSekai;
 
 // The note skins. Both have a pale face that runs from one hue to another, the full run at
 // both ends, and a side below the face. Notes carries its marks on the inset face, NotesV2 on the wide ends; the
@@ -74,6 +75,85 @@ namespace ArtV2
                         "notes_flick_arrow_" + (critical ? "crtcl_" : "") + pair.Key + ".png",
                         arrow.Width, arrow.Height, 3, false, c => FlickArrow(c, arrow, kind));
                 }
+
+            yield return Asset.Composed(NextSekaiSkinLayout.FILE_NAME, NextSekaiSkinLayout.WIDTH, NextSekaiSkinLayout.HEIGHT,
+                delegate { return StageAtlas(data, inset); });
+        }
+
+        // ------------------------------------------------------------------------------------ next_sekai.png
+        // The dynamic-stage engine draws one texture, so its skin is this skin's own pieces put in one atlas where
+        // NextSekaiSkinLayout says: the note cells, the nodes, the arrows and the lines as they are drawn above, and
+        // three white shapes it tints for the stage.
+        private static byte[] StageAtlas(string data, bool inset)
+        {
+            var atlas = new byte[NextSekaiSkinLayout.WIDTH * NextSekaiSkinLayout.HEIGHT * 4];
+            for (int row = 0; row < 7; row++)
+            {
+                Note note = Make(row);
+                Place(atlas, SkinPiece.CriticalNote + row, 4, c => DrawCell(c, 0, note, inset));
+            }
+
+            Note damage = Make(4, damage: true);
+            Place(atlas, SkinPiece.DamageNote, 4, c => DrawCell(c, 0, damage, inset));
+            Place(atlas, SkinPiece.Node, 4, c => Node(c, false, Make(1)));
+            Place(atlas, SkinPiece.CriticalNode, 4, c => Node(c, false, Make(0)));
+            Place(atlas, SkinPiece.TraceNode, 4, c => Node(c, true, Make(1)));
+            Place(atlas, SkinPiece.FlickTraceNode, 4, c => Node(c, true, Make(3)));
+            Place(atlas, SkinPiece.CriticalTraceNode, 4, c => Node(c, true, Make(0)));
+            Place(atlas, SkinPiece.DamageNode, 4, c => Node(c, true, damage));
+            Place(atlas, SkinPiece.HoldLine, 1, LongLine);
+            Place(atlas, SkinPiece.SimultaneousLine, 4, Simultaneous);
+            Place(atlas, SkinPiece.Solid, 1, c => c.Pixels(delegate { return Theme.White; }));
+            // Opaque along the bottom, clear at the top.
+            Place(atlas, SkinPiece.Gradient, 1, c => c.Pixels((x, y) => Theme.White.Fade(y / c.H)));
+            // A column of light rising from the bottom, soft at the sides.
+            Place(atlas, SkinPiece.Glow, 2, c => c.Pixels((x, y) =>
+            {
+                float across = 1f - Math.Abs(2f * x / c.W - 1f);
+                return Theme.White.Fade(y / c.H * (float)Math.Sqrt(M.Unit(across * 2f)));
+            }));
+
+            foreach (KeyValuePair<string, Arrow> pair in Arrow.Load(Path.Combine(data, "flick-arrows.csv")))
+                foreach (bool critical in new[] { false, true })
+                {
+                    Arrow arrow = pair.Value;
+                    Note kind = Make(critical ? 0 : 3);
+                    int size = int.Parse(pair.Key.Substring(0, 2), System.Globalization.CultureInfo.InvariantCulture);
+                    Place(atlas, NextSekaiSkinLayout.ArrowIndex(size, arrow.Diagonal, critical), 3, c => FlickArrow(c, arrow, kind));
+                }
+
+            return atlas;
+        }
+
+        private static void Place(byte[] atlas, SkinPiece piece, int scale, Action<Canvas> draw)
+        {
+            Place(atlas, (int)piece, scale, draw);
+        }
+
+        /// <summary>
+        /// Draws one piece at its own size and copies it to its region. The gutter around it takes the colour of the
+        /// nearest edge pixel at alpha 0, so filtering at the edge never pulls in black.
+        /// </summary>
+        private static void Place(byte[] atlas, int index, int scale, Action<Canvas> draw)
+        {
+            SkinRegion region = NextSekaiSkinLayout.RegionAt(index);
+            var canvas = new Canvas(region.Width, region.Height, scale);
+            draw(canvas);
+            byte[] piece = canvas.Encode(false);
+            const int gutter = NextSekaiSkinLayout.GUTTER;
+            for (int y = -gutter; y < region.Height + gutter; y++)
+            {
+                for (int x = -gutter; x < region.Width + gutter; x++)
+                {
+                    int sx = Math.Max(0, Math.Min(region.Width - 1, x)), sy = Math.Max(0, Math.Min(region.Height - 1, y));
+                    int from = (sy * region.Width + sx) * 4, to = ((region.Y + y) * NextSekaiSkinLayout.WIDTH + region.X + x) * 4;
+                    bool inside = sx == x && sy == y;
+                    atlas[to] = piece[from];
+                    atlas[to + 1] = piece[from + 1];
+                    atlas[to + 2] = piece[from + 2];
+                    atlas[to + 3] = inside ? piece[from + 3] : (byte)0;
+                }
+            }
         }
 
         // ------------------------------------------------------------------------------------ notes.png

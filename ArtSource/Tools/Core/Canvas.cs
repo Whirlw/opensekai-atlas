@@ -250,6 +250,12 @@ namespace ArtV2
         /// </summary>
         public void Save(string path, bool dither)
         {
+            Write(path, Encode(dither), W, H);
+        }
+
+        /// <summary>The picture as <see cref="Save"/> writes it: BGRA bytes, top row first, straight alpha.</summary>
+        public byte[] Encode(bool dither)
+        {
             var bytes = new byte[W * H * 4];
             float weight = 1f / (_scale * _scale);
             var empty = new bool[W * H];
@@ -295,7 +301,7 @@ namespace ArtV2
                 }
             });
             Bleed(bytes, empty);
-            Write(path, bytes, W, H);
+            return bytes;
         }
 
         private static byte Code(float v, float noise)

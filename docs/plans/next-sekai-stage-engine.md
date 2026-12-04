@@ -100,7 +100,7 @@
 | 原始触摸采集 | `NativeInput.ActiveTouches`（与 `InputSystemTouchSource` 同源），由 `NextSekaiTouchInput` 换算 |
 | 计分 | 累积摊分（`ScoreLogic` 的规则），由 `SonolusJudgmentTally` 读解释器写进各实体 `EntityInput` 的判定 |
 | 结算 | `PlayResult`、`PlayResultHandoff`；历史记录待定（见 4.4 节） |
-| 素材 | 舞台和音符都由代码生成的图集绘制（`NextSekaiAtlas`）；音效包和粒子在 S4 接入 |
+| 素材 | 音符、箭头、节点和长条用当前音符皮肤的图集 `next_sekai.png`（和局内同一套代码生成的美术）；舞台、判定线和光效用同一图集里的白色形状按界面配色上色；音效包和粒子在 S4 接入 |
 
 不复用：`LiveLogic`、`NoteBase` 体系、`LiveInputRouter`、`TouchLane`、`BaseNoteView`、`LongNote` 网格、`LaneView`。
 
@@ -141,9 +141,13 @@
 ### 4.7 渲染
 
 - 一台正交相机（`orthographicSize` 为 1），坐标系与 Sonolus 屏幕坐标一致。
-- 绘制调用给出精灵 id、四个顶点、z 和透明度。外壳把精灵 id 映射到项目素材：上游皮肤 1351 个精灵名按种类（舞台部件、各色音符、长条、连接、判定线等）归到一张图集里的形状和颜色（`SonolusSpriteStyle.For`）；映射表在加载时按名字建好，每帧只查数组。没映射到的精灵（含预览用精灵）在 `HasSprite` 里报告缺失，上游会自己走回退。
-- `NextSekaiQuadRenderer` 把四边形写进一张动态网格，按 z 稳定排序（同 z 保持绘制顺序，与 Sonolus 一致）后一次绘制。图集 `NextSekaiAtlas` 在运行时由代码生成：纯色、音符左中右三段、菱形、箭头、渐变和光晕九种形状，白色，靠顶点色上色。
-- 舞台贴图沿用项目现有的代码绘制流程：在 `ArtSource/Tools/render.ps1` 里加入分割线、边框、判定线样式等部件，按 [界面美术风格指南](../reference/ui-style-guide.md) 绘制，来源登记为自制，见 [素材来源](../operations/asset-provenance.md)。不使用上游参考皮肤。
+- 绘制调用给出精灵 id、四个顶点、z 和透明度。外壳把精灵 id 映射到项目素材（`SonolusSkinMap`，经 `SonolusSpriteStyle.For`）：上游皮肤 1351 个精灵名按种类归到图集里的一块区域、区域内的像素矩形、这块矩形在上游四边形里的位置（可以伸出四边形，像 Sonolus 皮肤的精灵变换）和颜色。映射表在加载时按名字建好，每帧只查数组。没映射到的精灵（预览用精灵、按颜色重染的音符和箭头、整块音符精灵、固定舞台图）在 `HasSprite` 里报告缺失，上游会自己走回退。
+- 图集是每套音符皮肤纹理目录里的 `next_sekai.png`（2048 × 1440），由 `ArtSource/Tools/Notes.cs` 和 `notes.png` 等同一套代码画出，布局在 `NextSekaiSkinLayout`（Core，生成器也编译它）。内容：8 个 354 × 188 的音符格（与 `notes.png` 的格子一致，外加 Damage）、6 种节点、长条带、同时线、各尺寸的普通与斜向箭头（普通、关键各一套），以及纯色、渐变、光晕三种白色形状。每块四周留 4 px 透明边。音符本体、箭头、节点和长条是皮肤本身的美术；舞台、车道、分割线、判定线、引导线和槽位光效用白色形状按 `ArtSource/Tools/Core/Theme.cs` 的界面配色上色。来源登记为自制，见 [素材来源](../operations/asset-provenance.md)；不使用上游参考皮肤。
+- 尺寸换算与局内一致：一个车道 1.19 单位，贴图 108 px 一单位；音符本体的第 50～133 行正好填满上游给音符的高度。上游把箭头摆成判定线上一块边长为「音符宽度的一半」的正方形，这里按局内比例把对应尺寸的箭头立在正方形底边中点；向下的箭头是同一张图上下翻转，向右的箭头由上游自己交换左右顶点。
+- 音符本体：上游画左中右三段，端头固定 0.25 车道（细板 0.125）。`notes.png` 的端头带标记，按上游宽度挤压会变形，所以 `SonolusSkinGeometry.Reslice` 把三段拼回整块，按皮肤的端头宽度（45 px，约 0.35 车道）重新切开；比两个端头还窄的音符只画两端，各取一部分。
+- `SonolusQuadBatch`（Core）收集一帧的绘制、合并本体切片、算出每块四边形的顶点、纹理矩形和颜色，再按 z 稳定排序（同 z 保持绘制顺序，与 Sonolus 一致），不分配内存。`NextSekaiQuadRenderer` 只负责写进一张动态网格后一次绘制。上游的四边形是透视里的梯形，直接按两个三角形插值会沿对角线折开，所以每个顶点写 (u·q, v·q, q)，q 由对角线交点算出，着色器 `Sekai/NextSekai/Quad` 逐像素除回去。
+- 用哪套皮肤跟着设置里的音符皮肤走（`NextSekaiBoot.NoteSkinIndex`）。材质包替换的音符贴图暂不跟随：动态舞台仍画内置皮肤的图集。
+- 离线核对：在 Core 里跑真实关卡、按同样的逻辑栅格化，看过上游测试关卡和服务器样本的若干帧，本体、箭头、节点、长条和透视都对得上。编辑器里的截图核对待做（`NextSekaiLiveTests` 会把画面写到 `TestResults/next-sekai/`）。
 
 ### 4.8 性能约束
 

@@ -1,0 +1,215 @@
+using System;
+
+namespace OpenSekai.NextSekai
+{
+    /// <summary>A region of the dynamic-stage skin atlas in pixels, measured from the image's top-left corner.</summary>
+    public struct SkinRegion
+    {
+        public readonly int X;
+        public readonly int Y;
+        public readonly int Width;
+        public readonly int Height;
+
+        public SkinRegion(int x, int y, int width, int height)
+        {
+            X = x;
+            Y = y;
+            Width = width;
+            Height = height;
+        }
+    }
+
+    /// <summary>The pieces of the skin atlas besides the flick arrows.</summary>
+    public enum SkinPiece
+    {
+        // The note cells, 354 x 188 like a cell of notes.png and in its order, then the damage note.
+        CriticalNote,
+        HoldNote,
+        TapNote,
+        FlickNote,
+        TraceNote,
+        CriticalTraceNote,
+        FlickTraceNote,
+        DamageNote,
+
+        // The slide nodes: 158 x 160 for slides, 104 x 112 for traces.
+        Node,
+        CriticalNode,
+        TraceNode,
+        FlickTraceNode,
+        CriticalTraceNode,
+        DamageNode,
+
+        /// <summary>longNoteLine.png: four bands of four rows, normal held, normal, critical held, critical.</summary>
+        HoldLine,
+
+        /// <summary>simultaneousLine.png.</summary>
+        SimultaneousLine,
+
+        /// <summary>White shapes the renderer tints: a solid square, a fade to the top, and a soft column of light.</summary>
+        Solid,
+        Gradient,
+        Glow,
+    }
+
+    /// <summary>
+    /// Where each piece of the dynamic-stage skin sits in its atlas, <see cref="FILE_NAME"/> in each note skin's
+    /// texture folder. The atlas holds the note skin's own art, drawn by ArtSource/Tools/Notes.cs, so the dynamic
+    /// stage looks like the rest of the game. The generator compiles this file too, with the C# 5 compiler of
+    /// Windows PowerShell, so it keeps to C# 5.
+    /// </summary>
+    public static class NextSekaiSkinLayout
+    {
+        public const string FILE_NAME = "next_sekai.png";
+        public const int WIDTH = 2048;
+        public const int HEIGHT = 1440;
+
+        /// <summary>Clear pixels around every piece, so bilinear sampling and block compression stay inside it.</summary>
+        public const int GUTTER = 4;
+
+        public const int ARROW_SIZES = 6;
+
+        // Width and height of flick arrows 1 to 6, then of the diagonal ones (ArtSource/Tools/data/flick-arrows.csv).
+        private static readonly int[] _arrowSizes =
+        {
+            144, 158, 188, 174, 248, 194, 312, 216, 374, 236, 436, 258,
+            176, 160, 228, 182, 298, 212, 376, 242, 444, 270, 514, 300,
+        };
+
+        private static readonly int _pieceCount = Enum.GetValues(typeof(SkinPiece)).Length;
+        private static SkinRegion[] _regions;
+
+        /// <summary>The number of regions: the pieces, then the arrows.</summary>
+        public static int RegionCount
+        {
+            get { return _pieceCount + 4 * ARROW_SIZES; }
+        }
+
+        public static SkinRegion Of(SkinPiece piece)
+        {
+            return Regions()[(int)piece];
+        }
+
+        /// <param name="size">1 to 6, the flick arrow for a note that many lanes wide.</param>
+        public static SkinRegion Arrow(int size, bool diagonal, bool critical)
+        {
+            return Regions()[ArrowIndex(size, diagonal, critical)];
+        }
+
+        /// <summary>The size of a piece or an arrow, by region index.</summary>
+        public static void SizeOf(int index, out int width, out int height)
+        {
+            if (index >= _pieceCount)
+            {
+                int arrow = (index - _pieceCount) % (2 * ARROW_SIZES);
+                width = _arrowSizes[arrow * 2];
+                height = _arrowSizes[arrow * 2 + 1];
+                return;
+            }
+
+            switch ((SkinPiece)index)
+            {
+                case SkinPiece.Node:
+                case SkinPiece.CriticalNode:
+                    width = 158;
+                    height = 160;
+                    return;
+                case SkinPiece.TraceNode:
+                case SkinPiece.FlickTraceNode:
+                case SkinPiece.CriticalTraceNode:
+                case SkinPiece.DamageNode:
+                    width = 104;
+                    height = 112;
+                    return;
+                case SkinPiece.HoldLine:
+                    width = 306;
+                    height = 16;
+                    return;
+                case SkinPiece.SimultaneousLine:
+                    width = 10;
+                    height = 40;
+                    return;
+                case SkinPiece.Solid:
+                    width = 16;
+                    height = 16;
+                    return;
+                case SkinPiece.Gradient:
+                    width = 16;
+                    height = 64;
+                    return;
+                case SkinPiece.Glow:
+                    width = 64;
+                    height = 64;
+                    return;
+                default:
+                    width = 354;
+                    height = 188;
+                    return;
+            }
+        }
+
+        public static int ArrowIndex(int size, bool diagonal, bool critical)
+        {
+            if (size < 1 || size > ARROW_SIZES) throw new ArgumentOutOfRangeException("size");
+            return _pieceCount + (critical ? 2 * ARROW_SIZES : 0) + (diagonal ? ARROW_SIZES : 0) + size - 1;
+        }
+
+        public static SkinRegion RegionAt(int index)
+        {
+            return Regions()[index];
+        }
+
+        private static SkinRegion[] Regions()
+        {
+            if (_regions == null) _regions = Pack();
+            return _regions;
+        }
+
+        /// <summary>Shelves, tallest pieces first, each piece in a gutter and on a four-pixel grid.</summary>
+        private static SkinRegion[] Pack()
+        {
+            int count = RegionCount;
+            var order = new int[count];
+            var heights = new int[count];
+            for (int i = 0; i < count; i++)
+            {
+                int width;
+                SizeOf(i, out width, out heights[i]);
+                order[i] = i;
+            }
+
+            Array.Sort(order, delegate(int a, int b)
+            {
+                int byHeight = heights[b].CompareTo(heights[a]);
+                return byHeight != 0 ? byHeight : a.CompareTo(b);
+            });
+
+            var regions = new SkinRegion[count];
+            int x = 0, y = 0, shelf = 0;
+            foreach (int index in order)
+            {
+                int width, height;
+                SizeOf(index, out width, out height);
+                int cellWidth = Align(width + 2 * GUTTER), cellHeight = Align(height + 2 * GUTTER);
+                if (x + cellWidth > WIDTH)
+                {
+                    x = 0;
+                    y += shelf;
+                    shelf = 0;
+                }
+
+                if (shelf == 0) shelf = cellHeight;
+                regions[index] = new SkinRegion(x + GUTTER, y + GUTTER, width, height);
+                x += cellWidth;
+            }
+
+            if (y + shelf > HEIGHT) throw new InvalidOperationException("The skin atlas pieces do not fit.");
+            return regions;
+        }
+
+        private static int Align(int value)
+        {
+            return (value + 3) & ~3;
+        }
+    }
+}

@@ -345,6 +345,7 @@ namespace OpenSekai.App.Playback
                 BgmOffset = level.BgmOffset,
                 IsAuto = request.IsAuto,
                 IsMirror = settings.IsMirror,
+                NoteSkinIndex = Math.Clamp(data.NoteSkinIndex, 0, 1),
                 NoteSpeed = data.NoteSpeed,
                 AudioLatencyMs = data.AudioLatencyMs,
                 VisualLatencyMs = data.VisualLatencyMs,

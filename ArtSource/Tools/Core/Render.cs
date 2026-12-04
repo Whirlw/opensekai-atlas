@@ -15,6 +15,9 @@ namespace ArtV2
         /// <summary>The file this one is copied from, when it is not drawn.</summary>
         public string Source;
 
+        /// <summary>Builds the BGRA bytes itself, top row first, when the file is put together from other drawings.</summary>
+        public Func<byte[]> Compose;
+
         /// <param name="scale">Samples per pixel along each axis.</param>
         /// <param name="dither">For long dark gradients, which would band otherwise.</param>
         public Asset(string name, int width, int height, int scale, bool dither, Action<Canvas> draw)
@@ -31,6 +34,12 @@ namespace ArtV2
         public static Asset Copy(string name, int width, int height, string source)
         {
             return new Asset(name, width, height, 1, false, null) { Source = source };
+        }
+
+        /// <summary>A file assembled from other drawings by <paramref name="compose"/>.</summary>
+        public static Asset Composed(string name, int width, int height, Func<byte[]> compose)
+        {
+            return new Asset(name, width, height, 1, false, null) { Compose = compose };
         }
     }
 
@@ -53,6 +62,10 @@ namespace ArtV2
                     {
                         Directory.CreateDirectory(folder);
                         File.Copy(asset.Source, file, true);
+                    }
+                    else if (asset.Compose != null)
+                    {
+                        Canvas.Write(file, asset.Compose(), asset.Width, asset.Height);
                     }
                     else
                     {

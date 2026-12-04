@@ -232,8 +232,8 @@ foreach ($skin in 'Notes', 'NotesV2') {
     }
 }
 
-# ---- common arrows, nodes and lines
-$apart = @(Get-ChildItem (Join-Path $root 'Notes') -Filter *.png | Where-Object { $_.Name -notin 'notes.png','notes_damage.png' -and (Get-FileHash $_.FullName).Hash -ne (Get-FileHash (Join-Path $root "NotesV2\$($_.Name)")).Hash })
+# ---- common arrows, nodes and lines (next_sekai.png holds each skin's own note cells, so it differs too)
+$apart = @(Get-ChildItem (Join-Path $root 'Notes') -Filter *.png | Where-Object { $_.Name -notin 'notes.png','notes_damage.png','next_sekai.png' -and (Get-FileHash $_.FullName).Hash -ne (Get-FileHash (Join-Path $root "NotesV2\$($_.Name)")).Hash })
 Check 'NotesV2 has the arrows, nodes and lines of Notes' ($apart.Count -eq 0) ($apart.Name -join ' ')
 
 # Damage uses the Friction body slice and small node, with its own palette.

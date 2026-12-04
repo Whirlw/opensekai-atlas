@@ -155,8 +155,11 @@ namespace Sekai
 		public static readonly ResourceEntry<Shader> LiveStageShader =
 			new ResourceEntry<Shader>("live/background/LiveStage");
 
-		/// <summary>Unlit, vertex-coloured, alpha-blended; the dynamic-stage engine draws every quad with it.</summary>
-		public static readonly ResourceEntry<Shader> AlphaBlendedParticleShader =
-			new ResourceEntry<Shader>("tutorial/shader/particles/particle alpha blend");
+		/// <summary>
+		/// Unlit, vertex-coloured, alpha-blended, with perspective-correct texture coordinates; the dynamic-stage engine
+		/// draws every quad with it.
+		/// </summary>
+		public static readonly ResourceEntry<Shader> NextSekaiQuadShader =
+			new ResourceEntry<Shader>("tutorial/shader/live/next-sekai-quad");
 	}
 }
