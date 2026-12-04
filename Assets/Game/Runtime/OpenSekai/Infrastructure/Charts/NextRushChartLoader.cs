@@ -356,7 +356,9 @@ namespace OpenSekai.Infrastructure.Charts
                         Fields(entity, "#BEAT", "#BPM", "meter");
                         double beat = Beat(entity), nextBpm = entity.Number("#BPM");
                         if (i > 0 && beat == _bpm[i - 1].beat) throw Invalid("同一拍有重复 BPM");
-                        if (nextBpm <= 0 || nextBpm > 10000) throw Invalid("BPM 超出有效范围");
+                        // No upper cap beyond float storage: charts use BPMs far above any musical
+                        // tempo to squeeze long attached-tick runs into a fraction of a second.
+                        if (nextBpm <= 0 || nextBpm > float.MaxValue) throw Invalid("BPM 必须是单精度范围内的正数");
                         // The upstream play archetype times beats using BPM alone. Validate
                         // the optional numeric meter metadata without rescaling the beat.
                         entity.Number("meter", 4);

@@ -341,6 +341,91 @@ namespace OpenSekai.Tests.EditMode.Charts
             Assert.That(result.Score.NoteArray.Single().Type, Is.EqualTo(NoteType.Critical));
         }
 
+        [TestCase(0d)]
+        [TestCase(-120d)]
+        [TestCase(1e39)]
+        public void BpmMustBeAPositiveSinglePrecisionValue(double bpm)
+        {
+            var chart = Chart(E("#BPM_CHANGE", null, V("#BEAT", 4), V("#BPM", bpm)), N("NormalTapNote", null, 8));
+            Assert.That(() => Load(chart), Throws.TypeOf<InvalidDataException>().With.Message.Contains("BPM"));
+        }
+
+        private const int ULTRA_FAST_TICKS = 704;
+        private const double ULTRA_FAST_SECONDS_PER_BEAT = 60d / 20000;
+
+        // Mirrors a published chart (UnCh-b3b8da2e87914fcca55b18c7c55b0e0c): a 20000 BPM span crams a hold
+        // carrying 704 attached hidden ticks, half a beat apart, into about one second.
+        private static JObject UltraFastTickRun()
+        {
+            var head = N("NormalHeadTapNote", "head", 2);
+            Add(head, V("segmentKind", 1), R("next", "end"));
+            var entities = new List<JObject>
+            {
+                head, N("AnchorNote", "end", 354.25), Segment("head", "end", "head", "end", "head", "end"),
+                E("#BPM_CHANGE", null, V("#BEAT", 2), V("#BPM", 20000)),
+                E("#BPM_CHANGE", null, V("#BEAT", 354.25), V("#BPM", 120)),
+                N("NormalTapNote", "after", 356),
+            };
+            for (int i = 0; i < ULTRA_FAST_TICKS; i++)
+                entities.Add(E("TransientHiddenTickNote", null, V("#BEAT", 2.5 + i * 0.5), V("isAttached", 1),
+                    R("attachHead", "head"), R("attachTail", "end")));
+            return Chart(entities.ToArray());
+        }
+
+        [Test]
+        public void UltraFastBpmSpanKeepsEveryAttachedTickOnItsBeat()
+        {
+            var result = Load(UltraFastTickRun());
+            Assert.That(result.TotalNoteCount, Is.EqualTo(ULTRA_FAST_TICKS + 2));
+            var head = result.Score.NoteArray.OfType<LongNote>().Single();
+            var ticks = head.NoteList.OfType<LongHoldCombo>().Select(n => (double)n.MusicScoreInfo.time).OrderBy(t => t).ToArray();
+            Assert.That(ticks.Length, Is.EqualTo(ULTRA_FAST_TICKS));
+            for (int i = 0; i < ticks.Length; i++)
+                Assert.That(ticks[i], Is.EqualTo(1 + (0.5 + i * 0.5) * ULTRA_FAST_SECONDS_PER_BEAT).Within(1e-5));
+            var tap = result.Score.NoteArray.Single(n => n is not LongNote);
+            Assert.That(tap.MusicScoreInfo.time, Is.EqualTo(1 + 352.25 * ULTRA_FAST_SECONDS_PER_BEAT + 1.75 * 0.5).Within(1e-5));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void UltraFastTickRunSettlesEveryTickOnceAt120Hz(bool auto)
+        {
+            var definition = Load(UltraFastTickRun());
+            var score = definition.Score;
+            using var harness = new LiveHarness();
+            harness.Arrange(score, auto: auto);
+            harness.BindViews();
+            var board = new ScoreLogic(_config);
+            board.Setup(null, score);
+            harness.Logic.Session.ScoreLogic = board;
+            var lane = LiveConfig.NativeLanePosition(5.5f);
+            // About five ticks fall inside each 120 Hz frame of the run.
+            for (int frame = 108; frame <= 384; frame++)
+            {
+                float now = frame / 120f;
+                double input = 10d + now;
+                if (auto)
+                {
+                    harness.Step(now, input);
+                    harness.Logic.OnAutoInput();
+                }
+                else if (frame == 120) harness.Step(now, input, LiveHarness.Touch(1, lane, input));
+                else if (frame > 120 && frame < 264) harness.Step(now, input, LiveHarness.Touch(1, lane, input, InputTouchPhase.Stationary));
+                else if (frame == 264) harness.Step(now, input, LiveHarness.Touch(1, lane, input, InputTouchPhase.Ended));
+                else if (frame == 352) harness.Step(now, input, LiveHarness.Touch(2, lane, input));
+                else if (frame == 353) harness.Step(now, input, LiveHarness.Touch(2, lane, input, InputTouchPhase.Ended));
+                else harness.Step(now, input);
+            }
+            var judged = score.NoteArray.SelectMany(n => n.NoteList).Where(n => n.HasJudgment).ToArray();
+            Assert.That(judged.Length, Is.EqualTo(definition.TotalNoteCount));
+            Assert.That(judged.All(n => n.State == NoteState.Done), Is.True);
+            Assert.That(board.Score.missCount, Is.Zero);
+            // Auto results only build combo in Fake Perfect mode, so autoplay is counted per result instead.
+            if (auto) Assert.That(board.Score.autoCount, Is.EqualTo(definition.TotalNoteCount));
+            else Assert.That((board.Score.perfectCount, board.Score.maxCombo), Is.EqualTo((definition.TotalNoteCount, definition.TotalNoteCount)));
+            Assert.That(board.Score.totalScore, Is.EqualTo(1000000));
+        }
+
         [Test]
         public void MeterChangesPreserveAbsoluteBeatTiming()
         {
