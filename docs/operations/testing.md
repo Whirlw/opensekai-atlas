@@ -92,7 +92,9 @@ EditMode：
 - `Core/TimingCompensationTests`：三个时机补偿各自移动哪条时钟（音频延迟只移背景音乐播放位置、画面延迟只移画面、判定偏移只移判定）、组合后键与条身共用一条画面时钟、时钟不小于 0、取值钳制、旧帧数迁移的符号，以及 `ViewProgress` 的规则（在途键提前且不过线、在线/越线的键不动、负提前、无提前或无窗口不变）。`Live/ViewLeadTests` 在真实音符与 `LongNoteView` 上固定同一规则；`Settings/LiveSettingsStoreTests` 固定旧值迁移只发生一次、已有毫秒值优先、三个值往返保存。
 - `Core/AudioOutputPlanTests`：音频输出配置的选择。改到设备原生采样率；混音块对齐到硬件 burst 的整数倍、不低于 128 帧、且永不变大；设备给不出有效值时保持原配置。真机上的实际结果看 `[AudioOut]` 日志（`AudioOutputTuning`）。
 - `Core/NextSekaiStageGoldenTests`：动态舞台引擎（`OpenSekai.Core/NextSekai/` 的 Sonolus 游玩模式解释器）与上游参考实现逐帧一致。8 张上游测试关卡跑完整个时长，在采样帧上比对关卡数据、实体字段与判定框、镜头与动态布局、每块舞台的共享内存和全部绘制调用。`ScriptedTouchesMatchUpstream` 另有 3 张关卡喂入脚本化触点，比对到每个音符的判定。改 `NextSekai/` 下任何文件、`Assets/Game/Resources/NextSekai/` 或升级上游后必跑；基准怎么来、失败怎么查见 [Next SEKAI 引擎编译与几何基准](next-sekai-baseline.md)。
-- `Core/NextSekaiAutoplayTests`、`Core/SonolusJudgmentTallyTests`：动态舞台的自动播放（8 张关卡每个计分音符都是 Perfect；`target_time` 和判定框的内存位置与引擎布局一致）和计分（自动播放得 1,000,000；不按时只有避开的伤害音符得分）。改 `SonolusAutoplay.cs`、`SonolusJudgmentTally.cs` 或升级上游后必跑。
+- `Core/NextSekaiAutoplayTests`、`Core/SonolusJudgmentTallyTests`：动态舞台的自动播放（8 张关卡每个计分音符都是 Perfect；`target_time` 和判定框的内存位置与引擎布局一致；Trace、Flick 旁 0.1 秒处有 Tap 时，自动播放多出的按下不被 Tap 抢走，手指先移出舞台再抬起）和计分（自动播放得 1,000,000；不按时只有避开的伤害音符得分）。改 `SonolusAutoplay.cs`、`SonolusJudgmentTally.cs` 或升级上游后必跑。
+- `Core/SonolusPlayRuntimeTests`：解释器的运算语义，以及关卡数据里指向不存在实体的引用按 0 读（Next SEKAI 编辑器把 `editorName` 写成这种引用）。改 `SonolusPlayRuntime*.cs` 后必跑。
+- `EditMode/NextSekai/NextSekaiServerSampleTests`（`[Explicit]`）：把一批下载的服务器谱面按真实路径逐张走一遍（读谱、兼容预检、读成 Sonolus 关卡、去掉忽略的实体、预处理、自动播放到结束），按结果分类写到 `TestResults/next-sekai/server-samples.tsv`。读不了或跑不完的谱面算失败，自动播放没全 Perfect 的只列出。社区谱面不入库：环境变量 `OPENSEKAI_NEXT_SEKAI_SAMPLES` 指向本地目录，每张谱面一个子目录，内含 `level-data.json.gz`；`OPENSEKAI_NEXT_SEKAI_SAMPLE_FILTER` 只跑名字含该字符串的谱面。改解释器、自动播放、兼容预检或升级上游后，有样本时跑。
 - `PlayMode/NextSekaiLiveTests`：`NextSekaiLive` 场景从开局数据自动播放到结算，得 1,000,000；画面写到 `TestResults/next-sekai/`。改 `OpenSekai.NextSekai` 程序集（时钟、渲染、结算）后跑。
 - `Charts/ChartDocumentTests`：深拷贝、`Migrate` 的版本与事件过滤、空值容忍、`HasPlayableNotes`。
 - `Charts/ChartJsonTests`：JSON 往返、旧类型名映射（`MusicScoreMakerData` → `ChartDocument`）、`MusicId` 覆盖。
