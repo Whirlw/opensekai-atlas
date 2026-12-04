@@ -67,7 +67,8 @@ Bundle ID 是 `io.github.opensekai`，和 Android 包名一致。Sideloadly 这�
 | 网页服务器、「网页」「评论 · 网页」按钮、段位里的「打开来源网页」 | 不提供，按钮隐藏（`ServerChartDownloads.IsAvailable`）。曲包请先用浏览器下载，再在曲库导入 |
 | 曲包、资源包导入 | 系统文件选择器（`IosDocumentPicker`）。`.oskp` 由 `IosPlistBuildStep` 在 Info.plist 中声明为 zip 的一种 |
 | 档案备份导出、日志导出 | 系统导出面板，可以存到「文件」App 或 iCloud 云盘 |
-| 高刷 | `IosPlistBuildStep` 写入 `CADisableMinimumFrameDurationOnPhone`，ProMotion 机型可以跑到 120 Hz |
+| 高刷 | Player Settings 开启 `appleEnableProMotion`（iPad Pro 需要它），`IosPlistBuildStep` 再写入 `CADisableMinimumFrameDurationOnPhone`（iPhone 需要它），ProMotion 机型可以跑到 120 Hz。`adjustIOSFPSUsingThermalState` 关闭，发热时 Unity 不再把帧率降到 30/15 |
+| 屏幕边缘手势 | `deferSystemGesturesMode` 四边全部延迟、`hideHomeButton` 开启：从边缘开始的触摸先交给游戏，系统手势要再划一次。没有这两项时，iPadOS 会扣住贴边的触摸，按下丢失或和抬起一起晚到，表现为漏判和判到后面的音符上 |
 | 音频输出调优、触摸探针、Android 图片解码 | 只在 Android 上生效，iOS 走默认路径。延迟用游戏内校准调整 |
 
 opensekai.com 和 Sonolus 服务器都在游戏内浏览和下载，两个平台都能用。
