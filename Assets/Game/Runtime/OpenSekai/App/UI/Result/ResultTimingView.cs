@@ -248,8 +248,8 @@ namespace OpenSekai.App.UI
             int ms = Mathf.RoundToInt(Mathf.Abs(timing.Mean));
             if (Mathf.Abs(timing.Mean) < ADVICE_MIN_MS) return "整体准时，判定延迟不用调整";
             return timing.Mean > 0f
-                ? "整体偏晚 " + ms + " ms，可把设置里的判定延迟调大 " + ms + " ms"
-                : "整体偏早 " + ms + " ms，可把设置里的判定延迟调小 " + ms + " ms";
+                ? "整体偏晚 " + ms + " ms，可把设置里的延迟调大 " + ms + " ms"
+                : "整体偏早 " + ms + " ms，可把设置里的延迟调小 " + ms + " ms";
         }
 
         /// <summary>The bars as they are <paramref name="time"/> seconds into growing, from the centre out.</summary>
