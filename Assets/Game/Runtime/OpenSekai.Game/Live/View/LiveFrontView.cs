@@ -120,10 +120,13 @@ namespace Sekai.Live
 		private MotionHandle _musicStartMotion;
 		private MotionHandle _backgroundMotion;
 		private MotionHandle _spriteAlphaMotion;
+		// The opacity the HUD sprites were last drawn at, so a view that repaints its own sprites can be put back under it.
+		private float _spriteAlpha = 1f;
 		private MotionHandle _fadeMotion;
 		private readonly Dictionary<SpriteRenderer, float> _spriteRendererAlphaDict = new Dictionary<SpriteRenderer, float>();
 		private bool _isAuto;
 		private AccuracyBarView _accuracyBar;
+		private LiveTouchOverlay _touchOverlay;
 		private bool _isPlayedHaptic;
 		private int _life;
 		private int _lastScreenWidth;
@@ -205,6 +208,9 @@ namespace Sekai.Live
 			ResolveChildViews();
 			if (controller?.Settings?.ShowAccuracyBar == true && !_isAuto)
 				_accuracyBar = AccuracyBarView.Create(transform);
+			// The resource pack page's demo has no judging to diagnose.
+			if (LiveTouchOverlay.IsRequested && controller is not LiveDemoController)
+				_touchOverlay = LiveTouchOverlay.Create(transform, liveRoot);
 			// Update lays the view out when the screen size changes; the last step does it once, so until
 			// then it should see nothing new.
 			_lastScreenWidth = Screen.width;
@@ -238,6 +244,7 @@ namespace Sekai.Live
 		public override void OnUnload()
 		{
 			if (_accuracyBar != null) _accuracyBar.Remove();
+			if (_touchOverlay != null) Destroy(_touchOverlay.gameObject);
 			_hitFxSkin?.ResetPlayback();
 			_longTapEffectView?.Clear();
 			CancelMotions();
@@ -459,12 +466,14 @@ namespace Sekai.Live
 		{
 			cutinManager?.UpdateCombo(score);
 			comboView?.Excute(score);
+			ReapplySpriteFade();
 		}
 
 		public override void SetupScore(LiveScore score)
 		{
 			scoreView?.SetupScore(score);
 			UpdateLife(score);
+			ReapplySpriteFade();
 		}
 
 		public override void UpdateScore(LiveScore score)
@@ -475,6 +484,7 @@ namespace Sekai.Live
 		public override void UpdateScore(ref LiveScore score, int addScore)
 		{
 			scoreView?.UpdateScore(ref score, addScore);
+			ReapplySpriteFade();
 		}
 
 		public override void UpdateLife(LiveScore score)
@@ -534,12 +544,14 @@ namespace Sekai.Live
 			_tapEffect?.Clear();
 			_longTapEffectView?.Clear();
 			_life = LiveConfig.Life;
+			ReapplySpriteFade();
 		}
 
 		public override void Retry()
 		{
 			CancelMotions();
 			if (_accuracyBar != null) _accuracyBar.gameObject.SetActive(false);
+			if (_touchOverlay != null) _touchOverlay.Clear();
 			ClearPracticeFrame();
 			if (autoLabel != null)
 			{
@@ -781,8 +793,19 @@ namespace Sekai.Live
 				.Bind(SetFadeAlpha);
 		}
 
+		// The score, combo and life views repaint their digits at full opacity when they are set up, cleared or
+		// change value. While the HUD is still fading in, put them back under the fade so they do not flash.
+		private void ReapplySpriteFade()
+		{
+			if (_spriteAlpha < 1f)
+			{
+				UpdateSpriteAlpha(_spriteAlpha);
+			}
+		}
+
 		private void UpdateSpriteAlpha(float alpha)
 		{
+			_spriteAlpha = alpha;
 			if (_spriteRendererAlphaDict.Count == 0)
 			{
 				return;

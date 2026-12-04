@@ -1,0 +1,6 @@
+{
+ "repository": "https://github.com/Next-SEKAI/sonolus-next-sekai-engine.git",
+ "commit": "bfe61449e20484fd403d5314aba61a740aab3486",
+ "license": "MIT",
+ "sonolusPy": "1.3.0"
+}

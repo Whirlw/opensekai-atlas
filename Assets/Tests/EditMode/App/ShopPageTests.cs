@@ -475,7 +475,7 @@ namespace OpenSekai.Tests.EditMode
         {
             var panel = LibrarySettingsPanel.Create(_canvas.transform, null);
             string[] tabs = { "游玩", "判定", "画面", "声音", "开发" };
-            string[] rows = { "Row-音符流速", "Row-音频延迟", "Row-帧率上限", "Row-音乐音量", "Row-测试模式" };
+            string[] rows = { "Row-长条条身不透明度", "Row-音频延迟", "Row-帧率上限", "Row-音乐音量", "Row-测试模式" };
             try
             {
                 panel.SelectTab(default);
@@ -491,6 +491,13 @@ namespace OpenSekai.Tests.EditMode
                         else Assert.That(row.gameObject.activeInHierarchy, Is.EqualTo(other == i), tabs[i] + " / " + rows[other]);
                     }
                 }
+
+                // Note speed sits under the audio latency; the other two offsets are only in the preview card.
+                var timing = Find(panel.gameObject, "Page-Timing");
+                string[] timingRows = timing.GetComponentsInChildren<RectTransform>(true)
+                    .Where(rect => rect.name.StartsWith("Row-")).Select(rect => rect.name).ToArray();
+                Assert.That(timingRows.Take(2), Is.EqualTo(new[] { "Row-音频延迟", "Row-音符流速" }));
+                Assert.That(timingRows, Has.None.EqualTo("Row-画面延迟").And.None.EqualTo("Row-判定延迟"));
 
                 panel.Hide();
                 panel.Show();

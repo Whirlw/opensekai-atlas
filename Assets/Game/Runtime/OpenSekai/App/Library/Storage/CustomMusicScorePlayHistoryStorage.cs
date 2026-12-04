@@ -50,10 +50,13 @@ namespace OpenSekai.App.Library
 		public static RankingSettlement ForDisplay(PlayResult result)
 		{
 			if (result.Settlement != null) return WithDisplayRanking(result.Settlement);
-			if (result.Kind != PlayResultKind.LoadError)
-				throw new InvalidOperationException("This result was produced without a history recorder.");
+			RankingEligibility eligibility;
+			if (result.Kind == PlayResultKind.LoadError) eligibility = RankingEligibility.LoadError;
+			// The dynamic-stage engine keeps no history yet (docs/plans/next-sekai-stage-engine.md, 4.4).
+			else if (result.IsDynamicStage) eligibility = result.IsAuto ? RankingEligibility.Auto : RankingEligibility.DynamicStage;
+			else throw new InvalidOperationException("This result was produced without a history recorder.");
 			var standing = new RankingStanding(ReadBest30().Total, null, null);
-			return WithDisplayRanking(new RankingSettlement(string.Empty, string.Empty, RankingEligibility.LoadError,
+			return WithDisplayRanking(new RankingSettlement(string.Empty, string.Empty, eligibility,
 				HistorySaveState.NotRecorded, ClearAward.None, 0, standing, standing));
 		}
 

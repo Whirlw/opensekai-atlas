@@ -5,6 +5,7 @@
         "OpenSekai.Core",
         "OpenSekai.Game",
         "OpenSekai.App",
+        "OpenSekai.NextSekai",
         "LitMotion",
         "UniTask",
         "UnityEngine.UI",

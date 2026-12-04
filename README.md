@@ -6,9 +6,15 @@ Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。
 
 本项目基于上游 [cubeww/OpenSekai](https://github.com/cubeww/OpenSekai) 进行大规模重构与扩展。
 
-**当前项目版本 1.0.3** · [Android 下载](https://github.com/Whirlw/opensekai-atlas/releases) · [游玩指南](docs/guides/play-a-chart.md)
+**当前项目版本 1.0.4** · [Android 下载](https://github.com/Whirlw/opensekai-atlas/releases) · [游玩指南](docs/guides/play-a-chart.md)
 
 ## 游戏功能
+
+### 现代化 UI
+
+深色扁平的界面，强调色和光晕跟着当前封面变。首页、曲库、服务器、结算和商店用同一套卡片与按钮，翻页、展开和按下都有短促带弹性的动画，开屏、结算、段位认定和成就解锁各有一段演出。商店里的 12 套主题可以换配色和卡片形状。 [界面美术风格指南](docs/reference/ui-style-guide.md)
+
+<img src="docs/images/promo/ui.gif" width="640" alt="全新界面：曲库、服务器、商店、设置等页面" />
 
 ### 在游戏里找谱
 

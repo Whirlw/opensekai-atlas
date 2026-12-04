@@ -187,7 +187,7 @@ if ($CheckAssemblies) {
         }
     }
 
-    foreach ($name in @('OpenSekai.Core', 'OpenSekai.Game', 'OpenSekai.App')) {
+    foreach ($name in @('OpenSekai.Core', 'OpenSekai.Game', 'OpenSekai.NextSekai', 'OpenSekai.App')) {
         if (!$definitions.ContainsKey($name)) { $issues.Add("Missing assembly definition: $name") }
     }
 
@@ -212,7 +212,7 @@ if ($CheckAssemblies) {
             $issues.Add("$name must set autoReferenced to false.")
         }
 
-        if ($name -notin @('OpenSekai.Core', 'OpenSekai.Game', 'OpenSekai.App', 'OpenSekai.Tests.Core')) {
+        if ($name -notin @('OpenSekai.Core', 'OpenSekai.Game', 'OpenSekai.NextSekai', 'OpenSekai.App', 'OpenSekai.Tests.Core')) {
             continue
         }
         foreach ($reference in $definition.references) {
@@ -227,7 +227,9 @@ if ($CheckAssemblies) {
 
             $invalid = switch ($name) {
                 'OpenSekai.Core' { $true }
-                'OpenSekai.Game' { $target -in @('OpenSekai.App', 'OpenSekai.Editor') -or $target -like 'OpenSekai.Tests.*' }
+                'OpenSekai.Game' { $target -in @('OpenSekai.NextSekai', 'OpenSekai.App', 'OpenSekai.Editor') -or $target -like 'OpenSekai.Tests.*' }
+                # The dynamic-stage engine shell sits between Game and App (App -> NextSekai -> Game -> Core).
+                'OpenSekai.NextSekai' { $target -in @('OpenSekai.App', 'OpenSekai.Editor') -or $target -like 'OpenSekai.Tests.*' }
                 'OpenSekai.App' { $target -eq 'OpenSekai.Editor' -or $target -like 'OpenSekai.Tests.*' }
                 'OpenSekai.Tests.Core' { $target -ne 'OpenSekai.Core' }
             }

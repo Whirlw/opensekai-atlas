@@ -40,6 +40,12 @@ namespace Sekai.Core.Live
 		/// </summary>
 		internal HashSet<int> SilencedTouches { get; } = new HashSet<int>();
 
+		/// <summary>
+		/// The touch-point overlay of the developer options, when it is on. A static slot because the view
+		/// that draws it is set up apart from the logic; the overlay clears it when it goes away.
+		/// </summary>
+		internal static ILiveTouchObserver TouchObserver { get; set; }
+
 		internal LiveInputRouter(LiveLogic logic, LiveBundleBuildData bundle)
 		{
 			_logic = logic;
@@ -136,8 +142,9 @@ namespace Sekai.Core.Live
 		private void OnProcessTouch(in OpenSekai.Shared.Live.Simulation.SimTouch simTouch, bool residentSample,
 			ref int activeInputCount)
 		{
-			float judgmentLane = ResolveJudgmentLane(in simTouch);
+			float judgmentLane = ResolveJudgmentLane(in simTouch, out bool aboveLine);
 			int touchId = simTouch.TouchId;
+			TouchObserver?.Observe(touchId, simTouch.WorldPosition, simTouch.Phase, judgmentLane, aboveLine);
 			// The collector measures displacement from the previous frame's position, or from
 			// Began when this contact started in the current frame.
 			if (simTouch.Phase == InputTouchPhase.Began)
@@ -172,7 +179,7 @@ namespace Sekai.Core.Live
 		/// <summary>
 		/// Native hit tests use the sample's current position. Legacy charts remember the start height.
 		/// </summary>
-		private float ResolveJudgmentLane(in OpenSekai.Shared.Live.Simulation.SimTouch simTouch)
+		private float ResolveJudgmentLane(in OpenSekai.Shared.Live.Simulation.SimTouch simTouch, out bool aboveLine)
 		{
 			Vector2[] positions = LiveConfig.JudgmentPositions;
 			float judgmentOffsetY = _bundle?.JudgmentOffsetY ?? 0f;
@@ -181,8 +188,8 @@ namespace Sekai.Core.Live
 			{
 				// The fixed stage's upper hitbox extent is 3.5 / 1.19 lane widths.
 				float upperExtent = LiveConfig.widthX * (3.5f / 1.19f);
-				if (simTouch.Phase == InputTouchPhase.Canceled ||
-					OpenSekai.Shared.Live.TouchLane.IsAboveTheLine(positions, simTouch.WorldPosition, upperExtent))
+				aboveLine = OpenSekai.Shared.Live.TouchLane.IsAboveTheLine(positions, simTouch.WorldPosition, upperExtent);
+				if (simTouch.Phase == InputTouchPhase.Canceled || aboveLine)
 					return OpenSekai.Shared.Live.TouchLane.OUTSIDE;
 
 				return (simTouch.WorldPosition.x - positions[0].x) / LiveConfig.widthX;
@@ -195,6 +202,7 @@ namespace Sekai.Core.Live
 			}
 
 			bool isAnInput = !_touchesAboveTheLine.Contains(simTouch.TouchId);
+			aboveLine = !isAnInput;
 			if (IsEndedOrCanceled(simTouch.Phase))
 			{
 				_touchesAboveTheLine.Remove(simTouch.TouchId);

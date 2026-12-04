@@ -129,6 +129,18 @@ namespace Sekai
 		public static readonly ResourceEntry<ScreenLayerDataList> EntryScreenLayers =
 			new ResourceEntry<ScreenLayerDataList>("Screen/SceneEntry/EntryScreenLayers");
 
+		// ---- Next SEKAI dynamic-stage engine ------------------------------------------------------
+		// The compiled upstream play mode (docs/operations/next-sekai-baseline.md), read by OpenSekai.NextSekai.
+
+		public static readonly ResourceEntry<TextAsset> NextSekaiEnginePlay =
+			new ResourceEntry<TextAsset>("NextSekai/EnginePlay");
+
+		public static readonly ResourceEntry<TextAsset> NextSekaiEngineConfiguration =
+			new ResourceEntry<TextAsset>("NextSekai/EngineConfiguration");
+
+		public static readonly ResourceEntry<TextAsset> NextSekaiEngineRom =
+			new ResourceEntry<TextAsset>("NextSekai/EngineRom");
+
 		// ---- fixed materials ---------------------------------------------------------------------
 
 		public static readonly ResourceEntry<Material> PairNoteLineMaterial =
@@ -142,5 +154,9 @@ namespace Sekai
 		/// <summary>Draws every shop stage behind the live; <c>_StageMode</c> picks which one.</summary>
 		public static readonly ResourceEntry<Shader> LiveStageShader =
 			new ResourceEntry<Shader>("live/background/LiveStage");
+
+		/// <summary>Unlit, vertex-coloured, alpha-blended; the dynamic-stage engine draws every quad with it.</summary>
+		public static readonly ResourceEntry<Shader> AlphaBlendedParticleShader =
+			new ResourceEntry<Shader>("tutorial/shader/particles/particle alpha blend");
 	}
 }

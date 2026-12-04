@@ -1,0 +1,58 @@
+using Sekai;
+
+namespace OpenSekai.NextSekai.Live
+{
+    /// <summary>What the dynamic-stage live needs from the library: the level, the music and the player's settings.</summary>
+    public sealed class NextSekaiBootData
+    {
+        public SonolusLevel Level { get; set; }
+
+        /// <summary>The registered in-game BGM cue (SongPackage.AudioCueName); null plays without music.</summary>
+        public string MusicCueName { get; set; }
+
+        /// <summary>The audio-file time of level second zero (LevelData bgmOffset).</summary>
+        public double BgmOffset { get; set; }
+
+        public bool IsAuto { get; set; }
+        public bool IsMirror { get; set; }
+
+        /// <summary>The player's note speed, 1 to 12; the engine's #NOTE_SPEED option.</summary>
+        public double NoteSpeed { get; set; } = 6;
+
+        public float AudioLatencyMs { get; set; }
+        public float VisualLatencyMs { get; set; }
+        public float JudgeOffsetMs { get; set; }
+
+        /// <summary>The player's frame rate limit (FramerateUtility); 0 follows the display.</summary>
+        public int FrameRateLimit { get; set; }
+
+        public string PackageDirectory { get; set; }
+        public string Title { get; set; }
+        public string Difficulty { get; set; }
+        public int PlayLevel { get; set; }
+        public string ChartHash { get; set; }
+
+        /// <summary>Where the live goes when it ends; None stays in the scene (tests read the result there).</summary>
+        public SceneManager.Scene ReturnScene { get; set; } = SceneManager.Scene.Library;
+    }
+
+    /// <summary>
+    /// The handover slot between the library and the dynamic-stage scene: the App writes it before the scene
+    /// change and the scene takes it on start, like FreeLiveBootData for the original engine.
+    /// </summary>
+    public static class NextSekaiBoot
+    {
+        private static NextSekaiBootData _current;
+
+        public static void Publish(NextSekaiBootData data) => _current = data;
+
+        public static NextSekaiBootData Peek() => _current;
+
+        public static NextSekaiBootData Take()
+        {
+            var data = _current;
+            _current = null;
+            return data;
+        }
+    }
+}

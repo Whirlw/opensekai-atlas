@@ -77,7 +77,12 @@ namespace OpenSekai.Tests.EditMode.Live
         [TestCase(165, true, 9600, 21120)]
         [TestCase(165, true, 9600, 24960)]
         [TestCase(165, true, 26400, 28800)]
-        public void AuthoredCrossingAllowsFollowingOrExchangingFingers(int fps, bool keepSides, int startTicks, int otherTicks)
+        // Practice takes cut into the 26400/28800 pair mid-slide (device trace 2026-12-04, take at 21.94 s).
+        [TestCase(165, true, 26400, 28800, 29000)]
+        [TestCase(165, true, 26400, 28800, 30300)]
+        [TestCase(60, true, 26400, 28800, 30300)]
+        public void AuthoredCrossingAllowsFollowingOrExchangingFingers(int fps, bool keepSides, int startTicks, int otherTicks,
+            int practiceTicks = 0)
         {
             string path = "Tools/fixtures/hold-overlap-regression/score.json";
             var config = UnityEngine.Resources.Load<LiveBundleBuildData>("live/config/LiveBundleBuildData");
@@ -96,6 +101,22 @@ namespace OpenSekai.Tests.EditMode.Live
             _logic.Session.Views = Array.Empty<LiveViewBase>();
             bool[] begun = new bool[2];
             float start = notes[0].MusicScoreInfo.time;
+            if (practiceTicks > 0)
+            {
+                // Both heads lie before the cut and nobody pressed them. A paused scrub has to draw each
+                // bar where its body is at the cut, and the take has to judge the bodies there too.
+                start = OpenSekai.Charts.ChartTimeline.GetTimeFromTicks(practiceTicks, score.musicScoreInfoArray);
+                _logic.SeekPractice(start);
+                _logic.PreviewPractice(start, INPUT_TIME + start);
+                foreach (var n in notes)
+                {
+                    Vector2 body = BodyLanes(n, start);
+                    Assert.That(n.LaneStartF, Is.EqualTo(body.x).Within(1e-4f), $"paused preview must place bar {n.Id} at its body");
+                    Assert.That(n.LaneEndF, Is.EqualTo(body.y).Within(1e-4f), $"paused preview must place bar {n.Id} at its body");
+                    Assert.That(n.Result, Is.Not.EqualTo(NoteResult.None), $"bar {n.Id} crossing the cut carries its skipped head");
+                }
+            }
+
             float end = notes.Min(n => n.ChildNote.MusicScoreInfo.time);
             for (int frame = 0; start + frame / (float)fps < end; frame++)
             {
@@ -108,35 +129,16 @@ namespace OpenSekai.Tests.EditMode.Live
                 {
                     var n = notes[i];
                     if (time < n.MusicScoreInfo.time) continue;
-                    INote from = n;
-                    INote to = n.ChildNote;
-                    foreach (var v in n.ViewNoteList.Skip(1))
-                    {
-                        if (v.IsSkip) continue;
-                        if (v.MusicScoreInfo.time >= time) { to = v; break; }
-                        from = v;
-                    }
-                    float rate = LiveConfig.GetNoteLineParentProgress(time, from, to);
-                    float lane = Mathf.Lerp((from.DefaultLeftLane + from.DefaultRightLane) * 0.5f,
-                        (to.DefaultLeftLane + to.DefaultRightLane) * 0.5f, rate);
+                    Vector2 body = BodyLanes(n, time);
+                    float lane = (body.x + body.y) * 0.5f;
                     int laneIndex = Mathf.Min(10, Mathf.FloorToInt(lane));
                     Vector3 world = Vector3.Lerp(Position(laneIndex), Position(laneIndex + 1), lane - laneIndex);
                     int finger = i + 1;
                     if (keepSides && time < notes[1].MusicScoreInfo.time) finger = lane < 5.5f ? 1 : 2;
                     if (keepSides && time >= notes[1].MusicScoreInfo.time)
                     {
-                        var other = notes[1 - i];
-                        INote otherFrom = other;
-                        INote otherTo = other.ChildNote;
-                        foreach (var v in other.ViewNoteList.Skip(1))
-                        {
-                            if (v.IsSkip) continue;
-                            if (v.MusicScoreInfo.time >= time) { otherTo = v; break; }
-                            otherFrom = v;
-                        }
-                        float otherRate = LiveConfig.GetNoteLineParentProgress(time, otherFrom, otherTo);
-                        float otherLane = Mathf.Lerp((otherFrom.DefaultLeftLane + otherFrom.DefaultRightLane) * 0.5f,
-                            (otherTo.DefaultLeftLane + otherTo.DefaultRightLane) * 0.5f, otherRate);
+                        Vector2 otherBody = BodyLanes(notes[1 - i], time);
+                        float otherLane = (otherBody.x + otherBody.y) * 0.5f;
                         finger = lane < otherLane || (lane == otherLane && i == 0) ? 1 : 2;
                     }
                     _source.Add(Touch(finger, world, INPUT_TIME + time, begun[i] ? InputTouchPhase.Moved : InputTouchPhase.Began));
@@ -150,10 +152,27 @@ namespace OpenSekai.Tests.EditMode.Live
                             $"frame={frame} time={time} note={notes[i].Id} lane={notes[i].LaneStartF}..{notes[i].LaneEndF} finger={notes[i].HasFinger}"); } else { LongNoteGraceTests.AssertHeldBody(notes[i],
                             $"frame={frame} time={time} note={notes[i].Id} lane={notes[i].LaneStartF}..{notes[i].LaneEndF} finger={notes[i].HasFinger}"); }
                         foreach (var child in notes[i].NoteList)
-                            if (child is LongHoldCombo && child.MusicScoreInfo.time < time)
+                            // Points before a practice cut are closed silently, without a verdict.
+                            if (child is LongHoldCombo && child.MusicScoreInfo.time >= start && child.MusicScoreInfo.time < time)
                                 Assert.That(child.Result, Is.EqualTo(NoteResult.Perfect), $"frame={frame} time={time} tick={child.MusicScoreInfo.time}");
                     }
             }
+        }
+
+        /// <summary>Where the authored body is at <paramref name="time"/>: the drawn segment, curve controls skipped.</summary>
+        private static Vector2 BodyLanes(LongNote bar, float time)
+        {
+            INote from = bar;
+            INote to = bar.ChildNote;
+            foreach (var v in bar.ViewNoteList.Skip(1))
+            {
+                if (v.IsSkip) continue;
+                if (v.MusicScoreInfo.time >= time) { to = v; break; }
+                from = v;
+            }
+            float rate = Mathf.Clamp01(LiveConfig.GetNoteLineParentProgress(time, from, to));
+            return new Vector2(Mathf.Lerp(from.DefaultLeftLane, to.DefaultLeftLane, rate),
+                Mathf.Lerp(from.DefaultRightLane, to.DefaultRightLane, rate));
         }
 
         private static LiveTouchSample Touch(int id, Vector3 position, double time = INPUT_TIME,

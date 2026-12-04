@@ -100,6 +100,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             {
                 var packages = new SongPackageManager(Path.Combine(root, "library"), Path.Combine(root, "tmp"));
                 var installer = new SonolusLevelInstaller(packages, root, Path.Combine(root, "staging"));
+                // Dynamic-stage charts stay refused while DynamicStageSwitch is off (docs/plans/next-sekai-stage-engine.md).
                 foreach (var (name, reason) in new[] {
                     ("coconut-next-sekai-26843", "动态舞台"), ("coconut-next-sekai-28784", "音符高度") })
                 {

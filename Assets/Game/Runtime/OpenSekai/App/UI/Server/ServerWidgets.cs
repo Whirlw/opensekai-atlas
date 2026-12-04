@@ -84,6 +84,28 @@ namespace OpenSekai.App.UI
             return button;
         }
 
+        internal const float COPY_LINK_WIDTH = 200f;
+
+        /// <summary>
+        /// A detail page's 复制链接 button, placed in its top bar with its right edge <paramref name="rightInset"/>
+        /// in from the bar's: copies the link <paramref name="link"/> gives at the time of the tap.
+        /// </summary>
+        internal static Button CopyLinkButton(RectTransform bar, ServerScreen screen, Func<string> link, float rightInset)
+        {
+            float height = LibraryTheme.Layout.CONTROL_HEIGHT;
+            Button button = LabelledButton(bar, "CopyLink", "复制链接", LibraryIcon.Export, () =>
+                {
+                    string url = link();
+                    if (string.IsNullOrEmpty(url)) return;
+                    ClipboardImport.Copy(url);
+                    screen.ShowToast("已复制链接");
+                }, COPY_LINK_WIDTH, height, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Success);
+            LibraryWidgets.Outline((Image)button.targetGraphic, height * 0.5f);
+            Vector2 right = new Vector2(1f, 0.5f);
+            LibraryWidgets.Place((RectTransform)button.transform, right, right, new Vector2(-rightInset, 0f), new Vector2(COPY_LINK_WIDTH, height));
+            return button;
+        }
+
         /// <summary>Recolors and relabels a <see cref="LabelledButton"/>.</summary>
         internal static void SetLabelledButton(Button button, string label, LibraryIcon? icon, Color32 background, Color32 foreground)
         {

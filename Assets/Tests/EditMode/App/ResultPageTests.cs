@@ -170,6 +170,23 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(Find<Button>(page, "Retry").GetComponentInChildren<TextMeshProUGUI>().text, Is.EqualTo("重试"));
         }
 
+        [TestCase(false, "动态舞台谱面暂不记录成绩，不计入 Ranking Score")]
+        [TestCase(true, "自动演奏不计入 Ranking Score")]
+        public void ADynamicStageRunShowsItsJudgementsAsNotRecorded(bool auto, string reason)
+        {
+            var score = new Sekai.Core.Live.LiveScore { totalComboCount = 17, maxCombo = 17, totalScore = 1_000_000 };
+            if (auto) score.autoCount = 17;
+            else score.perfectCount = 17;
+            var result = new PlayResult(PlayResultKind.Completed, auto, string.Empty, "Stage", 1, score).AsDynamicStage();
+            ResultPage page = Create();
+            page.Show(result, null, _accent);
+            page.Skip();
+
+            Assert.That(Find<RectTransform>(page, "Judgements").gameObject.activeSelf, Is.True);
+            Assert.That(Text(page, "Points"), Is.EqualTo("—"));
+            Assert.That(Text(page, "Status"), Is.EqualTo(reason));
+        }
+
         [Test]
         public void ARunAtAnotherRateIsMarkedInTheColorOfItsJudgementWindows()
         {
@@ -300,8 +317,8 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(page.Page, Is.EqualTo(ResultPage.SUMMARY_PAGE));
         }
 
-        [TestCase(12.4f, 40, "整体偏晚 12 ms，可把设置里的判定延迟调大 12 ms")]
-        [TestCase(-9.6f, 40, "整体偏早 10 ms，可把设置里的判定延迟调小 10 ms")]
+        [TestCase(12.4f, 40, "整体偏晚 12 ms，可把设置里的延迟调大 12 ms")]
+        [TestCase(-9.6f, 40, "整体偏早 10 ms，可把设置里的延迟调小 10 ms")]
         [TestCase(3f, 40, "整体准时，判定延迟不用调整")]
         [TestCase(20f, 10, "命中较少，还看不出偏向")]
         [TestCase(20f, 0, "")]

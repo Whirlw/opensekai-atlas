@@ -23,8 +23,14 @@ namespace Sekai.Live
 			internal bool WasTouched => _everTouched;
 			internal bool HeadTouched { get; private set; }
 
+			// A practice take that starts inside the bar has no head to press. The first finger that
+			// reaches the body takes it as held, as a pressed head would have; after that the bar
+			// follows the ordinary grace and release rules.
+			private bool _awaitsPracticeFinger;
+
 			internal void BeginFrame(float currentTime) => _lastFrameTime = currentTime;
 			internal void MarkHeadTouched() => HeadTouched = true;
+			internal void ArmPracticePickup() => _awaitsPracticeFinger = true;
 
 			internal void Reset()
 			{
@@ -34,6 +40,7 @@ namespace Sekai.Live
 				_lastFrameTime = 0f;
 				_graceStartedAt = 0f;
 				HeadTouched = false;
+				_awaitsPracticeFinger = false;
 			}
 
 			internal void Update(float currentTime)
@@ -175,6 +182,7 @@ namespace Sekai.Live
 					if (_fingerOnIt && HoldHasBegun(now))
 					{
 						_bar.SetStateUnnotice(NoteState.Input);
+						_awaitsPracticeFinger = false;
 					}
 
 					return;
@@ -191,11 +199,16 @@ namespace Sekai.Live
 					return;
 				}
 
-				if ((_bar.State == NoteState.Last && _fingerOnIt)
+				// Without this pickup a take started mid-bar left it in Release with the finger on it: the
+				// hold loop was stopped and started again on every frame (device trace 2026-12-04).
+				bool practicePickup = _awaitsPracticeFinger && _fingerOnIt;
+				if ((_bar.State == NoteState.Last && _fingerOnIt) || practicePickup
 					|| now - _bar.MusicScoreInfo.time <= LiveConfig.ScaledJudgeTime)
 				{
 					_bar.SetStateUnnotice(_fingerOnIt && HoldHasBegun(now) ? NoteState.Input : NoteState.Scrolling);
 				}
+
+				if (practicePickup) _awaitsPracticeFinger = false;
 			}
 
 			/// <summary>
@@ -204,5 +217,8 @@ namespace Sekai.Live
 			/// </summary>
 			private bool HoldHasBegun(float now) => _bar.Head.IsSettled || now >= _bar.MusicScoreInfo.time;
 		}
+
+		/// <summary>The practice cut stands in for the head: see <see cref="HoldBody.ArmPracticePickup"/>.</summary>
+		internal void ArmPracticePickup() => Body.ArmPracticePickup();
 	}
 }

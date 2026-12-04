@@ -70,6 +70,18 @@ namespace OpenSekai.Shared.Playback
             return this;
         }
 
+        /// <summary>
+        /// Played on the dynamic-stage engine, which keeps no play history yet: the result page shows the run as not
+        /// recorded instead of looking for a history receipt.
+        /// </summary>
+        public bool IsDynamicStage { get; private set; }
+
+        public PlayResult AsDynamicStage()
+        {
+            IsDynamicStage = true;
+            return this;
+        }
+
         /// <summary>The lowest playback rate the run went through; 1 for a run at normal speed.</summary>
         public double RateLow { get; private set; } = 1d;
 

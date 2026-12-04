@@ -103,6 +103,7 @@ namespace OpenSekai.App.UI
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
             Button refresh = ServerWidgets.IconButton(bar, "Refresh", LibraryIcon.Refresh, LoadDetails);
             LibraryWidgets.Place((RectTransform)refresh.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-rightInset, 0f), new Vector2(height, height));
+            ServerWidgets.CopyLinkButton(bar, screen, () => _session.Address.LevelPage(_level.Name), rightInset + height + 16f);
 
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
             RectTransform main = LibraryUi.CreateRect("Main", Root);

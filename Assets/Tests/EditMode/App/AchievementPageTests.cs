@@ -301,6 +301,32 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void AnUnlockStaysUnlockedWhenTheHomeDrawsThePageAheadAgain()
+        {
+            PlayerProfileStore store = FourFullCombos();
+            AchievementScreen screen = AchievementScreen.Create();
+            _screens.Add(screen);
+            screen.Store = store;
+            DrawAhead(screen);
+            var prepared = screen.Series;
+            screen.SetPresented(true, false);
+            Assert.That(screen.Series, Is.SameAs(prepared), "the opening takes the page the home drew ahead");
+
+            Tap(screen.View.FindRow("FC-01"));
+            Assert.That(State(store, "FC-01"), Is.EqualTo(AchievementState.Unlocked));
+            screen.SetPresented(false, false);
+
+            // The finished preparation from before the unlock used to be bound again here, so the
+            // unlocked level showed as claimable on every later opening while the home medal was out.
+            DrawAhead(screen);
+            screen.SetPresented(true, false);
+            AchievementSeries series = screen.Series.Single(item => item.IndexOf("FC-01") >= 0);
+            Assert.That(series.Steps[0].State, Is.EqualTo(AchievementState.Unlocked));
+            Assert.That(screen.View.FindRow("FC-02").Series.UnlockedCount, Is.EqualTo(1));
+            screen.SetPresented(false, false);
+        }
+
+        [Test]
         public void SwitchingTheTabBeforeTheBurstStillCountsTheUnlock()
         {
             PlayerProfileStore store = FourFullCombos();
@@ -390,6 +416,18 @@ namespace OpenSekai.Tests.EditMode
             screen.Store = store;
             screen.SetPresented(true, false);
             return screen;
+        }
+
+        /// <summary>What the home does while it is idle: prepares the hidden page step by step at its canvas size.</summary>
+        private static void DrawAhead(AchievementScreen screen)
+        {
+            Vector2 size = ((RectTransform)screen.transform.Find("AchievementCanvas")).rect.size;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (!screen.PrepareContent(size, double.MaxValue))
+            {
+                Assert.That(watch.Elapsed.TotalSeconds, Is.LessThan(30d), "the page is drawn ahead");
+                System.Threading.Thread.Yield();
+            }
         }
 
         private static Vector2 HomeArtCenter(RectTransform root, string name)

@@ -73,6 +73,9 @@ namespace OpenSekai.App.UI
         private LibraryModal _modal;
         private LibraryModal _timingHelp;
         private TimingPreviewPanel _timingPreview;
+        private RectTransform _timingPreviewRoot;
+        private IEnumerator<object> _timingPreviewBuild;
+        private int _timingPreviewFrame = -1;
         private LocalLogPanel _logs;
         private TextMeshProUGUI _timingDescription;
         private readonly LibrarySettingRows[] _tabRows = new LibrarySettingRows[_tabLabels.Length];
@@ -139,6 +142,7 @@ namespace OpenSekai.App.UI
 
         private void Update()
         {
+            AdvanceTimingPreview();
             if (_refreshLogsFrame < 0 || Time.frameCount == _refreshLogsFrame) return;
             _refreshLogsFrame = -1;
             if (_tab == SettingsTab.Developer && IsOpen)
@@ -197,7 +201,7 @@ namespace OpenSekai.App.UI
         {
             if (_timingPreview?.IsOpen == true)
             {
-                _timingPreview.Cancel();
+                _timingPreview.Back();
                 UiSound.Play(UiCue.Back);
                 return;
             }
@@ -233,6 +237,7 @@ namespace OpenSekai.App.UI
             _tabMotion.TryCancel();
             _debugToast?.Dispose();
             _timingPreview?.Dispose();
+            if (_timingPreviewRoot != null) Destroy(_timingPreviewRoot.gameObject);
             _timingHelp?.Dispose();
             _modal?.Dispose();
             foreach (var rows in _tabRows) rows?.Dispose();
@@ -339,11 +344,7 @@ namespace OpenSekai.App.UI
 
         private void BuildGameplayPage(RectTransform content)
         {
-            LibrarySettingRows.Section notes = _rows.AddSection(content, "音符", 4, 0f, RightColumn, 0f);
-            _rows.AddStepper(notes, "音符流速",
-                () => _settings.NoteSpeed,
-                value => { _settings.NoteSpeed = value; SaveSettings(); },
-                0.5f, 12f, 0.1f, "0.0#");
+            LibrarySettingRows.Section notes = _rows.AddSection(content, "音符", 3, 0f, RightColumn, 0f);
             _rows.AddStepper(notes, "长条条身不透明度",
                 () => _settings.LongNoteBodyOpacity,
                 value => { _settings.LongNoteBodyOpacity = value; SaveSettings(); },
@@ -373,26 +374,22 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(feedback, "减法分数",
                 () => _settings.UseSubtractiveScore,
                 value => { _settings.UseSubtractiveScore = value; SaveSettings(); });
-            SetContentRows(content, 4, 5);
+            SetContentRows(content, 3, 5);
         }
 
         private void BuildTimingPage(RectTransform content)
         {
-            LibrarySettingRows.Section latency = _rows.AddSection(content, "延迟校准", 3, 0f, RightColumn, 0f);
-            // See TimingCompensation for what each one moves.
-            AddTimingRow(latency, "音频延迟",
-                "调整打歌时背景音乐的播放时间。如果音符先到线、鼓点随后才响，可以增大这个值。\n\n+30 ms 会让音乐提前 30 毫秒，−30 ms 会让音乐推迟 30 毫秒。打击音仍在触发判定时播放。",
+            // The visual latency and judge offset are set in the preview card, beside the lane they move.
+            LibrarySettingRows.Section latency = _rows.AddSection(content, "延迟校准", 2, 0f, RightColumn, 0f);
+            AddTimingRow(latency, "音频延迟", TimingPreviewPanel.AUDIO_HELP,
                 () => _settings.AudioLatencyMs,
                 value => { _settings.AudioLatencyMs = TimingCompensation.ClampAudioLatency(value); SaveSettings(); });
-            AddTimingRow(latency, "画面延迟",
-                "调整音符到达判定线的时间。如果听到鼓点时音符还在判定线上方，可以增大这个值。\n\n+30 ms 会让音符提前 30 毫秒到线，−30 ms 会让音符推迟 30 毫秒到线。",
-                () => _settings.VisualLatencyMs,
-                value => { _settings.VisualLatencyMs = TimingCompensation.ClampVisualLatency(value); SaveSettings(); });
-            AddTimingRow(latency, "判定延迟",
-                "移动手动演奏的判定窗口。如果打在节拍上却经常显示 LATE，可以增大这个值；经常显示 FAST 则可以减小。\n\n+30 ms 会让判定中心推迟 30 毫秒，−30 ms 会让它提前 30 毫秒。此设置对自动演奏无效。",
-                () => _settings.JudgeOffsetMs,
-                value => { _settings.JudgeOffsetMs = TimingCompensation.ClampJudgeOffset(value); SaveSettings(); });
+            _rows.AddStepper(latency, "音符流速",
+                () => _settings.NoteSpeed,
+                value => { _settings.NoteSpeed = value; SaveSettings(); },
+                0.5f, 12f, 0.1f, "0.0#");
             TimingPreviewEntry.Build(latency.AddBlock("TimingPreview", TimingPreviewEntry.HEIGHT), "通过预览进行详细设置", OpenTimingPreview);
+            PrepareTimingPreview();
 
             LibrarySettingRows.Section rules = _rows.AddSection(content, "判定方式", 3, RightColumn, 0f, 0f);
             _rows.AddSegmented(rules, "判定时机", _judgeTimingLabels,
@@ -407,7 +404,8 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(rules, "同拍键面优先",
                 () => _settings.PreferNoteFaceOnSameBeat,
                 value => { _settings.PreferNoteFaceOnSameBeat = value; SaveSettings(); });
-            content.sizeDelta = new Vector2(0f, LibrarySettingRows.SectionHeight(3) + TimingPreviewEntry.HEIGHT + 8f);
+            float left = LibrarySettingRows.SectionHeight(2) + TimingPreviewEntry.HEIGHT;
+            content.sizeDelta = new Vector2(0f, Mathf.Max(left, LibrarySettingRows.SectionHeight(3)) + 8f);
         }
 
         private void BuildDisplayPage(RectTransform content, RectTransform overlay)
@@ -428,7 +426,7 @@ namespace OpenSekai.App.UI
                 () => _settings.LiveBackgroundMotion,
                 value => { _settings.LiveBackgroundMotion = value; SaveSettings(); });
 
-            LibrarySettingRows.Section system = _rows.AddSection(content, "系统", 3, RightColumn, 0f, 0f);
+            LibrarySettingRows.Section system = _rows.AddSection(content, "系统", 4, RightColumn, 0f, 0f);
             int[] limits = FramerateUtility.SupportedLimits;
             var limitLabels = new List<string>(limits.Length);
             foreach (int limit in limits)
@@ -449,7 +447,10 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(system, "识别剪贴板",
                 () => _localSettings.DetectClipboard,
                 value => { _localSettings.DetectClipboard = value; SaveLocal(); });
-            SetContentRows(content, 4, 3);
+            _rows.AddSwitch(system, "游玩期间关闭自动旋转",
+                () => _localSettings.LockOrientationDuringLive,
+                value => { _localSettings.LockOrientationDuringLive = value; SaveLocal(); });
+            SetContentRows(content, 4, 4);
         }
 
         private void BuildSoundPage(RectTransform content)
@@ -531,20 +532,41 @@ namespace OpenSekai.App.UI
         /// <summary>Note speed, note position and the offsets, tried out on a playing lane; saved on 确定.</summary>
         private void OpenTimingPreview()
         {
-            if (_timingPreview == null)
-            {
-                RectTransform previewRoot = LibraryUi.CreateRect("TimingPreview", (RectTransform)transform);
-                LibraryUi.Stretch(previewRoot);
-                _timingPreview = new TimingPreviewPanel(previewRoot, () =>
-                {
-                    SaveSettings();
-                    foreach (var rows in _tabRows) rows?.Refresh();
-                });
-                _timingPreview.SetAccent(_accent);
-            }
-
+            PrepareTimingPreview();
+            // Open finishes whatever the frames before it did not build.
+            _timingPreviewBuild = null;
             ApplicationLocalSettings.VolumeSettings volume = _localSettings?.LiveVolume;
             _timingPreview.Open(_settings, volume?.Bgm ?? 1f, (volume?.Se ?? 1f) * SoundManager.NOTE_GAIN);
+        }
+
+        /// <summary>
+        /// Starts building the preview card a piece a frame while the settings are shown (UI frame budget 12.2):
+        /// built in the tap's frame it took 190 ms on a Dimensity 8100.
+        /// </summary>
+        private void PrepareTimingPreview()
+        {
+            if (_timingPreview != null) return;
+            // Beside the settings, not in them: they hide by deactivating, which would wake the whole card each time
+            // they open again; it stays awake and hides by its own canvas.
+            _timingPreviewRoot = LibraryUi.CreateRect("TimingPreview", (RectTransform)transform.parent);
+            LibraryUi.Stretch(_timingPreviewRoot);
+            _timingPreview = new TimingPreviewPanel(_timingPreviewRoot, () =>
+            {
+                SaveSettings();
+                foreach (var rows in _tabRows) rows?.Refresh();
+            }, stepwise: true);
+            _timingPreview.SetAccent(_accent);
+            _timingPreviewBuild = _timingPreview.Steps;
+            // Not in the frame that built the page as well.
+            _timingPreviewFrame = Time.frameCount;
+        }
+
+        private void AdvanceTimingPreview()
+        {
+            if (_timingPreviewBuild == null || Time.frameCount == _timingPreviewFrame || !IsOpen) return;
+            bool more;
+            using (FrameSpans.Measure("settings.preview")) more = _timingPreviewBuild.MoveNext();
+            if (!more) _timingPreviewBuild = null;
         }
 
         private void BuildTracePanel(RectTransform card)
@@ -581,14 +603,15 @@ namespace OpenSekai.App.UI
             float rightStart = RightColumn;
             float gap = LibraryTheme.Layout.SECTION_GAP;
 
-            LibrarySettingRows.Section shown = _rows.AddSection(content, "诊断工具", 4, 0f, rightStart, 0f);
+            LibrarySettingRows.Section shown = _rows.AddSection(content, "诊断工具", 5, 0f, rightStart, 0f);
             _rows.AddSwitch(shown, "性能 HUD", () => PerformanceHud.Enabled, value => PerformanceHud.Enabled = value);
+            _rows.AddSwitch(shown, "显示触摸点", () => LiveTrace.ShowTouches, value => LiveTrace.ShowTouches = value);
             _rows.AddSwitch(shown, "Last 长条标红", () => LiveTrace.HighlightLast, value => LiveTrace.HighlightLast = value);
             _rows.AddSwitch(shown, "延迟采样", () => LatencyCapture.Enabled, value => LatencyCapture.Enabled = value);
             _rows.AddSwitch(shown, "打击音混音采样", () => LatencyCapture.MixProbeEnabled,
                 value => LatencyCapture.MixProbeEnabled = value);
 
-            float top = LibrarySettingRows.SectionHeight(4) + gap;
+            float top = LibrarySettingRows.SectionHeight(5) + gap;
             LibrarySettingRows.Section input = _rows.AddSection(content, "输入与判定", _inputCategories.Length, 0f, rightStart, top);
             AddCategories(input, _inputCategories, _inputCategoryLabels);
             float leftHeight = top + LibrarySettingRows.SectionHeight(_inputCategories.Length);

@@ -43,6 +43,11 @@ namespace Sekai.Live
 		internal void SkipForPractice()
 		{
 			_result = (NoteResult.Auto, NoteResultDescription.None);
+			// The bar has to learn it too, as it does from Settle: an unjudged bar keeps its judge range
+			// on the head's lanes and refuses to be covered, so a take that starts mid-slide judged the
+			// body where the head was while the player followed the body (device trace 2026-12-04).
+			if (_bar.HasJudgment) _bar.SetHeadJudgeInfo(_result);
+			_bar.ArmPracticePickup();
 		}
 
 		internal void Reset()

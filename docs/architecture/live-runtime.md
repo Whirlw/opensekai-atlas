@@ -77,6 +77,10 @@ public static float ComputeInputMusicTime(double frameMusicTime, double frameGam
 曲库流程下 `ShowPauseDialog` 走 `LivePauseOverlay`（代码构建的 `ScreenSpaceOverlay` 画布），
 提供继续 / 重开 / 退出到曲库。退出即「中途退出」结算。
 
+失焦（下拉通知栏、来电浮层、分屏切到另一侧）时：工程开着 Run In Background，打歌以外的界面照常动画；
+`SoloLiveController` 在世期间（编辑器里除外）把 `Application.runInBackground` 关掉，局内随失焦停下并弹暂停框，
+销毁时再打开。真正切到后台时，所有界面都会照常暂停。
+
 ### 开局时关闭 GC
 
 `BaseLiveController.LiveStart` 先强制回收一次，真机上（`!UNITY_EDITOR`）再把 `GarbageCollector.GCMode` 设为 `Disabled`，整局不再回收。所以局内每帧分配都会一直累积到退出：改局内代码时不要新增每帧分配，也不要指望关 GC 掩盖分配。编辑器里不关 GC，分配问题要在真机或 Profiler 上看。

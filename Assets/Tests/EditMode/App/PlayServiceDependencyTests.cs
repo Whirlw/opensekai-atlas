@@ -394,6 +394,82 @@ namespace OpenSekai.Tests.EditMode
             finally { Directory.Delete(directory, true); }
         }
 
+        [TestCase(false, false, PlayStartStatus.Started)]
+        [TestCase(true, false, PlayStartStatus.Started)]
+        [TestCase(false, true, PlayStartStatus.Failed)]
+        public async System.Threading.Tasks.Task DynamicStageChartsStartTheDynamicStageEngine(bool auto, bool death,
+            PlayStartStatus expected)
+        {
+            string directory = WriteDynamicStagePackage();
+            bool enabled = DynamicStageSwitch.Enabled;
+            DynamicStageSwitch.Enabled = true;
+            try
+            {
+                var request = new PlayRequest(directory, auto, SceneManager.Scene.Library) { Death = death };
+                var result = await _service.StartAsync(request, CancellationToken.None);
+
+                Assert.That(result.Status, Is.EqualTo(expected), result.Message);
+                Assert.That(_surface.PushedLiveLoading, Is.Zero, "the original engine's loading screen stays out of it");
+                Assert.That(_boot.PublishCount, Is.Zero, "the original engine's boot slot stays untouched");
+                Assert.That(_surface.EnteredDynamicStage, Is.EqualTo(expected == PlayStartStatus.Started ? 1 : 0));
+                var boot = OpenSekai.NextSekai.Live.NextSekaiBoot.Peek();
+                if (expected == PlayStartStatus.Started)
+                {
+                    Assert.That(boot.IsAuto, Is.EqualTo(auto));
+                    Assert.That(boot.Level.Entities, Is.Not.Empty);
+                    Assert.That(boot.MusicCueName, Is.Not.Empty);
+                    Assert.That(boot.PackageDirectory, Is.EqualTo(directory));
+                }
+                else
+                {
+                    Assert.That(boot, Is.Null);
+                    Assert.That(result.Message, Does.Contain("动态舞台"));
+                }
+            }
+            finally
+            {
+                DynamicStageSwitch.Enabled = enabled;
+                OpenSekai.NextSekai.Live.NextSekaiBoot.Take();
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [Test]
+        public async System.Threading.Tasks.Task DynamicStageChartsAreRefusedAsBeforeWhileTheSwitchIsOff()
+        {
+            string directory = WriteDynamicStagePackage();
+            bool enabled = DynamicStageSwitch.Enabled;
+            DynamicStageSwitch.Enabled = false;
+            try
+            {
+                var result = await _service.StartAsync(new PlayRequest(directory, true, SceneManager.Scene.Library),
+                    CancellationToken.None);
+
+                Assert.That(result.Status, Is.EqualTo(PlayStartStatus.Failed));
+                Assert.That(result.Message, Does.Contain("动态舞台（"), "the original engine's refusal names the stage entity");
+                Assert.That(_surface.EnteredDynamicStage, Is.Zero);
+                Assert.That(OpenSekai.NextSekai.Live.NextSekaiBoot.Peek(), Is.Null);
+            }
+            finally
+            {
+                DynamicStageSwitch.Enabled = enabled;
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private string WriteDynamicStagePackage()
+        {
+            string directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),
+                "OpenSekai-dynamic-stage-" + Guid.NewGuid().ToString("N"))).FullName;
+            var manifest = JObject.Parse(File.ReadAllText(Path.Combine(_fixtureDirectory, "manifest.json")));
+            manifest["chartFormat"] = "next-rush";
+            File.WriteAllText(Path.Combine(directory, "manifest.json"), manifest.ToString());
+            File.Copy(Path.Combine(_fixtureDirectory, "audio.wav"), Path.Combine(directory, "audio.wav"));
+            File.Copy(Path.GetFullPath("Tools/fixtures/next-sekai-stage/arc-test/level-data.json.gz"),
+                Path.Combine(directory, "score.json"));
+            return directory;
+        }
+
         private static PlayRequest Request(string directory)
         {
             return new PlayRequest(directory, false, SceneManager.Scene.Library);
@@ -494,6 +570,10 @@ namespace OpenSekai.Tests.EditMode
             }
 
             public void EnterCore() => PushLiveLoading();
+
+            public void EnterDynamicStage() => EnteredDynamicStage++;
+
+            public int EnteredDynamicStage { get; private set; }
             public void PushLiveLoading()
             {
                 if (FailOnPush)

@@ -1,0 +1,18 @@
+{
+    "name": "OpenSekai.NextSekai",
+    "rootNamespace": "",
+    "references": [
+        "OpenSekai.Core",
+        "OpenSekai.Game",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

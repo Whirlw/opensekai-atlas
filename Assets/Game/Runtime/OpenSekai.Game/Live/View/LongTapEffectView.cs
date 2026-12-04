@@ -271,16 +271,24 @@ namespace Sekai
 					pair.Aura?.ReleaseHold();
 				}
 
-				// The sound only stops once the bar is really let go: the grey window is grace,
-				// and a finger coming back inside it should not restart the hold from silence.
-				// Autoplay never lets go: its bar ends when its picture leaves the hold.
-				if (note.State == NoteState.Release || LiveConfig.HasVisualLatency && note.State == NoteState.Done && pair.SoundRequested
-					|| _autoplay && !held && pair.SoundRequested)
+				if (StopsHoldSound(note, held, pair.SoundRequested, _autoplay))
 				{
 					pair.StopSound();
 				}
 			}
 		}
+
+		/// <summary>
+		/// The sound only stops once the bar is really let go: the grey window is grace, and a finger
+		/// coming back inside it should not restart the hold from silence. Release alone is not let go
+		/// either: past its head window a bar taken late stays Release with the finger on it, and stopping
+		/// on the state restarted its loop on every frame (device trace 2026-12-04). Autoplay never lets
+		/// go: its bar ends when its picture leaves the hold.
+		/// </summary>
+		internal static bool StopsHoldSound(INote note, bool held, bool soundRequested, bool autoplay) =>
+			note.State == NoteState.Release && !held
+			|| LiveConfig.HasVisualLatency && note.State == NoteState.Done && soundRequested
+			|| autoplay && !held && soundRequested;
 
 		internal bool IsHeldForVisuals(INote note, float time)
 		{
