@@ -58,6 +58,7 @@ namespace OpenSekai.NextSekai.Live
 
         private readonly TapEffectView _tap;
         private readonly LongTapEffectView _hold;
+        private readonly Camera _camera;
         private readonly bool _mirror;
         private readonly double _aspect;
         private readonly double _scale;
@@ -88,11 +89,13 @@ namespace OpenSekai.NextSekai.Live
 
         /// <param name="aspectRatio">The screen's width over height, as the engine lays its stage out for.</param>
         /// <param name="mirror">The run is mirrored: the engine turns flicks the other way, and so do the effects.</param>
-        public NextSekaiHitEffects(SonolusEngine engine, TapEffectView tap, LongTapEffectView hold, double aspectRatio,
-            bool mirror)
+        /// <param name="effectCamera">The camera the live's effects are drawn by; its lanes are lined up with the engine's.</param>
+        public NextSekaiHitEffects(SonolusEngine engine, TapEffectView tap, LongTapEffectView hold, Camera effectCamera,
+            double aspectRatio, bool mirror)
         {
             _tap = tap;
             _hold = hold;
+            _camera = effectCamera;
             _mirror = mirror;
             _aspect = aspectRatio;
             _scale = SonolusHitGeometry.StageScale(aspectRatio);
@@ -309,15 +312,15 @@ namespace OpenSekai.NextSekai.Live
         private void PlayEmptyLane(int index)
         {
             Span<double> quad = _pendingQuads.AsSpan(index * QUAD, QUAD);
-            double lane = SonolusHitGeometry.LaneOf(SonolusParticleKind.Lane, quad, _scale);
-            if (double.IsNaN(lane) || double.IsInfinity(lane)) return;
-            double width = SonolusHitGeometry.LaneWidthOf(quad, _scale);
+            if (!SonolusHitGeometry.ReadLaneLight(quad, _scale, out double lane, out _)) return;
             Span<double> reference = stackalloc double[QUAD];
             Span<double> map = stackalloc double[9];
-            // The stage's own light, not a note's: it reaches further up, so a note's shape would skew the map.
-            SonolusHitGeometry.EmptyLaneReference(lane, width, _scale, reference);
-            SonolusHitGeometry.Map(reference, quad, map);
+            // The live's light is one native lane, placed on a whole lane; the reference is that lane between the heights
+            // the engine gave this light, which differ by stage, so the map carries it to wherever the engine put it.
             int native = (int)Math.Round(lane + NATIVE_LANE_OFFSET);
+            double placed = Math.Clamp(native, 0, LAST_NATIVE_LANE) - NATIVE_LANE_OFFSET;
+            SonolusHitGeometry.LaneLineQuad(placed - 0.5, placed + 0.5, quad[1], quad[3], _scale, reference);
+            SonolusHitGeometry.Map(reference, quad, map);
             _tap.PlayDynamicEmptyLane(Math.Clamp(native, 0, LAST_NATIVE_LANE), ToScreenMap(map, map));
             HitCount++;
         }
@@ -422,9 +425,14 @@ namespace OpenSekai.NextSekai.Live
 
         // The maps are over the engine's screen units, x scaled by the aspect ratio; the shader's are over device
         // coordinates, x from -1 to 1.
-        private HitFxScreenMap ToScreenMap(ReadOnlySpan<double> flat, ReadOnlySpan<double> standing)
+        private HitFxScreenMap ToScreenMap(ReadOnlySpan<double> stage, ReadOnlySpan<double> standing)
         {
             float a = (float)_aspect;
+            // What lies on the stage is drawn by the effect camera, whose lanes are a little off the engine's: put its
+            // lane lines on the engine's first, then carry them to where the stage is.
+            Span<double> flat = stackalloc double[9];
+            RefreshLaneFit();
+            SonolusHitGeometry.Multiply(stage, _laneFit, flat);
             return new HitFxScreenMap(
                 new Vector4((float)flat[0], (float)flat[1] / a, (float)flat[2] / a, 0f),
                 new Vector4((float)flat[3] * a, (float)flat[4], (float)flat[5], 0f),
@@ -432,6 +440,38 @@ namespace OpenSekai.NextSekai.Live
                 new Vector4((float)standing[0], (float)standing[1] / a, (float)standing[2] / a, 0f),
                 new Vector4((float)standing[3] * a, (float)standing[4], (float)standing[5], 0f),
                 new Vector4((float)standing[6] * a, (float)standing[7], (float)standing[8], 0f));
+        }
+
+        // The effect camera's lane lines to the engine's, over screen units. The camera's lane is 1.1% wider than the
+        // engine's at the line and its lines meet somewhere else, so the outer lanes' effects sat a few pixels off.
+        private readonly double[] _laneFit = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+        private float _fitAspect, _fitFov;
+        private const float FIT_LEFT_LANE = -6f, FIT_RIGHT_LANE = 6f, FIT_NEAR_DEPTH = 0f, FIT_FAR_DEPTH = 3f;
+
+        private void RefreshLaneFit()
+        {
+            if (_camera == null) return;
+            if (_camera.aspect == _fitAspect && _camera.fieldOfView == _fitFov) return;
+            _fitAspect = _camera.aspect;
+            _fitFov = _camera.fieldOfView;
+            Transform floor = _tap.transform;
+            float lane = LiveUtility.EFFECT_LANE_WIDTH;
+            Span<double> native = stackalloc double[QUAD];
+            Span<double> engine = stackalloc double[QUAD];
+            // The corners in the engine's order: bottom left, top left, top right, bottom right.
+            Corner(floor, FIT_LEFT_LANE * lane, FIT_NEAR_DEPTH, native, 0);
+            Corner(floor, FIT_LEFT_LANE * lane, FIT_FAR_DEPTH, native, 2);
+            Corner(floor, FIT_RIGHT_LANE * lane, FIT_FAR_DEPTH, native, 4);
+            Corner(floor, FIT_RIGHT_LANE * lane, FIT_NEAR_DEPTH, native, 6);
+            SonolusHitGeometry.LaneLineQuad(FIT_LEFT_LANE, FIT_RIGHT_LANE, native[1], native[3], _scale, engine); // each row as high as the camera's
+            SonolusHitGeometry.Map(native, engine, _laneFit);
+        }
+
+        private void Corner(Transform floor, float x, float z, Span<double> quad, int at)
+        {
+            Vector3 view = _camera.WorldToViewportPoint(floor.TransformPoint(new Vector3(x, 0f, z)));
+            quad[at] = (view.x * 2f - 1f) * _aspect;
+            quad[at + 1] = view.y * 2f - 1f;
         }
 
         private int Find(int entity, Role role)

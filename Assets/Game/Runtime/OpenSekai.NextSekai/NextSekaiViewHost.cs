@@ -129,7 +129,9 @@ namespace OpenSekai.NextSekai.Live
         {
             TapEffectView tap = _front.TapEffect;
             LongTapEffectView hold = _front.LongTapEffect;
-            return tap != null && hold != null ? new NextSekaiHitEffects(engine, tap, hold, aspectRatio, mirror) : null;
+            return tap != null && hold != null
+                ? new NextSekaiHitEffects(engine, tap, hold, _front.EffectCamera, aspectRatio, mirror)
+                : null;
         }
 
         /// <summary>

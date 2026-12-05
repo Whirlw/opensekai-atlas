@@ -161,6 +161,55 @@ namespace OpenSekai.NextSekai
             for (int i = 0; i < 9; i++) h[i] /= w;
         }
 
+        // Where the stage's lane lines meet, from the lane light's two ends: a lane line's x at height y is the line's x
+        // at the judgement line times (VANISH_Y - y) / (VANISH_Y - JUDGE_Y).
+        private const double VANISH_Y = 1.092607;
+
+        /// <summary>
+        /// The quad whose sides are the stage's lane lines <paramref name="leftLane"/> and <paramref name="rightLane"/>
+        /// (lanes from the stage's middle), between the heights <paramref name="y0"/> and <paramref name="y1"/>, on the
+        /// default stage.
+        /// </summary>
+        public static void LaneLineQuad(double leftLane, double rightLane, double y0, double y1, double scale, Span<double> quad)
+        {
+            double unit = LANE_WIDTH * scale, line = JUDGE_Y * scale, vanish = VANISH_Y * scale;
+            double near = (vanish - y0) / (vanish - line), far = (vanish - y1) / (vanish - line);
+            Set(quad, leftLane * unit * near, y0, leftLane * unit * far, y1, rightLane * unit * far, y1, rightLane * unit * near, y0);
+        }
+
+        /// <summary>
+        /// Reads the lane a tap on an empty lane lights and how many lanes wide the light is from the corners the engine
+        /// gives it, on the stage's lane lines: each corner's x is a lane line's x at the corner's own height, so the
+        /// light may start and end wherever the stage puts it (a stage with its own layout starts it far below the
+        /// screen, the default stage just below it).
+        /// </summary>
+        public static bool ReadLaneLight(ReadOnlySpan<double> quad, double scale, out double lane, out double width)
+        {
+            double line = JUDGE_Y * scale, vanish = VANISH_Y * scale;
+            double unit = LANE_WIDTH * scale * (vanish - quad[1]) / (vanish - line);
+            lane = width = double.NaN;
+            if (!(Math.Abs(unit) > 1e-9)) return false;
+            lane = (quad[0] + quad[6]) * 0.5 / unit;
+            width = (quad[6] - quad[0]) / unit;
+            return !double.IsNaN(lane) && !double.IsInfinity(lane) && !double.IsNaN(width) && !double.IsInfinity(width);
+        }
+
+        /// <summary>The map <paramref name="a"/> after <paramref name="b"/>: <paramref name="b"/> applies first.</summary>
+        public static void Multiply(ReadOnlySpan<double> a, ReadOnlySpan<double> b, Span<double> result)
+        {
+            Span<double> product = stackalloc double[9];
+            for (int r = 0; r < 3; r++)
+            {
+                for (int c = 0; c < 3; c++)
+                {
+                    product[r * 3 + c] = a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c];
+                }
+            }
+
+            double w = product[8];
+            for (int i = 0; i < 9; i++) result[i] = Math.Abs(w) < 1e-12 ? product[i] : product[i] / w;
+        }
+
         /// <summary>The identity map.</summary>
         public static void Identity(Span<double> h)
         {

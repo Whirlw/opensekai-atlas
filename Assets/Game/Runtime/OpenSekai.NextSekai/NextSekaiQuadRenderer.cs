@@ -140,7 +140,7 @@ namespace OpenSekai.NextSekai.Live
         public void EndFrame(double now)
         {
             _batch.Sort();
-            _stage.Upload(_batch.Corners, _batch.TextureRects, _batch.Colors, _batch.Order, _batch.Count);
+            _stage.Upload(_batch.Corners, _batch.TextureRects, _batch.Colors, _batch.Order, _batch.Count, _batch.Flat);
             _hitEffects?.EndFrame();
             if (_particles == null) return;
             _particles.Emit(now);

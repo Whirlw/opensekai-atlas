@@ -227,8 +227,18 @@ namespace Sekai
 			}
 
 			list[lane].Place(new Vector3(LiveUtility.CalcLaneTransformX(lane), 0f, 0f));
+			FitLaneLight(list[lane]);
 			Play(list[lane]);
 		}
+
+		/// <summary>
+		/// A lane light's strip is a hard-edged tile that is lit across its whole width. At the prefab's 1.267 it is 1.075
+		/// lanes across (measured at the judgement line and far up the stage). It is drawn this wide instead: a lane and a
+		/// sliver, so its edges sit on the lane lines and neighbouring lights overlap without a seam.
+		/// </summary>
+		internal const float LANE_LIGHT_WIDTH = 1.267f / 1.075f * 1.02f;
+
+		private static void FitLaneLight(ParticleSystemController controller) => controller.FitStripWidth(LANE_LIGHT_WIDTH);
 
 		private void TapAura()
 		{
@@ -307,6 +317,7 @@ namespace Sekai
 			ParticleSystemController controller = _tapLaneEffectList[lane];
 			if (controller == null) return;
 			controller.Place(new Vector3(LiveUtility.CalcLaneTransformX(lane), 0f, 0f));
+			FitLaneLight(controller);
 			controller.SetScreenMap(_screenMap);
 			controller.Play();
 		}

@@ -33,6 +33,29 @@ namespace OpenSekai.Tests.Core
             }
         }
 
+        [TestCase(16.0 / 9.0, -1.2249)]
+        [TestCase(16.0 / 9.0, -2.4812)]
+        [TestCase(4.0 / 3.0, -2.4812)]
+        public void ALaneLightIsReadBackWhereverItsQuadStartsAndEnds(double aspectRatio, double bottom)
+        {
+            double scale = SonolusHitGeometry.StageScale(aspectRatio);
+            var quad = new double[8];
+            SonolusHitGeometry.LaneLineQuad(-2.5, -1.5, bottom * scale, scale, scale, quad);
+
+            Assert.That(SonolusHitGeometry.ReadLaneLight(quad, scale, out double lane, out double width), Is.True);
+            Assert.That(lane, Is.EqualTo(-2.0).Within(TOLERANCE));
+            Assert.That(width, Is.EqualTo(1.0).Within(TOLERANCE));
+        }
+
+        [Test]
+        public void ADegenerateLaneLightIsNotRead()
+        {
+            var quad = new double[8];
+            double vanish = 1.092607;
+            quad[1] = vanish;
+            Assert.That(SonolusHitGeometry.ReadLaneLight(quad, 1.0, out _, out _), Is.False);
+        }
+
         [TestCase(16.0 / 9.0)]
         [TestCase(4.0 / 3.0)]
         [TestCase(21.0 / 9.0)]
