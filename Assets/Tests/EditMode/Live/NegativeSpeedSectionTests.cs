@@ -3,6 +3,7 @@ using System.Linq;
 
 using NUnit.Framework;
 
+using Sekai.Core.Live;
 using Sekai.Live;
 
 namespace OpenSekai.Tests.EditMode.Live
@@ -338,6 +339,56 @@ namespace OpenSekai.Tests.EditMode.Live
 			{
 				LiveConfig.CacheSpeedTime = previousWindow;
 				UnityEngine.Object.DestroyImmediate(host);
+			}
+		}
+
+		/// <summary>
+		/// A reversal chart with a key that scrolls at 200 x its own speed 10000 (Designant.): the key comes
+		/// on screen at its own hit, so its approach start rounds to the hit time and the capped lead was 0.
+		/// A zero lead skipped the display gate and drew the key at progress 1, so the full-width rub sat on
+		/// the judgement line from the first frame of the chart, a hundred seconds before its time.
+		/// </summary>
+		[TestCase(6f)]
+		[TestCase(10.6f)]
+		public void AKeyThatJumpsOnAtItsHitIsNotDrawnBeforeIt(float speed)
+		{
+			var score = AutoplayCompletionTests.LoadFixture("instant-key");
+			using var harness = new LiveHarness();
+			float previousWindow = LiveConfig.CacheSpeedTime;
+			try
+			{
+				LiveConfig.CacheSpeedTime = 0f;
+				harness.Arrange(score, displayTimeOffset: LiveConfig.GetNoteDisplayOffsetTime(speed), auto: true);
+				harness.BindViews();
+				NoteBase key = score.NoteArray.Single(n => n is FrictionNote);
+				float hit = key.MusicScoreInfo.time;
+				Assert.That(hit - key.ScrollApproachStart, Is.LessThan(1e-5f),
+					"the fixture must reproduce an approach start that rounds onto the hit");
+				for (int frame = 0; ; frame++)
+				{
+					float now = frame / 60f;
+					if (now >= hit - 0.05f) break;
+					harness.OnUpdate(now, now + 10d);
+					harness.Logic.OnAutoInput();
+					harness.Logic.OnView();
+					// The frame loop looks a display window ahead, so the key may go live inside that window,
+					// but only at a progress that keeps it off the top of the screen.
+					if (key.State != NoteState.Wait)
+						Assert.That(key.Progress, Is.LessThan(0f), $"key at {now:F3}s, {hit - now:F3}s before its hit");
+					Assert.That(LiveConfig.IsKeyVisible(key, now), Is.False, $"key drawn at {now:F3}s");
+				}
+				for (int frame = 0; frame < 60; frame++)
+				{
+					float now = hit - 0.05f + frame / 60f;
+					harness.OnUpdate(now, now + 10d);
+					harness.Logic.OnAutoInput();
+					harness.Logic.OnView();
+				}
+				Assert.That(key.State, Is.EqualTo(NoteState.Done), "autoplay still hits the key");
+			}
+			finally
+			{
+				LiveConfig.CacheSpeedTime = previousWindow;
 			}
 		}
 
