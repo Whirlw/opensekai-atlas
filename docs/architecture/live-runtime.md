@@ -3,7 +3,7 @@
 > 目的：说明从点击「手动/自动」到返回曲库或服务器之间，代码里发生了什么，尤其是时间与计分这两块容易改错的地方。
 > 适用读者：开发者（改判定、改时间轴、改结算）。
 > 前置条件：读过 [曲包与谱面数据](chart-package.md)。
-> 最后更新：2026-11-20
+> 最后更新：2026-12-05
 
 ## 概述
 
@@ -80,6 +80,20 @@ public static float ComputeInputMusicTime(double frameMusicTime, double frameGam
 失焦（下拉通知栏、来电浮层、分屏切到另一侧）时：工程开着 Run In Background，打歌以外的界面照常动画；
 `SoloLiveController` 在世期间（编辑器里除外）把 `Application.runInBackground` 关掉，局内随失焦停下并弹暂停框，
 销毁时再打开。真正切到后台时，所有界面都会照常暂停。
+
+### 舞台位置与大小
+
+设置「游玩」页的「舞台」分区有三项：`LiveSettingData.StageScale`（0.5～1.5，以判定线中点为中心缩放）、`StageOffsetX` / `StageOffsetY`（以屏幕高度为单位，向右、向上为正，各 ±0.5）。三项都是默认值时什么都不做，局内和改动前完全一样。
+
+做法是「舞台按设计摆放，整体在屏幕上缩放平移；触摸反向映射回设计位置」，所以判定代码、音符位置、特效的轨道映射一律不变：
+
+- 数学部分在 `LiveStageFrame`（`OpenSekai.Game/Live/Runtime/`）：视口坐标里先绕支点缩放再平移，提供反变换和叠在投影矩阵前的 `ClipMatrix`。局内视图算出支点后写进静态槽 `LiveStageFrame.Current`，离开局内时清回恒等。
+- 原生引擎：`LiveStageRoot` 在 `LiveUI` 下建一个 `Stage` 节点，把轨道（`LaneRoot`）、隐藏线、判定字、判定说明、连击和音符根挂进去，按前景相机算出位置和缩放。分数、血条、暂停键、全屏元素和背景不动（背景是一张画好的舞台图，移动舞台后和轨道不再对齐，这是有意的）。
+- 音符着色器 `note-slide.shader` 的透视以全局变量 `_LiveStageOriginX`（舞台中线的世界 x，默认 0）为中心挤压。
+- 打击特效由全局矩阵 `_TapEffectProjectionMatrix` 画，矩阵前面乘上 `ClipMatrix`；特效相机本身保持原投影，所以长按光束对齐、Next SEKAI 特效拟合仍按设计位置计算。粒子着色器翻转 y 时要翻整行（`tapProjection[1]`），只翻 `_m11` 会把平移的方向弄反。
+- 触摸：`InputSystemTouchSource` 和编辑器的鼠标回退在 `ScreenToWorldPoint` 之前先用 `ScreenToBase` 把像素映射回设计位置；Next SEKAI 在 `NextSekaiTouchInput.ToScreen` 里同样反算。判定容差是世界单位，会随舞台一起缩放。
+- Next SEKAI：`NextSekaiViewHost.UpdateStageScale` 每帧按同一个变换摆 `NextSekaiStage` 节点；支点取原生判定线的位置。
+- 资源包页和商店的演示（`LiveDemoController`）始终用设计位置。
 
 ### 开局时关闭 GC
 

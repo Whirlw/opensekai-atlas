@@ -77,7 +77,8 @@ Shader "Sekai/Note/Particles/Additive+AlphaBlend"
                 float4 viewPos = mul(_TapEffectViewMatrix, worldPos);
                 float projectionYSign = UNITY_MATRIX_P[1][1] < 0.0 ? -1.0 : 1.0;
                 float4x4 tapProjection = _TapEffectProjectionMatrix;
-                tapProjection._m11 *= projectionYSign;
+                // Flip the whole y row, not only _m11: the stage frame (LiveStageFrame) adds a shift to it.
+                tapProjection[1] *= projectionYSign;
                 float4 customClip = mul(tapProjection, viewPos);
                 float4 unityClip = UnityWorldToClipPos(worldPos.xyz);
                 float4 clip = lerp(unityClip, customClip, step(0.5, _UseFlipMatrix));
