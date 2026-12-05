@@ -527,6 +527,7 @@ namespace OpenSekai.App.UI
                     : "未命名曲包";
                 _view.SetStatus("已导入曲包：" + name);
                 Refresh();
+                SelectPlayed(package.RootDirectory);
                 UiSound.Play(UiCue.Success);
             }
             catch (Exception exception)
