@@ -17,6 +17,7 @@ public class ShareExportHelper {
     private static final int REQUEST_CODE_SAVE = 2001;
     private static final int REQUEST_CODE_OPEN = 2002;
     private static final int REQUEST_CODE_SONG_PACKAGE = 2003;
+    private static final int REQUEST_CODE_RESOURCE_PACK = 2004;
     public static void SaveAndShare(String sourcePath, String callbackObject, String callbackMethod) {
         pick(REQUEST_CODE_SAVE, sourcePath, callbackObject, callbackMethod, Long.MAX_VALUE);
     }
@@ -31,6 +32,10 @@ public class ShareExportHelper {
 
     public static void OpenSongPackage(String callbackObject, String callbackMethod) {
         pick(REQUEST_CODE_SONG_PACKAGE, null, callbackObject, callbackMethod, Long.MAX_VALUE);
+    }
+
+    public static void OpenResourcePack(String callbackObject, String callbackMethod) {
+        pick(REQUEST_CODE_RESOURCE_PACK, null, callbackObject, callbackMethod, Long.MAX_VALUE);
     }
 
     private static Request pending;
@@ -127,8 +132,10 @@ public class ShareExportHelper {
             try {
                 Intent intent = new Intent(code == REQUEST_CODE_SAVE ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                // Providers may assign an unknown MIME type to .oskp. The importer validates the archive contents.
-                intent.setType(code == REQUEST_CODE_SONG_PACKAGE ? "*/*" : "application/zip");
+                // Providers may assign an unknown MIME type to .oskp or a downloaded resource pack (often
+                // application/octet-stream). The importer validates the archive contents.
+                boolean anyType = code == REQUEST_CODE_SONG_PACKAGE || code == REQUEST_CODE_RESOURCE_PACK;
+                intent.setType(anyType ? "*/*" : "application/zip");
                 if (source != null) intent.putExtra(Intent.EXTRA_TITLE, new File(source).getName());
                 activity.startActivityForResult(intent, code);
             } catch (Exception e) {

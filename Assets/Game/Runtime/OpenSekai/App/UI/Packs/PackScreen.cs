@@ -580,8 +580,27 @@ namespace OpenSekai.App.UI
                     return;
                 }
 
-                RunImport(path).Forget();
+                RunPickedImport(path).Forget();
+            }, e =>
+            {
+                if (this == null) return;
+                _picking = false;
+                UiSound.Play(UiCue.Error);
+                ShowToast(PackImport.DescribeImport(e));
             });
+        }
+
+        /// <summary>Installs a picked file, then removes the cache copy a mobile pick made of it.</summary>
+        private async UniTaskVoid RunPickedImport(string path)
+        {
+            try
+            {
+                await RunImport(path);
+            }
+            finally
+            {
+                PackImport.DiscardPicked(path);
+            }
         }
 
         internal async UniTask RunImport(string path)

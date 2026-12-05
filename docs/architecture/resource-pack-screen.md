@@ -21,7 +21,7 @@
 | `PackCategoryPage.cs` | 混搭的单个类别：左侧「已启用」（可排序）和「未启用」两部分列出全部可用资源组，右侧演示 |
 | `PackPanels.cs` | 导入进度、预览卡片和卸载确认 |
 | `PackMedia.cs` | 读取并校验图标和预览素材，处理试听和内置音符或音效的预览 |
-| `PackImport.cs` | 系统选档（Android 使用 `NativeFilePicker` 的 ZIP 流程，Editor 使用 ZIP 对话框）和错误文案 |
+| `PackImport.cs` | 系统选档（Android 走自家 `AndroidDocumentPicker`，和曲包导入同一条路径，不依赖存储权限；iOS 用 `NativeFilePicker`，Editor 使用 ZIP 对话框）和错误文案 |
 | `PackWidgets.cs` / `MaterialSlotCatalog.cs` | 共用部件和类别小图，类别与槽位的显示名和分组 |
 
 后端新增内容位于 `OpenSekai.Core/Packaging/MaterialPackConfiguration.cs`，包括类别注册、内置套装、完整配置、随包预设和图标，以及 `Infrastructure/Packages/MaterialPackStore.cs`。
