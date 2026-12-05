@@ -71,6 +71,7 @@ namespace Sekai
 		private LiveHitEffectSkin _skin;
 		private string _effectBundle;
 		private HitFxScreenMap _screenMap = HitFxScreenMap.Identity;
+		private HitFxScreenMap _laneScreenMap = HitFxScreenMap.Identity;
 		private bool _isEnableVibration;
 
 		public void Setup(BaseLiveController liveBaseController, LiveHitEffectSkin skin = null)
@@ -228,7 +229,8 @@ namespace Sekai
 
 			list[lane].Place(new Vector3(LiveUtility.CalcLaneTransformX(lane), 0f, 0f));
 			FitLaneLight(list[lane]);
-			Play(list[lane]);
+			list[lane].SetScreenMap(_laneScreenMap);
+			list[lane].Play(_noteInfo.style);
 		}
 
 		/// <summary>
@@ -388,7 +390,7 @@ namespace Sekai
 		/// by <paramref name="map"/> to where the stage put it. The engine plays its own sounds.
 		/// </summary>
 		internal void PlayDynamicHit(NoteCategory category, NoteType type, NoteDirection direction, NoteResult result,
-			int style, float laneStart, float laneEnd, in HitFxScreenMap map)
+			int style, float laneStart, float laneEnd, in HitFxScreenMap map, in HitFxScreenMap laneMap)
 		{
 			_noteInfo = new NoteInfo
 			{
@@ -402,8 +404,10 @@ namespace Sekai
 				laneEnd = laneEnd,
 			};
 			_screenMap = map;
+			_laneScreenMap = laneMap;
 			PlayHitEffects();
 			_screenMap = HitFxScreenMap.Identity;
+			_laneScreenMap = HitFxScreenMap.Identity;
 		}
 
 		/// <summary>A dynamic stage's tap on an empty lane, without the sound: the engine plays its own.</summary>

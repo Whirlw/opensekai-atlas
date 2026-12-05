@@ -83,8 +83,12 @@ Shader "Sekai/Note/Particles/Additive+AlphaBlend"
                 float4 clip = lerp(unityClip, customClip, step(0.5, _UseFlipMatrix));
                 float3 device = float3(clip.x, clip.y * projectionYSign, clip.w);
                 float3 mapped = float3(dot(_HitFxMapX.xyz, device), dot(_HitFxMapY.xyz, device), dot(_HitFxMapW.xyz, device));
-                clip.xy = mapped.xy / mapped.z * clip.w;
-                clip.y *= projectionYSign;
+                clip.x = mapped.x;
+                clip.y = mapped.y * projectionYSign;
+                // Keep homogeneous w = mapped.z so GPU near-plane clipping and rasterisation stay projective-linear
+                // when _HitFxMapW has perspective tilt (ZWrite Off / ZTest Always makes depth itself unused).
+                clip.z = 0.5 * mapped.z;
+                clip.w = mapped.z;
                 o.vertex = clip;
                 o.color = v.color;
                 o.texcoord = TRANSFORM_TEX(v.texcoord.xy, _MainTex);

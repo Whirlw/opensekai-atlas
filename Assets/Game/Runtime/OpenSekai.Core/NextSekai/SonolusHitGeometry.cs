@@ -156,9 +156,19 @@ namespace OpenSekai.NextSekai
                 }
             }
 
-            double w = h[8];
-            if (Math.Abs(w) < 1e-12) return;
-            for (int i = 0; i < 9; i++) h[i] /= w;
+            double w = Math.Abs(h[8]);
+            if (w >= 1e-12)
+            {
+                for (int i = 0; i < 9; i++) h[i] /= w;
+            }
+
+            // Ensure the mapped quad lies in the positive-w half-space so homogeneous GPU clipping keeps it visible.
+            double cx = (from[0] + from[2] + from[4] + from[6]) * 0.25;
+            double cy = (from[1] + from[3] + from[5] + from[7]) * 0.25;
+            if (h[6] * cx + h[7] * cy + h[8] < 0.0)
+            {
+                for (int i = 0; i < 9; i++) h[i] = -h[i];
+            }
         }
 
         // Where the stage's lane lines meet, from the lane light's two ends: a lane line's x at height y is the line's x
@@ -194,6 +204,74 @@ namespace OpenSekai.NextSekai
             return !double.IsNaN(lane) && !double.IsInfinity(lane) && !double.IsNaN(width) && !double.IsInfinity(width);
         }
 
+        /// <summary>
+        /// The lane a standing hit quad (<see cref="SonolusParticleKind.Linear"/> or
+        /// <see cref="SonolusParticleKind.HoldLinear"/>) leans out for, from the shear between its bottom edge and its
+        /// side: invariant under stage rotation, translation, scale and tilt, and equal to the note's lane on the default
+        /// stage. NaN when the quad is degenerate.
+        /// </summary>
+        public static double LinearShearLane(ReadOnlySpan<double> quad)
+        {
+            double bx = quad[6] - quad[0], by = quad[7] - quad[1];
+            double ux = quad[2] - quad[0], uy = quad[3] - quad[1];
+            double cross = bx * uy - by * ux;
+            if (!(Math.Abs(cross) > 1e-12)) return double.NaN;
+            double dot = bx * ux + by * uy;
+            // On the default stage, bottom = (2*unit, 0) and side = (lane*(LINEAR_TOP-1)*unit, LINEAR_HEIGHT*unit),
+            // so dot / cross = lane * (LINEAR_TOP - 1) / LINEAR_HEIGHT.
+            double lane = dot / cross * (LINEAR_HEIGHT / (LINEAR_TOP - 1.0));
+            return double.IsNaN(lane) || double.IsInfinity(lane) ? double.NaN : lane;
+        }
+
+        /// <summary>
+        /// The quad whose sides are the stage's lane lines <paramref name="leftLane"/> and <paramref name="rightLane"/>
+        /// (lanes from the stage's middle), from the judgement line up to the note lane light's far end on the default
+        /// stage.
+        /// </summary>
+        public static void LaneLightReferenceFromJudgeLine(double leftLane, double rightLane, double scale, Span<double> quad) =>
+            LaneLineQuad(leftLane, rightLane, JUDGE_Y * scale, LANE_TOP_Y * scale, scale, quad);
+
+        /// <summary>
+        /// Replaces the bottom corners of a note's lane-light quad with the intersections of its side edges and the
+        /// judgement line through (<paramref name="p0x"/>, <paramref name="p0y"/>) and
+        /// (<paramref name="p1x"/>, <paramref name="p1y"/>), so a map from
+        /// <see cref="LaneLightReferenceFromJudgeLine"/> locks both the judgement line and the lane edges under any stage
+        /// tilt or rotation. False when the edges are nearly parallel to the line or the intersections fall outside the
+        /// strip.
+        /// </summary>
+        public static bool ClipLaneQuadToJudgeLine(ReadOnlySpan<double> laneQuad, double p0x, double p0y, double p1x,
+            double p1y, Span<double> clipped)
+        {
+            double dx = p1x - p0x, dy = p1y - p0y;
+            if (!(dx * dx + dy * dy > 1e-18)) return false;
+            if (!IntersectLine(laneQuad[0], laneQuad[1], laneQuad[2], laneQuad[3], p0x, p0y, dx, dy, out double lx, out double ly, out double lt))
+            {
+                return false;
+            }
+
+            if (!IntersectLine(laneQuad[6], laneQuad[7], laneQuad[4], laneQuad[5], p0x, p0y, dx, dy, out double rx, out double ry, out double rt))
+            {
+                return false;
+            }
+
+            if (lt < -0.5 || lt > 0.95 || rt < -0.5 || rt > 0.95) return false;
+            Set(clipped, lx, ly, laneQuad[2], laneQuad[3], laneQuad[4], laneQuad[5], rx, ry);
+            return true;
+        }
+
+        private static bool IntersectLine(double ax, double ay, double bx, double by, double px, double py, double dx,
+            double dy, out double x, out double y, out double t)
+        {
+            double ex = bx - ax, ey = by - ay;
+            double cross = ex * dy - ey * dx;
+            x = y = t = double.NaN;
+            if (!(Math.Abs(cross) > 1e-12)) return false;
+            t = ((px - ax) * dy - (py - ay) * dx) / cross;
+            x = ax + t * ex;
+            y = ay + t * ey;
+            return !double.IsNaN(x) && !double.IsInfinity(x) && !double.IsNaN(y) && !double.IsInfinity(y);
+        }
+
         /// <summary>The map <paramref name="a"/> after <paramref name="b"/>: <paramref name="b"/> applies first.</summary>
         public static void Multiply(ReadOnlySpan<double> a, ReadOnlySpan<double> b, Span<double> result)
         {
@@ -206,8 +284,8 @@ namespace OpenSekai.NextSekai
                 }
             }
 
-            double w = product[8];
-            for (int i = 0; i < 9; i++) result[i] = Math.Abs(w) < 1e-12 ? product[i] : product[i] / w;
+            double w = Math.Abs(product[8]);
+            for (int i = 0; i < 9; i++) result[i] = w < 1e-12 ? product[i] : product[i] / w;
         }
 
         /// <summary>The identity map.</summary>
