@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Newtonsoft.Json.Linq;
@@ -278,6 +279,125 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(installer.FindInstalled(_server, level.Name), Is.Null);
             Assert.That(_packages.LoadItems(), Is.Empty);
         });
+
+        // A server that declares one SHA-1 for its chart and serves a file with another, as Sbuga does for some levels.
+        [UnityTest]
+        public IEnumerator AMismatchedChartStopsTheDownloadWithoutAPrompt() => UniTask.ToCoroutine(() => DeclineAsync(withPrompt: false));
+
+        [UnityTest]
+        public IEnumerator AMismatchedChartTheOwnerDeclinesLeavesNothingBehind() => UniTask.ToCoroutine(() => DeclineAsync(withPrompt: true));
+
+        [UnityTest]
+        public IEnumerator AMismatchedChartTheOwnerKeepsIsInstalledButNeverRanked() => UniTask.ToCoroutine(async () =>
+        {
+            var server = SonolusServerAddress.Parse("sonolus.sbuga.com");
+            var details = ServedLevel(server, out string rankKey);
+            try
+            {
+                SongPackage package = await InstallServedAsync(server, details, (_, _) => UniTask.FromResult(true));
+
+                Assert.That(File.ReadAllBytes(package.ScorePath), Is.EqualTo(_servedChart), "the downloaded bytes are kept");
+                var installer = CreateInstaller();
+                Assert.That(installer.FindInstalled(server, details.Level.Name), Is.EqualTo(package.RootDirectory));
+                Assert.That(installer.StateOf(server, details.Level), Is.EqualTo(SonolusInstallState.Installed),
+                    "the server's own hash is recorded, so the same answer does not read as an update");
+                string scoreKey = SongPackageHash.Compute(package.ScorePath);
+                var verdict = ChartRankCache.Read(rankKey);
+                Assert.That(verdict, Is.Not.Null);
+                Assert.That(verdict.Matches(scoreKey, 30), Is.False, "a chart the server did not vouch for is Unranked");
+
+                // Revisiting the page checks the file against the server's hash again and agrees.
+                await installer.ObserveRankAsync(server, details.Level, CancellationToken.None);
+                Assert.That(ChartRankCache.Read(rankKey).Matches(scoreKey, 30), Is.False);
+            }
+            finally
+            {
+                ForgetRank(rankKey);
+            }
+        });
+
+        private async UniTask DeclineAsync(bool withPrompt)
+        {
+            var server = SonolusServerAddress.Parse("sonolus.sbuga.com");
+            var details = ServedLevel(server, out string rankKey);
+            int asked = 0;
+            SonolusHashMismatchPrompt decline = (mismatch, _) =>
+            {
+                asked++;
+                Assert.That(mismatch.Item, Is.EqualTo("谱面"));
+                Assert.That(mismatch.Expected, Is.EqualTo(DECLARED_CHART_HASH));
+                Assert.That(mismatch.Actual, Is.EqualTo(SonolusLevelInstaller.Sha1Hex(_servedChart)));
+                Assert.That(mismatch.Optional, Is.False);
+                return UniTask.FromResult(false);
+            };
+            try
+            {
+                SonolusException failure = null;
+                try { await InstallServedAsync(server, details, withPrompt ? decline : null); }
+                catch (SonolusException exception) { failure = exception; }
+
+                Assert.That(failure?.Message, Does.Contain("谱面校验失败"));
+                Assert.That(asked, Is.EqualTo(withPrompt ? 1 : 0));
+                Assert.That(CreateInstaller().FindInstalled(server, details.Level.Name), Is.Null);
+                Assert.That(_packages.LoadItems(), Is.Empty);
+                Assert.That(ChartRankCache.Read(rankKey), Is.Null);
+                string staging = Path.Combine(_root, "staging");
+                Assert.That(!Directory.Exists(staging) || !Directory.EnumerateFileSystemEntries(staging).Any(), Is.True);
+            }
+            finally
+            {
+                ForgetRank(rankKey);
+            }
+        }
+
+        private const string DECLARED_CHART_HASH = "507fdaf5b1e2df13e9692c06244d1fa4a05158b0";
+        private static readonly byte[] _servedChart = Encoding.UTF8.GetBytes("{\"bgmOffset\":0,\"entities\":[]}");
+        private static readonly byte[] _servedAudio = Encoding.ASCII.GetBytes("RIFF\0\0\0\0WAVEfmt audio fixture");
+
+        private static SonolusLevelDetails ServedLevel(SonolusServerAddress server, out string rankKey)
+        {
+            string name = "mismatch-" + Guid.NewGuid().ToString("N");
+            rankKey = ChartRankCache.SonolusKey(server, name);
+            return SonolusLevelDetails.From(new JObject
+            {
+                ["item"] = new JObject
+                {
+                    ["name"] = name,
+                    ["version"] = 1,
+                    ["rating"] = 30,
+                    ["engine"] = new JObject { ["name"] = SonolusLevelInstaller.SUPPORTED_ENGINE },
+                    ["data"] = new JObject { ["hash"] = DECLARED_CHART_HASH, ["url"] = "/chart" },
+                    ["bgm"] = new JObject { ["hash"] = SonolusLevelInstaller.Sha1Hex(_servedAudio), ["url"] = "/music" }
+                }
+            });
+        }
+
+        // Runs a real install against local files standing in for the server's chart and music.
+        private async UniTask<SongPackage> InstallServedAsync(SonolusServerAddress server, SonolusLevelDetails details,
+            SonolusHashMismatchPrompt prompt)
+        {
+            string served = Directory.CreateDirectory(Path.Combine(_root, "served")).FullName;
+            string chart = Path.Combine(served, "chart");
+            string music = Path.Combine(served, "music");
+            File.WriteAllBytes(chart, _servedChart);
+            File.WriteAllBytes(music, _servedAudio);
+            var previous = SonolusClient.CaptureResponder;
+            try
+            {
+                SonolusClient.CaptureResponder = url => new Uri(url.EndsWith("/chart", StringComparison.Ordinal) ? chart
+                    : url.EndsWith("/music", StringComparison.Ordinal) ? music : throw new AssertionException("unexpected request " + url)).AbsoluteUri;
+                return await CreateInstaller().InstallAsync(new SonolusClient(server), details, null, CancellationToken.None, prompt);
+            }
+            finally
+            {
+                SonolusClient.CaptureResponder = previous;
+            }
+        }
+
+        private static void ForgetRank(string key)
+        {
+            if (key != null) ChartRankCache.Forget(key);
+        }
 
         private SonolusLevelInstaller CreateInstaller(SongPackageManager packages = null) => new SonolusLevelInstaller(
             packages ?? _packages, _indexDirectory, Path.Combine(_root, "staging"));

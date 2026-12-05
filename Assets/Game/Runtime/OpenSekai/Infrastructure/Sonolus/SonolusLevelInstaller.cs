@@ -32,6 +32,34 @@ namespace OpenSekai.Infrastructure.Sonolus
         Outdated
     }
 
+    /// <summary>A downloaded file whose SHA-1 differs from the one the server declared.</summary>
+    public readonly struct SonolusHashMismatch
+    {
+        public SonolusHashMismatch(string item, string expected, string actual, bool optional)
+        {
+            Item = item;
+            Expected = expected;
+            Actual = actual;
+            Optional = optional;
+        }
+
+        /// <summary>What the file is, as the player reads it: 谱面, 音乐 or 封面.</summary>
+        public string Item { get; }
+
+        public string Expected { get; }
+
+        public string Actual { get; }
+
+        /// <summary>Declining drops this file (the cover) instead of stopping the download.</summary>
+        public bool Optional { get; }
+    }
+
+    /// <summary>
+    /// Asks whether to keep a file that failed its SHA-1 check; true keeps the downloaded bytes.
+    /// Without one, a mismatch stops the download.
+    /// </summary>
+    public delegate UniTask<bool> SonolusHashMismatchPrompt(SonolusHashMismatch mismatch, CancellationToken cancellationToken);
+
     /// <summary>
     /// Turns a Sonolus level into a native NextRUSH package in the library: downloads the chart
     /// data, music and cover, checks each against its SHA-1 when the server gives one, checks the
@@ -169,9 +197,13 @@ namespace OpenSekai.Infrastructure.Sonolus
         /// new one is in; an up-to-date copy is returned as is.
         /// </summary>
         /// <param name="progress">Overall progress 0–1 and what is happening, for the UI.</param>
+        /// <param name="confirmMismatch">
+        /// Asked when a file fails its SHA-1 check; null stops the download instead. A chart kept
+        /// this way is never recorded as Ranked.
+        /// </param>
         /// <returns>The package now in the library.</returns>
-        public async UniTask<SongPackage> InstallAsync(
-            SonolusClient client, SonolusLevelDetails details, Action<float, string> progress, CancellationToken cancellationToken)
+        public async UniTask<SongPackage> InstallAsync(SonolusClient client, SonolusLevelDetails details, Action<float, string> progress,
+            CancellationToken cancellationToken, SonolusHashMismatchPrompt confirmMismatch = null)
         {
             if (client == null) throw new ArgumentNullException(nameof(client));
             SonolusLevel level = details?.Level ?? throw new ArgumentNullException(nameof(details));
@@ -190,10 +222,11 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
 
             var cached = FindTemporary(server, level);
-            if (cached != null)
+            // Bytes the player kept despite a mismatch are reused only by a caller that would have asked too.
+            if (cached != null && (!cached.KeptMismatch || confirmMismatch != null))
             {
                 SongPackage installed = await SaveDownloadedAsync(server, details, cached.ChartData, cached.AudioData,
-                    cached.CoverData, progress, cancellationToken);
+                    cached.CoverData, !cached.ChartMismatch, progress, cancellationToken);
                 ForgetTemporary(cached);
                 return installed;
             }
@@ -202,33 +235,35 @@ namespace OpenSekai.Infrastructure.Sonolus
             progress?.Invoke(0f, "正在下载谱面…");
             byte[] data = await client.DownloadAsync(level.Data, MAX_DATA_BYTES,
                 value => progress?.Invoke(0.1f * Known(value), "正在下载谱面…"), cancellationToken);
+            bool chartVerified = await VerifyAsync(data, level.Data.Hash, "谱面", false, confirmMismatch, cancellationToken);
             await ReadDownloadedChartAsync(data, level, cancellationToken);
 
             progress?.Invoke(0.1f, "正在下载音乐…");
             byte[] audio = await client.DownloadAsync(level.Bgm, MAX_AUDIO_BYTES,
                 value => progress?.Invoke(0.1f + 0.75f * Known(value), "正在下载音乐…"), cancellationToken);
-            await VerifyAsync(audio, level.Bgm.Hash, "音乐", cancellationToken);
+            await VerifyAsync(audio, level.Bgm.Hash, "音乐", false, confirmMismatch, cancellationToken);
             if (AudioExtension(audio) == null) throw new SonolusException("音乐格式无法识别（仅支持 MP3 / OGG / WAV）。");
 
-            byte[] cover = await DownloadCoverAsync(client, level, progress, cancellationToken);
-            return await SaveDownloadedAsync(server, details, data, audio, cover, progress, cancellationToken);
+            (byte[] cover, _) = await DownloadCoverAsync(client, level, progress, confirmMismatch, cancellationToken);
+            return await SaveDownloadedAsync(server, details, data, audio, cover, chartVerified, progress, cancellationToken);
         }
 
-        private static async UniTask<byte[]> DownloadCoverAsync(
-            SonolusClient client, SonolusLevel level, Action<float, string> progress, CancellationToken token)
+        /// <returns>The cover, or null when there is none to use; and whether it passed its SHA-1 check.</returns>
+        private static async UniTask<(byte[] Cover, bool Verified)> DownloadCoverAsync(SonolusClient client, SonolusLevel level,
+            Action<float, string> progress, SonolusHashMismatchPrompt confirmMismatch, CancellationToken token)
         {
-            if (level.Cover == null) return null;
+            if (level.Cover == null) return (null, true);
             try
             {
                 byte[] cover = await client.DownloadAsync(level.Cover, MAX_COVER_BYTES,
                     value => progress?.Invoke(0.85f + 0.1f * Known(value), "正在下载封面…"), token);
-                await VerifyAsync(cover, level.Cover.Hash, "封面", token);
-                return ImageExtension(cover) != null ? cover : null;
+                bool verified = await VerifyAsync(cover, level.Cover.Hash, "封面", true, confirmMismatch, token);
+                return (ImageExtension(cover) != null ? cover : null, verified);
             }
             catch (SonolusException exception)
             {
                 Debug.LogWarning("[Sonolus] Cover skipped: " + exception.Message);
-                return null;
+                return (null, true);
             }
         }
 
@@ -262,7 +297,7 @@ namespace OpenSekai.Infrastructure.Sonolus
         }
 
         private async UniTask<SongPackage> SaveDownloadedAsync(SonolusServerAddress server, SonolusLevelDetails details,
-            byte[] data, byte[] audio, byte[] cover, Action<float, string> progress, CancellationToken token)
+            byte[] data, byte[] audio, byte[] cover, bool chartVerified, Action<float, string> progress, CancellationToken token)
         {
             string audioExtension = AudioExtension(audio);
             string coverExtension = cover == null ? null : ImageExtension(cover);
@@ -280,8 +315,10 @@ namespace OpenSekai.Infrastructure.Sonolus
                 File.WriteAllText(Path.Combine(staging, SOURCE_FILE_NAME), sourceJson, new UTF8Encoding(false));
             }, progress, token);
             string rankKey = ChartRankCache.SonolusKey(server, details.Level.Name);
+            // A chart kept despite its SHA-1 is not the one the server ranked: no score key, so it reads Unranked.
+            // ObserveRankAsync and the library's check compare the file with the server's hash again and agree.
             if (rankKey != null)
-                ChartRankCache.Save(rankKey, ChartRankCache.FromLevel(server, details.Level, _packages.ScoreKeyOf(installed)));
+                ChartRankCache.Save(rankKey, ChartRankCache.FromLevel(server, details.Level, chartVerified ? _packages.ScoreKeyOf(installed) : null));
             return installed;
         }
 
@@ -316,8 +353,8 @@ namespace OpenSekai.Infrastructure.Sonolus
             return null;
         }
 
-        internal async UniTask<TemporarySongPackage> LoadTemporaryAsync(
-            SonolusClient client, SonolusLevelDetails details, Action<float, string> progress, CancellationToken token)
+        internal async UniTask<TemporarySongPackage> LoadTemporaryAsync(SonolusClient client, SonolusLevelDetails details,
+            Action<float, string> progress, CancellationToken token, SonolusHashMismatchPrompt confirmMismatch = null)
         {
             SonolusLevel level = details?.Level;
             if (!IsSupported(level, out string reason)) throw new SonolusException(reason);
@@ -325,15 +362,16 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             var cached = FindTemporary(client.Address, level);
             bool ranked = ChartRankCache.IsRankedLevel(client.Address, level);
-            if (cached != null)
+            if (cached != null && (!cached.KeptMismatch || confirmMismatch != null))
             {
-                cached.Ranked = ranked && cached.Metadata.Manifest.playLevel == (int)Math.Round(level.Rating);
+                cached.Ranked = ranked && !cached.ChartMismatch && cached.Metadata.Manifest.playLevel == (int)Math.Round(level.Rating);
                 return cached;
             }
 
             progress?.Invoke(0f, "正在加载谱面…");
             byte[] data = await client.DownloadAsync(level.Data, MAX_DATA_BYTES,
                 value => progress?.Invoke(0.2f * Known(value), "正在加载谱面…"), token);
+            bool chartVerified = await VerifyAsync(data, level.Data.Hash, "谱面", false, confirmMismatch, token);
             var chart = await ReadDownloadedChartAsync(data, level, token);
 
             progress?.Invoke(0.2f, "正在加载音乐…");
@@ -341,14 +379,19 @@ namespace OpenSekai.Infrastructure.Sonolus
                 value => progress?.Invoke(0.2f + 0.65f * Known(value), "正在加载音乐…"), token);
             try
             {
-                await VerifyAsync(audio.Data, level.Bgm.Hash, "音乐", token);
-                byte[] cover = await DownloadCoverAsync(client, level, progress, token);
+                bool audioVerified = await VerifyAsync(audio.Data, level.Bgm.Hash, "音乐", false, confirmMismatch, token);
+                (byte[] cover, bool coverVerified) = await DownloadCoverAsync(client, level, progress, confirmMismatch, token);
                 token.ThrowIfCancellationRequested();
                 string extension = AudioExtension(audio.Data);
                 var metadata = new SongPackage(null, CreateManifest(details, extension, null));
                 using var sha = SHA256.Create();
                 string chartHash = BitConverter.ToString(sha.ComputeHash(data)).Replace("-", "").ToLowerInvariant();
-                var package = new TemporarySongPackage(metadata, chart, chartHash, audio.Clip, data, audio.Data, cover) { Ranked = ranked };
+                var package = new TemporarySongPackage(metadata, chart, chartHash, audio.Clip, data, audio.Data, cover)
+                {
+                    Ranked = ranked && chartVerified,
+                    ChartMismatch = !chartVerified,
+                    KeptMismatch = !(chartVerified && audioVerified && coverVerified)
+                };
                 RememberTemporary(client.Address, level, package);
                 return package;
             }
@@ -359,9 +402,9 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
         }
 
+        // The caller checks the SHA-1 first.
         private static async UniTask<NextRushChart> ReadDownloadedChartAsync(byte[] data, SonolusLevel level, CancellationToken token)
         {
-            await VerifyAsync(data, level.Data.Hash, "谱面", token);
             bool checkGameplay = level.EngineName == NEXT_SEKAI_ENGINE;
             var settings = checkGameplay ? new ChartConversionSettings(ResourceCatalog.LiveBundleConfig.Load()) : default;
             return await UniTask.RunOnThreadPool(() =>
@@ -711,18 +754,34 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
         }
 
-        private static async UniTask VerifyAsync(byte[] bytes, string expected, string what, CancellationToken cancellationToken)
+        /// <summary>
+        /// Checks <paramref name="bytes"/> against the server's SHA-1. On a mismatch the player is
+        /// asked through <paramref name="confirmMismatch"/>; without one, or when they decline, it throws.
+        /// </summary>
+        /// <returns>True when the bytes match (or the server gave no hash); false when they were kept despite a mismatch.</returns>
+        private static async UniTask<bool> VerifyAsync(byte[] bytes, string expected, string what, bool optional,
+            SonolusHashMismatchPrompt confirmMismatch, CancellationToken cancellationToken)
         {
             if (string.IsNullOrEmpty(expected))
             {
-                return;
+                return true;
             }
 
             string actual = await UniTask.RunOnThreadPool(() => Sha1Hex(bytes), cancellationToken: cancellationToken);
-            if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
             {
-                throw new SonolusException(what + "校验失败（SHA-1 不一致），请重试。");
+                return true;
             }
+
+            var failure = new SonolusException(what + "校验失败（SHA-1 不一致），请重试。");
+            if (confirmMismatch == null || !await confirmMismatch(new SonolusHashMismatch(what, expected, actual, optional), cancellationToken))
+            {
+                throw failure;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            Debug.LogWarning("[Sonolus] Kept " + what + " despite SHA-1 mismatch: expected " + expected + ", got " + actual);
+            return false;
         }
 
         private static float Known(float value) => value < 0f ? 0f : value;
