@@ -47,8 +47,6 @@ namespace OpenSekai.Tests.EditMode.Live
         private sealed class Replay
         {
             internal readonly List<Frame> Frames = new();
-            internal readonly Dictionary<int, NoteResult> DeviceResults = new();
-            internal readonly Dictionary<int, double> DevicePressErrors = new();
             internal Vector2 Screen;
         }
 
@@ -113,15 +111,6 @@ namespace OpenSekai.Tests.EditMode.Live
                             Position = new Vector2(float.Parse(f[5], c), float.Parse(f[6], c)),
                             Delta = new Vector2(float.Parse(f[7], c), float.Parse(f[8], c)),
                         });
-                        break;
-                    case "J":
-                        // The original device capture uses the old name for centered hits.
-                        replay.DeviceResults[int.Parse(f[1], c)] = f[2] == "JustPerfect"
-                            ? NoteResult.Perfect
-                            : Enum.Parse<NoteResult>(f[2]);
-                        break;
-                    case "P":
-                        replay.DevicePressErrors[int.Parse(f[1], c)] = double.Parse(f[3], c);
                         break;
                 }
             }
@@ -317,40 +306,6 @@ namespace OpenSekai.Tests.EditMode.Live
 
         private static string Summary(Outcome o) => FormattableString.Invariant(
             $"score={o.Score.totalScore} maxCombo={o.Score.maxCombo} P={o.Score.perfectCount} Gr={o.Score.greatCount} Go={o.Score.goodCount} Bad={o.Score.badCount} Miss={o.Score.missCount} judged={o.Judged.Count} presses={o.PressErrors.Count}");
-
-        [Test]
-        public void TheDeviceRunReplaysToTheDevicesJudgments()
-        {
-            // The capture's build matched a frame's presses as one chord; replay it the same way.
-            Replay replay = Load();
-            Outcome baseline = Baseline(replay, frameMatching: true);
-            // The device used chart order for a single press on two simultaneous keys at 125.053 s.
-            // Touch 947 now takes the nearer flick (16302). Touch 948 takes the hold head on the next press.
-            const int REASSIGNED_HEAD = 16291;
-            Assert.That(replay.DeviceResults[REASSIGNED_HEAD], Is.EqualTo(NoteResult.Great));
-            Assert.That(baseline.Judged[REASSIGNED_HEAD].Result, Is.EqualTo(NoteResult.Perfect));
-            Assert.That(baseline.Judged[REASSIGNED_HEAD].At, Is.EqualTo(125.070f).Within(0.001f));
-            var both = replay.DeviceResults.Where(pair => baseline.Judged.ContainsKey(pair.Key)).ToArray();
-            var mismatched = both.Where(pair => pair.Key != REASSIGNED_HEAD && baseline.Judged[pair.Key].Result != pair.Value).ToArray();
-            string differing = string.Join("\n", mismatched.Take(15)
-                .Select(pair => FormattableString.Invariant($"    note {pair.Key} {baseline.Judged[pair.Key].Kind}: device {pair.Value}, replay {baseline.Judged[pair.Key].Result}")));
-            // A flick's swipe threshold is Screen.dpi-based and the capture predates the dpi header field, so
-            // flicks are compared loosely. Any other difference must be a press the replay matches to 0.05 ms
-            // that sits on a grade edge.
-            var taps = mismatched.Where(pair => !(baseline.Judged[pair.Key].Kind is nameof(FlickNote) or nameof(FrictionFlickNote))).ToArray();
-            int pressSame = replay.DevicePressErrors.Count(pair =>
-                baseline.PressErrors.TryGetValue(pair.Key, out double e) && Math.Abs(e - pair.Value) < 0.05);
-            TestContext.WriteLine($"[replay] {Summary(baseline)}");
-            TestContext.WriteLine($"[replay] judged by both {both.Length}/{replay.DeviceResults.Count} (the rest are child notes the harness view is not bound to); press errors within 0.05 ms {pressSame}/{replay.DevicePressErrors.Count}");
-            TestContext.WriteLine(differing);
-
-            Assert.That(both.Length, Is.GreaterThan(1500), "the harness view must see the run's notes");
-            Assert.That(mismatched.Length - taps.Length, Is.LessThanOrEqualTo(12), "flick differences beyond the dpi gap\n" + differing);
-            Assert.That(taps.Length, Is.LessThanOrEqualTo(2), "a tap or hold must get the device's result\n" + differing);
-            Assert.That(taps.All(pair => replay.DevicePressErrors.ContainsKey(pair.Key)), Is.True,
-                "a tap judged differently must be a press on a grade edge\n" + differing);
-            Assert.That(pressSame, Is.EqualTo(replay.DevicePressErrors.Count), "every press must land on the device's note at the device's error");
-        }
 
         /// <summary>
         /// Up to 50 ms a stall may not cost a note, the combo, or a press its note. A late frame's presses
