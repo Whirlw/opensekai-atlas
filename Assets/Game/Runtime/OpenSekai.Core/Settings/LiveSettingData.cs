@@ -290,7 +290,7 @@ namespace Sekai
 			UseLegacyJudgeTiming = false;
 			UseFramePressMatching = false;
 			PreferNoteFaceOnSameBeat = true;
-			NoteEffect = 0;
+			NoteEffect = 1;
 			_noteShowRate = 0f;
 			FeverEffectTypeIndex = 0;
 			UseSimultaneousPushingLine = true;
