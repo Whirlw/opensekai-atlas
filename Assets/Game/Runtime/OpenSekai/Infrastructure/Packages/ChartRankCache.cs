@@ -81,7 +81,6 @@ namespace OpenSekai.Infrastructure.Packages
 
         internal static string SonolusKey(SonolusServerAddress server, string name)
         {
-            if (server?.NextSekaiLevelId(name) != null) return name;
             if (!IsSbuga(server))
                 return UntitledKey(server, name) ?? (CommunityRanks.Find(server, name) != null ? Hashed("community-", server.Key, name) : null);
             return string.IsNullOrWhiteSpace(name) ? null : Hashed("sbuga-", server.Prefix, name);
@@ -96,7 +95,6 @@ namespace OpenSekai.Infrastructure.Packages
 
         internal static bool IsRankedLevel(SonolusServerAddress server, SonolusLevel level) =>
             level != null && (IsSbuga(server) || (UntitledKey(server, level.Name) != null && IsStaffRated(level))
-                || (server?.NextSekaiLevelId(level.Name) != null && level.NextSekaiPublished == true)
                 || CommunityRanks.Approves(server, level));
 
         /// <summary>Whether UntitledCharts' staff rated the level: Staff Pick or Spotlight, both Ranked.</summary>
@@ -114,7 +112,6 @@ namespace OpenSekai.Infrastructure.Packages
 
         internal static Verdict FromLevel(SonolusServerAddress server, SonolusLevel level, string scoreKey)
         {
-            if (server?.NextSekaiLevelId(level.Name) != null && !level.NextSekaiPublished.HasValue) return null;
             return new Verdict
             {
                 Ranked = IsRankedLevel(server, level), Level = (int)Math.Round(level.Rating), DataHash = level.Data?.Hash,
