@@ -149,6 +149,8 @@ namespace OpenSekai.App.Playback
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!IsRequestSceneReady(request))
                     return Result(PlayStartStatus.Failed, "当前界面已切换，请返回后重试。");
+                bool ranked = !request.ConstantScroll && !request.IsAuto && request.Practice == null && (request.DanRanked ?? temporary?.Ranked ??
+                    ((await ChartRankLookup.ReadInstalledAsync(SongPackageSource.Read(entry), entry))?.Matches(chartHash, entry.Manifest.playLevel) == true));
                 if (stageLevel != null)
                 {
                     // Dynamic-stage charts run on their own engine and scene (docs/plans/next-sekai-stage-engine.md).
@@ -177,6 +179,11 @@ namespace OpenSekai.App.Playback
                     viewSettings.ShowAccuracyBar = false;
                     stageBoot.Views = LegacyLiveBootAdapter.CreateStageViews(request, entry, viewSettings, material,
                         _deckSelection.SelectedDeckId);
+                    // The run is written to the history like any other: the stage hands the views' boot to the recorder.
+                    stageBoot.Views.CustomMusicScoreKey = chartHash;
+                    stageBoot.Views.CustomMusicScoreRanked = ranked;
+                    ApplyRetrySource(stageBoot.Views, request, chartHash);
+                    PlayHistoryRecorder.Current = _playHistory;
                     NextSekaiBoot.Publish(stageBoot);
                     using (FrameSpans.Measure("play.enter"))
                     {
@@ -224,16 +231,10 @@ namespace OpenSekai.App.Playback
                 boot.Death = request.Death;
                 boot.ConstantScroll = request.ConstantScroll;
                 boot.Perfect = request.Perfect;
-                boot.CustomMusicScoreRanked = !request.ConstantScroll && !request.IsAuto && request.Practice == null && (request.DanRanked ?? temporary?.Ranked ??
-                    ((await ChartRankLookup.ReadInstalledAsync(SongPackageSource.Read(entry), entry))?.Matches(chartHash, entry.Manifest.playLevel) == true));
+                boot.CustomMusicScoreRanked = ranked;
                 boot.DanSong = request.DanSong;
                 boot.RecordRetryStart = OpenSekai.App.Library.PlayerProfileStore.Local.RecordRetryStart;
-                if (!string.IsNullOrEmpty(chartHash) && request.RetryFrom?.ScoreKey == chartHash &&
-                    request.RetryFrom.Eligibility is not (RankingEligibility.TestPlay or RankingEligibility.Auto or RankingEligibility.Practice))
-                {
-                    boot.RetrySourceId = request.RetryFrom.PlayId;
-                    boot.RetrySource = "result";
-                }
+                ApplyRetrySource(boot, request, chartHash);
                 cancellationToken.ThrowIfCancellationRequested();
                 string message = request.IsAuto ? "正在开始自动演奏…" : "正在开始游玩…";
                 progress?.Invoke(message);
@@ -340,6 +341,17 @@ namespace OpenSekai.App.Playback
                 : RuntimeChartLoader.Load(entry, config, settings.ShowSimultaneousLine, settings.IsMirror);
             token.ThrowIfCancellationRequested();
             return (entry, chart, hash, null);
+        }
+
+        /// <summary>A run started from the result page's retry button names the run it retries.</summary>
+        private static void ApplyRetrySource(FreeLiveBootData boot, PlayRequest request, string chartHash)
+        {
+            if (!string.IsNullOrEmpty(chartHash) && request.RetryFrom?.ScoreKey == chartHash &&
+                request.RetryFrom.Eligibility is not (RankingEligibility.TestPlay or RankingEligibility.Auto or RankingEligibility.Practice))
+            {
+                boot.RetrySourceId = request.RetryFrom.PlayId;
+                boot.RetrySource = "result";
+            }
         }
 
         private static NextSekaiBootData CreateStageBoot(PlayRequest request, SongPackage entry, StageLevel level,

@@ -92,6 +92,10 @@ namespace OpenSekai.NextSekai.Live
 
         // Seconds on the audio file's timeline (chart time + bgmOffset), as the original live keeps it.
         private double _timeline;
+
+        /// <summary>The views' boot, kept after the views take it over: the history record reads the run's facts from it.</summary>
+        private FreeLiveBootData _historyBoot;
+        private string _playId = string.Empty;
         private long _musicStartMs;
         private double _logicTime = double.NegativeInfinity;
         private double _lastNoteTime;
@@ -207,6 +211,7 @@ namespace OpenSekai.NextSekai.Live
         private void StartRun()
         {
             if (_tally != null && _views != null) _tally.Judged -= OnJudged;
+            _playId = Guid.NewGuid().ToString("N");
             _runtime = new SonolusPlayRuntime(_engine, _level, _renderer, _aspect, _options);
             _runtime.Prepare();
             _tally = new SonolusJudgmentTally(_runtime, _boot.IsAuto);
@@ -250,6 +255,7 @@ namespace OpenSekai.NextSekai.Live
         {
             FreeLiveBootData views = _boot.Views;
             _boot.Views = null;
+            _historyBoot = views;
             if (views == null) return;
             try
             {
@@ -508,8 +514,9 @@ namespace OpenSekai.NextSekai.Live
             // The stage stays as it was under the result effect; the hits' light goes out with the run.
             _renderer?.ClearParticles();
             LiveScore score = _tally?.Score ?? default;
+            RankingSettlement settlement = RecordHistory(kind, score);
             var result = new PlayResult(kind, _boot.IsAuto, _boot.PackageDirectory, _boot.Title, _boot.PlayLevel, score,
-                difficulty: _boot.Difficulty).AsDynamicStage();
+                settlement: settlement, difficulty: _boot.Difficulty).AsDynamicStage();
             if (_views == null)
             {
                 SoundManager.Instance.StopIngame();
@@ -525,6 +532,38 @@ namespace OpenSekai.NextSekai.Live
             _fadeAt = Time.realtimeSinceStartupAsDouble + hold;
             _returnAt = _fadeAt + FINISH_FADE_SECONDS + FINISH_FADE_SLACK_SECONDS;
             if (hold <= 0f) FadeOut();
+        }
+
+        /// <summary>
+        /// Writes the run down through the library's recorder, like the original live. A failure leaves the result
+        /// without a settlement, which the result page shows as not recorded, instead of losing the way back.
+        /// </summary>
+        private RankingSettlement RecordHistory(PlayResultKind kind, LiveScore score)
+        {
+            IPlayHistoryRecorder recorder = PlayHistoryRecorder.Current;
+            if (recorder == null || _historyBoot == null) return null;
+            try
+            {
+                return recorder.Finish(_historyBoot, score, kind, (long)Math.Round(Math.Max(0.0, _timeline) * 1000.0),
+                    MusicLengthMs(), _playId, _boot.ChartHash, PlaySessionContext.RULES_VERSION);
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+                return null;
+            }
+        }
+
+        /// <summary>The length of the registered BGM, 0 when the level plays without music.</summary>
+        private long MusicLengthMs()
+        {
+            if (string.IsNullOrEmpty(_boot.MusicCueName)) return 0L;
+            foreach (CriAtomEx.CueInfo cue in SoundManager.Instance.GetCueInfos(_boot.MusicCueName))
+            {
+                if ((string.IsNullOrEmpty(cue.name) || cue.name == _boot.MusicCueName) && cue.length > 0) return cue.length;
+            }
+
+            return 0L;
         }
 
         private void FadeOut()

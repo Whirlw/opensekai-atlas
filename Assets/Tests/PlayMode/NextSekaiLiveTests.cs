@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -8,6 +9,7 @@ using OpenSekai.NextSekai;
 using OpenSekai.NextSekai.Live;
 using OpenSekai.Shared.Playback;
 using Sekai;
+using Sekai.Core.Live;
 using Sekai.Live;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -68,7 +70,38 @@ namespace OpenSekai.Tests.PlayMode
         [UnityTest]
         public IEnumerator APauseHoldsTheRunAndARetryStartsItOver() => Play(CreateViews(), pause: true);
 
-        private static IEnumerator Play(FreeLiveBootData views, bool pause = false)
+        // The run is written to the history through the library's recorder, like the original live's, and the result
+        // carries the settlement it hands back.
+        [UnityTest]
+        public IEnumerator ARunIsHandedToTheHistoryRecorder()
+        {
+            var recorder = new RecordingHistory();
+            PlayHistoryRecorder.Current = recorder;
+            try
+            {
+                yield return Play(CreateViews(), recorder: recorder);
+            }
+            finally
+            {
+                PlayHistoryRecorder.Current = null;
+            }
+        }
+
+        private sealed class RecordingHistory : IPlayHistoryRecorder
+        {
+            internal readonly List<(FreeLiveBootData Boot, LiveScore Score, PlayResultKind Kind, long Length, string SessionId, string Hash, int Rules)> Calls = new();
+            internal readonly RankingSettlement Settlement = new(string.Empty, string.Empty, RankingEligibility.Eligible,
+                HistorySaveState.Saved, ClearAward.AllPerfect, 0, new RankingStanding(0, null, null), new RankingStanding(0, null, null));
+
+            public RankingSettlement Finish(FreeLiveBootData bootData, LiveScore score, PlayResultKind kind, long musicTimeMs,
+                long musicLengthMs, string sessionId, string chartHash, int rulesVersion)
+            {
+                Calls.Add((bootData, score, kind, musicLengthMs, sessionId, chartHash, rulesVersion));
+                return Settlement;
+            }
+        }
+
+        private static IEnumerator Play(FreeLiveBootData views, bool pause = false, RecordingHistory recorder = null)
         {
             SonolusLevel level;
             using (var stream = File.OpenRead(Path.Combine("Tools/fixtures/next-sekai-stage", LEVEL, "level-data.json.gz")))
@@ -79,7 +112,7 @@ namespace OpenSekai.Tests.PlayMode
             PlayResultHandoff.Clear();
             NextSekaiBoot.Publish(new NextSekaiBootData
             {
-                Level = level, BgmOffset = level.BgmOffset, IsAuto = true, Title = LEVEL, Views = views,
+                Level = level, BgmOffset = level.BgmOffset, IsAuto = true, Title = LEVEL, Views = views, ChartHash = "stage-hash",
                 ReturnScene = SceneManager.Scene.None,
             });
             UnitySceneManager.LoadScene("NextSekaiLive");
@@ -149,6 +182,18 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(result.AutoCount, Is.EqualTo(result.TotalCombo));
             Assert.That(result.IsDynamicStage, Is.True);
             Assert.That(result.Score, Is.EqualTo(1_000_000));
+            if (recorder != null)
+            {
+                Assert.That(recorder.Calls, Has.Count.EqualTo(1), "one record per run, however many retries");
+                var call = recorder.Calls[0];
+                Assert.That(call.Boot, Is.SameAs(views));
+                Assert.That(call.Kind, Is.EqualTo(PlayResultKind.Completed));
+                Assert.That(call.Score.totalScore, Is.EqualTo(1_000_000));
+                Assert.That(call.Hash, Is.EqualTo("stage-hash"));
+                Assert.That(call.Rules, Is.EqualTo(PlaySessionContext.RULES_VERSION));
+                Assert.That(call.SessionId, Is.Not.Empty);
+                Assert.That(result.Settlement, Is.SameAs(recorder.Settlement));
+            }
             Assert.That(shot, Is.EqualTo(_snapshots.Length));
             Assert.That(mostParticles, Is.GreaterThan(0), "the hits light up");
             Assert.That(live.ParticleCount, Is.Zero, "the light goes out with the run");

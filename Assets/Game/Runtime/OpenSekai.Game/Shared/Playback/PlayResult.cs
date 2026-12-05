@@ -71,8 +71,8 @@ namespace OpenSekai.Shared.Playback
         }
 
         /// <summary>
-        /// Played on the dynamic-stage engine, which keeps no play history yet: the result page shows the run as not
-        /// recorded instead of looking for a history receipt.
+        /// Played on the dynamic-stage engine. Its runs are written to the history like any other; only a run whose
+        /// recording failed comes back without a settlement, and the result page shows that one as not recorded.
         /// </summary>
         public bool IsDynamicStage { get; private set; }
 

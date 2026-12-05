@@ -109,7 +109,7 @@
 - `PlayService.PrepareChart` 对 NextRUSH+ 谱面（服务器临时游玩和已入库的都算）先做兼容预检：报告里出现第 3.1 节任一实体，且没有无效数据和未知实体（`NextRushCompatibilityReport.IsDynamicStagePlayable`）时，直接把原始关卡数据读成 `SonolusLevel` 交给新引擎，不经 `NextRushChartLoader`；否则照旧编译。`NextRushChartLoader` 本身仍拒绝动态舞台。`SonolusLevelInstaller` 入库时对这类谱面跳过原引擎的编译检查。
 - 动态舞台暂不支持练习、段位、无变速、死亡和完美模式，开局时直接拒绝。
 - 开局时先加载引擎（`NextSekaiEngineCache`，节点图在线程池解析，一个进程只加载一次），准备资源包的贴图（与原引擎开局相同的 `MaterialAudioPreparation.PrepareAsync`），再把开局数据（`NextSekaiBootData`，其中 `Views` 是给局内视图用的 `FreeLiveBootData`，见第 4.7 节）写进 `NextSekaiBoot` 静态槽，切到 `NextSekaiLive` 场景（`SceneManager.Scene.NextSekaiLive`）。和 `Core` 一样从曲库直接进入，结束后经 `TransitionBlank` 回到曲库或服务器详情页。
-- 成绩经 `PlayResultHandoff` 返回，曲库和服务器页照常显示结算。按第 7 节决策 3 不上 Rank；单独的规则标识定下来之前，也不写游玩历史和 Best 30。结果带 `PlayResult.IsDynamicStage` 标记，结算页按「未记录」显示（`RankingEligibility.DynamicStage`，自动演奏仍显示为自动演奏），Ranking Score 只展示当前总分。自动演奏的判定和原引擎一样计入「自动判定」（`autoCount`），不算 Perfect。
+- 成绩经 `PlayResultHandoff` 返回，曲库和服务器页照常显示结算。**成绩和普通谱面一样写进游玩历史、Best 30 和 Ranking Score（1.1.0 起，第 7 节决策 3 已取消）**：开局时 `PlayService` 把 `PlayHistoryRecorder.Current` 和局内视图用的 `FreeLiveBootData`（带谱面哈希、是否 Ranked、重试来源）交给场景，`NextSekaiLiveController` 结束时调 `IPlayHistoryRecorder.Finish`，把返回的结算放进 `PlayResult`。计分规则版本用 `PlaySessionContext.RULES_VERSION`，不另设标识。结果仍带 `PlayResult.IsDynamicStage` 标记；只有记录抛异常时结算页才按「未记录」显示（`RankingEligibility.DynamicStage`）。自动演奏、没有谱面哈希等情形的资格判断由记录端统一处理。自动演奏的判定和原引擎一样计入「自动判定」（`autoCount`），不算 Perfect。
 
 ### 4.5 每帧流程
 
@@ -224,7 +224,7 @@
 | S2 外壳与画面 | 新程序集、场景、开局与结算路径、时钟与背景音乐；精灵映射与渲染；自动播放 | 动态舞台谱面自动播放完整跑完并回到结算；关键拍截图与上游画面构图一致；不可上 Rank | 完成（2026-12-04），真机验收通过 |
 | S3 输入与计分 | 触点喂入、按 `EntityInput` 计分、结算数据 | 脚本化触点的判定与基准一致；手动演奏可玩 | 完成（2026-12-04），真机验收通过 |
 | S4 画面补全 | 全部样式与交叉淡化、特效、粒子、背景、镜像 | 样本逐项核对无缺失 | 进行中：背景、HUD、曲目信息页、暂停、结算特效、打击音效和打击光效（原引擎打击特效，随舞台形变映射）已接入（2026-12-04）；音符颜色样式已接入，样式交叉淡化由上游按透明度叠两层精灵完成，外壳只需映射带颜色的精灵；资源包音符贴图和打击特效皮肤已接入（2026-12-04），待真机验收 |
-| S5 性能与真机 | 零分配、帧耗时、发热 | 参考设备达标，按 [真机验收清单](../operations/device-acceptance-checklist.md) 完成验收，再决定是否开放 Rank | |
+| S5 性能与真机 | 零分配、帧耗时、发热 | 参考设备达标，按 [真机验收清单](../operations/device-acceptance-checklist.md) 完成验收；Rank 已在 1.1.0 提前开放 | |
 
 S2、S3 在编辑器里的验收：
 
@@ -273,7 +273,7 @@ S2、S3 在编辑器里的验收：
 
 1. **判定窗口与计分**：沿用项目规则（`JudgeWindow` 与累积摊分），与现有成绩、Best 30 口径一致。成绩记录里另用一个规则标识，与现有引擎的成绩分开。不照搬上游的判定窗口和计分模式。
 2. **新引擎的范围**：先只接动态舞台谱面。新引擎稳定后，再决定是否让它接管全部 Next SEKAI 系谱面，并让现有原生路径退回只服务 JSON / SUS，以免两套连接语义长期并存、行为分叉。
-3. **Rank**：S5 前一律不可上 Rank。之后是否开放，看判定手感的真机验收结果。
+3. **Rank**：原定 S5 前一律不可上 Rank。**2026-12-05 取消这条限制**：动态舞台的成绩和普通谱面一样记录、计分，不另设规则标识（决策 1 里「另用规则标识」也因此不做）。
 4. **舞台素材**：用项目自己的代码绘制流程改出来，不使用上游参考皮肤。做法见 4.7 节。
 
 ## 8. 风险
