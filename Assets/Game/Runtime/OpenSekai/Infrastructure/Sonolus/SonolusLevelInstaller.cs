@@ -116,6 +116,9 @@ namespace OpenSekai.Infrastructure.Sonolus
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void RecoverOnStartup() => _ = Shared;
 
+        /// <summary>Where the server pages keep downloaded covers; an install takes its cover from there when it can.</summary>
+        internal string CoverCacheDirectory { get; set; } = SonolusCoverCache.DefaultDirectory;
+
         public static SonolusLevelInstaller Shared => _shared ?? (_shared = new SonolusLevelInstaller(
             SongPackageManager.Shared, Application.persistentDataPath, Path.Combine(Application.temporaryCachePath, "SonolusStaging")));
 
@@ -249,14 +252,16 @@ namespace OpenSekai.Infrastructure.Sonolus
         }
 
         /// <returns>The cover, or null when there is none to use; and whether it passed its SHA-1 check.</returns>
-        private static async UniTask<(byte[] Cover, bool Verified)> DownloadCoverAsync(SonolusClient client, SonolusLevel level,
+        private async UniTask<(byte[] Cover, bool Verified)> DownloadCoverAsync(SonolusClient client, SonolusLevel level,
             Action<float, string> progress, SonolusHashMismatchPrompt confirmMismatch, CancellationToken token)
         {
             if (level.Cover == null) return (null, true);
             try
             {
-                byte[] cover = await client.DownloadAsync(level.Cover, MAX_COVER_BYTES,
-                    value => progress?.Invoke(0.85f + 0.1f * Known(value), "正在下载封面…"), token);
+                string cacheDirectory = CoverCacheDirectory;
+                byte[] cover = await UniTask.RunOnThreadPool(() => ReadCachedCover(cacheDirectory, client.Address, level.Cover), cancellationToken: token)
+                    ?? await client.DownloadAsync(level.Cover, MAX_COVER_BYTES,
+                        value => progress?.Invoke(0.85f + 0.1f * Known(value), "正在下载封面…"), token);
                 bool verified = await VerifyAsync(cover, level.Cover.Hash, "封面", true, confirmMismatch, token);
                 return (ImageExtension(cover) != null ? cover : null, verified);
             }
@@ -759,6 +764,20 @@ namespace OpenSekai.Infrastructure.Sonolus
         /// asked through <paramref name="confirmMismatch"/>; without one, or when they decline, it throws.
         /// </summary>
         /// <returns>True when the bytes match (or the server gave no hash); false when they were kept despite a mismatch.</returns>
+        // A cover the server pages kept, unless its bytes are not the ones the level names (then it is downloaded again).
+        private static byte[] ReadCachedCover(string directory, SonolusServerAddress server, SonolusSrl cover)
+        {
+            byte[] bytes = SonolusCoverCache.TryRead(directory, server, cover);
+            if (bytes == null || ImageExtension(bytes) == null)
+            {
+                return null;
+            }
+
+            return string.IsNullOrEmpty(cover.Hash) || string.Equals(Sha1Hex(bytes), cover.Hash, StringComparison.OrdinalIgnoreCase)
+                ? bytes
+                : null;
+        }
+
         private static async UniTask<bool> VerifyAsync(byte[] bytes, string expected, string what, bool optional,
             SonolusHashMismatchPrompt confirmMismatch, CancellationToken cancellationToken)
         {

@@ -27,6 +27,7 @@
 | `Infrastructure/Sonolus/SonolusServerAddress.cs` | 地址与分享链接解析（裸域名、HTTPS、路径前缀、`/levels/{name}`、`sonolus://`、`open.sonolus.com` 包装），资源 URL 相对服务器前缀解析；拒绝 HTTP |
 | `Infrastructure/Sonolus/SonolusModels.cs` | 宽松解析：服务器信息、`levels/info` 的栏目与搜索表单、列表分页（页码 / cursor）、详情、评论、排行榜记录 |
 | `Infrastructure/Sonolus/SonolusClient.cs` | `UnityWebRequest` 匿名 GET，`localization=zhs`、超时、取消、大小上限，401/403/404/429/5xx 转成中文提示 |
+| `Infrastructure/Sonolus/SonolusCoverCache.cs` | 封面缓存的位置与命名（`temporaryCachePath/SonolusCovers`，有 SHA-1 按 SHA-1，没有按完整 URL 的哈希）。`RemoteCovers` 往里存，下载谱面时先从这里取封面，内容与谱面声明的 SHA-1 不符才重新下载 |
 | `Infrastructure/Sonolus/SonolusRequestGate.cs` | 所有发往服务器的请求共用的限流（`SendAsync` 里），按域名计：同时最多 4 个，令牌桶容量 30、每秒补 4 个；收到 429 或 503 后按 `Retry-After`（默认 30 秒，最长 10 分钟）暂停该域名，期间的请求不发出、直接提示稍后再试 |
 | `Infrastructure/Sonolus/SonolusLevelInstaller.cs` | 下载 data / bgm / cover、校验 SHA-1、按文件头识别格式、解析一次谱面、写 manifest 与 `sonolus-source.json`，经 `SongPackageManager.ImportFolder` 入库；维护「已下载 / 可更新」索引 |
 | `Infrastructure/Sonolus/SonolusText.cs` | `#NEWEST`、`#KEYWORDS` 等 Sonolus 文本常量的中文 |
@@ -55,7 +56,7 @@
 | 全部谱面 | `GET /sonolus/levels/list?page=n` |
 | 快速搜索 | `GET /sonolus/levels/list?type=quick&keywords=…` |
 | 高级搜索 | `GET /sonolus/levels/list?type=<search.type>&<每个字段>=…`，字段与默认值全部来自服务器 |
-| 详情 / 简介 | `GET /sonolus/levels/{name}`：`item`、`description`、`hasCommunity`、`leaderboards` |
+| 详情 / 简介 | `GET /sonolus/levels/{name}`：`item`、`description`、`hasCommunity`、`leaderboards`。`GetLevelAsync` 在同一服务器会话里把详情留 5 分钟，来回打开同一谱面不重复请求；Ranked 核验走 `ReadLevelDetailsAsync`，总是重新读 |
 | 社区 | `GET /sonolus/levels/{name}/community/comments/list?page=n` |
 | 排行榜 | `GET /sonolus/levels/{name}/leaderboards/{lb}/records/list?page=n`，空时回退到 `/leaderboards/{lb}` 的 `topRecords` |
 | 下载 / 试听 / 封面 | 跟随 SRL 的 `url`，以 `/` 开头的相对服务器地址（含前缀）拼接 |
