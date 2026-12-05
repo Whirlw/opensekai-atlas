@@ -14,7 +14,7 @@
 - **服务器列表**：游戏不内置任何谱面服务器。列表一开始是空的，中间提示并给出「添加服务器」按钮；之后的每个服务器都是玩家自己添加的。
 - **退出**：列表页左上角返回（或 Android 返回键）时幕布落下，服务器卡缩回首页原位。
 - **页面栈**：列表 → Sonolus 首页 / 搜索结果 → 谱面详情，左右滑入滑出；返回键先关掉页面上打开的卡片、下拉框，再回上一页。
-- **试听**播放服务器提供的试听片段。只有完整音乐的谱面显示「无试听」，不为试听下载整首歌。
+- **试听**播放服务器提供的试听片段，下载过的片段留在缓存里。只有完整音乐的谱面显示「无试听」，不为试听下载整首歌。
 - **临时游玩**加载谱面和音乐，在当前进程暂存数据。曲包已入库时，按钮为「游玩」，使用曲库文件。结算后回到原服务器页面。
 - **下载**保存曲包并写入曲库和安装索引。「更新」替换旧曲包。若已有相同版本的缓存数据，下载会复用缓存，入库成功后释放。临时缓存有容量上限，重启游戏后清空。
 
@@ -27,6 +27,7 @@
 | `Infrastructure/Sonolus/SonolusServerAddress.cs` | 地址与分享链接解析（裸域名、HTTPS、路径前缀、`/levels/{name}`、`sonolus://`、`open.sonolus.com` 包装），资源 URL 相对服务器前缀解析；拒绝 HTTP |
 | `Infrastructure/Sonolus/SonolusModels.cs` | 宽松解析：服务器信息、`levels/info` 的栏目与搜索表单、列表分页（页码 / cursor）、详情、评论、排行榜记录 |
 | `Infrastructure/Sonolus/SonolusClient.cs` | `UnityWebRequest` 匿名 GET，`localization=zhs`、超时、取消、大小上限，401/403/404/429/5xx 转成中文提示 |
+| `Infrastructure/Sonolus/SonolusRequestGate.cs` | 所有发往服务器的请求共用的限流（`SendAsync` 里），按域名计：同时最多 4 个，令牌桶容量 30、每秒补 4 个；收到 429 或 503 后按 `Retry-After`（默认 30 秒，最长 10 分钟）暂停该域名，期间的请求不发出、直接提示稍后再试 |
 | `Infrastructure/Sonolus/SonolusLevelInstaller.cs` | 下载 data / bgm / cover、校验 SHA-1、按文件头识别格式、解析一次谱面、写 manifest 与 `sonolus-source.json`，经 `SongPackageManager.ImportFolder` 入库；维护「已下载 / 可更新」索引 |
 | `Infrastructure/Sonolus/SonolusText.cs` | `#NEWEST`、`#KEYWORDS` 等 Sonolus 文本常量的中文 |
 | `App/Server/ServerRegistry.cs` | 保存的服务器（`persistentDataPath/servers.json`），只有玩家自己添加的；游戏不内置任何服务器 |
@@ -40,6 +41,7 @@
 | `App/UI/Server/SonolusLevelTile.cs` | 封面格子（等级角标、已下载标记），栏目行与网格共用 |
 | `App/UI/Server/RemoteCovers.cs` | 远程封面磁盘缓存（按 SHA-1 命名），解码与取色复用曲库的 `JacketThumbnails` |
 | `App/UI/Server/SonolusPreviewPlayer.cs` | 试听：下载 preview（没有就不试听），按音乐音量循环播放并淡入淡出；也可从给定秒数起播 |
+| `App/UI/Server/SonolusPreviewCache.cs` | 试听片段的磁盘缓存（`temporaryCachePath/SonolusPreview`），按 SHA-1（没有就按完整 URL 的哈希）命名，再次打开同一谱面不再下载；总量超过 50 MB 时先删最久没用的 |
 | `App/UI/UiToast.cs` | 首页与服务器页共用的底部提示条 |
 
 路径均相对 `Assets/Game/Runtime/OpenSekai/`。复用的曲库部件：`LibraryWidgets`（新增 `TextField`）、`LibrarySettingRows`（新增文本、数值、多选行，供高级搜索）、`LibraryModal`、`LibraryDropdown`、`VirtualListView`、`JacketThumbnails`、首页的 `HomeCardFrame`。

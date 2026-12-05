@@ -22,7 +22,6 @@ Ranked 谱面的成绩可以计入 Best 30 和 Ranking Score。下面这些谱�
 - sonolus.sbuga.com 上的全部谱面
 - opensekai.com 标为「上架」的谱面
 - UntitledCharts 评为 Staff Pick 或 Spotlight 的谱面
-- Next SEKAI 官方服务器已审核并发布的谱面
 
 其他 Sonolus 服务器上的谱面，可以通过 issue 申请收录。
 

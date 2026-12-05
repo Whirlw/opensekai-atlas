@@ -128,7 +128,6 @@ namespace OpenSekai.Infrastructure.Packages
                 var client = new SonolusClient(address);
                 var details = await client.ReadLevelDetailsAsync(name, CancellationToken.None);
                 readingDetails = false;
-                await client.CheckNextSekaiPublicationAsync(details.Level, CancellationToken.None);
                 string verified = await VerifyLocalAsync(package, details.Level);
                 if (verified == null && known?.DataHash != null && known.DataHash == details.Level.Data?.Hash)
                     verified = known.ScoreKey;

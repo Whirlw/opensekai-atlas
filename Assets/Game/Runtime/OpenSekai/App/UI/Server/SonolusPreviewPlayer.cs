@@ -12,7 +12,8 @@ namespace OpenSekai.App.UI
 {
     /// <summary>
     /// Plays a level's preview clip from the server. A level with only its full music has no preview:
-    /// the whole song is not downloaded to listen to. The clip is downloaded to the cache, decoded by Unity and looped
+    /// the whole song is not downloaded to listen to. The clip is downloaded once into
+    /// <see cref="SonolusPreviewCache"/> (opening the level again plays it from there), decoded by Unity and looped
     /// at the 音乐音量 setting with a short fade at each end. A whole song can loop back to a point
     /// past the silence ahead of it rather than to its start.
     /// </summary>
@@ -24,8 +25,7 @@ namespace OpenSekai.App.UI
         private AudioSource _source;
         private AudioClip _clip;
 
-        /// <summary>The file <see cref="_clip"/> streams from, deleted with the clip.</summary>
-        private string _clipFile;
+        private SonolusPreviewCache _cache;
         private CancellationTokenSource _load;
         private float _fade;
         private bool _stopping;
@@ -94,21 +94,22 @@ namespace OpenSekai.App.UI
 
         private async UniTaskVoid LoadAsync(SonolusServerAddress server, SonolusSrl resource, float startSeconds, float loopStartSeconds, CancellationToken cancellationToken)
         {
-            string path = null;
             try
             {
-                byte[] bytes = await new SonolusClient(server).DownloadAsync(resource, MAX_BYTES, null, cancellationToken);
-                string extension = SonolusLevelInstaller.AudioExtension(bytes) ?? throw new SonolusException("无法试听，音乐格式无法识别。");
-                AudioType type = extension == ".ogg" ? AudioType.OGGVORBIS : extension == ".wav" ? AudioType.WAV : AudioType.MPEG;
-                string directory = Path.Combine(Application.temporaryCachePath, "SonolusPreview");
-                path = Path.Combine(directory, Guid.NewGuid().ToString("N") + extension);
-                // A long preview can be several megabytes: written on a worker thread.
-                string file = path;
-                await UniTask.RunOnThreadPool(() =>
+                _cache ??= new SonolusPreviewCache(Path.Combine(Application.temporaryCachePath, "SonolusPreview"));
+                SonolusPreviewCache cache = _cache;
+                string path = cache.Find(server, resource);
+                if (path == null)
                 {
-                    Directory.CreateDirectory(directory);
-                    File.WriteAllBytes(file, bytes);
-                }, cancellationToken: cancellationToken);
+                    byte[] bytes = await new SonolusClient(server).DownloadAsync(resource, MAX_BYTES, null, cancellationToken);
+                    string extension = SonolusLevelInstaller.AudioExtension(bytes) ?? throw new SonolusException("无法试听，音乐格式无法识别。");
+                    // A long preview can be several megabytes: written on a worker thread.
+                    path = await UniTask.RunOnThreadPool(() => cache.Store(server, resource, bytes, extension),
+                        cancellationToken: cancellationToken);
+                }
+
+                string fileExtension = Path.GetExtension(path);
+                AudioType type = fileExtension == ".ogg" ? AudioType.OGGVORBIS : fileExtension == ".wav" ? AudioType.WAV : AudioType.MPEG;
 
                 using (UnityWebRequest request = UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri, type))
                 {
@@ -134,8 +135,7 @@ namespace OpenSekai.App.UI
                         return;
                     }
 
-                    StartClip(clip, startSeconds, loopStartSeconds, path);
-                    path = null;
+                    StartClip(clip, startSeconds, loopStartSeconds);
                 }
             }
             catch (OperationCanceledException)
@@ -149,18 +149,11 @@ namespace OpenSekai.App.UI
                 StateChanged?.Invoke(false);
                 return;
             }
-            finally
-            {
-                if (path != null)
-                {
-                    try { File.Delete(path); } catch (IOException) { }
-                }
-            }
 
             _load = null;
         }
 
-        private void StartClip(AudioClip clip, float startSeconds, float loopStartSeconds, string file)
+        private void StartClip(AudioClip clip, float startSeconds, float loopStartSeconds)
         {
             if (_source == null)
             {
@@ -173,7 +166,6 @@ namespace OpenSekai.App.UI
 
             ReleaseClip();
             _clip = clip;
-            _clipFile = file;
             _source.clip = clip;
             _source.volume = 0f;
             _fade = 0f;
@@ -256,13 +248,6 @@ namespace OpenSekai.App.UI
             {
                 Destroy(_clip);
                 _clip = null;
-            }
-
-            if (_clipFile != null)
-            {
-                // Android deletes a file a stream still holds open; a failure only leaves it to the cache folder's cleanup.
-                try { File.Delete(_clipFile); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-                _clipFile = null;
             }
         }
 
