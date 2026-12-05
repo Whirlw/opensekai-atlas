@@ -66,6 +66,8 @@ namespace Sekai.Core.Live
         private void PausePractice()
         {
             if (PracticePlan.Kind == PracticePlanKind.Pick || _practice.Paused || _practice.Completed) return;
+            // Once the take has left (a skipped outro, a quit) the result effect plays; nothing opens over it.
+            if (state == LiveControllerState.Finish) return;
             _practice.TogglePause();
             if (PracticePlan.Kind != PracticePlanKind.Clip) return;
             // A clip is played as written, so it pauses like any live: resume, start over, leave.
@@ -86,6 +88,7 @@ namespace Sekai.Core.Live
         protected override void OnBackKey()
         {
             if (_practice == null) base.OnBackKey();
+            else if (state == LiveControllerState.Finish) return;
             else if (PracticePlan.Kind == PracticePlanKind.Pick)
             {
                 var cancel = new BaseEventData(EventSystem.current);
