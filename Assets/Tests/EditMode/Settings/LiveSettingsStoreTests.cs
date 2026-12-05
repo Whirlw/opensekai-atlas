@@ -128,6 +128,7 @@ namespace OpenSekai.Tests.EditMode.Settings
             data.NoteSeIndex = 1;
             data.NoteEffect = 1;
             data.FrameRateLimit = 120;
+            data.RenderResolution = 1080;
             data.UseSubtractiveScore = true;
             data.ShowFastLate = true;
             data.AccuracyBarHeight = 0f;
@@ -140,6 +141,7 @@ namespace OpenSekai.Tests.EditMode.Settings
             Assert.That(reloaded.NoteSeIndex, Is.EqualTo(1));
             Assert.That(reloaded.NoteEffect, Is.EqualTo(2));
             Assert.That(reloaded.FrameRateLimit, Is.EqualTo(120));
+            Assert.That(reloaded.RenderResolution, Is.EqualTo(1080));
             Assert.That(reloaded.UseSubtractiveScore, Is.True);
             Assert.That(reloaded.ShowFastLate, Is.True);
             Assert.That(reloaded.AccuracyBarHeight, Is.Zero);

@@ -133,6 +133,8 @@ namespace OpenSekai.NextSekai.Live
             }
 
             FramerateUtility.ApplyFrameRateLimit(_boot.FrameRateLimit);
+            // Auto sizes the stage like the original live's default quality; ExitScene restores the native size.
+            ScreenConfig.ApplyLiveResolution(_boot.RenderResolution, ScreenConfig.ResolutionQuality.Low);
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             _camera = CreateCamera();
             _compensation = new TimingCompensation(_boot.AudioLatencyMs, _boot.VisualLatencyMs,
@@ -749,6 +751,7 @@ namespace OpenSekai.NextSekai.Live
             base.ExitScene();
             if (_phase != Phase.Finished || _heldResult != null) SoundManager.Instance.StopIngame();
             Screen.sleepTimeout = SleepTimeout.SystemSetting;
+            ScreenConfig.ResetResolution();
             _heldResult = null;
         }
 

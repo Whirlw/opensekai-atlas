@@ -426,7 +426,7 @@ namespace OpenSekai.App.UI
                 () => _settings.LiveBackgroundMotion,
                 value => { _settings.LiveBackgroundMotion = value; SaveSettings(); });
 
-            LibrarySettingRows.Section system = _rows.AddSection(content, "系统", 4, RightColumn, 0f, 0f);
+            LibrarySettingRows.Section system = _rows.AddSection(content, "系统", 5, RightColumn, 0f, 0f);
             int[] limits = FramerateUtility.SupportedLimits;
             var limitLabels = new List<string>(limits.Length);
             foreach (int limit in limits)
@@ -441,6 +441,16 @@ namespace OpenSekai.App.UI
                     FramerateUtility.ApplyFrameRateLimit(limits[index]);
                     SaveSettings();
                 });
+            // Read when a live starts; the menus always render at the native size.
+            int[] resolutions = ScreenConfig.SupportedResolutions;
+            var resolutionLabels = new List<string>(resolutions.Length);
+            foreach (int resolution in resolutions)
+            {
+                resolutionLabels.Add(ScreenConfig.GetResolutionLabel(resolution));
+            }
+            _rows.AddDropdown(system, "打歌分辨率", overlay, resolutionLabels,
+                () => Array.IndexOf(resolutions, ScreenConfig.SanitizeResolution(_settings.RenderResolution)),
+                index => { _settings.RenderResolution = resolutions[index]; SaveSettings(); });
             _rows.AddSwitch(system, "播放开场动画",
                 () => _localSettings.PlayStartupAnimation,
                 value => { _localSettings.PlayStartupAnimation = value; SaveLocal(); });
@@ -450,7 +460,7 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(system, "游玩期间关闭自动旋转",
                 () => _localSettings.LockOrientationDuringLive,
                 value => { _localSettings.LockOrientationDuringLive = value; SaveLocal(); });
-            SetContentRows(content, 4, 4);
+            SetContentRows(content, 4, 5);
         }
 
         private void BuildSoundPage(RectTransform content)

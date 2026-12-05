@@ -373,6 +373,7 @@ namespace OpenSekai.App.Playback
                 VisualLatencyMs = data.VisualLatencyMs,
                 JudgeOffsetMs = data.JudgeOffsetMs,
                 FrameRateLimit = settings.FrameRateLimit,
+                RenderResolution = settings.RenderResolution,
                 PackageDirectory = request.PackageDirectory ?? entry.RootDirectory,
                 Title = manifest.title,
                 Difficulty = manifest.musicDifficultyType,
