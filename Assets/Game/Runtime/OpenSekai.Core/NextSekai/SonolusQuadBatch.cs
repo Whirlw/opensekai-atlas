@@ -86,16 +86,24 @@ namespace OpenSekai.NextSekai
         /// The level has no stages of its own and is drawn on the engine's default stage (<see cref="SonolusLevel.HasStages"/>):
         /// its sprites are looked up as <see cref="SonolusSkinMap.OnDefaultStage"/> says.
         /// </param>
-        public SonolusQuadBatch(IReadOnlyList<string> spriteNames, float ribbonOpacity = 1f, bool defaultStage = false)
+        /// <param name="hideSlotEffects">
+        /// Hides the engine's slot-flash and rising slot-glow sprites while still reporting them present, so they do
+        /// not stack over the live's own hit effects (<c>TapEffectView</c>).
+        /// </param>
+        public SonolusQuadBatch(IReadOnlyList<string> spriteNames, float ribbonOpacity = 1f, bool defaultStage = false,
+            bool hideSlotEffects = false)
         {
             _styles = new SonolusSpriteStyle[spriteNames.Count];
             _spriteColors = new byte[spriteNames.Count * 4];
             _spriteLayers = new SonolusDrawLayer[spriteNames.Count];
             for (int i = 0; i < spriteNames.Count; i++)
             {
-                var style = SonolusSpriteStyle.For(defaultStage ? SonolusSkinMap.OnDefaultStage(spriteNames[i]) : spriteNames[i]);
+                string name = spriteNames[i];
+                var style = hideSlotEffects && SonolusSkinMap.IsSlotEffect(name)
+                    ? SonolusSpriteStyle.Hidden
+                    : SonolusSpriteStyle.For(defaultStage ? SonolusSkinMap.OnDefaultStage(name) : name);
                 _styles[i] = style;
-                _spriteLayers[i] = SonolusSkinMap.LayerOf(spriteNames[i]);
+                _spriteLayers[i] = SonolusSkinMap.LayerOf(name);
                 _spriteColors[i * 4] = Byte(style.R);
                 _spriteColors[i * 4 + 1] = Byte(style.G);
                 _spriteColors[i * 4 + 2] = Byte(style.B);

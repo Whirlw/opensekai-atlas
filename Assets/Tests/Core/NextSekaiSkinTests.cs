@@ -581,6 +581,43 @@ namespace OpenSekai.Tests.Core
         }
 
         [Test]
+        public void SlotEffectsCanBeHiddenWithoutFallback()
+        {
+            string[] names =
+            {
+                "Sekai Slot Glow Normal",
+                "Sekai Normal Slide Slot Glow",
+                "Sekai Critical Slide Slot Glow Cyan",
+                "Sekai Slot Normal",
+                "Sekai Slot Critical Slide",
+                "Sekai Normal Note Left",
+            };
+
+            var hidden = new SonolusQuadBatch(names, hideSlotEffects: true);
+            for (int i = 0; i < 5; i++)
+            {
+                Assert.That(hidden.HasSprite(i), Is.True, names[i]);
+                hidden.Draw(i, 0, 0, 0, 1, 1, 1, 1, 0, 16, 0.8);
+            }
+
+            hidden.Sort();
+            Assert.That(hidden.Count, Is.EqualTo(0));
+
+            hidden.Draw(5, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1);
+            hidden.Sort();
+            Assert.That(hidden.Count, Is.EqualTo(1));
+
+            var shown = new SonolusQuadBatch(names);
+            for (int i = 0; i < 5; i++)
+            {
+                shown.Draw(i, 0, 0, 0, 1, 1, 1, 1, 0, 16, 0.8);
+            }
+
+            shown.Sort();
+            Assert.That(shown.Count, Is.EqualTo(5));
+        }
+
+        [Test]
         public void TestLevelFramesStayInsideTheAtlas()
         {
             SonolusLevel level;

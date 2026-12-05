@@ -52,8 +52,13 @@ namespace OpenSekai.NextSekai
         // A black note is the art darkened: black itself would not show on the floor.
         private static readonly float[] _shade = Rgb(96, 96, 108);
 
-        private static readonly SonolusSpriteStyle _hidden =
-            new SonolusSpriteStyle(SonolusSpriteKind.Hidden, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0);
+        /// <summary>
+        /// Whether <paramref name="name"/> is a hit's slot flash or rising slot glow drawn by the engine's sprite
+        /// entities (<c>SlotEffect</c>, <c>SlotGlowEffect</c>). Hidden when the live's own hit effects play the hits,
+        /// which already include those lights.
+        /// </summary>
+        public static bool IsSlotEffect(string name) =>
+            !string.IsNullOrEmpty(name) && (name.Contains("Slot Glow") || name.StartsWith("Sekai Slot", StringComparison.Ordinal));
 
         /// <summary>
         /// The sprite a level without stages of its own draws in place of <paramref name="name"/>. Such a level gets
@@ -312,7 +317,7 @@ namespace OpenSekai.NextSekai
         {
             float[] color = Word(name);
             float[] tint = color == null ? _white : Mix(color, _white, 0.5f);
-            if (name.StartsWith("Sekai Judgment Gradient", StringComparison.Ordinal)) return _hidden;
+            if (name.StartsWith("Sekai Judgment Gradient", StringComparison.Ordinal)) return SonolusSpriteStyle.Hidden;
             if (name.StartsWith("Sekai Judgment Edge Left", StringComparison.Ordinal))
             {
                 const float SIZE = NextSekaiSkinLayout.EDGE_SIZE;

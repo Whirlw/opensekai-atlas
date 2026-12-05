@@ -54,7 +54,7 @@ namespace OpenSekai.NextSekai.Live
             _sounds = sounds;
             _hitEffects = particles ? hitEffects : null;
             if (_hitEffects != null) particles = false;
-            _batch = new SonolusQuadBatch(engine.SpriteNames, longNoteOpacity, defaultStage);
+            _batch = new SonolusQuadBatch(engine.SpriteNames, longNoteOpacity, defaultStage, hideSlotEffects: _hitEffects != null);
             Texture texture = AssetBundleUtility.LoadAsset<Texture>(LiveConfig.GetNoteBundleName(noteSkinIndex), NextSekaiSkinLayout.FILE_NAME);
             if (texture == null)
             {
