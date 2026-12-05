@@ -214,6 +214,15 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>The music started: the chart's movie, if any, starts with it.</summary>
         public void MusicPlaybackStarted(double timeline) => LiveViewExt.MusicPlaybackStart(_views, (float)timeline);
 
+        /// <summary>The clock jumped (an intro skip): the background movie follows it.</summary>
+        public void MusicSeek(double timeline) => LiveViewExt.MusicSeek(_views, (float)timeline);
+
+        /// <summary>Shows the skip button in place of the pause button until pressed or <see cref="HideSkip"/>.</summary>
+        public void ShowSkip(Action onSkip) => LiveViewExt.ShowSkip(_views, onSkip);
+
+        /// <summary>Hides the skip button and restores the pause button.</summary>
+        public void HideSkip() => LiveViewExt.HideSkip(_views);
+
         /// <summary>A note was counted (<see cref="SonolusJudgmentTally.Judged"/>): the judgement text, score and combo.</summary>
         public void Judge(int judgment, int points, LiveScore score)
         {

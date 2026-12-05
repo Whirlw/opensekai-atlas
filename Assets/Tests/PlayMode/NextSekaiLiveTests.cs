@@ -87,6 +87,108 @@ namespace OpenSekai.Tests.PlayMode
             }
         }
 
+        // Intro skip, outro skip and result-effect timing follow LiveTimelineSpan just like the native engine:
+        // long intro offers intro skip; after the last note the live waits for audible music end + 1s, blocks pause,
+        // shows outro skip 1s after the last note, and outro skip stops BGM and starts the result effect immediately.
+        [UnityTest]
+        public IEnumerator IntroAndOutroSkipsAndResultTimingMatchNativeEngine()
+        {
+            const string CUE = "custom_next_sekai_skip_timing_test";
+            const int RATE = 8000;
+            const int SECONDS = 35;
+            var clip = AudioClip.Create(CUE, RATE * SECONDS, 1, RATE, false);
+            var wave = new float[clip.samples];
+            for (int i = 0; i < wave.Length; i++) wave[i] = 0.25f * Mathf.Sin(2f * Mathf.PI * 220f * i / RATE);
+            clip.SetData(wave, 0);
+
+            SonolusLevel level;
+            using (var stream = File.OpenRead(Path.Combine("Tools/fixtures/next-sekai-stage", LEVEL, "level-data.json.gz")))
+            {
+                level = SonolusLevel.Load(stream);
+            }
+
+            try
+            {
+                SoundManager.Instance.RegisterPackageAudioClip(CUE, clip);
+                PlayResultHandoff.Clear();
+                NextSekaiBoot.Publish(new NextSekaiBootData
+                {
+                    Level = level,
+                    MusicCueName = CUE,
+                    BgmOffset = level.BgmOffset + 6.0,
+                    IsAuto = true,
+                    Title = LEVEL,
+                    Views = CreateViews(),
+                    ChartHash = "stage-skip-hash",
+                    ReturnScene = SceneManager.Scene.None,
+                });
+                UnitySceneManager.LoadScene("NextSekaiLive");
+                yield return null;
+
+                NextSekaiLiveController live = null;
+                float deadline = Time.realtimeSinceStartup + 90f;
+                while (live == null || live.IsInIntro || live.TimelineSpan.EndSeconds <= 0f)
+                {
+                    Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "intro should finish");
+                    if (live == null) live = Object.FindFirstObjectByType<NextSekaiLiveController>();
+                    yield return null;
+                }
+
+                Assert.That(live.TimelineSpan.HasIntroSkip, Is.True, "long intro should offer intro skip");
+                Assert.That(live.TimelineSpan.HasOutroSkip, Is.True, "long music outro should offer outro skip");
+                Assert.That(live.TimelineSpan.ResultEffectSeconds, Is.GreaterThanOrEqualTo(SECONDS),
+                    "result effect should wait until audible music end + 1s");
+                Assert.That(live.IsSkipShown, Is.True, "intro skip should be shown once rhythm game starts");
+
+                double introTarget = live.TimelineSpan.IntroSkipTargetSeconds;
+                live.SkipIntro();
+                Assert.That(live.IsSkipShown, Is.False, "intro skip should hide once pressed");
+                Assert.That(live.TimelineSeconds, Is.GreaterThanOrEqualTo(introTarget),
+                    "intro skip should jump timeline to target");
+
+                while (!live.IsInOutro)
+                {
+                    Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "autoplay should reach outro");
+                    Assert.That(live.IsFinished, Is.False, "must not finish before outro");
+                    yield return null;
+                }
+
+                Assert.That(live.IsFinished, Is.False, "result effect must wait for music end, not start immediately");
+                live.Pause();
+                Assert.That(live.IsPaused, Is.False, "pause must be ignored during outro, matching native engine");
+
+                while (!live.IsSkipShown)
+                {
+                    Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "outro skip should appear");
+                    Assert.That(live.IsFinished, Is.False, "result effect should still be waiting");
+                    yield return null;
+                }
+
+                Assert.That(live.TimelineSeconds, Is.GreaterThanOrEqualTo(live.TimelineSpan.OutroSkipAvailableSeconds),
+                    "outro skip should only appear after last note + 1s");
+                live.SkipOutro();
+                Assert.That(live.IsSkipShown, Is.False, "outro skip should hide once pressed");
+                Assert.That(live.IsFinished, Is.True, "outro skip should start result effect immediately");
+                Assert.That(SoundManager.Instance.GetIngameStatus(), Is.Not.EqualTo(CriWare.CriAtomExPlayback.Status.Playing),
+                    "outro skip should stop BGM immediately");
+
+                while (PlayResultHandoff.Pending == null)
+                {
+                    Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "result handoff should arrive");
+                    yield return null;
+                }
+
+                var result = PlayResultHandoff.Take();
+                Assert.That(result.Kind, Is.EqualTo(PlayResultKind.Completed), result.Message);
+                Assert.That(result.Score, Is.EqualTo(1_000_000));
+            }
+            finally
+            {
+                SoundManager.Instance.StopIngame();
+                Object.Destroy(clip);
+            }
+        }
+
         private sealed class RecordingHistory : IPlayHistoryRecorder
         {
             internal readonly List<(FreeLiveBootData Boot, LiveScore Score, PlayResultKind Kind, long Length, string SessionId, string Hash, int Rules)> Calls = new();
