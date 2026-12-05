@@ -761,6 +761,37 @@ namespace OpenSekai.Tests.EditMode.Charts
             Assert.That(() => Load(Chart(flick)), Throws.TypeOf<InvalidDataException>().With.Message.Contains("direction="));
         }
 
+        [TestCase("NormalTapNote")]
+        [TestCase("CriticalTapNote")]
+        [TestCase("NormalTraceNote")]
+        [TestCase("NormalReleaseNote")]
+        [TestCase("DamageNote")]
+        public void DirectionOnNonFlickNotesHasNoEffect(string archetype)
+        {
+            var plain = Load(Chart(N(archetype, "key", 4))).Score.NoteArray.Single();
+            var entity = N(archetype, "key", 4);
+            Add(entity, V("direction", (int)NoteDirection.DownRight));
+            var note = Load(Chart(entity)).Score.NoteArray.Single();
+            Assert.That(note.GetType(), Is.EqualTo(plain.GetType()));
+            Assert.That(note.Category, Is.EqualTo(plain.Category));
+            Assert.That(note.Direction, Is.EqualTo(NoteDirection.Default));
+        }
+
+        [Test]
+        public void DirectionOnHoldNotesHasNoEffect()
+        {
+            var json = Hold();
+            foreach (var entity in ((JArray)json["entities"]).OfType<JObject>())
+            {
+                if (((string)entity["archetype"]).StartsWith("Normal", StringComparison.Ordinal))
+                    Add(entity, V("direction", (int)NoteDirection.Left));
+            }
+            var head = (LongNote)Load(json).Score.NoteArray.Single();
+            var plain = (LongNote)Load(Hold()).Score.NoteArray.Single();
+            Assert.That(head.NoteList.Select(n => n.GetType()), Is.EqualTo(plain.NoteList.Select(n => n.GetType())));
+            Assert.That(head.NoteList.Select(n => n.Direction), Is.All.EqualTo(NoteDirection.Default));
+        }
+
         [Test]
         public void NamedHoldConnectionsAndExplicitTicksAreLoadedExactlyOnce()
         {
@@ -2482,7 +2513,7 @@ namespace OpenSekai.Tests.EditMode.Charts
         [TestCase("style", 2.5)]
         [TestCase("effectKind", 11)]
         [TestCase("effectKind", -1)]
-        [TestCase("direction", 3)]
+        [TestCase("direction", 6)]
         [TestCase("segmentAlpha", -0.5)]
         [TestCase("segmentLayer", 4)]
         [TestCase("segmentLayer", 1.5)]

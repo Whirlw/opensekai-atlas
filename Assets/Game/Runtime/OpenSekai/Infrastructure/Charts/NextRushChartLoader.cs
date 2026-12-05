@@ -455,8 +455,8 @@ namespace OpenSekai.Infrastructure.Charts
                 double rawDirection = entity.Number("direction");
                 if (rawDirection < 0 || rawDirection > (int)NoteDirection.DownRight || rawDirection % 1 != 0)
                     throw Unsupported("direction=" + rawDirection);
-                var direction = (NoteDirection)(int)rawDirection;
-                if (!kind.Contains("Flick") && direction != NoteDirection.Default) throw Unsupported("非划键方向");
+                // Upstream reads direction only on flick kinds; on any other kind it has no effect.
+                var direction = kind.Contains("Flick") ? (NoteDirection)(int)rawDirection : NoteDirection.Default;
                 double size = entity.Number("size"), lane = entity.Number("lane");
                 if (!attached)
                 {

@@ -72,7 +72,7 @@ manifest 示例：
 
 - 开局和重开均以 `Initialization.initialLife` 初始化生命和 HUD（取值范围见兼容基线），旧谱面沿用皮肤配置的初始生命。计分使用项目自己的规则，不跟随上游 revision 的计分模式。
 - 第 0 拍对应谱面时间 0 秒。首个 BPM 事件可以在负拍、第 0 拍或正拍。OpenSekai 将首个 BPM 向前延伸，直至覆盖更早的音符和变速事件。此后每次 BPM 变化从事件所在拍生效。数值型 `meter` 可随事件变化，时间换算只使用拍数与 BPM。原生时间计算使用 double，共同运行时的时间字段为 float。
-- Normal/Critical Tap、Flick、Trace、TraceFlick、Release。已支持的 Flick 和 TraceFlick（含划尾）接受 `direction` 0–5，分别显示向上、左上、右上、向下、左下、右下的箭头。直上和直下接受任意划动方向，斜箭头以目标方向为中心接受 ±90° 内的划动。加载器的镜像选项翻转轨道并交换左右斜向。
+- Normal/Critical Tap、Flick、Trace、TraceFlick、Release。已支持的 Flick 和 TraceFlick（含划尾）接受 `direction` 0–5，分别显示向上、左上、右上、向下、左下、右下的箭头。直上和直下接受任意划动方向，斜箭头以目标方向为中心接受 ±90° 内的划动。其他音符上的 `direction` 同样须在 0–5 内，但和上游一样不影响外观和判定。加载器的镜像选项翻转轨道并交换左右斜向。
 - HeadTap、HeadTrace、HeadRelease、HeadFlick、HeadTraceFlick 起点，Tick 中继，TailTap、TailRelease、TailFlick、TailTrace、TailTraceFlick 尾部。Anchor 可作隐藏中继、无判定尾和 Guide 端点，允许同拍几何连接。Guide 可以借用独立键或尾键的几何，自身无判定。
 - 按实体字符串名称建立引用关系，实体顺序无关。Connector 的 `head/tail` 表示实际边，`segmentHead/segmentTail` 提供覆盖该边的样式区间，`activeHead/activeTail` 对应当前长条判定区间。继续读取早期加载器接受的连接表示。
 - Guide 的终点可以是下一条长条的 `activeHead`，并提前引用该长条的 `activeHead/activeTail`。这段 Guide 沿用谱面指定的颜色和透明度，长条判定和持续音从后续长条头开始。
