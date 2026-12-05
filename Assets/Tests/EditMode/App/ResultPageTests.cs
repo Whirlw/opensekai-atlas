@@ -172,12 +172,12 @@ namespace OpenSekai.Tests.EditMode
 
         [TestCase(false, "这局的成绩没能记录，不计入 Ranking Score")]
         [TestCase(true, "自动演奏不计入 Ranking Score")]
-        public void ADynamicStageRunShowsItsJudgementsAsNotRecorded(bool auto, string reason)
+        public void ANextSekaiEngineRunShowsItsJudgementsAsNotRecorded(bool auto, string reason)
         {
             var score = new Sekai.Core.Live.LiveScore { totalComboCount = 17, maxCombo = 17, totalScore = 1_000_000 };
             if (auto) score.autoCount = 17;
             else score.perfectCount = 17;
-            var result = new PlayResult(PlayResultKind.Completed, auto, string.Empty, "Stage", 1, score).AsDynamicStage();
+            var result = new PlayResult(PlayResultKind.Completed, auto, string.Empty, "Stage", 1, score).AsNextSekaiEngine();
             ResultPage page = Create();
             page.Show(result, null, _accent);
             page.Skip();

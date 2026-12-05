@@ -153,7 +153,7 @@ namespace OpenSekai.NextSekai.Live
             {
                 Debug.LogException(exception);
                 ReleaseViews();
-                ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory, "动态舞台引擎加载失败。"));
+                ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory, "Next SEKAI 引擎加载失败。"));
                 return;
             }
 
@@ -172,7 +172,7 @@ namespace OpenSekai.NextSekai.Live
                 Debug.LogException(exception);
                 string message = exception is System.IO.InvalidDataException or InvalidOperationException
                     ? exception.Message
-                    : "动态舞台引擎无法加载这张谱面。";
+                    : "Next SEKAI 引擎无法加载这张谱面。";
                 ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory, message));
             }
         }
@@ -453,7 +453,7 @@ namespace OpenSekai.NextSekai.Live
                 _pauseMenu?.Hide();
                 SoundManager.Instance.StopIngame();
                 ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory,
-                    FormattableString.Invariant($"动态舞台引擎在 {logic:0.0} 秒处出错，已停止游玩。")));
+                    FormattableString.Invariant($"Next SEKAI 引擎在 {logic:0.0} 秒处出错，已停止游玩。")));
                 return;
             }
 
@@ -682,7 +682,7 @@ namespace OpenSekai.NextSekai.Live
             LiveScore score = _tally?.Score ?? default;
             RankingSettlement settlement = RecordHistory(kind, score);
             var result = new PlayResult(kind, _boot.IsAuto, _boot.PackageDirectory, _boot.Title, _boot.PlayLevel, score,
-                settlement: settlement, difficulty: _boot.Difficulty).AsDynamicStage();
+                settlement: settlement, difficulty: _boot.Difficulty).AsNextSekaiEngine();
             if (_views == null)
             {
                 SoundManager.Instance.StopIngame();

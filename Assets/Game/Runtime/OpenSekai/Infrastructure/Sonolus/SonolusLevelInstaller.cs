@@ -418,12 +418,23 @@ namespace OpenSekai.Infrastructure.Sonolus
                 try
                 {
                     var chart = NextRushChartLoader.Read(stream);
+                    var report = NextRushCompatibility.Analyze(chart);
                     // A dynamic-stage chart is played by its own engine, which runs the upstream play mode as is;
                     // the original engine's compiler would only reject it.
-                    if (checkGameplay && !DynamicStageSwitch.Plays(NextRushCompatibility.Analyze(chart)))
+                    if (checkGameplay && !NextSekaiEngineSwitch.Plays(report))
                     {
-                        // Use the play compiler: entity preflight alone misses elevated notes and invalid connector graphs.
-                        var compiled = NextRushChartLoader.Load(chart, settings, showPair: true, isMirror: false);
+                        RuntimeChartDefinition compiled;
+                        try
+                        {
+                            // Use the play compiler: entity preflight alone misses elevated notes and invalid connector graphs.
+                            compiled = NextRushChartLoader.Load(chart, settings, showPair: true, isMirror: false);
+                        }
+                        catch (Exception e) when (e is not OperationCanceledException && NextSekaiEngineSwitch.TakesRefused(report))
+                        {
+                            // The Next SEKAI engine plays what the original engine refuses (PlayService.PrepareChart).
+                            return chart;
+                        }
+
                         if (!compiled.HasPlayableNotes && compiled.Score?.HasVisualNotes != true)
                             throw new SonolusException("这张谱面没有可游玩的音符。");
                     }

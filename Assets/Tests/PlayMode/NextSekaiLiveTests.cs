@@ -282,7 +282,7 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(result.Kind, Is.EqualTo(PlayResultKind.Completed), result.Message);
             Assert.That(result.TotalCombo, Is.GreaterThan(0));
             Assert.That(result.AutoCount, Is.EqualTo(result.TotalCombo));
-            Assert.That(result.IsDynamicStage, Is.True);
+            Assert.That(result.IsNextSekaiEngine, Is.True);
             Assert.That(result.Score, Is.EqualTo(1_000_000));
             if (recorder != null)
             {
