@@ -122,7 +122,7 @@ namespace OpenSekai.Tests.EditMode.Live
 
 		[TestCase(6f)]
 		[TestCase(10.6f)]
-		public void ForwardKeysAfterTheReversalOnlyAppearOnTheirFinalApproach(float speed)
+		public void ForwardKeysAfterTheReversalDoNotAppearBeforeIt(float speed)
 		{
 			var score = AutoplayCompletionTests.LoadFixture("deinos-phainein-device");
 			using var harness = new LiveHarness();
@@ -139,7 +139,7 @@ namespace OpenSekai.Tests.EditMode.Live
 						&& n.MusicScoreInfo.time < firstForwardKey + 4f)
 					.Distinct().ToArray();
 
-				int visibleSamples = 0;
+				int visibleSamples = 0, mostAfterTheSpike = 0;
 				for (int frame = 0; frame <= 8142; frame++)
 				{
 					float now = frame / 165f;
@@ -147,6 +147,7 @@ namespace OpenSekai.Tests.EditMode.Live
 					harness.Logic.OnAutoInput();
 					harness.Logic.OnView();
 					if (frame < 7056) continue;
+					int visibleNow = 0;
 					foreach (var key in keys)
 					{
 						float due = key.MusicScoreInfo.time;
@@ -154,14 +155,20 @@ namespace OpenSekai.Tests.EditMode.Live
 							continue;
 
 						visibleSamples++;
+						visibleNow++;
 						Assert.That(now, Is.GreaterThanOrEqualTo(reversal), $"early {key.Id} on frame {frame}");
 						Assert.That(key.IsNegativeSpeed, Is.False, $"reversed {key.Id} on frame {frame}");
 						float lead = key.CalcTimeOffset(key);
 						Assert.That(key.Progress, Is.EqualTo(1f - (due - now) / lead).Within(0.005f),
 							$"stale {key.GetType().Name} {key.Id} on frame {frame}");
 					}
+					if (now > reversal && now < reversal + 0.1f)
+						mostAfterTheSpike = System.Math.Max(mostAfterTheSpike, visibleNow);
 				}
 				Assert.That(visibleSamples, Is.GreaterThan(0));
+				// The spike lands the keys of bar 38 just above the line before the reversal pushes them back
+				// up; at 10.6 only three of them stay on screen and the rest leave at the top within 0.25 s.
+				Assert.That(mostAfterTheSpike, Is.GreaterThanOrEqualTo(7), "keys on screen right after the spike");
 			}
 			finally
 			{

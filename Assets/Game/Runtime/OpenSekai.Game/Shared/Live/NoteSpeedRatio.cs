@@ -45,10 +45,14 @@ namespace OpenSekai.Shared.Live
         /// speed the eye can follow - a chart stopping its notes and pushing them back up, which the
         /// Community build draws (IF = Infinity, issue #22). A key that comes down to the line and stops
         /// there has touched the line, not crossed it.</item>
-        /// <item>Nothing before a crossing of the line is drawn, and nothing before an edge the key went
-        /// through in a jump (<see cref="JUMP_SECONDS"/>). Those passes read as keys that are not in the
+        /// <item>Nothing before a crossing of the line is drawn, and nothing before a pass that leaves the
+        /// screen in a jump (<see cref="JUMP_SECONDS"/>). Those passes read as keys that are not in the
         /// chart: DEINOS PHAINEIN bars 32-42 showed keys falling through the line seconds early and
         /// vanishing when its -325 spike threw them off the screen.</item>
+        /// <item>A jump that puts a key on the screen starts a pass, drawn from the jump whatever came
+        /// before it. The same spike lands keys just above the line and its slow reversal pushes them
+        /// back out at the top; the Community build draws them, and hiding all but the three that stay
+        /// on screen left a gap in the stream.</item>
         /// </list>
         /// The answer does not stop at the first off-screen stretch: it used to, which hid the stopped
         /// keys of IF = Infinity and drew them only once they came back in, from the top or in mid-air.
@@ -199,13 +203,13 @@ namespace OpenSekai.Shared.Live
                         }
                         return false;
                     default:
+                        if (jump && next is Zone.OffTop or Zone.Below or Zone.OffBottom)
+                        {
+                            found = at; // a jump put this pass on the screen: it is drawn from the jump
+                            return true;
+                        }
                         if (next == Zone.OffTop)
                         {
-                            if (jump)
-                            {
-                                found = _passEnd; // it came in through the top in a jump
-                                return true;
-                            }
                             _pass = Pass.Gap;
                             return false;
                         }

@@ -67,6 +67,18 @@ namespace OpenSekai.Tests.EditMode.Live
         }
 
         [Test]
+        public void AnEarlierPassThatAJumpPutsOnTheScreenIsDrawnFromTheJump()
+        {
+            // DEINOS PHAINEIN at speed 10.6: the key at 11.51 s falls through the line at 7.5 s, 10 ms of -100
+            // lifts it from half a second under the line to half a second above it at 8.005 s, a slow
+            // reversal pushes it out at the top at 8.51 s, and it comes back in at 10.51 s. The pass the
+            // jump starts is drawn; the fall through the line before it is not.
+            var events = new[] { Speed(0f, 1f), Speed(4f, -100f), Speed(4.005f, -1f), Speed(4.755f, 1f) };
+            Assert.That(NoteSpeedRatio.FindApproachStart(events, Speed(5.755f, 1f), 1f, 1f),
+                Is.EqualTo(8.005f).Within(1e-3f));
+        }
+
+        [Test]
         public void AnEarlierPassThatCameUpThroughTheLineIsHidden()
         {
             // Running backwards from 4 s to 12 s takes the key at 16 s up through the line at 8 s and off
