@@ -21,7 +21,11 @@ namespace Sekai.Live
 		{
 		}
 
-		public override bool IsJudgment(ref LiveTouch touch, float lane) => false;
+		// A point on a held bar is judged through its bar; only a point played on a decorative bar takes
+		// touches of its own (HoldPointNote.JudgesByBarContact).
+		public override bool IsJudgment(ref LiveTouch touch, float lane) => JudgesByBarContact && TouchesBar(ref touch, lane);
+
+		public override bool Judgment(ref LiveTouch touch, float lane) => JudgesByBarContact && TakeBarContact(ref touch, lane);
 
 		protected override void OnSpawnNote()
 		{

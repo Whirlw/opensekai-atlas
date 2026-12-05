@@ -505,6 +505,7 @@ namespace OpenSekai.Live.Conversion
 				note = new ConnectionNote(musicScoreInfo, 0, noteBase.laneStart, noteBase.laneEnd, noteBase.category, noteBase.type, noteBase.speedRatio, laneOffset, noteBase.noteLineType);
 				note.SetSkip(noteBase.isSkip);
 				note.SetDecoration(noteBase.isDecoration);
+				note.SetJudgedOnDecoration(JudgedOnDecoration(noteBase));
 				if (note is LongNote connectionLongNote && !string.IsNullOrEmpty(noteBase.guideColor))
 				{
 					connectionLongNote.SetGuideColor(noteBase.guideColor);
@@ -525,6 +526,7 @@ namespace OpenSekai.Live.Conversion
 				note = new LongHoldCombo(musicScoreInfo, noteBase.type, noteBase.speedRatio, laneOffset);
 				note.SetSkip(noteBase.isSkip);
 				note.SetDecoration(noteBase.isDecoration);
+				note.SetJudgedOnDecoration(JudgedOnDecoration(noteBase));
 				longNote?.AddHoldCombo((LongHoldCombo)note);
 				return note;
 			case ChartNote.NoteBaseType.FrictionLong:
@@ -575,6 +577,13 @@ namespace OpenSekai.Live.Conversion
 			SetParent(longNote, note);
 			return note;
 		}
+
+		/// <summary>
+		/// A visible point the chart marks as played on a decorative bar. A hidden point only shapes the
+		/// bar and a decoration-flagged one is decoration whatever its bar, so neither takes the mark.
+		/// </summary>
+		private static bool JudgedOnDecoration(ChartNote point) =>
+			point.judgedOnDecoration && !point.isDecoration && !point.isSkip;
 
 		private static void SetParent(LongNote longNote, NoteBase note)
 		{

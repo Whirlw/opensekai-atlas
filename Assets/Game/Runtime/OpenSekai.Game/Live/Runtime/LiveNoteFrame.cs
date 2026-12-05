@@ -172,11 +172,20 @@ namespace Sekai.Core.Live
 			{
 				note.AdvanceNote(Frame, offsetTime, settleTimeout: false);
 			}
+			else if (!_session.IsAuto && IsFlickTail(note))
+			{
+				// A lone tail flick is settled by its swipe rule after the input pass, like a bar's end.
+				note.AdvanceNote(Frame, offsetTime, settleTimeout: false);
+			}
 			else
 			{
 				note.Excute(Frame, offsetTime);
 			}
 		}
+
+		/// <summary>An end graded by <see cref="FlickTailJudge"/>: a flick end or a friction flick end.</summary>
+		private static bool IsFlickTail(NoteBase note) =>
+			note is FlickNote { JudgesAsFlickTail: true } or FrictionFlickNote { JudgesAsFlickTail: true };
 
 		/// <summary>
 		/// One normal note on its display frame. Returns <see cref="LiveNoteSession.Scan.Stop"/> once the
@@ -272,10 +281,10 @@ namespace Sekai.Core.Live
 			if (!tooFarAhead)
 			{
 				PreloadView(tail, offset);
-				if (!_session.IsAuto && tail is FlickNote flick && flick.JudgesAsBarTail)
+				if (!_session.IsAuto && IsFlickTail(tail))
 				{
 					// The input pass sees terminal edges before settling swipes or expiring the tail.
-					flick.AdvanceNote(Frame, offset, settleTimeout: false);
+					tail.AdvanceNote(Frame, offset, settleTimeout: false);
 				}
 				else
 				{
@@ -518,8 +527,8 @@ namespace Sekai.Core.Live
 						continue;
 					}
 
-					// 只处理LongHoldCombo
-					if (childNote is LongHoldCombo holdCombo && childNote.State != NoteState.Done)
+					// 只处理LongHoldCombo；谱面标明要判的点自己判，不在这里静默结束
+					if (childNote is LongHoldCombo { JudgesByBarContact: false } holdCombo && childNote.State != NoteState.Done)
 					{
 						// 检查该combo点是否到达判定时间
 						if (childNote.MusicScoreInfo.time <= Frame.time)
@@ -588,12 +597,12 @@ namespace Sekai.Core.Live
 
 		/// <summary>
 		/// A decorative bar takes no input itself, but the note at its end is a real note of its
-		/// own kind (flick, slide, rub) and has to stay playable. Such a bar therefore keeps being
-		/// fed to the judgement list even though it is decoration.
+		/// own kind (flick, slide, rub) and has to stay playable, and so do the points the chart plays
+		/// on it. Such a bar therefore keeps being fed to the judgement list even though it is decoration.
 		/// </summary>
 		private static bool PlayableTailOf(NoteBase note)
 		{
-			return note is LongNote bar && bar.TailNote is NoteBase tail && tail.HasJudgment;
+			return note is LongNote bar && (bar.TailNote is NoteBase { HasJudgment: true } || bar.HasBarContactPoints);
 		}
 
 		internal void Spawn(NoteBase note)

@@ -135,7 +135,7 @@ namespace Sekai.Core.Live
 						}
 						flick.SettleNextRushHead(Frame.time);
 						break;
-					case FrictionFlickNote traceFlick:
+					case FrictionFlickNote { JudgesAsFlickTail: false } traceFlick:
 						bool hasContact = false;
 						foreach (InputTmp input in _input.ActiveInputs)
 						{
@@ -377,14 +377,20 @@ namespace Sekai.Core.Live
 			for (int n = _input.JudgmentNotes.Count - 1; n >= 0; n--)
 			{
 				NoteBase note = _input.JudgmentNotes[n];
-				if (note == null || note.State == NoteState.Done || note is LongHoldCombo or NextRushDamageNote
-					|| note is FlickNote { IsNextRushHead: true } or FrictionFlickNote
+				if (note == null || note.State == NoteState.Done || note is LongHoldCombo { JudgesByBarContact: false } or NextRushDamageNote
+					|| note is FlickNote { IsNextRushHead: true } or FrictionFlickNote { JudgesAsFlickTail: false }
 					|| note is NormalNote { IsIndependentRelease: true }
 					|| LiveCandidatePipeline.IsPressStep(note)) continue;
-				if (note is FlickNote flickTail && flickTail.JudgesAsBarTail)
+				FlickTailJudge tailJudge = note switch
 				{
-					DriveFlickTail(flickTail);
-					if (flickTail.State == NoteState.Done) _input.JudgmentNotes.RemoveAt(n);
+					FlickNote { JudgesAsFlickTail: true } flickTail => flickTail.TailJudge,
+					FrictionFlickNote { JudgesAsFlickTail: true } frictionTail => frictionTail.TailJudge,
+					_ => null,
+				};
+				if (tailJudge != null)
+				{
+					DriveFlickTail(note, tailJudge);
+					if (note.State == NoteState.Done) _input.JudgmentNotes.RemoveAt(n);
 					continue;
 				}
 				int barInput = note is LongNote longNote ? PickBarInput(longNote) : -1;
@@ -422,9 +428,8 @@ namespace Sekai.Core.Live
 		/// much as a swipe, and the final sample of a lift may be off the playfield - and then closes the
 		/// frame so a finger that sent nothing counts as gone (<see cref="FlickTailJudge"/>).
 		/// </summary>
-		private void DriveFlickTail(FlickNote tail)
+		private void DriveFlickTail(NoteBase tail, FlickTailJudge judge)
 		{
-			FlickTailJudge judge = tail.TailJudge;
 			// Remove canceled contacts before any other swipe can settle the armed candidates.
 			foreach (int touchId in _canceledTouches)
 				judge.Cancel(touchId);

@@ -103,8 +103,8 @@ namespace Sekai.Live
 			NoteList ??= new List<NoteBase> { this };
 			ViewNoteList ??= new List<INote> { this };
 			connectionNote.speedRatio = speedRatio;
-			// 继承父note的装饰属性
-			connectionNote.SetDecoration(IsDecoration);
+			// 继承父note的装饰属性；谱面标明在装饰条上也要判的点除外
+			connectionNote.SetDecoration(IsDecoration && !connectionNote.JudgedOnDecoration);
 			NoteList.Add(connectionNote);
 			ViewNoteList.Add(connectionNote);
 			if (shapesLine) LineNoteList.Add(connectionNote);
@@ -120,8 +120,8 @@ namespace Sekai.Live
 
 			NoteList ??= new List<NoteBase> { this };
 			longHoldCombo.speedRatio = speedRatio;
-			// 继承父note的装饰属性
-			longHoldCombo.SetDecoration(IsDecoration);
+			// 继承父note的装饰属性；谱面标明在装饰条上也要判的点除外
+			longHoldCombo.SetDecoration(IsDecoration && !longHoldCombo.JudgedOnDecoration);
 			// The point sits on the bar's lane, so it has to judge against the bar's lane too: the
 			// constructor left it at lane zero, which is why points on any other lane never matched.
 			longHoldCombo.LaneStart = LaneStart;
@@ -216,7 +216,7 @@ namespace Sekai.Live
 			}
 
 			// The judged-point list is derived from NoteList and its ordering.
-			_judgedPoints = null;
+			ForgetJudgedPoints();
 		}
 
 		private void ApplyToChildNotes(Action<NoteBase> apply)

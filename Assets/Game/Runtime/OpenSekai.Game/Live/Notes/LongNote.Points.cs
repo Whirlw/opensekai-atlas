@@ -12,8 +12,9 @@ namespace Sekai.Live
 		internal bool HasTailLinkedComboPoints => !IsDecoration && LinkedPointTail != null
 			&& NoteList?.Exists(IsTailLinkedPoint) == true;
 
-		private static bool IsTailLinkedPoint(NoteBase point) => point is HoldPointNote { UsesHoldPointJudgment: true, HasJudgment: true }
-			or ConnectionNote { IsConnectedVisibleTick: true };
+		// A point played on a decorative bar is judged by contact alone and never waits for the tail.
+		private static bool IsTailLinkedPoint(NoteBase point) => point is HoldPointNote { JudgesByBarContact: false }
+			and (HoldPointNote { UsesHoldPointJudgment: true, HasJudgment: true } or ConnectionNote { IsConnectedVisibleTick: true });
 
 		public void SetComboTail(NoteBase tail) => _comboTail = tail;
 
@@ -51,7 +52,7 @@ namespace Sekai.Live
 			bool pending = false;
 			foreach (var note in NoteList)
 			{
-				if (note == null || note.ParentNote != this || note.State == NoteState.Done) continue;
+				if (note == null || note.ParentNote != this || note.State == NoteState.Done || !IsTailLinkedPoint(note)) continue;
 				if (note is ConnectionNote { IsConnectedVisibleTick: true } tick)
 				{
 					if (tail.State == NoteState.Done) tick.Terminate();
@@ -88,7 +89,7 @@ namespace Sekai.Live
 			}
 		}
 
-		private void ConnectionNoteAutoJudgment(MusicScoreInfo currentFrameInfo)
+		private protected void ConnectionNoteAutoJudgment(MusicScoreInfo currentFrameInfo)
 		{
 			// A carrier never settles its head, so "the head was answered" cannot be the gate there:
 			// the points it carries are exactly what it exists for.
@@ -113,8 +114,32 @@ namespace Sekai.Live
 		/// </summary>
 		internal List<NoteBase> JudgedPoints => _judgedPoints ??= BuildJudgedPoints();
 
+		private bool _hasBarContactPoints;
+
+		/// <summary>Drops the cached point list and what was learned while building it; both are rebuilt on use.</summary>
+		private void ForgetJudgedPoints()
+		{
+			_judgedPoints = null;
+			_hasBarContactPoints = false;
+		}
+
+		/// <summary>
+		/// A decorative bar carries points the player plays by touching it
+		/// (<see cref="HoldPointNote.JudgesByBarContact"/>), so it needs a slot in the judgement list even
+		/// though the bar itself takes no input.
+		/// </summary>
+		internal bool HasBarContactPoints
+		{
+			get
+			{
+				_ = JudgedPoints;
+				return _hasBarContactPoints;
+			}
+		}
+
 		private List<NoteBase> BuildJudgedPoints()
 		{
+			_hasBarContactPoints = false;
 			var points = new List<NoteBase>();
 			if (NoteList == null)
 			{
@@ -135,6 +160,7 @@ namespace Sekai.Live
 				}
 
 				points.Add(part);
+				_hasBarContactPoints |= part is HoldPointNote { JudgesByBarContact: true };
 			}
 
 			return points;

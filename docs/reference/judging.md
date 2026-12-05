@@ -60,7 +60,7 @@
 
 ## 装饰条（Guide）怎么判
 
-装饰条不判、也不接输入；末端如果放了可判定的音符，它按独立单键身份参与判定。规则（含谱面 `isDecoration` 标志的处理）见[判定规则设计 · 判定与可见是两个独立标志](../architecture/judging-design.md#41-判定与可见是两个独立标志)。真实谱面驱动用例：`Assets/Tests/EditMode/Live/DecorationTailFromChartTests.cs`（夹具 `Tools/fixtures/deco-tail-test10/score.json`）。
+装饰条不判、也不接输入；末端如果放了点按类的可判定音符，它按独立单键身份参与判定；划键末端按长条尾划键判（不需要按下，`Long_End_Flick` 窗口）。谱面给条上的点标了 `judgedOnDecoration` 时，这个点是真实点：目标时刻前后 ±83.3 ms 内有手指落在条身上即 Perfect，否则 Miss。规则（含谱面 `isDecoration` 标志的处理）见[判定规则设计 · 判定与可见是两个独立标志](../architecture/judging-design.md#41-判定与可见是两个独立标志)。真实谱面驱动用例：`Assets/Tests/EditMode/Live/DecorationTailFromChartTests.cs`（夹具 `Tools/fixtures/deco-tail-test10/score.json`）。
 
 ## 摩擦与隐藏（Friction / FrictionHide）
 

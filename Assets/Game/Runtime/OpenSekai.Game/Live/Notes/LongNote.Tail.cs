@@ -18,13 +18,12 @@ namespace Sekai.Live
 		internal NoteBase TailNote => Tail.EndNote ?? childNote;
 
 		/// <summary>
-		/// An end note that grades itself and does not end its bar: a rub, a rub flick, and the flick that
-		/// ends a bar the player holds (FlickTailJudge). A flick ending a decorative bar is not one of them -
-		/// it is played as a plain single flick.
+		/// An end note that grades itself and does not end its bar: a rub, a rub flick, and a flick end
+		/// (FlickTailJudge), on a decorative bar as much as on one the player holds.
 		/// </summary>
 		internal static bool IsIndependentTail(NoteBase note) =>
 			note is FrictionFlickNote || note is FrictionNote and not FrictionHideNote
-			|| note is FlickNote { GradesAsBarPart: true };
+			|| note is FlickNote { ParentRole: NoteParentRole.Tail };
 
 		internal bool HasIndependentTail => IsIndependentTail(TailNote);
 

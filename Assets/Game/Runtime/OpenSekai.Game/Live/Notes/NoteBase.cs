@@ -465,6 +465,16 @@ namespace Sekai.Live
 			set;
 		}
 
+		/// <summary>
+		/// The chart marks this interior point as played even on a decorative bar (a guide or a bar flagged
+		/// as decoration). It then keeps its own judgement instead of inheriting the bar's decoration, and is
+		/// judged by contact with the moving bar (<see cref="HoldPointNote"/>).
+		/// </summary>
+		[JsonIgnore]
+		public bool JudgedOnDecoration { get; private set; }
+
+		public void SetJudgedOnDecoration(bool judged) => JudgedOnDecoration = judged;
+
 		[JsonIgnore]
 		public virtual int Id
 		{

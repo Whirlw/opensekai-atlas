@@ -5,12 +5,37 @@ using InputTouchPhase = UnityEngine.InputSystem.TouchPhase;
 namespace Sekai.Live
 {
 	/// <summary>
-	/// How the flick that ends a playable bar grades itself. The bar no longer judges this end: the note
+	/// An end note graded by <see cref="FlickTailJudge"/>: a flick end, and a friction flick end, which the
+	/// original game grades by the same mechanism as a flick end but on its own window.
+	/// </summary>
+	internal interface IFlickTailNote
+	{
+		/// <summary>The swipe length the note asks for, in the same units as a touch delta.</summary>
+		float FlickDistance { get; }
+
+		/// <summary>How early a swipe may be recorded, on the music clock.</summary>
+		float TailEarlySeconds { get; }
+
+		/// <summary>How late a swipe is still graded, on the music clock; past it the end misses.</summary>
+		float TailLateSeconds { get; }
+
+		/// <summary>
+		/// The grade of a swipe at <paramref name="musicTime"/> on the note's own window, or
+		/// <see cref="NoteResult.None"/> outside it.
+		/// </summary>
+		(NoteResult, NoteResultDescription) GradeAsTail(float musicTime, bool trueDirection);
+
+		/// <summary>Writes the judge's verdict and finishes the note.</summary>
+		void FinishAsTail((NoteResult, NoteResultDescription) judgeInfo);
+	}
+
+	/// <summary>
+	/// How the flick (or friction flick) that ends a bar grades itself. The bar no longer judges this end: the note
 	/// is a self-judged tail (like a rub flick end), and this class is its rule.
 	///
 	/// <list type="bullet">
-	/// <item>Inside the flick's own lanes, a swipe faster than 5 cm/s up to 125 ms before the tail time is
-	/// only recorded. That finger is graded 50 ms after it lifts or slides out of the flick's lanes, at that
+	/// <item>Inside the flick's own lanes, a swipe faster than 5 cm/s from the window's early edge (125 ms
+	/// for a flick end, 108.3 ms for a friction flick end) until the tail time is only recorded. That finger is graded 50 ms after it lifts or slides out of the flick's lanes, at that
 	/// moment's offset; if it is still in the lanes when the tail time comes, it is graded right then.</item>
 	/// <item>Each new qualifying swipe of a finger overrides the direction recorded for it.</item>
 	/// <item>When several fingers come due on the same frame, the best grade is kept.</item>
@@ -19,9 +44,6 @@ namespace Sekai.Live
 	/// </summary>
 	internal sealed class FlickTailJudge
 	{
-		/// <summary>How early a swipe may be recorded: the early edge of the end window, 125 ms at 1×.</summary>
-		internal static float EarlySeconds => LongEndJudgement.EarlyGoodSeconds;
-
 		/// <summary>The wait between leaving and grading: three reference frames, 50 ms.</summary>
 		internal static float ReleaseDelaySeconds => LongNote.HoldGraceSeconds;
 
@@ -37,7 +59,8 @@ namespace Sekai.Live
 			public float SwipeTime;
 		}
 
-		private readonly FlickNote _note;
+		private readonly NoteBase _note;
+		private readonly IFlickTailNote _tail;
 		private readonly Finger[] _fingers = new Finger[10];
 		private float? _lastFrameTime;
 
@@ -50,9 +73,10 @@ namespace Sekai.Live
 				? Mathf.Min(now - lastFrameTime, 0.1f)
 				: FlickGesture.REFERENCE_FRAME_SECONDS;
 
-		internal FlickTailJudge(FlickNote note)
+		internal FlickTailJudge(NoteBase note, IFlickTailNote tail)
 		{
 			_note = note;
+			_tail = tail;
 			Reset();
 		}
 
@@ -112,7 +136,7 @@ namespace Sekai.Live
 			}
 
 			// Before the early edge nothing counts, and past the late edge the note's own timeout decides.
-			if (offset < -EarlySeconds || LongEndJudgement.IsPast(offset))
+			if (offset < -_tail.TailEarlySeconds || IsPast(offset))
 			{
 				return;
 			}
@@ -120,7 +144,7 @@ namespace Sekai.Live
 			bool ended = touch.phase == InputTouchPhase.Ended;
 			float moveLane = !float.IsNegativeInfinity(previousLane) || ended ? previousLane : lane;
 			if (InLanes(lane) || (touch.delta.sqrMagnitude > 0f && InLanes(moveLane)))
-				_note.RecordSlideEndInput(LongEndJudgement.LateGoodSeconds);
+				_note.RecordSlideEndInput(_tail.TailLateSeconds);
 
 			if (touch.delta.sqrMagnitude > 0f && InLanes(moveLane))
 			{
@@ -209,9 +233,11 @@ namespace Sekai.Live
 		internal void SettleFrame(float now)
 		{
 			Settle(now, null, false);
-			if (_note.State != NoteState.Done && LongEndJudgement.IsPast(now - _note.MusicScoreInfo.time))
-				_note.FinishAsTail((NoteResult.Miss, NoteResultDescription.None));
+			if (_note.State != NoteState.Done && IsPast(now - _note.MusicScoreInfo.time))
+				_tail.FinishAsTail((NoteResult.Miss, NoteResultDescription.None));
 		}
+
+		private bool IsPast(float offset) => offset > _tail.TailLateSeconds;
 
 		private bool Settle(float now, float? swipeTime, bool swipeTrueDirection)
 		{
@@ -227,7 +253,7 @@ namespace Sekai.Live
 
 			if (swipeTime is float recordedSwipeTime)
 			{
-				best = _note.GradeAsTail(recordedSwipeTime, swipeTrueDirection);
+				best = _tail.GradeAsTail(recordedSwipeTime, swipeTrueDirection);
 				found = best.result != NoteResult.None;
 			}
 
@@ -246,7 +272,7 @@ namespace Sekai.Live
 					continue;
 				}
 
-				(NoteResult result, NoteResultDescription description) grade = _note.GradeAsTail(due, finger.TrueDirection);
+				(NoteResult result, NoteResultDescription description) grade = _tail.GradeAsTail(due, finger.TrueDirection);
 				if (grade.result != NoteResult.None && (!found || grade.result > best.result))
 				{
 					best = grade;
@@ -262,7 +288,7 @@ namespace Sekai.Live
 
 			_note.HasNextRushHit = _note.IsNextRush;
 			_note.TimingSample = bestSample;
-			_note.FinishAsTail(best);
+			_tail.FinishAsTail(best);
 			ClearFingers();
 			return true;
 		}
@@ -276,7 +302,7 @@ namespace Sekai.Live
 		private bool TrySwipe(ref Finger finger, Vector2 delta, float deltaTime, float now, out bool trueDirection)
 		{
 			trueDirection = false;
-			float flickDistance = _note.FlickDistance;
+			float flickDistance = _tail.FlickDistance;
 			if (!finger.WindowStart.HasValue)
 			{
 				finger.WindowStart = now - Mathf.Max(deltaTime, 0f);

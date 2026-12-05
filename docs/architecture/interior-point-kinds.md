@@ -26,7 +26,16 @@
 5. **计分口径一致**：`LiveUtility.CalculateTotalComboCount` 用同一个谓词
    （`LongNote.IsJudgedInteriorPoint`）计数，隐藏点不占份额，所以一次全 Auto 仍是 1,000,000。
 
-NextRUSH+ 原生 Tick 按[原生谱规则](native-next-rush.md)处理。未绑定到长条的独立连接键使用自身车道的接触窗。
+NextRUSH+ 原生 Tick 按[原生谱规则](native-next-rush.md)处理。未绑定到长条的独立连接键使用自身车道的接触窗。所有计分的中间点都按目标时刻前后 ±83.3 ms 的区间判定，不再有「只认过线那一帧」的点（规则版本 6）。
+
+## 装饰条上的点
+
+装饰条（Guide 或谱面标了 `isDecoration` 的条）上的点默认继承装饰，不判、不计分。谱面给点写 `"judgedOnDecoration": true`（`ChartNote.judgedOnDecoration`，缺省不写出）时，预设点和添加点改为真实点，对应上游挂在 Guide 上、没有 `activeHead` 的附着 Tick：
+
+- 不要求条被按住，区间内有手指落在条身当帧的车道范围里即算接触，结算方式与条内点相同（`HoldPointNote.JudgesByBarContact`）。
+- 点自己标了 `isDecoration`，或是隐藏点（`isSkip`）时，这个字段不起作用。转换器生成的自动点仍是装饰。
+- 计入总连击，全 Auto 仍为 1,000,000。装饰条因此要进判定列表（`LongNote.HasBarContactPoints`），自动播放由条自己作答。
+- 旧谱面没有这个字段，行为不变。
 
 ## 特效规则
 
@@ -56,6 +65,8 @@ NextRUSH+ 原生 Tick 按[原生谱规则](native-next-rush.md)处理。未绑�
 三种形态都判、隐藏不判、同位各判一次、两根条各判一次、自动播放只回答判定点；
 用 `Tools/fixtures/grid-connections` 经转换器和 `LiveHarness` 固定：隐藏连接点所在格点有自动点且计入总连击，
 可见连接点和它下面的自动点各判一次、各计一次连击，总连击等于实际判定点数、全 Auto 为 1,000,000。
+
+`Assets/Tests/EditMode/Live/DecorationBarPointTests.cs`（夹具 `Tools/fixtures/decoration-bar-points`）：装饰条上的真实点。
 
 回归：`AutoplayFrameSkipTests`（DEINOS 整曲丢帧仍 1,000,000）、
 `RuntimeChartConverterTests`（本条自己的连接点所在格点也生成自动点，别人的位置同样不避让）、

@@ -26,6 +26,8 @@
 | Tail | Tap、Flick、Trace、TraceFlick、Release |
 | 中间或独立接触键 | Tick |
 
+判定上有一处有意的偏离：上游只在 Tick 到拍那一帧检查接触，本引擎在目标时刻前后 ±83.3 ms 内都接受接触（规则版本 6，见[原生加载](native-next-rush.md)）。TailFlick 与上游一致，不论挂在什么条下都不需要按下，用长条尾划键窗口。
+
 候选实体仍需通过字段、值域与引用图检查。预检报告 `NextRushCompatibility.Analyze` 可直接用于不可播放的谱面，提供 revision、每个实体类型的数量、分类及预检阻塞原因。成功编译后的 `RuntimeChartDefinition.NextRushCompatibility` 保留该报告。
 
 ## 输入字段与缺省值

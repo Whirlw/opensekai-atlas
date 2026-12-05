@@ -502,9 +502,11 @@ namespace OpenSekai.Infrastructure.Charts
                         note = new FrictionFlickNote(info, id, a, b, NoteCategory.Flick, 1, type, direction,
                             flick, Offset(NoteCategory.Flick), isTraceFlickOwner: true); break;
                     case "FlickNote": case "TailFlickNote": case "HeadFlickNote":
+                        // Upstream swipes every tail flick without a press, on a guide or on no bar.
                         note = new FlickNote(info, id, a, b, NoteCategory.Flick, 1, type, direction,
                             Offset(NoteCategory.Flick), flick,
-                            isNextRushHead: kind == "HeadFlickNote" || activeHead && !fake && kind == "FlickNote"); break;
+                            isNextRushHead: kind == "HeadFlickNote" || activeHead && !fake && kind == "FlickNote",
+                            isNextRushTailFlick: kind == "TailFlickNote" && !fake); break;
                     case "DamageNote":
                         note = new NextRushDamageNote(info, id, a, b); break;
                     case "TransientHiddenDamageTickNote":
@@ -1084,8 +1086,9 @@ namespace OpenSekai.Infrastructure.Charts
                 if (kind == "TickNote")
                 {
                     var hold = AttachmentHold(entity, attachment.head, attachment.tail);
+                    if (hold == null) roots.Add(note);
                     // A visible tick at a graph arm's end must still receive input after the body ends.
-                    if (hold is GuideNote { IsFakeHold: true }
+                    else if (hold is GuideNote { IsFakeHold: true }
                         || attachment.head == attachment.tail && _graphNodes.Contains(attachment.head)
                             && note.MusicScoreInfo.time == hold.ChildNote.MusicScoreInfo.time)
                     {
@@ -1298,7 +1301,7 @@ namespace OpenSekai.Infrastructure.Charts
                         throw Invalid("附着判定点与分支判定区间不一致");
                     return branch;
                 }
-                if (_crossChainGuides.ContainsKey((head, tail))) throw Unsupported("装饰段上的附着判定点");
+                if (_crossChainGuides.ContainsKey((head, tail))) return DecorativeSegmentTick(entity, active);
                 _outgoingBars.TryGetValue(head, out var outgoing);
                 LongNote incoming = null;
                 if (head == tail) _incomingBars.TryGetValue(head, out incoming);
@@ -1306,9 +1309,18 @@ namespace OpenSekai.Infrastructure.Charts
                 if (active != null && (!_activeSections.TryGetValue(active, out root)
                     || root != outgoing && root != incoming))
                     throw Unsupported("附着判定点的独立判定区间");
-                if (!IsTickHold(root)) throw Unsupported("装饰段上的附着判定点");
+                if (!IsTickHold(root)) return DecorativeSegmentTick(entity, active);
                 return root;
             }
+
+            /// <summary>
+            /// A visible tick attached to a guide with no head of its own belongs to no bar. Upstream plays
+            /// it by contact alone, on the guide's path at its time, so it stays a root and takes input
+            /// along its attachment (<see cref="BindConnectorTickInputPaths"/>). Null tells the caller so;
+            /// a hidden tick there has no upstream meaning this engine knows and is still refused.
+            /// </summary>
+            private static LongNote DecorativeSegmentTick(NextRushEntity entity, NextRushEntity active) =>
+                active == null && Kind(entity) == "TickNote" ? null : throw Unsupported("装饰段上的附着判定点");
 
             private static bool IsTickHold(LongNote bar) => bar != null
                 && (bar is not GuideNote guide || guide.IsFakeHold);

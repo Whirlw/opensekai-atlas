@@ -1,0 +1,20 @@
+{
+  "VersionCode": 10000,
+  "MusicScoreTicksMax": 5280,
+  "MusicScoreEventDataList": [
+    { "id": 1, "ticks": 0, "eventType": 0, "changeValue": 120.0 }
+  ],
+  "EventArray": [],
+  "NoteList": [
+    { "id": 1, "ticks": 480, "laneStart": 1, "laneEnd": 3, "category": 1, "type": 0, "speedRatio": 1.0, "noteLineType": 1, "noteBaseType": 2, "previousConnectionId": -1, "nextConnectionId": 2, "isDecoration": true },
+    { "id": 2, "ticks": 960, "laneStart": 5, "laneEnd": 7, "category": 2, "type": 0, "speedRatio": 1.0, "noteLineType": 1, "noteBaseType": 5, "previousConnectionId": 1, "nextConnectionId": 3, "judgedOnDecoration": true },
+    { "id": 3, "ticks": 1440, "laneStart": 5, "laneEnd": 7, "category": 12, "type": 0, "speedRatio": 1.0, "noteLineType": 1, "noteBaseType": 7, "previousConnectionId": 2, "nextConnectionId": 4, "judgedOnDecoration": true },
+    { "id": 4, "ticks": 1920, "laneStart": 5, "laneEnd": 7, "category": 0, "type": 0, "speedRatio": 1.0, "noteLineType": 1, "noteBaseType": 1, "previousConnectionId": 3, "nextConnectionId": -1 },
+    { "id": 10, "ticks": 2400, "laneStart": 8, "laneEnd": 10, "category": 1, "type": 0, "speedRatio": 1.0, "noteLineType": 1, "noteBaseType": 2, "previousConnectionId": -1, "nextConnectionId": 11, "isDecoration": true },
+    { "id": 11, "ticks": 2880, "laneStart": 8, "laneEnd": 10, "category": 2, "type": 0, "speedRatio": 1.0, "noteLineType": 1, "noteBaseType": 5, "previousConnectionId": 10, "nextConnectionId": 12 },
+    { "id": 12, "ticks": 3360, "laneStart": 8, "laneEnd": 10, "category": 0, "type": 0, "speedRatio": 1.0, "noteLineType": 1, "noteBaseType": 1, "previousConnectionId": 11, "nextConnectionId": -1 },
+    { "id": 20, "ticks": 3840, "laneStart": 1, "laneEnd": 3, "category": 9, "type": 0, "speedRatio": 1.0, "noteLineType": 1, "noteBaseType": 10, "previousConnectionId": -1, "nextConnectionId": 21 },
+    { "id": 21, "ticks": 4320, "laneStart": 1, "laneEnd": 3, "category": 2, "type": 0, "speedRatio": 1.0, "noteLineType": 1, "noteBaseType": 5, "previousConnectionId": 20, "nextConnectionId": 22, "judgedOnDecoration": true },
+    { "id": 22, "ticks": 4800, "laneStart": 1, "laneEnd": 3, "category": 0, "type": 0, "speedRatio": 1.0, "noteLineType": 1, "noteBaseType": 1, "previousConnectionId": 21, "nextConnectionId": -1 }
+  ]
+}

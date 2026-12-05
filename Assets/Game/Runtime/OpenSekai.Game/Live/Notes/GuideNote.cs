@@ -178,6 +178,12 @@ namespace Sekai.Live
 				return false;
 			}
 
+			// Points the chart plays on the guide are answered by autoplay like any bar's points.
+			if (HasBarContactPoints)
+			{
+				ConnectionNoteAutoJudgment(currentFrameInfo);
+			}
+
 			// A guide note is not scored, but a bar that starts with one can still end with a real key.
 			// Autoplay has no finger to swipe with, so the tail has to be judged here or that key is
 			// the only note in the chart which autoplay can never hit.

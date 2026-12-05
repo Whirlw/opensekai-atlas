@@ -78,7 +78,8 @@ namespace Sekai
 
 					return isCritical ? JudgeFrameType.Long_Critical : JudgeFrameType.Long;
 				case NoteCategory.Flick:
-					if (hasParent)
+					// Every flick end uses the bar-end table, a decorative bar's and a lone NextRUSH+ tail flick's too.
+					if (hasParent || note is FlickNote { JudgesAsFlickTail: true })
 					{
 						return isCritical ? JudgeFrameType.Long_End_Flick_Critical : JudgeFrameType.Long_End_Flick;
 					}

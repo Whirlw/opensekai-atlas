@@ -92,7 +92,7 @@ namespace OpenSekai.Tests.EditMode.Live
 			Arrange();
 			Assert.That(_bar.TailBehaviour, Is.SameAs(SelfJudgedTail.Instance));
 			Assert.That(_bar.HasIndependentTail, Is.True);
-			Assert.That(Tail.JudgesAsBarTail, Is.True);
+			Assert.That(Tail.JudgesAsFlickTail, Is.True);
 		}
 
 		[TestCase(0f)]
