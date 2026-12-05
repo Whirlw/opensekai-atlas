@@ -229,7 +229,8 @@ namespace OpenSekai.Tests.PlayMode
                 ["name"] = Guid.NewGuid().ToString("N"),
                 ["engine"] = new JObject { ["name"] = SonolusLevelInstaller.SUPPORTED_ENGINE },
                 ["data"] = new JObject { ["url"] = "/chart" },
-                ["bgm"] = new JObject { ["url"] = "/music" }
+                ["bgm"] = new JObject { ["url"] = "/music" },
+                ["preview"] = new JObject { ["url"] = "/preview" }
             };
             var details = SonolusLevelDetails.From(new JObject { ["item"] = item });
             var screen = ServerScreen.Create();
@@ -247,6 +248,39 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(actions.Find("Play").GetComponentInChildren<TMP_Text>().text, Is.EqualTo("临时游玩"));
                 Assert.That(actions.Find("Download").GetComponentInChildren<TMP_Text>().text, Is.EqualTo("下载"));
                 Assert.That(actions.Find("State").GetComponent<TMP_Text>().text, Does.Contain("曲包加入曲库"));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator LevelWithOnlyItsMusicHasNoPreview()
+        {
+            var address = SonolusServerAddress.Parse("example.invalid");
+            var session = new SonolusSession(new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl), address);
+            var item = new JObject
+            {
+                ["name"] = Guid.NewGuid().ToString("N"),
+                ["engine"] = new JObject { ["name"] = SonolusLevelInstaller.SUPPORTED_ENGINE },
+                ["data"] = new JObject { ["url"] = "/chart" },
+                ["bgm"] = new JObject { ["url"] = "/music" }
+            };
+            var details = SonolusLevelDetails.From(new JObject { ["item"] = item });
+            var screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                using var page = new SonolusLevelPage(screen, session, details.Level, (_, __) => UniTask.FromResult(details));
+                page.OnShown();
+                yield return null;
+
+                var preview = page.Root.Find("Main/Left/Preview");
+                Assert.That(screen.Preview.IsLoading || screen.Preview.IsPlaying, Is.False, "the full song is not downloaded to preview");
+                Assert.That(preview.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("无试听"));
+                preview.GetComponent<Button>().onClick.Invoke();
+                Assert.That(screen.Preview.IsLoading, Is.False, "pressing it does not fetch the music either");
             }
             finally
             {

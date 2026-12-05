@@ -409,6 +409,9 @@ namespace Sekai.Live
 		/// <summary>The hold effects, for a dynamic stage that plays them from its own engine.</summary>
 		internal LongTapEffectView LongTapEffect => _longTapEffectView;
 
+		/// <summary>The camera the hit effects are drawn by, which a dynamic stage lines up with its own lanes.</summary>
+		internal Camera EffectCamera => effectCamera;
+
 		public override void NativeHitSound(NoteBase note, string cue) => _tapEffect?.PlayNativeCue(note, cue);
 
 		internal override void JudgmentInputFeedback(NoteBase note) => _tapEffect?.JudgmentInputFeedback(note, HapticCheck);

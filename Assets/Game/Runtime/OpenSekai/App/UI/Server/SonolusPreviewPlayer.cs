@@ -11,8 +11,8 @@ using UnityEngine.Networking;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// Plays a level's preview clip from the server (falling back to the start of its music when
-    /// the server has no preview). The clip is downloaded to the cache, decoded by Unity and looped
+    /// Plays a level's preview clip from the server. A level with only its full music has no preview:
+    /// the whole song is not downloaded to listen to. The clip is downloaded to the cache, decoded by Unity and looped
     /// at the 音乐音量 setting with a short fade at each end. A whole song can loop back to a point
     /// past the silence ahead of it rather than to its start.
     /// </summary>
@@ -46,7 +46,7 @@ namespace OpenSekai.App.UI
 
         internal bool IsLoading => _load != null;
 
-        internal void Play(SonolusServerAddress server, SonolusLevel level) => Play(server, level?.Preview ?? level?.Bgm, 0f, 0f);
+        internal void Play(SonolusServerAddress server, SonolusLevel level) => Play(server, level?.Preview, 0f, 0f);
 
         /// <param name="startSeconds">Where in the clip to start, as for a whole song with a preview point; <paramref name="loopStartSeconds"/> when past its end.</param>
         /// <param name="loopStartSeconds">Where the clip restarts after its end, as past a song's leading silence; 0 when past its end.</param>
@@ -102,7 +102,7 @@ namespace OpenSekai.App.UI
                 AudioType type = extension == ".ogg" ? AudioType.OGGVORBIS : extension == ".wav" ? AudioType.WAV : AudioType.MPEG;
                 string directory = Path.Combine(Application.temporaryCachePath, "SonolusPreview");
                 path = Path.Combine(directory, Guid.NewGuid().ToString("N") + extension);
-                // opensekai.com previews the whole song, several megabytes: written on a worker thread.
+                // A long preview can be several megabytes: written on a worker thread.
                 string file = path;
                 await UniTask.RunOnThreadPool(() =>
                 {
@@ -112,8 +112,8 @@ namespace OpenSekai.App.UI
 
                 using (UnityWebRequest request = UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri, type))
                 {
-                    // Streamed from the file as it plays: decoding a whole song (opensekai.com previews
-                    // the full track) took 115–250 ms of the frame that took the clip, even kept compressed.
+                    // Streamed from the file as it plays: decoding a whole song in one go took 115–250 ms
+                    // of the frame that took the clip, even kept compressed.
                     ((DownloadHandlerAudioClip)request.downloadHandler).streamAudio = true;
                     UnityWebRequestAsyncOperation operation = request.SendWebRequest();
                     while (!operation.isDone)

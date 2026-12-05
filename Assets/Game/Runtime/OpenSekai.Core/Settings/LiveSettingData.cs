@@ -155,6 +155,12 @@ namespace Sekai
 		public int FrameRateLimit { get; set; }
 
 		/// <summary>
+		/// Render resolution for live play, as a cap on the screen's short edge in pixels. 0 picks a size from
+		/// the screen density, -1 keeps the native size. The runtime limits this to the supported choices.
+		/// </summary>
+		public int RenderResolution { get; set; }
+
+		/// <summary>
 		/// Judge an input at the frame it was read (legacy) instead of at the moment the touch was sampled.
 		/// The legacy path multiplies the touch latency by one frame time and therefore shrinks it 60x;
 		/// it is kept for players who prefer that feel.
@@ -287,10 +293,11 @@ namespace Sekai
 			UseAllPerfectEffect = true;
 			QualityType = MVQualityType.Default;
 			FrameRateLimit = 0;
+			RenderResolution = 0;
 			UseLegacyJudgeTiming = false;
 			UseFramePressMatching = false;
 			PreferNoteFaceOnSameBeat = true;
-			NoteEffect = 0;
+			NoteEffect = 1;
 			_noteShowRate = 0f;
 			FeverEffectTypeIndex = 0;
 			UseSimultaneousPushingLine = true;
