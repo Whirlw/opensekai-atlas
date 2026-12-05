@@ -34,20 +34,20 @@
 | `se_live_great` | `audio.great` | 普通单点 GREAT。 |
 | `se_live_good` | `audio.good` | 普通单点 GOOD。 |
 | `se_live_critical` | `audio.critical` | critical 普通单点的判定反馈。 |
-| `se_live_long` | `audio.long` | 普通长条被按住时启动的持续音。 |
-| `se_live_long_critical` | `audio.longCritical` | critical 长条被按住时启动的持续音。 |
+| `se_live_long` | `audio.long` | 普通长条被按住时启动的持续音，摩擦起点和隐藏起点的长条也用它。 |
+| `se_live_long_critical` | `audio.longCritical` | critical 长条被按住时启动的持续音，摩擦起点和隐藏起点的长条也用它。 |
 | `se_live_connect` | `audio.connect` | 普通连接点的判定反馈。 |
 | `se_live_connect_critical` | `audio.connectCritical` | critical 连接点的判定反馈。 |
 | `se_live_flick` | `audio.flick` | 普通划键及普通摩擦划键的判定反馈。 |
 | `se_live_flick_critical` | `audio.flickCritical` | critical 划键及 critical 摩擦划键的判定反馈。 |
-| `se_live_trace` | `audio.trace` | 普通摩擦音符的判定反馈，同时用于普通摩擦长条的保持音。 |
-| `se_live_trace_critical` | `audio.traceCritical` | critical 摩擦音符的判定反馈，同时用于 critical 摩擦长条的保持音。 |
+| `se_live_trace` | `audio.trace` | 普通摩擦音符的判定反馈（含摩擦长条的起手）。 |
+| `se_live_trace_critical` | `audio.traceCritical` | critical 摩擦音符的判定反馈（含摩擦长条的起手）。 |
 
-普通单点按判定等级选择 `perfect` / `great` / `good`；其他类型主要按音符类别和 critical 类型选音，不应假设所有音符都根据等级使用这三个 cue。`Bad`、`Miss`、`Pass` 和未产生判定的事件不播放命中音；隐藏摩擦保持音不播放。配对音符的声音还可能被去重。
+普通单点按判定等级选择 `perfect` / `great` / `good`；其他类型主要按音符类别和 critical 类型选音，不应假设所有音符都根据等级使用这三个 cue。`Bad`、`Miss`、`Pass` 和未产生判定的事件不播放命中音；隐藏摩擦没有命中音，但它起头的长条按住时照样放长条持续音。配对音符的声音还可能被去重。
 
 ### 长条和摩擦持续音：当前实现限制
 
-`se_live_long`、`se_live_long_critical`、`se_live_trace`、`se_live_trace_critical` 在长条保持时由 `LongTapEffectView` 启动，并在实际松开、音符移除或清理时停止；短暂离开后仍在宽限期内时不会重新启动。它们的用途是持续伴随按住的声音，可以设计为首尾自然衔接的循环素材。长条端点判定音是另一条反馈，不应把 `se_live_long` 当成只在起始播放的短音。
+`se_live_long`、`se_live_long_critical` 在长条保持时由 `LongTapEffectView` 启动（不论条的起点类别），并在实际松开、音符移除或清理时停止；短暂离开后仍在宽限期内时不会重新启动。它们的用途是持续伴随按住的声音，可以设计为首尾自然衔接的循环素材。长条端点判定音是另一条反馈，不应把 `se_live_long` 当成只在起始播放的短音。
 
 **长按音以循环方式播放**：`SoundManager.PlayHoldLoop` 以 `loop: true` 请求播放，按住期间重新请求时会续上循环。WAV 文件内的循环点是否被读取没有核实，代码发出停止时也没有专门的淡出，所以素材要做成整段无缝循环，并在实际游戏版本里试听按住和松手的听感。
 
