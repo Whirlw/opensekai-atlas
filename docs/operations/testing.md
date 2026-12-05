@@ -135,11 +135,10 @@ EditMode：
 - `LiveContextTests`：`LiveContext.FromRetainedBoot()` 把 `UserDataManager`、`EntryPoint.PlayMode`、`PlaySessionContext` 的五个事实逐项抄进上下文；缺 Boot 时其余字段仍完整，null 会话字段降级成空串，两次读取互不影响。用例在 `[SetUp]/[TearDown]` 里存旧值并写回，不会污染同一进程里的其它用例。
 - `Resources/GeneratedAssetSaveGuardTests` 覆盖四个思源字体和 TMP 的 LiberationSans 后备字体，包括有意重烘的保存范围、预烘省略号的构建设置，以及真实字体写入新字后的磁盘哈希和内存还原。**动到 `GeneratedAssetSaveGuard`、字体资产或清单时必须跑它**。
 - `Resources/ResourceCatalogTests`：`ResourceCatalog` 里每条固定 `Resources` 路径都能加载、类型正确、回退只在主路径失败时生效；另含两条字体相关断言——`Fonts/SourceHanSansSC-Medium` 能被 TMP 建成字面、以及 `LibraryUi.EnsureRequiredGlyphs` 能对三条来源（bundled / OS / 项目资产）补上省略号字形。项目 SDF 资产在用例里是**克隆**后操作的，避免编辑器回写被跟踪的 `.asset`。
-- `Sonolus/OpenSekaiSiteTests`：opensekai.com 的广场条目、详情、筛选参数、下载链接只认本谱面和站方存储、入库目录 `opensekai-<id>` 不与网页下载的 `server-<n>` 相撞、Ranked 键为 `os-<id>`、更新在原目录换下旧曲包并记下版本、按版本号或公开谱面判断过时。`Sonolus/ServerAddressClassifierTests` 固定添加服务器时的类型判断。改 `Infrastructure/OpenSekaiSite/`、`App/Server/ServerAddressClassifier.cs`、`SongPackageManager.ReplaceWithZipAsync` 或 `SongPackageManager.ImportOpenSekaiZipAsync` 后必须跑。联网的 `BrowsesAndInstallsFromTheLiveSite` 为 `[Explicit]`，会给网站计一次下载。
+- `Sonolus/ServerAddressClassifierTests` 固定添加服务器时的类型判断，opensekai.com 不经询问直接算网站。`Packages/ChartRankPreviewTests` 固定 Ranked 检查在服务器出错时保留已有判定，以及 opensekai.com 谱面的检查不发请求。改 `App/Server/ServerAddressClassifier.cs` 或 `Infrastructure/Packages/ChartRankLookup.cs` 后必须跑。
 
 PlayMode：
 
-- `OpenSekaiPagesTests`：游戏内 opensekai.com 谱面广场的筛选、搜索与返回清除搜索，详情页的署名、分区与标签换行，旧版本副本显示「更新」，以及从服务器页点开时分步构建（列出要等网格建完）（接口应答为桩，不联网）。改 `OpenSekaiBrowsePage`、`OpenSekaiChartPage`、`SonolusLevelTile` 或 `ServerScreen.FinishStepsAsync` 后必须跑。`AndroidImageDecoder` 只在安卓播放器里生效，编辑器测试覆盖不到，改它要上真机看封面和 `[LongFrame]`。
 - `ServerEditPanelTests`：服务器卡 ⋯ 菜单的「编辑」打开添加服务器卡并填好现有名称和地址，只改名不联网，改成 opensekai.com 后按网站保存，再点「添加服务器」时卡片回到添加状态（临时服务器列表，不写 `persistentDataPath`）。改 `ServerAddPanel`、`ServerActionsPanel` 或 `ServerRegistry.TryUpdate` 后跑。
 - `LibrarySmokeTests.LibrarySceneBootsAndShowsThePage`：载入 `Assets/Game/Scenes/Library.unity`，等 `LibraryScreen` 起来并断言 `IsReady` 与 `ScreenManager.ExistsInstance`。单独跑 0.43 s，不依赖同一轮里前面的用例留下的场景。
 - `LibrarySmokeTests.InterruptedSonolusUpdateLeavesTheOldPackagePlayableFromTheLibrary` 用四秒短谱验证曲库开局、自动判定、满分结算、返回曲库和释放音频。服务器往返和音频预设也用短谱完成真实播放。

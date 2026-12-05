@@ -242,18 +242,8 @@ namespace OpenSekai.Tests.EditMode.Packages
         [TestCase("quality", true)]
         [TestCase("beginner", false)]
         [TestCase("abstract", false)]
-        public void DetailAndDownloadMetadataAgreeOnRankedContentAndLevel(string zone, bool ranked)
+        public void DownloadLabelsGiveRankedContentAndLevel(string zone, bool ranked)
         {
-            // Shaped like opensekai.com/web-api/chart.php, which the new site reads.
-            string json = "{\"ok\":true,\"data\":{\"chart\":{\"id\":761,\"title\":\"曲\",\"difficulty\":\"master\",\"playLevel\":34,"
-                + "\"zone\":\"" + zone + "\",\"tags\":[]},\"detail\":{\"revision\":1}}}";
-            var verdict = ChartRankCache.ParseChart(json, "761");
-            Assert.That(verdict.Ranked, Is.EqualTo(ranked));
-            Assert.That(verdict.Level, Is.EqualTo(34));
-            Assert.That(ChartRankCache.ParseChart(json, "99"), Is.Null, "an answer about another chart");
-            Assert.That(ChartRankCache.ParseChart(json.Replace("\"ok\":true", "\"ok\":false"), "761"), Is.Null);
-            Assert.That(ChartRankCache.ParseChart(json.Replace("\"playLevel\":34", "\"playLevel\":\"34\""), "761"), Is.Null);
-            Assert.That(ChartRankCache.ParseChart("{\"ok\":true,\"data\":[]}", "761"), Is.Null);
             Assert.That(ChartRankCache.FromWeb("unknown", 34, "file"), Is.Null);
             var snapshot = ChartRankCache.FromWeb(zone, 34, "file");
             Assert.That(snapshot.Matches("file", 34), Is.EqualTo(ranked));
