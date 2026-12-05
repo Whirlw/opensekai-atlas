@@ -64,7 +64,7 @@ namespace Sekai
 		public LiveNoteSkin NoteSkin { get; set; }
 		public LiveHitEffectSkin HitFxSkin { get; set; }
 
-		internal void ReleaseMaterialAudio()
+		public void ReleaseMaterialAudio()
 		{
 			BackgroundSkin?.Dispose();
 			BackgroundSkin = null;

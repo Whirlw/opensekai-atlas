@@ -21,6 +21,72 @@ namespace OpenSekai.Tests.EditMode.Live
             Assert.That(NoteSpeedRatio.FindApproachStart(events, Speed(3f, direction), 4f, 1f),
                 Is.EqualTo(3f).Within(1e-5f));
         }
+
+        // IF = Infinity (issue #22): stop at 8 s, run backwards from 10 s, forward again from 12 s.
+        private static MusicScoreInfo[] StopAndPushBack() => new[]
+        {
+            Speed(0f, 1f), Speed(4f, 0f), Speed(5f, -1f), Speed(6f, 1f)
+        };
+
+        [Test]
+        public void AKeyThatStopsOnTheLineHasNotCrossedIt()
+        {
+            // The key at 14 s comes down to the line at 8 s, waits there, is pushed back up and comes down
+            // again. It never goes under the line, so all of it is drawn.
+            Assert.That(NoteSpeedRatio.FindApproachStart(StopAndPushBack(), Speed(7f, 1f), 4f, 1f),
+                Is.EqualTo(float.NegativeInfinity));
+        }
+
+        [Test]
+        public void ARoundingHairUnderTheLineIsNotACrossing()
+        {
+            // IF = Infinity around 134 s: the push-back brings the key back to exactly where it stopped, but the
+            // sum lands a rounding error under the line. That is still a touch, not a crossing.
+            var events = new[] { Speed(0f, 1f), Speed(4f, 0f), Speed(5f, -1.0000001f), Speed(6f, 1f) };
+            Assert.That(NoteSpeedRatio.FindApproachStart(events, Speed(7f, 1f), 4f, 1f),
+                Is.EqualTo(float.NegativeInfinity));
+        }
+
+        [Test]
+        public void AKeyPushedBackOffTheTopIsDrawnWhileItWaits()
+        {
+            // The key at 16 s waits 2 s above the line during the stop, is pushed off the top at 11 s and
+            // comes back in at 13 s. Both passes scroll through the top edge, so both are drawn.
+            Assert.That(NoteSpeedRatio.FindApproachStart(StopAndPushBack(), Speed(8f, 1f), 3f, 1f),
+                Is.EqualTo(float.NegativeInfinity));
+        }
+
+        [Test]
+        public void AnEarlierPassThrownOffTheScreenByAJumpIsHidden()
+        {
+            // DEINOS PHAINEIN: 10 ms of -100 throws the key at 11.51 s a whole second up, out of the window.
+            // Its earlier pass ends in that jump, so the key appears only on its final approach.
+            var events = new[] { Speed(0f, 1f), Speed(4f, -100f), Speed(4.005f, 1f) };
+            Assert.That(NoteSpeedRatio.FindApproachStart(events, Speed(5.755f, 1f), 3f, 1f),
+                Is.EqualTo(8.005f).Within(1e-3f));
+        }
+
+        [Test]
+        public void AnEarlierPassThatAJumpPutsOnTheScreenIsDrawnFromTheJump()
+        {
+            // DEINOS PHAINEIN at speed 10.6: the key at 11.51 s falls through the line at 7.5 s, 10 ms of -100
+            // lifts it from half a second under the line to half a second above it at 8.005 s, a slow
+            // reversal pushes it out at the top at 8.51 s, and it comes back in at 10.51 s. The pass the
+            // jump starts is drawn; the fall through the line before it is not.
+            var events = new[] { Speed(0f, 1f), Speed(4f, -100f), Speed(4.005f, -1f), Speed(4.755f, 1f) };
+            Assert.That(NoteSpeedRatio.FindApproachStart(events, Speed(5.755f, 1f), 1f, 1f),
+                Is.EqualTo(8.005f).Within(1e-3f));
+        }
+
+        [Test]
+        public void AnEarlierPassThatCameUpThroughTheLineIsHidden()
+        {
+            // Running backwards from 4 s to 12 s takes the key at 16 s up through the line at 8 s and off
+            // the top at 11 s; it comes back in at 13 s. Only the final pass is drawn.
+            var events = new[] { Speed(0f, 1f), Speed(2f, -1f), Speed(6f, 1f) };
+            Assert.That(NoteSpeedRatio.FindApproachStart(events, Speed(8f, 1f), 3f, 1f),
+                Is.EqualTo(11f).Within(1e-4f));
+        }
         [Test]
         public void NoteBehindThePlayheadUsesTheFallback()
         {

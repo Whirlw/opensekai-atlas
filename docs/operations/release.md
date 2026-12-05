@@ -3,7 +3,7 @@
 > 目的：把「从当前源码打一个能发到 GitHub Releases 的包」这件事固定下来，包括版本号、签名、校验和与说明模板。
 > 适用读者：要发版或做发布验证的人。
 > 前置条件：读过 [Android 构建](android-build.md)，本机已装 Unity 6000.6.7f1 与 Android Build Support。
-> 最后更新：2026-12-03（v1 签名文件挪到包的最前面；Release 自动附上未签名的 iOS ipa；release notes 自动写网盘链接）
+> 最后更新：2026-12-04（APK 文件名带版本号 `OpenSekaiAtlas-v<版本>.apk`，GitHub 附件同名；此前：v1 签名文件挪到包的最前面，Release 自动附上未签名的 iOS ipa，release notes 自动写网盘链接）
 
 ## 概述
 
@@ -26,17 +26,20 @@ git status --porcelain          # 必须是空的
 #    预发布用 0.1.0-dev 这样的后缀；AndroidBundleVersionCode 必须单调递增，
 #    否则覆盖安装会被系统拒绝（INSTALL_FAILED_VERSION_DOWNGRADE）
 # 3. 构建（编辑器打开本工程时走 Pipeline 命令；没人开编辑器时用 unity build）
+#    文件名带版本号：OpenSekaiAtlas-v<版本>.apk，GitHub 附件和网盘都用这个名字
+$version = "1.1.0"   # 与 bundleVersion 一致
+$apk = "Builds/$version/OpenSekaiAtlas-v$version.apk"
 unity command build run --target Android `
-  --outputPath Builds/Release/OpenSekai.apk --confirm true
+  --outputPath $apk --confirm true
 
 # 4. 校验签名与权限
-apksigner verify -v --print-certs --min-sdk-version 23 Builds/Release/OpenSekai.apk   # v1 和 v2 都应为 true
-jarsigner -verify Builds/Release/OpenSekai.apk   # 不应报 internal inconsistencies（签名文件要在包的最前面）
-aapt2 dump badging Builds/Release/OpenSekai.apk |
+apksigner verify -v --print-certs --min-sdk-version 23 $apk   # v1 和 v2 都应为 true
+jarsigner -verify $apk   # 不应报 internal inconsistencies（签名文件要在包的最前面）
+aapt2 dump badging $apk |
   Select-String "package:|sdkVersion|targetSdkVersion|native-code|uses-permission"
 
 # 5. 生成校验和并写进 release notes
-Get-FileHash Builds/Release/OpenSekai.apk -Algorithm SHA256
+Get-FileHash $apk -Algorithm SHA256
 
 # 6. 把 APK 以 OpenSekaiAtlas-<tag>.apk 为名传进网盘的发布文件夹（见「网盘镜像」）
 # 7. 发布 Release（上传 APK）后，Actions 的 release-mirrors 往 notes 里写网盘链接，
@@ -74,7 +77,7 @@ v1 签名文件还必须排在包的**最前面**。Gradle 插件把 `META-INF/M
 
 ```powershell
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip = [IO.Compression.ZipFile]::OpenRead("$PWD/Builds/Release/OpenSekai.apk")
+$zip = [IO.Compression.ZipFile]::OpenRead("$PWD/$apk")
 $zip.Entries[0].FullName   # 应为 META-INF/MANIFEST.MF
 $zip.Dispose()
 ```
@@ -94,7 +97,7 @@ $zip.Dispose()
 ### 发布前检查
 
 1. 编辑器门禁：Play → 曲库 → 自动打歌 → `1,000,000 / S`。
-2. 真机门禁：见 [Android 构建](android-build.md) 的「真机门禁」小节（`Test` 谱总键数 209，`Unity:E` 除 AssetPackManager 外无日志）。
+2. 真机门禁：见 [Android 构建](android-build.md) 的「真机门禁」小节（`Test` 谱总键数 221，`Unity:E` 除 AssetPackManager 外无日志）。
 3. `apksigner verify -v --min-sdk-version 23` 显示 v1 和 v2 都已签名，证书 SHA-256 与上表一致。不加 `--min-sdk-version` 时 v1 总是显示 false，原因见[签名](#签名)。`jarsigner -verify` 不报内部不一致，第一个条目是 `META-INF/MANIFEST.MF`。
 4. `aapt2 dump badging` 里 `sdkVersion:'26'`、`targetSdkVersion:'36'`、`native-code:'arm64-v8a'`、权限只有 `INTERNET`。
 5. 用同构建配置的 APK 比较字节数。0.6.0 发布包为 95,176,430 字节（90.77 MiB）。 [Android 构建](android-build.md#060-发布包)
@@ -162,7 +165,7 @@ GitHub 在国内下载慢，所以 APK 另外放一份到网盘。网盘只是�
 本地验证一个已经下发的包是不是这次构建出来的：
 
 ```powershell
-$apk = "Builds/Release/OpenSekai.apk"
+$apk = "Builds/1.1.0/OpenSekaiAtlas-v1.1.0.apk"
 (Get-FileHash $apk -Algorithm SHA256).Hash.ToLower()
 # 与 release notes 里的 SHA-256 逐字符对照
 ```

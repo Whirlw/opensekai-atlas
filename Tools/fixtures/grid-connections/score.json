@@ -1,0 +1,16 @@
+{
+  "VersionCode": 10000,
+  "MusicScoreTicksMax": 3840,
+  "MusicScoreEventDataList": [
+    { "id": 1, "ticks": 0, "eventType": 0, "changeValue": 120.0 }
+  ],
+  "EventArray": [],
+  "NoteList": [
+    { "id": 1, "ticks": 480, "laneStart": 1, "laneEnd": 3, "category": 1, "type": 0, "speedRatio": 1.0, "noteLineType": 1, "noteBaseType": 2, "previousConnectionId": -1, "nextConnectionId": 2 },
+    { "id": 2, "ticks": 960, "laneStart": 1, "laneEnd": 3, "category": 2, "type": 0, "speedRatio": 1.0, "noteLineType": 1, "noteBaseType": 5, "previousConnectionId": 1, "nextConnectionId": 3 },
+    { "id": 3, "ticks": 1920, "laneStart": 1, "laneEnd": 3, "category": 0, "type": 0, "speedRatio": 1.0, "noteLineType": 1, "noteBaseType": 1, "previousConnectionId": 2, "nextConnectionId": -1 },
+    { "id": 4, "ticks": 480, "laneStart": 8, "laneEnd": 10, "category": 1, "type": 0, "speedRatio": 1.0, "noteLineType": 1, "noteBaseType": 2, "previousConnectionId": -1, "nextConnectionId": 5 },
+    { "id": 5, "ticks": 1200, "laneStart": 8, "laneEnd": 10, "category": 13, "type": 0, "speedRatio": 1.0, "noteLineType": 1, "noteBaseType": 6, "previousConnectionId": 4, "nextConnectionId": 6 },
+    { "id": 6, "ticks": 1920, "laneStart": 8, "laneEnd": 10, "category": 0, "type": 0, "speedRatio": 1.0, "noteLineType": 1, "noteBaseType": 1, "previousConnectionId": 5, "nextConnectionId": -1 }
+  ]
+}

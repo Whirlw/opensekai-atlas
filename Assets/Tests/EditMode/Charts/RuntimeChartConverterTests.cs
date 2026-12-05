@@ -294,10 +294,10 @@ namespace OpenSekai.Tests.EditMode.Charts
         }
 
         [Test]
-        public void APointNeverLandsOnTheBarsOwnNote()
+        public void APointStillLandsOnTheBarsOwnConnection()
         {
-            // A bar runs from tick 0 to 1920 and the grid puts a point on every 8th. Its own connection
-            // note on 960 already owns that position, so the bar must not generate a middle there.
+            // A bar runs from tick 0 to 1920 and the grid puts a point on every 8th. As upstream, its
+            // own connection note on 960 does not take that 8th away: the point is generated there too.
             EnableComboGrid();
             var head = new ChartNote(1, 0, 0, 0, NoteCategory.Long, NoteType.Default, 1f,
                 NoteLineType.Linear, ChartNote.NoteBaseType.Long, isSkip: false,
@@ -318,9 +318,9 @@ namespace OpenSekai.Tests.EditMode.Charts
                 .NoteList.OfType<ConnectionNote>().Single();
             int connectionMilliseconds = (int)System.Math.Round(connectionNote.MusicScoreInfo.time * 1000f);
 
-            Assert.That(points, Is.Not.Empty, "the bare 8ths still carry points");
-            Assert.That(points, Has.None.EqualTo(connectionMilliseconds),
-                "the 8th the bar's own connection note owns is not a middle");
+            Assert.That(points, Has.Length.EqualTo(7), "every 8th strictly inside the bar carries a point");
+            Assert.That(points, Has.Exactly(1).EqualTo(connectionMilliseconds),
+                "the 8th under the bar's own connection note is a middle as well");
         }
 
         [Test]

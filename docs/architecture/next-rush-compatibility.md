@@ -9,12 +9,12 @@
 | `Initialization`、`#BPM_CHANGE`、`#TIMESCALE_GROUP` | 接受兼容子集，限制见字段表 |
 | `Connector`、`SimLine` | 校验连接，重建长条、Guide、Damage 和 Fake 条身及同时押线 |
 | `Normal`、`Critical` 音符 | 两个前缀分别与下表各行组合，再加 `Note` 后缀 |
-| `TransientHiddenTickNote` | 附着时沿长条取位置。未附着时使用自己的轨道与宽度，可独立接触、引用判定段或作为连接端点。每个实体结算一次 |
+| `TransientHiddenTickNote` | 附着时沿长条取位置，作为长条的半拍点计分，不画也不播打击特效（和普通谱面生成的半拍点一样）。未附着时使用自己的轨道与宽度，可独立接触、引用判定段或作为连接端点。每个实体结算一次 |
 | `AnchorNote` | 隐藏几何点、无判定长条尾和独立 Guide 端点 |
 | `DamageNote`、`TransientHiddenDamageTickNote` | 独立伤害键和隐藏伤害点均已接入。隐藏点可沿连接路径附着 |
 | `Fake` 系列 | 32 个 Normal/Critical 组合及 Anchor、Damage、隐藏 Tick、隐藏 Damage Tick 的 Fake 版本均已接入。Fake 只影响几何和显示 |
 | `#TIMESCALE_CHANGE` | 编译链接事件，供原生分组轨迹求值 |
-| `Stage`、`CameraChange`、`StageTransformChange`、`StageMaskChange`、`StagePivotChange`、`StageStyleChange` | 动态舞台。预检报 `Unsupported`（`HasDynamicStage`），本加载器拒绝；`DynamicStageSwitch` 打开时，开局和入库时整张谱面改交动态舞台引擎（`IsDynamicStagePlayable`：无无效数据、无未知实体）；开关默认关闭。见 [Next SEKAI 动态舞台引擎计划](../plans/next-sekai-stage-engine.md) |
+| `Stage`、`CameraChange`、`StageTransformChange`、`StageMaskChange`、`StagePivotChange`、`StageStyleChange` | 动态舞台。预检报 `Unsupported`（`HasDynamicStage`），本加载器拒绝；`DynamicStageSwitch` 打开时，开局和入库时整张谱面改交动态舞台引擎（`IsDynamicStagePlayable`：无无效数据、无未知实体）；开关默认打开。见 [Next SEKAI 动态舞台引擎计划](../plans/next-sekai-stage-engine.md) |
 | `Skill`、`FeverChance`、`FeverStart`、`EditorGroupFolder`、`EditorStageFolder` | 约定忽略。保留原始实体，只校验 LevelData 语法 |
 | `StaticStage`、`_InputManager`、`SlideManager`、`ConnectorSfxManager`、`SlotGlowEffect`、`SlotEffect`、`ComboJudge`、`JudgmentAccuracy`、`DamageFlash`、`ParticleManager` | 引擎生成，作为 LevelData 输入时拒绝 |
 | 其余名称 | 未知输入，拒绝 |
@@ -25,6 +25,8 @@
 | Head | Tap、Flick、Trace、TraceFlick、Release |
 | Tail | Tap、Flick、Trace、TraceFlick、Release |
 | 中间或独立接触键 | Tick |
+
+判定上有一处有意的偏离：上游只在 Tick 到拍那一帧检查接触，本引擎在目标时刻前后 ±83.3 ms 内都接受接触（规则版本 6，见[原生加载](native-next-rush.md)）。TailFlick 与上游一致，不论挂在什么条下都不需要按下，用长条尾划键窗口。
 
 候选实体仍需通过字段、值域与引用图检查。预检报告 `NextRushCompatibility.Analyze` 可直接用于不可播放的谱面，提供 revision、每个实体类型的数量、分类及预检阻塞原因。成功编译后的 `RuntimeChartDefinition.NextRushCompatibility` 保留该报告。
 
@@ -39,7 +41,7 @@
 | #BPM_CHANGE | `#BEAT`、`#BPM`、可选数值 `meter` | 至少一个事件，BPM 为正，同拍多事件拒绝。BPM 不设上限，只要求能存为单精度：有谱面用 20000 BPM 把 700 多个隐藏中间点压进约 1 秒。OpenSekai 将第 0 拍定为 0 秒，首事件之前沿用首个 BPM。固定版本的 NextRUSH+ 将拍数交给 Sonolus 的 `BeatToTime`；[官方接口说明](https://wiki.sonolus.com/engine-specs/functions/beat-to-time) 未说明首事件之前的规则。客户端对照点为第 4 拍首次设为 90 BPM、背景音乐偏移为 0 时，第 3 拍在 OpenSekai 为 2 秒，Sonolus 实测值待补。`meter` 保留在原谱中 |
 | #TIMESCALE_GROUP | `first`、`forceNoteSpeed` | 编译各组独立轨迹，保留 `editorName`、`editorHidden` 编辑器元数据 |
 | #TIMESCALE_CHANGE | `#BEAT`、`#TIMESCALE`、`#TIMESCALE_SKIP`、`#TIMESCALE_GROUP`、`#TIMESCALE_EASE=0`、`transitionStyle=0`、`hideNotes`、`next` | 已接入分组轨迹。Life Reset Button 附带的 `editorLane` 作为编辑器元数据保留 |
-| 全部音符（含 Anchor、Fake、Damage、隐藏点） | `#BEAT`、`#TIMESCALE_GROUP`、`stage`、`lane`、`size`、`elevation=0`、`direction`、`style`、`activeHead`、`isAttached`、`connectorEase`、`isSeparator`、`segmentKind`、`segmentAlpha`、`segmentLayer`、`segmentThroughJudgeLine`、`segmentPresentation`、`attachHead`、`attachTail`、`next`、`prev`、`effectKind` | 可判定键和 Anchor 接受零宽以及部分或全部超出 12 轨的浮点几何，已支持的划键接受方向 0–5。连接曲线、层级和透明度的处理见 [原生加载](native-next-rush.md)。支持样式 0–8 和打击音覆盖 0–10。附着的普通隐藏 Tick 读取通用音符字段，可直接作为 Connector 的几何端点。未附着的普通隐藏 Tick 读取自身的音符字段，`lane` 和 `size` 缺省为 0 |
+| 全部音符（含 Anchor、Fake、Damage、隐藏点） | `#BEAT`、`#TIMESCALE_GROUP`、`stage`、`lane`、`size`、`elevation=0`、`direction`、`style`、`activeHead`、`isAttached`、`connectorEase`、`isSeparator`、`segmentKind`、`segmentAlpha`、`segmentLayer`、`segmentThroughJudgeLine`、`segmentPresentation`、`attachHead`、`attachTail`、`next`、`prev`、`effectKind` | 可判定键和 Anchor 接受零宽以及部分或全部超出 12 轨的浮点几何，已支持的划键接受方向 0–5，非划键上的方向和上游一样不生效。连接曲线、层级和透明度的处理见 [原生加载](native-next-rush.md)。支持样式 0–8 和打击音覆盖 0–10。附着的普通隐藏 Tick 读取通用音符字段，可直接作为 Connector 的几何端点。未附着的普通隐藏 Tick 读取自身的音符字段，`lane` 和 `size` 缺省为 0 |
 | Connector | `head`、`tail`、`segmentHead`、`segmentTail`、`activeHead`、`activeTail`、`legacyHiddenPop` | 支持跨链、分叉、合流、不连续判定区间、跨边样式、Guide 与无判定尾。同拍几何须无环，重复边会报错。开启 `legacyHiddenPop` 时，以样式起点的变速组及玩家流速计算首次可见时间，连接段从该时刻开始参与绘制 |
 | SimLine | `left`、`right` | 端点可以是同拍或跨拍的可见键、Anchor 或隐藏 Tick。左右引用同一节点时线段长度为零；任一端点宽度为零时该线也不可见。两端所在拍均使用谱面指定的连线，其他拍沿用本地自动配对。两者都遵循设置开关 |
 | Stage | `fromStart`、`untilEnd`、`firstMaskChange`、`firstPivotChange`、`firstStyleChange`、`firstTransformChange` | P5 |

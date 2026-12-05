@@ -52,6 +52,8 @@ ZIP 根目录放 `pack.json`。下面的包只替换普通 Perfect 敲击的粒�
 
 以上共 32 个模板及 3 个拖尾槽。Miss、Bad 和 NextRUSH 隐藏／伤害音符是否触发某种特效，沿用打歌逻辑。
 
+动态舞台（Sonolus 谱面）的打击光效直接用原引擎的打击特效播，所有槽位设置（`file`、`scale`、`position`、`templateSet`、序列帧）照常生效，Great、Good 按引擎给的判定取槽位；受伤闪屏不出现。只有局内视图创建失败、退回自己画的粒子时，才只用各槽位模板 `file` 的图集。见 [动态舞台计划](../plans/next-sekai-stage-engine.md) 的粒子一节。
+
 ### 用分层序列帧替换一个模板
 
 在任一主槽内声明 `kind: "sequence"`。下面是 `hitFx.long.hold.aura` 的槽位值。三帧从一张横向图集中读取，长按期间重复第二帧，松手时转入第三帧。

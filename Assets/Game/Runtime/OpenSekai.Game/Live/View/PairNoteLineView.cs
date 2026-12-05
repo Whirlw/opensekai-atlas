@@ -210,6 +210,12 @@ namespace Sekai
 					Vector2 end = LiveUtility.EarlyVec2Lerp(effectiveSpawnPos, pairLaneCenter, clampedProgress);
 					WriteStrip(start, end, progress, progress, vertexIndex);
 				}
+				else
+				{
+					// A reversal can push a scrolling key back off the screen. Its line goes with it rather
+					// than staying where it was last drawn, at the far end of the lanes.
+					ClearVertex(vertexIndex);
+				}
 			}
 
 			ApplyMesh();

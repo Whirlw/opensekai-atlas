@@ -5,6 +5,7 @@ using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Audio;
 using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
+using OpenSekai.Shared.UI;
 using Sekai;
 using Sekai.Core;
 using Sekai.Live;
@@ -89,7 +90,10 @@ namespace OpenSekai.App.Playback
 
         public void EnterCore() => SceneManager.Instance.RequestScene(SceneManager.Scene.Core);
 
-        public void EnterDynamicStage() => SceneManager.Instance.RequestScene(SceneManager.Scene.NextSekaiLive);
+        // As the live loading screen does: the library's loading screen comes along over the scene swap and fades
+        // into the song's info page, with nothing blank in between.
+        public void EnterDynamicStage() =>
+            LiveEntryCurtain.WhenCovered(() => SceneManager.Instance.RequestScene(SceneManager.Scene.NextSekaiLive));
 
         public void PushLiveLoading()
         {

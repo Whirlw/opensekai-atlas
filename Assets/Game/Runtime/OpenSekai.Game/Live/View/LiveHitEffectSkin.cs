@@ -15,6 +15,18 @@ namespace Sekai
             MaterialHitFxSlots.TryGetTemplate(prefabName, out string slot) &&
             TryGetBinding(slot, out var binding) && binding.texture != null;
 
+        /// <summary>
+        /// The pack's whole hit effect atlas for <paramref name="slot"/> (its template file, laid out like the built-in
+        /// one), or false when the pack keeps the built-in atlas or draws the slot as a sequence.
+        /// </summary>
+        public bool TryGetAtlas(string slot, out Texture2D texture)
+        {
+            texture = null;
+            if (_sequences.ContainsKey(slot) || !TryGetBinding(slot, out var binding)) return false;
+            texture = binding.texture;
+            return texture != null;
+        }
+
         internal static GameObject LoadPrefab(string fallbackBundle, string prefabName, LiveHitEffectSkin skin) =>
             AssetBundleUtility.LoadAsset<GameObject>(BundleOf(fallbackBundle, prefabName, skin), prefabName);
 

@@ -71,5 +71,11 @@ namespace OpenSekai.App.Playback
         internal float? Loudness { get; set; }
         internal bool LoudnessMeasured { get; set; }
         internal bool Ranked { get; set; }
+
+        /// <summary>The chart failed its SHA-1 check and the player kept it: never Ranked.</summary>
+        internal bool ChartMismatch { get; set; }
+
+        /// <summary>Some file (chart, music or cover) failed its SHA-1 check and the player kept it.</summary>
+        internal bool KeptMismatch { get; set; }
     }
 }

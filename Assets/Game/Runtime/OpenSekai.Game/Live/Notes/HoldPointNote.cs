@@ -7,8 +7,66 @@ namespace Sekai.Live
 		private float _dueAt = -1f;
 
 		internal abstract bool UsesHoldPointJudgment { get; }
-		private bool CanJudge => UsesHoldPointJudgment && State != NoteState.Done
+		private bool CanJudge => UsesHoldPointJudgment && !JudgesByBarContact && State != NoteState.Done
 			&& !IsDecoration && parentNote?.IsDecoration != true;
+
+		private bool _barContactOpen;
+
+		/// <summary>
+		/// A point the chart plays on a decorative bar (a guide or a decoration-flagged bar). Nobody holds
+		/// such a bar, so the point is judged by contact alone, like an upstream tick attached to a guide:
+		/// a touch on the moving bar inside the contact window plays it.
+		/// </summary>
+		internal bool JudgesByBarContact => JudgedOnDecoration && !IsDecoration && parentNote is { IsDecorativeBar: true };
+
+		/// <summary>Whether the point takes a touch this frame: its contact window is open.</summary>
+		internal bool AcceptsBarContact => _barContactOpen && State != NoteState.Done && JudgesByBarContact;
+
+		/// <summary>
+		/// Advances a <see cref="JudgesByBarContact"/> point: a contact before its time plays it when the
+		/// time comes, and none by the window's late edge is a Miss.
+		/// </summary>
+		protected void AdvanceBarContact(MusicScoreInfo frame, float offsetTime)
+		{
+			if (State == NoteState.Done) return;
+
+			float now = frame.time;
+			float target = MusicScoreInfo.time;
+			OffsetJudgeTime = now - target;
+			if (State == NoteState.Wait && now >= target - offsetTime) State = NoteState.Scrolling;
+			if (State != NoteState.Wait) Progress = CalcProgress(frame, offsetTime);
+			if (_hasContact && now >= target)
+			{
+				Finish(NoteResult.Perfect, "barContactHit", now);
+				return;
+			}
+
+			if (now >= target + ConnectionNote.CONTACT_WINDOW_SECONDS)
+			{
+				Finish(NoteResult.Miss, "barContactMiss", now);
+				return;
+			}
+
+			_barContactOpen = ConnectionNote.InContactWindow(now, target);
+		}
+
+		/// <summary>A touch on the bar's body as it is this frame: where the bar is, not where the point was written.</summary>
+		protected bool TouchesBar(ref LiveTouch touch, float lane) =>
+			AcceptsBarContact && touch.phase != UnityEngine.InputSystem.TouchPhase.Canceled
+			&& !float.IsNegativeInfinity(lane) && parentNote.ContainsLane(lane);
+
+		/// <summary>Records a touch on the bar; one at or after the point's time plays it at once.</summary>
+		protected bool TakeBarContact(ref LiveTouch touch, float lane)
+		{
+			if (!TouchesBar(ref touch, lane)) return false;
+
+			_hasContact = true;
+			float now = MusicScoreInfo.time + OffsetJudgeTime;
+			if (OffsetJudgeTime < 0f) return false;
+			OffsetJudgeTime = 0f;
+			Finish(NoteResult.Perfect, "barContactHit", now);
+			return true;
+		}
 
 		protected HoldPointNote() { }
 
@@ -21,6 +79,12 @@ namespace Sekai.Live
 
 		public override void Excute(MusicScoreInfo currentFrameInfo, float offsetTime)
 		{
+			if (JudgesByBarContact)
+			{
+				AdvanceBarContact(currentFrameInfo, offsetTime);
+				return;
+			}
+
 			if (!CanJudge) return;
 
 			float now = currentFrameInfo.time;
@@ -61,6 +125,7 @@ namespace Sekai.Live
 			base.ResetNote();
 			_dueAt = -1f;
 			_hasContact = false;
+			_barContactOpen = false;
 		}
 
 		private void Trace(string what, float now, bool withCaller = false)
@@ -102,6 +167,18 @@ namespace Sekai.Live
 
 		public override void Terminate()
 		{
+			if (JudgesByBarContact)
+			{
+				// The bar left while the window was still open: only a contact it already had counts.
+				if (State != NoteState.Done)
+				{
+					float time = MusicScore.CurrentFrameInfo.time;
+					Finish(_hasContact ? NoteResult.Perfect : NoteResult.Miss,
+						_hasContact ? "barContactHit" : "barContactMiss", time);
+				}
+				return;
+			}
+
 			if (!CanJudge) return;
 
 			float now = MusicScore.CurrentFrameInfo.time;

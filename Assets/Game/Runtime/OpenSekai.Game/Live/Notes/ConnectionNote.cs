@@ -27,6 +27,14 @@ namespace Sekai.Live
 			now > target - EarlyContactSeconds && now < target + LateContactSeconds;
 		internal bool HasRecordedContact { get; private set; }
 
+		/// <summary>
+		/// A visible tick on a bar's path takes contact for a window around its time, not on the frame it
+		/// crosses the line: a touch inside the path at any frame of the window plays it.
+		/// </summary>
+		private bool _tickWindowOpen;
+		private bool UsesTickWindow => IsVisibleTick && !UsesHoldPointJudgment && !UsesContactWindow;
+		internal bool AcceptsTickContact => _tickWindowOpen && State != NoteState.Done && UsesTickWindow;
+
 		public void SetNextRushContactWindow() => UsesNextRushContactWindow = true;
 
 		public void SetConnectorInputPath(NextRushTickPathPoint head, NextRushTickPathPoint tail)
@@ -81,6 +89,12 @@ namespace Sekai.Live
 				return;
 			}
 
+			if (JudgesByBarContact)
+			{
+				AdvanceBarContact(currentFrameInfo, offsetTime);
+				return;
+			}
+
 			if (SettleFromCompletedTail()) return;
 
 			if (TickOwner is GuideNote { IsFakeHold: true })
@@ -105,6 +119,12 @@ namespace Sekai.Live
 			// Decoration connection notes should not be marked as Last/Miss
 			// Check parent note's decoration status
 			bool isDecorationConnection = IsDecoration || (parentNote != null && parentNote.IsDecoration);
+
+			if (UsesTickWindow && !isDecorationConnection)
+			{
+				AdvanceTickWindow(currentFrameInfo, offsetTime);
+				return;
+			}
 
 			if (State == NoteState.Last)
 			{
@@ -139,24 +159,64 @@ namespace Sekai.Live
 			}
 		}
 
+		/// <summary>
+		/// The window of a visible tick on a bar's path: a contact before the tick's time is kept and
+		/// plays it when the time comes, the first contact after it plays it at once, and none by the
+		/// window's late edge is a Miss.
+		/// </summary>
+		private void AdvanceTickWindow(MusicScoreInfo frame, float offsetTime)
+		{
+			float now = frame.time;
+			float target = MusicScoreInfo.time;
+			OffsetJudgeTime = now - target;
+			if (State == NoteState.Wait && now >= target - offsetTime) State = NoteState.Scrolling;
+			if (State != NoteState.Wait) Progress = CalcProgress(frame, offsetTime);
+			if (now >= target)
+			{
+				if (HasRecordedContact)
+				{
+					FinishTickContact();
+					return;
+				}
+
+				State = NoteState.Last;
+			}
+
+			if (now >= target + LateContactSeconds)
+			{
+				FinishContact(NoteResult.Miss);
+				return;
+			}
+
+			_tickWindowOpen = now > target - EarlyContactSeconds;
+		}
+
+		private void FinishTickContact()
+		{
+			OffsetJudgeTime = 0f;
+			FinishContact(NoteResult.Perfect);
+		}
+
 		public override bool IsJudgment(ref LiveTouch touch, float lane)
 		{
 			if (UsesHoldPointJudgment) return false;
+			if (JudgesByBarContact) return TouchesBar(ref touch, lane);
 
 			if (UsesContactWindow)
 				return State is NoteState.Scrolling or NoteState.Input && JudgeLaneStart <= lane && JudgeLaneEnd >= lane
 					&& AcceptsContactAt(MusicScoreInfo.time + OffsetJudgeTime, MusicScoreInfo.time)
 					&& touch.phase != UnityEngine.InputSystem.TouchPhase.Canceled;
 
-			return State == NoteState.Last
+			return AcceptsTickContact
 				&& touch.phase != UnityEngine.InputSystem.TouchPhase.Canceled
 				&& (TickOwner == null || !TickOwner.PublishesHeadMiss || TickOwner.Head.IsSettled)
-				&& ContainsConnectorInput(ref touch, lane, _crossingFrame);
+				&& ContainsConnectorInput(ref touch, lane, MusicScoreInfo.time + OffsetJudgeTime);
 		}
 
 		public override bool Judgment(ref LiveTouch touch, float lane)
 		{
 			if (UsesHoldPointJudgment) return false;
+			if (JudgesByBarContact) return TakeBarContact(ref touch, lane);
 
 			if (UsesContactWindow)
 			{
@@ -172,16 +232,19 @@ namespace Sekai.Live
 				return true;
 			}
 
-			if (IsJudgment(ref touch, lane))
+			if (!IsJudgment(ref touch, lane))
 			{
-				OffsetJudgeTime = 0f;
-				Progress = 1f;
-				JudgeInfo = (NoteResult.Perfect, NoteResultDescription.None);
-				State = NoteState.Done;
-				return true;
+				return false;
 			}
 
-			// Not in its late window yet: the press is not for this slide.
+			HasRecordedContact = true;
+			if (OffsetJudgeTime < 0f)
+			{
+				// Early: kept, and played when the tick's time comes (AdvanceTickWindow).
+				return false;
+			}
+
+			FinishTickContact();
 			return true;
 		}
 
@@ -201,6 +264,7 @@ namespace Sekai.Live
 		{
 			base.ResetNote();
 			_crossingFrame = 0f;
+			_tickWindowOpen = false;
 			HasRecordedContact = false;
 		}
 
@@ -214,7 +278,7 @@ namespace Sekai.Live
 
 		public override void Terminate()
 		{
-			if (UsesHoldPointJudgment)
+			if (UsesHoldPointJudgment || JudgesByBarContact)
 			{
 				base.Terminate();
 				return;

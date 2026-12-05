@@ -8,7 +8,7 @@ using InputTouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace Sekai.Live
 {
-	public class FrictionFlickNote : NoteBase
+	public class FrictionFlickNote : NoteBase, IFlickTailNote
 	{
 		private readonly (int id, bool distance, bool trueDirection)[] _inputResults;
 
@@ -17,6 +17,38 @@ namespace Sekai.Live
 		/// <summary>The swipe length this note asks for, in the same units as a touch delta.</summary>
 		internal float FlickDistance => _flickDistance;
 		internal bool IsTraceTail { get; }
+
+		private FlickTailJudge _tailJudge;
+
+		/// <summary>
+		/// The friction flick ends a bar of an OpenSekai or SUS chart. The original game grades it by the
+		/// mechanism of a flick end (<see cref="FlickTailJudge"/>: no press, an early swipe kept and graded
+		/// when the finger leaves or at the tail time) on a friction flick's own window: Perfect from
+		/// 108.3 ms early to 125 ms late, Great for a swipe the wrong way, nothing else; and its own 1.5-lane
+		/// tolerance. A NextRUSH+ trace flick keeps the upstream engine's own rule.
+		/// </summary>
+		internal bool JudgesAsFlickTail => ParentRole == NoteParentRole.Tail && !UsesNextRushJudgment
+			&& !IsTraceTail && !IsTraceFlickOwner && !IsTailTraceFlickOwner;
+
+		internal FlickTailJudge TailJudge => _tailJudge ??= new FlickTailJudge(this, this);
+
+		float IFlickTailNote.FlickDistance => _flickDistance;
+
+		float IFlickTailNote.TailEarlySeconds => GradeEarlyWindow;
+
+		float IFlickTailNote.TailLateSeconds => GradeLateWindow;
+
+		(NoteResult, NoteResultDescription) IFlickTailNote.GradeAsTail(float musicTime, bool trueDirection)
+		{
+			if (CalcNoteResult(musicTime) != NoteResult.Perfect) return (NoteResult.None, NoteResultDescription.None);
+			return trueDirection ? (NoteResult.Perfect, NoteResultDescription.None) : (NoteResult.Great, NoteResultDescription.FlickMiss);
+		}
+
+		void IFlickTailNote.FinishAsTail((NoteResult, NoteResultDescription) judgeInfo)
+		{
+			if (State == NoteState.Done) return;
+			FinishNextRushHead(judgeInfo);
+		}
 		private bool UsesTailInputWindow => IsTraceTail || IsTailFlickOwner || IsTailTraceFlickOwner || GradesAsBarPart && ParentRole == NoteParentRole.Tail;
 		// Windows are in 60 fps frames of real time; on the music clock they stretch with the song rate.
 		private static float GradeEarlyWindow => 6.5f / 60f * LiveConfig.PracticeWindowScale;
@@ -28,6 +60,17 @@ namespace Sekai.Live
 		private float _nextRushCorrectTime;
 		private float _missPendingAt = float.PositiveInfinity;
 		private bool _nextRushHadContact;
+
+		/// <summary>
+		/// Input frames since the last one that brought a swipe, and when that swipe was. Upstream settles a
+		/// trace flick once a frame has passed with no new swipe (<c>last_flick_input_frame + 1 &lt; frame</c>),
+		/// finger on the note or not; without it a swipe the wrong way with the finger kept down was never
+		/// judged and ran out to a Miss.
+		/// </summary>
+		private int _framesSinceSwipe;
+		private bool _swipedThisFrame;
+		private float _lastSwipeTime;
+		private const int SETTLE_AFTER_STILL_FRAMES = 2;
 		public bool IsTraceFlickOwner { get; }
 		public bool IsTailTraceFlickOwner { get; }
 		public bool IsTailFlickOwner => IsTraceFlickOwner && Category == NoteCategory.Flick;
@@ -74,6 +117,11 @@ namespace Sekai.Live
 		{
 			AdvanceNote(currentFrameInfo, offsetTime, settleTimeout: false);
 			if (State == NoteState.Done) return;
+			if (JudgesAsFlickTail)
+			{
+				TailJudge.SettleFrame(currentFrameInfo.time);
+				return;
+			}
 			float now = currentFrameInfo.time;
 			// An early correct swipe is due at the target, even when a hitch delivers the first later frame past the miss line.
 			if (!IsTailFlickOwner && now >= MusicScoreInfo.time && float.IsPositiveInfinity(_missPendingAt)
@@ -105,7 +153,8 @@ namespace Sekai.Live
 
 		internal bool ReadNextRushHeadSample(ref LiveTouch touch, float lane, float sampleTime)
 		{
-			if (!float.IsPositiveInfinity(_missPendingAt) || touch.touchId == 0 || State is not (NoteState.Scrolling or NoteState.Input) || touch.phase == InputTouchPhase.Canceled)
+			// A bar's friction flick end takes its samples through FlickTailJudge.Offer only.
+			if (JudgesAsFlickTail || !float.IsPositiveInfinity(_missPendingAt) || touch.touchId == 0 || State is not (NoteState.Scrolling or NoteState.Input) || touch.phase == InputTouchPhase.Canceled)
 				return false;
 			bool unregistered = IsLaneCheck(touch);
 			if (unregistered && (sampleTime <= MusicScoreInfo.time - NextRushEarlyWindow
@@ -116,6 +165,11 @@ namespace Sekai.Live
 			bool moved = false, correct = false;
 			UpdateDelta(touch.delta, ref moved, ref correct);
 			if (moved && (correct || !_everCorrect)) TimingSample = sampleTime;
+			if (moved)
+			{
+				_swipedThisFrame = true;
+				_lastSwipeTime = sampleTime;
+			}
 			if (unregistered || moved) AddInputResult(ref touch, ref moved, ref correct);
 			if (correct)
 			{
@@ -139,9 +193,12 @@ namespace Sekai.Live
 
 		internal void SettleNextRushHead(float now, bool hasContact)
 		{
+			if (JudgesAsFlickTail) return;
 			float target = MusicScoreInfo.time;
 			bool contactRecently = _nextRushHadContact || hasContact;
 			_nextRushHadContact = hasContact;
+			_framesSinceSwipe = _swipedThisFrame ? 0 : _framesSinceSwipe + 1;
+			_swipedThisFrame = false;
 			if (State == NoteState.Done || now < target) return;
 			bool hasMotion = false, correct = false;
 			foreach (var input in _inputResults)
@@ -161,6 +218,11 @@ namespace Sekai.Live
 			else if (!IsTailFlickOwner && hasMotion && (!contactRecently || Category == NoteCategory.Flick && correct))
 			{
 				FinishTraceFlick(GradeTime(now, correct), correct);
+			}
+			else if (!IsTailFlickOwner && hasMotion && !correct && _framesSinceSwipe >= SETTLE_AFTER_STILL_FRAMES)
+			{
+				// The swipe went the wrong way and has stopped: graded when it was made, down to Great.
+				FinishTraceFlick(Mathf.Max(_lastSwipeTime, target), false);
 			}
 		}
 
@@ -182,6 +244,7 @@ namespace Sekai.Live
 
 		public override bool IsJudgment(ref LiveTouch touch, float lane)
 		{
+			if (JudgesAsFlickTail) return false;
 			if (IsTraceFlickOwner)
 			{
 				float pressOffset = touch.musicTime - MusicScoreInfo.time;
@@ -214,6 +277,7 @@ namespace Sekai.Live
 
 		public override bool Judgment(ref LiveTouch touch, float lane)
 		{
+			if (JudgesAsFlickTail) return false;
 			// A fresh press can unlock a release tail. The swipe itself uses the contact channel.
 			if (IsTraceFlickOwner)
 			{
@@ -271,7 +335,11 @@ namespace Sekai.Live
 			_everCorrect = false;
 			_nextRushCorrectTime = 0f;
 			_nextRushHadContact = false;
+			_framesSinceSwipe = 0;
+			_swipedThisFrame = false;
+			_lastSwipeTime = 0f;
 			HasCapturedPress = false;
+			_tailJudge?.Reset();
 		}
 	}
 }

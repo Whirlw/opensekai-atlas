@@ -113,6 +113,9 @@ namespace OpenSekai.NextSekai
         public int LevelEntityCount => _levelEntityCount;
         public double Time { get; private set; }
 
+        /// <summary>The entity whose callback is running, or -1 between callbacks: the one a host call comes from.</summary>
+        public int CurrentEntity => _current;
+
         /// <param name="aspectRatio">Screen width over height; the engine lays the stage out for it.</param>
         /// <param name="options">Level option values by name; unnamed options keep their defaults.</param>
         public SonolusPlayRuntime(SonolusEngine engine, SonolusLevel level, ISonolusPlayHost host, double aspectRatio,
@@ -204,12 +207,9 @@ namespace OpenSekai.NextSekai
                     double number = value.Value;
                     if (value.Reference != null)
                     {
-                        if (!names.TryGetValue(value.Reference, out int target))
-                        {
-                            throw new InvalidDataException($"Entity {i} refers to unknown entity {value.Reference}.");
-                        }
-
-                        number = target;
+                        // As sonolus.py's parse_level_data: a reference that names no entity reads as 0. The Next
+                        // SEKAI editor writes display names (editorName) as references to nothing.
+                        number = names.TryGetValue(value.Reference, out int target) ? target : 0.0;
                     }
 
                     if (value.Name == "#BEAT") beat = number;

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
 using OpenSekai.Infrastructure.Packages;
 using UnityEngine;
@@ -11,20 +12,27 @@ using UnityEditor;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// The resource pack page's file picker and its error wording. Android uses
-    /// NativeFilePicker to get a readable local copy;
-    /// the editor opens a ZIP dialog for development. A cancelled pick reports null.
+    /// The resource pack page's file picker and its error wording. Android uses the game's own document
+    /// picker (like song packages: no storage permission, so a device that never grants one still opens it),
+    /// iOS uses NativeFilePicker, the editor opens a ZIP dialog for development. A cancelled pick reports
+    /// null; a picker that fails reports the exception through <c>onError</c>.
     /// </summary>
     internal static class PackImport
     {
-        internal static void PickZip(Action<string> onPicked)
+        /// <summary>
+        /// Hands the picked ZIP to <paramref name="onPicked"/>. On Android the path is a cache copy the caller
+        /// removes with <see cref="DiscardPicked"/> once it is done with it.
+        /// </summary>
+        internal static void PickZip(Action<string> onPicked, Action<Exception> onError = null)
         {
             if (onPicked == null)
             {
                 return;
             }
 
-#if UNITY_ANDROID || UNITY_IOS
+#if UNITY_ANDROID && !UNITY_EDITOR
+            PickAndroidAsync(onPicked, onError).Forget();
+#elif UNITY_IOS && !UNITY_EDITOR
             if (NativeFilePicker.IsFilePickerBusy())
             {
                 onPicked(null);
@@ -33,14 +41,9 @@ namespace OpenSekai.App.UI
 
             try
             {
-#if UNITY_IOS && !UNITY_EDITOR
                 // iOS filters by type identifier, not MIME type.
                 NativeFilePicker.PickFile(path => onPicked(string.IsNullOrEmpty(path) ? null : path),
                     OpenSekai.App.Library.IosDocumentPicker.ZIP_TYPE);
-#else
-                NativeFilePicker.PickFile(path => onPicked(string.IsNullOrEmpty(path) ? null : path),
-                    "application/zip", "application/x-zip-compressed", "application/octet-stream");
-#endif
             }
             catch (Exception e)
             {
@@ -57,12 +60,50 @@ namespace OpenSekai.App.UI
 #endif
         }
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private static async UniTaskVoid PickAndroidAsync(Action<string> onPicked, Action<Exception> onError)
+        {
+            string path;
+            try
+            {
+                path = await OpenSekai.App.Library.AndroidDocumentPicker.OpenResourcePackAsync();
+            }
+            catch (Exception e)
+            {
+                // A picker that failed is not a cancelled pick: the page says why (and is not left busy).
+                Debug.LogWarning("[PackImport] " + e);
+                if (onError != null) onError(e);
+                else onPicked(null);
+                return;
+            }
+
+            onPicked(string.IsNullOrEmpty(path) ? null : path);
+        }
+#endif
+
+        /// <summary>Removes the cache copy a mobile pick made; a file the editor dialog picked is the developer's and stays.</summary>
+        internal static void DiscardPicked(string path)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+
+            try { File.Delete(path); }
+            catch (IOException e) { Debug.LogWarning("[PackImport] " + e); }
+            catch (UnauthorizedAccessException e) { Debug.LogWarning("[PackImport] " + e); }
+#endif
+        }
+
         /// <summary>Whether the system picker is still open.</summary>
         internal static bool PickerBusy
         {
             get
             {
-#if UNITY_ANDROID || UNITY_IOS
+#if UNITY_ANDROID && !UNITY_EDITOR
+                return OpenSekai.App.Library.AndroidDocumentPicker.IsBusy;
+#elif UNITY_IOS && !UNITY_EDITOR
                 return NativeFilePicker.IsFilePickerBusy();
 #else
                 return false;

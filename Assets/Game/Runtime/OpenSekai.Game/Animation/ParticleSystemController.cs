@@ -23,6 +23,10 @@ namespace Sekai
 		private Vector2 _scaleDelta;
 		private Vector3 _offset;
 		private Vector3? _lastPivot;
+		private static readonly int _mapXProperty = Shader.PropertyToID("_HitFxMapX");
+		private static readonly int _mapYProperty = Shader.PropertyToID("_HitFxMapY");
+		private static readonly int _mapWProperty = Shader.PropertyToID("_HitFxMapW");
+		private HitFxScreenMap _screenMap = HitFxScreenMap.Identity;
 
 		internal static ParticleSystemController Create(GameObject prefab, Transform parent, LiveHitEffectSkin skin,
 			bool varyBurst = false)
@@ -254,6 +258,27 @@ namespace Sekai
 				if (renderer == null) continue;
 				renderer.GetPropertyBlock(_palette);
 				_palette.SetVector(_layoutProperty, layout);
+				renderer.SetPropertyBlock(_palette);
+			}
+		}
+
+		/// <summary>
+		/// Maps the effect on the screen (<see cref="HitFxScreenMap"/>): its horizontal billboards take the flat map,
+		/// the rest the standing one. A pack's sequence draws with its own renderers and is left as it is.
+		/// </summary>
+		internal void SetScreenMap(in HitFxScreenMap map)
+		{
+			if (Sequence != null || _renderers == null || map.Equals(_screenMap)) return;
+			_screenMap = map;
+			_palette ??= new MaterialPropertyBlock();
+			foreach (var renderer in _renderers)
+			{
+				if (renderer == null) continue;
+				bool flat = renderer.renderMode == ParticleSystemRenderMode.HorizontalBillboard;
+				renderer.GetPropertyBlock(_palette);
+				_palette.SetVector(_mapXProperty, flat ? map.FlatX : map.StandingX);
+				_palette.SetVector(_mapYProperty, flat ? map.FlatY : map.StandingY);
+				_palette.SetVector(_mapWProperty, flat ? map.FlatW : map.StandingW);
 				renderer.SetPropertyBlock(_palette);
 			}
 		}

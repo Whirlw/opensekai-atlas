@@ -761,6 +761,37 @@ namespace OpenSekai.Tests.EditMode.Charts
             Assert.That(() => Load(Chart(flick)), Throws.TypeOf<InvalidDataException>().With.Message.Contains("direction="));
         }
 
+        [TestCase("NormalTapNote")]
+        [TestCase("CriticalTapNote")]
+        [TestCase("NormalTraceNote")]
+        [TestCase("NormalReleaseNote")]
+        [TestCase("DamageNote")]
+        public void DirectionOnNonFlickNotesHasNoEffect(string archetype)
+        {
+            var plain = Load(Chart(N(archetype, "key", 4))).Score.NoteArray.Single();
+            var entity = N(archetype, "key", 4);
+            Add(entity, V("direction", (int)NoteDirection.DownRight));
+            var note = Load(Chart(entity)).Score.NoteArray.Single();
+            Assert.That(note.GetType(), Is.EqualTo(plain.GetType()));
+            Assert.That(note.Category, Is.EqualTo(plain.Category));
+            Assert.That(note.Direction, Is.EqualTo(NoteDirection.Default));
+        }
+
+        [Test]
+        public void DirectionOnHoldNotesHasNoEffect()
+        {
+            var json = Hold();
+            foreach (var entity in ((JArray)json["entities"]).OfType<JObject>())
+            {
+                if (((string)entity["archetype"]).StartsWith("Normal", StringComparison.Ordinal))
+                    Add(entity, V("direction", (int)NoteDirection.Left));
+            }
+            var head = (LongNote)Load(json).Score.NoteArray.Single();
+            var plain = (LongNote)Load(Hold()).Score.NoteArray.Single();
+            Assert.That(head.NoteList.Select(n => n.GetType()), Is.EqualTo(plain.NoteList.Select(n => n.GetType())));
+            Assert.That(head.NoteList.Select(n => n.Direction), Is.All.EqualTo(NoteDirection.Default));
+        }
+
         [Test]
         public void NamedHoldConnectionsAndExplicitTicksAreLoadedExactlyOnce()
         {
@@ -1614,6 +1645,47 @@ namespace OpenSekai.Tests.EditMode.Charts
             AssertCompletesAutoplay(Load(json));
         }
 
+        /// <summary>
+        /// Upstream sends every tail flick to its trace-flick handler: no press, no captured finger, the
+        /// slide-end flick window. A tail flick ending a guide is no exception, so a finger that landed long
+        /// before the window, where no press counts, still plays it by swiping.
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ATailFlickEndingAGuideIsSwipedWithoutAPress(bool swipe)
+        {
+            var guide = N("AnchorNote", "guide", 2, -3);
+            Add(guide, R("next", "tail"), V("segmentKind", 101));
+            var json = Chart(guide, N("NormalTailFlickNote", "tail", 4, -3),
+                Segment("guide", "tail", "guide", "tail"));
+            var chart = Load(json);
+            var key = chart.Score.NoteArray.OfType<FlickNote>().Single();
+            Assert.That(chart.TotalNoteCount, Is.EqualTo(1));
+            Assert.That(key.ParentNote, Is.Null);
+            Assert.That(key.JudgesAsFlickTail, Is.True);
+            Assert.That(LiveCandidatePipeline.IsPressStep(key), Is.False, "a tail flick is never a press key");
+            Assert.That(LiveUtility.GetINoteToJudgeFrameType(key), Is.EqualTo(JudgeFrameType.Long_End_Flick));
+            using (var harness = new LiveHarness())
+            {
+                harness.Arrange(chart.Score);
+                var lane = LiveConfig.NativeLanePosition(2.5f);
+                harness.Step(1.5f, 11.5, LiveHarness.Touch(1, lane, 11.5));
+                harness.Step(1.9f, 11.9, LiveHarness.Touch(1, lane, 11.9, InputTouchPhase.Stationary));
+                harness.Step(1.98f, 11.98, LiveHarness.Touch(1, lane, 11.98, InputTouchPhase.Stationary));
+                if (swipe)
+                {
+                    var delta = Vector2.up * (2f * key.FlickDistance + 1f);
+                    harness.Step(2f, 12, new LiveTouchSample(1, new Vector2(800, 600) + delta, lane, 12,
+                        InputTouchPhase.Moved, delta));
+                }
+                else harness.Step(2f, 12, LiveHarness.Touch(1, lane, 12, InputTouchPhase.Stationary));
+                harness.Step(2.1f, 12.1, LiveHarness.Touch(1, lane, 12.1, InputTouchPhase.Ended));
+                harness.Step(2.2f, 12.2);
+                Assert.That(key.Result, Is.EqualTo(swipe ? NoteResult.Perfect : NoteResult.Miss));
+            }
+            AssertCompletesAutoplay(Load(json));
+        }
+
         [TestCase("CriticalTailFlickNote", true)]
         [TestCase("CriticalTailFlickNote", false)]
         [TestCase("NormalTailTraceNote", true)]
@@ -2441,7 +2513,7 @@ namespace OpenSekai.Tests.EditMode.Charts
         [TestCase("style", 2.5)]
         [TestCase("effectKind", 11)]
         [TestCase("effectKind", -1)]
-        [TestCase("direction", 3)]
+        [TestCase("direction", 6)]
         [TestCase("segmentAlpha", -0.5)]
         [TestCase("segmentLayer", 4)]
         [TestCase("segmentLayer", 1.5)]
@@ -2941,6 +3013,7 @@ namespace OpenSekai.Tests.EditMode.Charts
             harness.Step(1.03f, 11.03);
             harness.Step(2, 12, LiveHarness.Touch(2, LiveConfig.NativeLanePosition(touchChild ? 8.5f : 1.5f), 12));
             harness.Step(2.03f, 12.03);
+            harness.Step(2.1f, 12.1); // past the child's contact window
             Assert.That(hidden.Select(n => n.Result), Is.EqualTo(new[] { NoteResult.Miss,
                 touchChild ? NoteResult.Perfect : NoteResult.Miss }));
         }
@@ -3150,6 +3223,7 @@ namespace OpenSekai.Tests.EditMode.Charts
             harness.Step(2, 12, LiveHarness.Touch(1, ownerLane, 12, InputTouchPhase.Stationary),
                 LiveHarness.Touch(2, touchGuide ? LiveConfig.NativeLanePosition(8.5f) : ownerLane, 12));
             harness.Step(2.02f, 12.02);
+            harness.Step(2.1f, 12.1); // past the ticks' contact window
             Assert.That(ticks.Select(t => t.Result), Is.All.EqualTo(touchGuide ? NoteResult.Perfect : NoteResult.Miss));
             Assert.That((board.Score.holdChains, board.Score.holdPoints, board.Score.perfectHoldPoints),
                 Is.EqualTo((1, 2, touchGuide ? 2 : 0)));
@@ -3185,7 +3259,7 @@ namespace OpenSekai.Tests.EditMode.Charts
         [TestCase(true, true, "NormalTapNote")]
         [TestCase(true, false, "NormalFlickNote")]
         [TestCase(true, true, "NormalFlickNote")]
-        public void DecorativelyAttachedTickWaitsForItsAuthoredTapHeadOnTheCrossingFrame(bool fork, bool pressHead,
+        public void DecorativelyAttachedTickWaitsForItsAuthoredTapHead(bool fork, bool pressHead,
             string archetype = "NormalHeadTapNote")
         {
             var head = N(archetype, "h", 4, -4);
@@ -3212,8 +3286,53 @@ namespace OpenSekai.Tests.EditMode.Charts
                 harness.Step(2, 12, contact, LiveHarness.Touch(2, LiveConfig.NativeLanePosition(1.5f), 12));
             else harness.Step(2, 12, contact);
             harness.Step(2.02f, 12.02);
+            harness.Step(2.1f, 12.1); // past the tick's contact window
             Assert.That(chart.Score.NoteArray.OfType<NextRushConnectorTickNote>().Single().Result,
                 Is.EqualTo(pressHead ? NoteResult.Perfect : NoteResult.Miss));
+        }
+
+        private static JObject TickOnAGuide(string kind, bool crossChain)
+        {
+            var guide = N("AnchorNote", "g", 2, 3);
+            Add(guide, V("segmentKind", 101));
+            if (!crossChain) Add(guide, R("next", "ge"));
+            return Chart(E(kind, null, V("#BEAT", 4), V("isAttached", 1), R("attachHead", "g"), R("attachTail", "ge")),
+                guide, N("AnchorNote", "ge", 6, 3), Segment("g", "ge", "g", "ge"));
+        }
+
+        /// <summary>
+        /// Upstream plays a scored tick attached to a guide, with no head of its own, by contact alone: a
+        /// finger on the guide's path around its time. It belongs to no bar here and takes that contact
+        /// across the tick window.
+        /// </summary>
+        [TestCase(false, 1.95f, 8.5f, NoteResult.Perfect)]
+        [TestCase(false, 2.05f, 8.5f, NoteResult.Perfect)]
+        [TestCase(false, 2f, 1.5f, NoteResult.Miss)]
+        [TestCase(true, 2f, 8.5f, NoteResult.Perfect)]
+        [TestCase(true, 2f, 1.5f, NoteResult.Miss)]
+        public void ATickOnAGuideWithoutAHeadIsPlayedByContact(bool crossChain, float at, float lane, NoteResult expected)
+        {
+            var chart = Load(TickOnAGuide("NormalTickNote", crossChain));
+            var tick = chart.Score.NoteArray.OfType<NextRushConnectorTickNote>().Single();
+            Assert.That(tick.ParentNote, Is.Null, "it belongs to no bar");
+            Assert.That(chart.TotalNoteCount, Is.EqualTo(1));
+            using var harness = new LiveHarness();
+            harness.Arrange(chart.Score);
+            harness.BindViews();
+            harness.Step(1.8f, 11.8);
+            harness.Step(at, 10 + at, LiveHarness.Touch(1, LiveConfig.NativeLanePosition(lane), 10 + at));
+            harness.Step(at + 0.02f, 10 + at + 0.02f,
+                LiveHarness.Touch(1, LiveConfig.NativeLanePosition(lane), 10 + at + 0.02f, InputTouchPhase.Ended));
+            harness.Step(2.1f, 12.1); // past the tick's contact window
+            Assert.That(tick.Result, Is.EqualTo(expected));
+            AssertCompletesAutoplay(Load(TickOnAGuide("NormalTickNote", crossChain)));
+        }
+
+        [Test]
+        public void AHiddenTickOnAGuideWithoutAHeadIsStillRefused()
+        {
+            Assert.That(() => Load(TickOnAGuide("TransientHiddenTickNote", false)),
+                Throws.TypeOf<InvalidDataException>().With.Message.Contains("装饰段上的附着判定点"));
         }
 
         [TestCase(true, true, NoteResult.Perfect, false)]
@@ -3252,6 +3371,7 @@ namespace OpenSekai.Tests.EditMode.Charts
             if (touchGeometry) touches.Add(LiveHarness.Touch(3, LiveConfig.NativeLanePosition(8.5f), 12));
             harness.Step(2f, 12, touches.ToArray());
             harness.Step(2.02f, 12.02);
+            harness.Step(2.1f, 12.1); // past the ticks' contact window
             Assert.That(ticks.Select(t => t.Result), Is.All.EqualTo(expected));
 
             var replay = Load(json);
@@ -3260,37 +3380,40 @@ namespace OpenSekai.Tests.EditMode.Charts
                 Is.All.EqualTo(NoteResult.Auto));
         }
 
-        [TestCase(1.998f, 1.5f, NoteResult.Perfect, NoteResult.Perfect)]
-        [TestCase(1.998f, 9.5f, NoteResult.Miss, NoteResult.Miss)]
-        [TestCase(2f, 9.5f, NoteResult.Miss, NoteResult.Perfect)]
-        [TestCase(2f, 1.5f, NoteResult.Miss, NoteResult.Miss)]
-        public void ConnectedVisibleTicksUseTheFirstTickCrossedThisFrame(float previousFrame, float lane,
-            NoteResult first, NoteResult second)
+        /// <summary>
+        /// A visible tick on a held path takes contact for ±83 ms around its time: a touch on the path
+        /// before it plays it when its time comes, one after it plays it at once, and none in the window
+        /// (or one off the path) misses it. Upstream checks the crossing frame only; this engine is wider
+        /// on purpose (decoration-bar-judgement-alignment.md D2).
+        /// </summary>
+        [TestCase(-0.05f, true, NoteResult.Perfect)]
+        [TestCase(0.05f, true, NoteResult.Perfect)]
+        [TestCase(0.1f, true, NoteResult.Miss)]
+        [TestCase(0f, false, NoteResult.Miss)]
+        public void AConnectedVisibleTickTakesContactAroundItsTime(float offset, bool onPath, NoteResult expected)
         {
             var head = N("NormalHeadTapNote", "head", 2, -4);
-            var a = N("NormalTickNote", "a", 4, -4, 0.5);
-            var turn = N("AnchorNote", "turn", 4.01, 3, 0.5);
-            var b = N("CriticalTickNote", "b", 4.02, 4, 0.5);
+            var tickNode = N("NormalTickNote", "tick", 4, -4);
             var end = N("AnchorNote", "end", 6, -4);
-            Add(a, R("activeHead", "head"));
-            Add(b, R("activeHead", "head"));
-            Add(head, R("next", "a"));
-            Add(a, R("next", "turn"));
-            Add(turn, R("next", "b"));
-            Add(b, R("next", "end"));
+            Add(head, R("next", "tick"));
+            Add(tickNode, R("next", "end"), R("activeHead", "head"));
             JObject Edge(string from, string to) => Segment(from, to, "head", "end", "head", "end");
-            var score = Load(Chart(b, end, turn, head, a, Edge("head", "a"), Edge("a", "turn"),
-                Edge("turn", "b"), Edge("b", "end"))).Score;
-            var ticks = score.NoteArray.SelectMany(n => n.NoteList).OfType<ConnectionNote>()
-                .OrderBy(n => n.MusicScoreInfo.time).ToArray();
+            var score = Load(Chart(head, tickNode, end, Edge("head", "tick"), Edge("tick", "end"))).Score;
+            var tick = score.NoteArray.SelectMany(n => n.NoteList).OfType<ConnectionNote>().Single(n => n.HasJudgment);
 
             using var harness = new LiveHarness();
             harness.Arrange(score);
             harness.Step(1f, 11, LiveHarness.Touch(1, LiveConfig.NativeLanePosition(1.5f), 11));
-            harness.Step(previousFrame, 10d + previousFrame);
-            harness.Step(2.014f, 12.014, LiveHarness.Touch(2, LiveConfig.NativeLanePosition(lane), 12.014));
-            harness.Step(2.03f, 12.03);
-            Assert.That(ticks.Select(tick => tick.Result), Is.EqualTo(new[] { first, second }));
+            var lane = LiveConfig.NativeLanePosition(onPath ? 1.5f : 9.5f);
+            float touchAt = 2f + offset;
+            foreach (float now in new[] { 1.9f, 1.95f, 2f, 2.05f, 2.1f, 2.2f })
+            {
+                if (Mathf.Approximately(now, touchAt))
+                    harness.Step(now, 10d + now, LiveHarness.Touch(2, lane, 10d + now));
+                else harness.Step(now, 10d + now);
+                if (now < 2f) Assert.That(tick.Result, Is.EqualTo(NoteResult.None), "nothing is decided before the tick's time");
+            }
+            Assert.That(tick.Result, Is.EqualTo(expected));
         }
 
         [TestCase(false, 6f, NoteResult.Perfect)]
@@ -3346,13 +3469,16 @@ namespace OpenSekai.Tests.EditMode.Charts
             // quadratic ease (lane 6 instead of 7.5), unless the frame crosses the visible turn tick.
             harness.Step(2.021f, 12.021, LiveHarness.Touch(2, LiveConfig.NativeLanePosition(lane), 12.021));
             harness.Step(2.024f, 12.024);
+            harness.Step(2.1f, 12.1); // past the tick's contact window
             Assert.That(tick.Result, Is.EqualTo(expected));
         }
 
+        // A touch is checked against the path the frame it lands on sweeps, so a later frame that has
+        // left the curve's point behind does not play it.
         [TestCase(6f, false, NoteResult.Perfect)]
         [TestCase(1.5f, false, NoteResult.Miss)]
         [TestCase(6f, true, NoteResult.Miss)]
-        public void UnattachedHiddenTickWithActiveHeadFollowsTheCurveOnItsCrossingFrame(float lane, bool late,
+        public void UnattachedHiddenTickWithActiveHeadFollowsTheCurve(float lane, bool late,
             NoteResult expected)
         {
             var head = N("NormalHeadTapNote", "head", 2, -4, 0.5);
@@ -3378,6 +3504,7 @@ namespace OpenSekai.Tests.EditMode.Charts
             harness.Step(touchTime, 10d + touchTime,
                 LiveHarness.Touch(2, LiveConfig.NativeLanePosition(lane), 10d + touchTime));
             harness.Step(2.025f, 12.025);
+            harness.Step(2.1f, 12.1); // past the tick's contact window
             Assert.That(tick.Result, Is.EqualTo(expected));
         }
 
@@ -4285,9 +4412,11 @@ namespace OpenSekai.Tests.EditMode.Charts
             using var harness = new LiveHarness();
             harness.Arrange(chart.Score);
             harness.Step(0.5f, 10.5, LiveHarness.Touch(1, LiveConfig.JudgmentPositions[1], 10.5));
-            harness.Step(0.96f, 10.96, LiveHarness.Touch(1, LiveConfig.JudgmentPositions[9], 10.96, InputTouchPhase.Moved));
+            // On the tick's lane before its window opens (more than 83 ms early): that contact does not count.
+            harness.Step(0.9f, 10.9, LiveHarness.Touch(1, LiveConfig.JudgmentPositions[9], 10.9, InputTouchPhase.Moved));
             harness.Step(1.01f, 11.01, LiveHarness.Touch(1, LiveConfig.JudgmentPositions[moveToTick ? 9 : 1], 11.01, InputTouchPhase.Moved));
             harness.Step(1.03f, 11.03);
+            harness.Step(1.1f, 11.1); // past the tick's contact window
             Assert.That(hidden.Result, Is.EqualTo(moveToTick ? NoteResult.Perfect : NoteResult.Miss));
             AssertCompletesAutoplay(Load(json));
         }
@@ -4341,9 +4470,11 @@ namespace OpenSekai.Tests.EditMode.Charts
             Assert.That(tick.Result, Is.EqualTo(NoteResult.Perfect));
         }
 
+        // With an active head the tick used to be checked on its crossing frame only, and a head press 7 ms
+        // after that frame missed it. The tick now takes contact for ±83 ms around its time.
         [TestCase(false, 93.340, NoteResult.Perfect)]
         [TestCase(false, 93.390, NoteResult.Miss)]
-        [TestCase(true, 93.340, NoteResult.Miss)]
+        [TestCase(true, 93.340, NoteResult.Perfect)]
         public void SameBeatHeadAndTickUseTheTicksOwnInputWindow(bool hasActiveHead, double pressTime,
             NoteResult expectedTickResult)
         {
@@ -4721,6 +4852,7 @@ namespace OpenSekai.Tests.EditMode.Charts
                 else
                     harness.Step(2.01f, 12.01);
                 harness.Step(2.04f, 12.04);
+                harness.Step(2.1f, 12.1); // past the tick's contact window
                 Assert.That(endpoint.Result, Is.EqualTo(touchedAtTick ? NoteResult.Perfect : NoteResult.Miss));
                 Assert.That(bar.State, Is.EqualTo(NoteState.Done));
             }

@@ -49,6 +49,12 @@ namespace OpenSekai.NextSekai
 
         public LiveScore Score => _score;
 
+        /// <summary>
+        /// Raised for each note as it is counted, in despawn order, with its judgment (<see cref="JUDGMENT_PERFECT"/>
+        /// and the rest) and the points it added; <see cref="Score"/> already includes it.
+        /// </summary>
+        public event Action<int, int> Judged;
+
         public int NoteCount => _score.totalComboCount;
 
         /// <summary>Notes not yet judged.</summary>
@@ -75,6 +81,7 @@ namespace OpenSekai.NextSekai
 
         private void Add(int judgment)
         {
+            int before = _score.totalScore;
             int baseScore = Cumulative(_scored + 1) - Cumulative(_scored);
             _scored++;
             switch (judgment)
@@ -101,7 +108,10 @@ namespace OpenSekai.NextSekai
             _score.combo = judgment == JUDGMENT_PERFECT || judgment == JUDGMENT_GREAT ? _score.combo + 1 : 0;
             if (_score.combo > _score.maxCombo) _score.maxCombo = _score.combo;
             _score.rank = ScoreGauge.Standard.RankOf(_score.totalScore);
+            RaiseJudged(judgment, _score.totalScore - before);
         }
+
+        private void RaiseJudged(int judgment, int points) => Judged?.Invoke(judgment, points);
 
         private int Cumulative(int count) =>
             _score.totalComboCount <= 0

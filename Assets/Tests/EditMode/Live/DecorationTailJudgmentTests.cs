@@ -101,6 +101,21 @@ namespace OpenSekai.Tests.EditMode.Live
             AssertPlayed(tail, "the swipe has to grade the flick end");
         }
 
+        /// <summary>
+        /// A flick end is a bar's end whatever the bar: a finger resting since long before the window - far
+        /// too early for any press to count - swipes it, as it would the end of a held bar.
+        /// </summary>
+        [Test]
+        public void AFlickEndOfADecorativeBarNeedsNoPress()
+        {
+            NoteBase tail = ArrangeDecorativeBar(new FlickNote(Info(1f), 17, 4, 5,
+                NoteCategory.Flick, 1f, NoteType.Default, NoteDirection.Left, 0f, 0f));
+            Idle(0f, 0.5f);
+            Rest(0.5f, 1f);
+            SwipeLeft(1f);
+            Assert.That(tail.Result, Is.EqualTo(NoteResult.Perfect), "a swipe on time grades the end Perfect");
+        }
+
         [Test]
         public void AFrictionEndOfADecorativeBarIsRubbed()
         {
@@ -218,9 +233,10 @@ namespace OpenSekai.Tests.EditMode.Live
             Assert.That(recorder.Judged, Has.No.Member(bar), "the head of a decorative bar plays nothing");
         }
 
-        // The end of a decorative bar is a fallback key: the bar before it was never judged, so the end is
-        // graded like a standalone note. Every other bar keeps the bar-end tables. A press 60 ms late
-        // tells the two apart: Great on the standalone table, Perfect on the bar-end one (late edge 66.7 ms).
+        // A tap at the end of a decorative bar is a fallback key: the bar before it was never judged, so it
+        // is graded like a standalone tap. A flick end is graded as a bar's end on every bar, as upstream
+        // grades every tail flick. A hit 60 ms late tells the tables apart: Great on the standalone table,
+        // Perfect on the bar-end one (late edge 66.7 ms).
 
         private static NoteBase EndOf(string bar, NoteBase end)
         {
@@ -245,15 +261,16 @@ namespace OpenSekai.Tests.EditMode.Live
                 Is.EqualTo(bar == "ordinary" ? JudgeFrameType.Long_End : JudgeFrameType.Normal));
         }
 
-        [TestCase("guide", NoteResult.Great)]
-        [TestCase("decoration", NoteResult.Great)]
-        [TestCase("ordinary", NoteResult.Perfect)]
-        public void AFlickEndIsGradedByItsBarsKind(string bar, NoteResult expected)
+        [TestCase("guide")]
+        [TestCase("decoration")]
+        [TestCase("ordinary")]
+        public void AFlickEndIsGradedAsABarsEndOnEveryBar(string bar)
         {
-            NoteBase end = EndOf(bar, new FlickNote(Info(1f), 32, 4, 5, NoteCategory.Flick, 1f, NoteType.Default, NoteDirection.Left, 0f, 0f));
-            Assert.That(end.CalcNoteResult(1.06f), Is.EqualTo(expected));
-            Assert.That(LiveUtility.GetINoteToJudgeFrameType(end),
-                Is.EqualTo(bar == "ordinary" ? JudgeFrameType.Long_End_Flick : JudgeFrameType.Flick));
+            var end = (FlickNote)EndOf(bar, new FlickNote(Info(1f), 32, 4, 5, NoteCategory.Flick, 1f, NoteType.Default, NoteDirection.Left, 0f, 0f));
+            Assert.That(end.JudgesAsFlickTail, Is.True);
+            Assert.That(LongNote.IsIndependentTail(end), Is.True);
+            Assert.That(end.CalcNoteResult(1.06f), Is.EqualTo(NoteResult.Perfect));
+            Assert.That(LiveUtility.GetINoteToJudgeFrameType(end), Is.EqualTo(JudgeFrameType.Long_End_Flick));
         }
 
         private sealed class RecordingView : LiveViewBase

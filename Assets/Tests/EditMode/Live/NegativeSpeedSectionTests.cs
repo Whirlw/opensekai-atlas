@@ -122,7 +122,7 @@ namespace OpenSekai.Tests.EditMode.Live
 
 		[TestCase(6f)]
 		[TestCase(10.6f)]
-		public void ForwardKeysAfterTheReversalOnlyAppearOnTheirFinalApproach(float speed)
+		public void ForwardKeysAfterTheReversalDoNotAppearBeforeIt(float speed)
 		{
 			var score = AutoplayCompletionTests.LoadFixture("deinos-phainein-device");
 			using var harness = new LiveHarness();
@@ -139,7 +139,7 @@ namespace OpenSekai.Tests.EditMode.Live
 						&& n.MusicScoreInfo.time < firstForwardKey + 4f)
 					.Distinct().ToArray();
 
-				int visibleSamples = 0;
+				int visibleSamples = 0, mostAfterTheSpike = 0;
 				for (int frame = 0; frame <= 8142; frame++)
 				{
 					float now = frame / 165f;
@@ -147,6 +147,7 @@ namespace OpenSekai.Tests.EditMode.Live
 					harness.Logic.OnAutoInput();
 					harness.Logic.OnView();
 					if (frame < 7056) continue;
+					int visibleNow = 0;
 					foreach (var key in keys)
 					{
 						float due = key.MusicScoreInfo.time;
@@ -154,14 +155,20 @@ namespace OpenSekai.Tests.EditMode.Live
 							continue;
 
 						visibleSamples++;
+						visibleNow++;
 						Assert.That(now, Is.GreaterThanOrEqualTo(reversal), $"early {key.Id} on frame {frame}");
 						Assert.That(key.IsNegativeSpeed, Is.False, $"reversed {key.Id} on frame {frame}");
 						float lead = key.CalcTimeOffset(key);
 						Assert.That(key.Progress, Is.EqualTo(1f - (due - now) / lead).Within(0.005f),
 							$"stale {key.GetType().Name} {key.Id} on frame {frame}");
 					}
+					if (now > reversal && now < reversal + 0.1f)
+						mostAfterTheSpike = System.Math.Max(mostAfterTheSpike, visibleNow);
 				}
 				Assert.That(visibleSamples, Is.GreaterThan(0));
+				// The spike lands the keys of bar 38 just above the line before the reversal pushes them back
+				// up; at 10.6 only three of them stay on screen and the rest leave at the top within 0.25 s.
+				Assert.That(mostAfterTheSpike, Is.GreaterThanOrEqualTo(7), "keys on screen right after the spike");
 			}
 			finally
 			{
@@ -231,6 +238,125 @@ namespace OpenSekai.Tests.EditMode.Live
 				UnityEngine.Object.DestroyImmediate(host);
 			}
 		}
+		/// <summary>
+		/// IF = Infinity (issue #22) stops the chart at 8 s, runs it backwards from 9 s and forwards again
+		/// from 10 s. The keys right after it wait out the stop where it left them - the one at 11 s on the
+		/// line, the one at 11.5 s half a second above it - get pushed back up and come down again. The
+		/// Community build draws all of that; this build used to hide such a key until it came back in.
+		/// </summary>
+		[TestCase(6f)]
+		[TestCase(10.6f)]
+		public void KeysWaitOutAStopWhereItLeftThem(float speed)
+		{
+			var score = AutoplayCompletionTests.LoadFixture("stop-and-push-back");
+			using var harness = new LiveHarness();
+			float previousWindow = LiveConfig.CacheSpeedTime;
+			try
+			{
+				LiveConfig.CacheSpeedTime = 0f;
+				float window = LiveConfig.GetNoteDisplayOffsetTime(speed);
+				harness.Arrange(score, displayTimeOffset: window, auto: true);
+				harness.BindViews();
+				// Travel above the line during the stop, in seconds at speed 1.
+				var waiting = new (float time, float travel)[] { (11f, 0f), (11.5f, 0.5f), (12.5f, 1.5f), (14f, 3f) };
+				var keys = waiting.Select(w => score.NoteArray.First(n => UnityEngine.Mathf.Abs(n.MusicScoreInfo.time - w.time) < 1e-3f)).ToArray();
+				int drawn = 0;
+				for (int frame = 0; frame <= 9 * 60; frame++)
+				{
+					float now = frame / 60f;
+					harness.OnUpdate(now, now + 10d);
+					harness.Logic.OnAutoInput();
+					harness.Logic.OnView();
+					if (now < 8.05f || now > 8.95f) continue;
+					for (int i = 0; i < keys.Length; i++)
+					{
+						bool onScreen = waiting[i].travel < window;
+						Assert.That(LiveConfig.IsKeyVisible(keys[i], now), Is.EqualTo(onScreen),
+							$"key at {waiting[i].time}s, {waiting[i].travel}s above the line, frame {frame} ({now:F3}s)");
+						if (!onScreen) continue;
+						drawn++;
+						Assert.That(keys[i].IsNegativeSpeed, Is.False, $"key at {waiting[i].time}s drawn under the line");
+						Assert.That(keys[i].Progress, Is.EqualTo(1f - waiting[i].travel / window).Within(0.01f),
+							$"key at {waiting[i].time}s, frame {frame} ({now:F3}s)");
+					}
+				}
+				Assert.That(drawn, Is.GreaterThan(0));
+			}
+			finally
+			{
+				LiveConfig.CacheSpeedTime = previousWindow;
+			}
+		}
+
+		/// <summary>
+		/// The pair at 11.5 s waits out the stop half a second above the line and is pushed back up from
+		/// 9 s. With the short window of speed 10.6 that takes it off the top until 10.9 s; its simultaneous
+		/// line used to stay behind at the far end of the lanes, drawn where the keys were last seen.
+		/// </summary>
+		[TestCase(6f)]
+		[TestCase(10.6f)]
+		public void ASimultaneousLineLeavesTheScreenWithItsKeys(float speed)
+		{
+			var score = AutoplayCompletionTests.LoadFixture("stop-and-push-back");
+			using var harness = new LiveHarness();
+			var host = new UnityEngine.GameObject("pushed-back pair");
+			float previousWindow = LiveConfig.CacheSpeedTime;
+			try
+			{
+				LiveConfig.CacheSpeedTime = 0f;
+				float window = LiveConfig.GetNoteDisplayOffsetTime(speed);
+				harness.Arrange(score, displayTimeOffset: window, auto: true);
+				harness.BindViews();
+				var pair = score.NoteArray.Where(n => UnityEngine.Mathf.Abs(n.MusicScoreInfo.time - 11.5f) < 1e-3f).ToArray();
+				Assert.That(pair.Length, Is.EqualTo(2));
+				Assert.That(pair[0].PairNote, Is.SameAs(pair[1]));
+				var view = host.AddComponent<Sekai.PairNoteLineView>();
+				view.Setup();
+				foreach (var key in pair) view.Add(key);
+				var mesh = host.GetComponent<UnityEngine.MeshFilter>().sharedMesh;
+				int drawn = 0, hidden = 0;
+				for (int frame = 0; frame <= 11 * 60; frame++)
+				{
+					float now = frame / 60f;
+					harness.OnUpdate(now, now + 10d);
+					harness.Logic.OnAutoInput();
+					harness.Logic.OnView();
+					view.Execute(now);
+					float travel = TravelToStopAndPushBackKey(now, 11.5f);
+					if (now < 8.05f || now > 11.3f || UnityEngine.Mathf.Abs(travel - window) < 0.02f) continue;
+					bool onScreen = travel < window;
+					bool lineDrawn = mesh.vertices.Any(v => v != UnityEngine.Vector3.zero);
+					Assert.That(lineDrawn, Is.EqualTo(onScreen),
+						$"{travel:F3}s above the line with a {window:F3}s window, frame {frame} ({now:F3}s)");
+					if (onScreen) drawn++;
+					else hidden++;
+				}
+				Assert.That(drawn, Is.GreaterThan(0));
+				Assert.That(hidden > 0, Is.EqualTo(speed > 10f), "only the short window loses the pair off the top");
+			}
+			finally
+			{
+				LiveConfig.CacheSpeedTime = previousWindow;
+				UnityEngine.Object.DestroyImmediate(host);
+			}
+		}
+
+		// Seconds of scroll at speed 1 between the playhead and a key of stop-and-push-back: speed 1, then 0
+		// from 8 s, -1 from 9 s and 1 again from 10 s.
+		private static float TravelToStopAndPushBackKey(float now, float due)
+		{
+			float[] starts = { float.NegativeInfinity, 8f, 9f, 10f };
+			float[] speeds = { 1f, 0f, -1f, 1f };
+			float travel = 0f;
+			for (int i = 0; i < starts.Length; i++)
+			{
+				float from = UnityEngine.Mathf.Max(starts[i], now);
+				float to = UnityEngine.Mathf.Min(i + 1 < starts.Length ? starts[i + 1] : float.PositiveInfinity, due);
+				if (to > from) travel += (to - from) * speeds[i];
+			}
+			return travel;
+		}
+
 		private static bool InSection(NoteBase note) =>
 			note.MusicScoreInfo.bar >= FIRST_BAR && note.MusicScoreInfo.bar < LAST_BAR;
 	}

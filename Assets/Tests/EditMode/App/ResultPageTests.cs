@@ -170,7 +170,7 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(Find<Button>(page, "Retry").GetComponentInChildren<TextMeshProUGUI>().text, Is.EqualTo("重试"));
         }
 
-        [TestCase(false, "动态舞台谱面暂不记录成绩，不计入 Ranking Score")]
+        [TestCase(false, "这局的成绩没能记录，不计入 Ranking Score")]
         [TestCase(true, "自动演奏不计入 Ranking Score")]
         public void ADynamicStageRunShowsItsJudgementsAsNotRecorded(bool auto, string reason)
         {

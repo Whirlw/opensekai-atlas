@@ -16,7 +16,9 @@
 ## 判定规则
 
 1. **三个计分点共用条身接触窗**：自动点、预设点和添加点按同一套条身规则判定（见上方链接）。
-2. **同一位置只判一次**：同一根条里两个中间点落在同一时刻，`JudgedPoints` 只保留一个。
+2. **同一位置各判一次**：与上游一致，自动点在条头之后、条尾之前的开区间内每个 1/8 小节（240 tick）格点都生成，
+   不避让本条自己的连接点、隐藏连接点和添加点。同一根条里两个中间点落在同一时刻（例如预设点和它下面的自动点）
+   是两个判定点，`JudgedPoints` 都保留，各判一次、各计一次连击。隐藏连接点下面的自动点照常判定和计分。
 3. **两根条同一位置各判一次**：列表是每根条自己的，互不影响。
 4. **隐藏点不判、也不掉血**：既不在 `JudgedPoints` 里，过期时也按 `Pass` 收场
    （`ConnectionNote` 的 `IsSkip` 走隐藏分支并在 `Terminate` 时记为 Pass，
@@ -24,7 +26,16 @@
 5. **计分口径一致**：`LiveUtility.CalculateTotalComboCount` 用同一个谓词
    （`LongNote.IsJudgedInteriorPoint`）计数，隐藏点不占份额，所以一次全 Auto 仍是 1,000,000。
 
-NextRUSH+ 原生 Tick 按[原生谱规则](native-next-rush.md)处理。未绑定到长条的独立连接键使用自身车道的接触窗。
+NextRUSH+ 原生 Tick 按[原生谱规则](native-next-rush.md)处理。未绑定到长条的独立连接键使用自身车道的接触窗。所有计分的中间点都按目标时刻前后 ±83.3 ms 的区间判定，不再有「只认过线那一帧」的点（规则版本 6）。
+
+## 装饰条上的点
+
+装饰条（Guide 或谱面标了 `isDecoration` 的条）上的点默认继承装饰，不判、不计分。谱面给点写 `"judgedOnDecoration": true`（`ChartNote.judgedOnDecoration`，缺省不写出）时，预设点和添加点改为真实点，对应上游挂在 Guide 上、没有 `activeHead` 的附着 Tick：
+
+- 不要求条被按住，区间内有手指落在条身当帧的车道范围里即算接触，结算方式与条内点相同（`HoldPointNote.JudgesByBarContact`）。
+- 点自己标了 `isDecoration`，或是隐藏点（`isSkip`）时，这个字段不起作用。转换器生成的自动点仍是装饰。
+- 计入总连击，全 Auto 仍为 1,000,000。装饰条因此要进判定列表（`LongNote.HasBarContactPoints`），自动播放由条自己作答。
+- 旧谱面没有这个字段，行为不变。
 
 ## 特效规则
 
@@ -40,18 +51,24 @@ NextRUSH+ 原生 Tick 按[原生谱规则](native-next-rush.md)处理。未绑�
 | 关注点 | 位置 |
 |---|---|
 | 什么算要判的中间点 | `LongNote.IsJudgedInteriorPoint` / `LongNote.JudgedPoints` |
-| 按条去重 | `LongNote.BuildJudgedPoints`（按毫秒时刻去重） |
+| 按条收集（不去重） | `LongNote.BuildJudgedPoints` |
 | 条身接触及尾键关联判定 | `HoldPointNote`，由条身更新、输入和尾键结算驱动 |
 | 自动播放时的判定 | `LongNote.ConnectionNoteAutoJudgment` |
 | 隐藏点的静默 | `ConnectionNote.Excute/Terminate/PublishResult` 的 `IsSkip` 分支 |
 | 计分口径 | `LiveUtility.CalculateTotalComboCount` |
 | 菱形特效 | `TapEffectView.Excute` 的 `Connection` / `Combo` 分支 |
-| 自动点的生成避让 | `RuntimeChartConverter.OccupiedGridIndices`（本条自己的头、尾、连接点、添加点） |
+| 自动点的生成（不避让） | JSON：`RuntimeChartConverter.AddComboNote`；SUS：`SusNoteConverter.AddComboNote` |
 
 ## 测试
 
 `Assets/Tests/EditMode/Live/InteriorPointJudgingTests.cs`：
-三种形态都判、隐藏不判、同位只判一次、两跟条各判一次、自动播放只回答判定点。
+三种形态都判、隐藏不判、同位各判一次、两根条各判一次、自动播放只回答判定点；
+用 `Tools/fixtures/grid-connections` 经转换器和 `LiveHarness` 固定：隐藏连接点所在格点有自动点且计入总连击，
+可见连接点和它下面的自动点各判一次、各计一次连击，总连击等于实际判定点数、全 Auto 为 1,000,000。
+
+`Assets/Tests/EditMode/Live/DecorationBarPointTests.cs`（夹具 `Tools/fixtures/decoration-bar-points`）：装饰条上的真实点。
 
 回归：`AutoplayFrameSkipTests`（DEINOS 整曲丢帧仍 1,000,000）、
-`RuntimeChartConverterTests`（生成避让自己的位置、别人的位置不避让）。
+`RuntimeChartConverterTests`（本条自己的连接点所在格点也生成自动点，别人的位置同样不避让）、
+`AutoplayCompletionTests.BaselineTapHas221JudgedNotes`（真机门禁谱的总键数）、
+`SusChartSnapshotTests`（SUS 通道，`Tools/fixtures/sus-p2-6/expected.txt`）。

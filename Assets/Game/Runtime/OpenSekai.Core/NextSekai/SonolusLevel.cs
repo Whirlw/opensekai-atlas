@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Newtonsoft.Json.Linq;
+using OpenSekai.Charts;
 
 namespace OpenSekai.NextSekai
 {
@@ -42,6 +44,8 @@ namespace OpenSekai.NextSekai
     /// <summary>A Sonolus level's data: its entities in level order and the background music offset.</summary>
     public sealed class SonolusLevel
     {
+        private const string STAGE = "Stage";
+
         public double BgmOffset { get; }
         public IReadOnlyList<SonolusLevelEntity> Entities { get; }
 
@@ -49,6 +53,36 @@ namespace OpenSekai.NextSekai
         {
             BgmOffset = bgmOffset;
             Entities = entities ?? throw new ArgumentNullException(nameof(entities));
+        }
+
+        /// <summary>
+        /// Whether the level has stages of its own (a <c>Stage</c> entity). Without one the engine draws its default
+        /// stage, whatever stage events the level has.
+        /// </summary>
+        public bool HasStages
+        {
+            get
+            {
+                foreach (SonolusLevelEntity entity in Entities)
+                {
+                    if (entity.Archetype == STAGE) return true;
+                }
+
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// The level without the entities the engine does not define and the project ignores (skills, fever, editor
+        /// folders). Entities of any other undefined archetype stay, so the runtime still refuses them.
+        /// </summary>
+        public SonolusLevel PlayableBy(SonolusEngine engine)
+        {
+            if (engine == null) throw new ArgumentNullException(nameof(engine));
+            if (Entities.All(e => engine.ArchetypeId(e.Archetype) >= 0)) return this;
+            var kept = Entities.Where(e => engine.ArchetypeId(e.Archetype) >= 0
+                || NextRushCompatibility.Classify(e.Archetype) != NextRushEntityStatus.IgnoredByProject).ToList();
+            return new SonolusLevel(BgmOffset, kept);
         }
 
         /// <summary>Reads LevelData JSON, gzip-compressed or not.</summary>

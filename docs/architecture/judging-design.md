@@ -149,10 +149,10 @@ LiveLogic.OnView() → NoteFrame.TickViews()
 - 类型可以关掉判定；谱面的装饰标志也会关掉判定（`HasJudgment` 的基类实现为 `!IsDecoration`）。装饰音符与 `GuideNote` 完全一样：不进按下候选、不 Miss、不发布结果，没有特效、打击音、判定文字、分数和连击。到点时只写内部 `Pass` 并退场。
 - 「不发布」只有一道门：`ResultPublication.Publish` 遇到 `!HasJudgment` 时占住发布槽并直接返回，任何回调都不执行。
 - 「画不画」只看 `IsVisible`：不可见的末端没有尾键阶段（`TailKeyPhase.Hidden`），也没有视图可回收。
-- 装饰标志会传给条的连接点和 combo 点，但不传给末端：装饰条末端的真实音符照常按自己的类型判定。
+- 装饰标志会传给条的连接点和 combo 点，但不传给末端：装饰条末端的真实音符照常按自己的类型判定。例外是谱面给点标了 `judgedOnDecoration`（且点自己不是 `isDecoration`、不是隐藏点）：这个点不继承装饰，是装饰条上的真实点，判法见 6.4 节末尾。
 - `FrictionHideLongNote` 不判定，但仍接受持续接触（候选管线对它单独放行），因为手指要能按住它。
 - `GuideNote` 不进判定列表，也不会被按住，所以从不进入 `Last` / `Release`：头过线时静默写 `Pass`，条保持 `Scrolling`，始终按常亮颜色绘制（`ShowsAsReleased` 恒为假），条身网格在判定线处截止。它在最后一个点过去后自己结束（`GuideNote.Excute`）；末端若是可判定的键，则等该键结算后再结束，以保留它的晚侧窗口。
-- 装饰条（`GuideNote` 或谱面标了装饰的条，`LongNote.IsDecorativeBar`）的末端是兜底键，一般不应放可判定的键。若放了，它按**独立单键**判定：准入、评级和超时都用 `Normal` / `Flick` 等单键表，而不是 `Long_End` / `Long_End_Flick`。判据是 `NoteBase.GradesAsBarPart`，`LiveUtility.GetINoteToJudgeFrameType`、`NormalNote` 和 `FlickNote` 共用它。其他长条（普通条、摩擦条、隐藏摩擦载体）的末端仍用长条尾表。
+- 装饰条（`GuideNote` 或谱面标了装饰的条，`LongNote.IsDecorativeBar`）的末端是兜底键，一般不应放可判定的键。若放了，点按类末端按**独立单键**判定：准入、评级和超时都用 `Normal` 等单键表，而不是 `Long_End`。判据是 `NoteBase.GradesAsBarPart`，`LiveUtility.GetINoteToJudgeFrameType` 和 `NormalNote` 共用它。划键末端不在此列：任何条下的划键末端都是划键尾（`FlickNote.JudgesAsFlickTail`），不需要按下，由 `FlickTailJudge` 判，用 `Long_End_Flick` 表，与上游对每个 `TailFlickNote` 的处理一致；NextRUSH+ 的 `TailFlickNote` 即使不挂在任何条下也一样。其他长条（普通条、摩擦条、隐藏摩擦载体）的末端仍用长条尾表。
 
 ---
 
@@ -164,7 +164,7 @@ LiveLogic.OnView() → NoteFrame.TickViews()
 
 通用结果表在方向有效且时间落在 Perfect 区间时返回 `Perfect`。正中 ±1/120 秒（约 ±8.33 ms）只用于区分 Fast、Late 和正中。有方向划键若方向不符，在 Perfect 区间返回 Great / `FlickMiss`，更宽的时间区间仍按 Great、Good、Bad 表评级。无方向的 `Default` 划键接受任意方向。`onUpdateResult` 保留技能修正接口。当前单人演奏在导入时过滤技能与 Fever 事件，谱面不会通过该接口触发技能判定修正。
 
-单键与普通头的准入、评级和超时从同一类型表取窗口。跨窗口掉帧时，本帧已收到的按下先按样本时间判定。摩擦单键和摩擦头在 ±83.3 ms 内接收接触，摩擦尾在早 108.3 / 晚 133.3 ms 内接收。摩擦划键的评分窗为早 108.3 / 晚 125 ms，正向为 Perfect，反向可降为 Great。摩擦划尾的手势登记窗扩大到早 125 / 晚 141.7 ms，评分仍用摩擦划键窗口。独立可见 Tick 在 ±83.3 ms 内接收接触并保留早触。NextRUSH+ 连接型可见 Tick 在首次跨过目标时刻的帧检查接触，下一帧未命中即 Miss。
+单键与普通头的准入、评级和超时从同一类型表取窗口。跨窗口掉帧时，本帧已收到的按下先按样本时间判定。摩擦单键和摩擦头在 ±83.3 ms 内接收接触，摩擦尾在早 108.3 / 晚 133.3 ms 内接收。摩擦划键的评分窗为早 108.3 / 晚 125 ms，正向为 Perfect，反向可降为 Great。摩擦划尾的手势登记窗扩大到早 125 / 晚 141.7 ms，评分仍用摩擦划键窗口。独立可见 Tick 在 ±83.3 ms 内接收接触并保留早触。NextRUSH+ 连接型可见 Tick 也在 ±83.3 ms 内沿路径接收接触并保留早触（见 6.4 节）。
 
 > 头部的偏移曾经写成 `touch.time − note.time`（符号反了），于是「早一点」被当成「晚一点」、「晚一点」又落在早侧边界外，表现为早/晚都判不上。现在头部与 `NormalNote` 用同一个符号、同一个门。
 
@@ -231,9 +231,13 @@ LiveLogic.OnView() → NoteFrame.TickViews()
 2. 提前记录的接触到点结算为 `Perfect`。到点后的首次有效接触立即结算。一直未接触的点到达晚界时判 `Miss`。
 3. 到点后，未结算的点可由关联尾键的有效输入补 `Perfect`。尾键先结算时可一并结算未决点，已有接触或收到有效尾键输入时给 `Perfect`，两者都没有则给 `Miss`。划尾可在登记到输入时提供这条记录。已经判定的点保留原结果。
 
+其他可见的连接点（NextRUSH+ 谱面里沿连接路径接触的可见 Tick，包括带 `activeHead` 的和无归属条的）也用同样的 ±83.3 ms 区间，接触范围取当帧的路径，从上一帧扫到这一帧。提前接触到点给 `Perfect`，到点后首次接触立即 `Perfect`，晚界仍无接触为 `Miss`；头键先决照旧。上游只在过线那一帧检查，这里有意放宽（规则版本 6）。
+
+装饰条（`IsDecorativeBar`）上标了 `judgedOnDecoration` 的点（`HoldPointNote.JudgesByBarContact`）不要求条被按住：同一区间内有手指落在条身当帧的车道范围（`LongNote.ContainsLane`）里就算接触，结算方式与上面相同。条先于点结束时，已有接触给 `Perfect`，否则 `Miss`。这类点不与尾键联动，自动播放由装饰条自己作答（`GuideNote.AutoJudgment`、`LongNote.ConnectionNoteAutoJudgment`）。
+
 其他类型的连接点仍由各自状态和时间窗判定。
 
-哪些点计分、同一条内按毫秒去重、隐藏点不判不掉血，见[中间点的四种形态](interior-point-kinds.md)。普通长条与隐藏摩擦载体的结束路径有区别，排查时应核对实例类型，不能只看 `LongNote` 基类。
+哪些点计分、同一时刻的点各判各的、隐藏点不判不掉血，见[中间点的四种形态](interior-point-kinds.md)。普通长条与隐藏摩擦载体的结束路径有区别，排查时应核对实例类型，不能只看 `LongNote` 基类。
 
 `Scrolling` 只表示条还没到判定线。头已结算或已到头时间、且本帧有手指被记录在条上时，条进入按住状态 `Input`（普通条与摩擦条相同）；头未作答、手指只是提前放在车道上时，条仍是 `Scrolling`。`LongNote.Body.Update` 中「`Scrolling` 越线且无手指」的分支只决定条第一次越线时的状态，按住后的丢手由 `Input → Last` 分支处理。条身丢手后，已被接触过的条进入 `Last`，宽限为 `3/60 s`，即约 50 ms 的音乐时间；宽限内有手指被记录在条上（任何一根手指，包括换手接上的那根）即回到 `Input`，不再停留在 `Last`；锯齿条的判定范围逐帧跳车道，跟随的手指偶有一帧出界，属于这种情形；严格超过宽限后进入 `Release`，此后普通条只在头部窗口内可恢复。仅被保活而没有记录手指，不会让条离开 `Last`，否则更新阶段会每帧重新进入宽限。从未接触过的条越过头部时间后走不同的释放分支。多手指覆盖是每帧重新计算的：一条只要有合格手指覆盖即可维持，条身覆盖与按下额度分开。50 ms 的条身宽限使用音乐时间；划尾的 50 ms 延迟同样按音乐时间（离开时刻 + 3/60 s）评分。
 
@@ -328,8 +332,9 @@ LiveLogic.OnView() → NoteFrame.TickViews()
 | --- | --- |
 | 独立 `FlickNote` | 先由按下推进到 `Input`；之后活动输入中的任意手指可在自身车道和时间门内提供有效位移。有效位移达到速度门槛即可结算，方向错误按通用表降级。 |
 | `FrictionNote` | 常驻接触可在到点前进入 `Input`；到点执行时给 `Perfect`。到点后符合条件的接触也可完成；没有接触则超时 Miss。 |
-| `FrictionFlickNote` | 由常驻输入记录有效位移；已记录手势可在到点时结算，满足条件的正确方向晚划也可即时完成。其评级使用 `GetINoteToJudgeFrameType` 所选表，不把摩擦尾一律当成普通尾。 |
-| 普通条的 `FlickNote` 尾 | 自判定尾（`FlickTailJudge`），条不判定它。见第八节的划键尾一行与下方说明。装饰条（Guide、装饰标记）末端的划键仍按独立划键处理。 |
+| 独立 `FrictionFlickNote` | 由常驻输入记录有效位移；已记录手势可在到点时结算，满足条件的正确方向晚划也可即时完成。反方向的划动在手指离开后结算；手指不离开时，与上游一样在连续两帧没有新划动后结算，按划动时刻评级，最高 Great。其评级使用 `GetINoteToJudgeFrameType` 所选表，不把摩擦尾一律当成普通尾。 |
+| 任何条的 `FlickNote` 尾 | 自判定尾（`FlickTailJudge`），条不判定它。见第八节的划键尾一行与下方说明。装饰条（Guide、装饰标记）末端的划键和 NextRUSH+ 的 `TailFlickNote` 也是划键尾，不需要按下。 |
+| 任何条的 `FrictionFlickNote` 尾（OpenSekai、SUS） | 判定机制与划键尾相同（`FlickTailJudge`：不需要按下，早划先记录，手指离开 50 ms 后或到尾时间时评分），持条的长条和装饰条一样。窗口仍是独立摩擦划键的：尾时间前 108.3 ms 到后 125 ms 内为 Perfect，方向划反为 Great（`FlickMiss`），窗口外的划动不记录，过了 125 ms 仍未评分即 Miss；没有 Good、Bad。车道容差也是摩擦划键自己的 1.5 轨。NextRUSH+ 的摩擦划键尾（trace tail 等）仍按上游规则。 |
 
 一般划键将每帧位移按 `deltaTime` 换算成 1/60 秒参考帧，长度必须**严格大于**阈值；方向键以目标向量的点积 ≥ 0 判断方向，左／右分别以左上／右上为目标，`Default` 接受任意方向。默认配置对应 5 cm/s，实际像素门槛受设备 DPI 和配置影响。
 

@@ -2,13 +2,14 @@ using System.Collections.Generic;
 
 namespace Sekai.Live
 {
-	// With an explicit owner, the head gates input while geometry supplies the touch position.
+	// With an explicit owner, the head gates input while geometry supplies the touch position. Upstream
+	// checks the tick on the frame it crosses the line only; this engine gives it the contact window
+	// around its time instead (a contact anywhere in the window plays it), on purpose.
 	public class NextRushConnectorTickNote : ConnectionNote
 	{
 		private NoteBase _owner;
 		private bool _isAttached;
 		private List<LongNote> _outgoingHolds;
-		private float _pendingAt = float.PositiveInfinity;
 
 		public NextRushConnectorTickNote(MusicScoreInfo info, int id, int left, int right, NoteType type, float laneOffset)
 			: base(info, id, left, right, NoteCategory.Connection, type, 1, laneOffset) { }
@@ -45,27 +46,27 @@ namespace Sekai.Live
 			if (State == NoteState.Wait) State = NoteState.Scrolling;
 			Progress = CalcProgress(frame, offset);
 			if (OffsetJudgeTime < 0) return;
-			if (frame.time > _pendingAt) FinishContact(NoteResult.Miss);
-			else _pendingAt = frame.time;
+			if (HasRecordedContact)
+			{
+				// An early contact plays the tick when its time comes.
+				OffsetJudgeTime = 0f;
+				FinishContact(NoteResult.Perfect);
+			}
+			else if (OffsetJudgeTime >= LateContactSeconds) FinishContact(NoteResult.Miss);
 		}
 
 		public override bool IsJudgment(ref LiveTouch touch, float lane)
 		{
 			if (_owner == null) return base.IsJudgment(ref touch, lane);
-			if (State == NoteState.Done || float.IsPositiveInfinity(_pendingAt)
+			float now = MusicScoreInfo.time + OffsetJudgeTime;
+			if (State is NoteState.Done or NoteState.Wait || !AcceptsContactAt(now, MusicScoreInfo.time)
 				|| touch.phase == UnityEngine.InputSystem.TouchPhase.Canceled
 				|| _owner is LongNote bar && bar.PublishesHeadMiss && !bar.Head.IsSettled
 				|| _owner is NormalNote { TakesPress: true, HasJudgment: true, Result: NoteResult.None }
 				|| _owner is FrictionFlickNote { IsTailFlickOwner: true, CanStartNextRushHold: false }
 				|| _owner is FlickNote { HasJudgment: true } flick && (_isAttached || flick.IsNextRushHead)
 					&& !flick.CanStartNextRushHold) return false;
-			return ContainsConnectorInput(ref touch, lane, _pendingAt);
-		}
-
-		public override void ResetNote()
-		{
-			base.ResetNote();
-			_pendingAt = float.PositiveInfinity;
+			return ContainsConnectorInput(ref touch, lane, now);
 		}
 
 	}

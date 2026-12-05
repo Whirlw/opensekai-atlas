@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using OpenSekai.Shared.Live;
 
@@ -13,8 +12,9 @@ namespace Sekai.Live
 		internal bool HasTailLinkedComboPoints => !IsDecoration && LinkedPointTail != null
 			&& NoteList?.Exists(IsTailLinkedPoint) == true;
 
-		private static bool IsTailLinkedPoint(NoteBase point) => point is HoldPointNote { UsesHoldPointJudgment: true, HasJudgment: true }
-			or ConnectionNote { IsConnectedVisibleTick: true };
+		// A point played on a decorative bar is judged by contact alone and never waits for the tail.
+		private static bool IsTailLinkedPoint(NoteBase point) => point is HoldPointNote { JudgesByBarContact: false }
+			and (HoldPointNote { UsesHoldPointJudgment: true, HasJudgment: true } or ConnectionNote { IsConnectedVisibleTick: true });
 
 		public void SetComboTail(NoteBase tail) => _comboTail = tail;
 
@@ -52,7 +52,7 @@ namespace Sekai.Live
 			bool pending = false;
 			foreach (var note in NoteList)
 			{
-				if (note == null || note.ParentNote != this || note.State == NoteState.Done) continue;
+				if (note == null || note.ParentNote != this || note.State == NoteState.Done || !IsTailLinkedPoint(note)) continue;
 				if (note is ConnectionNote { IsConnectedVisibleTick: true } tick)
 				{
 					if (tail.State == NoteState.Done) tick.Terminate();
@@ -89,7 +89,7 @@ namespace Sekai.Live
 			}
 		}
 
-		private void ConnectionNoteAutoJudgment(MusicScoreInfo currentFrameInfo)
+		private protected void ConnectionNoteAutoJudgment(MusicScoreInfo currentFrameInfo)
 		{
 			// A carrier never settles its head, so "the head was answered" cannot be the gate there:
 			// the points it carries are exactly what it exists for.
@@ -108,39 +108,59 @@ namespace Sekai.Live
 
 		/// <summary>
 		/// The interior points this bar really judges: the generated ones, the chart's preset ones, and
-		/// the ones added without changing the shape. A hidden point only changes the shape, and two
-		/// points on one position are one judgement for this bar (two bars at the same position still
-		/// judge twice, each for itself).
+		/// the ones added without changing the shape. A hidden point only changes the shape. Points on
+		/// one position are judged each for itself, as upstream does: a preset point and the generated
+		/// point on the same 8th are two judgements, and so is every point a native chart lists.
 		/// </summary>
 		internal List<NoteBase> JudgedPoints => _judgedPoints ??= BuildJudgedPoints();
 
+		private bool _hasBarContactPoints;
+
+		/// <summary>Drops the cached point list and what was learned while building it; both are rebuilt on use.</summary>
+		private void ForgetJudgedPoints()
+		{
+			_judgedPoints = null;
+			_hasBarContactPoints = false;
+		}
+
+		/// <summary>
+		/// A decorative bar carries points the player plays by touching it
+		/// (<see cref="HoldPointNote.JudgesByBarContact"/>), so it needs a slot in the judgement list even
+		/// though the bar itself takes no input.
+		/// </summary>
+		internal bool HasBarContactPoints
+		{
+			get
+			{
+				_ = JudgedPoints;
+				return _hasBarContactPoints;
+			}
+		}
+
 		private List<NoteBase> BuildJudgedPoints()
 		{
+			_hasBarContactPoints = false;
 			var points = new List<NoteBase>();
 			if (NoteList == null)
 			{
 				return points;
 			}
 
-			// Native LevelData lists each scoring point explicitly, including ticks
-			// sharing a timestamp with a separate visible point.
-			var seen = NativeConnector == null ? new HashSet<int>() : null;
-			int end = seen == null ? NoteList.Count : NoteList.Count - 1;
+			// A converted chart's last note is its end; native LevelData may list points after the
+			// tail reference, so it is walked to the end and only the tail itself is left out.
+			bool native = NativeConnector != null;
+			int end = native ? NoteList.Count : NoteList.Count - 1;
 			for (int i = 1; i < end; i++)
 			{
 				NoteBase part = NoteList[i];
 				if (part == null || !IsJudgedInteriorPoint(part)
-					|| ((seen == null || HasIndependentTail || HasManagedTail) && ReferenceEquals(part, TailNote)))
-				{
-					continue;
-				}
-
-				if (seen != null && !seen.Add(JudgementPosition(part.MusicScoreInfo)))
+					|| ((native || HasIndependentTail || HasManagedTail) && ReferenceEquals(part, TailNote)))
 				{
 					continue;
 				}
 
 				points.Add(part);
+				_hasBarContactPoints |= part is HoldPointNote { JudgesByBarContact: true };
 			}
 
 			return points;
@@ -154,11 +174,6 @@ namespace Sekai.Live
 		internal static bool IsJudgedInteriorPoint(NoteBase part)
 		{
 			return part != null && (part is LongHoldCombo || (part.HasJudgment && !part.IsSkip));
-		}
-
-		private static int JudgementPosition(MusicScoreInfo info)
-		{
-			return (int)Math.Round(info.time * 1000f);
 		}
 	}
 }

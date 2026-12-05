@@ -31,6 +31,9 @@ namespace OpenSekai.Tests.EditMode.Live
 			"TapEffectView.cs",
 			// The capture exports the frame as a correlation key. Durations use realtime seconds.
 			"LatencyCapture.cs",
+			// BeginFrame only skips a second anchor update in the same rendered frame; the anchor is
+			// computed from the audio clock and the engine time it is given, not from the frame count.
+			"NextSekaiSoundOutput.cs",
 		};
 
 		private static IEnumerable<FileInfo> RuntimeSources()

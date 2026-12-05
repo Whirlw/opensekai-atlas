@@ -98,6 +98,21 @@ namespace OpenSekai.Charts
 		    set => _isDecoration = value;
 		}
 
+		private bool _judgedOnDecoration;
+
+		/// <summary>
+		/// An interior point (a connection or an added point) on a decorative bar - a guide or a bar
+		/// flagged <see cref="isDecoration"/> - that the player plays: it is judged by contact with the
+		/// moving bar, like an upstream tick attached to a guide. Ignored on any other bar, and when the
+		/// point itself is <see cref="isDecoration"/>. Written only when set, so older charts never carry it.
+		/// </summary>
+		[Newtonsoft.Json.JsonProperty(DefaultValueHandling = Newtonsoft.Json.DefaultValueHandling.Ignore)]
+		public bool judgedOnDecoration
+		{
+		    get => _judgedOnDecoration;
+		    set => _judgedOnDecoration = value;
+		}
+
 				private string _guideColor = null;
 		public string guideColor
 		{

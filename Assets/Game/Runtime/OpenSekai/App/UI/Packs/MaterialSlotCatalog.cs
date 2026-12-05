@@ -170,6 +170,11 @@ namespace OpenSekai.App.UI
                         MaterialLaneSlots.BASE => "轨道底板",
                         MaterialLaneSlots.DIVIDERS => "分道线",
                         MaterialLaneSlots.JUDGE_LINE => "判定线",
+                        MaterialLaneSlots.STAGE_FLOOR => "动态舞台轨道底板",
+                        MaterialLaneSlots.STAGE_DIVIDER => "动态舞台分道线",
+                        MaterialLaneSlots.STAGE_BORDER => "动态舞台边线",
+                        MaterialLaneSlots.STAGE_JUDGE_LINE => "动态舞台判定线",
+                        MaterialLaneSlots.STAGE_JUDGE_TICK => "动态舞台判定线刻度",
                         _ => slot
                     }, "轨道");
                 case MaterialCategories.BACKGROUND:

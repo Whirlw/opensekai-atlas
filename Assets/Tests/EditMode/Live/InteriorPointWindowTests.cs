@@ -288,7 +288,8 @@ namespace OpenSekai.Tests.EditMode.Live
             bar.AddConnectionNote(answered);
             bar.AddConnectionNote(pending);
             answered.Excute(Info(1f), 0.5f);
-            answered.Excute(Info(1.01f), 0.5f);
+            answered.Excute(Info(1.09f), 0.5f);
+            Assert.That(answered.Result, Is.EqualTo(NoteResult.Miss), "no contact by the window's late edge");
             bar.SetStateUnnotice(NoteState.Release);
             Assert.That(bar.FailTail(), Is.True);
             bar.AdvanceTailLinkedComboPoints(Info(1.5f));
@@ -296,21 +297,41 @@ namespace OpenSekai.Tests.EditMode.Live
             Assert.That(answered.Result, Is.EqualTo(NoteResult.Miss));
         }
 
-        [TestCase(0.004f)]
-        [TestCase(0.033f)]
-        public void NativeConnectedVisibleTickOnlyAcceptsTheCrossingFrame(float frameDuration)
+        // A visible tick on a native path takes contact for ±5 frames around its time, not only on the
+        // frame it crosses the line (decoration-bar-judgement-alignment.md D2).
+
+        [TestCase(0.9f, false)]
+        [TestCase(0.95f, true)]
+        [TestCase(1.002f, true)]
+        [TestCase(1.05f, true)]
+        public void NativeConnectedVisibleTickAcceptsContactAcrossItsWindow(float now, bool accepts)
         {
             var bar = Bar();
             var point = new ConnectionNote(Info(1f), 2, 4, 5, NoteCategory.Connection, NoteType.Default, 1f, 0f);
             point.UsesNextRushJudgment = true;
             bar.AddConnectionNote(point);
             var touch = new LiveTouch { phase = TouchPhase.Stationary };
+            point.Excute(Info(now), 0.5f);
+            Assert.That(point.IsJudgment(ref touch, 4.5f), Is.EqualTo(accepts));
+            point.Excute(Info(1.084f), 0.5f);
+            Assert.That(point.Result, Is.EqualTo(NoteResult.Miss), "no contact by the window's late edge");
+        }
+
+        [Test]
+        public void AnEarlyContactPlaysANativeTickWhenItsTimeComes()
+        {
+            var bar = Bar();
+            var point = new ConnectionNote(Info(1f), 2, 4, 5, NoteCategory.Connection, NoteType.Default, 1f, 0f);
+            point.UsesNextRushJudgment = true;
+            bar.AddConnectionNote(point);
+            var touch = new LiveTouch { phase = TouchPhase.Stationary };
+            point.Excute(Info(0.95f), 0.5f);
+            point.Judgment(ref touch, 4.5f);
+            Assert.That(point.Result, Is.EqualTo(NoteResult.None), "an early contact waits for the tick's time");
             point.Excute(Info(0.99f), 0.5f);
-            Assert.That(point.IsJudgment(ref touch, 4.5f), Is.False);
-            point.Excute(Info(1.002f), 0.5f);
-            Assert.That(point.IsJudgment(ref touch, 4.5f), Is.True);
-            point.Excute(Info(1.002f + frameDuration), 0.5f);
-            Assert.That(point.Result, Is.EqualTo(NoteResult.Miss));
+            Assert.That(point.Result, Is.EqualTo(NoteResult.None));
+            point.Excute(Info(1.001f), 0.5f);
+            Assert.That(point.Result, Is.EqualTo(NoteResult.Perfect));
         }
 
         [TestCase(1.082f, NoteResult.Perfect)]

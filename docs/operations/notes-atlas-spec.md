@@ -101,6 +101,7 @@ x:   0        55      100                 254      299       354
 | 格数 7、格高 188、PPU 108 | `note-slide.shader` 的 `AtlasCells` / `CellPixels` / `PixelsPerUnit`；两套皮肤共 14 个 `notes_N.asset` 的 `m_Rect` 与 PPU；`LiveUtility.cs` 的 `NOTE_SPRITE_HEIGHT`（= 切片高 / PPU） |
 | 九宫格边界 100 px | 两套皮肤共 14 个 `notes_N.asset` 的 `m_Border`；内缩 55 必须仍小于它 |
 | 板面纵向位置/高度 | `Notes.cs` 中 `Make` 设置的 `Top`、`FaceHeight` 和 `Depth`，然后按 §8 截图核对 |
+| 格子里本体、端头、辉光和板面的位置（x 55 / 100 / 254 / 299，第 50～133 行） | 动态舞台按同样的数切 `next_sekai.png`：`SonolusSkinMap.cs` 的 `BODY_*` 常量、`NextSekaiSkinLayout.cs` 的格子尺寸；改完重画 `next_sekai.png`（生成器会一起画），跑 `NextSekaiSkinTests` |
 | 车道几何（消失点、判定线、车道宽） | `note-slide.shader` 的 `LaneDepth`、`ArtSource/Tools/Hud.cs` 的 `HalfWidth`、`Tools/fit-lane-sprite-meshes.ps1` 及 `ArtSource/Tools/Effects.cs` 的判定线特效框 |
 
 ## 8. 怎么验证

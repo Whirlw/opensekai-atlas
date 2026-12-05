@@ -5,6 +5,9 @@ Shader "Sekai/Note/Particles/Additive+AlphaBlend"
         _MainTex ("Particle Texture", 2D) = "white" {}
         [PerRendererData] _HitFxLayout ("Hit effect scale delta and pivot", Vector) = (0,0,0,0)
         [PerRendererData] _NextRushPalette ("NextRUSH Palette", Color) = (0,0,0,0)
+        [PerRendererData] _HitFxMapX ("Screen map row x", Vector) = (1,0,0,0)
+        [PerRendererData] _HitFxMapY ("Screen map row y", Vector) = (0,1,0,0)
+        [PerRendererData] _HitFxMapW ("Screen map row w", Vector) = (0,0,1,0)
         [Toggle] _UseFlipMatrix ("UseFlipMatrix", Float) = 0
     }
 
@@ -55,6 +58,10 @@ Shader "Sekai/Note/Particles/Additive+AlphaBlend"
             sampler2D _MainTex;
             float4 _MainTex_ST;
             float4 _HitFxLayout;
+            // A dynamic stage's map of the screen (HitFxScreenMap): rows over device coordinates with y up.
+            float4 _HitFxMapX;
+            float4 _HitFxMapY;
+            float4 _HitFxMapW;
             float _UseFlipMatrix;
             float4x4 _TapEffectViewMatrix;
             float4x4 _TapEffectProjectionMatrix;
@@ -73,7 +80,12 @@ Shader "Sekai/Note/Particles/Additive+AlphaBlend"
                 tapProjection._m11 *= projectionYSign;
                 float4 customClip = mul(tapProjection, viewPos);
                 float4 unityClip = UnityWorldToClipPos(worldPos.xyz);
-                o.vertex = lerp(unityClip, customClip, step(0.5, _UseFlipMatrix));
+                float4 clip = lerp(unityClip, customClip, step(0.5, _UseFlipMatrix));
+                float3 device = float3(clip.x, clip.y * projectionYSign, clip.w);
+                float3 mapped = float3(dot(_HitFxMapX.xyz, device), dot(_HitFxMapY.xyz, device), dot(_HitFxMapW.xyz, device));
+                clip.xy = mapped.xy / mapped.z * clip.w;
+                clip.y *= projectionYSign;
+                o.vertex = clip;
                 o.color = v.color;
                 o.texcoord = TRANSFORM_TEX(v.texcoord.xy, _MainTex);
                 o.blendGate = v.texcoord.z;

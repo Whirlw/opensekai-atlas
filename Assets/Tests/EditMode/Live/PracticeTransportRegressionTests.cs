@@ -120,6 +120,16 @@ namespace OpenSekai.Tests.EditMode.Live
                 RefreshPracticeViewLead();
             }
             internal void ChangeRate(double rate, double wall) => ChangePracticeRate(rate, wall);
+            // The take has left for its result effect, as a skipped outro leaves it; then the keys are pressed.
+            internal bool PracticeOpensAfterLeaving()
+            {
+                state = LiveControllerState.Finish;
+                OnBackKey();
+                Pause();
+                var practice = typeof(SoloLiveController).GetField("_practice", BindingFlags.NonPublic | BindingFlags.Instance)
+                    .GetValue(this);
+                return (bool)practice.GetType().GetProperty("Paused").GetValue(practice);
+            }
             internal void Frame(long sourceMs, double wall)
             {
                 _nextSourceMs = sourceMs;
@@ -284,6 +294,23 @@ namespace OpenSekai.Tests.EditMode.Live
                 probe.Frame(1000, 101);
                 Assert.That(before.State, Is.EqualTo(EventState.Done));
                 Assert.That(end.State, Is.EqualTo(EventState.Wait));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(obj); }
+        }
+
+        [Test]
+        public void PracticeControlsStayClosedOnceTheTakeHasLeftForItsResultEffect()
+        {
+            using var harness = new LiveHarness();
+            var score = new MusicScore(null, null, Array.Empty<NoteBase>());
+            var obj = new GameObject();
+            try
+            {
+                var probe = obj.AddComponent<FrameProbe>();
+                probe.Begin(harness, score);
+                probe.Frame(500, 100.5);
+                Assert.That(probe.PracticeOpensAfterLeaving(), Is.False,
+                    "the back key and the pause call must not hold a practice that is already showing its result effect");
             }
             finally { UnityEngine.Object.DestroyImmediate(obj); }
         }

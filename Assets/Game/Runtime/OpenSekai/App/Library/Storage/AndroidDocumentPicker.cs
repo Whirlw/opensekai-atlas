@@ -47,6 +47,12 @@ namespace OpenSekai.App.Library
 
         internal static Task<string> OpenSongPackageAsync() =>
             PickAsync("OpenSongPackage", receiver => new object[] { receiver, nameof(OnDocument) });
+        internal static Task<string> OpenResourcePackAsync() =>
+            PickAsync("OpenResourcePack", receiver => new object[] { receiver, nameof(OnDocument) });
+
+        /// <summary>Whether a pick is still waiting for its answer.</summary>
+        internal static bool IsBusy => _active != null;
+
         internal static Task<string> OpenPlayerBackupAsync() => PickAsync("OpenPlayerBackup", PlayerBackupArguments);
         internal static Task<string> SaveAsync(string source) =>
             PickAsync("SaveAndShare", receiver => new object[] { source, receiver, nameof(OnDocument) });

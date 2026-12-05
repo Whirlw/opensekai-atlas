@@ -319,51 +319,9 @@ namespace OpenSekai.Live.Conversion
 			if (liveNote is LongNote longNote && liveNote.NoteList != null && liveNote.NoteList.Count > 0)
 			{
 				NoteBase lastNote = liveNote.NoteList[liveNote.NoteList.Count - 1];
-				AddComboNote(lastNote, longNote, noteArray, settings, musicScoreInfos, liveNote.speedRatio);
+				AddComboNote(lastNote, longNote, settings, musicScoreInfos, liveNote.speedRatio);
 			}
 			return liveNote;
-		}
-
-		private static HashSet<int> OccupiedGridIndices(LongNote longNote, int comboStepTicks)
-		{
-			var indices = new HashSet<int>();
-			if (longNote?.NoteList == null || comboStepTicks <= 0)
-			{
-				return indices;
-			}
-
-			foreach (NoteBase part in longNote.NoteList)
-			{
-				if (part == null)
-				{
-					continue;
-				}
-
-				// An auto point (the skipped kind) does not own a position - it is what is being
-				// generated. Everything else the bar carries does: its head, its preset connections,
-				// its hidden ones, its end, and the points added without changing the shape.
-				if (part is LongHoldCombo combo && combo.IsSkip)
-				{
-					continue;
-				}
-
-				MusicScoreInfo info = part.MusicScoreInfo;
-				double grid = (info.bar + info.barProgress)
-					* (double)OpenSekai.Charts.ChartTimeline.TICKS_PER_BAR / comboStepTicks;
-				double rounded = System.Math.Round(grid);
-				if (System.Math.Abs(grid - rounded) > 0.001)
-				{
-					continue;
-				}
-
-				// A note of the bar that sits exactly on the grid owns that position: no middle there.
-				if (rounded >= int.MinValue && rounded <= int.MaxValue)
-				{
-					indices.Add((int)rounded);
-				}
-			}
-
-			return indices;
 		}
 
 		private static void CalcSkipNoteLane(ChartConversionSettings settings, NoteBase childNote)
@@ -383,7 +341,7 @@ namespace OpenSekai.Live.Conversion
 			childNote.JudgeLaneEnd = judgeEnd;
 		}
 
-		private static void AddComboNote(NoteBase note, LongNote longNote, List<ChartNote> noteArray, ChartConversionSettings settings, MusicScoreInfo[] musicScoreInfoArray, float speedRatio)
+		private static void AddComboNote(NoteBase note, LongNote longNote, ChartConversionSettings settings, MusicScoreInfo[] musicScoreInfoArray, float speedRatio)
 		{
 			if (note == null || longNote == null || settings.LongNoteComboBeat <= 0)
 			{
@@ -397,18 +355,11 @@ namespace OpenSekai.Live.Conversion
 			int startIndex = (int)Math.Floor(longNote.MusicScoreInfo.barProgress * divisions) + 1 + longNote.MusicScoreInfo.bar * divisions;
 			int endIndex = (int)Math.Ceiling(note.MusicScoreInfo.barProgress * divisions) - 1 + note.MusicScoreInfo.bar * divisions;
 
-			// A grid point only counts as a middle of THIS bar. Every note of the bar's own chain - its
-			// head, its connection notes, its end - already owns its position, so no middle goes there;
-			// what other bars and other lanes do at the same moment is their own business.
-			HashSet<int> occupied = OccupiedGridIndices(longNote, COMBO_STEP_TICKS);
-
+			// Every grid point strictly between the head and the end gets a point, as upstream does: a
+			// connection (visible or hidden) or an added point of the bar's own on the same 8th does not
+			// take it away, and the two are judged and counted each for itself.
 			for (int i = startIndex; i <= endIndex; i++)
 			{
-				if (occupied.Contains(i))
-				{
-					continue;
-				}
-
 				MusicScoreInfo musicScoreInfo = MusicScore.GenerateNoteMusicScoreInfo(i / divisions, i % divisions / (float)divisions, musicScoreInfoArray);
 				LongHoldCombo combo = new LongHoldCombo(musicScoreInfo, longNote.Type, speedRatio, settings.LaneOffsetFor(NoteCategory.Combo));
 				longNote.AddHoldCombo(combo);
@@ -554,6 +505,7 @@ namespace OpenSekai.Live.Conversion
 				note = new ConnectionNote(musicScoreInfo, 0, noteBase.laneStart, noteBase.laneEnd, noteBase.category, noteBase.type, noteBase.speedRatio, laneOffset, noteBase.noteLineType);
 				note.SetSkip(noteBase.isSkip);
 				note.SetDecoration(noteBase.isDecoration);
+				note.SetJudgedOnDecoration(JudgedOnDecoration(noteBase));
 				if (note is LongNote connectionLongNote && !string.IsNullOrEmpty(noteBase.guideColor))
 				{
 					connectionLongNote.SetGuideColor(noteBase.guideColor);
@@ -574,6 +526,7 @@ namespace OpenSekai.Live.Conversion
 				note = new LongHoldCombo(musicScoreInfo, noteBase.type, noteBase.speedRatio, laneOffset);
 				note.SetSkip(noteBase.isSkip);
 				note.SetDecoration(noteBase.isDecoration);
+				note.SetJudgedOnDecoration(JudgedOnDecoration(noteBase));
 				longNote?.AddHoldCombo((LongHoldCombo)note);
 				return note;
 			case ChartNote.NoteBaseType.FrictionLong:
@@ -624,6 +577,13 @@ namespace OpenSekai.Live.Conversion
 			SetParent(longNote, note);
 			return note;
 		}
+
+		/// <summary>
+		/// A visible point the chart marks as played on a decorative bar. A hidden point only shapes the
+		/// bar and a decoration-flagged one is decoration whatever its bar, so neither takes the mark.
+		/// </summary>
+		private static bool JudgedOnDecoration(ChartNote point) =>
+			point.judgedOnDecoration && !point.isDecoration && !point.isSkip;
 
 		private static void SetParent(LongNote longNote, NoteBase note)
 		{

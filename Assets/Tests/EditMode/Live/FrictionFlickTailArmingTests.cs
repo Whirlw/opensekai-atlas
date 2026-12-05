@@ -23,24 +23,75 @@ namespace OpenSekai.Tests.EditMode.Live
 			delta = delta
 		};
 
-		[TestCase(false, -0.110f, false)]
-		[TestCase(true, -0.120f, true)]
-		[TestCase(false, 0.124f, true)]
-		[TestCase(false, 0.126f, false)]
-		[TestCase(true, 0.138f, true)]
-		[TestCase(true, 0.142f, false)]
-		public void TraceFlickRegistersWithinItsOwnWindow(bool tail, float offset, bool accepts)
+		[TestCase(-0.110f, false)]
+		[TestCase(0.124f, true)]
+		[TestCase(0.126f, false)]
+		public void TraceFlickRegistersWithinItsOwnWindow(float offset, bool accepts)
 		{
 			var note = new FrictionFlickNote(Info(1f), 1, 4, 5, NoteCategory.FrictionFlick, 1f,
 				NoteType.Default, NoteDirection.Left, 0.0833f, 0f);
-			if (tail) new LongNote().AddNoteListAndSetupChildNote(note);
 			note.Excute(Info(0.9f), 0.5f);
 			var swipe = Touch(1f + offset, new Vector2(-240f, 0f), TouchPhase.Moved);
 			Assert.That(note.ReadNextRushHeadSample(ref swipe, 5f, swipe.musicTime), Is.EqualTo(accepts));
 			if (!accepts) return;
 			note.SettleNextRushHead(swipe.musicTime, true);
 			note.Excute(Info(System.Math.Max(1f, swipe.musicTime)), 0.5f);
-			Assert.That(note.Result, Is.EqualTo(offset > 0.125f ? NoteResult.Miss : NoteResult.Perfect));
+			Assert.That(note.Result, Is.EqualTo(NoteResult.Perfect));
+		}
+
+		private static FrictionFlickNote BarEnd(bool decorative, float laneOffset = 0f)
+		{
+			var note = new FrictionFlickNote(Info(1f), 1, 4, 5, NoteCategory.FrictionFlick, 1f,
+				NoteType.Default, NoteDirection.Left, 0.0833f, laneOffset);
+			var bar = new LongNote(Info(0.5f), 10, 4, 5, NoteCategory.Long, NoteType.Default, 1f, 0f);
+			if (decorative) bar.SetDecoration(true);
+			bar.AddNoteListAndSetupChildNote(note);
+			note.Excute(Info(0.9f), 0.5f);
+			return note;
+		}
+
+		/// <summary>
+		/// A bar's friction flick end, held or decorative, is graded by FlickTailJudge, not as a trace flick:
+		/// it takes no trace samples. Its window is a friction flick's own, 108.3 ms early to 125 ms late.
+		/// </summary>
+		[TestCase(false, -0.105f, true)]
+		[TestCase(false, -0.112f, false)]
+		[TestCase(false, 0.120f, true)]
+		[TestCase(false, 0.128f, false)]
+		[TestCase(true, -0.105f, true)]
+		[TestCase(true, -0.112f, false)]
+		[TestCase(true, 0.120f, true)]
+		[TestCase(true, 0.128f, false)]
+		public void ABarEndRegistersOnTheFrictionFlickWindow(bool decorative, float offset, bool accepts)
+		{
+			FrictionFlickNote note = BarEnd(decorative);
+			var swipe = Touch(1f + offset, new Vector2(-240f, 0f), TouchPhase.Moved);
+			Assert.That(note.JudgesAsFlickTail, Is.True);
+			Assert.That(note.ReadNextRushHeadSample(ref swipe, 5f, swipe.musicTime), Is.False);
+
+			note.TailJudge.Offer(ref swipe, 5f, 5f, 1f / 60f);
+			note.TailJudge.EndInputFrame(swipe.musicTime);
+			if (offset < 0f)
+				Assert.That(note.TailJudge.HasArmedFinger, Is.EqualTo(accepts));
+			else
+				Assert.That(note.Result, Is.EqualTo(accepts ? NoteResult.Perfect : NoteResult.Miss));
+		}
+
+		/// <summary>The friction flick's own lane tolerance, 1.5 lanes either side, holds on a bar's end.</summary>
+		[TestCase(false, 6.4f, true)]
+		[TestCase(false, 6.6f, false)]
+		[TestCase(false, 2.6f, true)]
+		[TestCase(false, 2.4f, false)]
+		[TestCase(true, 6.4f, true)]
+		[TestCase(true, 6.6f, false)]
+		public void ABarEndKeepsTheFrictionFlickLaneTolerance(bool decorative, float lane, bool accepts)
+		{
+			FrictionFlickNote note = BarEnd(decorative, OpenSekai.Shared.Scoring.JudgeTuning.SHIPPED_FLICK_LANE_OFFSET);
+			var swipe = Touch(0.95f, new Vector2(-240f, 0f), TouchPhase.Moved);
+
+			note.TailJudge.Offer(ref swipe, lane, lane, 1f / 60f);
+
+			Assert.That(note.TailJudge.HasArmedFinger, Is.EqualTo(accepts));
 		}
 
 		[TestCase(-0.120f, true)]

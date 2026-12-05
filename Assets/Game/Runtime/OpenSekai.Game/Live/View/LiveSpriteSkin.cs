@@ -21,6 +21,26 @@ namespace Sekai
 
         protected bool TryGetBinding(string key, out (Texture2D texture, MaterialSpriteSlot slot) binding) => _slots.TryGetValue(key, out binding);
 
+        /// <summary>
+        /// The pack's texture for the slot <paramref name="key"/> and the pixels of it the slot takes (its <c>rect</c>),
+        /// measured from the bottom-left corner. False when the pack keeps the built-in art.
+        /// </summary>
+        public virtual bool TryGetArt(string key, out Texture2D texture, out Rect rect)
+        {
+            if (!_slots.TryGetValue(key, out var binding))
+            {
+                texture = null;
+                rect = default;
+                return false;
+            }
+
+            MaterialSpriteSlot slot = binding.slot;
+            int[] r = slot.Rect;
+            texture = binding.texture;
+            rect = r == null ? new Rect(0, 0, slot.Width, slot.Height) : new Rect(r[0], slot.Height - r[1] - r[3], r[2], r[3]);
+            return true;
+        }
+
         internal MaterialGlyph Resolve(string key, Sprite reference)
         {
             if (!_slots.TryGetValue(key, out var binding)) return null;

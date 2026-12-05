@@ -49,9 +49,10 @@ namespace Sekai.Core.Live
 				return false;
 			}
 
-			if (note is FlickNote)
+			if (note is FlickNote flick)
 			{
-				return note.State == NoteState.Scrolling;
+				// A NextRUSH+ tail flick left on no bar is swiped like any bar's end, never pressed.
+				return !flick.JudgesAsFlickTail && note.State == NoteState.Scrolling;
 			}
 			if (note is FrictionFlickNote { IsTraceFlickOwner: true } traceFlick)
 				return !traceFlick.HasCapturedPress;
@@ -459,7 +460,7 @@ namespace Sekai.Core.Live
 				if (note is LongNote tickBar)
 				{
 					foreach (var part in tickBar.JudgedPoints)
-						if (part is ConnectionNote { IsConnectedVisibleTick: true, State: NoteState.Last }
+						if (part is ConnectionNote { AcceptsTickContact: true }
 							&& !judgmentNotes.Contains(part)) judgmentNotes.Add(part);
 				}
 
@@ -485,6 +486,17 @@ namespace Sekai.Core.Live
 			if (!barAnswersInput && tailNote != null && !judgmentNotes.Contains(tailNote))
 			{
 				judgmentNotes.Add(tailNote);
+			}
+
+			// The points a chart plays on a decorative bar take touches of their own for the length of
+			// their contact window; the bar still answers nothing.
+			if (!barAnswersInput && note is LongNote { HasBarContactPoints: true } contactBar)
+			{
+				foreach (NoteBase part in contactBar.JudgedPoints)
+				{
+					if (part is HoldPointNote { AcceptsBarContact: true } && !judgmentNotes.Contains(part))
+						judgmentNotes.Add(part);
+				}
 			}
 		}
 

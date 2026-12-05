@@ -171,6 +171,7 @@ namespace OpenSekai.Tests.EditMode.Live
             Assert.That(tail.Category, Is.EqualTo(single.Category));
             Assert.That(tail.Type, Is.EqualTo(single.Type));
             Assert.That(tail.speedRatio, Is.EqualTo(bar.speedRatio));
+            // A friction flick end keeps a friction flick's window, though FlickTailJudge grades it.
             Assert.That(LiveUtility.GetINoteToJudgeFrameType(tail), Is.EqualTo(LiveUtility.GetINoteToJudgeFrameType(single)));
 
             _harness.Arrange(new MusicScore(new[] { headTime }, System.Array.Empty<EventBase>(), new[] { bar, single }));

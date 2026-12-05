@@ -35,7 +35,9 @@ namespace OpenSekai.App.UI
         /// <summary>A live that never reaches its info page does not leave the screen covered.</summary>
         private const float CARRIED_TIMEOUT_SECONDS = 20f;
 
+        // The live's scenes: the original live and the dynamic stage's.
         private const string LIVE_SCENE_NAME = "Core";
+        private const string STAGE_LIVE_SCENE_NAME = "NextSekaiLive";
 
         private static Color32 BackgroundColor => LibraryTheme.Colors.Ground;
 
@@ -401,7 +403,8 @@ namespace OpenSekai.App.UI
         private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
         {
             // A start that ends anywhere but the live (an error sends it back) must not stay covered.
-            if (mode == UnityEngine.SceneManagement.LoadSceneMode.Single && scene.name != LIVE_SCENE_NAME)
+            if (mode == UnityEngine.SceneManagement.LoadSceneMode.Single && scene.name != LIVE_SCENE_NAME &&
+                scene.name != STAGE_LIVE_SCENE_NAME)
             {
                 Release();
             }

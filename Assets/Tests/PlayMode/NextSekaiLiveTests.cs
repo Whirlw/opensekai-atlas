@@ -1,27 +1,107 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
+using OpenSekai.MaterialPacks;
 using OpenSekai.NextSekai;
 using OpenSekai.NextSekai.Live;
 using OpenSekai.Shared.Playback;
 using Sekai;
+using Sekai.Core.Live;
+using Sekai.Live;
 using UnityEngine;
 using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
 using UnitySceneManager = UnityEngine.SceneManagement.SceneManager;
 
 namespace OpenSekai.Tests.PlayMode
 {
     /// <summary>
     /// The dynamic-stage scene end to end: an upstream test level (no music, so the clock runs free) is played by
-    /// autoplay from boot to result. Frames on a few beats are written to TestResults/next-sekai for a look.
+    /// autoplay from boot to result, alone and among the original live's views. Frames on a few beats are written
+    /// to TestResults/next-sekai for a look.
     /// </summary>
     public sealed class NextSekaiLiveTests
     {
         private const string LEVEL = "arc-test";
         private static readonly double[] _snapshots = { 2.0, 5.0, 8.0 };
 
+        private FreeLiveBootData _retainedBoot;
+
+        // The views make their boot the retained live boot, as the original live's does.
+        [SetUp]
+        public void KeepRetainedBoot() => _retainedBoot = UserDataManager.Instance.FreeLiveBootData;
+
+        [TearDown]
+        public void RestoreRetainedBoot() => UserDataManager.Instance.FreeLiveBootData = _retainedBoot;
+
+        /// <summary>Every upstream clip has a hit sound from the built-in set; autoplay drops the empty-lane one.</summary>
         [UnityTest]
-        public IEnumerator AutoplayPlaysADynamicStageLevelToAFullScore()
+        public IEnumerator EveryEngineClipHasAHitSound()
+        {
+            var loading = NextSekaiEngineCache.LoadAsync();
+            while (!loading.IsCompleted) yield return null;
+            SonolusEngine engine = loading.Result;
+            UserDataManager.Instance.FreeLiveBootData = null;
+            // The built-in hit sounds, which the library registers when it starts.
+            bool loaded = false;
+            SoundManager.Instance.LoadExternalSoundPack(() => loaded = true);
+            float until = Time.realtimeSinceStartup + 30f;
+            while (!loaded && Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(loaded, Is.True, "the built-in sound pack should load");
+
+            var names = engine.EffectClipNames;
+            Assert.That(names.Where(name => NextSekaiSoundOutput.CueOf(name) == null), Is.Empty, "clips without a cue");
+            Assert.That(new NextSekaiSoundOutput(names, false).Available, Is.All.True);
+            bool[] auto = new NextSekaiSoundOutput(names, true).Available;
+            for (int i = 0; i < names.Count; i++) Assert.That(auto[i], Is.EqualTo(names[i] != "#STAGE"), names[i]);
+        }
+
+        [UnityTest]
+        public IEnumerator AutoplayPlaysADynamicStageLevelToAFullScore() => Play(null);
+
+        [UnityTest]
+        public IEnumerator AutoplayPlaysADynamicStageLevelAmongTheLivesViews() => Play(CreateViews());
+
+        // Paused in the middle, the run stands still under the pause card, counts down after resuming and goes on
+        // from where it stopped; a retry from a second pause plays the level again from the start to a full score.
+        [UnityTest]
+        public IEnumerator APauseHoldsTheRunAndARetryStartsItOver() => Play(CreateViews(), pause: true);
+
+        // The run is written to the history through the library's recorder, like the original live's, and the result
+        // carries the settlement it hands back.
+        [UnityTest]
+        public IEnumerator ARunIsHandedToTheHistoryRecorder()
+        {
+            var recorder = new RecordingHistory();
+            PlayHistoryRecorder.Current = recorder;
+            try
+            {
+                yield return Play(CreateViews(), recorder: recorder);
+            }
+            finally
+            {
+                PlayHistoryRecorder.Current = null;
+            }
+        }
+
+        private sealed class RecordingHistory : IPlayHistoryRecorder
+        {
+            internal readonly List<(FreeLiveBootData Boot, LiveScore Score, PlayResultKind Kind, long Length, string SessionId, string Hash, int Rules)> Calls = new();
+            internal readonly RankingSettlement Settlement = new(string.Empty, string.Empty, RankingEligibility.Eligible,
+                HistorySaveState.Saved, ClearAward.AllPerfect, 0, new RankingStanding(0, null, null), new RankingStanding(0, null, null));
+
+            public RankingSettlement Finish(FreeLiveBootData bootData, LiveScore score, PlayResultKind kind, long musicTimeMs,
+                long musicLengthMs, string sessionId, string chartHash, int rulesVersion)
+            {
+                Calls.Add((bootData, score, kind, musicLengthMs, sessionId, chartHash, rulesVersion));
+                return Settlement;
+            }
+        }
+
+        private static IEnumerator Play(FreeLiveBootData views, bool pause = false, RecordingHistory recorder = null)
         {
             SonolusLevel level;
             using (var stream = File.OpenRead(Path.Combine("Tools/fixtures/next-sekai-stage", LEVEL, "level-data.json.gz")))
@@ -32,7 +112,7 @@ namespace OpenSekai.Tests.PlayMode
             PlayResultHandoff.Clear();
             NextSekaiBoot.Publish(new NextSekaiBootData
             {
-                Level = level, BgmOffset = level.BgmOffset, IsAuto = true, Title = LEVEL,
+                Level = level, BgmOffset = level.BgmOffset, IsAuto = true, Title = LEVEL, Views = views, ChartHash = "stage-hash",
                 ReturnScene = SceneManager.Scene.None,
             });
             UnitySceneManager.LoadScene("NextSekaiLive");
@@ -41,33 +121,185 @@ namespace OpenSekai.Tests.PlayMode
             string output = Path.GetFullPath(Path.Combine("TestResults", "next-sekai"));
             Directory.CreateDirectory(output);
             NextSekaiLiveController live = null;
-            int shot = 0;
-            float until = Time.realtimeSinceStartup + 60f;
+            string suffix = views != null ? "-views" : "";
+            int shot = pause ? _snapshots.Length : 0, mostParticles = 0;
+            bool sawIntro = false, retried = false;
+            float until = Time.realtimeSinceStartup + 90f;
             while (PlayResultHandoff.Pending == null)
             {
-                Assert.That(Time.realtimeSinceStartup, Is.LessThan(until), "the level should end within a minute");
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(until), "the level should end within a minute and a half");
                 if (live == null) live = Object.FindFirstObjectByType<NextSekaiLiveController>();
+                // Among the views the live's own hit effects play the engine's; alone, the stage draws them.
+                if (live != null) mostParticles = Math.Max(mostParticles, views != null ? live.HitCount : live.ParticleCount);
+                if (live != null && live.IsInIntro)
+                {
+                    sawIntro = true;
+                    Assert.That(live.EngineTime, Is.LessThan(-1.0), "the clock waits at the start under the info page");
+                }
+
+                if (pause && !retried && live != null && live.EngineTime >= 3.0)
+                {
+                    yield return PauseAndResume(live);
+                    live.Pause();
+                    Assert.That(live.IsPaused, Is.True);
+                    live.Retry();
+                    Assert.That(live.IsPaused, Is.False);
+                    Assert.That(live.EngineTime, Is.LessThan(0.0), "the level starts over");
+                    Assert.That(live.ParticleCount, Is.Zero);
+                    Assert.That(live.HeldCount, Is.Zero, "the holds let go");
+                    retried = true;
+                }
+
                 if (live != null && shot < _snapshots.Length && live.EngineTime >= _snapshots[shot])
                 {
-                    Capture(live.StageCamera, Path.Combine(output, $"{LEVEL}-{_snapshots[shot]:0.0}s.png"));
+                    if (views != null)
+                    {
+                        Assert.That(live.StageCamera.CompareTag("FrontCamera"), Is.True, "the stage should be drawn by the views' camera");
+                        Assert.That(live.StageCamera.transform.Find("NextSekaiStage/NextSekaiQuads"), Is.Not.Null);
+                        Assert.That(live.StageCamera.transform.Find("NextSekaiStage/NextSekaiQuads/NextSekaiParticles"), Is.Null,
+                            "the live's own hit effects play the engine's");
+                        Assert.That(live.PackSlotCount, Is.EqualTo(1), "the pack's tap note is drawn over the atlas");
+                        Assert.That(live.PackEffectAtlasCount, Is.Zero);
+                    }
+
+                    Capture(live.StageCamera, Path.Combine(output, $"{LEVEL}{suffix}-{_snapshots[shot]:0.0}s.png"));
                     shot++;
                 }
 
                 yield return null;
             }
 
+            if (views != null)
+            {
+                Assert.That(UserDataManager.Instance.FreeLiveBootData, Is.SameAs(views), "the retained boot");
+                Assert.That(sawIntro, Is.True, "the song's info page came first");
+            }
+
+            Assert.That(retried, Is.EqualTo(pause));
             var result = PlayResultHandoff.Take();
             Assert.That(result.Kind, Is.EqualTo(PlayResultKind.Completed), result.Message);
             Assert.That(result.TotalCombo, Is.GreaterThan(0));
             Assert.That(result.AutoCount, Is.EqualTo(result.TotalCombo));
             Assert.That(result.IsDynamicStage, Is.True);
             Assert.That(result.Score, Is.EqualTo(1_000_000));
+            if (recorder != null)
+            {
+                Assert.That(recorder.Calls, Has.Count.EqualTo(1), "one record per run, however many retries");
+                var call = recorder.Calls[0];
+                Assert.That(call.Boot, Is.SameAs(views));
+                Assert.That(call.Kind, Is.EqualTo(PlayResultKind.Completed));
+                Assert.That(call.Score.totalScore, Is.EqualTo(1_000_000));
+                Assert.That(call.Hash, Is.EqualTo("stage-hash"));
+                Assert.That(call.Rules, Is.EqualTo(PlaySessionContext.RULES_VERSION));
+                Assert.That(call.SessionId, Is.Not.Empty);
+                Assert.That(result.Settlement, Is.SameAs(recorder.Settlement));
+            }
             Assert.That(shot, Is.EqualTo(_snapshots.Length));
+            Assert.That(mostParticles, Is.GreaterThan(0), "the hits light up");
+            Assert.That(live.ParticleCount, Is.Zero, "the light goes out with the run");
+            Assert.That(live.HeldCount, Is.Zero, "the holds let go with the run");
+        }
+
+        private static IEnumerator PauseAndResume(NextSekaiLiveController live)
+        {
+            live.Pause();
+            Assert.That(live.IsPaused, Is.True);
+            Assert.That(GameObject.Find("LivePausePanel"), Is.Not.Null, "the pause card");
+            double held = live.EngineTime;
+            int particles = live.ParticleCount, hits = live.HitCount, holds = live.HeldCount;
+            for (int i = 0; i < 30; i++) yield return null;
+            Assert.That(live.EngineTime, Is.EqualTo(held), "the clock stands still");
+            Assert.That(live.ParticleCount, Is.EqualTo(particles), "the hits' light stays as it was");
+            Assert.That(live.HitCount, Is.EqualTo(hits), "no hit plays while paused");
+            Assert.That(live.HeldCount, Is.EqualTo(holds), "the holds stay lit as they were");
+
+            live.ResumeFromPause();
+            Assert.That(live.IsPaused, Is.True, "counting down");
+            float countdown = Time.realtimeSinceStartup;
+            while (live.IsPaused)
+            {
+                Assert.That(live.EngineTime, Is.EqualTo(held));
+                Assert.That(Time.realtimeSinceStartup - countdown, Is.LessThan(5f), "the countdown ends");
+                yield return null;
+            }
+
+            Assert.That(Time.realtimeSinceStartup - countdown, Is.GreaterThanOrEqualTo(2.9f), "three seconds");
+            yield return null;
+            yield return null;
+            Assert.That(live.EngineTime, Is.GreaterThan(held), "the run goes on");
+            Assert.That(live.EngineTime, Is.LessThan(held + 0.5), "from where it stopped");
+        }
+
+        /// <summary>The views' boot the library makes for a dynamic-stage live (LegacyLiveBootAdapter.CreateStageViews), without a package.</summary>
+        private static FreeLiveBootData CreateViews()
+        {
+            var settings = new LiveSettingData { ShowAccuracyBar = false };
+            var boot = new FreeLiveBootData(0, "master", 0, 0, LivePlayMode.Free, LiveMusicData.CollaborationModeState.Off, MusicCategory.image)
+            {
+                LiveEventData = new LiveEventData(Array.Empty<IngameLotterySkill>(), Array.Empty<IngameComboCutin>(), 0, true),
+                LiveSettingData = settings,
+                MaterialAudio = new LiveMaterialAudio(null),
+                MVQualityType = settings.QualityType,
+                MusicCategory = MusicCategory.image,
+                IsAuto = true,
+                IsCustomMusicScore = true,
+                CustomMusicScoreTitle = LEVEL,
+            };
+            boot.MusicData.Music = new MasterMusic { id = 0, title = LEVEL };
+            boot.MusicData.Difficulty = new MasterMusicDifficulty { id = MasterMusicDifficulty.INVALID_ID, musicDifficulty = "master" };
+            boot.MusicData.Score = new MasterPlayLevelScore { liveType = LiveType.solo.ToString() };
+            boot.MusicData.PlayStartEffectEnabled = true;
+            boot.NoteSkin = PackNotes();
+            boot.HitFxSkin = PackEffects();
+            return boot;
+        }
+
+        /// <summary>A resource pack's tap note: a plain magenta body where the skin's body is, so the shots show it.</summary>
+        private static LiveNoteSkin PackNotes()
+        {
+            const int WIDTH = 354, HEIGHT = 186;
+            var pixels = new Color32[WIDTH * HEIGHT];
+            for (int y = 0; y < HEIGHT; y++)
+            {
+                for (int x = 0; x < WIDTH; x++)
+                {
+                    // Rows from the top: the body covers 49 to 132 of the sprite, 55 to 299 across.
+                    int row = HEIGHT - 1 - y;
+                    bool body = row >= 49 && row <= 132 && x >= 55 && x <= 299;
+                    pixels[y * WIDTH + x] = body ? new Color32(230, 40, 200, 255) : new Color32(230, 40, 200, 0);
+                }
+            }
+
+            var texture = new Texture2D(WIDTH, HEIGHT, TextureFormat.RGBA32, false);
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            var skin = new LiveNoteSkin();
+            skin.Bind("notes.notes_2", texture, new MaterialSpriteSlot { Width = WIDTH, Height = HEIGHT });
+            return skin;
+        }
+
+        /// <summary>
+        /// A resource pack's hit effects: one magenta atlas for the slide hits and the held slide's glow, so the shots
+        /// show them.
+        /// </summary>
+        private static LiveHitEffectSkin PackEffects()
+        {
+            const int SIZE = 64;
+            var pixels = new Color32[SIZE * SIZE];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(230, 40, 200, 160);
+            var texture = new Texture2D(SIZE, SIZE, TextureFormat.RGBA32, false);
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            var skin = new LiveHitEffectSkin();
+            skin.Bind("hitFx.long.aura", texture, new MaterialSpriteSlot { Width = SIZE, Height = SIZE });
+            skin.Bind("hitFx.long.hold.aura", texture, new MaterialSpriteSlot { Width = SIZE, Height = SIZE });
+            return skin;
         }
 
         private static void Capture(Camera camera, string path)
         {
-            var target = RenderTexture.GetTemporary(1280, 720, 24);
+            // The screen's own size: the views lay themselves out for the screen, not for the target.
+            var target = RenderTexture.GetTemporary(Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height), 24);
             var previous = camera.targetTexture;
             var active = RenderTexture.active;
             try

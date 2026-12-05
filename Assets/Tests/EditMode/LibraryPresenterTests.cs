@@ -258,6 +258,19 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(_view.Items.Single().HasAudio, Is.True);
         }
 
+        [Test]
+        public void ImportSelectsTheImportedPackage()
+        {
+            AddPackage("alpha", "Alpha", 1);
+            AddPackage("zeta", "Zeta", 9);
+            _presenter.Refresh();
+            Assert.That(_view.Selected.Entry.Manifest.id, Is.Not.EqualTo("codexbaseline20261101tap"));
+
+            _presenter.StartImport(Path.GetFullPath("Tools/fixtures/baseline_tap"), true);
+
+            Assert.That(_view.Selected.Entry.Manifest.id, Is.EqualTo("codexbaseline20261101tap"));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void ImportWithoutAManifestReportsFailureAndKeepsTheLibrary(bool isFolder)

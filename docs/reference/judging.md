@@ -60,7 +60,7 @@
 
 ## 装饰条（Guide）怎么判
 
-装饰条不判、也不接输入；末端如果放了可判定的音符，它按独立单键身份参与判定。规则（含谱面 `isDecoration` 标志的处理）见[判定规则设计 · 判定与可见是两个独立标志](../architecture/judging-design.md#41-判定与可见是两个独立标志)。真实谱面驱动用例：`Assets/Tests/EditMode/Live/DecorationTailFromChartTests.cs`（夹具 `Tools/fixtures/deco-tail-test10/score.json`）。
+装饰条不判、也不接输入；末端如果放了点按类的可判定音符，它按独立单键身份参与判定；划键末端按长条尾划键判（不需要按下，`Long_End_Flick` 窗口）。谱面给条上的点标了 `judgedOnDecoration` 时，这个点是真实点：目标时刻前后 ±83.3 ms 内有手指落在条身上即 Perfect，否则 Miss。规则（含谱面 `isDecoration` 标志的处理）见[判定规则设计 · 判定与可见是两个独立标志](../architecture/judging-design.md#41-判定与可见是两个独立标志)。真实谱面驱动用例：`Assets/Tests/EditMode/Live/DecorationTailFromChartTests.cs`（夹具 `Tools/fixtures/deco-tail-test10/score.json`）。
 
 ## 摩擦与隐藏（Friction / FrictionHide）
 
@@ -68,12 +68,12 @@
 
 | 谱面类别 | 运行时类型 | 有判定 | 有声音 | 说明 |
 | --- | --- | --- | --- | --- |
-| `FrictionLong` | `FrictionLongNote` | 是 | 是（按住 `se_live_trace` 循环音） | 能擦的条，起手与尾巴都要能听出来 |
-| `FrictionHideLong` | `FrictionHideLongNote` | 否 | 否 | 隐藏点的载体，只负责收持握输入驱动内部标记 |
+| `FrictionLong` | `FrictionLongNote` | 是 | 是（起手一声 `se_live_trace`，按住时与普通长条一样放 `se_live_long` 循环音） | 能擦的条，起手与尾巴都要能听出来 |
+| `FrictionHideLong` | `FrictionHideLongNote` | 否 | 起手无声；按住时与普通长条一样放 `se_live_long` 循环音 | 隐藏起点的条，收持握输入驱动内部标记 |
 | `Friction` | `FrictionNote` | 是 | 是（打到就一声 `se_live_trace`） | 单音符或长条末端 |
 | `FrictionHide` | `FrictionHideNote` | 否 | 否 | 半拍隐藏标记 |
 
-一次性的打击音只对**有判定的**摩擦音符成立；载体上的摩擦是全静音的，`TapEffectView` 对 `FrictionHide*` 类别显式 `return`。
+一次性的打击音只对**有判定的**摩擦音符成立；隐藏摩擦没有打击音，`TapEffectView` 对 `FrictionHide*` 类别显式 `return`。持续音按原游戏处理：不论起点是普通键、摩擦键还是隐藏，条被按住时都放长条循环音（`LongTapEffectView.HoldCueName`）。NextRUSH+ 条的持续音由 `NextRushConnectorAudio` 另行负责。
 
 画面延迟只决定判定特效什么时候播放，不改变判定结果：TraceFlick 始终按自己的判定区间评级，同一次划动在画面延迟为 0 与非 0 时结果相同（`FrictionFlickTailArmingTests.VisualLatencyDoesNotChangeATraceFlickGrade`）。设置非零画面延迟后，Friction 的有效接触和 FrictionFlick 在命中点之前的正确划动（按自身区间本就是 Perfect）会在输入时结算，晚于命中点的划动仍按自身区间评级。NextRUSH+ 的 Trace、TraceFlick 及其长条端点也遵循此规则。提前命中时，擦键继续移动，到达画面判定线的那一帧播放打击音，同时显示判定文字和特效。如果命中时擦键已经到线，这三项反馈都在命中当帧触发。擦划方向错误但仍有打击音（例如 Great）时，也按画面到线时刻播放。擦键长条的头到线时，若手指仍按住，就开始播放持续音。吸附在判定线上的条头在画面中的条尾到线时消失。画面延迟为 0 时沿用原有时序。
 

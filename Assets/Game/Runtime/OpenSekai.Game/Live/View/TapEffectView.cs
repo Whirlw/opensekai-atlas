@@ -70,6 +70,7 @@ namespace Sekai
 
 		private LiveHitEffectSkin _skin;
 		private string _effectBundle;
+		private HitFxScreenMap _screenMap = HitFxScreenMap.Identity;
 		private bool _isEnableVibration;
 
 		public void Setup(BaseLiveController liveBaseController, LiveHitEffectSkin skin = null)
@@ -226,7 +227,7 @@ namespace Sekai
 			}
 
 			list[lane].Place(new Vector3(LiveUtility.CalcLaneTransformX(lane), 0f, 0f));
-			list[lane].Play(_noteInfo.style);
+			Play(list[lane]);
 		}
 
 		private void TapAura()
@@ -249,7 +250,7 @@ namespace Sekai
 
 				float lane = _noteInfo.laneStart - 0.5f + (i + 0.5f) * width / count;
 				controller.Place(new Vector3(LiveUtility.CalcLaneTransformX(lane), 0f, 0f));
-				controller.Play(_noteInfo.style);
+				Play(controller);
 			}
 		}
 
@@ -263,7 +264,7 @@ namespace Sekai
 			}
 
 			controller.Place(new Vector3(LiveUtility.CalcLaneTransformX(GetLaneCenter()), 0f, 0f));
-			controller.Play(_noteInfo.style);
+			Play(controller);
 		}
 
 		private void FlickSlash()
@@ -291,21 +292,28 @@ namespace Sekai
 				_ => 0f
 			};
 			controller.transform.localEulerAngles = new Vector3(0f, 0f, z);
+			Play(controller);
+		}
+
+		private void Play(ParticleSystemController controller)
+		{
+			controller.SetScreenMap(_screenMap);
 			controller.Play(_noteInfo.style);
+		}
+
+		private void PlayEmptyLane(int lane)
+		{
+			if (_tapLaneEffectList == null || lane < 0 || lane >= _tapLaneEffectList.Length) return;
+			ParticleSystemController controller = _tapLaneEffectList[lane];
+			if (controller == null) return;
+			controller.Place(new Vector3(LiveUtility.CalcLaneTransformX(lane), 0f, 0f));
+			controller.SetScreenMap(_screenMap);
+			controller.Play();
 		}
 
 		private void PlayUnpickedEffect(int lane, ref LiveTouch touch)
 		{
-			if (_tapLaneEffectList != null && lane >= 0 && lane < _tapLaneEffectList.Length)
-			{
-				ParticleSystemController controller = _tapLaneEffectList[lane];
-				if (controller != null)
-				{
-					controller.Place(new Vector3(LiveUtility.CalcLaneTransformX(lane), 0f, 0f));
-					controller.Play();
-				}
-			}
-
+			PlayEmptyLane(lane);
 			LatencyCapture.Record("empty_tap_feedback", touch.touchId, touch.fingerId, touch.phase,
 				song: touch.musicTime);
 			SoundManager.Instance.PlayIngameSEOneShot(LiveSoundDefine.SE_LIVE_TAP);
@@ -356,10 +364,49 @@ namespace Sekai
 			}
 
 			SetNoteInfo(note, native);
+			if (!missed && (!native || _noteInfo.laneEnd - _noteInfo.laneStart + 1f > 0f)) PlayHitEffects();
+
+			LatencyCapture.Record("note_effect", noteId: note.Id, result: result);
+			if (playInputFeedback) PlayInputFeedback(checkPlayedHaptic);
+			else if (!native && note is NoteBase { HasTimedTraceFeedback: true }) PlaySe();
+		}
+
+		/// <summary>
+		/// A dynamic stage's hit (OpenSekai.NextSekai): the effects a note of <paramref name="category"/> and
+		/// <paramref name="type"/> over lanes <paramref name="laneStart"/> to <paramref name="laneEnd"/> plays, carried
+		/// by <paramref name="map"/> to where the stage put it. The engine plays its own sounds.
+		/// </summary>
+		internal void PlayDynamicHit(NoteCategory category, NoteType type, NoteDirection direction, NoteResult result,
+			int style, float laneStart, float laneEnd, in HitFxScreenMap map)
+		{
+			_noteInfo = new NoteInfo
+			{
+				result = result,
+				category = category,
+				type = type,
+				direction = direction,
+				style = style,
+				native = true,
+				laneStart = laneStart,
+				laneEnd = laneEnd,
+			};
+			_screenMap = map;
+			PlayHitEffects();
+			_screenMap = HitFxScreenMap.Identity;
+		}
+
+		/// <summary>A dynamic stage's tap on an empty lane, without the sound: the engine plays its own.</summary>
+		internal void PlayDynamicEmptyLane(int lane, in HitFxScreenMap map)
+		{
+			_screenMap = map;
+			PlayEmptyLane(lane);
+			_screenMap = HitFxScreenMap.Identity;
+		}
+
+		private void PlayHitEffects()
+		{
 			switch (_noteInfo.category)
 			{
-				case var _ when missed || native && _noteInfo.laneEnd - _noteInfo.laneStart + 1f <= 0f:
-					break;
 				case NoteCategory.Connection:
 					Connection();
 					break;
@@ -386,10 +433,6 @@ namespace Sekai
 					TapGen();
 					break;
 			}
-
-			LatencyCapture.Record("note_effect", noteId: note.Id, result: result);
-			if (playInputFeedback) PlayInputFeedback(checkPlayedHaptic);
-			else if (!native && note is NoteBase { HasTimedTraceFeedback: true }) PlaySe();
 		}
 
 		private static bool HasTapFeedback(INote note)
@@ -466,7 +509,7 @@ namespace Sekai
 			}
 
 			controller.Place(new Vector3(LiveUtility.CalcLaneTransformX(GetLaneCenter()), 0f, 0f));
-			controller.Play(_noteInfo.style);
+			Play(controller);
 		}
 
 		private void Friction()
@@ -483,7 +526,7 @@ namespace Sekai
 			}
 
 			controller.Place(new Vector3(LiveUtility.CalcLaneTransformX(GetLaneCenter()), 0f, 0f));
-			controller.Play(_noteInfo.style);
+			Play(controller);
 		}
 
 		internal void PlayNativeCue(NoteBase note, string cue)

@@ -9,7 +9,7 @@ using InputTouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace Sekai.Live
 {
-	public class FlickNote : NoteBase
+	public class FlickNote : NoteBase, IFlickTailNote
 	{
 		private float _lastInputTime;
 
@@ -24,13 +24,29 @@ namespace Sekai.Live
 
 		private FlickTailJudge _tailJudge;
 
-		/// <summary>
-		/// The flick ends a bar the player holds: it grades itself by <see cref="FlickTailJudge"/>, and the
-		/// bar does not judge it. A flick at the end of a decorative bar is still a plain single flick.
-		/// </summary>
-		internal bool JudgesAsBarTail => ParentRole == NoteParentRole.Tail && GradesAsBarPart;
+		private readonly bool _isNextRushTailFlick;
 
-		internal FlickTailJudge TailJudge => _tailJudge ??= new FlickTailJudge(this);
+		/// <summary>
+		/// The flick ends a bar: it grades itself by <see cref="FlickTailJudge"/> with the bar-end table,
+		/// and the bar does not judge it. This holds for a decorative bar (a guide or one flagged as
+		/// decoration) too, and for a NextRUSH+ tail flick left on no bar: upstream grades every tail flick
+		/// the same way, without a press, whatever it hangs under.
+		/// </summary>
+		internal bool JudgesAsFlickTail => ParentRole == NoteParentRole.Tail || _isNextRushTailFlick;
+
+		internal FlickTailJudge TailJudge => _tailJudge ??= new FlickTailJudge(this, this);
+
+		float IFlickTailNote.FlickDistance => _flickDistance;
+
+		// The bar-end table: 125 ms early to 141.7 ms late.
+		float IFlickTailNote.TailEarlySeconds => LongEndJudgement.EarlyGoodSeconds;
+
+		float IFlickTailNote.TailLateSeconds => LongEndJudgement.LateGoodSeconds;
+
+		(NoteResult, NoteResultDescription) IFlickTailNote.GradeAsTail(float musicTime, bool trueDirection) =>
+			GradeAsTail(musicTime, trueDirection);
+
+		void IFlickTailNote.FinishAsTail((NoteResult, NoteResultDescription) judgeInfo) => FinishAsTail(judgeInfo);
 
 		public override NoteState State
 		{
@@ -69,14 +85,19 @@ namespace Sekai.Live
 		}
 
 		public FlickNote(MusicScoreInfo info, int id, int laneStart, int laneEnd, NoteCategory category, float speedRatio,
-			NoteType type, NoteDirection direction, float laneOffset, float screenDpiToInch, bool isNextRushHead = false)
+			NoteType type, NoteDirection direction, float laneOffset, float screenDpiToInch, bool isNextRushHead = false,
+			bool isNextRushTailFlick = false)
 			: base(info, id, laneStart, laneEnd, category, speedRatio, laneOffset, type)
 		{
 			_inputResults = new (int id, bool distance, bool trueDirection)[8];
 			_flickDistance = screenDpiToInch;
 			Direction = direction;
 			IsNextRushHead = isNextRushHead;
+			_isNextRushTailFlick = isNextRushTailFlick;
 		}
+
+		/// <summary>Whether this flick is graded with the bar-end flick table.</summary>
+		private bool UsesTailTable => JudgesAsFlickTail || GradesAsBarPart;
 
 		public override void Excute(MusicScoreInfo currentFrameInfo, float offsetTime)
 		{
@@ -86,7 +107,7 @@ namespace Sekai.Live
 				return;
 			}
 
-			if (JudgesAsBarTail)
+			if (JudgesAsFlickTail)
 			{
 				TailJudge.SettleFrame(currentFrameInfo.time);
 			}
@@ -98,7 +119,7 @@ namespace Sekai.Live
 			{
 				// A tail is graded by its own swipe rule (FlickTailJudge), never by this settle: doing
 				// so graded a stationary finger as Perfect.
-				if (ParentRole != NoteParentRole.Tail)
+				if (!JudgesAsFlickTail)
 				{
 					JudgmentFlick(currentFrameInfo.time);
 				}
@@ -164,11 +185,9 @@ namespace Sekai.Live
 				return false;
 			}
 
-			// A flick ending a decorative bar (guide or decoration) is a plain single flick, not a hold's end.
-			bool singleFlick = !GradesAsBarPart;
-			var judgeInfo = singleFlick
-			  ? LiveConfig.CalculateFlickNoteResult(this, musicTime, isDirection)
-			  : LiveConfig.CalculateLongEndFlickNoteResult(this, musicTime, isDirection);
+			var judgeInfo = UsesTailTable
+			  ? LiveConfig.CalculateLongEndFlickNoteResult(this, musicTime, isDirection)
+			  : LiveConfig.CalculateFlickNoteResult(this, musicTime, isDirection);
 			HasNextRushHit = IsNextRush;
 			JudgeInfo = onUpdateResult != null ? onUpdateResult(judgeInfo) : judgeInfo;
 			State = NoteState.Done;
@@ -178,7 +197,7 @@ namespace Sekai.Live
 		public override bool IsJudgment(ref LiveTouch touch, float lane)
 		{
 			// A bar's end flick takes its samples through FlickTailJudge.Offer only.
-			if (State == NoteState.Done || JudgesAsBarTail)
+			if (State == NoteState.Done || JudgesAsFlickTail)
 			{
 				return false;
 			}
@@ -230,7 +249,7 @@ namespace Sekai.Live
 
 		public override bool Judgment(ref LiveTouch touch, float lane)
 		{
-			if (State == NoteState.Done || JudgesAsBarTail)
+			if (State == NoteState.Done || JudgesAsFlickTail)
 			{
 				return false;
 			}
@@ -362,9 +381,9 @@ namespace Sekai.Live
 
 		public override NoteResult CalcNoteResult(float musicTime)
 		{
-			return (!GradesAsBarPart
-			  ? LiveConfig.CalculateFlickNoteResult(this, musicTime, true)
-			  : LiveConfig.CalculateLongEndFlickNoteResult(this, musicTime, true)).Item1;
+			return (UsesTailTable
+			  ? LiveConfig.CalculateLongEndFlickNoteResult(this, musicTime, true)
+			  : LiveConfig.CalculateFlickNoteResult(this, musicTime, true)).Item1;
 		}
 
 		public override void ResetNote()

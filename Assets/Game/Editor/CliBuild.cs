@@ -24,7 +24,6 @@ namespace OpenSekai.EditorTools
             "Assets/Game/Scenes/NextSekaiLive.unity",
         };
 
-        private const string DEFAULT_OUTPUT_PATH = "Builds/Android/OpenSekaiAtlas.apk";
         private const string DEFAULT_IOS_OUTPUT_PATH = "Builds/iOS/Xcode";
 
         /// <summary>The iOS build is side-loaded only, so it reuses the Android package name.</summary>
@@ -32,7 +31,9 @@ namespace OpenSekai.EditorTools
 
         public static void PerformBuild()
         {
-            Build(BuildTarget.Android, ResolveOutputPath(DEFAULT_OUTPUT_PATH));
+            // The file carries its version, as the release asset does: OpenSekaiAtlas-v1.1.0.apk.
+            string version = PlayerSettings.bundleVersion;
+            Build(BuildTarget.Android, ResolveOutputPath($"Builds/{version}/OpenSekaiAtlas-v{version}.apk"));
         }
 
         /// <summary>

@@ -419,6 +419,11 @@ namespace OpenSekai.Tests.EditMode
                     Assert.That(boot.Level.Entities, Is.Not.Empty);
                     Assert.That(boot.MusicCueName, Is.Not.Empty);
                     Assert.That(boot.PackageDirectory, Is.EqualTo(directory));
+                    Assert.That(boot.Views, Is.Not.Null, "the stage is drawn among the original live's views");
+                    Assert.That(boot.Views.IsAuto, Is.EqualTo(auto));
+                    Assert.That(boot.Views.MusicData.PlayStartEffectEnabled,
+                        Is.EqualTo(!boot.Views.LiveSettingData.SkipsCustomMusicScoreMusicInfo), "the song's info page, as the settings say");
+                    Assert.That(boot.Views.LiveSettingData.ShowAccuracyBar, Is.False);
                 }
                 else
                 {
@@ -429,7 +434,7 @@ namespace OpenSekai.Tests.EditMode
             finally
             {
                 DynamicStageSwitch.Enabled = enabled;
-                OpenSekai.NextSekai.Live.NextSekaiBoot.Take();
+                OpenSekai.NextSekai.Live.NextSekaiBoot.Take()?.Views?.ReleaseMaterialAudio();
                 Directory.Delete(directory, true);
             }
         }

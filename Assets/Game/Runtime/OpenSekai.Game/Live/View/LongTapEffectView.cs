@@ -333,6 +333,29 @@ namespace Sekai
 			RenderPair(hold.Pair, left, right, style);
 		}
 
+		/// <summary>A dynamic stage's hold (OpenSekai.NextSekai) takes a pair of hold effects; null when none is free.</summary>
+		internal EffectPair ReserveDynamicHold(bool critical) => Reserve(critical);
+
+		/// <summary>
+		/// Draws a dynamic stage's held hold over lanes <paramref name="left"/> to <paramref name="right"/>, carried by
+		/// <paramref name="map"/> to where the stage put it. The engine plays its own hold sound.
+		/// </summary>
+		internal void RenderDynamicHold(EffectPair pair, float left, float right, int style, in HitFxScreenMap map)
+		{
+			pair.Gen?.SetScreenMap(map);
+			pair.Aura?.SetScreenMap(map);
+			RenderPair(pair, left, right, style);
+		}
+
+		/// <summary>A dynamic stage's hold is let go: its effects fade out and the pair is free again.</summary>
+		internal static void ReleaseDynamicHold(EffectPair pair)
+		{
+			if (pair == null) return;
+			pair.Gen?.ReleaseHold();
+			pair.Aura?.ReleaseHold();
+			pair.IsUsed = false;
+		}
+
 		private static void ReleaseNativePair(NativeHold hold)
 		{
 			if (hold.Pair == null) return;
@@ -366,18 +389,21 @@ namespace Sekai
 			_longNotes = new Dictionary<INote, EffectPair>();
 		}
 
-		private static string HoldCueName(INote note)
+		/// <summary>
+		/// The loop a held bar plays. Like the original game, every bar plays the hold loop whatever its
+		/// start: a bar that starts with a friction note (its head still sounds the trace hit) and a bar
+		/// whose start is hidden play it too. Only a note that is not a bar keeps its own cue.
+		/// </summary>
+		internal static string HoldCueName(INote note)
 		{
-			// A friction bar is rubbed, not pressed, so it keeps the trace loop while the finger is on
-			// it. The hide variant is the opposite by design: it is a silent carrier for hidden
-			// checkpoints, so it starts no sound at all.
+			if (note is LongNote || note.Category is NoteCategory.Long or NoteCategory.FrictionLong or NoteCategory.FrictionHideLong)
+				return note.Type == NoteType.Critical ? LiveSoundDefine.SE_LIVE_LONG_CRITICAL : LiveSoundDefine.SE_LIVE_LONG;
+
 			switch (note.Category)
 			{
 				case NoteCategory.Friction:
-				case NoteCategory.FrictionLong:
 					return note.Type == NoteType.Critical ? LiveSoundDefine.SE_LIVE_FRICTION_CRITICAL : LiveSoundDefine.SE_LIVE_TRACE;
 				case NoteCategory.FrictionHide:
-				case NoteCategory.FrictionHideLong:
 					return null;
 				default:
 					return note.Type == NoteType.Critical ? LiveSoundDefine.SE_LIVE_LONG_CRITICAL : LiveSoundDefine.SE_LIVE_LONG;

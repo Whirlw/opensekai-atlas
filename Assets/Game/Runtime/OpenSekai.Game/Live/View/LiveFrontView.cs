@@ -403,6 +403,12 @@ namespace Sekai.Live
 			}
 		}
 
+		/// <summary>The hit effects, for a dynamic stage that plays them from its own engine (OpenSekai.NextSekai).</summary>
+		internal TapEffectView TapEffect => _tapEffect;
+
+		/// <summary>The hold effects, for a dynamic stage that plays them from its own engine.</summary>
+		internal LongTapEffectView LongTapEffect => _longTapEffectView;
+
 		public override void NativeHitSound(NoteBase note, string cue) => _tapEffect?.PlayNativeCue(note, cue);
 
 		internal override void JudgmentInputFeedback(NoteBase note) => _tapEffect?.JudgmentInputFeedback(note, HapticCheck);

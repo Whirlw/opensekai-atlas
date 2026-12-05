@@ -90,7 +90,7 @@ namespace Sekai.Live
 					if (currentFrameInfo.time < note.MusicScoreInfo.time - childOffsetTime)
 					{
 						if (currentFrameInfo.time < note.MusicScoreInfo.time - ConnectionNote.CONTACT_WINDOW_SECONDS) break;
-						if (note is not HoldPointNote { UsesHoldPointJudgment: true }) continue;
+						if (note is not (HoldPointNote { UsesHoldPointJudgment: true } or ConnectionNote { IsConnectedVisibleTick: true })) continue;
 					}
 
 					// A judged end note that judges itself has its own clock in the session (LiveNoteSession
@@ -506,7 +506,7 @@ namespace Sekai.Live
 			_head?.Reset();
 			_lastBoundNote = null;
 			_skipTailJudgement = false;
-			_judgedPoints = null;
+			ForgetJudgedPoints();
 		}
 
 	}

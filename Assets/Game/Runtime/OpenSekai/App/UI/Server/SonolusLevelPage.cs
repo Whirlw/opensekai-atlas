@@ -77,6 +77,7 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _install;
         private CancellationTokenSource _commentLoad;
         private CancellationTokenSource _recordLoad;
+        private SonolusHashMismatchPanel _mismatch;
         private bool _preparingPlay;
         private Color32 _accent = LibraryTheme.Colors.DefaultAccent;
         private int _tab;
@@ -265,6 +266,13 @@ namespace OpenSekai.App.UI
 
         internal override bool TryHandleBack()
         {
+            if (_mismatch != null && _mismatch.IsOpen)
+            {
+                UiSound.Play(UiCue.Close);
+                _mismatch.Decline();
+                return true;
+            }
+
             if (_boardDropdown.IsOpen)
             {
                 _boardDropdown.Close();
@@ -283,6 +291,7 @@ namespace OpenSekai.App.UI
             Cancel(ref _install);
             Cancel(ref _commentLoad);
             Cancel(ref _recordLoad);
+            _mismatch?.Dispose();
             _detailStatus.Dispose();
             _commentsStatus.Dispose();
             _recordsStatus.Dispose();
@@ -713,7 +722,8 @@ namespace OpenSekai.App.UI
             {
                 if (temporary)
                 {
-                    var package = await Screen.Installer.LoadTemporaryAsync(_session.Client, _details, SetProgress, cancellationToken);
+                    var package = await Screen.Installer.LoadTemporaryAsync(_session.Client, _details, SetProgress, cancellationToken,
+                        ConfirmMismatchAsync);
                     cancellationToken.ThrowIfCancellationRequested();
                     FinishInstall();
                     if (Screen.IsPresented && Screen.Top == this)
@@ -721,7 +731,7 @@ namespace OpenSekai.App.UI
                 }
                 else
                 {
-                    await Screen.Installer.InstallAsync(_session.Client, _details, SetProgress, cancellationToken);
+                    await Screen.Installer.InstallAsync(_session.Client, _details, SetProgress, cancellationToken, ConfirmMismatchAsync);
                     cancellationToken.ThrowIfCancellationRequested();
                     FinishInstall();
                     Screen.RaiseLibraryChanged();
@@ -741,6 +751,13 @@ namespace OpenSekai.App.UI
                 Debug.LogException(exception);
                 Fail(action + "失败：" + exception.Message);
             }
+        }
+
+        // Some servers declare a stale hash for a file that is otherwise fine; the player decides.
+        private UniTask<bool> ConfirmMismatchAsync(SonolusHashMismatch mismatch, CancellationToken cancellationToken)
+        {
+            _mismatch ??= new SonolusHashMismatchPanel(Screen.ModalLayer);
+            return _mismatch.AskAsync(mismatch, cancellationToken);
         }
 
         private void FinishInstall()
