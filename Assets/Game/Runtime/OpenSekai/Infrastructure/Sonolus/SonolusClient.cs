@@ -46,10 +46,21 @@ namespace OpenSekai.Infrastructure.Sonolus
         private const int JSON_TIMEOUT_SECONDS = 20;
         private const int DOWNLOAD_TIMEOUT_SECONDS = 180;
         private const int MAX_JSON_BYTES = 8 * 1024 * 1024;
+        internal const double DETAILS_LIFETIME_SECONDS = 300;
+        internal const int MAX_KEPT_DETAILS = 64;
+
+        private readonly Dictionary<string, KeptDetails> _details = new Dictionary<string, KeptDetails>(StringComparer.Ordinal);
+        private readonly Func<double> _now;
 
         public SonolusClient(SonolusServerAddress address)
+            : this(address, null)
+        {
+        }
+
+        internal SonolusClient(SonolusServerAddress address, Func<double> now)
         {
             Address = address ?? throw new ArgumentNullException(nameof(address));
+            _now = now ?? (() => Time.realtimeSinceStartupAsDouble);
         }
 
         public SonolusServerAddress Address { get; }
@@ -89,8 +100,39 @@ namespace OpenSekai.Infrastructure.Sonolus
             return new SonolusPage<SonolusLevel>(SonolusLevel.ListFrom(value["items"]), (int)Json.Number(value, "pageCount"), Json.String(value, "cursor"));
         }
 
-        public UniTask<SonolusLevelDetails> GetLevelAsync(string name, CancellationToken cancellationToken) =>
-            ReadLevelDetailsAsync(name, cancellationToken);
+        /// <summary>
+        /// A level's details, kept for <see cref="DETAILS_LIFETIME_SECONDS"/> so going back and forth
+        /// between a list and its levels asks the server once. Ranked checks read them fresh
+        /// (<see cref="ReadLevelDetailsAsync"/>).
+        /// </summary>
+        public async UniTask<SonolusLevelDetails> GetLevelAsync(string name, CancellationToken cancellationToken)
+        {
+            if (name != null && _details.TryGetValue(name, out KeptDetails kept) && _now() - kept.At < DETAILS_LIFETIME_SECONDS)
+            {
+                return kept.Details;
+            }
+
+            SonolusLevelDetails details = await ReadLevelDetailsAsync(name, cancellationToken);
+            if (_details.Count >= MAX_KEPT_DETAILS && !_details.ContainsKey(name))
+            {
+                _details.Clear();
+            }
+
+            _details[name] = new KeptDetails(details, _now());
+            return details;
+        }
+
+        private readonly struct KeptDetails
+        {
+            internal KeptDetails(SonolusLevelDetails details, double at)
+            {
+                Details = details;
+                At = at;
+            }
+
+            internal SonolusLevelDetails Details { get; }
+            internal double At { get; }
+        }
 
         internal async UniTask<SonolusLevelDetails> ReadLevelDetailsAsync(string name, CancellationToken cancellationToken)
         {

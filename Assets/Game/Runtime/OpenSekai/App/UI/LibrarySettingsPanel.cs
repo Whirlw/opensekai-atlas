@@ -374,7 +374,24 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(feedback, "减法分数",
                 () => _settings.UseSubtractiveScore,
                 value => { _settings.UseSubtractiveScore = value; SaveSettings(); });
-            SetContentRows(content, 3, 5);
+
+            // The stage is scaled about the middle of the judgement line and moved in screen heights (LiveStageFrame).
+            float stageTop = LibrarySettingRows.SectionHeight(3) + LibraryTheme.Layout.SECTION_GAP;
+            LibrarySettingRows.Section stage = _rows.AddSection(content, "舞台", 3, 0f, RightColumn, stageTop);
+            _rows.AddStepper(stage, "舞台大小",
+                () => _settings.StageScale,
+                value => { _settings.StageScale = value; SaveSettings(); },
+                LiveSettingData.MIN_STAGE_SCALE, LiveSettingData.MAX_STAGE_SCALE, 0.05f, "0.00", Percent);
+            _rows.AddStepper(stage, "左右位置",
+                () => _settings.StageOffsetX,
+                value => { _settings.StageOffsetX = value; SaveSettings(); },
+                -LiveSettingData.MAX_STAGE_OFFSET, LiveSettingData.MAX_STAGE_OFFSET, 0.01f, "0.00", SignedPercent);
+            _rows.AddStepper(stage, "上下位置",
+                () => _settings.StageOffsetY,
+                value => { _settings.StageOffsetY = value; SaveSettings(); },
+                -LiveSettingData.MAX_STAGE_OFFSET, LiveSettingData.MAX_STAGE_OFFSET, 0.01f, "0.00", SignedPercent);
+            float left = stageTop + LibrarySettingRows.SectionHeight(3);
+            content.sizeDelta = new Vector2(0f, Mathf.Max(left, LibrarySettingRows.SectionHeight(5)) + 8f);
         }
 
         private void BuildTimingPage(RectTransform content)
@@ -738,6 +755,13 @@ namespace OpenSekai.App.UI
         private static string Percent(float value)
         {
             return Mathf.RoundToInt(value * 100f) + "%";
+        }
+
+        /// <summary>A share with its sign: right and up are positive.</summary>
+        private static string SignedPercent(float value)
+        {
+            int percent = Mathf.RoundToInt(value * 100f);
+            return percent > 0 ? "+" + percent + "%" : percent + "%";
         }
 
         private void SaveSettings()

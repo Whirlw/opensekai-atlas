@@ -7,7 +7,7 @@ using UnityEngine;
 namespace OpenSekai.NextSekai.Live
 {
     /// <summary>
-    /// The dynamic-stage engine's host: collects a frame's draw calls as quads of the note skin's atlas
+    /// The Next SEKAI engine's host: collects a frame's draw calls as quads of the note skin's atlas
     /// (<see cref="SonolusQuadBatch"/>), sorts them by z (ties keep call order, as in Sonolus, with hold ribbons under
     /// the notes of their depth) and writes them into one mesh drawn by an orthographic camera in Sonolus screen
     /// units, with texture coordinates set up for the perspective shader. Particle effects are the live's own hit

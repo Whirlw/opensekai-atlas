@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Sonolus;
@@ -19,7 +18,6 @@ namespace OpenSekai.App.UI
     {
         private const int MAX_PARALLEL = 4;
         private const long MAX_BYTES = 8L * 1024 * 1024;
-        private const string DIRECTORY = "SonolusCovers";
 
         private readonly string _directory;
         private readonly JacketThumbnails _small;
@@ -31,7 +29,7 @@ namespace OpenSekai.App.UI
 
         internal RemoteCovers()
         {
-            _directory = Path.Combine(Application.temporaryCachePath, DIRECTORY);
+            _directory = SonolusCoverCache.DefaultDirectory;
             string thumbnails = Path.Combine(Application.temporaryCachePath, "SonolusThumbnails");
             _small = new JacketThumbnails(thumbnails, JacketThumbnails.LIST_SIZE, 128);
             _large = new JacketThumbnails(thumbnails, JacketThumbnails.DETAIL_SIZE, 6);
@@ -78,18 +76,7 @@ namespace OpenSekai.App.UI
             _large.Dispose();
         }
 
-        private string PathOf(SonolusServerAddress server, SonolusSrl cover)
-        {
-            if (server == null || cover == null || cover.IsEmpty)
-            {
-                return null;
-            }
-
-            string name = !string.IsNullOrEmpty(cover.Hash) && IsHex(cover.Hash)
-                ? cover.Hash.ToLowerInvariant()
-                : Fnv(server.Resolve(cover.Url) ?? cover.Url);
-            return Path.Combine(_directory, name + ".img");
-        }
+        private string PathOf(SonolusServerAddress server, SonolusSrl cover) => SonolusCoverCache.PathOf(_directory, server, cover);
 
         private async UniTask<string> FetchAsync(SonolusServerAddress server, SonolusSrl cover, CancellationToken cancellationToken)
         {
@@ -164,40 +151,6 @@ namespace OpenSekai.App.UI
             {
                 _pending.Remove(path);
                 pending.TrySetResult(result);
-            }
-        }
-
-        private static bool IsHex(string text)
-        {
-            if (text.Length < 16 || text.Length > 128)
-            {
-                return false;
-            }
-
-            foreach (char c in text)
-            {
-                bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-                if (!hex)
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        private static string Fnv(string text)
-        {
-            unchecked
-            {
-                ulong hash = 14695981039346656037UL;
-                foreach (byte b in Encoding.UTF8.GetBytes(text ?? string.Empty))
-                {
-                    hash ^= b;
-                    hash *= 1099511628211UL;
-                }
-
-                return "u" + hash.ToString("x16");
             }
         }
     }
