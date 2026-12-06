@@ -569,5 +569,8 @@ namespace OpenSekai.NextSekai
 
         /// <summary>The entity's input block: judgment, accuracy, bucket index, bucket value, haptic type.</summary>
         public double EntityInput(int entity, int index) => _input[entity * ENTITY_INPUT_LENGTH + index];
+
+        /// <summary>Converts a chart beat to chart seconds using the level's BPM table.</summary>
+        public double BeatToTime(double beat) => BeatFunction(SonolusOp.BeatToTime, beat);
     }
 }

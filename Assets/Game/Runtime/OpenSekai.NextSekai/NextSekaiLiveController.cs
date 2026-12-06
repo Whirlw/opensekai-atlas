@@ -237,8 +237,8 @@ namespace OpenSekai.NextSekai.Live
             _tally = new SonolusJudgmentTally(_runtime, _boot.IsAuto);
             _autoplay = _boot.IsAuto ? new SonolusAutoplay(_runtime) : null;
             _input?.Reset();
-            var bounds = NoteTimeBounds(_runtime);
-            _lastNoteTime = bounds.HasNotes ? bounds.Last : 0.0;
+            var bounds = SonolusTimelineBounds.Compute(_runtime);
+            _lastNoteTime = bounds.HasNotes ? bounds.LastNote : 0.0;
             BuildTimelineSpan(bounds);
             _logicTime = double.NegativeInfinity;
             _justSeeked = false;
@@ -276,10 +276,10 @@ namespace OpenSekai.NextSekai.Live
             DisableGcForPlay(collectFirst: true);
         }
 
-        private void BuildTimelineSpan((bool HasNotes, double First, double Last) bounds)
+        private void BuildTimelineSpan(SonolusTimelineBounds bounds)
         {
-            float firstAudio = bounds.HasNotes ? (float)(bounds.First + _boot.BgmOffset) : float.NaN;
-            float lastAudio = bounds.HasNotes ? (float)(bounds.Last + _boot.BgmOffset) : float.NaN;
+            float firstAudio = bounds.HasNotes ? (float)(bounds.FirstActivity + _boot.BgmOffset) : float.NaN;
+            float lastAudio = bounds.HasNotes ? (float)(bounds.LastNote + _boot.BgmOffset) : float.NaN;
             float lastJudgement = bounds.HasNotes ? lastAudio + Math.Max(0f, (float)_compensation.LogicDelaySeconds) : float.NaN;
 
             float playbackStart = 0f;
@@ -812,22 +812,6 @@ namespace OpenSekai.NextSekai.Live
             camera.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             transform.position = Vector3.zero;
             return camera;
-        }
-
-        private static (bool HasNotes, double First, double Last) NoteTimeBounds(SonolusPlayRuntime runtime)
-        {
-            double first = double.PositiveInfinity;
-            double last = double.NegativeInfinity;
-            for (int e = 0; e < runtime.LevelEntityCount; e++)
-            {
-                if (!runtime.Engine.Archetypes[runtime.ArchetypeOf(e)].HasInput) continue;
-                double time = runtime.EntityData(e, SonolusAutoplay.NOTE_TARGET_TIME);
-                if (double.IsNaN(time) || double.IsInfinity(time)) continue;
-                if (time < first) first = time;
-                if (time > last) last = time;
-            }
-
-            return first <= last ? (true, first, last) : (false, double.NaN, double.NaN);
         }
     }
 }

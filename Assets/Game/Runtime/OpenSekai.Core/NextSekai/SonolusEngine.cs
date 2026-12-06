@@ -76,6 +76,9 @@ namespace OpenSekai.NextSekai
 
         /// <summary>The entity data index of an imported field, or -1.</summary>
         public int ImportIndex(string name) => _importIndices.TryGetValue(name, out int index) ? index : -1;
+
+        /// <summary>All imported fields mapped to their entity data indices.</summary>
+        public IReadOnlyDictionary<string, int> Imports => _importIndices;
     }
 
     /// <summary>
