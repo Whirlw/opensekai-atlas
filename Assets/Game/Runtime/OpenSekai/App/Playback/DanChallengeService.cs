@@ -237,7 +237,7 @@ namespace OpenSekai.App.Playback
                             SongNumber++;
                             if (Definition.RestEnabled && Definition.RestSeconds > 0) await RestBetweenSongs(token);
                         }
-                        var result = await StartSong(SceneManager.Scene.Core, token);
+                        var result = await StartSong(SceneManager.Instance.CurrentScene, token);
                         if (result.Started) return;
                         if (result.Status != PlayStartStatus.Cancelled) Error = result.Message;
                     }

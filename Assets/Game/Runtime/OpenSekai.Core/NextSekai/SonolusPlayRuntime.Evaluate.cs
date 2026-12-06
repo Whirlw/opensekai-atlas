@@ -594,43 +594,43 @@ namespace OpenSekai.NextSekai
                 }
 
                 // Host functions ------------------------------------------------------------------------------------
-                case SonolusOp.HasSkinSprite: return _host.HasSprite((int)Evaluate(a[s])) ? 1.0 : 0.0;
-                case SonolusOp.HasEffectClip: return _host.HasEffectClip((int)Evaluate(a[s])) ? 1.0 : 0.0;
-                case SonolusOp.HasParticleEffect: return _host.HasParticleEffect((int)Evaluate(a[s])) ? 1.0 : 0.0;
+                case SonolusOp.HasSkinSprite: return _activeHost.HasSprite((int)Evaluate(a[s])) ? 1.0 : 0.0;
+                case SonolusOp.HasEffectClip: return _activeHost.HasEffectClip((int)Evaluate(a[s])) ? 1.0 : 0.0;
+                case SonolusOp.HasParticleEffect: return _activeHost.HasParticleEffect((int)Evaluate(a[s])) ? 1.0 : 0.0;
                 case SonolusOp.Draw: return Draw(s);
                 case SonolusOp.Spawn: return Spawn(s, n);
                 case SonolusOp.Play:
                 {
                     int clip = (int)Evaluate(a[s]);
-                    _host.PlayEffect(clip, double.NaN, Evaluate(a[s + 1]));
+                    _activeHost.PlayEffect(clip, double.NaN, Evaluate(a[s + 1]));
                     return 0.0;
                 }
                 case SonolusOp.PlayScheduled:
                 {
                     int clip = (int)Evaluate(a[s]);
                     double time = Evaluate(a[s + 1]);
-                    _host.PlayEffect(clip, time, Evaluate(a[s + 2]));
+                    _activeHost.PlayEffect(clip, time, Evaluate(a[s + 2]));
                     return 0.0;
                 }
-                case SonolusOp.PlayLooped: return _host.PlayLoopedEffect((int)Evaluate(a[s]), double.NaN);
+                case SonolusOp.PlayLooped: return _activeHost.PlayLoopedEffect((int)Evaluate(a[s]), double.NaN);
                 case SonolusOp.PlayLoopedScheduled:
                 {
                     int clip = (int)Evaluate(a[s]);
-                    return _host.PlayLoopedEffect(clip, Evaluate(a[s + 1]));
+                    return _activeHost.PlayLoopedEffect(clip, Evaluate(a[s + 1]));
                 }
                 case SonolusOp.StopLooped:
-                    _host.StopLoopedEffect((int)Evaluate(a[s]), double.NaN);
+                    _activeHost.StopLoopedEffect((int)Evaluate(a[s]), double.NaN);
                     return 0.0;
                 case SonolusOp.StopLoopedScheduled:
                 {
                     int handle = (int)Evaluate(a[s]);
-                    _host.StopLoopedEffect(handle, Evaluate(a[s + 1]));
+                    _activeHost.StopLoopedEffect(handle, Evaluate(a[s + 1]));
                     return 0.0;
                 }
                 case SonolusOp.SpawnParticleEffect: return SpawnParticle(s);
                 case SonolusOp.MoveParticleEffect: return MoveParticle(s);
                 case SonolusOp.DestroyParticleEffect:
-                    _host.DestroyParticleEffect((int)Evaluate(a[s]));
+                    _activeHost.DestroyParticleEffect((int)Evaluate(a[s]));
                     return 0.0;
                 case SonolusOp.StreamSet:
                 case SonolusOp.ExportValue:
@@ -725,10 +725,10 @@ namespace OpenSekai.NextSekai
 
             switch (op)
             {
-                case SonolusOp.BeatToBPM: return bpm;
+                case SonolusOp.BeatToBPM: return bpm * _timeScale;
                 case SonolusOp.BeatToStartingBeat: return startBeat;
-                case SonolusOp.BeatToStartingTime: return startTime;
-                default: return startTime + (beat - startBeat) * 60.0 / bpm;
+                case SonolusOp.BeatToStartingTime: return startTime / _timeScale;
+                default: return (startTime + (beat - startBeat) * 60.0 / bpm) / _timeScale;
             }
         }
 
@@ -747,7 +747,7 @@ namespace OpenSekai.NextSekai
             double z = Evaluate(a[s + 9]);
             double alpha = Evaluate(a[s + 10]);
             // Engines draw sprite -1 when the skin lacks every fallback; Sonolus draws nothing.
-            if (sprite >= 0) _host.Draw(sprite, x1, y1, x2, y2, x3, y3, x4, y4, z, alpha);
+            if (sprite >= 0) _activeHost.Draw(sprite, x1, y1, x2, y2, x3, y3, x4, y4, z, alpha);
             return 0.0;
         }
 
@@ -765,7 +765,7 @@ namespace OpenSekai.NextSekai
             double y4 = Evaluate(a[s + 8]);
             double duration = Evaluate(a[s + 9]);
             bool loop = Evaluate(a[s + 10]) != 0.0;
-            return _host.SpawnParticleEffect(effect, x1, y1, x2, y2, x3, y3, x4, y4, duration, loop);
+            return _activeHost.SpawnParticleEffect(effect, x1, y1, x2, y2, x3, y3, x4, y4, duration, loop);
         }
 
         private double MoveParticle(int s)
@@ -780,7 +780,7 @@ namespace OpenSekai.NextSekai
             double y3 = Evaluate(a[s + 6]);
             double x4 = Evaluate(a[s + 7]);
             double y4 = Evaluate(a[s + 8]);
-            _host.MoveParticleEffect(handle, x1, y1, x2, y2, x3, y3, x4, y4);
+            _activeHost.MoveParticleEffect(handle, x1, y1, x2, y2, x3, y3, x4, y4);
             return 0.0;
         }
 

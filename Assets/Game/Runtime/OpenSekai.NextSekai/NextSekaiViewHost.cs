@@ -1,5 +1,6 @@
 using System;
 using OpenSekai.Shared.Live.Simulation;
+using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.UI;
 using Sekai;
 using Sekai.Core.Live;
@@ -227,14 +228,25 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>Hides the skip button and restores the pause button.</summary>
         public void HideSkip() => LiveViewExt.HideSkip(_views);
 
-        /// <summary>A note was counted (<see cref="SonolusJudgmentTally.Judged"/>): the judgement text, score and combo.</summary>
+        /// <summary>A note was counted (<see cref="SonolusJudgmentTally.Judged"/>): the judgement text, score, combo and life.</summary>
         public void Judge(int judgment, int points, LiveScore score)
         {
             var info = (ToResult(judgment), NoteResultDescription.None);
             if (_judgment == null || _judgment.Excute(info)) _description?.Excute(info);
             _front.UpdateScore(ref score, points);
             LiveViewExt.UpdateCombo(_views, score);
+            LiveViewExt.UpdateLife(_views, score);
         }
+
+        public void UpdateLife(LiveScore score) => LiveViewExt.UpdateLife(_views, score);
+
+        public void ResetHud(LiveScore score)
+        {
+            LiveViewExt.SetupScore(_views, score);
+            LiveViewExt.UpdateCombo(_views, score);
+        }
+
+        public void ClearPracticeFrame() => _front?.ClearPracticeFrame();
 
         private NoteResult ToResult(int judgment)
         {
@@ -255,10 +267,19 @@ namespace OpenSekai.NextSekai.Live
         }
 
         /// <summary>The result effect for a completed run, as the original live chooses it; how long it plays.</summary>
-        public float PlayResultEffect(LiveScore score)
+        public float PlayResultEffect(LiveScore score) =>
+            PlayResultEffect(score, PlayResultKind.Completed, false, false, false);
+
+        /// <summary>The result effect for any ended run, matching <see cref="SoloLiveController"/>.</summary>
+        public float PlayResultEffect(LiveScore score, PlayResultKind kind, bool earlyFailure, bool isDan, bool retired)
         {
             state = LiveControllerState.Finish;
-            LiveResultAnimationType type = ResultOf(score);
+            LiveResultAnimationType type;
+            if (isDan) type = earlyFailure && !retired ? LiveResultAnimationType.Failure : LiveResultAnimationType.None;
+            else if (retired) type = LiveResultAnimationType.None;
+            else if (earlyFailure || kind == PlayResultKind.Failed) type = earlyFailure ? LiveResultAnimationType.Failure : LiveResultAnimationType.LifeZero;
+            else type = ResultOf(score);
+
             if (type == LiveResultAnimationType.None) return 0f;
             LiveViewExt.Result(_views, (int)type);
             return RESULT_EFFECT_HOLD_SECONDS;

@@ -33,7 +33,7 @@ namespace OpenSekai.NextSekai.Live
     /// sound effects are the live's hit sounds (<see cref="NextSekaiSoundOutput"/>); autoplay has the engine schedule
     /// them at the notes' times. Per frame the controller allocates nothing.
     /// </remarks>
-    public sealed class NextSekaiLiveController : SceneEntryPoint
+    public sealed partial class NextSekaiLiveController : SceneEntryPoint
     {
         private const double LAST_NOTE_TIMEOUT_SECONDS = 10.0;
         private const double MAX_FREE_STEP_SECONDS = 0.1;
@@ -81,7 +81,8 @@ namespace OpenSekai.NextSekai.Live
 
         private NextSekaiBootData _boot;
         private SonolusEngine _engine;
-        private SonolusLevel _level;
+        private SonolusLevel _baseLevel;
+        private SonolusLevel _activeLevel;
         private Dictionary<string, double> _options;
         private double _aspect;
         private Camera _camera;
@@ -99,9 +100,24 @@ namespace OpenSekai.NextSekai.Live
         private bool _hasMusic;
         private ILivePauseMenu _pauseMenu;
 
+        // Playback rate, judgment timeScale, and scroll multiplier.
+        private double _playbackRate = 1.0;
+        private double _timeScale = 1.0;
+        private double _scrollMultiplier = 1.0;
+        private PracticeRateHistory _rateHistory;
+
+        // Dan & special-mode state.
+        private DanLiveSong _danSong;
+        private bool _retiredByPlayer;
+        private bool _restartDan;
+        private string _retrySource = "pause";
+        private bool _exitDanImmediate;
+        private bool _exitAfterFade;
+
         // When the pause countdown or the intro info page ends (real time).
         private double _countdownEnd;
         private double _introEnd;
+        private double _lastWallTime;
 
         // Seconds on the audio file's timeline (chart time + bgmOffset), as the original live keeps it.
         private double _timeline;
@@ -119,6 +135,7 @@ namespace OpenSekai.NextSekai.Live
         // Intro/outro skip button state and pending result effect timing (audio timeline seconds).
         private bool _skipShown;
         private bool _introSkipShown;
+        private bool _practiceOutroSkip;
         private double _resultEffectAtSeconds;
         private double? _outroSkipAtSeconds;
 
@@ -128,6 +145,16 @@ namespace OpenSekai.NextSekai.Live
         private double _returnAt;
         private bool _fading;
         private bool _gcDisabled;
+
+        private bool UsesSourceClock => _boot?.Practice != null || _danSong is { Rate: not 1f };
+
+        private double PracticeInputWallOffset => -(_compensation.AudioLatencyMs + _compensation.JudgeOffsetMs) / 1000.0;
+
+        private double PracticeWallOffset(double seconds) =>
+            _rateHistory?.Distance(_lastWallTime, _lastWallTime + seconds) ?? seconds * _playbackRate;
+
+        private double CurrentLogicDelaySeconds =>
+            UsesSourceClock ? -PracticeWallOffset(PracticeInputWallOffset) : _compensation.LogicDelaySeconds;
 
         protected override void Start()
         {
@@ -147,6 +174,8 @@ namespace OpenSekai.NextSekai.Live
             _camera = CreateCamera();
             _compensation = new TimingCompensation(_boot.AudioLatencyMs, _boot.VisualLatencyMs,
                 _boot.IsAuto ? 0f : _boot.JudgeOffsetMs);
+            _danSong = _boot.DanSong;
+            _danSong?.BindRetire(OnDanRetire);
             BeginAsync();
         }
 
@@ -161,7 +190,7 @@ namespace OpenSekai.NextSekai.Live
             {
                 Debug.LogException(exception);
                 ReleaseViews();
-                ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory, "Next SEKAI 引擎加载失败。"));
+                AbortWithLoadError("Next SEKAI 引擎加载失败。");
                 return;
             }
 
@@ -181,8 +210,22 @@ namespace OpenSekai.NextSekai.Live
                 string message = exception is System.IO.InvalidDataException or InvalidOperationException
                     ? exception.Message
                     : "Next SEKAI 引擎无法加载这张谱面。";
-                ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory, message));
+                AbortWithLoadError(message);
             }
+        }
+
+        private void AbortWithLoadError(string message)
+        {
+            if (_danSong != null)
+            {
+                _danSong.BindRetire(null);
+                _danSong.Finish(PlayResultKind.LoadError, default, 0L);
+                _phase = Phase.Finished;
+                _danSong.Exit(false);
+                return;
+            }
+
+            ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory, message));
         }
 
         private void Begin(SonolusEngine engine)
@@ -204,7 +247,8 @@ namespace OpenSekai.NextSekai.Live
                 ["Stage Cover Note Speed Compensation"] = STAGE_COVER_SPEED_COMPENSATION_OFF,
             };
             _aspect = (double)Screen.width / Math.Max(1, Screen.height);
-            _level = _boot.Level.PlayableBy(engine);
+            _baseLevel = _boot.Level.PlayableBy(engine);
+            _activeLevel = _baseLevel;
             // The views come first: they make the resource pack's sounds the live's, which the sounds look for. They take
             // the pack's note art and hit effects too, which the stage draws with while they last (a failed start
             // released them), and the settings' hit effect set. The pack's lane gives the stage's own slots, if any.
@@ -226,7 +270,7 @@ namespace OpenSekai.NextSekai.Live
             NextSekaiHitEffects hitEffects = _views?.CreateHitEffects(engine, _aspect, _boot.IsMirror);
             _renderer = new NextSekaiQuadRenderer(engine, transform, _boot.NoteSkinIndex, _boot.LongNoteOpacity, _sounds,
                 packNotes: packNotes, packEffects: packEffects, effectSet: effectSet, hitEffects: hitEffects,
-                defaultStage: !_level.HasStages, packLane: packLane);
+                defaultStage: !_baseLevel.HasStages, packLane: packLane);
             if (_views != null)
             {
                 _views.Attach(_renderer.Object);
@@ -235,27 +279,47 @@ namespace OpenSekai.NextSekai.Live
                 _views.PauseRequested += Pause;
             }
 
+            CreateRateBadge();
             _input = _boot.IsAuto ? null : new NextSekaiTouchInput(_aspect);
             StartRun();
+        }
+
+        private void CreateRateBadge()
+        {
+            if (_boot.Practice is { Kind: not PracticePlanKind.Pick })
+                LiveRateBadges.Create(transform, () => _playbackRate, _boot.Practice.JudgmentFollows);
+            else if (_danSong is { Rate: not 1f })
+                LiveRateBadges.Create(transform, () => _playbackRate, false);
         }
 
         /// <summary>Runs the level from the start: at the beginning, and again for each retry.</summary>
         private void StartRun()
         {
-            if (_tally != null && _views != null) _tally.Judged -= OnJudged;
+            UnhookTally();
             _playId = Guid.NewGuid().ToString("N");
-            _runtime = new SonolusPlayRuntime(_engine, _level, _renderer, _aspect, _options);
-            _runtime.Prepare();
-            _tally = new SonolusJudgmentTally(_runtime, _boot.IsAuto);
-            _autoplay = _boot.IsAuto ? new SonolusAutoplay(_runtime) : null;
-            _input?.Reset();
+            _lastWallTime = Time.realtimeSinceStartupAsDouble;
+            _retiredByPlayer = false;
+            _restartDan = false;
+            _exitDanImmediate = false;
+            _exitAfterFade = false;
+
+            double initialRate = _danSong is { Rate: not 1f } ? _danSong.Rate : 1.0;
+            double initialTimeScale = _danSong is { Rate: not 1f } ? _danSong.Rate : 1.0;
+            _playbackRate = initialRate;
+            _rateHistory = UsesSourceClock ? new PracticeRateHistory(initialRate) : null;
+            BuildRuntime(initialTimeScale, 1.0, captureSnapshot: _boot.Practice != null);
+
             var bounds = SonolusTimelineBounds.Compute(_runtime);
-            _lastNoteTime = bounds.HasNotes ? bounds.LastNote : 0.0;
+            _lastNoteTime = bounds.HasNotes ? bounds.LastNote * _timeScale : 0.0;
             BuildTimelineSpan(bounds);
+            AlignPracticeRange();
+            BindTally(CreateTally(double.PositiveInfinity));
+
             _logicTime = double.NegativeInfinity;
             _justSeeked = false;
             _skipShown = false;
             _introSkipShown = false;
+            _practiceOutroSkip = false;
             _outroSkipAtSeconds = null;
             _resultEffectAtSeconds = 0.0;
 
@@ -267,20 +331,24 @@ namespace OpenSekai.NextSekai.Live
             if (_hasMusic)
             {
                 SoundManager.Instance.PrepareIngameBGM(_boot.MusicCueName, (float)musicStart);
-                _musicStartMs = _compensation.TimelineAtPlayback(_preparedMusicStartMs);
+                if (UsesSourceClock && _playbackRate != 1.0)
+                    SoundManager.Instance.SetIngameBgmPitch((float)_playbackRate);
+                _musicStartMs = UsesSourceClock ? _preparedMusicStartMs : _compensation.TimelineAtPlayback(_preparedMusicStartMs);
                 _hasMusic = SoundManager.Instance.GetIngameStatus() != CriAtomExPlayback.Status.Error;
             }
+
+            RecordRetryStart();
 
             if (_views == null)
             {
                 // No info page to fade the library's loading screen into: it goes now, over the stage.
                 LiveEntryCurtain.Release();
                 _phase = Phase.Active;
+                if (_boot.Practice != null) StartPractice();
                 DisableGcForPlay(collectFirst: true);
                 return;
             }
 
-            _tally.Judged += OnJudged;
             _views.BeginIntro(_timeline, _tally.Score);
             _introEnd = Time.realtimeSinceStartupAsDouble + Math.Max(INTRO_WAIT_SECONDS, _views.IntroDurationSeconds) +
                 INTRO_WAIT_SLACK_SECONDS;
@@ -288,11 +356,77 @@ namespace OpenSekai.NextSekai.Live
             DisableGcForPlay(collectFirst: true);
         }
 
+        private void BuildRuntime(double timeScale, double scrollMultiplier, bool captureSnapshot)
+        {
+            _timeScale = timeScale;
+            _scrollMultiplier = scrollMultiplier;
+            _activeLevel = _baseLevel.TransformScroll(_engine, _boot.ConstantScroll, scrollMultiplier);
+            _sounds.Reset();
+            double engineRate = _playbackRate / _timeScale;
+            _soundOutput.EngineRate = engineRate;
+            _sounds.EngineRate = engineRate;
+            _runtime = new SonolusPlayRuntime(_engine, _activeLevel, _renderer, _aspect, _options, timeScale);
+            _runtime.Prepare();
+            if (captureSnapshot) _runtime.CapturePreparedSnapshot();
+            _autoplay = _boot.IsAuto ? new SonolusAutoplay(_runtime) : null;
+        }
+
+        private SonolusJudgmentTally CreateTally(double endExclusiveEngineTime)
+        {
+            var options = new SonolusTallyOptions
+            {
+                InitialLife = _danSong?.StartingLife ?? _baseLevel.InitialLife,
+                UseCustomDamage = _danSong != null,
+                DamagePerfect = _danSong?.Damage.Perfect ?? 0,
+                DamageGreat = _danSong?.Damage.Great ?? 0,
+                DamageGood = _danSong?.Damage.Good ?? 0,
+                DamageMiss = _danSong?.Damage.Miss ?? 0,
+                StopOnLifeZero = _danSong?.FailOnZero ?? false,
+                DeathMode = _boot.Death && _boot.Practice == null,
+                PerfectMode = _boot.Perfect && !_boot.IsAuto && _boot.Practice == null,
+                IsPractice = _boot.Practice != null,
+            };
+            return new SonolusJudgmentTally(_runtime, _boot.IsAuto, options, endExclusiveEngineTime);
+        }
+
+        private void BindTally(SonolusJudgmentTally tally)
+        {
+            UnhookTally();
+            _tally = tally;
+            if (_tally == null) return;
+            if (_views != null) _tally.Judged += OnJudged;
+            _tally.LifeChanged += OnLifeChanged;
+        }
+
+        private void UnhookTally()
+        {
+            if (_tally == null) return;
+            if (_views != null) _tally.Judged -= OnJudged;
+            _tally.LifeChanged -= OnLifeChanged;
+        }
+
+        private void OnLifeChanged(int life)
+        {
+            _danSong?.LifeChanged?.Invoke(life);
+            if (_views != null && _tally != null) _views.UpdateLife(_tally.Score);
+        }
+
+        private void RecordRetryStart()
+        {
+            if (_historyBoot != null && _boot.Practice == null && !_boot.IsAuto && _danSong == null &&
+                _historyBoot.IsCustomMusicScore && _historyBoot.MusicData?.IsTestPlay != true &&
+                !string.IsNullOrEmpty(_historyBoot.RetrySourceId))
+            {
+                _historyBoot.RecordRetryStart?.Invoke(_playId, _historyBoot.CustomMusicScoreKey,
+                    _historyBoot.RetrySourceId, _historyBoot.RetrySource);
+            }
+        }
+
         private void BuildTimelineSpan(SonolusTimelineBounds bounds)
         {
-            float firstAudio = bounds.HasNotes ? (float)(bounds.FirstActivity + _boot.BgmOffset) : float.NaN;
-            float lastAudio = bounds.HasNotes ? (float)(bounds.LastNote + _boot.BgmOffset) : float.NaN;
-            float lastJudgement = bounds.HasNotes ? lastAudio + Math.Max(0f, (float)_compensation.LogicDelaySeconds) : float.NaN;
+            float firstAudio = bounds.HasNotes ? (float)(bounds.FirstActivity * _timeScale + _boot.BgmOffset) : float.NaN;
+            float lastAudio = bounds.HasNotes ? (float)(bounds.LastNote * _timeScale + _boot.BgmOffset) : float.NaN;
+            float lastJudgement = bounds.HasNotes ? lastAudio + Math.Max(0f, (float)CurrentLogicDelaySeconds) : float.NaN;
 
             float playbackStart = 0f;
             float playbackEnd = MusicLengthMs() / 1000f;
@@ -342,6 +476,9 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>The time the engine ran its last frame at (chart seconds minus the judge offset).</summary>
         public double EngineTime => _logicTime;
 
+        /// <summary>The live's current score, combo and life counters.</summary>
+        internal LiveScore CurrentScore => _tally?.Score ?? default;
+
         /// <summary>The audio-file timeline position (seconds).</summary>
         internal double TimelineSeconds => _timeline;
 
@@ -377,8 +514,16 @@ namespace OpenSekai.NextSekai.Live
 
         private void Update()
         {
-            if (_phase == Phase.Finished && _heldResult != null)
+            if (_phase == Phase.Finished && (_heldResult != null || _exitAfterFade || _exitDanImmediate))
             {
+                if (_exitDanImmediate)
+                {
+                    _exitDanImmediate = false;
+                    SoundManager.Instance.StopIngame();
+                    LeaveAfterFinish(null);
+                    return;
+                }
+
                 double now = Time.realtimeSinceStartupAsDouble;
                 if (!_fading && now >= _fadeAt)
                 {
@@ -389,8 +534,9 @@ namespace OpenSekai.NextSekai.Live
                 if (now < _returnAt) return;
                 PlayResult result = _heldResult;
                 _heldResult = null;
+                _exitAfterFade = false;
                 SoundManager.Instance.StopIngame();
-                ReturnToLibrary(result);
+                LeaveAfterFinish(result);
                 return;
             }
 
@@ -413,18 +559,57 @@ namespace OpenSekai.NextSekai.Live
                     {
                         _phase = Phase.Active;
                         _views.StartRhythmGame();
-                        if (_timelineSpan.HasIntroSkip) ShowSkip(SkipIntro, _timelineSpan.IntroSkipTargetSeconds, isIntro: true);
+                        if (_boot.Practice != null)
+                        {
+                            StartPractice();
+                            if (_boot.Practice.RecordResult && _timelineSpan.HasIntroSkip)
+                                ShowSkip(SkipPracticeIntro, _timelineSpan.IntroSkipTargetSeconds, isIntro: true);
+                        }
+                        else if (_timelineSpan.HasIntroSkip)
+                        {
+                            ShowSkip(SkipIntro, _timelineSpan.IntroSkipTargetSeconds, isIntro: true);
+                        }
                     }
 
                     return;
             }
 
+            if (_practice != null)
+            {
+                if (_practice.Completed && _boot.Practice.RecordResult && _phase == Phase.Active)
+                {
+                    QuitPractice();
+                    return;
+                }
+
+                if (_practice.Completed && _boot.Practice.Kind == PracticePlanKind.Clip && _phase == Phase.Active)
+                {
+                    Retry();
+                    return;
+                }
+
+                if (!_practice.IsPlaying && _phase != Phase.Outro)
+                {
+                    HideSkip();
+                    _practice.Tick(Time.unscaledDeltaTime);
+                    return;
+                }
+            }
+
             AdvanceClock();
+            if (_practice != null && _practice.AtSegmentEnd && _phase == Phase.Active)
+            {
+                FinishPracticeFrame();
+                _practice.Tick(Time.unscaledDeltaTime);
+                return;
+            }
+
             using (FrameSpans.Measure("ns:viewsDraw")) _views?.Draw(_timeline);
             Step();
             if (_phase == Phase.Active)
             {
-                if (_introSkipShown && _timeline >= _timelineSpan.IntroSkipTargetSeconds) HideSkip();
+                if (_practice != null) UpdatePracticeSkip();
+                if (_introSkipShown && !_practiceOutroSkip && _timeline >= _timelineSpan.IntroSkipTargetSeconds) HideSkip();
             }
             else if (_phase == Phase.Outro)
             {
@@ -441,24 +626,46 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>Runs the engine for the frame at the clock's time, and enters outro once all notes finish.</summary>
         private void Step()
         {
-            double logic = _timeline - _boot.BgmOffset - _compensation.LogicDelaySeconds;
-            if (logic <= _logicTime) return;
-            double delta = double.IsNegativeInfinity(_logicTime) || _justSeeked ? 0.0 : logic - _logicTime;
+            double logicChart = _timeline - _boot.BgmOffset - CurrentLogicDelaySeconds;
+            StepFrame(logicChart, Time.realtimeSinceStartupAsDouble, preview: false, force: false, cutoffWall: false);
+        }
+
+        private void StepFrame(double logicChart, double wallClock, bool preview, bool force, bool cutoffWall)
+        {
+            double logicEngine = logicChart / _timeScale;
+            if (!force && !preview && logicEngine <= _logicTime) return;
+            double deltaEngine = preview || double.IsNegativeInfinity(_logicTime) || _justSeeked
+                ? 0.0
+                : Math.Max(0.0, logicEngine - _logicTime);
+            double deltaWall = preview || _lastWallTime <= 0.0 || _justSeeked
+                ? 0.0
+                : Math.Clamp(wallClock - _lastWallTime, 0.0, MAX_FREE_STEP_SECONDS);
             _justSeeked = false;
-            _logicTime = logic;
+            _logicTime = logicEngine;
+            _lastWallTime = wallClock;
 
             try
             {
-                var touches = _autoplay != null
-                    ? _autoplay.Touches(logic, delta)
-                    : _input.Read(logic, Time.realtimeSinceStartupAsDouble, delta);
-                _renderer.BeginFrame(_runtime, logic);
-                _soundOutput.BeginFrame(logic);
-                _sounds.BeginFrame(logic);
-                using (FrameSpans.Measure("ns:runtimeStep")) _runtime.Step(logic, delta, touches);
-                _sounds.Update(logic);
-                using (FrameSpans.Measure("ns:renderEnd")) _renderer.EndFrame(logic);
-                _tally.Update();
+                ReadOnlySpan<SonolusTouch> touches;
+                if (preview)
+                {
+                    touches = ReadOnlySpan<SonolusTouch>.Empty;
+                    _sounds.Pause();
+                }
+                else
+                {
+                    touches = _autoplay != null
+                        ? _autoplay.Touches(logicEngine, deltaEngine)
+                        : _input.Read(logicEngine, wallClock, deltaWall, UsesSourceClock ? _rateHistory : null, _timeScale, cutoffWall);
+                }
+
+                _renderer.BeginFrame(_runtime, logicEngine);
+                _soundOutput.BeginFrame(logicEngine);
+                _sounds.BeginFrame(logicEngine);
+                using (FrameSpans.Measure("ns:runtimeStep")) _runtime.Step(logicEngine, deltaEngine, touches);
+                if (!preview) _sounds.Update(logicEngine);
+                using (FrameSpans.Measure("ns:renderEnd")) _renderer.EndFrame(logicEngine);
+                if (!preview) _tally.Update();
             }
             catch (Exception exception)
             {
@@ -469,17 +676,56 @@ namespace OpenSekai.NextSekai.Live
                 _renderer.ClearParticles();
                 _pauseMenu?.Hide();
                 SoundManager.Instance.StopIngame();
-                ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory,
-                    FormattableString.Invariant($"Next SEKAI 引擎在 {logic:0.0} 秒处出错，已停止游玩。")));
+                if (_danSong != null)
+                {
+                    _danSong.BindRetire(null);
+                    _danSong.Finish(PlayResultKind.Retired, _tally?.Score ?? default, (long)Math.Round(Math.Max(0.0, _timeline) * 1000.0));
+                    _phase = Phase.Finished;
+                    _danSong.Exit(false);
+                }
+                else
+                {
+                    ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory,
+                        FormattableString.Invariant($"Next SEKAI 引擎在 {logicChart:0.0} 秒处出错，已停止游玩。")));
+                }
+
                 return;
             }
 
-            if (_phase == Phase.Active)
+            if (preview || _practice != null || _phase != Phase.Active) return;
+
+            if (_tally.PerfectBroken)
             {
-                bool done = _timelineSpan.HasNotes ? _tally.Remaining == 0 : _timeline >= _timelineSpan.EndSeconds;
-                bool stuck = _timelineSpan.HasNotes && logic >= _lastNoteTime + LAST_NOTE_TIMEOUT_SECONDS;
-                if (done || stuck) EnterOutro();
+                // 完美 mode: must check before `done`, otherwise a non-Perfect last note would complete the song.
+                _retrySource = "perfect";
+                Retry();
+                _retrySource = "pause";
+                return;
             }
+
+            if (_tally.ComboBroken || (_danSong is { FailOnZero: true } && _tally.LifeZero))
+            {
+                SoundManager.Instance.StopIngame();
+                Finish(PlayResultKind.Failed, earlyFailure: true);
+                return;
+            }
+
+            bool done = _timelineSpan.HasNotes ? _tally.Remaining == 0 : _timeline >= _timelineSpan.EndSeconds;
+            bool stuck = _timelineSpan.HasNotes && logicChart >= _lastNoteTime + LAST_NOTE_TIMEOUT_SECONDS;
+            if (done && _danSong is { IsLastSong: true } && _tally.LifeZero)
+            {
+                SoundManager.Instance.StopIngame();
+                Finish(PlayResultKind.Failed, earlyFailure: true);
+                return;
+            }
+
+            if (stuck && _danSong != null)
+            {
+                Finish(PlayResultKind.Retired);
+                return;
+            }
+
+            if (done || stuck) EnterOutro();
         }
 
         private void EnterOutro()
@@ -505,6 +751,7 @@ namespace OpenSekai.NextSekai.Live
             if (!_skipShown) return;
             _skipShown = false;
             _introSkipShown = false;
+            _practiceOutroSkip = false;
             _views?.HideSkip();
         }
 
@@ -532,8 +779,8 @@ namespace OpenSekai.NextSekai.Live
             _justSeeked = true;
             _input?.Reset();
             _renderer?.ClearParticles();
-            double targetLogic = _timeline - _boot.BgmOffset - _compensation.LogicDelaySeconds;
-            _sounds?.SkipScheduledBefore(targetLogic);
+            double targetLogic = _timeline - _boot.BgmOffset - CurrentLogicDelaySeconds;
+            _sounds?.SkipScheduledBefore(targetLogic / _timeScale);
 
             if (_clockPhase == ClockPhase.RunIn)
             {
@@ -548,7 +795,9 @@ namespace OpenSekai.NextSekai.Live
             }
             else if (_clockPhase == ClockPhase.Playing && _hasMusic)
             {
-                long playbackMs = Math.Max(0L, _compensation.PlaybackAt((long)Math.Round(_timeline * 1000.0)));
+                long playbackMs = UsesSourceClock
+                    ? (long)Math.Round(_timeline * 1000.0)
+                    : Math.Max(0L, _compensation.PlaybackAt((long)Math.Round(_timeline * 1000.0)));
                 SoundManager.Instance.SeekIngame(playbackMs);
             }
 
@@ -558,7 +807,9 @@ namespace OpenSekai.NextSekai.Live
         private void StartMusicPlayback()
         {
             _clockPhase = ClockPhase.Playing;
-            long playbackMs = Math.Max(0L, _compensation.PlaybackAt((long)Math.Round(_timeline * 1000.0)));
+            long playbackMs = UsesSourceClock
+                ? (long)Math.Round(_timeline * 1000.0)
+                : Math.Max(0L, _compensation.PlaybackAt((long)Math.Round(_timeline * 1000.0)));
             if (playbackMs != _preparedMusicStartMs)
             {
                 SoundManager.Instance.SeekIngame(playbackMs);
@@ -569,6 +820,17 @@ namespace OpenSekai.NextSekai.Live
         }
 
         private void AdvanceClock()
+        {
+            if (_practice != null)
+            {
+                UpdatePracticeClock();
+                return;
+            }
+
+            AdvanceClockCore();
+        }
+
+        private void AdvanceClockCore()
         {
             switch (_clockPhase)
             {
@@ -589,7 +851,7 @@ namespace OpenSekai.NextSekai.Live
                     if (SoundManager.Instance.GetIngameStatus() == CriAtomExPlayback.Status.Playing)
                     {
                         long playback = SoundManager.Instance.GetAudioSyncedUnityTimer();
-                        double timeline = _compensation.TimelineAtPlayback(playback) / 1000.0;
+                        double timeline = (UsesSourceClock ? playback : _compensation.TimelineAtPlayback(playback)) / 1000.0;
                         if (playback > 0 && timeline > _timeline) _timeline = timeline;
                         return;
                     }
@@ -604,7 +866,7 @@ namespace OpenSekai.NextSekai.Live
             }
         }
 
-        private void AdvanceFree() => _timeline += Math.Min(Time.unscaledDeltaTime, MAX_FREE_STEP_SECONDS);
+        private void AdvanceFree() => _timeline += Math.Min(Time.unscaledDeltaTime, MAX_FREE_STEP_SECONDS) * _playbackRate;
 
         /// <summary>Whether the run is paused or counting down back to play.</summary>
         internal bool IsPaused => _phase == Phase.Paused || _phase == Phase.CountDown;
@@ -615,6 +877,13 @@ namespace OpenSekai.NextSekai.Live
         // The back key, as in the original live: it pauses, and resumes from the pause card. The info page waits.
         private void OnBackKey()
         {
+            if (_danSong?.AllowPause == false) return;
+            if (_practice != null)
+            {
+                OnPracticeBackKey();
+                return;
+            }
+
             if (_phase == Phase.Paused) ResumeFromPause();
             else Pause();
         }
@@ -625,6 +894,13 @@ namespace OpenSekai.NextSekai.Live
         /// </summary>
         internal void Pause()
         {
+            if (_danSong?.AllowPause == false) return;
+            if (_practice != null)
+            {
+                PausePractice();
+                return;
+            }
+
             if (_phase != Phase.Active && _phase != Phase.CountDown) return;
             _phase = Phase.Paused;
             EnableGc();
@@ -640,6 +916,12 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>Closes the pause card and counts down back to play.</summary>
         internal void ResumeFromPause()
         {
+            if (_practice != null)
+            {
+                ResumePractice();
+                return;
+            }
+
             if (_phase != Phase.Paused) return;
             _pauseMenu?.Hide();
             _phase = Phase.CountDown;
@@ -651,6 +933,7 @@ namespace OpenSekai.NextSekai.Live
         {
             DisableGcForPlay(collectFirst: false);
             _phase = Phase.Active;
+            _lastWallTime = Time.realtimeSinceStartupAsDouble;
             if (_clockPhase == ClockPhase.Playing) SoundManager.Instance.Resume();
             _sounds.Resume();
             _views?.ResumeViews(_timeline);
@@ -660,12 +943,30 @@ namespace OpenSekai.NextSekai.Live
         internal void Retry()
         {
             if (_phase == Phase.Loading || _phase == Phase.Outro || _phase == Phase.Finished) return;
+            if (_danSong != null)
+            {
+                _restartDan = true;
+                Quit();
+                return;
+            }
+
+            EndPracticeTake();
             HideSkip();
             _outroSkipAtSeconds = null;
             _pauseMenu?.Hide();
             _sounds.Reset();
             _renderer.ClearParticles();
             SoundManager.Instance.StopIngame();
+            if (_boot.Practice == null)
+            {
+                RecordHistory(PlayResultKind.Retired, _tally?.Score ?? default);
+                if (_historyBoot != null)
+                {
+                    _historyBoot.RetrySourceId = _playId;
+                    _historyBoot.RetrySource = _retrySource;
+                }
+            }
+
             _views?.RetryViews();
             StartRun();
         }
@@ -673,22 +974,44 @@ namespace OpenSekai.NextSekai.Live
         private void Quit()
         {
             _pauseMenu?.Hide();
+            _retiredByPlayer = true;
+            Finish(PlayResultKind.Retired);
+        }
+
+        private void OnDanRetire()
+        {
+            _retiredByPlayer = true;
             Finish(PlayResultKind.Retired);
         }
 
         private void OnApplicationPause(bool paused)
         {
-            if (paused) Pause();
+            if (paused) PauseForSystem();
         }
 
         // The notification shade or a call overlay takes the focus without pausing the app; the live stops for them
         // too, as the original does. Not in the editor, where clicking another window would pause every test play.
         private void OnApplicationFocus(bool focused)
         {
-            if (!focused && !Application.isEditor) Pause();
+            if (!focused && !Application.isEditor) PauseForSystem();
         }
 
-        private void Finish(PlayResultKind kind)
+        private void PauseForSystem()
+        {
+            if (_danSong?.AllowPause == false) FailForSystem();
+            else Pause();
+        }
+
+        private void FailForSystem()
+        {
+            if (_practice != null || _phase != Phase.Active && _phase != Phase.CountDown) return;
+            _tally?.DrainLife();
+            if (_views != null && _tally != null) _views.UpdateLife(_tally.Score);
+            SoundManager.Instance.StopIngame();
+            Finish(PlayResultKind.Failed, earlyFailure: true);
+        }
+
+        private void Finish(PlayResultKind kind, bool earlyFailure = false)
         {
             if (_phase == Phase.Finished) return;
             _phase = Phase.Finished;
@@ -700,9 +1023,64 @@ namespace OpenSekai.NextSekai.Live
             // The stage stays as it was under the result effect; the hits' light goes out with the run.
             _renderer?.ClearParticles();
             LiveScore score = _tally?.Score ?? default;
+
+            if (!earlyFailure && kind == PlayResultKind.Completed && _boot.Practice == null && score.life <= 0)
+            {
+                if (_danSong == null || _danSong.FailOnZero) kind = PlayResultKind.Failed;
+            }
+
+            if (_danSong != null)
+            {
+                _danSong.BindRetire(null);
+                _danSong.Finish(kind, score, (long)Math.Round(Math.Max(0.0, _timeline) * 1000.0));
+                if (_retiredByPlayer)
+                {
+                    _exitDanImmediate = true;
+                    return;
+                }
+
+                if (_views == null)
+                {
+                    SoundManager.Instance.StopIngame();
+                    _danSong.Exit(_restartDan);
+                    return;
+                }
+
+                float danHold = _views.PlayResultEffect(score, kind, earlyFailure, isDan: true, retired: false);
+                _heldResult = null;
+                _exitAfterFade = true;
+                _fading = false;
+                _fadeAt = Time.realtimeSinceStartupAsDouble + danHold;
+                _returnAt = _fadeAt + FINISH_FADE_SECONDS + FINISH_FADE_SLACK_SECONDS;
+                if (danHold <= 0f) FadeOut();
+                return;
+            }
+
+            if (_boot.Practice is { RecordResult: false })
+            {
+                if (_views != null && _boot.Practice.Kind == PracticePlanKind.Clip)
+                {
+                    _heldResult = null;
+                    _exitAfterFade = true;
+                    _fading = false;
+                    _fadeAt = Time.realtimeSinceStartupAsDouble;
+                    _returnAt = _fadeAt + FINISH_FADE_SECONDS + FINISH_FADE_SLACK_SECONDS;
+                    FadeOut();
+                    return;
+                }
+
+                SoundManager.Instance.StopIngame();
+                ReturnToLibrary(null);
+                return;
+            }
+
             RankingSettlement settlement = RecordHistory(kind, score);
             var result = new PlayResult(kind, _boot.IsAuto, _boot.PackageDirectory, _boot.Title, _boot.PlayLevel, score,
-                settlement: settlement, difficulty: _boot.Difficulty).AsNextSekaiEngine();
+                settlement: settlement, difficulty: _boot.Difficulty)
+                .WithModes(_boot.Practice != null, _boot.ConstantScroll, _boot.Death, _boot.Perfect)
+                .WithRate(double.IsInfinity(_rateLow) ? 1d : _rateLow, double.IsInfinity(_rateHigh) ? 1d : _rateHigh,
+                    _boot.Practice?.JudgmentFollows ?? false)
+                .AsNextSekaiEngine();
             if (_views == null)
             {
                 SoundManager.Instance.StopIngame();
@@ -712,12 +1090,24 @@ namespace OpenSekai.NextSekai.Live
 
             // As in the original live: a completed run plays the result effect with the music on under it, then the
             // views fade to black (a retired run fades at once) and the scene goes behind the black.
-            float hold = kind == PlayResultKind.Completed ? _views.PlayResultEffect(score) : 0f;
+            float hold = _views.PlayResultEffect(score, kind, earlyFailure, isDan: false, retired: kind == PlayResultKind.Retired);
             _heldResult = result;
             _fading = false;
             _fadeAt = Time.realtimeSinceStartupAsDouble + hold;
             _returnAt = _fadeAt + FINISH_FADE_SECONDS + FINISH_FADE_SLACK_SECONDS;
             if (hold <= 0f) FadeOut();
+        }
+
+        private void LeaveAfterFinish(PlayResult result)
+        {
+            if (_danSong != null)
+            {
+                _danSong.BindRetire(null);
+                _danSong.Exit(_restartDan);
+                return;
+            }
+
+            ReturnToLibrary(result);
         }
 
         /// <summary>
@@ -770,7 +1160,8 @@ namespace OpenSekai.NextSekai.Live
         {
             base.ExitScene();
             EnableGc();
-            if (_phase != Phase.Finished || _heldResult != null) SoundManager.Instance.StopIngame();
+            _danSong?.BindRetire(null);
+            if (_phase != Phase.Finished || _heldResult != null || _exitAfterFade) SoundManager.Instance.StopIngame();
             Screen.sleepTimeout = SleepTimeout.SystemSetting;
             ScreenConfig.ResetResolution();
             _heldResult = null;
@@ -779,9 +1170,10 @@ namespace OpenSekai.NextSekai.Live
         private void OnDestroy()
         {
             EnableGc();
+            _danSong?.BindRetire(null);
             _sounds?.StopAll();
             ReleaseViews();
-            if (_tally != null && _views != null) _tally.Judged -= OnJudged;
+            UnhookTally();
             if (_views != null) _views.PauseRequested -= Pause;
             _renderer?.Dispose();
             _input?.Dispose();

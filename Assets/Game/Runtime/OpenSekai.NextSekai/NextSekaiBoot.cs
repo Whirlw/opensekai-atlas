@@ -54,6 +54,14 @@ namespace OpenSekai.NextSekai.Live
         public int PlayLevel { get; set; }
         public string ChartHash { get; set; }
 
+        public OpenSekai.Shared.Playback.PracticePlan Practice { get; set; }
+        public OpenSekai.Shared.Playback.DanLiveSong DanSong { get; set; }
+        public bool ConstantScroll { get; set; }
+        public bool Death { get; set; }
+        public bool Perfect { get; set; }
+        public double PracticeMinimum { get; set; }
+        public double PracticeMaximum { get; set; }
+
         /// <summary>Where the live goes when it ends; None stays in the scene (tests read the result there).</summary>
         public SceneManager.Scene ReturnScene { get; set; } = SceneManager.Scene.Library;
     }

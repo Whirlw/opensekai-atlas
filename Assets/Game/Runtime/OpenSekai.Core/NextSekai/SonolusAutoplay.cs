@@ -60,6 +60,7 @@ namespace OpenSekai.NextSekai
         private int _activeCount;
         private int _next;
         private int _nextId = 1;
+        private double _endExclusive = double.PositiveInfinity;
         private readonly SonolusTouch[] _touches = new SonolusTouch[MAXIMUM_TOUCHES];
 
         private struct Contact
@@ -80,6 +81,7 @@ namespace OpenSekai.NextSekai
             public int Id;
             public int Cursor;
             public bool Ending;
+            public bool NeedsStart;
             public double X;
             public double Y;
         }
@@ -160,6 +162,49 @@ namespace OpenSekai.NextSekai
         public int ContactCount => _contacts.Length;
 
         /// <summary>
+        /// Repositions autoplay to <paramref name="engineTime"/> (in engine seconds), stopping at
+        /// <paramref name="endExclusiveEngineTime"/>. Contacts that span the seek point resume with a fresh touch.
+        /// </summary>
+        public void Seek(double engineTime, double endExclusiveEngineTime = double.PositiveInfinity)
+        {
+            _activeCount = 0;
+            _next = 0;
+            _nextId = 1;
+            _endExclusive = endExclusiveEngineTime;
+            for (int c = 0; c < _contacts.Length; c++)
+            {
+                ref Contact contact = ref _contacts[c];
+                int first = contact.First;
+                if (_times[first] >= endExclusiveEngineTime) break;
+                if (_times[first] >= engineTime) break;
+
+                _next = c + 1;
+                int last = first + contact.Count - 1;
+                if (_times[last] < engineTime) continue;
+
+                int k = first + 1;
+                while (k <= last && _times[k] < engineTime) k++;
+                double x = _xs[first];
+                double y = _ys[first];
+                if (k <= last && (!contact.JumpsIn || k > first + 1))
+                {
+                    double span = _times[k] - _times[k - 1];
+                    double f = span > 0 ? (engineTime - _times[k - 1]) / span : 1.0;
+                    x = _xs[k - 1] + (_xs[k] - _xs[k - 1]) * f;
+                    y = _ys[k - 1] + (_ys[k] - _ys[k - 1]) * f;
+                }
+
+                contact.Id = _nextId++;
+                contact.Cursor = k;
+                contact.Ending = k <= last && _times[k] >= endExclusiveEngineTime;
+                contact.NeedsStart = true;
+                contact.X = x;
+                contact.Y = y;
+                _active[_activeCount++] = c;
+            }
+        }
+
+        /// <summary>
         /// This frame's touches. Call once per step with the time passed to Step; time must not go back. The
         /// returned span is valid until the next call.
         /// </summary>
@@ -178,7 +223,7 @@ namespace OpenSekai.NextSekai
             }
 
             _activeCount = kept;
-            while (_next < _contacts.Length && _times[_contacts[_next].First] <= time)
+            while (_next < _contacts.Length && _times[_contacts[_next].First] <= time && _times[_contacts[_next].First] < _endExclusive)
             {
                 int c = _next++;
                 if (count >= MAXIMUM_TOUCHES) continue;
@@ -195,6 +240,8 @@ namespace OpenSekai.NextSekai
             int w = contact.First;
             contact.Id = _nextId++;
             contact.Cursor = w + 1;
+            contact.Ending = false;
+            contact.NeedsStart = false;
             contact.X = _xs[w];
             contact.Y = _ys[w];
             touch = new SonolusTouch
@@ -210,6 +257,8 @@ namespace OpenSekai.NextSekai
         private bool Continue(ref Contact contact, double time, double deltaTime, ref SonolusTouch touch)
         {
             int start = contact.First;
+            bool started = contact.NeedsStart;
+            contact.NeedsStart = false;
             double x = contact.X;
             double y = contact.Y;
             double touchTime = time;
@@ -228,7 +277,17 @@ namespace OpenSekai.NextSekai
             else
             {
                 int k = contact.Cursor;
-                if (_times[k] <= time)
+                if (_times[k] >= _endExclusive)
+                {
+                    contact.Ending = true;
+                    if (!double.IsNaN(contact.ParkX))
+                    {
+                        x = contact.ParkX;
+                        y = contact.ParkY;
+                        teleport = true;
+                    }
+                }
+                else if (_times[k] <= time)
                 {
                     // One waypoint a frame: a tick is judged by a touch inside it on any frame at or after its time.
                     x = _xs[k];
@@ -250,10 +309,12 @@ namespace OpenSekai.NextSekai
             double dy = y - contact.Y;
             touch = new SonolusTouch
             {
-                Id = contact.Id, Ended = contact.Ending, Time = touchTime, StartTime = _times[start],
-                X = x, Y = y, StartX = _xs[start], StartY = _ys[start], DeltaX = dx, DeltaY = dy,
+                Id = contact.Id, Started = started, Ended = contact.Ending, Time = touchTime,
+                StartTime = started ? touchTime : _times[start],
+                X = x, Y = y, StartX = started ? x : _xs[start], StartY = started ? y : _ys[start],
+                DeltaX = started ? 0 : dx, DeltaY = started ? 0 : dy,
             };
-            if (deltaTime > 0 && !teleport)
+            if (!started && deltaTime > 0 && !teleport)
             {
                 touch.VelocityX = dx / deltaTime;
                 touch.VelocityY = dy / deltaTime;
@@ -288,8 +349,8 @@ namespace OpenSekai.NextSekai
         private bool Finish(ref Contact contact, ref SonolusTouch touch, double time)
         {
             int last = contact.First + contact.Count - 1;
-            if (contact.Cursor <= last) return false;
-            if (contact.ReleaseAtEnd)
+            if (contact.Cursor <= last && _times[contact.Cursor] < _endExclusive) return false;
+            if (contact.ReleaseAtEnd && contact.Cursor > last)
             {
                 touch.Ended = true;
                 touch.Time = Math.Max(_times[last], touch.StartTime);

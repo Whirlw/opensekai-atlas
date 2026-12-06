@@ -70,6 +70,12 @@ namespace OpenSekai.NextSekai
         public const int STATE_ACTIVE = 1;
         public const int STATE_DESPAWNED = 2;
 
+        /// <summary>Entity data indices of input_interval and unadjusted_input_interval on BaseNote in the pinned engine.</summary>
+        public const int NOTE_INPUT_INTERVAL_START = 33;
+        public const int NOTE_INPUT_INTERVAL_END = 34;
+        public const int NOTE_UNADJUSTED_INPUT_INTERVAL_START = 35;
+        public const int NOTE_UNADJUSTED_INPUT_INTERVAL_END = 36;
+
         private const int BLOCK_SLOTS = 18;
         private const int UI_CONFIGURATION_SIZE = 64;
         private const string BPM_CHANGE = "#BPM_CHANGE";
@@ -79,6 +85,8 @@ namespace OpenSekai.NextSekai
 
         private readonly SonolusEngine _engine;
         private readonly ISonolusPlayHost _host;
+        private ISonolusPlayHost _activeHost;
+        private readonly double _timeScale;
         private readonly int _dataLength;
         private readonly int _memoryLength;
         private readonly int _sharedLength;
@@ -91,6 +99,14 @@ namespace OpenSekai.NextSekai
         private double[] _runtimeUpdateBlock;
         private int _temporaryUsed;
         private int _touchUsed;
+
+        // Prepared snapshot for fast practice seeking without re-running Preprocess / SpawnOrder.
+        private bool _hasPreparedSnapshot;
+        private double[] _preparedData;
+        private double[] _preparedMemory;
+        private double[] _preparedShared;
+        private int[] _preparedSpawnQueue;
+        private double[][] _preparedBlocks;
 
         // Entities, flat: entity e's data is _data[e * _dataLength ..], and so on.
         private int _entityCount;
@@ -128,18 +144,27 @@ namespace OpenSekai.NextSekai
         public int EntityCount => _entityCount;
         public int LevelEntityCount => _levelEntityCount;
         public double Time { get; private set; }
+        public double TimeScale => _timeScale;
 
         /// <summary>The entity whose callback is running, or -1 between callbacks: the one a host call comes from.</summary>
         public int CurrentEntity => _current;
 
         /// <param name="aspectRatio">Screen width over height; the engine lays the stage out for it.</param>
         /// <param name="options">Level option values by name; unnamed options keep their defaults.</param>
+        /// <param name="timeScale">
+        /// Scales chart beats-to-seconds and BPM (time / timeScale, bpm * timeScale) so fixed-duration upstream
+        /// judgment windows match wall-clock duration at variable playback rates.
+        /// </param>
         public SonolusPlayRuntime(SonolusEngine engine, SonolusLevel level, ISonolusPlayHost host, double aspectRatio,
-            IReadOnlyDictionary<string, double> options = null)
+            IReadOnlyDictionary<string, double> options = null, double timeScale = 1.0)
         {
             _engine = engine ?? throw new ArgumentNullException(nameof(engine));
             _host = host ?? throw new ArgumentNullException(nameof(host));
+            _activeHost = _host;
             if (level == null) throw new ArgumentNullException(nameof(level));
+            if (!(timeScale > 0.0) || double.IsInfinity(timeScale) || double.IsNaN(timeScale))
+                throw new ArgumentOutOfRangeException(nameof(timeScale), "Time scale must be finite and positive.");
+            _timeScale = timeScale;
             _dataLength = engine.EntityDataLength;
             _memoryLength = engine.EntityMemoryLength;
             _sharedLength = engine.EntitySharedMemoryLength;
@@ -261,7 +286,7 @@ namespace OpenSekai.NextSekai
             }
 
             _levelEntityCount = _entityCount;
-            StableSort(bpmChanges);
+            StableSortBpmChanges(bpmChanges);
             if (bpmChanges.Count == 0) bpmChanges.Add(new KeyValuePair<double, double>(0.0, 60.0));
             else if (bpmChanges[0].Key != 0.0) bpmChanges.Insert(0, new KeyValuePair<double, double>(0.0, bpmChanges[0].Value));
             bpmBeats = new double[bpmChanges.Count];
@@ -273,7 +298,7 @@ namespace OpenSekai.NextSekai
             }
         }
 
-        private static void StableSort(List<KeyValuePair<double, double>> changes)
+        internal static void StableSortBpmChanges(List<KeyValuePair<double, double>> changes)
         {
             // Insertion sort keeps equal beats in level order, like Python's sorted.
             for (int i = 1; i < changes.Count; i++)
@@ -355,6 +380,141 @@ namespace OpenSekai.NextSekai
             _spawnHead = 0;
         }
 
+        /// <summary>Snapshots the prepared state after <see cref="Prepare"/> so <see cref="Seek"/> can rewind without re-preprocessing.</summary>
+        public void CapturePreparedSnapshot()
+        {
+            if (_spawnQueue == null) throw new InvalidOperationException("Call Prepare before CapturePreparedSnapshot.");
+            int dataCount = _levelEntityCount * _dataLength;
+            int memoryCount = _levelEntityCount * _memoryLength;
+            int sharedCount = _levelEntityCount * _sharedLength;
+            _preparedData = new double[dataCount];
+            _preparedMemory = new double[memoryCount];
+            _preparedShared = new double[sharedCount];
+            Array.Copy(_data, _preparedData, dataCount);
+            Array.Copy(_memory, _preparedMemory, memoryCount);
+            Array.Copy(_shared, _preparedShared, sharedCount);
+            _preparedSpawnQueue = new int[_spawnQueue.Length];
+            Array.Copy(_spawnQueue, _preparedSpawnQueue, _spawnQueue.Length);
+            _preparedBlocks = new double[BLOCK_SLOTS][];
+            int tempSlot = Slot(TEMPORARY_MEMORY);
+            for (int i = 0; i < BLOCK_SLOTS; i++)
+            {
+                if (i == tempSlot) continue;
+                _preparedBlocks[i] = new double[_blocks[i].Length];
+                Array.Copy(_blocks[i], _preparedBlocks[i], _blocks[i].Length);
+            }
+
+            _hasPreparedSnapshot = true;
+        }
+
+        /// <summary>Restores the runtime to its post-<see cref="Prepare"/> snapshot.</summary>
+        public void ResetToPrepared()
+        {
+            if (!_hasPreparedSnapshot) throw new InvalidOperationException("Call CapturePreparedSnapshot after Prepare before resetting.");
+            Array.Copy(_preparedData, _data, _preparedData.Length);
+            Array.Copy(_preparedMemory, _memory, _preparedMemory.Length);
+            Array.Copy(_preparedShared, _shared, _preparedShared.Length);
+            Array.Copy(_preparedSpawnQueue, _spawnQueue, _preparedSpawnQueue.Length);
+            Array.Clear(_input, 0, _entityCount * ENTITY_INPUT_LENGTH);
+            Array.Clear(_despawn, 0, _entityCount);
+            for (int i = 0; i < _levelEntityCount; i++) _states[i] = STATE_WAITING;
+
+            int tempSlot = Slot(TEMPORARY_MEMORY);
+            for (int i = 0; i < BLOCK_SLOTS; i++)
+            {
+                if (i == tempSlot) continue;
+                double[] src = _preparedBlocks[i];
+                double[] dst = _blocks[i];
+                if (dst.Length < src.Length)
+                {
+                    Array.Resize(ref _blocks[i], src.Length);
+                    dst = _blocks[i];
+                }
+
+                Array.Copy(src, dst, src.Length);
+                if (dst.Length > src.Length) Array.Clear(dst, src.Length, dst.Length - src.Length);
+            }
+
+            _runtimeUpdateBlock = _blocks[Slot(RUNTIME_UPDATE)];
+            _levelMemoryBlock = _blocks[Slot(LEVEL_MEMORY)];
+            _levelDataBlock = _blocks[Slot(LEVEL_DATA)];
+            if (_temporaryUsed > 0)
+            {
+                Array.Clear(_temporaryBlock, 0, _temporaryUsed);
+                _temporaryUsed = 0;
+            }
+
+            _touchUsed = 0;
+            _entityCount = _levelEntityCount;
+            _activeCount = 0;
+            _spawnHead = 0;
+            _functionSpawns.Clear();
+            _spawned.Clear();
+            Time = 0.0;
+        }
+
+        /// <summary>
+        /// Rewinds to the prepared snapshot, skips scored notes before <paramref name="seekTime"/> (or matching
+        /// <paramref name="skipDespawned"/> when provided), clips input intervals at or after
+        /// <paramref name="endExclusiveTime"/>, and advances silently to <paramref name="seekTime"/>.
+        /// </summary>
+        public void Seek(double seekTime, double endExclusiveTime = double.PositiveInfinity,
+            ISonolusPlayHost silentHost = null, bool[] skipDespawned = null)
+        {
+            if (!_hasPreparedSnapshot) throw new InvalidOperationException("Call CapturePreparedSnapshot after Prepare before seeking.");
+            ResetToPrepared();
+            for (int e = 0; e < _levelEntityCount; e++)
+            {
+                if (!_engine.Archetypes[_archetypes[e]].HasInput) continue;
+                double target = EntityData(e, SonolusAutoplay.NOTE_TARGET_TIME);
+                bool shouldDespawn = skipDespawned != null
+                    ? (e < skipDespawned.Length && skipDespawned[e])
+                    : target < seekTime;
+                if (shouldDespawn)
+                {
+                    _states[e] = STATE_DESPAWNED;
+                }
+                else if (target >= endExclusiveTime)
+                {
+                    int dataBase = e * _dataLength;
+                    _data[dataBase + NOTE_INPUT_INTERVAL_START] = double.PositiveInfinity;
+                    _data[dataBase + NOTE_INPUT_INTERVAL_END] = double.PositiveInfinity;
+                    _data[dataBase + NOTE_UNADJUSTED_INPUT_INTERVAL_START] = double.PositiveInfinity;
+                    _data[dataBase + NOTE_UNADJUSTED_INPUT_INTERVAL_END] = double.PositiveInfinity;
+                }
+            }
+
+            _activeHost = silentHost ?? (_silentHost ??= new SilentPlayHost(_host));
+            try
+            {
+                Step(seekTime, 0.0, ReadOnlySpan<SonolusTouch>.Empty);
+            }
+            finally
+            {
+                _activeHost = _host;
+            }
+        }
+
+        private ISonolusPlayHost _silentHost;
+
+        private sealed class SilentPlayHost : ISonolusPlayHost
+        {
+            private readonly ISonolusPlayHost _inner;
+
+            public SilentPlayHost(ISonolusPlayHost inner) => _inner = inner;
+
+            public bool HasSprite(int spriteId) => _inner.HasSprite(spriteId);
+            public bool HasEffectClip(int clipId) => _inner.HasEffectClip(clipId);
+            public bool HasParticleEffect(int effectId) => _inner.HasParticleEffect(effectId);
+            public void Draw(int spriteId, double x1, double y1, double x2, double y2, double x3, double y3, double x4, double y4, double z, double alpha) { }
+            public void PlayEffect(int clipId, double time, double minDistance) { }
+            public int PlayLoopedEffect(int clipId, double time) => 0;
+            public void StopLoopedEffect(int handle, double time) { }
+            public int SpawnParticleEffect(int effectId, double x1, double y1, double x2, double y2, double x3, double y3, double x4, double y4, double duration, bool loop) => 0;
+            public void MoveParticleEffect(int handle, double x1, double y1, double x2, double y2, double x3, double y3, double x4, double y4) { }
+            public void DestroyParticleEffect(int handle) { }
+        }
+
         /// <summary>Advances one frame: spawns, initializes, updates, feeds touches and despawns.</summary>
         public void Step(double time, double deltaTime, ReadOnlySpan<SonolusTouch> touches)
         {
@@ -373,6 +533,12 @@ namespace OpenSekai.NextSekai
             while (_spawnHead < _spawnQueue.Length)
             {
                 int head = _spawnQueue[_spawnHead];
+                if (_states[head] == STATE_DESPAWNED)
+                {
+                    _spawnHead++;
+                    continue;
+                }
+
                 int root = shouldSpawnRoots[_archetypes[head]];
                 if (root >= 0 && CallbackRoot(head, root) == 0.0)
                 {

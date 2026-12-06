@@ -110,7 +110,7 @@
 
 - `PlayService.PrepareChart` 对 NextRUSH+ 谱面（服务器临时游玩和已入库的都算）先做兼容预检：报告里出现第 3.1 节任一实体，且没有无效数据和未知实体（`NextRushCompatibilityReport.IsDynamicStagePlayable`）时，直接把原始关卡数据读成 `SonolusLevel` 交给新引擎，不经 `NextRushChartLoader`；否则照旧编译。`NextRushChartLoader` 本身仍拒绝动态舞台。`SonolusLevelInstaller` 入库时对这类谱面跳过原引擎的编译检查。
 - 原生加载器拒绝的谱面在开关打开时同样走这条路径（`NextSekaiEngineSwitch.TakesRefused`，判断依据是 `NextRushCompatibilityReport.IsUpstreamPlayable`），服务器入库和临时游玩的检查也一样放行。
-- 动态舞台（及上一条的回退谱面）暂不支持练习、段位、无变速、死亡和完美模式，开局时直接拒绝。
+- 动态舞台（及上一条的回退谱面）已接入练习（含区间试听/挑段、进度条拖动及四象限调速与判定/流速跟随）、段位（含自定义扣血、归零判定、禁暂停、变速段位与跨场景衔接）、无变速、死亡和完美模式。
 - 开局时先加载引擎（`NextSekaiEngineCache`，节点图在线程池解析，一个进程只加载一次），准备资源包的贴图（与原引擎开局相同的 `MaterialAudioPreparation.PrepareAsync`），再把开局数据（`NextSekaiBootData`，其中 `Views` 是给局内视图用的 `FreeLiveBootData`，见第 4.7 节）写进 `NextSekaiBoot` 静态槽，切到 `NextSekaiLive` 场景（`SceneManager.Scene.NextSekaiLive`）。和 `Core` 一样从曲库直接进入，结束后经 `TransitionBlank` 回到曲库或服务器详情页。
 - 成绩经 `PlayResultHandoff` 返回，曲库和服务器页照常显示结算。**成绩和普通谱面一样写进游玩历史、Best 30 和 Ranking Score（1.1.0 起，第 7 节决策 3 已取消）**：开局时 `PlayService` 把 `PlayHistoryRecorder.Current` 和局内视图用的 `FreeLiveBootData`（带谱面哈希、是否 Ranked、重试来源）交给场景，`NextSekaiLiveController` 结束时调 `IPlayHistoryRecorder.Finish`，把返回的结算放进 `PlayResult`。计分规则版本用 `PlaySessionContext.RULES_VERSION`，不另设标识。结果仍带 `PlayResult.IsNextSekaiEngine` 标记；只有记录抛异常时结算页才按「未记录」显示（`RankingEligibility.NextSekaiEngine`）。自动演奏、没有谱面哈希等情形的资格判断由记录端统一处理。自动演奏的判定和原引擎一样计入「自动判定」（`autoCount`），不算 Perfect。
 
@@ -130,7 +130,7 @@
 
 上游判定窗口和项目的 [判定参考](../reference/judging.md) 逐帧相同（S0 已核对 `sekai/lib/buckets.py`），所以第 7 节决策 1 不需要改写判定，只需要计分走项目规则：`SonolusJudgmentTally` 遍历带输入的原型实体，按消失顺序把 `EntityInput` 的判定档（1 Perfect、2 Great、3 Good、0 Miss）累积摊分，Great 85%、Good 50%，Perfect 和 Great 保持连击。伤害音符和原引擎的 NextRUSH+ 路径一样算作计分音符：避开记 Perfect，碰到记 Miss。
 
-暂未实现：`accuracy` 进入延迟统计；生命值扣减与失败（目前生命值固定 1000，结算总是「完成」或「中途退出」）。
+生命值扣减与失败已与原引擎对齐（普通失误 `min(500, ceil(20 × 1000 / 总物量))`、伤害音符 40，段位自定义伤害、`FailOnZero` / `IsLastSong` 及无暂停退后台归零失败）；暂未实现：`accuracy` 进入延迟统计。
 
 **自动播放**（`SonolusAutoplay`）：Sonolus 的游玩模式没有自动播放（上游的自动播放是另一个观看模式）。预处理之后，每个计分音符的判定时刻和判定框都在内存里（`target_time` 在实体数据第 26 位，判定框在共享内存第 19 位起，`NextSekaiAutoplayTests` 用引擎布局核对这两个位置）。自动播放据此安排触点，走与手动演奏相同的输入路径，由引擎自己判定：
 
