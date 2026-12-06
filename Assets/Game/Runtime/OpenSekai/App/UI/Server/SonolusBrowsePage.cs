@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using OpenSekai.App.Library;
+using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Infrastructure.Sonolus;
 using TMPro;
 using UnityEngine;
@@ -10,20 +12,22 @@ using UnityEngine.UI;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// A Sonolus server's levels. 首页 shows the server's own sections (staff picks, newest,
-    /// random, popular...) as rows of covers; 全部谱面 and a search show a grid that loads the next
-    /// page as it is scrolled. The search field runs the server's quick search; 筛选 opens the
-    /// server's advanced search form, built from what the server says it accepts.
+    /// A Sonolus server's levels, each a wide card (<see cref="SonolusLevelCard"/>) in two
+    /// columns. 首页 lists the server's own sections (staff picks, newest, random, popular...)
+    /// under their titles; 全部谱面 and a search list every match and load the next page as it is
+    /// scrolled. The search field runs the server's quick search; 筛选 opens the server's
+    /// advanced search form, built from what the server says it accepts.
     /// </summary>
     internal sealed class SonolusBrowsePage : ServerPage
     {
-        private const int GRID_COLUMNS = 6;
-        private const float GRID_SPACING_X = 26f;
-        private const float GRID_SPACING_Y = 30f;
-        private const float SECTION_TILE = 236f;
-        private const float SECTION_GAP = 26f;
+        private const int COLUMNS = 2;
+        private const float CARD_GAP_X = 24f;
+        private const float CARD_GAP_Y = 20f;
         private const float SECTION_HEADER = 66f;
         private const float MODE_HEIGHT = 48f;
+
+        /// <summary>Cards that play their entrance when a list first appears.</summary>
+        private const int ENTER_LIMIT = 12;
 
         private readonly SonolusSession _session;
         private readonly Func<IEnumerable<KeyValuePair<string, string>>, int, string, CancellationToken, UniTask<SonolusPage<SonolusLevel>>> _listLevels;
@@ -39,16 +43,16 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI _pageInfo;
         private readonly RectTransform _homeArea;
         private readonly RectTransform _homeContent;
-        private readonly ScrollRect _homeScroll;
         private readonly RectTransform _gridArea;
         private readonly ScrollRect _gridScroll;
         private readonly VirtualListView _grid;
         private readonly ServerStatusView _status;
         private readonly SonolusSearchPanel _searchPanel;
-        private readonly List<SonolusLevelTile> _homeTiles = new List<SonolusLevelTile>();
-        private readonly Dictionary<RectTransform, SonolusLevelTile> _gridTiles = new Dictionary<RectTransform, SonolusLevelTile>();
+        private readonly List<SonolusLevelCard> _homeCards = new List<SonolusLevelCard>();
+        private readonly Dictionary<RectTransform, SonolusLevelCard> _gridCards = new Dictionary<RectTransform, SonolusLevelCard>();
         private readonly List<SonolusLevel> _results = new List<SonolusLevel>();
 
+        private LocalRecords _local;
         private CancellationTokenSource _infoLoad;
         private CancellationTokenSource _listLoad;
         private Mode _mode = Mode.Home;
@@ -128,22 +132,22 @@ namespace OpenSekai.App.UI
 
             _homeArea = LibraryUi.CreateRect("Home", body);
             LibraryUi.Stretch(_homeArea);
-            _homeContent = ServerWidgets.VerticalList(_homeArea, out _homeScroll, 18f, new RectOffset(20, 20, 16, 48));
+            _homeContent = ServerWidgets.VerticalList(_homeArea, out _, 18f, new RectOffset(20, 20, 16, 48));
 
             _gridArea = LibraryUi.CreateRect("Grid", body);
             LibraryUi.Stretch(_gridArea);
             _gridScroll = CreateGridScroll(_gridArea);
             _grid = VirtualListView.Attach(
                 _gridScroll,
-                width => VirtualListLayout.Grid(width, GRID_COLUMNS, GRID_SPACING_X, GRID_SPACING_Y, SonolusLevelTile.TEXT_HEIGHT, 16f, 72f, 20f, 20f),
+                CardLayout,
                 parent =>
                 {
-                    var tile = new SonolusLevelTile(parent, OnTileClicked);
-                    _gridTiles[tile.Root] = tile;
-                    return tile.Root;
+                    var card = new SonolusLevelCard(parent, OnCardClicked);
+                    _gridCards[card.Root] = card;
+                    return card.Root;
                 },
-                BindGridTile,
-                root => _gridTiles[root].Release());
+                BindGridCard,
+                root => _gridCards[root].Release());
             _gridScroll.onValueChanged.AddListener(_ => MaybeLoadMore());
 
             _status = new ServerStatusView(body);
@@ -179,7 +183,9 @@ namespace OpenSekai.App.UI
                 LoadInfo();
             }
 
-            RefreshInstalled();
+            // Back from a level: it may have been downloaded or played since.
+            _local = null;
+            RefreshLocalState();
         }
 
         internal override void OnHidden()
@@ -194,9 +200,9 @@ namespace OpenSekai.App.UI
 
         internal override void PlayEnter()
         {
-            for (int i = 0; i < _homeTiles.Count && i < 18; i++)
+            for (int i = 0; i < _homeCards.Count && i < ENTER_LIMIT; i++)
             {
-                _homeTiles[i].PlayEnter(i * LibraryTheme.Motion.STAGGER);
+                _homeCards[i].PlayEnter(i * LibraryTheme.Motion.STAGGER);
             }
         }
 
@@ -223,14 +229,14 @@ namespace OpenSekai.App.UI
         {
             Cancel(ref _infoLoad);
             Cancel(ref _listLoad);
-            foreach (SonolusLevelTile tile in _homeTiles)
+            foreach (SonolusLevelCard card in _homeCards)
             {
-                tile.Release();
+                card.Release();
             }
 
-            foreach (SonolusLevelTile tile in _gridTiles.Values)
+            foreach (SonolusLevelCard card in _gridCards.Values)
             {
-                tile.Release();
+                card.Release();
             }
 
             _status.Dispose();
@@ -485,7 +491,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            if (_grid.EndActiveIndex >= _results.Count - GRID_COLUMNS)
+            if (_grid.EndActiveIndex >= _results.Count - COLUMNS * 2)
             {
                 LoadPage();
             }
@@ -596,12 +602,12 @@ namespace OpenSekai.App.UI
             }
 
             _homeBuilt = true;
-            foreach (SonolusLevelTile tile in _homeTiles)
+            foreach (SonolusLevelCard card in _homeCards)
             {
-                tile.Release();
+                card.Release();
             }
 
-            _homeTiles.Clear();
+            _homeCards.Clear();
             for (int i = _homeContent.childCount - 1; i >= 0; i--)
             {
                 UnityEngine.Object.Destroy(_homeContent.GetChild(i).gameObject);
@@ -622,8 +628,10 @@ namespace OpenSekai.App.UI
 
         private void BuildSection(SonolusSection section)
         {
-            float tileHeight = SECTION_TILE + SonolusLevelTile.TEXT_HEIGHT;
-            RectTransform block = ServerWidgets.ListItem(_homeContent, "Section-" + section.Title, SECTION_HEADER + tileHeight + 12f);
+            int count = section.Levels.Count;
+            int rows = (count + COLUMNS - 1) / COLUMNS;
+            float cardsHeight = rows * SonolusLevelCard.HEIGHT + Mathf.Max(0, rows - 1) * CARD_GAP_Y;
+            RectTransform block = ServerWidgets.ListItem(_homeContent, "Section-" + section.Title, SECTION_HEADER + cardsHeight + 12f);
 
             LibraryIcon? icon = ServerWidgets.IconFor(section.Icon);
             float textLeft = 0f;
@@ -650,46 +658,33 @@ namespace OpenSekai.App.UI
                 description.rectTransform.offsetMax = new Vector2(0f, -8f);
             }
 
-            // One horizontal row per section; it scrolls sideways when the covers do not fit.
-            var rowObject = new GameObject("Row", typeof(RectTransform), typeof(RectMask2D));
-            rowObject.transform.SetParent(block, false);
-            RectTransform row = (RectTransform)rowObject.transform;
-            LibraryWidgets.Inset(row, -20f, 0f, -20f, SECTION_HEADER - 8f);
-            Image drag = rowObject.AddComponent<Image>();
-            drag.color = new Color32(0, 0, 0, 0);
-            RectTransform content = LibraryUi.CreateRect("Content", row);
-            content.anchorMin = new Vector2(0f, 0f);
-            content.anchorMax = new Vector2(0f, 1f);
-            content.pivot = new Vector2(0f, 0.5f);
-            float pad = 20f;
-            int count = section.Levels.Count;
-            content.sizeDelta = new Vector2(pad * 2f + count * SECTION_TILE + Mathf.Max(0, count - 1) * SECTION_GAP, 0f);
-            NestedScrollRect scroll = rowObject.AddComponent<NestedScrollRect>();
-            // A vertical drag that starts on a row still scrolls the page.
-            scroll.Outer = _homeScroll;
-            scroll.viewport = row;
-            scroll.content = content;
-            scroll.horizontal = true;
-            scroll.vertical = false;
-            scroll.movementType = ScrollRect.MovementType.Elastic;
-            scroll.scrollSensitivity = 40f;
-
+            // The same columns as 全部谱面. Each card spans its share of the width by anchors, so the
+            // section needs no width of its own before the list lays it out.
             for (int i = 0; i < count; i++)
             {
-                var tile = new SonolusLevelTile(content, OnTileClicked);
-                RectTransform rect = tile.Root;
-                rect.anchorMin = new Vector2(0f, 1f);
-                rect.anchorMax = new Vector2(0f, 1f);
-                rect.pivot = new Vector2(0f, 1f);
-                rect.sizeDelta = new Vector2(SECTION_TILE, tileHeight);
-                rect.anchoredPosition = new Vector2(pad + i * (SECTION_TILE + SECTION_GAP), -8f);
-                SonolusLevel level = section.Levels[i];
-                tile.Bind(_session, level, Screen.Covers, IsInstalled(level));
-                _homeTiles.Add(tile);
+                int column = i % COLUMNS;
+                int row = i / COLUMNS;
+                var card = new SonolusLevelCard(block, OnCardClicked);
+                RectTransform rect = card.Root;
+                rect.anchorMin = new Vector2((float)column / COLUMNS, 1f);
+                rect.anchorMax = new Vector2((float)(column + 1) / COLUMNS, 1f);
+                rect.pivot = new Vector2(0.5f, 1f);
+                float top = SECTION_HEADER + row * (SonolusLevelCard.HEIGHT + CARD_GAP_Y);
+                rect.offsetMin = new Vector2(CARD_GAP_X * column / COLUMNS, -(top + SonolusLevelCard.HEIGHT));
+                rect.offsetMax = new Vector2(-CARD_GAP_X * (COLUMNS - 1 - column) / COLUMNS, -top);
+                BindCard(card, section.Levels[i]);
+                _homeCards.Add(card);
             }
         }
 
-        // ---------------------------------------------------------------- grid
+        // ---------------------------------------------------------------- list
+
+        private static VirtualListLayout CardLayout(float width)
+        {
+            const float SIDE = 20f;
+            float cellWidth = (width - SIDE * 2f - CARD_GAP_X * (COLUMNS - 1)) / COLUMNS;
+            return new VirtualListLayout(COLUMNS, cellWidth, SonolusLevelCard.HEIGHT, CARD_GAP_X, CARD_GAP_Y, 16f, 72f, SIDE);
+        }
 
         private static ScrollRect CreateGridScroll(RectTransform parent)
         {
@@ -714,10 +709,12 @@ namespace OpenSekai.App.UI
             return scroll;
         }
 
-        private void BindGridTile(RectTransform root, int index)
+        private void BindGridCard(RectTransform root, int index) => BindCard(_gridCards[root], _results[index]);
+
+        private void BindCard(SonolusLevelCard card, SonolusLevel level)
         {
-            SonolusLevel level = _results[index];
-            _gridTiles[root].Bind(_session, level, Screen.Covers, IsInstalled(level));
+            Local.Describe(level, out bool installed, out string badge);
+            card.Bind(_session, level, Screen.Covers, installed || IsIndexed(level), badge);
         }
 
         private void PlayGridEnter()
@@ -728,39 +725,50 @@ namespace OpenSekai.App.UI
                 RectTransform root = _grid.CellAt(index);
                 if (root != null)
                 {
-                    _gridTiles[root].PlayEnter(Mathf.Min(order++, 18) * LibraryTheme.Motion.STAGGER);
+                    _gridCards[root].PlayEnter(Mathf.Min(order++, ENTER_LIMIT) * LibraryTheme.Motion.STAGGER);
                 }
             }
         }
 
-        private void OnTileClicked(SonolusLevelTile tile)
+        private void OnCardClicked(SonolusLevelCard card)
         {
-            if (tile.Level != null)
+            if (card.Level != null)
             {
-                Screen.OpenLevel(_session, tile.Level);
+                Screen.OpenLevel(_session, card.Level);
             }
         }
 
-        private bool IsInstalled(SonolusLevel level) =>
+        // ---------------------------------------------------------------- what the library knows
+
+        private LocalRecords Local => _local ??= new LocalRecords(_session.Address, Screen.Installer.Packages.LoadItems(),
+            CustomMusicScorePlayHistoryStorage.LoadSummaries());
+
+        /// <summary>The download index also knows a copy whose source record is missing or unreadable.</summary>
+        private bool IsIndexed(SonolusLevel level) =>
             Screen.Installer.StateOf(_session.Address, level) != SonolusInstallState.Missing;
 
-        private void RefreshInstalled()
+        private void RefreshLocalState()
         {
-            foreach (SonolusLevelTile tile in _homeTiles)
+            foreach (SonolusLevelCard card in _homeCards)
             {
-                if (tile.Level != null)
-                {
-                    tile.SetInstalled(IsInstalled(tile.Level));
-                }
+                RefreshLocalState(card);
             }
 
-            foreach (SonolusLevelTile tile in _gridTiles.Values)
+            foreach (SonolusLevelCard card in _gridCards.Values)
             {
-                if (tile.Level != null)
-                {
-                    tile.SetInstalled(IsInstalled(tile.Level));
-                }
+                RefreshLocalState(card);
             }
+        }
+
+        private void RefreshLocalState(SonolusLevelCard card)
+        {
+            if (card.Level == null)
+            {
+                return;
+            }
+
+            Local.Describe(card.Level, out bool installed, out string badge);
+            card.SetLocalState(installed || IsIndexed(card.Level), badge);
         }
 
         private void OpenAdvanced()
@@ -826,75 +834,62 @@ namespace OpenSekai.App.UI
                 return x + Root.sizeDelta.x + 10f;
             }
         }
-    }
 
-    /// <summary>
-    /// A sideways scroll row that sits inside a vertical page: a drag that starts mostly
-    /// vertical (and the mouse wheel) goes to the outer scroll instead of the row.
-    /// </summary>
-    internal sealed class NestedScrollRect : ScrollRect
-    {
-        internal ScrollRect Outer;
-        private bool _forward;
-
-        public override void OnInitializePotentialDrag(UnityEngine.EventSystems.PointerEventData eventData)
+        /// <summary>
+        /// What the library knows of this server's levels, matched by the source each downloaded
+        /// package recorded (server and level name): whether a copy is there, and the best AP / FC
+        /// among its copies. Read from the library cache and the play-history summaries, both
+        /// already in memory; the server is never asked.
+        /// </summary>
+        private sealed class LocalRecords
         {
-            if (Outer != null)
+            private readonly Dictionary<string, string> _badges = new Dictionary<string, string>(StringComparer.Ordinal);
+
+            internal LocalRecords(SonolusServerAddress server, IReadOnlyList<SongPackageItem> items,
+                IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history)
             {
-                Outer.OnInitializePotentialDrag(eventData);
+                // Packages name their server by URL; one parse per distinct URL says whether it is this server.
+                var sameServer = new Dictionary<string, bool>(StringComparer.Ordinal);
+                for (int i = 0; items != null && i < items.Count; i++)
+                {
+                    SongPackageSource source = items[i]?.Source;
+                    string name = source?.SonolusLevelName;
+                    string url = source?.SonolusServerUrl;
+                    if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(url))
+                    {
+                        continue;
+                    }
+
+                    if (!sameServer.TryGetValue(url, out bool same))
+                    {
+                        same = SonolusServerAddress.TryParse(url, out SonolusServerAddress parsed, out _, out _) && parsed.Key == server.Key;
+                        sameServer[url] = same;
+                    }
+
+                    if (!same)
+                    {
+                        continue;
+                    }
+
+                    string badge = LibraryModel.ClearBadge(LibraryModel.SummaryOf(items[i], history));
+                    if (!_badges.TryGetValue(name, out string known) || Rank(badge) > Rank(known))
+                    {
+                        _badges[name] = badge;
+                    }
+                }
             }
 
-            base.OnInitializePotentialDrag(eventData);
-        }
+            /// <param name="installed">A package in the library came from this level.</param>
+            /// <param name="badge">AP or FC on any of those packages, or empty.</param>
+            internal void Describe(SonolusLevel level, out bool installed, out string badge)
+            {
+                badge = string.Empty;
+                installed = level?.Name != null && _badges.TryGetValue(level.Name, out badge);
+                badge ??= string.Empty;
+            }
 
-        public override void OnBeginDrag(UnityEngine.EventSystems.PointerEventData eventData)
-        {
-            _forward = Outer != null && Mathf.Abs(eventData.delta.y) > Mathf.Abs(eventData.delta.x);
-            if (_forward)
-            {
-                Outer.OnBeginDrag(eventData);
-            }
-            else
-            {
-                base.OnBeginDrag(eventData);
-            }
-        }
-
-        public override void OnDrag(UnityEngine.EventSystems.PointerEventData eventData)
-        {
-            if (_forward)
-            {
-                Outer.OnDrag(eventData);
-            }
-            else
-            {
-                base.OnDrag(eventData);
-            }
-        }
-
-        public override void OnEndDrag(UnityEngine.EventSystems.PointerEventData eventData)
-        {
-            if (_forward)
-            {
-                Outer.OnEndDrag(eventData);
-                _forward = false;
-            }
-            else
-            {
-                base.OnEndDrag(eventData);
-            }
-        }
-
-        public override void OnScroll(UnityEngine.EventSystems.PointerEventData eventData)
-        {
-            if (Outer != null)
-            {
-                Outer.OnScroll(eventData);
-            }
-            else
-            {
-                base.OnScroll(eventData);
-            }
+            private static int Rank(string badge) =>
+                badge == LibraryModel.BADGE_ALL_PERFECT ? 2 : badge == LibraryModel.BADGE_FULL_COMBO ? 1 : 0;
         }
     }
 }

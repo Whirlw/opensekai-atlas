@@ -215,7 +215,6 @@ namespace OpenSekai.App.UI
         private const float LABEL_SPACING = 1.5f;
         private const float COLUMN_GAP = 20f;
         private const float TAG_GAP = 10f;
-        private static readonly Color32 _rankedBackground = new Color32(255, 210, 122, 22);
 
         private readonly Image _background;
         private readonly Image _shadow;
@@ -265,7 +264,7 @@ namespace OpenSekai.App.UI
             LibraryUi.UseSpacedCondensedFont(_difficulty, LABEL_SPACING * 100f / _difficulty.fontSize);
             LibraryWidgets.Inset(_difficulty.rectTransform, CHIP_PADDING, 0f, CHIP_PADDING, 0f);
 
-            _ranked = new LibraryRankedTag(Body, CHIP_HEIGHT, 16f, _rankedBackground);
+            _ranked = new LibraryRankedTag(Body, CHIP_HEIGHT, 16f, LibraryTheme.Colors.RankedSurface);
             _award = new LibraryAwardBadge(Body, CHIP_HEIGHT, LibraryTheme.Radius.CHIP);
 
             _title = LibraryWidgets.Label(
