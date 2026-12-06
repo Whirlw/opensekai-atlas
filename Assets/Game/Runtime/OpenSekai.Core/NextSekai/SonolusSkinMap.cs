@@ -155,10 +155,14 @@ namespace OpenSekai.NextSekai
                 case "#STAGE_RIGHT_BORDER":
                 case "#JUDGMENT_LINE":
                     return SonolusDrawLayer.Stage;
+                case "#STAGE_COVER":
+                    // Upstream puts cover at Layer(16, -8): above the stage (16, -9) and under ribbons/notes,
+                    // because notes above cover_depth are culled/clipped by the engine and STAGE_AND_LINE draws
+                    // the appearance line (Sekai Guide Neutral, a Ribbon) over the cover's bottom edge.
+                    return SonolusDrawLayer.Cover;
                 case "#SIMULTANEOUS_CONNECTION_NEUTRAL":
                     return SonolusDrawLayer.Ribbon;
                 default:
-                    // The stage cover hides what lies past the stage's top, notes included.
                     return SonolusDrawLayer.Other;
             }
         }

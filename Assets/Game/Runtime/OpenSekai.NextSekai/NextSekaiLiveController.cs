@@ -39,6 +39,11 @@ namespace OpenSekai.NextSekai.Live
         private const double MAX_FREE_STEP_SECONDS = 0.1;
         private const double RESUME_COUNTDOWN_SECONDS = 3.0;
 
+        // Matches the original live's HideArea opacity (FrontUIView.prefab) and NoteShowRateView (stage cover + line).
+        private const double STAGE_COVER_ALPHA = 0.6;
+        private const double STAGE_COVER_MODE_STAGE_AND_LINE = 1.0;
+        private const double STAGE_COVER_SPEED_COMPENSATION_OFF = 0.0;
+
         // The original live's way out: the views fade to black over this long before the scene goes (and with it
         // the resource pack's skins, which the library releases as it is asked for).
         private const double FINISH_FADE_SECONDS = 2.0;
@@ -183,6 +188,7 @@ namespace OpenSekai.NextSekai.Live
         private void Begin(SonolusEngine engine)
         {
             _engine = engine;
+            double stageCover = Math.Clamp(1.0 - _boot.NoteShowRate, 0.0, 1.0);
             _options = new Dictionary<string, double>
             {
                 ["#NOTE_SPEED"] = Math.Clamp(_boot.NoteSpeed, 1.0, 12.0),
@@ -190,6 +196,12 @@ namespace OpenSekai.NextSekai.Live
                 // Autoplay hits every note on time, so the engine schedules its sounds at the notes' times instead
                 // of playing them on the frame that judges them.
                 ["#EFFECT_AUTO"] = _boot.IsAuto ? 1 : 0,
+                // Matches the original live's NoteShowRateView: covers the top of the lane with an appearance line
+                // without changing note speed or shrinking dynamic-stage hitboxes.
+                ["#STAGE_COVER_VERTICAL"] = stageCover,
+                ["Stage Cover Mode"] = STAGE_COVER_MODE_STAGE_AND_LINE,
+                ["#STAGE_COVER_ALPHA"] = STAGE_COVER_ALPHA,
+                ["Stage Cover Note Speed Compensation"] = STAGE_COVER_SPEED_COMPENSATION_OFF,
             };
             _aspect = (double)Screen.width / Math.Max(1, Screen.height);
             _level = _boot.Level.PlayableBy(engine);

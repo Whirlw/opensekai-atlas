@@ -6,7 +6,7 @@ namespace OpenSekai.NextSekai
     /// <summary>What a quad is, for ordering quads of the same depth (<see cref="SonolusSkinMap.LayerOf"/>).</summary>
     public enum SonolusDrawLayer : byte
     {
-        /// <summary>Effects, covers and the rest: kept where the engine's calls put them.</summary>
+        /// <summary>Effects and the rest: kept where the engine's calls put them.</summary>
         Other,
 
         /// <summary>
@@ -14,6 +14,12 @@ namespace OpenSekai.NextSekai
         /// its depth is drawn over.
         /// </summary>
         Stage,
+
+        /// <summary>
+        /// The top-of-stage cover (<c>#STAGE_COVER</c>), drawn over the stage and under the appearance line, ribbons
+        /// and notes (matching upstream's <c>layers.cover</c> between <c>layers.stage</c> and connectors/notes).
+        /// </summary>
+        Cover,
 
         /// <summary>The body of a hold, a guide or a simultaneous line, which the notes on it are drawn over.</summary>
         Ribbon,
@@ -222,11 +228,11 @@ namespace OpenSekai.NextSekai
         }
 
         /// <summary>
-        /// Within each run of equal z, moves the stage pieces to its start, in their own order, as the live view draws
-        /// its lane and judgement line under the notes; then moves the ribbons that come after the run's first note up
-        /// to just before it, in their own order, so the notes (and their arrows and nodes) are drawn over every
-        /// ribbon of that depth. Everything else keeps the order the calls left it in. Writes the result to
-        /// <paramref name="to"/>.
+        /// Within each run of equal z, moves the stage pieces to its start, followed by stage covers, in their own
+        /// order, as the live view draws its lane and cover under the appearance line and notes; then moves the
+        /// ribbons that come after the run's first note up to just before it, in their own order, so the notes (and
+        /// their arrows and nodes) are drawn over every ribbon of that depth. Everything else keeps the order the
+        /// calls left it in. Writes the result to <paramref name="to"/>.
         /// </summary>
         private void Seat(int[] from, int[] to, int count)
         {
@@ -245,9 +251,15 @@ namespace OpenSekai.NextSekai
                     else if (layer == SonolusDrawLayer.Note && firstNote == end) firstNote = k;
                 }
 
+                for (int k = start; k < end; k++)
+                {
+                    if (_layers[from[k]] == SonolusDrawLayer.Cover) to[w++] = from[k];
+                }
+
                 for (int k = start; k < firstNote; k++)
                 {
-                    if (_layers[from[k]] != SonolusDrawLayer.Stage) to[w++] = from[k];
+                    SonolusDrawLayer layer = _layers[from[k]];
+                    if (layer != SonolusDrawLayer.Stage && layer != SonolusDrawLayer.Cover) to[w++] = from[k];
                 }
 
                 for (int k = firstNote; k < end; k++)
@@ -258,7 +270,10 @@ namespace OpenSekai.NextSekai
                 for (int k = firstNote; k < end; k++)
                 {
                     SonolusDrawLayer layer = _layers[from[k]];
-                    if (layer != SonolusDrawLayer.Ribbon && layer != SonolusDrawLayer.Stage) to[w++] = from[k];
+                    if (layer != SonolusDrawLayer.Ribbon && layer != SonolusDrawLayer.Stage && layer != SonolusDrawLayer.Cover)
+                    {
+                        to[w++] = from[k];
+                    }
                 }
 
                 start = end;
