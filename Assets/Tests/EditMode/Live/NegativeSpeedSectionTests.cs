@@ -392,6 +392,51 @@ namespace OpenSekai.Tests.EditMode.Live
 			}
 		}
 
+		/// <summary>
+		/// A slide's connection point in a reversed section that nobody takes, left to run past its time until
+		/// its late window closes. Its position is held on the judgement line there, but the key view used to
+		/// set its scale before that hold, so the scale kept growing (up to about 14 x at progress 2): the 1.1.0
+		/// report of giant slide diamonds sitting side by side at the line.
+		/// </summary>
+		[Test]
+		public void AReversedConnectionPointPastItsTimeKeepsItsSize()
+		{
+			var score = AutoplayCompletionTests.LoadFixture("reversed-slide-point");
+			ConnectionNote point = score.NoteArray.SelectMany(root => root.NoteList).OfType<ConnectionNote>().Single();
+			using var harness = new LiveHarness();
+			var host = new UnityEngine.GameObject("reversed connection point");
+			try
+			{
+				harness.Arrange(score);
+				harness.BindViews();
+				var view = host.AddComponent<Sekai.LongNoteView>();
+				view.Setup(LiveConfig.SpawnPosition, LiveConfig.JudgmentPositions, 1f);
+				view.Spawn(point, 0f);
+				int pastItsTime = 0;
+				for (int frame = 0; frame < 240 && point.State != NoteState.Done; frame++)
+				{
+					float now = point.MusicScoreInfo.time - 2f + frame / 60f;
+					harness.OnUpdate(now, now + 10d);
+					harness.Logic.OnInput();
+					harness.Logic.OnView();
+					if (point.State == NoteState.Done || !LiveConfig.IsKeyVisible(point, now)) continue;
+					view.Move(now);
+					if (now <= point.MusicScoreInfo.time) continue;
+
+					pastItsTime++;
+					Assert.That(point.IsNegativeSpeed, Is.True, "the fixture must scroll the point backwards");
+					Assert.That(view.transform.localScale.x, Is.LessThanOrEqualTo(1f + 1e-4f),
+						$"point {now - point.MusicScoreInfo.time:F3}s past its time");
+				}
+
+				Assert.That(pastItsTime, Is.GreaterThan(0), "the point must still be drawn after its time for the check to mean anything");
+			}
+			finally
+			{
+				UnityEngine.Object.DestroyImmediate(host);
+			}
+		}
+
 		// Seconds of scroll at speed 1 between the playhead and a key of stop-and-push-back: speed 1, then 0
 		// from 8 s, -1 from 9 s and 1 again from 10 s.
 		private static float TravelToStopAndPushBackKey(float now, float due)
