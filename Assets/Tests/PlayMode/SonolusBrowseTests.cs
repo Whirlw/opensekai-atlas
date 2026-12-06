@@ -345,5 +345,159 @@ namespace OpenSekai.Tests.PlayMode
 
             yield return null;
         }
+
+        [UnityTest]
+        public IEnumerator HomeOnlyRequestsCoversVisibleInViewport()
+        {
+            string tempDirectory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OpenSekai-HomeCovers-" + Guid.NewGuid().ToString("N"));
+            var requested = new List<string>();
+            var pending = new List<UniTaskCompletionSource<byte[]>>();
+            SonolusServerAddress address = SonolusServerAddress.Parse("charts.test");
+            var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl);
+            var levels = new JArray(Enumerable.Range(0, 20).Select(i => new JObject
+            {
+                ["name"] = "level-" + i,
+                ["title"] = "Level " + i,
+                ["cover"] = new JObject { ["url"] = "/covers/home-" + i + ".png" }
+            }));
+            var session = new SonolusSession(entry, address)
+            {
+                LevelsInfo = SonolusLevelsInfo.From(new JObject
+                {
+                    ["sections"] = new JArray(new JObject
+                    {
+                        ["title"] = "#NEWEST",
+                        ["itemType"] = "level",
+                        ["items"] = levels
+                    })
+                })
+            };
+
+            ServerScreen screen = ServerScreen.Create();
+            SonolusBrowsePage browse = null;
+            try
+            {
+                screen.SetPresented(true, false);
+                screen.Covers?.Dispose();
+                screen.Covers = new RemoteCovers(tempDirectory, (_, cover, token) =>
+                {
+                    requested.Add(cover.Url);
+                    var source = new UniTaskCompletionSource<byte[]>();
+                    pending.Add(source);
+                    return source.Task.AttachExternalCancellation(token);
+                });
+
+                browse = new SonolusBrowsePage(screen, session);
+                browse.OnShown();
+                yield return null;
+                yield return null;
+
+                Assert.That(requested, Is.Not.Empty, "visible home cards start requesting covers");
+                Assert.That(requested, Does.Contain("/covers/home-0.png"));
+                Assert.That(requested, Does.Not.Contain("/covers/home-18.png"), "off-screen home cards do not request covers");
+                Assert.That(requested, Does.Not.Contain("/covers/home-19.png"), "off-screen home cards do not request covers");
+            }
+            finally
+            {
+                browse?.Dispose();
+                foreach (UniTaskCompletionSource<byte[]> source in pending)
+                {
+                    source.TrySetCanceled();
+                }
+
+                UnityEngine.Object.Destroy(screen.gameObject);
+                if (System.IO.Directory.Exists(tempDirectory))
+                {
+                    System.IO.Directory.Delete(tempDirectory, true);
+                }
+            }
+
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator FastScrollSuppressesCoverRequestsUntilScrollingStops()
+        {
+            string tempDirectory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OpenSekai-GridCovers-" + Guid.NewGuid().ToString("N"));
+            var requested = new List<string>();
+            var tokens = new List<CancellationToken>();
+            var pending = new List<UniTaskCompletionSource<byte[]>>();
+            SonolusServerAddress address = SonolusServerAddress.Parse("charts.test");
+            var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl);
+            var allLevels = Enumerable.Range(0, 40).Select(i => SonolusLevel.From(new JObject
+            {
+                ["name"] = "grid-" + i,
+                ["title"] = "Grid " + i,
+                ["cover"] = new JObject { ["url"] = "/covers/grid-" + i + ".png" }
+            })).ToList();
+            var page = new SonolusPage<SonolusLevel>(allLevels, 1, null);
+            var session = new SonolusSession(entry, address) { LevelsInfo = SonolusLevelsInfo.From(null) };
+
+            ServerScreen screen = ServerScreen.Create();
+            SonolusBrowsePage browse = null;
+            try
+            {
+                screen.SetPresented(true, false);
+                screen.Covers?.Dispose();
+                screen.Covers = new RemoteCovers(tempDirectory, (_, cover, token) =>
+                {
+                    requested.Add(cover.Url);
+                    tokens.Add(token);
+                    var source = new UniTaskCompletionSource<byte[]>();
+                    pending.Add(source);
+                    return source.Task.AttachExternalCancellation(token);
+                });
+
+                browse = new SonolusBrowsePage(screen, session, (_, _, _, _) => UniTask.FromResult(page));
+                browse.OnShown();
+                browse.ShowAllLevels();
+                yield return null;
+                yield return null;
+
+                Assert.That(requested, Is.Not.Empty, "initial visible grid cards request covers");
+                Assert.That(requested.Count, Is.LessThan(12), "off-screen buffer and distant cards do not request covers");
+                Assert.That(requested, Does.Not.Contain("/covers/grid-38.png"));
+
+                ScrollRect scroll = browse.Root.Find("Body/Grid/Levels").GetComponent<ScrollRect>();
+                int initialCount = requested.Count;
+                List<CancellationToken> initialTokens = new List<CancellationToken>(tokens);
+
+                // Simulate a fast fling down the list.
+                scroll.velocity = new Vector2(0f, SonolusBrowsePage.FAST_SCROLL_SPEED * 2f);
+                scroll.content.anchoredPosition = new Vector2(0f, 1800f);
+                scroll.onValueChanged.Invoke(scroll.normalizedPosition);
+                yield return null;
+
+                Assert.That(requested.Count, Is.EqualTo(initialCount), "fast scroll does not start new cover requests");
+                Assert.That(initialTokens.All(t => t.IsCancellationRequested), Is.True, "in-flight requests cancel on fast scroll");
+
+                // Stop scrolling and wait for the settle delay.
+                scroll.velocity = Vector2.zero;
+                float deadline = Time.unscaledTime + SonolusBrowsePage.SCROLL_SETTLE_SECONDS + 0.25f;
+                while (Time.unscaledTime < deadline && requested.Count == initialCount)
+                {
+                    yield return null;
+                }
+
+                Assert.That(requested.Count, Is.GreaterThan(initialCount), "visible covers start loading once scrolling stops");
+                Assert.That(requested.Skip(initialCount), Does.Not.Contain("/covers/grid-0.png"), "off-screen top cards are not requested");
+            }
+            finally
+            {
+                browse?.Dispose();
+                foreach (UniTaskCompletionSource<byte[]> source in pending)
+                {
+                    source.TrySetCanceled();
+                }
+
+                UnityEngine.Object.Destroy(screen.gameObject);
+                if (System.IO.Directory.Exists(tempDirectory))
+                {
+                    System.IO.Directory.Delete(tempDirectory, true);
+                }
+            }
+
+            yield return null;
+        }
     }
 }

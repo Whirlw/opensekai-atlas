@@ -88,7 +88,7 @@ namespace OpenSekai.App.UI
         /// <summary>The saved servers; tests swap in one kept in a temporary folder.</summary>
         internal ServerRegistry Registry { get; set; }
         internal SonolusLevelInstaller Installer { get; private set; }
-        internal RemoteCovers Covers { get; private set; }
+        internal RemoteCovers Covers { get; set; }
         internal SonolusPreviewPlayer Preview { get; private set; }
 
         /// <summary>Accent of the current cover, for buttons and selection.</summary>

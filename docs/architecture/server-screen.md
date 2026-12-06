@@ -3,7 +3,7 @@
 > 目的：说明首页「服务器」入口之后的整套页面：服务器列表、添加服务器、网页服务器（内置 WebView），以及 Sonolus 服务器的原生浏览、搜索、详情、下载与游玩。
 > 适用读者：改服务器页面、Sonolus 接入或 WebView 的开发者。
 > 前置条件：读过 [首页、开屏与品牌标](home-and-brand.md) 和 [NextRUSH+ 原生加载](native-next-rush.md)。
-> 最后更新：2026-12-05
+> 最后更新：2026-12-06
 
 ## 概述
 
@@ -36,11 +36,11 @@
 | `App/UI/Server/ServerListPage.cs` | 服务器卡片网格（沿用首页卡片框）、⋯ 菜单（打开 / 编辑 / 移除） |
 | `App/Server/ServerAddressClassifier.cs` | 不用选类型：按地址判断 Sonolus 链接、opensekai.com（直接算网站）、需要询问的地址和不可用的地址；询问失败时只有网络错误不算网站 |
 | `App/UI/Server/ServerAddPanel.cs` | 添加服务器卡：地址、名称；需要时先请求 `/sonolus/info`，是 Sonolus 服务器就验证并取默认名称。「编辑」复用同一张卡（`OpenEdit`），经 `ServerRegistry.TryUpdate` 原位保存，换了地址的服务器清掉旧的高级筛选 |
-| `App/UI/Server/SonolusBrowsePage.cs` | 首页栏目（横向封面行）、全部谱面与搜索结果（虚拟网格，滚到底自动加载下一页）、快速搜索、筛选 |
+| `App/UI/Server/SonolusBrowsePage.cs` | 首页栏目（栏目标题下两列谱面卡）、全部谱面与搜索结果（两列虚拟列表，滚到底自动加载下一页）、快速搜索、筛选；按本地曲包记录的来源匹配已下载与 AP / FC（`LocalRecords`）；只为当前视口内的卡片请求封面，快速滑动期间暂停并取消未完成的封面请求，停稳后再请求当前屏幕内的封面 |
 | `App/UI/Server/SonolusSearchPanel.cs` | 按服务器 `searches` 声明生成的高级搜索表单 |
 | `App/UI/Server/SonolusLevelPage.cs` | 谱面详情含封面、等级、难度、引擎、署名和标签。提供试听、临时游玩 / 游玩、下载 / 更新，以及简介、社区和排行榜。顶栏「复制链接」复制服务器网站上的谱面页地址（`LevelPage`）。 |
-| `App/UI/Server/SonolusLevelTile.cs` | 封面格子（等级角标、已下载标记），栏目行与网格共用 |
-| `App/UI/Server/RemoteCovers.cs` | 远程封面磁盘缓存（按 SHA-1 命名），解码与取色复用曲库的 `JacketThumbnails` |
+| `App/UI/Server/SonolusLevelCard.cs` | 谱面卡，仿 Sonolus 的列表项：左封面照曲库网格的做法（右下难度与等级、左下 AP / FC、右上已下载标记），右侧上行作者、引擎与 RANKED，下面居中曲名、曲师和标签。栏目与列表共用 |
+| `App/UI/Server/RemoteCovers.cs` | 远程封面磁盘缓存（按 SHA-1 命名），按域名限流（同时最多 2 个，令牌桶容量 4、每秒补 2 个）；全部调用方取消时中止下载；解码与取色复用曲库的 `JacketThumbnails` |
 | `App/UI/Server/SonolusPreviewPlayer.cs` | 试听：下载 preview（没有就不试听），按音乐音量循环播放并淡入淡出；也可从给定秒数起播 |
 | `App/UI/Server/SonolusPreviewCache.cs` | 试听片段的磁盘缓存（`temporaryCachePath/SonolusPreview`），按 SHA-1（没有就按完整 URL 的哈希）命名，再次打开同一谱面不再下载；总量超过 50 MB 时先删最久没用的 |
 | `App/UI/UiToast.cs` | 首页与服务器页共用的底部提示条 |
@@ -60,6 +60,11 @@
 | 社区 | `GET /sonolus/levels/{name}/community/comments/list?page=n` |
 | 排行榜 | `GET /sonolus/levels/{name}/leaderboards/{lb}/records/list?page=n`，空时回退到 `/leaderboards/{lb}` 的 `topRecords` |
 | 下载 / 试听 / 封面 | 跟随 SRL 的 `url`，以 `/` 开头的相对服务器地址（含前缀）拼接 |
+
+谱面卡上的内容只取自列表应答和本地记录，不为它多发任何请求：
+
+- **RANKED**：按 `ChartRankCache.IsRankedLevel` 从列表数据直接算（Sbuga 全部、UntitledCharts 的精选与聚光推荐、社区名单），与详情页一致。
+- **已下载与 AP / FC**：曲库缓存里每个曲包的 `sonolus-source.json` 记了服务器和谱面名，按它匹配本服务器的谱面；同一谱面有多份时取最好的 AP / FC，成绩来自内存中的游玩记录汇总。下载索引（`sonolus-downloads.json`）认得的副本也算已下载。从详情页返回时重新匹配。只临时游玩、没有下载的谱面没有本地曲包，不显示 AP / FC。
 
 `pageCount < 0` 的服务器按 cursor 分页。提交的高级搜索条件按服务器保存在 `servers.json` 的 `advancedSearch` 中，打开表单时按服务器当前声明恢复。高级搜索支持 `text`、`textArea`、`slider`、`toggle`、`select`、`multi`；其它类型（如 `serverItem`）不显示也不发送。
 
