@@ -90,6 +90,10 @@ namespace OpenSekai.NextSekai.Live
             _front = Array.Find(_views, view => view is LiveFrontView) as LiveFrontView;
             if (_front == null || BaseCamera == null) throw new InvalidOperationException("The live's front view could not be set up.");
 
+            // FrontCamera draws the full live frame; clear to black directly so the fallback scene camera can be disabled.
+            BaseCamera.clearFlags = CameraClearFlags.SolidColor;
+            BaseCamera.backgroundColor = Color.black;
+
             _judgment = _front.GetComponentInChildren<JudgmentView>(true);
             _description = _front.GetComponentInChildren<JudgmentDescriptionView>(true);
             _musicInfo = _front.GetComponentInChildren<MusicInfoView>(true);

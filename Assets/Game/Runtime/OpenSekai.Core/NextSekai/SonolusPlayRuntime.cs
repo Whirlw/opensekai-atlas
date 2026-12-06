@@ -85,6 +85,10 @@ namespace OpenSekai.NextSekai
 
         // Global blocks by slot (see Slot); reads past the end are 0, writes grow the block.
         private readonly double[][] _blocks = new double[BLOCK_SLOTS][];
+        private double[] _temporaryBlock;
+        private double[] _levelMemoryBlock;
+        private double[] _levelDataBlock;
+        private double[] _runtimeUpdateBlock;
         private int _temporaryUsed;
         private int _touchUsed;
 
@@ -99,7 +103,13 @@ namespace OpenSekai.NextSekai
         private int[] _archetypes;
         private byte[] _states;
         private double[] _spawnOrders;
+        private int[] _activeEntities;
+        private int _activeCount;
         private int _current = -1;
+        private int _currentDataBase;
+        private int _currentMemoryBase;
+        private int _currentSharedBase;
+        private int _currentInputBase;
         private int _loopBudget = LOOP_BUDGET;
 
         private int[] _spawnQueue;
@@ -107,6 +117,8 @@ namespace OpenSekai.NextSekai
         private readonly List<int> _functionSpawns = new List<int>();
         private readonly List<int> _spawned = new List<int>();
         private readonly int[][] _callbackOrders = new int[SonolusArchetype.CALLBACK_COUNT][];
+        private readonly int[][] _callbackRoots = new int[SonolusArchetype.CALLBACK_COUNT][];
+        private readonly int[][] _callbackArchetypeOrders = new int[SonolusArchetype.CALLBACK_COUNT][];
 
         private readonly double[] _bpmBeats;
         private readonly double[] _bpmValues;
@@ -136,10 +148,29 @@ namespace OpenSekai.NextSekai
             _argumentStarts = engine.ArgumentStarts;
             _argumentCounts = engine.ArgumentCounts;
             _arguments = engine.Arguments;
+            _fastOps = engine.FastOps;
+            _fastA = engine.FastA;
+            _fastB = engine.FastB;
 
             InitBlocks(aspectRatio, options);
             LoadLevel(level, out _bpmBeats, out _bpmValues);
-            for (int i = 0; i < SonolusArchetype.CALLBACK_COUNT; i++) _callbackOrders[i] = DistinctOrders((SonolusCallback)i);
+            int archetypeCount = engine.Archetypes.Count;
+            for (int i = 0; i < SonolusArchetype.CALLBACK_COUNT; i++)
+            {
+                var callback = (SonolusCallback)i;
+                _callbackOrders[i] = DistinctOrders(callback);
+                var roots = new int[archetypeCount];
+                var orders = new int[archetypeCount];
+                for (int a = 0; a < archetypeCount; a++)
+                {
+                    var archetype = engine.Archetypes[a];
+                    roots[a] = archetype.Root(callback);
+                    orders[a] = archetype.Order(callback);
+                }
+
+                _callbackRoots[i] = roots;
+                _callbackArchetypeOrders[i] = orders;
+            }
         }
 
         // Setup -----------------------------------------------------------------------------------------------------
@@ -158,6 +189,10 @@ namespace OpenSekai.NextSekai
             _blocks[Slot(LEVEL_MEMORY)] = new double[4096];
             _blocks[Slot(LEVEL_DATA)] = new double[4096];
             _blocks[Slot(TEMPORARY_MEMORY)] = new double[4096];
+            _runtimeUpdateBlock = _blocks[Slot(RUNTIME_UPDATE)];
+            _levelMemoryBlock = _blocks[Slot(LEVEL_MEMORY)];
+            _levelDataBlock = _blocks[Slot(LEVEL_DATA)];
+            _temporaryBlock = _blocks[Slot(TEMPORARY_MEMORY)];
 
             var names = _engine.OptionNames;
             var values = new double[Math.Max(1, names.Count)];
@@ -289,6 +324,7 @@ namespace OpenSekai.NextSekai
             Array.Resize(ref _archetypes, capacity);
             Array.Resize(ref _states, capacity);
             Array.Resize(ref _spawnOrders, capacity);
+            Array.Resize(ref _activeEntities, capacity);
         }
 
         private int AddEntity(int archetypeId)
@@ -333,11 +369,12 @@ namespace OpenSekai.NextSekai
             WriteTouches(touches);
 
             _spawned.Clear();
+            int[] shouldSpawnRoots = _callbackRoots[(int)SonolusCallback.ShouldSpawn];
             while (_spawnHead < _spawnQueue.Length)
             {
                 int head = _spawnQueue[_spawnHead];
-                if (_engine.Archetypes[_archetypes[head]].Has(SonolusCallback.ShouldSpawn)
-                    && Callback(head, SonolusCallback.ShouldSpawn, 1.0) == 0.0)
+                int root = shouldSpawnRoots[_archetypes[head]];
+                if (root >= 0 && CallbackRoot(head, root) == 0.0)
                 {
                     break;
                 }
@@ -346,24 +383,83 @@ namespace OpenSekai.NextSekai
                 _spawned.Add(head);
             }
 
-            _spawned.AddRange(_functionSpawns);
+            for (int i = 0; i < _functionSpawns.Count; i++) _spawned.Add(_functionSpawns[i]);
             _functionSpawns.Clear();
-            foreach (int entity in _spawned) _states[entity] = STATE_ACTIVE;
-            foreach (int entity in _spawned) Callback(entity, SonolusCallback.Initialize, 0.0);
-
-            int count = _entityCount;
-            RunOrdered(SonolusCallback.UpdateSequential, count, true);
-            if (touches.Length > 0) RunOrdered(SonolusCallback.Touch, count, true);
-            for (int e = 0; e < count; e++)
+            for (int i = 0; i < _spawned.Count; i++)
             {
-                if (_states[e] == STATE_ACTIVE) Callback(e, SonolusCallback.UpdateParallel, 0.0);
+                int entity = _spawned[i];
+                _states[entity] = STATE_ACTIVE;
+                InsertActiveEntitySorted(entity);
             }
 
-            for (int e = 0; e < count; e++)
+            int[] initRoots = _callbackRoots[(int)SonolusCallback.Initialize];
+            for (int i = 0; i < _spawned.Count; i++)
             {
-                if (_states[e] != STATE_ACTIVE || _despawn[e] == 0.0) continue;
-                Callback(e, SonolusCallback.Terminate, 0.0);
-                _states[e] = STATE_DESPAWNED;
+                int entity = _spawned[i];
+                int root = initRoots[_archetypes[entity]];
+                if (root >= 0) CallbackRoot(entity, root);
+            }
+
+            RunOrderedActive(SonolusCallback.UpdateSequential);
+            if (touches.Length > 0) RunOrderedActive(SonolusCallback.Touch);
+
+            int[] parallelRoots = _callbackRoots[(int)SonolusCallback.UpdateParallel];
+            for (int i = 0; i < _activeCount; i++)
+            {
+                int e = _activeEntities[i];
+                int root = parallelRoots[_archetypes[e]];
+                if (root >= 0) CallbackRoot(e, root);
+            }
+
+            int[] terminateRoots = _callbackRoots[(int)SonolusCallback.Terminate];
+            int kept = 0;
+            for (int i = 0; i < _activeCount; i++)
+            {
+                int e = _activeEntities[i];
+                if (_despawn[e] != 0.0)
+                {
+                    int root = terminateRoots[_archetypes[e]];
+                    if (root >= 0) CallbackRoot(e, root);
+                    _states[e] = STATE_DESPAWNED;
+                }
+                else
+                {
+                    _activeEntities[kept++] = e;
+                }
+            }
+
+            _activeCount = kept;
+        }
+
+        private void InsertActiveEntitySorted(int entity)
+        {
+            int pos = _activeCount++;
+            while (pos > 0 && _activeEntities[pos - 1] > entity)
+            {
+                _activeEntities[pos] = _activeEntities[pos - 1];
+                pos--;
+            }
+
+            _activeEntities[pos] = entity;
+        }
+
+        private void RunOrderedActive(SonolusCallback callback)
+        {
+            int cb = (int)callback;
+            int[] orders = _callbackOrders[cb];
+            int[] roots = _callbackRoots[cb];
+            int[] archetypeOrders = _callbackArchetypeOrders[cb];
+            for (int o = 0; o < orders.Length; o++)
+            {
+                int order = orders[o];
+                for (int i = 0; i < _activeCount; i++)
+                {
+                    int e = _activeEntities[i];
+                    int arch = _archetypes[e];
+                    int root = roots[arch];
+                    if (root < 0 || archetypeOrders[arch] != order) continue;
+                    CallbackRoot(e, root);
+                }
             }
         }
 
@@ -416,17 +512,29 @@ namespace OpenSekai.NextSekai
         /// <summary>Runs <paramref name="callback"/> for one entity; returns <paramref name="missing"/> when it has none.</summary>
         private double Callback(int entity, SonolusCallback callback, double missing)
         {
-            int root = _engine.Archetypes[_archetypes[entity]].Root(callback);
-            if (root < 0) return missing;
+            int root = _callbackRoots[(int)callback][_archetypes[entity]];
+            return root < 0 ? missing : CallbackRoot(entity, root);
+        }
+
+        private double CallbackRoot(int entity, int root)
+        {
             if (_temporaryUsed > 0)
             {
-                Array.Clear(_blocks[Slot(TEMPORARY_MEMORY)], 0, _temporaryUsed);
+                Array.Clear(_temporaryBlock, 0, _temporaryUsed);
                 _temporaryUsed = 0;
             }
 
             int previous = _current;
+            int previousDataBase = _currentDataBase;
+            int previousMemoryBase = _currentMemoryBase;
+            int previousSharedBase = _currentSharedBase;
+            int previousInputBase = _currentInputBase;
             int previousBudget = _loopBudget;
             _current = entity;
+            _currentDataBase = entity * _dataLength;
+            _currentMemoryBase = entity * _memoryLength;
+            _currentSharedBase = entity * _sharedLength;
+            _currentInputBase = entity * ENTITY_INPUT_LENGTH;
             _loopBudget = LOOP_BUDGET;
             _breakLevels = 0;
             try
@@ -436,6 +544,10 @@ namespace OpenSekai.NextSekai
             finally
             {
                 _current = previous;
+                _currentDataBase = previousDataBase;
+                _currentMemoryBase = previousMemoryBase;
+                _currentSharedBase = previousSharedBase;
+                _currentInputBase = previousInputBase;
                 _loopBudget = previousBudget;
             }
         }

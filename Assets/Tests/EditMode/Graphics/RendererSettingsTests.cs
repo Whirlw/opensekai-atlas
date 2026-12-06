@@ -42,5 +42,33 @@ namespace OpenSekai.Tests.EditMode.Graphics
             var curve = outline.FindProperty("settings.fovCurve").animationCurveValue;
             Assert.That(curve.keys[0].value, Is.EqualTo(27.812466f).Within(0.0001f));
         }
+
+        [Test]
+        public void RenderersUseAutoIntermediateTextureAndDropUnusedFeatures()
+        {
+            using var sceneRenderer = Load("SceneSekaiRenderer");
+            Assert.That(sceneRenderer.FindProperty("m_IntermediateTextureMode").intValue, Is.EqualTo(0));
+            Assert.That(sceneRenderer.FindProperty("m_RendererFeatures").arraySize, Is.EqualTo(0));
+
+            using var uiRenderer = Load("SekaiRendererUI");
+            Assert.That(uiRenderer.FindProperty("m_IntermediateTextureMode").intValue, Is.EqualTo(0));
+            var uiFeatures = uiRenderer.FindProperty("m_RendererFeatures");
+            Assert.That(uiFeatures.arraySize, Is.EqualTo(1));
+            Assert.That(uiFeatures.GetArrayElementAtIndex(0).objectReferenceValue?.name, Is.EqualTo("ScreenLayerUI"));
+        }
+
+        [Test]
+        public void PipelineAssetDisablesUnusedLightingAndPostFeatures()
+        {
+            using var pipeline = Load("UniversalRenderPipelineAsset");
+            Assert.That(pipeline.FindProperty("m_SupportsHDR").boolValue, Is.False);
+            Assert.That(pipeline.FindProperty("m_MSAA").intValue, Is.EqualTo(1));
+            Assert.That(pipeline.FindProperty("m_MainLightShadowsSupported").boolValue, Is.False);
+            Assert.That(pipeline.FindProperty("m_AnyShadowsSupported").boolValue, Is.False);
+            Assert.That(pipeline.FindProperty("m_SupportsLightCookies").boolValue, Is.False);
+            Assert.That(pipeline.FindProperty("m_SupportDataDrivenLensFlare").boolValue, Is.False);
+            Assert.That(pipeline.FindProperty("m_SupportScreenSpaceLensFlare").boolValue, Is.False);
+            Assert.That(pipeline.FindProperty("m_EnableLODCrossFade").boolValue, Is.False);
+        }
     }
 }

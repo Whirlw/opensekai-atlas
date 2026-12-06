@@ -41,6 +41,7 @@
 
 - [运维与构建](operations/README.md)
 - [Android 构建](operations/android-build.md)
+- [Android 真机门禁与测试设备](operations/android-device-gate.md)
 - [iOS 构建（自签安装，不上架）](operations/ios-build.md)
 - [Android 延迟基线采集](operations/android-latency-p0.md)
 - [Android 日志采集](operations/android-logs.md)
@@ -92,6 +93,7 @@
 
 - [参考手册](reference/README.md)
 - [OpenSekai 成就与奖牌策划案](reference/achievement-rules.md)
+- [Android 历史包体记录](reference/android-apk-history.md)
 - [音频素材署名与来源记录](reference/audio-credits.md)
 - [构建宏](reference/build-defines.md)
 - [内置文本里的符号字符](reference/builtin-symbols.md)

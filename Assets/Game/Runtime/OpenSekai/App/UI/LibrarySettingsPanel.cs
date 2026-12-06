@@ -52,15 +52,15 @@ namespace OpenSekai.App.UI
         private static readonly LiveTraceCategory[] _inputCategories =
         {
             LiveTraceCategory.RawTouch, LiveTraceCategory.Press, LiveTraceCategory.Resident,
-            LiveTraceCategory.Release, LiveTraceCategory.Judge
+            LiveTraceCategory.Release
         };
-        private static readonly string[] _inputCategoryLabels = { "原始触摸（高频）", "按下事件", "常驻通道（高频）", "抬起事件", "判定结果" };
+        private static readonly string[] _inputCategoryLabels = { "原始触摸（高频）", "按下事件", "常驻通道（高频）", "抬起事件" };
         private static readonly LiveTraceCategory[] _viewCategories =
         {
             LiveTraceCategory.Hold, LiveTraceCategory.Tail, LiveTraceCategory.Swipe, LiveTraceCategory.Pool,
-            LiveTraceCategory.View, LiveTraceCategory.Frame, LiveTraceCategory.Audio
+            LiveTraceCategory.View, LiveTraceCategory.Frame
         };
-        private static readonly string[] _viewCategoryLabels = { "长条持握", "长条尾键", "划动", "对象回收", "画面表现", "画面逐帧（高频）", "音频同步" };
+        private static readonly string[] _viewCategoryLabels = { "长条持握", "长条尾键", "划动", "对象回收", "画面表现", "画面逐帧（高频）" };
 
         private LiveSettingData _settings;
         private ApplicationLocalSettings _localSettings;
@@ -513,7 +513,16 @@ namespace OpenSekai.App.UI
         private void BuildDeveloperPage(RectTransform content, RectTransform root)
         {
             _developerContent = content;
-            _developerSection = _rows.AddSection(content, "诊断", 2, 0f, RightColumn, 0f);
+            _developerSection = _rows.AddSection(content, "诊断", 5, 0f, RightColumn, 0f);
+            _rows.AddSwitch(_developerSection, "帧耗时日志",
+                () => LongFrameLog.Enabled,
+                value => LongFrameLog.Enabled = value);
+            _rows.AddSwitch(_developerSection, "判定结果日志",
+                () => LiveTrace.JudgeLogEnabled,
+                value => LiveTrace.JudgeLogEnabled = value);
+            _rows.AddSwitch(_developerSection, "音频同步日志",
+                () => LiveTrace.AudioLogEnabled,
+                value => LiveTrace.AudioLogEnabled = value);
             _rows.AddSwitch(_developerSection, "测试模式",
                 () => LiveTrace.Enabled,
                 value =>
@@ -523,7 +532,7 @@ namespace OpenSekai.App.UI
                     SaveSettings();
                 });
             // Last, so hiding it only shortens the group.
-            _traceLink = _rows.AddLink(_developerSection, "追踪选项", DescribeTrace, OpenTrace);
+            _traceLink = _rows.AddLink(_developerSection, "进阶追踪选项", DescribeTrace, OpenTrace);
 
             _developerControls = LibraryUi.CreateRect("DeveloperControls", content);
             _logs = new LocalLogPanel(content, _developerControls, _rows, RightColumn);
@@ -617,7 +626,7 @@ namespace OpenSekai.App.UI
                 new Vector2(28f, -header * 0.5f), new Vector2(BACK_SIZE, BACK_SIZE));
 
             TextMeshProUGUI title = LibraryWidgets.Label(
-                "Title", pageRect, "追踪选项", 34f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+                "Title", pageRect, "进阶追踪选项", 34f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(title.rectTransform, 28f + BACK_SIZE + 20f, padding, 26f, 46f);
             TextMeshProUGUI hint = LibraryWidgets.Label(
                 "Hint", pageRect, "延迟采样在退出打歌时保存。",
@@ -630,7 +639,8 @@ namespace OpenSekai.App.UI
             float rightStart = RightColumn;
             float gap = LibraryTheme.Layout.SECTION_GAP;
 
-            LibrarySettingRows.Section shown = _rows.AddSection(content, "诊断工具", 5, 0f, rightStart, 0f);
+            const int TOOL_ROWS = 5;
+            LibrarySettingRows.Section shown = _rows.AddSection(content, "诊断工具", TOOL_ROWS, 0f, rightStart, 0f);
             _rows.AddSwitch(shown, "性能 HUD", () => PerformanceHud.Enabled, value => PerformanceHud.Enabled = value);
             _rows.AddSwitch(shown, "显示触摸点", () => LiveTrace.ShowTouches, value => LiveTrace.ShowTouches = value);
             _rows.AddSwitch(shown, "Last 长条标红", () => LiveTrace.HighlightLast, value => LiveTrace.HighlightLast = value);
@@ -638,7 +648,7 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(shown, "打击音混音采样", () => LatencyCapture.MixProbeEnabled,
                 value => LatencyCapture.MixProbeEnabled = value);
 
-            float top = LibrarySettingRows.SectionHeight(5) + gap;
+            float top = LibrarySettingRows.SectionHeight(TOOL_ROWS) + gap;
             LibrarySettingRows.Section input = _rows.AddSection(content, "输入与判定", _inputCategories.Length, 0f, rightStart, top);
             AddCategories(input, _inputCategories, _inputCategoryLabels);
             float leftHeight = top + LibrarySettingRows.SectionHeight(_inputCategories.Length);
@@ -695,7 +705,7 @@ namespace OpenSekai.App.UI
         {
             bool enabled = LiveTrace.Enabled;
             _traceLink.SetActive(enabled);
-            int rows = enabled ? 2 : 1;
+            int rows = enabled ? 5 : 4;
             _developerSection.SetVisibleRowCount(rows);
 
             float top = LibrarySettingRows.SectionHeight(rows) + LibraryTheme.Layout.SECTION_GAP;

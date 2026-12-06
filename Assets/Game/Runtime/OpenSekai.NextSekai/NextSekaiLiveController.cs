@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using CP;
 using CriWare;
+using OpenSekai.Shared.Diagnostics;
 using OpenSekai.Shared.Live.Simulation;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.UI;
@@ -9,6 +10,7 @@ using Sekai;
 using Sekai.Core.Live;
 using Sekai.Live;
 using UnityEngine;
+using UnityEngine.Scripting;
 using SonolusLevel = OpenSekai.NextSekai.SonolusLevel;
 
 namespace OpenSekai.NextSekai.Live
@@ -120,6 +122,7 @@ namespace OpenSekai.NextSekai.Live
         private double _fadeAt;
         private double _returnAt;
         private bool _fading;
+        private bool _gcDisabled;
 
         protected override void Start()
         {
@@ -215,8 +218,8 @@ namespace OpenSekai.NextSekai.Live
             if (_views != null)
             {
                 _views.Attach(_renderer.Object);
-                // The views' cameras draw the whole live; the scene's camera only clears the screen under them.
-                _camera.cullingMask = 0;
+                // The views' FrontCamera clears and draws the whole live; disable the scene camera to avoid an empty URP pass.
+                _camera.enabled = false;
                 _views.PauseRequested += Pause;
             }
 
@@ -261,6 +264,7 @@ namespace OpenSekai.NextSekai.Live
                 // No info page to fade the library's loading screen into: it goes now, over the stage.
                 LiveEntryCurtain.Release();
                 _phase = Phase.Active;
+                DisableGcForPlay(collectFirst: true);
                 return;
             }
 
@@ -269,6 +273,7 @@ namespace OpenSekai.NextSekai.Live
             _introEnd = Time.realtimeSinceStartupAsDouble + Math.Max(INTRO_WAIT_SECONDS, _views.IntroDurationSeconds) +
                 INTRO_WAIT_SLACK_SECONDS;
             _phase = Phase.Intro;
+            DisableGcForPlay(collectFirst: true);
         }
 
         private void BuildTimelineSpan((bool HasNotes, double First, double Last) bounds)
@@ -403,7 +408,7 @@ namespace OpenSekai.NextSekai.Live
             }
 
             AdvanceClock();
-            _views?.Draw(_timeline);
+            using (FrameSpans.Measure("ns:viewsDraw")) _views?.Draw(_timeline);
             Step();
             if (_phase == Phase.Active)
             {
@@ -438,9 +443,9 @@ namespace OpenSekai.NextSekai.Live
                 _renderer.BeginFrame(_runtime, logic);
                 _soundOutput.BeginFrame(logic);
                 _sounds.BeginFrame(logic);
-                _runtime.Step(logic, delta, touches);
+                using (FrameSpans.Measure("ns:runtimeStep")) _runtime.Step(logic, delta, touches);
                 _sounds.Update(logic);
-                _renderer.EndFrame(logic);
+                using (FrameSpans.Measure("ns:renderEnd")) _renderer.EndFrame(logic);
                 _tally.Update();
             }
             catch (Exception exception)
@@ -610,6 +615,7 @@ namespace OpenSekai.NextSekai.Live
         {
             if (_phase != Phase.Active && _phase != Phase.CountDown) return;
             _phase = Phase.Paused;
+            EnableGc();
             // Before the music the prepared playback waits on its own; resuming it would start it early.
             if (_clockPhase == ClockPhase.Playing) SoundManager.Instance.Pause();
             _sounds.Pause();
@@ -631,6 +637,7 @@ namespace OpenSekai.NextSekai.Live
 
         private void ResumeRun()
         {
+            DisableGcForPlay(collectFirst: false);
             _phase = Phase.Active;
             if (_clockPhase == ClockPhase.Playing) SoundManager.Instance.Resume();
             _sounds.Resume();
@@ -673,6 +680,7 @@ namespace OpenSekai.NextSekai.Live
         {
             if (_phase == Phase.Finished) return;
             _phase = Phase.Finished;
+            EnableGc();
             HideSkip();
             _outroSkipAtSeconds = null;
             _pauseMenu?.Hide();
@@ -749,6 +757,7 @@ namespace OpenSekai.NextSekai.Live
         protected override void ExitScene()
         {
             base.ExitScene();
+            EnableGc();
             if (_phase != Phase.Finished || _heldResult != null) SoundManager.Instance.StopIngame();
             Screen.sleepTimeout = SleepTimeout.SystemSetting;
             ScreenConfig.ResetResolution();
@@ -757,12 +766,37 @@ namespace OpenSekai.NextSekai.Live
 
         private void OnDestroy()
         {
+            EnableGc();
             _sounds?.StopAll();
             ReleaseViews();
             if (_tally != null && _views != null) _tally.Judged -= OnJudged;
             if (_views != null) _views.PauseRequested -= Pause;
             _renderer?.Dispose();
             _input?.Dispose();
+        }
+
+        private void DisableGcForPlay(bool collectFirst)
+        {
+            if (_gcDisabled) return;
+            if (collectFirst)
+            {
+                GC.Collect(0, GCCollectionMode.Forced, true, true);
+                GC.WaitForPendingFinalizers();
+            }
+
+#if !UNITY_EDITOR
+            GarbageCollector.GCMode = GarbageCollector.Mode.Disabled;
+#endif
+            _gcDisabled = true;
+        }
+
+        private void EnableGc()
+        {
+            if (!_gcDisabled) return;
+#if !UNITY_EDITOR
+            GarbageCollector.GCMode = GarbageCollector.Mode.Enabled;
+#endif
+            _gcDisabled = false;
         }
 
         private Camera CreateCamera()

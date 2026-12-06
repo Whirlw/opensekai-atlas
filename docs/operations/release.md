@@ -97,10 +97,10 @@ $zip.Dispose()
 ### 发布前检查
 
 1. 编辑器门禁：Play → 曲库 → 自动打歌 → `1,000,000 / S`。
-2. 真机门禁：见 [Android 构建](android-build.md) 的「真机门禁」小节（`Test` 谱总键数 221，`Unity:E` 除 AssetPackManager 外无日志）。
+2. 真机门禁：见 [Android 真机门禁与测试设备](android-device-gate.md)（`Test` 谱总键数 221，`Unity:E` 除 AssetPackManager 外无日志）。
 3. `apksigner verify -v --min-sdk-version 23` 显示 v1 和 v2 都已签名，证书 SHA-256 与上表一致。不加 `--min-sdk-version` 时 v1 总是显示 false，原因见[签名](#签名)。`jarsigner -verify` 不报内部不一致，第一个条目是 `META-INF/MANIFEST.MF`。
 4. `aapt2 dump badging` 里 `sdkVersion:'26'`、`targetSdkVersion:'36'`、`native-code:'arm64-v8a'`、权限只有 `INTERNET`。
-5. 用同构建配置的 APK 比较字节数。0.6.0 发布包为 95,176,430 字节（90.77 MiB）。 [Android 构建](android-build.md#060-发布包)
+5. 用同构建配置的 APK 比较字节数。0.6.0 发布包为 95,176,430 字节（90.77 MiB）。[Android 历史包体记录](../reference/android-apk-history.md#060-发布包)
 
 ### iOS 安装包
 

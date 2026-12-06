@@ -39,6 +39,7 @@ pwsh -File Tools/verify-resource-paths.ps1              # 校验 Resources.Load 
 
 - `OpenSekai/Library/Play Local Baseline Automatically`：用 `Tools/fixtures/baseline_tap` 自动打一局，结果应为 `1,000,000 / S`。其他菜单见 `docs/operations/editor-menus.md`，出包见 `docs/operations/android-build.md`。
 - 改了 UI 要看效果：`pwsh -NoProfile -File Tools/capture-screens.ps1 -Library -Settings -Result fc -Width 1750 -Height 795`。参数和脚本没覆盖的状态（用 eval 摆画面再渲染相机）见 `docs/operations/screenshot-tools.md`。
+- 真机拉取日志：`pwsh -NoProfile -File Tools/read-android-logs.ps1 -Snapshot -IncludeTrace`（或 `-Duration 60 -IncludeTrace`）。脚本经 `Tools/lib/AndroidAdb.psm1` 自动读取 `Tools/.android-wifi-target` / `$env:OPENSEKAI_ANDROID_TARGET` 连接常驻无线 adb（例如手机通过 KernelSU 模块开机自动开启的 `5555` 端口），`offline` 时也会自动重连；不要直接裸跑 `adb devices` 判断是否连上。详见 `docs/operations/android-logs.md` 和 `docs/operations/android-wireless-adb.md`。
 
 ## 架构
 

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.CompilerServices;
 
 namespace OpenSekai.NextSekai
 {
@@ -15,6 +16,9 @@ namespace OpenSekai.NextSekai
         private readonly int[] _argumentStarts;
         private readonly int[] _argumentCounts;
         private readonly int[] _arguments;
+        private readonly SonolusFastOp[] _fastOps;
+        private readonly int[] _fastA;
+        private readonly int[] _fastB;
         private int _breakLevels;
         private double _breakValue;
         private double[] _copyScratch = new double[64];
@@ -25,7 +29,108 @@ namespace OpenSekai.NextSekai
                 throw new InvalidDataException("谱面数据让引擎陷入循环，无法游玩（引用可能成环）。");
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private double EvalArg(int node) => _fastOps[node] == SonolusFastOp.Value ? _values[node] : Evaluate(node);
+
         private double Evaluate(int node)
+        {
+            switch (_fastOps[node])
+            {
+                case SonolusFastOp.Value:
+                    return _values[node];
+                case SonolusFastOp.GetTemp:
+                {
+                    int i = _fastA[node];
+                    return i < _temporaryBlock.Length ? _temporaryBlock[i] : 0.0;
+                }
+                case SonolusFastOp.GetEntityMemory:
+                    return _memory[_currentMemoryBase + _fastA[node]];
+                case SonolusFastOp.GetEntityData:
+                    return _data[_currentDataBase + _fastA[node]];
+                case SonolusFastOp.GetEntityShared:
+                    return _shared[_currentSharedBase + _fastA[node]];
+                case SonolusFastOp.GetLevelMemory:
+                {
+                    int i = _fastA[node];
+                    return i < _levelMemoryBlock.Length ? _levelMemoryBlock[i] : 0.0;
+                }
+                case SonolusFastOp.GetLevelData:
+                {
+                    int i = _fastA[node];
+                    return i < _levelDataBlock.Length ? _levelDataBlock[i] : 0.0;
+                }
+                case SonolusFastOp.GetRuntimeUpdate:
+                {
+                    int i = _fastA[node];
+                    return i < _runtimeUpdateBlock.Length ? _runtimeUpdateBlock[i] : 0.0;
+                }
+                case SonolusFastOp.GetGlobalBlock:
+                {
+                    var blk = _blocks[_fastA[node]];
+                    int i = _fastB[node];
+                    return i < blk.Length ? blk[i] : 0.0;
+                }
+                case SonolusFastOp.SetTemp:
+                {
+                    int i = _fastA[node];
+                    double val = EvalArg(_fastB[node]);
+                    if (i >= _temporaryBlock.Length)
+                    {
+                        int tempSlot = Slot(TEMPORARY_MEMORY);
+                        Array.Resize(ref _blocks[tempSlot], Math.Max(i + 1, _temporaryBlock.Length * 2));
+                        _temporaryBlock = _blocks[tempSlot];
+                    }
+
+                    _temporaryBlock[i] = val;
+                    if (i >= _temporaryUsed) _temporaryUsed = i + 1;
+                    return val;
+                }
+                case SonolusFastOp.SetEntityMemory:
+                    return _memory[_currentMemoryBase + _fastA[node]] = EvalArg(_fastB[node]);
+                case SonolusFastOp.SetEntityData:
+                    return _data[_currentDataBase + _fastA[node]] = EvalArg(_fastB[node]);
+                case SonolusFastOp.SetEntityShared:
+                    return _shared[_currentSharedBase + _fastA[node]] = EvalArg(_fastB[node]);
+                case SonolusFastOp.SetLevelMemory:
+                {
+                    int i = _fastA[node];
+                    double val = EvalArg(_fastB[node]);
+                    if (i >= _levelMemoryBlock.Length)
+                    {
+                        int levelSlot = Slot(LEVEL_MEMORY);
+                        Array.Resize(ref _blocks[levelSlot], Math.Max(i + 1, _levelMemoryBlock.Length * 2));
+                        _levelMemoryBlock = _blocks[levelSlot];
+                    }
+
+                    _levelMemoryBlock[i] = val;
+                    return val;
+                }
+                case SonolusFastOp.Add2:
+                    return EvalArg(_fastA[node]) + EvalArg(_fastB[node]);
+                case SonolusFastOp.Sub2:
+                    return EvalArg(_fastA[node]) - EvalArg(_fastB[node]);
+                case SonolusFastOp.Mul2:
+                    return EvalArg(_fastA[node]) * EvalArg(_fastB[node]);
+                case SonolusFastOp.Div2:
+                    return EvalArg(_fastA[node]) / EvalArg(_fastB[node]);
+                case SonolusFastOp.Equal2:
+                    return EvalArg(_fastA[node]) == EvalArg(_fastB[node]) ? 1.0 : 0.0;
+                case SonolusFastOp.NotEqual2:
+                    return EvalArg(_fastA[node]) != EvalArg(_fastB[node]) ? 1.0 : 0.0;
+                case SonolusFastOp.Greater2:
+                    return EvalArg(_fastA[node]) > EvalArg(_fastB[node]) ? 1.0 : 0.0;
+                case SonolusFastOp.GreaterOr2:
+                    return EvalArg(_fastA[node]) >= EvalArg(_fastB[node]) ? 1.0 : 0.0;
+                case SonolusFastOp.Less2:
+                    return EvalArg(_fastA[node]) < EvalArg(_fastB[node]) ? 1.0 : 0.0;
+                case SonolusFastOp.LessOr2:
+                    return EvalArg(_fastA[node]) <= EvalArg(_fastB[node]) ? 1.0 : 0.0;
+                default:
+                    return EvaluateGeneric(node);
+            }
+        }
+
+        private double EvaluateGeneric(int node)
         {
             var op = _ops[node];
             if (op == SonolusOp.Value) return _values[node];
@@ -700,6 +805,8 @@ namespace OpenSekai.NextSekai
 
         // Memory ----------------------------------------------------------------------------------------------------
 
+        internal static int GlobalBlockSlot(int block) => Slot(block);
+
         private static int Slot(int block)
         {
             switch (block)
@@ -731,12 +838,16 @@ namespace OpenSekai.NextSekai
             if (index < 0) throw new InvalidOperationException($"Read of block {block} at negative index {index}.");
             switch (block)
             {
-                case ENTITY_MEMORY: return index < _memoryLength ? _memory[_current * _memoryLength + index] : 0.0;
-                case ENTITY_DATA: return index < _dataLength ? _data[_current * _dataLength + index] : 0.0;
-                case ENTITY_SHARED_MEMORY: return index < _sharedLength ? _shared[_current * _sharedLength + index] : 0.0;
+                case TEMPORARY_MEMORY: return index < _temporaryBlock.Length ? _temporaryBlock[index] : 0.0;
+                case ENTITY_MEMORY: return index < _memoryLength ? _memory[_currentMemoryBase + index] : 0.0;
+                case ENTITY_DATA: return index < _dataLength ? _data[_currentDataBase + index] : 0.0;
+                case ENTITY_SHARED_MEMORY: return index < _sharedLength ? _shared[_currentSharedBase + index] : 0.0;
+                case LEVEL_MEMORY: return index < _levelMemoryBlock.Length ? _levelMemoryBlock[index] : 0.0;
+                case LEVEL_DATA: return index < _levelDataBlock.Length ? _levelDataBlock[index] : 0.0;
+                case RUNTIME_UPDATE: return index < _runtimeUpdateBlock.Length ? _runtimeUpdateBlock[index] : 0.0;
                 case ENTITY_INFO: return Info(_current, index);
                 case ENTITY_DESPAWN: return index == 0 ? _despawn[_current] : 0.0;
-                case ENTITY_INPUT: return index < ENTITY_INPUT_LENGTH ? _input[_current * ENTITY_INPUT_LENGTH + index] : 0.0;
+                case ENTITY_INPUT: return index < ENTITY_INPUT_LENGTH ? _input[_currentInputBase + index] : 0.0;
                 case ENTITY_DATA_ARRAY:
                     CheckEntity(index / _dataLength, block);
                     return _data[index];
@@ -759,14 +870,27 @@ namespace OpenSekai.NextSekai
             if (index < 0) throw new InvalidOperationException($"Write to block {block} at negative index {index}.");
             switch (block)
             {
+                case TEMPORARY_MEMORY:
+                {
+                    if (index >= _temporaryBlock.Length)
+                    {
+                        int tempSlot = Slot(TEMPORARY_MEMORY);
+                        Array.Resize(ref _blocks[tempSlot], Math.Max(index + 1, _temporaryBlock.Length * 2));
+                        _temporaryBlock = _blocks[tempSlot];
+                    }
+
+                    _temporaryBlock[index] = value;
+                    if (index >= _temporaryUsed) _temporaryUsed = index + 1;
+                    return value;
+                }
                 case ENTITY_MEMORY:
-                    _memory[_current * _memoryLength + CheckIndex(index, _memoryLength, block)] = value;
+                    _memory[_currentMemoryBase + CheckIndex(index, _memoryLength, block)] = value;
                     return value;
                 case ENTITY_DATA:
-                    _data[_current * _dataLength + CheckIndex(index, _dataLength, block)] = value;
+                    _data[_currentDataBase + CheckIndex(index, _dataLength, block)] = value;
                     return value;
                 case ENTITY_SHARED_MEMORY:
-                    _shared[_current * _sharedLength + CheckIndex(index, _sharedLength, block)] = value;
+                    _shared[_currentSharedBase + CheckIndex(index, _sharedLength, block)] = value;
                     return value;
                 case ENTITY_INFO:
                 case ENTITY_INFO_ARRAY:
@@ -776,7 +900,7 @@ namespace OpenSekai.NextSekai
                     _despawn[_current] = CheckIndex(index, 1, block) == 0 ? value : 0.0;
                     return value;
                 case ENTITY_INPUT:
-                    _input[_current * ENTITY_INPUT_LENGTH + CheckIndex(index, ENTITY_INPUT_LENGTH, block)] = value;
+                    _input[_currentInputBase + CheckIndex(index, ENTITY_INPUT_LENGTH, block)] = value;
                     return value;
                 case ENTITY_DATA_ARRAY:
                     CheckEntity(index / _dataLength, block);
@@ -795,10 +919,12 @@ namespace OpenSekai.NextSekai
             {
                 Array.Resize(ref _blocks[slot], Math.Max(index + 1, values.Length * 2));
                 values = _blocks[slot];
+                if (block == LEVEL_MEMORY) _levelMemoryBlock = values;
+                else if (block == LEVEL_DATA) _levelDataBlock = values;
+                else if (block == RUNTIME_UPDATE) _runtimeUpdateBlock = values;
             }
 
             values[index] = value;
-            if (block == TEMPORARY_MEMORY && index >= _temporaryUsed) _temporaryUsed = index + 1;
             return value;
         }
 

@@ -44,6 +44,8 @@ namespace OpenSekai.Shared.Diagnostics
         public const string CATEGORY_PREF_KEY = "diagnostics.trace.categories";
         public const string HIGHLIGHT_LAST_PREF_KEY = "diagnostics.highlight_last";
         public const string SHOW_TOUCHES_PREF_KEY = "diagnostics.show_touches";
+        public const string JUDGE_LOG_PREF_KEY = "diagnostics.default_trace.judge";
+        public const string AUDIO_LOG_PREF_KEY = "diagnostics.default_trace.audio";
 
         private const int BUFFER_SIZE = 4096;
         private static readonly string[] _buffer = new string[BUFFER_SIZE];
@@ -54,7 +56,9 @@ namespace OpenSekai.Shared.Diagnostics
         private static bool _loaded;
         private static bool _highlightLast;
         private static bool _showTouches;
-        private static LiveTraceCategory _categories = LiveTraceCategory.Judge;
+        private static bool _judgeLogEnabled = true;
+        private static bool _audioLogEnabled = true;
+        private static LiveTraceCategory _categories = LiveTraceCategory.None;
         private static StreamWriter _sink;
         private static string _logFilePath;
         private static bool _inRound;
@@ -91,6 +95,49 @@ namespace OpenSekai.Shared.Diagnostics
             }
         }
 
+        /// <summary>
+        /// Low-overhead judgement trace, on by default independent of test mode until the player turns it off.
+        /// </summary>
+        public static bool JudgeLogEnabled
+        {
+            get { EnsureLoaded(); return _judgeLogEnabled; }
+            set
+            {
+                EnsureLoaded();
+                if (_judgeLogEnabled == value) return;
+                _judgeLogEnabled = value;
+                PlayerPrefs.SetInt(JUDGE_LOG_PREF_KEY, value ? 1 : 0);
+                PlayerPrefs.Save();
+                RefreshRoundSink();
+            }
+        }
+
+        /// <summary>
+        /// Low-overhead audio sync trace, on by default independent of test mode until the player turns it off.
+        /// </summary>
+        public static bool AudioLogEnabled
+        {
+            get { EnsureLoaded(); return _audioLogEnabled; }
+            set
+            {
+                EnsureLoaded();
+                if (_audioLogEnabled == value) return;
+                _audioLogEnabled = value;
+                PlayerPrefs.SetInt(AUDIO_LOG_PREF_KEY, value ? 1 : 0);
+                PlayerPrefs.Save();
+                RefreshRoundSink();
+            }
+        }
+
+        private static bool AnyRoundLogEnabled => _enabled || _judgeLogEnabled || _audioLogEnabled;
+
+        private static void RefreshRoundSink()
+        {
+            if (!_inRound) return;
+            if (AnyRoundLogEnabled) OpenSink();
+            else CloseSink();
+        }
+
         public static bool Enabled
         {
             get
@@ -117,7 +164,7 @@ namespace OpenSekai.Shared.Diagnostics
                 }
                 else
                 {
-                    CloseSink();
+                    if (!AnyRoundLogEnabled) CloseSink();
                 }
 
                 EnabledChanged?.Invoke(value);
@@ -156,6 +203,9 @@ namespace OpenSekai.Shared.Diagnostics
             // session that never opened the settings panel ran with the default (off) even though the
             // switch was on disk.
             EnsureLoaded();
+
+            if ((category & LiveTraceCategory.Judge) != 0 && _judgeLogEnabled) return true;
+            if ((category & LiveTraceCategory.Audio) != 0 && _audioLogEnabled) return true;
 
             if (!_enabled)
             {
@@ -238,7 +288,9 @@ namespace OpenSekai.Shared.Diagnostics
             _enabled = PlayerPrefs.GetInt(ENABLED_PREF_KEY, 0) != 0;
             _highlightLast = PlayerPrefs.GetInt(HIGHLIGHT_LAST_PREF_KEY, 0) != 0;
             _showTouches = PlayerPrefs.GetInt(SHOW_TOUCHES_PREF_KEY, 0) != 0;
-            _categories = (LiveTraceCategory)PlayerPrefs.GetInt(CATEGORY_PREF_KEY, (int)_categories);
+            _judgeLogEnabled = PlayerPrefs.GetInt(JUDGE_LOG_PREF_KEY, 1) != 0;
+            _audioLogEnabled = PlayerPrefs.GetInt(AUDIO_LOG_PREF_KEY, 1) != 0;
+            _categories = (LiveTraceCategory)PlayerPrefs.GetInt(CATEGORY_PREF_KEY, 0);
         }
 
         private static void Push(string line)
@@ -349,15 +401,16 @@ namespace OpenSekai.Shared.Diagnostics
         {
             Shutdown();
             ClearBuffer();
+            EnsureLoaded();
             _roundSong = song;
             _inRound = true;
-            if (Enabled) OpenSink();
+            if (AnyRoundLogEnabled) OpenSink();
         }
 
         public static void WritePerformance(string line)
         {
             Debug.Log(line);
-            if (_inRound && Enabled)
+            if (_inRound && AnyRoundLogEnabled)
             {
                 EnsureSink();
                 _sink?.WriteLine(line);

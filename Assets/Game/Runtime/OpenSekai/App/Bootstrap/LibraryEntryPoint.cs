@@ -73,6 +73,7 @@ namespace OpenSekai.App.Bootstrap
             // Lives as long as this scene; starting a live holds it down before the scene goes.
             PlayService playback = context.Playback;
             MenuMusic.Attach(gameObject, () => playback.IsStarting, ResourceCatalog.MenuMusic.Load());
+            MenuIdleFramerate.Attach(gameObject, () => playback.IsStarting);
             bool coldStart = !returningFromTransition;
             HomeScreen.Create(context, coldStart, settings.PlayStartupAnimation);
             Debug.Log("[Library] Player library started (" + (coldStart ? "home page" : "library after a live") + ").");

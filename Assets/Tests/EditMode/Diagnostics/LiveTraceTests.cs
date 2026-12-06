@@ -10,11 +10,18 @@ namespace EditMode.Diagnostics
     /// </summary>
     public sealed class LiveTraceTests
     {
+        private bool _previousJudgeLog;
+        private bool _previousAudioLog;
+
         [SetUp]
         public void SetUp()
         {
+            _previousJudgeLog = LiveTrace.JudgeLogEnabled;
+            _previousAudioLog = LiveTrace.AudioLogEnabled;
             LiveTrace.Shutdown();
             LiveTrace.Enabled = false;
+            LiveTrace.JudgeLogEnabled = false;
+            LiveTrace.AudioLogEnabled = false;
             LiveTrace.Categories = LiveTraceCategory.Hold | LiveTraceCategory.Tail;
             LiveTrace.BeginRound();
         }
@@ -24,6 +31,8 @@ namespace EditMode.Diagnostics
         {
             LiveTrace.Shutdown();
             LiveTrace.Enabled = false;
+            LiveTrace.JudgeLogEnabled = _previousJudgeLog;
+            LiveTrace.AudioLogEnabled = _previousAudioLog;
             LiveTrace.Categories = LiveTraceCategory.Hold | LiveTraceCategory.Tail;
             LiveTrace.ClearBuffer();
         }
@@ -204,6 +213,23 @@ namespace EditMode.Diagnostics
             {
                 return reader.ReadToEnd();
             }
+        }
+
+        [Test]
+        public void DefaultLowOverheadLogsRunIndependentOfTestMode()
+        {
+            LiveTrace.Enabled = false;
+            LiveTrace.Categories = LiveTraceCategory.None;
+            LiveTrace.JudgeLogEnabled = true;
+            LiveTrace.AudioLogEnabled = true;
+
+            Assert.That(LiveTrace.IsOn(LiveTraceCategory.Judge), Is.True);
+            Assert.That(LiveTrace.IsOn(LiveTraceCategory.Audio), Is.True);
+            Assert.That(LiveTrace.IsOn(LiveTraceCategory.Hold), Is.False);
+
+            LiveTrace.JudgeLogEnabled = false;
+            Assert.That(LiveTrace.IsOn(LiveTraceCategory.Judge), Is.False);
+            Assert.That(LiveTrace.IsOn(LiveTraceCategory.Audio), Is.True);
         }
 
         [Test]
