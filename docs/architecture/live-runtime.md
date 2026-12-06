@@ -87,10 +87,10 @@ public static float ComputeInputMusicTime(double frameMusicTime, double frameGam
 
 做法是「舞台按设计摆放，整体在屏幕上缩放平移；触摸反向映射回设计位置」，所以判定代码、音符位置、特效的轨道映射一律不变：
 
-- 数学部分在 `LiveStageFrame`（`OpenSekai.Game/Live/Runtime/`）：视口坐标里先绕支点缩放再平移，提供反变换和叠在投影矩阵前的 `ClipMatrix`。局内视图算出支点后写进静态槽 `LiveStageFrame.Current`，离开局内时清回恒等。
+- 数学部分在 `LiveStageFrame`（`OpenSekai.Game/Live/Runtime/`）：视口坐标里先绕支点缩放再平移，提供反变换和给特效着色器的 `ShaderClip`。局内视图算出支点后写进静态槽 `LiveStageFrame.Current`，离开局内时清回恒等。
 - 原生引擎：`LiveStageRoot` 在 `LiveUI` 下建一个 `Stage` 节点，把轨道（`LaneRoot`）、隐藏线、判定字、判定说明、连击和音符根挂进去，按前景相机算出位置和缩放。分数、血条、暂停键、全屏元素和背景不动（背景是一张画好的舞台图，移动舞台后和轨道不再对齐，这是有意的）。
 - 音符着色器 `note-slide.shader` 的透视以全局变量 `_LiveStageOriginX`（舞台中线的世界 x，默认 0）为中心挤压。
-- 打击特效由全局矩阵 `_TapEffectProjectionMatrix` 画，矩阵前面乘上 `ClipMatrix`；特效相机本身保持原投影，所以长按光束对齐、Next SEKAI 特效拟合仍按设计位置计算。粒子着色器翻转 y 时要翻整行（`tapProjection[1]`），只翻 `_m11` 会把平移的方向弄反。
+- 打击特效按设计位置画（`_TapEffectProjectionMatrix` 不变，长按光束对齐、Next SEKAI 特效拟合仍按设计位置计算），粒子着色器最后一步用全局量 `_LiveStageClip`（`ShaderClip`）在 y 朝上的设备坐标里缩放平移。必须放在 Next SEKAI 的屏幕映射 `_HitFxMap*` 之后，否则映射的透视会绕错的点。也不能叠进投影矩阵：投影的 y 要随平台翻转，编辑器和手机方向相反，叠进去的上下平移在其中一边会反向（手机上曾表现为放大时特效往判定线下飘、缩小时往上飘、上移时落到线下）。
 - 触摸：`InputSystemTouchSource` 和编辑器的鼠标回退在 `ScreenToWorldPoint` 之前先用 `ScreenToBase` 把像素映射回设计位置；Next SEKAI 在 `NextSekaiTouchInput.ToScreen` 里同样反算。判定容差是世界单位，会随舞台一起缩放。
 - Next SEKAI：`NextSekaiViewHost.UpdateStageScale` 每帧按同一个变换摆 `NextSekaiStage` 节点；支点取原生判定线的位置。
 - 资源包页和商店的演示（`LiveDemoController`）始终用设计位置。

@@ -83,20 +83,16 @@ namespace Sekai.Live
 		public Vector2 ToBaseNdc(Vector2 ndc) => (ndc - NdcShift) / Scale;
 
 		/// <summary>
-		/// The matrix to put in front of a projection so that it draws with this frame; it works for perspective
-		/// projections too, since the shift is scaled by the clip w.
+		/// The frame as the hit effect shader takes it (<c>_LiveStageClip</c>): (Scale - 1, NdcShift), so that all zero,
+		/// an unset global's value, is the designed stage. The shader applies it last, to the clip position with y up:
+		/// <c>xy' = Scale * xy + NdcShift * w</c>, which holds for perspective projections too.
 		/// </summary>
-		public Matrix4x4 ClipMatrix
+		public Vector4 ShaderClip
 		{
 			get
 			{
 				Vector2 shift = NdcShift;
-				Matrix4x4 matrix = Matrix4x4.identity;
-				matrix.m00 = Scale;
-				matrix.m11 = Scale;
-				matrix.m03 = shift.x;
-				matrix.m13 = shift.y;
-				return matrix;
+				return new Vector4(Scale - 1f, shift.x, shift.y, 0f);
 			}
 		}
 	}

@@ -16,6 +16,7 @@ namespace Sekai.Live
 	internal sealed class LiveStageRoot
 	{
 		private static readonly int _originXId = Shader.PropertyToID("_LiveStageOriginX");
+		private static readonly int _clipId = Shader.PropertyToID("_LiveStageClip");
 
 		private readonly Transform _liveRoot;
 		private readonly LiveSettingData _settings;
@@ -86,16 +87,18 @@ namespace Sekai.Live
 			Root.localPosition = new Vector3(local.x, local.y, 0f);
 			Root.localScale = new Vector3(frame.Scale, frame.Scale, 1f);
 			Shader.SetGlobalFloat(_originXId, Root.position.x);
+			// The hit effects take the frame last, with y up, after a Next SEKAI stage's map. Framed into their
+			// projection instead, the shift followed the platform's y flip and went the wrong way on the phone, and
+			// the map's perspective was put about the wrong place.
+			Shader.SetGlobalVector(_clipId, frame.ShaderClip);
 		}
-
-		/// <summary>A projection that draws with the published frame, for what is drawn on the stage by another matrix.</summary>
-		internal static Matrix4x4 Frame(Matrix4x4 projection) => LiveStageFrame.Current.ClipMatrix * projection;
 
 		/// <summary>Back to the designed stage, for whatever is drawn after this live.</summary>
 		internal static void Clear()
 		{
 			LiveStageFrame.Clear();
 			Shader.SetGlobalFloat(_originXId, 0f);
+			Shader.SetGlobalVector(_clipId, Vector4.zero);
 		}
 	}
 }

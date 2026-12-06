@@ -1091,10 +1091,9 @@ namespace Sekai.Live
 				_longTapEffectView.AlignBeamToLine(frontViewCamera, effectCamera, judgmentPoint);
 			}
 			Shader.SetGlobalMatrix(_tapEffectViewMatrixId, effectCamera.worldToCameraMatrix);
-			// The effects are laid out on the stage's base place (the beam above, the Next SEKAI effects' fit) and
-			// drawn where the stage is; the camera itself keeps the base projection.
-			Matrix4x4 projection = _stage != null ? LiveStageRoot.Frame(effectCamera.projectionMatrix) : effectCamera.projectionMatrix;
-			Shader.SetGlobalMatrix(_tapEffectProjectionMatrixId, GL.GetGPUProjectionMatrix(projection, false));
+			// The effects are laid out on the stage's base place (the beam above, the Next SEKAI effects' fit); the
+			// effect shader moves them where the stage is after everything else (LiveStageRoot.Apply).
+			Shader.SetGlobalMatrix(_tapEffectProjectionMatrixId, GL.GetGPUProjectionMatrix(effectCamera.projectionMatrix, false));
 		}
 
 		private static UniversalAdditionalCameraData GetOrAddCameraData(Camera camera)

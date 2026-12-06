@@ -62,7 +62,7 @@ namespace OpenSekai.Tests.EditMode.Live
         }
 
         [Test]
-        public void TheClipMatrixDrawsWhereTheFrameSays()
+        public void TheShaderClipDrawsWhereTheFrameSays()
         {
             var frame = new LiveStageFrame(1.3f, new Vector2(0.5f, 0.25f), new Vector2(-0.08f, 0.04f));
             Matrix4x4[] projections =
@@ -73,7 +73,12 @@ namespace OpenSekai.Tests.EditMode.Live
             var point = new Vector4(1.3f, -0.7f, -5f, 1f);
             foreach (Matrix4x4 projection in projections)
             {
-                Vector2 drawn = Viewport(frame.ClipMatrix * (projection * point));
+                // What the hit effect shader does with _LiveStageClip, after the projection and with y up.
+                Vector4 clip = projection * point;
+                Vector4 stage = frame.ShaderClip;
+                float scale = 1f + stage.x;
+                var framed = new Vector4(scale * clip.x + stage.y * clip.w, scale * clip.y + stage.z * clip.w, clip.z, clip.w);
+                Vector2 drawn = Viewport(framed);
                 AssertClose(drawn, frame.ToFramedViewport(Viewport(projection * point)));
             }
         }
