@@ -59,7 +59,10 @@ namespace OpenSekai.App.UI
         private readonly CanvasGroup _group;
         private int _tagCount;
         private CancellationTokenSource _coverLoad;
+        private SonolusServerAddress _coverServer;
+        private RemoteCovers _covers;
         private SonolusSrl _shownCover;
+        private bool _coverAttempted;
         private MotionHandle _enter;
 
         internal SonolusLevelCard(RectTransform parent, Action<SonolusLevelCard> onClick)
@@ -131,6 +134,7 @@ namespace OpenSekai.App.UI
         internal RectTransform Root { get; }
         internal RectTransform Body { get; }
         internal SonolusLevel Level { get; private set; }
+        internal bool IsCoverLoading => _coverLoad != null;
 
         /// <param name="installed">The level is in the library.</param>
         /// <param name="badge">AP, FC or empty: what <see cref="LibraryModel.ClearBadge"/> says of the downloaded copy.</param>
@@ -139,7 +143,10 @@ namespace OpenSekai.App.UI
             CancelCover();
             KillEnter();
             Level = level;
+            _coverServer = session.Address;
+            _covers = covers;
             _shownCover = level.Cover;
+            _coverAttempted = false;
             _title.text = level.Title;
             _artists.text = level.Artists;
             _author.text = level.Author;
@@ -152,19 +159,39 @@ namespace OpenSekai.App.UI
             _cover.enabled = false;
             _cover.sprite = null;
             _group.alpha = 1f;
-            if (level.Cover == null)
+            if (level.Cover != null && covers != null && covers.TryGetLoaded(session.Address, level.Cover, out JacketThumbnail loaded))
+            {
+                ShowCover(loaded);
+                _coverAttempted = true;
+            }
+        }
+
+        /// <summary>
+        /// Starts loading the cover when the card is on screen and scrolling has settled;
+        /// cancels any in-flight request once it leaves the viewport or while scrolling fast.
+        /// </summary>
+        internal void SetCoverVisible(bool visible)
+        {
+            if (!visible)
+            {
+                CancelCover();
+                return;
+            }
+
+            if (_cover.enabled || _coverAttempted || _coverLoad != null || _shownCover == null || _covers == null || _coverServer == null)
             {
                 return;
             }
 
-            if (covers.TryGetLoaded(session.Address, level.Cover, out JacketThumbnail loaded))
+            if (_covers.TryGetLoaded(_coverServer, _shownCover, out JacketThumbnail loaded))
             {
                 ShowCover(loaded);
+                _coverAttempted = true;
                 return;
             }
 
             _coverLoad = new CancellationTokenSource();
-            LoadCoverAsync(session.Address, level.Cover, covers, _coverLoad.Token).Forget();
+            LoadCoverAsync(_coverServer, _shownCover, _covers, _coverLoad.Token).Forget();
         }
 
         /// <summary>Redraws what the library knows of the level: downloaded or not, and its AP / FC.</summary>
@@ -193,7 +220,10 @@ namespace OpenSekai.App.UI
             _cover.sprite = null;
             _cover.enabled = false;
             Level = null;
+            _coverServer = null;
+            _covers = null;
             _shownCover = null;
+            _coverAttempted = false;
         }
 
         // ---------------------------------------------------------------- building
@@ -351,12 +381,14 @@ namespace OpenSekai.App.UI
                 JacketThumbnail thumbnail = await covers.LoadAsync(server, cover, false, cancellationToken);
                 if (!cancellationToken.IsCancellationRequested && ReferenceEquals(_shownCover, cover))
                 {
+                    _coverAttempted = true;
+                    DisposeCoverLoad();
                     ShowCover(thumbnail);
                 }
             }
             catch (OperationCanceledException)
             {
-                // Recycled or closed before the cover arrived.
+                // Recycled, scrolled off screen, or closed before the cover arrived.
             }
         }
 
@@ -364,6 +396,17 @@ namespace OpenSekai.App.UI
         {
             _cover.sprite = thumbnail.Sprite;
             _cover.enabled = thumbnail.Sprite != null;
+        }
+
+        private void DisposeCoverLoad()
+        {
+            if (_coverLoad == null)
+            {
+                return;
+            }
+
+            _coverLoad.Dispose();
+            _coverLoad = null;
         }
 
         private void CancelCover()

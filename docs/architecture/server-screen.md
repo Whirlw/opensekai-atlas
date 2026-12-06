@@ -36,11 +36,11 @@
 | `App/UI/Server/ServerListPage.cs` | 服务器卡片网格（沿用首页卡片框）、⋯ 菜单（打开 / 编辑 / 移除） |
 | `App/Server/ServerAddressClassifier.cs` | 不用选类型：按地址判断 Sonolus 链接、opensekai.com（直接算网站）、需要询问的地址和不可用的地址；询问失败时只有网络错误不算网站 |
 | `App/UI/Server/ServerAddPanel.cs` | 添加服务器卡：地址、名称；需要时先请求 `/sonolus/info`，是 Sonolus 服务器就验证并取默认名称。「编辑」复用同一张卡（`OpenEdit`），经 `ServerRegistry.TryUpdate` 原位保存，换了地址的服务器清掉旧的高级筛选 |
-| `App/UI/Server/SonolusBrowsePage.cs` | 首页栏目（栏目标题下两列谱面卡）、全部谱面与搜索结果（两列虚拟列表，滚到底自动加载下一页）、快速搜索、筛选；按本地曲包记录的来源匹配已下载与 AP / FC（`LocalRecords`） |
+| `App/UI/Server/SonolusBrowsePage.cs` | 首页栏目（栏目标题下两列谱面卡）、全部谱面与搜索结果（两列虚拟列表，滚到底自动加载下一页）、快速搜索、筛选；按本地曲包记录的来源匹配已下载与 AP / FC（`LocalRecords`）；只为当前视口内的卡片请求封面，快速滑动期间暂停并取消未完成的封面请求，停稳后再请求当前屏幕内的封面 |
 | `App/UI/Server/SonolusSearchPanel.cs` | 按服务器 `searches` 声明生成的高级搜索表单 |
 | `App/UI/Server/SonolusLevelPage.cs` | 谱面详情含封面、等级、难度、引擎、署名和标签。提供试听、临时游玩 / 游玩、下载 / 更新，以及简介、社区和排行榜。顶栏「复制链接」复制服务器网站上的谱面页地址（`LevelPage`）。 |
 | `App/UI/Server/SonolusLevelCard.cs` | 谱面卡，仿 Sonolus 的列表项：左封面照曲库网格的做法（右下难度与等级、左下 AP / FC、右上已下载标记），右侧上行作者、引擎与 RANKED，下面居中曲名、曲师和标签。栏目与列表共用 |
-| `App/UI/Server/RemoteCovers.cs` | 远程封面磁盘缓存（按 SHA-1 命名），解码与取色复用曲库的 `JacketThumbnails` |
+| `App/UI/Server/RemoteCovers.cs` | 远程封面磁盘缓存（按 SHA-1 命名），按域名限流（同时最多 2 个，令牌桶容量 4、每秒补 2 个）；全部调用方取消时中止下载；解码与取色复用曲库的 `JacketThumbnails` |
 | `App/UI/Server/SonolusPreviewPlayer.cs` | 试听：下载 preview（没有就不试听），按音乐音量循环播放并淡入淡出；也可从给定秒数起播 |
 | `App/UI/Server/SonolusPreviewCache.cs` | 试听片段的磁盘缓存（`temporaryCachePath/SonolusPreview`），按 SHA-1（没有就按完整 URL 的哈希）命名，再次打开同一谱面不再下载；总量超过 50 MB 时先删最久没用的 |
 | `App/UI/UiToast.cs` | 首页与服务器页共用的底部提示条 |

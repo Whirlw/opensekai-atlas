@@ -29,6 +29,15 @@ namespace OpenSekai.App.UI
         /// <summary>Cards that play their entrance when a list first appears.</summary>
         private const int ENTER_LIMIT = 12;
 
+        /// <summary>Scroll speed (canvas px/s) above which cover requests pause until scrolling stops.</summary>
+        internal const float FAST_SCROLL_SPEED = 600f;
+
+        /// <summary>Scroll speed (canvas px/s) at or below which scrolling counts as stopped.</summary>
+        internal const float STOP_SCROLL_SPEED = 60f;
+
+        /// <summary>How long the scroll must stay stopped after a fast scroll before covers start loading.</summary>
+        internal const float SCROLL_SETTLE_SECONDS = 0.15f;
+
         private readonly SonolusSession _session;
         private readonly Func<IEnumerable<KeyValuePair<string, string>>, int, string, CancellationToken, UniTask<SonolusPage<SonolusLevel>>> _listLevels;
         private readonly TextMeshProUGUI _title;
@@ -42,15 +51,19 @@ namespace OpenSekai.App.UI
         private readonly ModeChip _resultChip;
         private readonly TextMeshProUGUI _pageInfo;
         private readonly RectTransform _homeArea;
+        private readonly ScrollRect _homeScroll;
         private readonly RectTransform _homeContent;
         private readonly RectTransform _gridArea;
         private readonly ScrollRect _gridScroll;
         private readonly VirtualListView _grid;
         private readonly ServerStatusView _status;
         private readonly SonolusSearchPanel _searchPanel;
+        private readonly CoverScrollMonitor _scrollMonitor;
         private readonly List<SonolusLevelCard> _homeCards = new List<SonolusLevelCard>();
         private readonly Dictionary<RectTransform, SonolusLevelCard> _gridCards = new Dictionary<RectTransform, SonolusLevelCard>();
         private readonly List<SonolusLevel> _results = new List<SonolusLevel>();
+        private readonly Vector3[] _viewportCorners = new Vector3[4];
+        private readonly Vector3[] _cardCorners = new Vector3[4];
 
         private LocalRecords _local;
         private CancellationTokenSource _infoLoad;
@@ -65,6 +78,14 @@ namespace OpenSekai.App.UI
         private bool _loadingMore;
         private bool _homeBuilt;
         private bool _advancedActive;
+        private bool _shown = true;
+        private ScrollRect _trackedScroll;
+        private float _lastScrollY;
+        private double _lastScrollSampleTime;
+        private bool _hasScrollSample;
+        private bool _fastScrolling;
+        private float _settleElapsed;
+        private bool _needsVisibilitySync;
 
         private enum Mode
         {
@@ -132,7 +153,8 @@ namespace OpenSekai.App.UI
 
             _homeArea = LibraryUi.CreateRect("Home", body);
             LibraryUi.Stretch(_homeArea);
-            _homeContent = ServerWidgets.VerticalList(_homeArea, out _, 18f, new RectOffset(20, 20, 16, 48));
+            _homeContent = ServerWidgets.VerticalList(_homeArea, out _homeScroll, 18f, new RectOffset(20, 20, 16, 48));
+            _homeScroll.onValueChanged.AddListener(_ => OnScrollChanged(_homeScroll));
 
             _gridArea = LibraryUi.CreateRect("Grid", body);
             LibraryUi.Stretch(_gridArea);
@@ -148,7 +170,15 @@ namespace OpenSekai.App.UI
                 },
                 BindGridCard,
                 root => _gridCards[root].Release());
-            _gridScroll.onValueChanged.AddListener(_ => MaybeLoadMore());
+            _gridScroll.onValueChanged.AddListener(_ =>
+            {
+                MaybeLoadMore();
+                OnScrollChanged(_gridScroll);
+            });
+
+            _scrollMonitor = Root.gameObject.AddComponent<CoverScrollMonitor>();
+            _scrollMonitor.Initialize(LibraryUi.RootCanvasOf(Root), TickCoverVisibility);
+            _scrollMonitor.enabled = false;
 
             _status = new ServerStatusView(body);
             _searchPanel = new SonolusSearchPanel(screen, session.Address, RunAdvancedSearch);
@@ -178,18 +208,32 @@ namespace OpenSekai.App.UI
 
         internal override void OnShown()
         {
+            _shown = true;
             if (_session.LevelsInfo == null && _infoLoad == null)
             {
                 LoadInfo();
+            }
+            else if (!_homeBuilt && _session.LevelsInfo != null)
+            {
+                BuildHome();
             }
 
             // Back from a level: it may have been downloaded or played since.
             _local = null;
             RefreshLocalState();
+            ResetScrollGate();
+            RequestVisibilitySync();
         }
 
         internal override void OnHidden()
         {
+            _shown = false;
+            CancelAllCoverLoads();
+            if (_scrollMonitor != null)
+            {
+                _scrollMonitor.enabled = false;
+            }
+
             if (!_search.isFocused)
             {
                 return;
@@ -227,6 +271,12 @@ namespace OpenSekai.App.UI
 
         protected override void OnDispose()
         {
+            _shown = false;
+            if (_scrollMonitor != null)
+            {
+                _scrollMonitor.enabled = false;
+            }
+
             Cancel(ref _infoLoad);
             Cancel(ref _listLoad);
             foreach (SonolusLevelCard card in _homeCards)
@@ -443,8 +493,11 @@ namespace OpenSekai.App.UI
                 _grid.SetItemCount(_results.Count, keepScrollPosition: before > 0);
                 if (before == 0)
                 {
+                    ResetScrollGate();
                     PlayGridEnter();
                 }
+
+                RequestVisibilitySync();
 
                 if (_results.Count == 0)
                 {
@@ -586,9 +639,16 @@ namespace OpenSekai.App.UI
 
             if (home)
             {
+                CancelCoverLoads(_gridCards.Values);
                 _status.Hide();
             }
+            else
+            {
+                CancelCoverLoads(_homeCards);
+            }
 
+            ResetScrollGate();
+            RequestVisibilitySync();
             UpdatePageInfo();
         }
 
@@ -623,6 +683,9 @@ namespace OpenSekai.App.UI
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Forward);
             LibraryWidgets.Outline((Image)all.targetGraphic, 36f);
             LibraryWidgets.Place((RectTransform)all.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(300f, 72f));
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_homeContent);
+            ResetScrollGate();
+            RequestVisibilitySync();
             UpdatePageInfo();
         }
 
@@ -780,6 +843,262 @@ namespace OpenSekai.App.UI
             }
 
             _searchPanel.Open();
+        }
+
+        // ---------------------------------------------------------------- cover visibility and scroll gate
+
+        private ScrollRect ActiveScroll => _mode == Mode.Home ? _homeScroll : _gridScroll;
+
+        private void ResetScrollGate()
+        {
+            _fastScrolling = false;
+            _settleElapsed = 0f;
+            _trackedScroll = ActiveScroll;
+            _hasScrollSample = _trackedScroll != null && _trackedScroll.content != null;
+            if (_hasScrollSample)
+            {
+                _lastScrollY = _trackedScroll.content.anchoredPosition.y;
+                _lastScrollSampleTime = Time.unscaledTimeAsDouble;
+            }
+        }
+
+        private void RequestVisibilitySync()
+        {
+            if (!_shown)
+            {
+                return;
+            }
+
+            _needsVisibilitySync = true;
+            if (_scrollMonitor != null)
+            {
+                _scrollMonitor.enabled = true;
+            }
+        }
+
+        private void OnScrollChanged(ScrollRect scroll)
+        {
+            if (!_shown || scroll != ActiveScroll || scroll == null || scroll.content == null)
+            {
+                return;
+            }
+
+            float speed = SampleScrollSpeed(scroll);
+            if (speed >= FAST_SCROLL_SPEED)
+            {
+                if (!_fastScrolling)
+                {
+                    _fastScrolling = true;
+                    CancelActiveCoverLoads();
+                }
+
+                _settleElapsed = 0f;
+            }
+            else if (_fastScrolling && speed > STOP_SCROLL_SPEED)
+            {
+                _settleElapsed = 0f;
+            }
+
+            _needsVisibilitySync = true;
+            if (_scrollMonitor != null)
+            {
+                _scrollMonitor.enabled = true;
+            }
+        }
+
+        private void TickCoverVisibility()
+        {
+            if (!_shown)
+            {
+                _scrollMonitor.enabled = false;
+                return;
+            }
+
+            ScrollRect scroll = ActiveScroll;
+            if (scroll == null || scroll.content == null || scroll.viewport == null)
+            {
+                _scrollMonitor.enabled = false;
+                return;
+            }
+
+            float speed = SampleScrollSpeed(scroll);
+            if (speed >= FAST_SCROLL_SPEED)
+            {
+                if (!_fastScrolling)
+                {
+                    _fastScrolling = true;
+                    CancelActiveCoverLoads();
+                }
+
+                _settleElapsed = 0f;
+                return;
+            }
+
+            if (_fastScrolling)
+            {
+                if (speed > STOP_SCROLL_SPEED)
+                {
+                    _settleElapsed = 0f;
+                    return;
+                }
+
+                _settleElapsed += Time.unscaledDeltaTime;
+                if (_settleElapsed < SCROLL_SETTLE_SECONDS)
+                {
+                    return;
+                }
+
+                _fastScrolling = false;
+                _settleElapsed = 0f;
+                _needsVisibilitySync = true;
+            }
+
+            if (_needsVisibilitySync)
+            {
+                if (SyncVisibleCovers(scroll))
+                {
+                    _needsVisibilitySync = false;
+                }
+                else
+                {
+                    return;
+                }
+            }
+
+            if (speed <= STOP_SCROLL_SPEED)
+            {
+                _scrollMonitor.enabled = false;
+            }
+        }
+
+        private float SampleScrollSpeed(ScrollRect scroll)
+        {
+            float currentY = scroll.content.anchoredPosition.y;
+            double now = Time.unscaledTimeAsDouble;
+            float speed = Mathf.Abs(scroll.velocity.y);
+            if (_hasScrollSample && _trackedScroll == scroll)
+            {
+                double dt = now - _lastScrollSampleTime;
+                if (dt > 0.0001d)
+                {
+                    float deltaSpeed = Mathf.Abs(currentY - _lastScrollY) / (float)dt;
+                    if (deltaSpeed > speed)
+                    {
+                        speed = deltaSpeed;
+                    }
+                }
+            }
+
+            _trackedScroll = scroll;
+            _lastScrollY = currentY;
+            _lastScrollSampleTime = now;
+            _hasScrollSample = true;
+            return speed;
+        }
+
+        private bool SyncVisibleCovers(ScrollRect scroll)
+        {
+            RectTransform viewport = scroll.viewport;
+            if (viewport == null || !viewport.gameObject.activeInHierarchy)
+            {
+                return false;
+            }
+
+            viewport.GetWorldCorners(_viewportCorners);
+            float viewMinX = _viewportCorners[0].x;
+            float viewMinY = _viewportCorners[0].y;
+            float viewMaxX = _viewportCorners[2].x;
+            float viewMaxY = _viewportCorners[2].y;
+            if (viewMaxY <= viewMinY || viewMaxX <= viewMinX)
+            {
+                return false;
+            }
+
+            if (_mode == Mode.Home)
+            {
+                for (int i = 0; i < _homeCards.Count; i++)
+                {
+                    SonolusLevelCard card = _homeCards[i];
+                    card.SetCoverVisible(IsCardInViewport(card, viewMinX, viewMinY, viewMaxX, viewMaxY));
+                }
+            }
+            else
+            {
+                foreach (SonolusLevelCard card in _gridCards.Values)
+                {
+                    card.SetCoverVisible(IsCardInViewport(card, viewMinX, viewMinY, viewMaxX, viewMaxY));
+                }
+            }
+
+            return true;
+        }
+
+        private bool IsCardInViewport(SonolusLevelCard card, float viewMinX, float viewMinY, float viewMaxX, float viewMaxY)
+        {
+            if (card.Level == null || !card.Root.gameObject.activeInHierarchy)
+            {
+                return false;
+            }
+
+            card.Root.GetWorldCorners(_cardCorners);
+            float minX = _cardCorners[0].x;
+            float minY = _cardCorners[0].y;
+            float maxX = _cardCorners[2].x;
+            float maxY = _cardCorners[2].y;
+            if (maxY <= minY || maxX <= minX)
+            {
+                return false;
+            }
+
+            return maxY > viewMinY && minY < viewMaxY && maxX > viewMinX && minX < viewMaxX;
+        }
+
+        private void CancelActiveCoverLoads()
+        {
+            if (_mode == Mode.Home)
+            {
+                CancelCoverLoads(_homeCards);
+            }
+            else
+            {
+                CancelCoverLoads(_gridCards.Values);
+            }
+        }
+
+        private void CancelAllCoverLoads()
+        {
+            CancelCoverLoads(_homeCards);
+            CancelCoverLoads(_gridCards.Values);
+        }
+
+        private static void CancelCoverLoads(IEnumerable<SonolusLevelCard> cards)
+        {
+            foreach (SonolusLevelCard card in cards)
+            {
+                card.SetCoverVisible(false);
+            }
+        }
+
+        private sealed class CoverScrollMonitor : MonoBehaviour
+        {
+            private Canvas _rootCanvas;
+            private Action _tick;
+
+            internal void Initialize(Canvas rootCanvas, Action tick)
+            {
+                _rootCanvas = rootCanvas;
+                _tick = tick;
+            }
+
+            private void LateUpdate()
+            {
+                if (_rootCanvas != null && !LibraryUi.IsShown(_rootCanvas))
+                {
+                    return;
+                }
+
+                _tick?.Invoke();
+            }
         }
 
         private static void Cancel(ref CancellationTokenSource source)
