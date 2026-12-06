@@ -132,32 +132,63 @@ namespace OpenSekai.Tests.Core
             Assert.That(missing, Is.Empty);
         }
 
-        // A level's note styles (sekai/lib/note_style.py) recolour a note: the colour picks the art, the shape stays.
+        // A level's note styles (sekai/lib/note_style.py) recolour a note from its luminance while keeping its shape.
         [Test]
-        public void StyledNotesUseTheirColoursArt()
+        public void StyledNotesKeepTheirShapeAndRecolourInAllEightColours()
         {
-            Assert.That(Cell("Sekai Normal Note Left Red"), Is.EqualTo(SkinPiece.FlickNote));
-            Assert.That(Cell("Sekai Critical Flick Note Middle Green"), Is.EqualTo(SkinPiece.HoldNote));
-            Assert.That(Cell("Sekai Slide Note Right Yellow"), Is.EqualTo(SkinPiece.CriticalNote));
-            Assert.That(Cell("Sekai Normal Note Left Purple"), Is.EqualTo(SkinPiece.DamageNote));
-            Assert.That(Cell("Sekai Critical Note Left Cyan"), Is.EqualTo(SkinPiece.TapNote));
-            Assert.That(Cell("Sekai Normal Trace Note Middle Yellow"), Is.EqualTo(SkinPiece.CriticalTraceNote));
-            Assert.That(Cell("Sekai Critical Trace Note Middle Red"), Is.EqualTo(SkinPiece.FlickTraceNote));
-            Assert.That(Cell("Sekai Slide Note Left Neutral"), Is.EqualTo(SkinPiece.HoldNote), "neutral is the note's own");
-            Assert.That(SonolusSpriteStyle.For("Sekai Normal Note Left Red").Kind, Is.EqualTo(SonolusSpriteKind.BodyLeft));
-            Assert.That(SonolusSpriteStyle.For("Sekai Normal Trace Note Right Green").Slim, Is.True);
+            var red = SonolusSpriteStyle.For("Sekai Normal Note Left Red");
+            Assert.That((SkinPiece)red.Region, Is.EqualTo(SkinPiece.TapNote));
+            Assert.That(red.Kind, Is.EqualTo(SonolusSpriteKind.BodyLeft));
+            Assert.That(red.Recolor, Is.True);
+            Assert.That(red.R, Is.GreaterThan(0.9f));
+
+            var green = SonolusSpriteStyle.For("Sekai Critical Flick Note Middle Green");
+            Assert.That((SkinPiece)green.Region, Is.EqualTo(SkinPiece.CriticalNote));
+            Assert.That(green.Recolor, Is.True);
+            Assert.That(green.G, Is.GreaterThan(0.9f));
+
+            var neutral = SonolusSpriteStyle.For("Sekai Slide Note Left Neutral");
+            Assert.That((SkinPiece)neutral.Region, Is.EqualTo(SkinPiece.HoldNote));
+            Assert.That(neutral.Recolor, Is.True, "neutral is greyscale/white, not the note's default colour");
+            Assert.That((neutral.R, neutral.G, neutral.B), Is.EqualTo((0.5f, 0.5f, 0.5f)));
 
             var black = SonolusSpriteStyle.For("Sekai Flick Note Middle Black");
-            Assert.That(black.Region, Is.EqualTo((int)SkinPiece.TapNote));
-            Assert.That(black.R, Is.LessThan(0.5f), "darkened");
+            Assert.That((SkinPiece)black.Region, Is.EqualTo(SkinPiece.FlickNote));
+            Assert.That(black.Recolor, Is.True);
+            Assert.That((black.R, black.G, black.B), Is.EqualTo((0.16f, 0.16f, 0.16f)));
 
-            var arrow = SonolusSpriteStyle.For("Sekai Flick Arrow Up 3 Yellow");
-            Assert.That(arrow.IsDrawn, Is.True);
-            Assert.That(arrow.Region, Is.EqualTo(NextSekaiSkinLayout.ArrowIndex(3, false, true)));
-            Assert.That(SonolusSpriteStyle.For("Sekai Critical Flick Arrow Down Left 2 Red").Region,
-                Is.EqualTo(NextSekaiSkinLayout.ArrowIndex(2, true, false)));
-            Assert.That(SonolusSpriteStyle.For("Sekai Flick Arrow Up 4 Neutral").Region,
-                Is.EqualTo(NextSekaiSkinLayout.ArrowIndex(4, false, false)));
+            var plain = SonolusSpriteStyle.For("Sekai Normal Note Left");
+            Assert.That(plain.Recolor, Is.False);
+
+            var trace = SonolusSpriteStyle.For("Sekai Normal Trace Note Right Green");
+            Assert.That(trace.Slim, Is.True);
+            Assert.That(trace.Recolor, Is.True);
+
+            var arrowYellow = SonolusSpriteStyle.For("Sekai Flick Arrow Up 3 Yellow");
+            Assert.That(arrowYellow.IsDrawn, Is.True);
+            Assert.That(arrowYellow.Region, Is.EqualTo(NextSekaiSkinLayout.ArrowIndex(3, false, false)));
+            Assert.That(arrowYellow.Recolor, Is.True);
+            var arrowNeutral = SonolusSpriteStyle.For("Sekai Flick Arrow Up 4 Neutral");
+            Assert.That(arrowNeutral.Recolor, Is.True);
+            Assert.That((arrowNeutral.R, arrowNeutral.G, arrowNeutral.B), Is.EqualTo((0.5f, 0.5f, 0.5f)));
+
+            var diamondBlack = SonolusSpriteStyle.For("Sekai Critical Slide Diamond Black");
+            Assert.That((SkinPiece)diamondBlack.Region, Is.EqualTo(SkinPiece.CriticalNode));
+            Assert.That(diamondBlack.Recolor, Is.True);
+            Assert.That((diamondBlack.R, diamondBlack.G, diamondBlack.B), Is.EqualTo((0.16f, 0.16f, 0.16f)));
+            Assert.That(SonolusSpriteStyle.For("Sekai Diamond Green").Recolor, Is.False, "legacy default name stays untinted");
+
+            var connNormal = SonolusSpriteStyle.For("Sekai Normal Active Slide Connection Normal Black");
+            var connActive = SonolusSpriteStyle.For("Sekai Normal Active Slide Connection Active Black");
+            Assert.That(connNormal.Recolor, Is.True);
+            Assert.That(connActive.Recolor, Is.True);
+            Assert.That(connActive.Y0, Is.LessThan(connNormal.Y0), "styled active connection still selects the held band");
+
+            var guideNeutral = SonolusSpriteStyle.For("Sekai Guide Neutral");
+            var guideBlack = SonolusSpriteStyle.For("Sekai Guide Black");
+            Assert.That(guideNeutral.A, Is.EqualTo(1f), "guide alpha comes from the engine's draw call");
+            Assert.That(guideBlack.A, Is.EqualTo(1f));
+            Assert.That((guideBlack.R, guideBlack.G, guideBlack.B), Is.EqualTo((0f, 0f, 0f)));
 
             Assert.That(SonolusSkinMap.LayerOf("Sekai Normal Note Left Red"), Is.EqualTo(SonolusDrawLayer.Note));
             Assert.That(SonolusSkinMap.LayerOf("Sekai Slide Note Middle Neutral"), Is.EqualTo(SonolusDrawLayer.Note));
@@ -200,7 +231,7 @@ namespace OpenSekai.Tests.Core
             Assert.That(Cell("Sekai Normal Note Left"), Is.EqualTo(SkinPiece.TapNote));
             Assert.That(Cell("Sekai Critical Note Middle"), Is.EqualTo(SkinPiece.CriticalNote));
             Assert.That(Cell("Sekai Flick Note Right"), Is.EqualTo(SkinPiece.FlickNote));
-            Assert.That(Cell("Sekai Down Flick Note Left Neutral"), Is.EqualTo(SkinPiece.FlickNote));
+            Assert.That(Cell("Sekai Down Flick Note Left"), Is.EqualTo(SkinPiece.FlickNote));
             Assert.That(Cell("Sekai Slide Note Left"), Is.EqualTo(SkinPiece.HoldNote));
             Assert.That(Cell("Sekai Critical Slide Note Left"), Is.EqualTo(SkinPiece.CriticalNote));
             Assert.That(Cell("Sekai Normal Trace Note Left"), Is.EqualTo(SkinPiece.TraceNote));
@@ -301,7 +332,7 @@ namespace OpenSekai.Tests.Core
             Assert.That(batch.Count, Is.EqualTo(7));
             var order = batch.Order.Take(batch.Count).ToArray();
             Assert.That(order, Is.EqualTo(new[] { 6, 1, 3, 4, 5, 0, 2 }));
-            Assert.That(batch.Colors[2 * 4 + 3], Is.EqualTo(Math.Round(255 * 0.4f * 0.5)).Within(1));
+            Assert.That(batch.Colors[2 * 4 + 3], Is.EqualTo(Math.Round(255 * 0.5)).Within(1));
         }
 
         [Test]
