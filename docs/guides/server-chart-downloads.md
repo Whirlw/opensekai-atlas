@@ -20,7 +20,7 @@
 
 ## Android 网页服务器
 
-点网页服务器后，在内置浏览器中打开它的地址；顶栏的返回按钮先退网页历史，到第一页时回到游戏，系统返回键 / 手势相同，右侧有刷新和关闭。用户自行搜索、登录、完成网站人机验证并点击下载，系统 WebView 的 DownloadListener 将 HTTPS 下载交给 Android DownloadManager。返回游戏后自动解压、验证并刷新曲库，无需再次选择文件。
+点网页服务器后，在内置浏览器中打开它的地址；顶栏的返回按钮先退网页历史，到第一页时回到游戏，系统返回键 / 手势相同，右侧有刷新和关闭。用户自行搜索、登录、完成网站人机验证并点击下载，Android 端由系统 WebView 的 `DownloadListener` 将 HTTPS 下载交给 `DownloadManager`，iOS 端由原生 `WKWebView` 的 `WKNavigationDelegate` 拦截下载并转为 `WKDownload`（`WKDownloadDelegate`）写入应用 `Documents/Downloads/` 目录。返回游戏后自动解压、验证并刷新曲库，无需再次选择文件。
 
 ## Ranked 与 Ranking Score
 

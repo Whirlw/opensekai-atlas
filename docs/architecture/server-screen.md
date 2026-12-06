@@ -97,9 +97,9 @@ Ranked：网页下载时按页面上的分区标签写入判定，键仍是 `os-
 
 ### 网页服务器（WebView）
 
-网页服务器在 Android 的独立 Activity（`ChartBrowserActivity`）里打开，顶栏与游戏同色：**返回**（先退网页历史，到第一页时回到游戏）、站名和状态、刷新、关闭。
-系统返回键 / 返回手势同返回按钮。可导航的范围是该站的 host 及其子域名（OpenSekai 另加其曲包存储域名）；站外链接被拦截并在顶栏提示。
-下载必须由本站页面发起、且为 HTTPS，文件本身可来自 CDN；Cookie 只发给本站 host。下载与导入流程见 [服务器使用指南](../guides/server-chart-downloads.md)。
+网页服务器在 Android 的独立 Activity（`ChartBrowserActivity`）与 iOS 的全屏 `WKWebView` 页面（`Assets/Plugins/iOS/OpenSekaiWebView.mm`）里打开，顶栏与游戏同色：**返回**（先退网页历史，到第一页时回到游戏）、站名和状态、刷新、关闭。
+Android 的系统返回键 / 返回手势与 iOS 的侧滑返回同返回按钮。可导航的范围是该站的 host 及其子域名（OpenSekai 另加其曲包存储域名）；站外链接被拦截并在顶栏提示。
+下载必须由本站页面发起、且为 HTTPS，文件本身可来自 CDN；Android 通过 `DownloadListener` 交给 `DownloadManager`（Cookie 只发给本站 host），iOS 通过 `WKNavigationDelegate` 拦截并转为 `WKDownload`（`WKDownloadDelegate`）写入 `Documents/Downloads/`。下载与导入流程见 [服务器使用指南](../guides/server-chart-downloads.md)。
 编辑器里没有内置 WebView，会用系统浏览器打开网址。
 
 ## 示例

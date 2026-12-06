@@ -302,7 +302,7 @@ namespace OpenSekai.App.UI
                 }
                 else
                 {
-                    ShowToast("iOS 版不支持网页服务器。请在浏览器下载曲包后，从曲库导入。");
+                    ShowToast("当前平台不支持网页服务器。请在浏览器下载曲包后，从曲库导入。");
                     UiSound.Play(UiCue.Error);
                 }
 
