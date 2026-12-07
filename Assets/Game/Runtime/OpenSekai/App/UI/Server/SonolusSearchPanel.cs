@@ -149,7 +149,7 @@ namespace OpenSekai.App.UI
                     case "multi":
                         var chosen = new HashSet<string>(value.Split(','), StringComparer.Ordinal);
                         bool[] flags = _flags[option.Query];
-                        for (int i = 0; i < flags.Length; i++) flags[i] = chosen.Contains(option.Values[i].Name);
+                        for (int i = 0; i < Math.Min(flags.Length, option.Values.Count); i++) flags[i] = chosen.Contains(option.Values[i].Name);
                         break;
                 }
             }
@@ -178,7 +178,7 @@ namespace OpenSekai.App.UI
                 {
                     var chosen = new List<string>();
                     bool[] flags = _flags[option.Query];
-                    for (int i = 0; i < flags.Length; i++)
+                    for (int i = 0; i < Math.Min(flags.Length, option.Values.Count); i++)
                     {
                         if (flags[i])
                         {
@@ -313,7 +313,11 @@ namespace OpenSekai.App.UI
                         titles.Add(SonolusText.Localize(value.Title, _address));
                     }
 
-                    _rows.AddChips(section, label, titles, index => _flags[key][index], (index, on) => _flags[key][index] = on);
+                    // Bounded by the flags this option owns, whatever another option under the same query left.
+                    _rows.AddChips(section, label, titles, index => index < _flags[key].Length && _flags[key][index], (index, on) =>
+                    {
+                        if (index < _flags[key].Length) _flags[key][index] = on;
+                    });
                     break;
                 }
             }

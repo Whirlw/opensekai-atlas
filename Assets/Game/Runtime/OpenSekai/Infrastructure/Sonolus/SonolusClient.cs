@@ -25,11 +25,20 @@ namespace OpenSekai.Infrastructure.Sonolus
         internal bool IsNetworkFailure { get; private set; }
         internal bool IsInvalidResponse { get; private set; }
 
+        /// <summary>
+        /// The server answered, but not with Sonolus data (not JSON, or JSON without what every Sonolus answer has).
+        /// Unlike a limit, a busy server or a refused request, this says the address is not a Sonolus server.
+        /// </summary>
+        internal bool IsNotSonolusData { get; private set; }
+
         internal static SonolusException ConnectionFailure(string error) =>
             new SonolusException("无法连接服务器，请检查网络（" + error + "）。") { IsNetworkFailure = true };
 
         internal static SonolusException InvalidResponse(string message) =>
             new SonolusException(message) { IsInvalidResponse = true };
+
+        internal static SonolusException NotSonolusData() =>
+            new SonolusException("服务器返回的不是 Sonolus 数据，请确认地址。") { IsInvalidResponse = true, IsNotSonolusData = true };
 
         /// <summary>
         /// What a server page shows when a load fails: a request's own message, or, for anything else
@@ -92,7 +101,7 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         public async UniTask<SonolusServerInfo> GetServerInfoAsync(CancellationToken cancellationToken)
         {
-            return SonolusServerInfo.From(await GetJsonAsync("/info", null, cancellationToken));
+            return SonolusServerInfo.From(await GetJsonAsync("/info", null, cancellationToken)) ?? throw SonolusException.NotSonolusData();
         }
 
         public async UniTask<SonolusLevelsInfo> GetLevelsInfoAsync(CancellationToken cancellationToken)
@@ -335,7 +344,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 }
                 catch (Exception)
                 {
-                    throw SonolusException.InvalidResponse("服务器返回的不是 Sonolus 数据，请确认地址。");
+                    throw SonolusException.NotSonolusData();
                 }
             }
         }

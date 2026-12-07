@@ -50,6 +50,50 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(error, Is.Not.Empty);
         }
 
+        // P3-13: a rating past the level cap, missing or not a number is no level, so it never reaches the manifest,
+        // the Ranked verdict or the player's points.
+        [TestCase("35", 35d)]
+        [TestCase("100", 100d)]
+        [TestCase("101", 0d)]
+        [TestCase("1e300", 0d)]
+        [TestCase("-3", 0d)]
+        [TestCase("\"NaN\"", 0d)]
+        [TestCase("null", 0d)]
+        public void ARatingPastTheLevelCapIsNoLevel(string rating, double expected)
+        {
+            SonolusLevel level = SonolusLevel.From(JObject.Parse("{\"name\":\"level\",\"rating\":" + rating + "}"));
+            Assert.That(level.Rating, Is.EqualTo(expected));
+
+            var manifest = new SongPackageManifest { playLevel = int.MaxValue };
+            manifest.Normalize();
+            Assert.That(manifest.playLevel, Is.Zero, "a package already on disk is read the same way");
+        }
+
+        // P2-15: each search query is sent once: a repeated one keeps its first declaration, and empty or reserved
+        // names (type, page, cursor, localization: the client sends those itself) are dropped.
+        [Test]
+        public void SearchFormsKeepTheFirstOfARepeatedQueryAndDropReservedOnes()
+        {
+            var searches = SonolusLevelsInfo.From(JObject.Parse(@"{
+                ""searches"": [{
+                    ""type"": ""advanced"",
+                    ""options"": [
+                        { ""query"": ""tags"", ""type"": ""multi"", ""name"": ""A"", ""values"": [{ ""name"": ""a"" }, { ""name"": ""b"" }, { ""name"": ""c"" }] },
+                        { ""query"": ""tags"", ""type"": ""multi"", ""name"": ""B"", ""values"": [{ ""name"": ""x"" }] },
+                        { ""query"": """", ""type"": ""text"", ""name"": ""empty"" },
+                        { ""query"": ""keywords"", ""type"": ""text"", ""name"": ""#KEYWORDS"" },
+                        { ""query"": ""page"", ""type"": ""text"", ""name"": ""reserved"" },
+                        { ""query"": ""localization"", ""type"": ""text"", ""name"": ""reserved"" },
+                        { ""query"": ""author"", ""type"": ""text"", ""name"": ""Author"" }
+                    ]
+                }]
+            }")).Searches;
+
+            Assert.That(searches.Single().Options.Select(option => option.Query), Is.EqualTo(new[] { "tags", "keywords", "author" }),
+                "keywords is the advanced form's own field; the client adds it only to a quick search");
+            Assert.That(searches.Single().Options[0].Values.Count, Is.EqualTo(3));
+        }
+
         // P2-12: a preview that is the level's music under another name is no preview.
         [TestCase("/music", null, "/music", null, false)]
         [TestCase("/music?v=2", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "/music", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false)]

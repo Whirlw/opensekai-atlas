@@ -80,10 +80,13 @@ namespace OpenSekai.App.Server
         }
 
         /// <summary>
-        /// Whether a failed <c>/sonolus/info</c> request means the address is a website: it answered,
-        /// just not with Sonolus data. A network failure tells nothing, so it is reported instead.
+        /// Whether a failed <c>/sonolus/info</c> request means the address is a website: it answered, just not with
+        /// Sonolus data, or said there is no such endpoint (404, 405, 410). Anything else (a network failure, a busy or
+        /// failing server, rate limiting, an answer over the size limit) tells nothing, so it is reported instead and
+        /// nothing is saved (P2-1).
         /// </summary>
-        internal static bool MeansWebsite(SonolusException exception) => !exception.IsNetworkFailure;
+        internal static bool MeansWebsite(SonolusException exception) =>
+            exception.IsNotSonolusData || exception.Status is 404 or 405 or 410;
 
         // opensekai.com (with or without www) is a website and is added as one without asking it for /sonolus/info.
         internal static bool IsOpenSekaiSite(string address) =>

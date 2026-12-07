@@ -1,6 +1,7 @@
 using OpenSekai.Shared.Storage;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -276,6 +277,9 @@ namespace OpenSekai.Infrastructure.Sonolus
                 throw new SonolusException(reason);
             }
 
+            // Before any request: an update record that cannot be finished would otherwise fail this install only after
+            // everything was downloaded, every time (P2-5).
+            RecoverOrQuarantinePublication();
             SonolusServerAddress server = client.Address;
             await CheckLegacyInstallationAsync(server, level, cancellationToken);
             SongPackage current = FindCurrentPackage(server, level);
@@ -866,7 +870,7 @@ namespace OpenSekai.Infrastructure.Sonolus
         // Phase one publishes the files while the durable index still selects the old edition.
         internal SongPackage PreparePublish(string staging, SonolusServerAddress server, SonolusLevel level, bool ownsDownloadStage = false)
         {
-            RecoverPublication();
+            RecoverOrQuarantinePublication();
             if (File.Exists(_indexPath)) _index = ReadIndexFile(repair: true);
             string previous = FindInstalled(server, level.Name);
             if (previous != null) previous = _packages.RequirePackageDirectory(previous);
@@ -918,6 +922,102 @@ namespace OpenSekai.Infrastructure.Sonolus
             catch (Exception exception)
             {
                 Debug.LogWarning("[Sonolus] Update cleanup will be retried: " + exception.Message);
+            }
+        }
+
+        /// <summary>
+        /// Finishes an interrupted update. A record that can never be finished (unreadable, invalid names, an index that
+        /// disagrees with it, a package it selects that cannot be read) is set aside as <c>.broken-&lt;time&gt;</c> with
+        /// the directories it owns removed, so it stops failing every later install. A disk that cannot be read or
+        /// written now is not the record's fault: that fails this install and leaves the record for next time.
+        /// </summary>
+        internal void RecoverOrQuarantinePublication()
+        {
+            try
+            {
+                RecoverPublication();
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                throw new SonolusException("无法完成上次更新的清理：" + exception.Message);
+            }
+            catch (Exception exception) when (exception is JsonException || exception is InvalidDataException
+                || exception is InvalidOperationException || exception is ArgumentException || exception is NotSupportedException)
+            {
+                QuarantinePublication(exception);
+            }
+        }
+
+        private void QuarantinePublication(Exception reason)
+        {
+            string text;
+            try
+            {
+                text = File.ReadAllText(PendingPath);
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                throw new SonolusException("无法完成上次更新的清理：" + exception.Message);
+            }
+
+            Publication pending = null;
+            try
+            {
+                pending = JsonConvert.DeserializeObject<Publication>(text);
+            }
+            catch (JsonException)
+            {
+            }
+
+            // Set aside first: an interruption while deleting must not leave the record to fail the next install again.
+            string broken = PendingPath + ".broken-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture)
+                + "-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            File.Move(PendingPath, broken);
+            Debug.LogWarning("[Sonolus] Set aside an update record that cannot be finished (" + reason.Message + ") as " + broken
+                + "; it read: " + text);
+            DeleteDownloadStageOf(pending);
+            DeleteIncomingOf(pending);
+        }
+
+        private void DeleteDownloadStageOf(Publication pending)
+        {
+            if (pending?.DownloadStage == null) return;
+            string stage = Path.Combine(_stagingRoot, pending.DownloadStage);
+            try
+            {
+                if (!Guid.TryParseExact(pending.DownloadStage, "N", out _)) throw new InvalidDataException("无效的暂存目录。");
+                SongPackageStorage.RejectReparsePoint(_stagingRoot);
+                SongPackageManager.DeleteOwnedTree(stage);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("[Sonolus] Left the download stage " + stage + " of a set-aside update: " + exception.Message);
+            }
+        }
+
+        // The new edition is the update's own only while it carries the update's stamp and no index row selects it.
+        private void DeleteIncomingOf(Publication pending)
+        {
+            if (pending?.Incoming == null) return;
+            string incoming = pending.Incoming;
+            try
+            {
+                if (!Guid.TryParseExact(pending.Id, "N", out Guid operation)) throw new InvalidDataException("更新记录无效。");
+                incoming = PackagePath(pending.Incoming);
+                if (!HasStamp(incoming, pending.Id)) throw new InvalidDataException("目录没有本次更新的标记。");
+                foreach (var record in ReadIndexFile().Values)
+                {
+                    if (_packages.PathsEqual(record.Directory, incoming)) throw new InvalidDataException("下载索引仍在使用它。");
+                }
+
+                string retired = _packages.ImportStagingPath(operation);
+                Directory.Move(incoming, retired);
+                SongPackageManager.DeleteOwnedTree(retired);
+                _packages.RefreshCachedDirectory(incoming);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("[Sonolus] Left the package " + incoming + " of a set-aside update: " + exception.Message);
             }
         }
 

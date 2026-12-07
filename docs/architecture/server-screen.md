@@ -34,7 +34,7 @@
 | `App/Server/ServerRegistry.cs` | 保存的服务器（`persistentDataPath/servers.json`），只有玩家自己添加的；游戏不内置任何服务器 |
 | `App/UI/Server/ServerScreen.cs` | 相机、Canvas、背景光晕、页面栈与滑动、模态层与下拉层、提示条、幕布；`ServerPage` 基类、`SonolusSession` |
 | `App/UI/Server/ServerListPage.cs` | 服务器卡片网格（沿用首页卡片框）、⋯ 菜单（打开 / 编辑 / 移除） |
-| `App/Server/ServerAddressClassifier.cs` | 不用选类型：按地址判断 Sonolus 链接、opensekai.com（直接算网站）、需要询问的地址和不可用的地址；询问失败时只有网络错误不算网站 |
+| `App/Server/ServerAddressClassifier.cs` | 不用选类型：按地址判断 Sonolus 链接、opensekai.com（直接算网站）、需要询问的地址和不可用的地址；询问失败时只有「答了但不是 Sonolus 数据」（不是 JSON，或 `/sonolus/info` 没有 `buttons` 数组）和 404 / 405 / 410 算网站；限流、5xx、超时、超过大小上限和本地限流都只显示错误，不保存 |
 | `App/UI/Server/ServerAddPanel.cs` | 添加服务器卡：地址、名称；需要时先请求 `/sonolus/info`，是 Sonolus 服务器就验证并取默认名称。「编辑」复用同一张卡（`OpenEdit`），经 `ServerRegistry.TryUpdate` 原位保存，换了地址的服务器清掉旧的高级筛选 |
 | `App/UI/Server/SonolusBrowsePage.cs` | 首页栏目（栏目标题下两列谱面卡）、全部谱面与搜索结果（两列虚拟列表，滚到底自动加载下一页）、快速搜索、筛选；按本地曲包记录的来源匹配已下载与 AP / FC（`LocalRecords`）；只为当前视口内的卡片请求封面，快速滑动期间不发新的封面请求、丢掉还在排队的（已发出的照常下完存进缓存），停稳后再请求当前屏幕内的封面 |
 | `App/UI/Server/SonolusSearchPanel.cs` | 按服务器 `searches` 声明生成的高级搜索表单 |
@@ -66,7 +66,7 @@
 - **RANKED**：按 `ChartRankCache.IsRankedLevel` 从列表数据直接算（Sbuga 全部、UntitledCharts 的精选与聚光推荐、社区名单），与详情页一致。
 - **已下载与 AP / FC**：曲库缓存里每个曲包的 `sonolus-source.json` 记了服务器和谱面名，按它匹配本服务器的谱面；同一谱面有多份时取最好的 AP / FC，成绩来自内存中的游玩记录汇总。下载索引（`sonolus-downloads.json`）认得的副本也算已下载。从详情页返回时重新匹配。只临时游玩、没有下载的谱面没有本地曲包，不显示 AP / FC。
 
-`pageCount < 0` 的服务器按 cursor 分页。提交的高级搜索条件按服务器保存在 `servers.json` 的 `advancedSearch` 中，打开表单时按服务器当前声明恢复。高级搜索支持 `text`、`textArea`、`slider`、`toggle`、`select`、`multi`；其它类型（如 `serverItem`）不显示也不发送。
+`pageCount < 0` 的服务器按 cursor 分页。提交的高级搜索条件按服务器保存在 `servers.json` 的 `advancedSearch` 中，打开表单时按服务器当前声明恢复。高级搜索支持 `text`、`textArea`、`slider`、`toggle`、`select`、`multi`；其它类型（如 `serverItem`）不显示也不发送。同一表单里 `query` 重名时只保留第一个；空名和客户端自己会发的参数（`type`、`page`、`cursor`、`localization`）丢掉。`keywords` 不算保留名：客户端只在快速搜索时自己加它，服务器的高级表单常声明它（#KEYWORDS）。
 
 UntitledCharts 实测（2026-11-18）：`levels/info` 有 4 个栏目（Random Staff Pick、#NEWEST、#RANDOM、#POPULAR）和一个 14 字段的 `advanced` 表单；列表 1557 页；详情含 7 个排行榜。
 
@@ -74,6 +74,7 @@ UntitledCharts 实测（2026-11-18）：`levels/info` 有 4 个栏目（Random S
 
 接受 NextRUSH+（`NextRUSH_P`）、Sbuga Next RUSH（`next-rush`）和 Next SEKAI 官方服（`coconut-next-sekai-1`）。后者在读取音乐前使用游玩加载器检查普通谱，详情页会显示音符高度等具体限制；带动态舞台的谱面在 `NextSekaiEngineSwitch` 打开时（默认打开）跳过这一检查，交给 Next SEKAI 引擎游玩；关闭开关时这类谱面仍按「动态舞台」拒绝。其它引擎在详情页标明原因并禁用下载。
 上限：谱面数据 32 MiB、音乐 256 MiB、封面 16 MiB；有 hash 的资源逐个校验 SHA-1，失败不入库。
+`rating` 不在 (0, 100] 内（含缺失和 NaN）时读作 0，不夹到上限，manifest 的 `playLevel` 和 Ranked 判定都从这里取值；0 级谱面不计 Best 30、金币和等级成就（见[成就规则](../reference/achievement-rules.md#演奏记录怎样计数)）。
 暂存目录在 `temporaryCachePath/SonolusStaging/<随机>`，谱面能解析后才交给 `ImportFolder`，结束即删除。
 音乐只请求一次，直接写到 `SonolusStaging/downloads/<随机>` 文件，在文件上校验 SHA-1、识别格式，再移进暂存目录，不在内存里整份持有；临时游玩也从同一文件解码。`downloads` 里超过一天的残留文件在下次下载时清掉。
 
@@ -93,6 +94,7 @@ sonolus-source.json    服务器地址、name、version、引擎、各资源 has
 谱面或音乐的 SHA-1 不符、而玩家选择保留时，索引记为需要修复，详情页显示「重新下载」。封面是可选的，保留不符的封面不算需要修复。重新下载时，已经符合 SHA-1 的部分直接复用，只向服务器重新请求不符的部分；拿不到新封面时沿用曲包原来的封面。
 「更新」和缺文件的重新下载同样按文件逐个复用：声明没变的部分照修复的规则复用；声明变了的（如新版本）只在服务器声明了 SHA-1、且已有文件与之一致时复用，没有 SHA-1 就重新下载。只改了封面的更新只请求封面，曲包原来的封面与声明的 SHA-1 一致时也直接拿来用。如果服务器再次给出完全相同的字节，说明是服务器的声明有误，再下载也不会变好：这次不再询问，也不再标记为需要修复，谱面仍按未核验处理（不计 Ranked）。临时游玩时保留的不符数据同样按部分复用。在索引记录修复状态之前安装的曲包，第一次打开详情页时只核对谱面和音乐，结果写回索引，之后不再重复计算。
 复制开始前，安装器将本次更新的新旧目录和操作标识写入 `sonolus-downloads.json.pending`。应用启动时按磁盘上的下载索引恢复：索引尚未切换就保留旧包，已切换就保留新包。清理仅针对本次更新标记的目录和专用暂存区，曲库缓存同步后才移除更新记录。
+每次下载在发出任何请求之前先做这一步恢复。记录本身无法完成时（读不出、名称无效、与索引不一致、选中的曲包读不出），改名为 `.pending.broken-<时间>` 放到一边，原文写进日志，删掉它拥有的暂存目录，以及带本次更新标记、又没有索引行引用的新目录，然后继续安装；玩家原有的曲包不动。磁盘暂时读写失败不算记录的问题，这次安装报错，记录留到下次。
 
 下载可随时取消；能否播放仍以 [NextRUSH+ 原生加载](native-next-rush.md) 的兼容范围为准，不兼容的谱面在开局时报原因。
 

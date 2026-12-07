@@ -219,6 +219,49 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             }
         }
 
+        // P2-5: an update record that can never be finished is set aside before any request, with the directories it
+        // owns, instead of failing every later install after the whole level was downloaded.
+        [Test]
+        public void AnUpdateRecordTheIndexDisagreesWithIsSetAsideWithWhatItOwns()
+        {
+            var installer = CreateInstaller();
+            SongPackage old = installer.PublishPackage(StagePackage(withCover: true), _server, Level());
+            string downloads = Directory.CreateDirectory(Path.Combine(_root, "staging")).FullName;
+            string download = Path.Combine(downloads, Guid.NewGuid().ToString("N"));
+            Directory.Move(StagePackage(withCover: true), download);
+            SongPackage incoming = installer.PreparePublish(download, _server, Level(bgmHash: "new-music"), ownsDownloadStage: true);
+            File.WriteAllText(Path.Combine(_indexDirectory, "sonolus-downloads.json"), "{}");
+
+            CreateInstaller().RecoverOrQuarantinePublication();
+
+            Assert.That(File.Exists(Path.Combine(_indexDirectory, "sonolus-downloads.json.pending")), Is.False);
+            Assert.That(Directory.GetFiles(_indexDirectory, "sonolus-downloads.json.pending.broken-*"), Has.Length.EqualTo(1));
+            Assert.That(Directory.Exists(incoming.RootDirectory), Is.False, "the edition the update was adding is its own");
+            Assert.That(Directory.Exists(download), Is.False);
+            Assert.That(File.Exists(old.ManifestPath), Is.True, "the copy the player had is left alone");
+        }
+
+        [UnityTest]
+        public IEnumerator AnUnreadableUpdateRecordIsSetAsideAndTheInstallGoesOn() => UniTask.ToCoroutine(async () =>
+        {
+            var server = SonolusServerAddress.Parse("sonolus.sbuga.com");
+            var details = ServedLevel(server, out string rankKey, chartHash: SonolusLevelInstaller.Sha1Hex(_servedChart));
+            Directory.CreateDirectory(_indexDirectory);
+            string pending = Path.Combine(_indexDirectory, "sonolus-downloads.json.pending");
+            File.WriteAllText(pending, "{ not json");
+            try
+            {
+                SongPackage package = await InstallServedAsync(server, details, null);
+                Assert.That(File.ReadAllBytes(package.ScorePath), Is.EqualTo(_servedChart));
+                Assert.That(File.Exists(pending), Is.False);
+                Assert.That(Directory.GetFiles(_indexDirectory, "sonolus-downloads.json.pending.broken-*"), Has.Length.EqualTo(1));
+            }
+            finally
+            {
+                ForgetRank(rankKey);
+            }
+        });
+
         [Test]
         public void UnreadableIndexDefersCleanupUntilTheSelectedEditionCanBeVerified()
         {

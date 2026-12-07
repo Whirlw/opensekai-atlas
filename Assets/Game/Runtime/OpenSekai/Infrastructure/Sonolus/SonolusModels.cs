@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Newtonsoft.Json.Linq;
+using OpenSekai.Shared.Packages;
 
 namespace OpenSekai.Infrastructure.Sonolus
 {
@@ -166,7 +167,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 Name = name,
                 Source = Json.String(value, "source"),
                 Version = (int)Json.Number(value, "version"),
-                Rating = Json.Number(value, "rating"),
+                Rating = RatingOf(value),
                 Title = Json.Text(value, "title") ?? name,
                 Artists = Json.Text(value, "artists") ?? string.Empty,
                 Author = Json.Text(value, "author") ?? string.Empty,
@@ -180,6 +181,14 @@ namespace OpenSekai.Infrastructure.Sonolus
                 Data = SonolusSrl.From(value["data"]),
                 Raw = value
             };
+        }
+
+        // A rating past the level cap (or none, or NaN) is no level: it would otherwise be written into the manifest
+        // and the Ranked verdict, and from there into points, coins and achievements (P3-13).
+        private static double RatingOf(JObject value)
+        {
+            double rating = Json.Number(value, "rating");
+            return rating > 0 && rating <= SongPackageManifest.MAX_PLAY_LEVEL ? rating : 0;
         }
 
         private static bool IsTheMusic(SonolusSrl preview, SonolusSrl bgm)
@@ -383,6 +392,12 @@ namespace OpenSekai.Infrastructure.Sonolus
         public string Icon { get; private set; }
         public IReadOnlyList<SonolusSearchOption> Options { get; private set; }
 
+        /// <summary>
+        /// Parameters the client adds to an advanced search itself. <c>keywords</c> is not one of them: the client sends
+        /// it only for a quick search, and servers declare it in their advanced forms (#KEYWORDS).
+        /// </summary>
+        private static readonly string[] _reservedQueries = { "type", "page", "cursor", "localization" };
+
         internal static List<SonolusSearch> ListFrom(JToken token)
         {
             var searches = new List<SonolusSearch>();
@@ -398,14 +413,20 @@ namespace OpenSekai.Infrastructure.Sonolus
                     continue;
                 }
 
+                // Each query is sent once: a repeated one keeps the first, and an empty or reserved one (the client
+                // sends those itself) is dropped (P2-15).
                 var options = new List<SonolusSearchOption>();
+                var queries = new HashSet<string>(StringComparer.Ordinal);
                 if (value["options"] is JArray list)
                 {
                     foreach (JToken option in list)
                     {
                         if (option is JObject field)
                         {
-                            options.Add(SonolusSearchOption.From(field));
+                            SonolusSearchOption parsed = SonolusSearchOption.From(field);
+                            if (string.IsNullOrEmpty(parsed.Query) || Array.IndexOf(_reservedQueries, parsed.Query) >= 0
+                                || !queries.Add(parsed.Query)) continue;
+                            options.Add(parsed);
                         }
                     }
                 }
@@ -439,19 +460,23 @@ namespace OpenSekai.Infrastructure.Sonolus
         /// <summary>False when the server's button list leaves levels out.</summary>
         public bool HasLevels { get; private set; }
 
+        /// <returns>
+        /// Null unless the answer has the one thing every Sonolus <c>/info</c> has, a <c>buttons</c> array (some real
+        /// servers leave out <c>title</c>): any other JSON is not a Sonolus server.
+        /// </returns>
         public static SonolusServerInfo From(JToken token)
         {
-            var value = token as JObject ?? new JObject();
-            bool hasLevels = true;
-            if (value["buttons"] is JArray buttons)
+            if (!(token is JObject value) || !(value["buttons"] is JArray buttons))
             {
-                hasLevels = false;
-                foreach (JToken button in buttons)
+                return null;
+            }
+
+            bool hasLevels = false;
+            foreach (JToken button in buttons)
+            {
+                if (button is JObject entry && Json.String(entry, "type") == "level")
                 {
-                    if (button is JObject entry && Json.String(entry, "type") == "level")
-                    {
-                        hasLevels = true;
-                    }
+                    hasLevels = true;
                 }
             }
 
