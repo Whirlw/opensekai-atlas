@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -94,6 +95,42 @@ namespace OpenSekai.Tests.PlayMode
             {
                 add.Dispose();
                 actions.Dispose();
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AListChangedWhileItsCardsAreBuiltStartsOverInsteadOfAddingASecondSet()
+        {
+            var screen = ServerScreen.Create();
+            var registry = new ServerRegistry(_root);
+            screen.Registry = registry;
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.That(registry.TryAdd(ServerKind.Sonolus, "S" + i, "https://s" + i + ".example", out string error), Is.Not.Null, error);
+            }
+
+            var list = new ServerListPage(screen);
+            try
+            {
+                screen.SetPresented(true, false);
+                IEnumerator<object> build = list.Build().GetEnumerator();
+                // Past the page's own steps and into its cards, with the cascade running over them.
+                for (int i = 0; i < 6; i++) Assert.That(build.MoveNext(), Is.True);
+                list.PlayEnter();
+
+                Assert.That(registry.TryAdd(ServerKind.Sonolus, "S4", "https://s4.example", out string added), Is.Not.Null, added);
+                while (build.MoveNext()) { }
+                for (int i = 0; i < 10; i++) yield return null;
+
+                string[] cards = list.Root.GetComponentsInChildren<RectTransform>(true)
+                    .Where(rect => rect.name.StartsWith("Server-", StringComparison.Ordinal))
+                    .Select(rect => rect.name).ToArray();
+                Assert.That(cards, Is.EquivalentTo(registry.Servers.Select(server => "Server-" + server.Id)), "one card a server, no leftovers");
+            }
+            finally
+            {
+                list.Dispose();
                 UnityEngine.Object.Destroy(screen.gameObject);
             }
         }

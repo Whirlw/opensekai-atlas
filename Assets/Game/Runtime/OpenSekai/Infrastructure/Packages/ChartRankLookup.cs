@@ -96,7 +96,8 @@ namespace OpenSekai.Infrastructure.Packages
             }
             catch (SonolusException e)
             {
-                answered = !e.IsNetworkFailure;
+                // Refused here while the host's pause runs (P2-17): unsent, so it starts no wait of its own.
+                answered = !e.IsNetworkFailure && !e.IsLocalRefusal;
                 return new RankCheck(RankCheckOutcome.RetryLater, e.Message.TrimEnd('。'));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)

@@ -74,13 +74,39 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             File.WriteAllBytes(Path.Combine(_root, wrong.Sha1 + ".mp3"), bytes);
 
             Assert.That(cache.Find(_server, kept), Is.Null);
-            Assert.That(cache.HasLegacy(kept), Is.True);
-            string adopted = cache.AdoptLegacy(kept);
+            Assert.That(cache.HasLegacy(_server, kept), Is.True);
+            string adopted = cache.AdoptLegacy(_server, kept);
             Assert.That(adopted, Is.EqualTo(Path.Combine(_root, kept.VerifiedCacheKey + ".ogg")));
             Assert.That(cache.Find(_server, kept), Is.EqualTo(adopted));
 
-            Assert.That(cache.AdoptLegacy(wrong), Is.Null);
-            Assert.That(cache.HasLegacy(wrong), Is.False, "a kept clip that is not the declared one is deleted");
+            Assert.That(cache.AdoptLegacy(_server, wrong), Is.Null);
+            Assert.That(cache.HasLegacy(_server, wrong), Is.False, "a kept clip that is not the declared one is deleted");
+        }
+
+        // P3-6: 1.1.3 named a clip without a hex hash by its URL (url-<SHA-256 prefix>); that family is taken over too.
+        [Test]
+        public void AClipThe113CacheKeptUnderItsUrlIsTakenOver()
+        {
+            var cache = new SonolusPreviewCache(_root);
+            byte[] bytes = { 4, 5, 6 };
+            var unhashed = new SonolusSrl(null, "/clips/a.mp3");
+            var declared = new SonolusSrl("not-hex", "/clips/b.mp3");
+            Directory.CreateDirectory(_root);
+            string first = cache.LegacyUrlPathOf(_server, unhashed, ".mp3");
+            string second = cache.LegacyUrlPathOf(_server, declared, ".mp3");
+            Assert.That(Path.GetFileName(first), Does.Match("^url-[0-9a-f]{32}\\.mp3$"));
+            Assert.That(cache.LegacyUrlPathOf(_server, new SonolusSrl("abcdef", "/clips/a.mp3"), ".mp3"), Is.Null,
+                "a clip with a hex hash was named by it");
+            File.WriteAllBytes(first, bytes);
+            File.WriteAllBytes(second, bytes);
+
+            Assert.That(cache.HasLegacy(_server, unhashed), Is.True);
+            string adopted = cache.AdoptLegacy(_server, unhashed);
+            Assert.That(adopted, Is.EqualTo(Path.Combine(_root, SonolusPreviewCache.NameOf(_server, unhashed) + ".mp3")));
+            Assert.That(File.Exists(first), Is.False);
+            Assert.That(cache.Find(_server, unhashed), Is.EqualTo(adopted));
+            Assert.That(cache.AdoptLegacy(_server, declared), Is.Not.Null);
+            Assert.That(cache.HasLegacy(_server, declared), Is.False);
         }
 
         [Test]

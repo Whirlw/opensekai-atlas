@@ -255,14 +255,15 @@ namespace OpenSekai.App.UI
             string host = HostOf(server, cover);
             try
             {
-                // A cover the 1.1.3 cache kept under its bare hash is checked and taken over, not downloaded again.
+                // A cover the 1.1.3 cache kept, under its bare hash or its URL, is checked and taken over, not
+                // downloaded again (P3-6).
                 string directory = _directory;
-                string legacy = SonolusCoverCache.LegacyPathOf(directory, cover, ".img");
-                if (legacy != null && File.Exists(legacy))
+                if (SonolusCoverCache.HasLegacy(directory, server, cover))
                 {
                     result = await UniTask.RunOnThreadPool(() =>
                     {
-                        string adopted = SonolusCoverCache.AdoptLegacy(directory, cover);
+                        string adopted = SonolusCoverCache.AdoptLegacy(directory, server, cover,
+                            bytes => SonolusLevelInstaller.ImageExtension(bytes) != null && ImageBounds.HeaderFits(bytes));
                         if (adopted != null)
                         {
                             StampWritten(adopted);

@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Packages;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -180,28 +181,45 @@ namespace OpenSekai.App.UI
 
         private async Task ImportAsync(string id, string path, SongPackageSource source, string zone, int level)
         {
+            SongPackageManager manager;
+            SongPackage package;
             try
             {
                 string downloads = Path.GetFullPath(Path.Combine(Application.persistentDataPath, "Downloads")) + Path.DirectorySeparatorChar;
                 if (!Path.GetFullPath(path).StartsWith(downloads, StringComparison.Ordinal))
                     throw new InvalidDataException("曲包文件位于应用下载目录之外。");
                 // Resolve Shared on Unity's thread before starting work (its paths use Unity APIs).
-                var manager = SongPackageManager.Shared;
-                var package = await manager.ImportDownloadedZipAsync(path, id, value => Volatile.Write(ref _progress, value), source);
+                manager = SongPackageManager.Shared;
+                package = await manager.ImportDownloadedZipAsync(path, id, value => Volatile.Write(ref _progress, value), source);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[ServerChartDownloads] " + e);
+#if UNITY_IOS
+                // Only a file that is not a song package is given up, archive and all (P2-6). A disk that was full or a
+                // file that could not be read now may import next time; dropping it would mean downloading it again.
+                if (e is InvalidDataException)
+                {
+                    NativeCancel(id);
+                    Report("曲包自动导入失败：" + e.Message + "。请在服务器中重新下载。");
+                    return;
+                }
+#endif
+                Report("曲包自动导入失败：" + e.Message + "。重新打开服务器可重试。");
+                return;
+            }
+
+            // The package is in the library from here on: what follows failing does not undo that, nor keep the
+            // download around to be imported a second time.
+            try
+            {
                 string key = ChartRankCache.Key(source);
                 if (key != null)
                     ChartRankCache.RecordWebDownload(key, zone, level, manager.ScoreKeyOf(package), package.Manifest.playLevel);
             }
             catch (Exception e)
             {
-                Debug.LogWarning("[ServerChartDownloads] " + e);
-#if UNITY_IOS
-                NativeCancel(id);
-                Report("曲包自动导入失败：" + e.Message + "。请在服务器中重新下载。");
-#else
-                Report("曲包自动导入失败：" + e.Message + "。重新打开服务器可重试。");
-#endif
-                return;
+                Debug.LogWarning("[ServerChartDownloads] 无法记录下载谱面的 Ranked 信息：" + e);
             }
 
             // The package is in the library: the download is acknowledged whatever becomes of its file, or the
@@ -222,8 +240,29 @@ namespace OpenSekai.App.UI
                 }
             }
 
-            Imported?.Invoke();
+            RaiseImported();
             Report("曲包已自动导入曲库");
+        }
+
+        /// <summary>
+        /// Tells each listener on its own (P3-12): one that throws neither stops the others nor the success report,
+        /// and this task is not awaited, so its exception is logged here rather than lost.
+        /// </summary>
+        private void RaiseImported()
+        {
+            Action imported = Imported;
+            if (imported == null) return;
+            foreach (Delegate handler in imported.GetInvocationList())
+            {
+                try
+                {
+                    ((Action)handler)();
+                }
+                catch (Exception e)
+                {
+                    Debug.LogException(e);
+                }
+            }
         }
 
         private static bool Settle(string id, Action<string> native, string what)

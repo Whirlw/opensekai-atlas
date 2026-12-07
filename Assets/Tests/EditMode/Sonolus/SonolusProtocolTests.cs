@@ -624,6 +624,61 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             }
         }
 
+        [Test]
+        public void AnUnreadableSavedListIsMovedAsideNotOverwritten()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "servers-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(root);
+                string path = Path.Combine(root, "servers.json");
+                const string BROKEN = @"{ ""version"": 1, ""servers"": [ { ""id"": ""user-1"", ""address"": ""https://exa";
+                File.WriteAllText(path, BROKEN);
+
+                var registry = new ServerRegistry(root);
+                Assert.That(registry.Servers, Is.Empty);
+                string[] aside = Directory.GetFiles(root, "servers.json.corrupt-*");
+                Assert.That(aside, Has.Length.EqualTo(1), "the unreadable file is kept beside the new one");
+                Assert.That(File.ReadAllText(aside[0]), Is.EqualTo(BROKEN));
+
+                Assert.That(registry.TryAdd(ServerKind.Sonolus, "new", "https://example.org", out string error), Is.Not.Null, error);
+                Assert.That(File.ReadAllText(aside[0]), Is.EqualTo(BROKEN), "a save after it leaves the old file alone");
+            }
+            finally
+            {
+                if (Directory.Exists(root))
+                {
+                    Directory.Delete(root, true);
+                }
+            }
+        }
+
+        [Test]
+        public void ABadSavedEntrySkipsOnlyItself()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "servers-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(root);
+                File.WriteAllText(Path.Combine(root, "servers.json"), @"{ ""version"": 1, ""servers"": [
+                    { ""id"": ""user-1"", ""kind"": ""sonolus"", ""name"": ""One"", ""address"": ""https://one.example"" },
+                    { ""id"": { ""nested"": true }, ""address"": ""https://bad.example"" },
+                    { ""id"": ""user-3"", ""kind"": [ 1 ], ""address"": ""https://bad.example"" },
+                    ""not an object"",
+                    { ""id"": ""user-5"", ""kind"": ""webview"", ""name"": ""Five"", ""address"": ""https://five.example"" } ] }");
+
+                Assert.That(new ServerRegistry(root).Servers.Select(server => server.Id), Is.EqualTo(new[] { "user-1", "user-5" }));
+                Assert.That(Directory.GetFiles(root, "servers.json.corrupt-*"), Is.Empty);
+            }
+            finally
+            {
+                if (Directory.Exists(root))
+                {
+                    Directory.Delete(root, true);
+                }
+            }
+        }
+
         private static byte[] Pad(byte[] prefix)
         {
             var bytes = new byte[16];

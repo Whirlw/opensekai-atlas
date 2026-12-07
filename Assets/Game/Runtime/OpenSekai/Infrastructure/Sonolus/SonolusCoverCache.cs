@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using UnityEngine;
 
 namespace OpenSekai.Infrastructure.Sonolus
@@ -20,6 +21,10 @@ namespace OpenSekai.Infrastructure.Sonolus
         private const string THUMBNAIL_DIRECTORY = "SonolusThumbnails";
         private const string COVER_PATTERN = "*.img";
         private const string THUMBNAIL_PATTERN = "*.thumb";
+        private const string TEMPORARY_PATTERN = "*.tmp";
+
+        /// <summary>A temporary file older than this is a write that never finished (a crash), not one under way.</summary>
+        internal const double STALE_TEMPORARY_MINUTES = 10;
         internal const long LIMIT_BYTES = 128L * 1024 * 1024;
 
         internal static string DefaultDirectory => Path.Combine(Application.temporaryCachePath, DIRECTORY);
@@ -62,11 +67,22 @@ namespace OpenSekai.Infrastructure.Sonolus
         }
 
         /// <summary>
-        /// Adopts a cover the 1.1.3 cache kept under its bare declared hash: bytes that match it move to the verified
-        /// name, others are deleted. Returns the verified path when adopted. Reads the file: call off Unity's thread.
+        /// Adopts a cover the 1.1.3 cache kept, under its bare declared hash or under its URL (P3-6): bytes that match its
+        /// SHA-1 move to the verified name; bytes kept under the URL that cannot be checked move to the cover's own
+        /// unverified name; anything else, and anything that is not an image this game would decode, is deleted.
+        /// Returns the adopted path. Reads the files: call off Unity's thread.
         /// </summary>
-        internal static string AdoptLegacy(string directory, SonolusSrl cover) =>
-            AdoptLegacyFile(LegacyPathOf(directory, cover, ".img"), VerifiedPathOf(directory, cover), cover);
+        internal static string AdoptLegacy(string directory, SonolusServerAddress server, SonolusSrl cover, Func<byte[], bool> usable = null)
+        {
+            string verified = VerifiedPathOf(directory, cover);
+            return AdoptLegacyFile(LegacyPathOf(directory, cover, ".img"), verified, cover, usable: usable)
+                ?? AdoptLegacyFile(LegacyUrlPathOf(directory, server, cover), verified, cover, PathOf(directory, server, cover), usable);
+        }
+
+        /// <summary>Whether a file the 1.1.3 cache kept for this cover may be on disk.</summary>
+        internal static bool HasLegacy(string directory, SonolusServerAddress server, SonolusSrl cover) =>
+            LegacyPathOf(directory, cover, ".img") is string byHash && File.Exists(byHash)
+            || LegacyUrlPathOf(directory, server, cover) is string byUrl && File.Exists(byUrl);
 
         /// <summary>The name the 1.1.3 caches gave a file with this SHA-1; null when it declares none.</summary>
         internal static string LegacyPathOf(string directory, SonolusSrl cover, string extension)
@@ -75,25 +91,66 @@ namespace OpenSekai.Infrastructure.Sonolus
             return directory == null || sha1 == null ? null : Path.Combine(directory, sha1 + extension);
         }
 
-        /// <summary>Moves <paramref name="legacy"/> to <paramref name="verified"/> when its bytes match, else deletes it.</summary>
-        internal static string AdoptLegacyFile(string legacy, string verified, SonolusSrl resource)
+        /// <summary>
+        /// The name the 1.1.3 cover cache gave a cover it could not name by a hash (none, or not 16–128 hex digits):
+        /// <c>u</c> and the FNV-1a hash of its resolved URL. Null when it was named by its hash.
+        /// </summary>
+        internal static string LegacyUrlPathOf(string directory, SonolusServerAddress server, SonolusSrl cover)
         {
-            if (legacy == null || verified == null || !File.Exists(legacy)) return null;
+            if (directory == null || server == null || cover == null || cover.IsEmpty) return null;
+            string hash = cover.Hash;
+            if (!string.IsNullOrEmpty(hash) && hash.Length >= 16 && hash.Length <= 128 && hash.All(Uri.IsHexDigit)) return null;
+            return Path.Combine(directory, "u" + Fnv(server.Resolve(cover.Url) ?? cover.Url) + ".img");
+        }
+
+        /// <summary>
+        /// Takes over <paramref name="legacy"/>: to <paramref name="verified"/> when its bytes match the SHA-1, else to
+        /// <paramref name="unverified"/> when given, else it is deleted. A file already at the target wins and the old
+        /// one goes. One that cannot be read or moved is logged and deleted, so it is not read again before every
+        /// download (P3-7). Returns where the bytes now are, or null.
+        /// </summary>
+        internal static string AdoptLegacyFile(
+            string legacy, string verified, SonolusSrl resource, string unverified = null, Func<byte[], bool> usable = null)
+        {
+            if (legacy == null || (verified == null && unverified == null) || !File.Exists(legacy)) return null;
+            string target = null;
             try
             {
-                if (!resource.IsVerifiedBy(File.ReadAllBytes(legacy)))
+                byte[] bytes = File.ReadAllBytes(legacy);
+                if (usable == null || usable(bytes))
                 {
-                    File.Delete(legacy);
-                    return null;
+                    target = verified != null && resource.IsVerifiedBy(bytes) ? verified : unverified;
                 }
 
-                if (File.Exists(verified)) File.Delete(legacy);
-                else File.Move(legacy, verified);
-                return verified;
+                if (target == null || File.Exists(target))
+                {
+                    File.Delete(legacy);
+                    return target;
+                }
+
+                File.Move(legacy, target);
+                return target;
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
-                return File.Exists(verified) ? verified : null;
+                Debug.LogWarning("[Sonolus] Could not take over cached file " + Path.GetFileName(legacy) + ": " + exception.Message);
+                TryDelete(legacy);
+                return target != null && File.Exists(target) ? target : null;
+            }
+        }
+
+        private static string Fnv(string text)
+        {
+            unchecked
+            {
+                ulong hash = 14695981039346656037UL;
+                foreach (byte b in Encoding.UTF8.GetBytes(text ?? string.Empty))
+                {
+                    hash ^= b;
+                    hash *= 1099511628211UL;
+                }
+
+                return hash.ToString("x16");
             }
         }
 
@@ -104,8 +161,12 @@ namespace OpenSekai.Infrastructure.Sonolus
         internal static byte[] TryRead(string directory, SonolusServerAddress server, SonolusSrl cover)
         {
             string path = Find(directory, server, cover);
-            string legacy = LegacyPathOf(directory, cover, ".img");
-            if (path == null && legacy != null && File.Exists(legacy)) path = legacy;
+            if (path == null)
+            {
+                path = new[] { LegacyPathOf(directory, cover, ".img"), LegacyUrlPathOf(directory, server, cover) }
+                    .FirstOrDefault(legacy => legacy != null && File.Exists(legacy));
+            }
+
             if (path == null)
             {
                 return null;
@@ -171,6 +232,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             try
             {
                 if (directory == null || !Directory.Exists(directory)) return;
+                DeleteStaleTemporaries(directory);
                 var covers = new DirectoryInfo(directory).GetFiles(COVER_PATTERN)
                     .Select(file => new Cover(file, Path.Combine(directory, file.Name), thumbnailsOf))
                     .OrderBy(cover => cover.LastUsed).ToList();
@@ -208,6 +270,19 @@ namespace OpenSekai.Infrastructure.Sonolus
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+
+        /// <summary>
+        /// Deletes what an interrupted atomic write left (<c>&lt;name&gt;.&lt;guid&gt;.tmp</c>), which no cover pattern counts
+        /// and nothing else removes (P3-7). Only old ones: a write under way is seconds old.
+        /// </summary>
+        internal static void DeleteStaleTemporaries(string directory)
+        {
+            DateTime before = DateTime.UtcNow.AddMinutes(-STALE_TEMPORARY_MINUTES);
+            foreach (FileInfo file in new DirectoryInfo(directory).GetFiles(TEMPORARY_PATTERN))
+            {
+                if (file.LastWriteTimeUtc < before) TryDelete(file.FullName);
+            }
         }
 
         private static bool TryDelete(string path)

@@ -316,6 +316,56 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(File.ReadAllBytes(downloaded), Is.EqualTo(Png(3)));
         });
 
+        // P3-6: 1.1.3 named a cover without a usable hash by its URL (u<FNV-1a>.img); those are taken over as well,
+        // and one that is not an image is dropped rather than kept.
+        [UnityTest]
+        public IEnumerator ACoverThe113CacheKeptUnderItsUrlIsTakenOver() => UniTask.ToCoroutine(async () =>
+        {
+            var server = SonolusServerAddress.Parse("charts.test");
+            var unhashed = new SonolusSrl(null, "/covers/a.png");
+            var broken = new SonolusSrl(null, "/covers/b.png");
+            Directory.CreateDirectory(_tempDirectory);
+            string legacy = SonolusCoverCache.LegacyUrlPathOf(_tempDirectory, server, unhashed);
+            Assert.That(Path.GetFileName(legacy), Does.Match("^u[0-9a-f]{16}\\.img$"));
+            Assert.That(SonolusCoverCache.LegacyUrlPathOf(_tempDirectory, server, new SonolusSrl(new string('a', 16), "/covers/a.png")),
+                Is.Null, "a cover with a 16–128 digit hex hash was named by it");
+            File.WriteAllBytes(legacy, Png(5));
+            string brokenLegacy = SonolusCoverCache.LegacyUrlPathOf(_tempDirectory, server, broken);
+            File.WriteAllBytes(brokenLegacy, new byte[] { (byte)'<', (byte)'h', (byte)'t', (byte)'m', (byte)'l', 0, 0, 0 });
+            int downloads = 0;
+            using var covers = new RemoteCovers(_tempDirectory, (_, _, _) =>
+            {
+                downloads++;
+                return UniTask.FromResult(Png(6));
+            }, () => _now);
+
+            string adopted = await covers.FetchAsync(server, unhashed, default);
+            Assert.That(downloads, Is.Zero);
+            Assert.That(adopted, Is.EqualTo(SonolusCoverCache.PathOf(_tempDirectory, server, unhashed)));
+            Assert.That(File.ReadAllBytes(adopted), Is.EqualTo(Png(5)));
+            Assert.That(File.Exists(legacy), Is.False);
+
+            Assert.That(await covers.FetchAsync(server, broken, default), Is.Not.Null);
+            Assert.That(downloads, Is.EqualTo(1), "a kept file that is not an image is downloaded again");
+            Assert.That(File.Exists(brokenLegacy), Is.False);
+        });
+
+        // P3-7: a write a crash cut short leaves <name>.<guid>.tmp, which no cover pattern counts; the trim removes old ones.
+        [Test]
+        public void TheTrimDeletesWritesThatNeverFinished()
+        {
+            Directory.CreateDirectory(_tempDirectory);
+            string stale = Path.Combine(_tempDirectory, "sha1-abc.img." + Guid.NewGuid().ToString("N") + ".tmp");
+            string fresh = Path.Combine(_tempDirectory, "sha1-def.img." + Guid.NewGuid().ToString("N") + ".tmp");
+            File.WriteAllBytes(stale, new byte[16]);
+            File.WriteAllBytes(fresh, new byte[16]);
+            File.SetLastWriteTimeUtc(stale, DateTime.UtcNow.AddMinutes(-SonolusCoverCache.STALE_TEMPORARY_MINUTES - 1));
+
+            SonolusCoverCache.Trim(_tempDirectory, null, null, null);
+            Assert.That(File.Exists(stale), Is.False);
+            Assert.That(File.Exists(fresh), Is.True, "a write under way is left alone");
+        }
+
         // A cover downloaded again after the trim deleted it must not hit the failed load of the deleted file.
         [Test]
         public void ACoverWrittenAgainGetsANewThumbnailKey()

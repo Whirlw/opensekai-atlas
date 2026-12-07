@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using Cysharp.Threading.Tasks;
@@ -29,6 +30,7 @@ namespace OpenSekai.App.UI
 
         private SonolusPreviewCache _cache;
         private CancellationTokenSource _load;
+        private readonly Dictionary<string, UniTask<string>> _fetches = new Dictionary<string, UniTask<string>>();
         private float _fade;
         private bool _stopping;
 
@@ -47,6 +49,13 @@ namespace OpenSekai.App.UI
         internal bool IsPlaying => _source != null && _source.isPlaying && !_stopping;
 
         internal bool IsLoading => _load != null;
+
+        /// <summary>Where clips are kept; the app's temporary cache folder unless a test gives another.</summary>
+        internal SonolusPreviewCache Cache
+        {
+            get => _cache ??= new SonolusPreviewCache(Path.Combine(Application.temporaryCachePath, "SonolusPreview"));
+            set => _cache = value;
+        }
 
         internal void Play(SonolusServerAddress server, SonolusLevel level) => Play(server, level?.Preview, 0f, 0f);
 
@@ -98,21 +107,18 @@ namespace OpenSekai.App.UI
         {
             try
             {
-                _cache ??= new SonolusPreviewCache(Path.Combine(Application.temporaryCachePath, "SonolusPreview"));
-                SonolusPreviewCache cache = _cache;
+                SonolusPreviewCache cache = Cache;
                 string path = cache.Find(server, resource);
-                if (path == null && cache.HasLegacy(resource))
+                if (path == null && cache.HasLegacy(server, resource))
                 {
-                    path = await UniTask.RunOnThreadPool(() => cache.AdoptLegacy(resource), cancellationToken: cancellationToken);
+                    path = await UniTask.RunOnThreadPool(() => cache.AdoptLegacy(server, resource), cancellationToken: cancellationToken);
                 }
 
                 if (path == null)
                 {
-                    byte[] bytes = await new SonolusClient(server).DownloadAsync(resource, MAX_BYTES, null, cancellationToken);
-                    string extension = SonolusLevelInstaller.AudioExtension(bytes) ?? throw new SonolusException("无法试听，音乐格式无法识别。");
-                    // A long preview can be several megabytes: written on a worker thread.
-                    path = await UniTask.RunOnThreadPool(() => cache.Store(server, resource, bytes, extension),
-                        cancellationToken: cancellationToken);
+                    // Stopping playback stops the wait, not the download: it still lands in the cache (P3-3).
+                    path = await FetchAsync(cache, server, resource).AttachExternalCancellation(cancellationToken)
+                        ?? throw new SonolusException("无法下载试听音乐。");
                 }
 
                 string fileExtension = Path.GetExtension(path);
@@ -158,6 +164,55 @@ namespace OpenSekai.App.UI
             }
 
             _load = null;
+        }
+
+        /// <summary>
+        /// The cached file for <paramref name="resource"/>, downloading it when no download of it is under way;
+        /// null when it could not be had. The download runs until the player is destroyed whoever stops waiting
+        /// for it, so a page hidden mid-download keeps what was paid for, and a second play joins the first.
+        /// </summary>
+        private UniTask<string> FetchAsync(SonolusPreviewCache cache, SonolusServerAddress server, SonolusSrl resource)
+        {
+            string key = SonolusPreviewCache.NameOf(server, resource) ?? server.Key + "\n" + resource.Url;
+            if (_fetches.TryGetValue(key, out UniTask<string> fetch))
+            {
+                return fetch;
+            }
+
+            fetch = DownloadAndStoreAsync(key, cache, server, resource, this.GetCancellationTokenOnDestroy()).Preserve();
+            if (fetch.Status == UniTaskStatus.Pending)
+            {
+                _fetches[key] = fetch;
+            }
+
+            return fetch;
+        }
+
+        private async UniTask<string> DownloadAndStoreAsync(string key, SonolusPreviewCache cache, SonolusServerAddress server,
+            SonolusSrl resource, CancellationToken cancellationToken)
+        {
+            try
+            {
+                byte[] bytes = await new SonolusClient(server).DownloadAsync(resource, MAX_BYTES, null, cancellationToken);
+                string extension = SonolusLevelInstaller.AudioExtension(bytes) ?? throw new SonolusException("音乐格式无法识别。");
+                // A long preview can be several megabytes: written on a worker thread.
+                return await UniTask.RunOnThreadPool(() => cache.Store(server, resource, bytes, extension),
+                    cancellationToken: cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return null;
+            }
+            catch (Exception exception)
+            {
+                // Logged here: nobody may be waiting any more to see it.
+                Debug.LogWarning("[Sonolus] Preview download failed: " + exception.Message);
+                return null;
+            }
+            finally
+            {
+                _fetches.Remove(key);
+            }
         }
 
         private void StartClip(AudioClip clip, float startSeconds, float loopStartSeconds)

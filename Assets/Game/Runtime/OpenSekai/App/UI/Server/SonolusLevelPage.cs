@@ -94,6 +94,9 @@ namespace OpenSekai.App.UI
         private Button _recordsMoreButton;
         private int _recordCount;
 
+        /// <summary>Each leaderboard's first page as shown, for this level page's life.</summary>
+        private readonly Dictionary<string, KeptRecords> _firstRecords = new Dictionary<string, KeptRecords>(StringComparer.Ordinal);
+
         internal SonolusLevelPage(ServerScreen screen, SonolusSession session, SonolusLevel level,
             Func<string, CancellationToken, UniTask<SonolusLevelDetails>> getDetails = null) : base(screen, "SonolusLevel")
         {
@@ -1078,16 +1081,19 @@ namespace OpenSekai.App.UI
                 _board = 0;
             }
 
-            _boardDropdown.SetOptions(titles, _board, index =>
-            {
-                if (index != _board)
-                {
-                    _board = index;
-                    SetupBoards();
-                    RestartRecords();
-                }
-            });
+            _boardDropdown.SetOptions(titles, _board, SelectBoard);
             _boardDropdown.SetAccent(_accent);
+        }
+
+        /// <summary>Shows another leaderboard, as picked from the 榜单 menu.</summary>
+        internal void SelectBoard(int index)
+        {
+            if (index != _board && _details != null && index >= 0 && index < _details.Leaderboards.Count)
+            {
+                _board = index;
+                SetupBoards();
+                RestartRecords();
+            }
         }
 
         private void StartRecords()
@@ -1131,12 +1137,28 @@ namespace OpenSekai.App.UI
             SetMoreButton(_recordsMoreButton, "加载中…", false);
             try
             {
-                SonolusPage<SonolusRecord> page = await _session.Client.ListRecordsAsync(_level.Name, board, _recordPage, _recordCursor, cancellationToken);
-                IReadOnlyList<SonolusRecord> records = page.Items;
-                if (records.Count == 0 && _recordPage == 0)
+                SonolusPage<SonolusRecord> page;
+                IReadOnlyList<SonolusRecord> records;
+                if (_recordPage == 0 && _firstRecords.TryGetValue(board, out KeptRecords kept))
                 {
-                    // Some servers only fill the leaderboard's top records.
-                    records = await _session.Client.GetTopRecordsAsync(_level.Name, board, cancellationToken);
+                    // Switching back to a leaderboard shows what it showed, empty or not, without asking again (P3-22).
+                    page = kept.Page;
+                    records = kept.Records;
+                }
+                else
+                {
+                    page = await _session.Client.ListRecordsAsync(_level.Name, board, _recordPage, _recordCursor, cancellationToken);
+                    records = page.Items;
+                    if (records.Count == 0 && _recordPage == 0)
+                    {
+                        // Some servers only fill the leaderboard's top records: for them this is the only source.
+                        records = await _session.Client.GetTopRecordsAsync(_level.Name, board, cancellationToken);
+                    }
+
+                    if (_recordPage == 0)
+                    {
+                        _firstRecords[board] = new KeptRecords(page, records);
+                    }
                 }
 
                 _recordLoad?.Dispose();
@@ -1290,6 +1312,18 @@ namespace OpenSekai.App.UI
                 _label.color = current ? LibraryTheme.Colors.TextOnAccent : LibraryTheme.Colors.TextSecondary;
                 LibraryUi.ApplyCjkTextStyle(_label, current ? FontStyles.Bold : FontStyles.Normal);
             }
+        }
+
+        private sealed class KeptRecords
+        {
+            internal KeptRecords(SonolusPage<SonolusRecord> page, IReadOnlyList<SonolusRecord> records)
+            {
+                Page = page;
+                Records = records;
+            }
+
+            internal SonolusPage<SonolusRecord> Page { get; }
+            internal IReadOnlyList<SonolusRecord> Records { get; }
         }
     }
 }

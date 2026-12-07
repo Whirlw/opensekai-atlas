@@ -646,5 +646,140 @@ namespace OpenSekai.Tests.PlayMode
 
             yield return null;
         }
+
+        [UnityTest]
+        public IEnumerator SwitchingBackToALeaderboardShowsWhatItShowedWithoutAsking()
+        {
+            string root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OpenSekai-Boards-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(root);
+            var asked = new List<string>();
+            Func<string, string> previous = SonolusClient.CaptureResponder;
+            SonolusClient.CaptureResponder = url =>
+            {
+                string path = new Uri(url).AbsolutePath;
+                if (!path.Contains("/leaderboards/"))
+                {
+                    return null;
+                }
+
+                asked.Add(path);
+                // Empty records, and empty top records: the empty answer is remembered too.
+                JObject body = path.EndsWith("/records/list", StringComparison.Ordinal)
+                    ? new JObject { ["pageCount"] = 1, ["items"] = new JArray() }
+                    : new JObject { ["topRecords"] = new JArray() };
+                string file = System.IO.Path.Combine(root, asked.Count + ".json");
+                System.IO.File.WriteAllText(file, body.ToString());
+                return new Uri(file).AbsoluteUri;
+            };
+            var address = SonolusServerAddress.Parse("boards.test");
+            var session = new SonolusSession(new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl), address);
+            var details = SonolusLevelDetails.From(new JObject
+            {
+                ["item"] = new JObject { ["name"] = "boards-" + Guid.NewGuid().ToString("N") },
+                ["leaderboards"] = new JArray
+                {
+                    new JObject { ["name"] = "a", ["title"] = "A" },
+                    new JObject { ["name"] = "b", ["title"] = "B" }
+                }
+            });
+            var screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                using var page = new SonolusLevelPage(screen, session, details.Level, (_, __) => UniTask.FromResult(details));
+                page.OnShown();
+                page.ShowTab(2);
+                yield return WaitForAnswers(asked, 2);
+                page.SelectBoard(1);
+                yield return WaitForAnswers(asked, 4);
+                Assert.That(asked.Count(path => path.Contains("/leaderboards/a")), Is.EqualTo(2), "page 0, then the top records");
+
+                page.SelectBoard(0);
+                for (int i = 0; i < 10; i++) yield return null;
+                Assert.That(asked, Has.Count.EqualTo(4), "leaderboard a is not asked for again");
+                Assert.That(page.Root.GetComponentsInChildren<TMP_Text>(true).Any(text => text.text == "还没有人上榜" && text.gameObject.activeInHierarchy),
+                    Is.True, "and shows what it showed");
+            }
+            finally
+            {
+                SonolusClient.CaptureResponder = previous;
+                UnityEngine.Object.Destroy(screen.gameObject);
+                System.IO.Directory.Delete(root, true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator APreviewStoppedWhileDownloadingStillLandsInTheCache()
+        {
+            string root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OpenSekai-PreviewHide-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(root);
+            string clip = System.IO.Path.Combine(root, "clip.wav");
+            System.IO.File.WriteAllBytes(clip, Wav(8000, 800));
+            var asked = new List<string>();
+            Func<string, string> previous = SonolusClient.CaptureResponder;
+            SonolusClient.CaptureResponder = url =>
+            {
+                asked.Add(url);
+                return new Uri(clip).AbsoluteUri;
+            };
+            var address = SonolusServerAddress.Parse("preview.test");
+            SonolusSrl preview = SonolusSrl.From(new JObject { ["url"] = "/preview/" + Guid.NewGuid().ToString("N") });
+            var screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                var cache = new SonolusPreviewCache(System.IO.Path.Combine(root, "cache"));
+                screen.Preview.Cache = cache;
+                screen.Preview.Play(address, preview, 0f, 0f);
+                Assert.That(screen.Preview.IsLoading, Is.True);
+                // What hiding the level page does.
+                screen.Preview.Stop();
+                Assert.That(screen.Preview.IsLoading, Is.False);
+
+                for (int i = 0; i < 120 && cache.Find(address, preview) == null; i++) yield return null;
+                Assert.That(cache.Find(address, preview), Is.Not.Null, "the download went on into the cache");
+                Assert.That(screen.Preview.IsPlaying, Is.False, "but nothing started playing");
+
+                screen.Preview.Play(address, preview, 0f, 0f);
+                for (int i = 0; i < 60 && !screen.Preview.IsPlaying; i++) yield return null;
+                Assert.That(asked, Has.Count.EqualTo(1), "playing it again reads the cache");
+                screen.Preview.Stop(false);
+            }
+            finally
+            {
+                SonolusClient.CaptureResponder = previous;
+                UnityEngine.Object.Destroy(screen.gameObject);
+                System.IO.Directory.Delete(root, true);
+            }
+        }
+
+        private static IEnumerator WaitForAnswers(List<string> asked, int count)
+        {
+            for (int i = 0; i < 120 && asked.Count < count; i++) yield return null;
+            // A few frames more for the answer to be read and shown.
+            for (int i = 0; i < 10; i++) yield return null;
+        }
+
+        /// <summary>A silent 16-bit mono WAV.</summary>
+        private static byte[] Wav(int rate, int samples)
+        {
+            var stream = new System.IO.MemoryStream();
+            var writer = new System.IO.BinaryWriter(stream);
+            writer.Write(System.Text.Encoding.ASCII.GetBytes("RIFF"));
+            writer.Write(36 + samples * 2);
+            writer.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt "));
+            writer.Write(16);
+            writer.Write((short)1);
+            writer.Write((short)1);
+            writer.Write(rate);
+            writer.Write(rate * 2);
+            writer.Write((short)2);
+            writer.Write((short)16);
+            writer.Write(System.Text.Encoding.ASCII.GetBytes("data"));
+            writer.Write(samples * 2);
+            writer.Write(new byte[samples * 2]);
+            writer.Flush();
+            return stream.ToArray();
+        }
     }
 }

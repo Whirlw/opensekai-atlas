@@ -1,6 +1,9 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Storage;
 
@@ -33,21 +36,21 @@ namespace OpenSekai.App.UI
             FindNamed(resource?.VerifiedCacheKey) ?? FindNamed(NameOf(server, resource));
 
         /// <summary>
-        /// Adopts a clip the 1.1.3 cache kept under its bare declared hash: bytes that match it move to the verified
+        /// Adopts a clip the 1.1.3 cache kept, under its bare declared hash or under its URL (P3-6): bytes that match
+        /// the SHA-1 move to the verified name, bytes kept under the URL that cannot be checked move to the clip's own
         /// name, others are deleted. Returns the clip's path when adopted. Reads the file: call off Unity's thread.
         /// </summary>
-        internal string AdoptLegacy(SonolusSrl resource)
+        internal string AdoptLegacy(SonolusServerAddress server, SonolusSrl resource)
         {
             string verified = resource?.VerifiedCacheKey;
-            if (verified == null)
-            {
-                return null;
-            }
-
+            string own = NameOf(server, resource);
             foreach (string extension in _extensions)
             {
                 string adopted = SonolusCoverCache.AdoptLegacyFile(SonolusCoverCache.LegacyPathOf(Directory, resource, extension),
-                    Path.Combine(Directory, verified + extension), resource);
+                        verified == null ? null : Path.Combine(Directory, verified + extension), resource)
+                    ?? SonolusCoverCache.AdoptLegacyFile(LegacyUrlPathOf(server, resource, extension),
+                        verified == null ? null : Path.Combine(Directory, verified + extension), resource,
+                        own == null ? null : Path.Combine(Directory, own + extension));
                 if (adopted != null)
                 {
                     SonolusCoverCache.MarkUsed(adopted);
@@ -59,8 +62,33 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>Whether a clip the 1.1.3 cache kept for <paramref name="resource"/> may be on disk.</summary>
-        internal bool HasLegacy(SonolusSrl resource) =>
-            _extensions.Any(extension => SonolusCoverCache.LegacyPathOf(Directory, resource, extension) is string path && File.Exists(path));
+        internal bool HasLegacy(SonolusServerAddress server, SonolusSrl resource) =>
+            _extensions.Any(extension =>
+                SonolusCoverCache.LegacyPathOf(Directory, resource, extension) is string byHash && File.Exists(byHash)
+                || LegacyUrlPathOf(server, resource, extension) is string byUrl && File.Exists(byUrl));
+
+        /// <summary>
+        /// The name the 1.1.3 cache gave a clip it could not name by a hex hash: <c>url-</c> and the first 16 bytes of
+        /// the SHA-256 of its resolved URL. Null when it was named by its hash.
+        /// </summary>
+        internal string LegacyUrlPathOf(SonolusServerAddress server, SonolusSrl resource, string extension)
+        {
+            if (resource == null || resource.IsEmpty || (!string.IsNullOrEmpty(resource.Hash) && resource.Hash.All(Uri.IsHexDigit)))
+            {
+                return null;
+            }
+
+            string url = server?.Resolve(resource.Url) ?? resource.Url;
+            using var sha = SHA256.Create();
+            byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(url));
+            var name = new StringBuilder("url-", 4 + 32);
+            for (int i = 0; i < 16; i++)
+            {
+                name.Append(digest[i].ToString("x2", CultureInfo.InvariantCulture));
+            }
+
+            return Path.Combine(Directory, name + extension);
+        }
 
         private string FindNamed(string name)
         {

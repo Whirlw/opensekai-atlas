@@ -75,5 +75,25 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(await client.GetLevelAsync("alpha", CancellationToken.None), Is.SameAs(refreshed));
             Assert.That(_asked, Is.EqualTo(new[] { "alpha", "alpha" }));
         });
+
+        [UnityTest]
+        public IEnumerator AFullCacheLetsOnlyItsLeastRecentlyUsedGo() => UniTask.ToCoroutine(async () =>
+        {
+            var client = new SonolusClient(SonolusServerAddress.Parse("https://charts.test"), () => _now);
+            for (int i = 0; i < SonolusClient.MAX_KEPT_DETAILS; i++)
+            {
+                await client.GetLevelAsync("level" + i, CancellationToken.None);
+            }
+
+            SonolusLevelDetails first = await client.GetLevelAsync("level0", CancellationToken.None);
+            await client.GetLevelAsync("one-more", CancellationToken.None);
+            _asked.Clear();
+
+            Assert.That(await client.GetLevelAsync("level0", CancellationToken.None), Is.SameAs(first), "read just now, so kept");
+            await client.GetLevelAsync("level2", CancellationToken.None);
+            Assert.That(_asked, Is.Empty, "the rest stay too");
+            await client.GetLevelAsync("level1", CancellationToken.None);
+            Assert.That(_asked, Is.EqualTo(new[] { "level1" }), "only the least recently used was let go");
+        });
     }
 }

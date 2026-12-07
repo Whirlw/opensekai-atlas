@@ -28,6 +28,8 @@ namespace OpenSekai.App.UI
         private ServerAddPanel _addPanel;
         private ServerActionsPanel _actions;
         private MotionHandle _enter;
+        private Coroutine _rebuild;
+        private int _generation;
 
         internal ServerListPage(ServerScreen screen) : base(screen, "ServerList") { }
 
@@ -103,6 +105,7 @@ namespace OpenSekai.App.UI
         protected override void OnDispose()
         {
             _enter.TryCancel();
+            StopRebuild();
             Screen.Registry.Changed -= OnRegistryChanged;
             _addPanel?.Dispose();
             _actions?.Dispose();
@@ -149,15 +152,39 @@ namespace OpenSekai.App.UI
 
         private void OnRegistryChanged() => Rebuild();
 
+        /// <summary>
+        /// Lays the cards out again after the list changed, a card a frame when the screen can run it (P3-18).
+        /// A change while a build is under way starts it over instead of building a second set beside it.
+        /// </summary>
         private void Rebuild()
         {
+            StopRebuild();
+            if (Screen != null && Screen.isActiveAndEnabled)
+            {
+                _rebuild = Screen.StartCoroutine(RebuildSteps().GetEnumerator());
+                return;
+            }
+
             foreach (object _ in RebuildSteps()) { }
         }
 
-        /// <summary>Lays the cards out again, one card a step.</summary>
+        private void StopRebuild()
+        {
+            if (_rebuild != null && Screen != null)
+            {
+                Screen.StopCoroutine(_rebuild);
+            }
+
+            _rebuild = null;
+        }
+
+        /// <summary>Lays the cards out again, one card a step; stops when a newer build has started.</summary>
         private IEnumerable<object> RebuildSteps()
         {
-            IReadOnlyList<ServerEntry> servers = Screen.Registry.Servers;
+            int generation = ++_generation;
+            // The cascade holds the cards about to go; it must not touch them once they are destroyed.
+            _enter.TryCancel();
+            var servers = new List<ServerEntry>(Screen.Registry.Servers);
             _count.text = servers.Count > 0 ? servers.Count + " 个服务器" : string.Empty;
             _empty.gameObject.SetActive(servers.Count == 0);
             foreach (Card card in _cards)
@@ -183,7 +210,11 @@ namespace OpenSekai.App.UI
                 rect.offsetMin = new Vector2(left, top - CARD_HEIGHT);
                 rect.offsetMax = new Vector2(-right, top);
                 _cards.Add(card);
-                if (i < servers.Count - 1) yield return null;
+                if (i < servers.Count - 1)
+                {
+                    yield return null;
+                    if (generation != _generation || IsDisposed) yield break;
+                }
             }
 
             int rows = (servers.Count + COLUMNS - 1) / COLUMNS;
