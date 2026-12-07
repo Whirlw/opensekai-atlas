@@ -6,23 +6,24 @@
 
 ## 修复时的硬约束
 
-下面四条适用于每一个批次，评审时逐条对照。
+下面五条适用于每一个批次，评审时逐条对照。
 
 1. **修法本身不能增加请求。** 新增的重试只能由玩家点击触发，或者在冷却结束后触发。不加自动重试，不加预取。
 2. **服务器给的任何字段都可能是畸形的。** 新写的解析和使用代码要处理缺失、类型错误、越界、NaN、超长和重复。
 3. **出错时必须能显示出来。** 服务器给出任何畸形数据，结果最多是「显示错误 + 可以重试」，不能是「永远正在连接」。
 4. **显示和状态的准确性优先级低。** 两种修法冲突时，选请求少的那种。
+5. **文档和代码同批提交。** 新增的测试登记到[测试覆盖范围](../../operations/testing.md)的覆盖表；改了行为的，同批更新[服务器页面](../../architecture/server-screen.md)里对应的描述。
 
 ## 总表
 
 | 批次 | 条目 | 一句话 |
 | --- | --- | --- |
 | 1 | P1-1（P2）、兜底 catch、P3-2、P3-17、P2-8（P3）、P3-4 | 一行级修改，加上统一的异常兜底 |
-| 2 | P2-2、P2-7 + P2-9、P2-14、P2-10、P3-1、P3-8 + P3-9 | 直接多打服务器的 |
+| 2 | P2-2 + P3-21、P2-7 + P2-9、P2-14、P2-10、P3-1、P3-8 + P3-9 | 直接多打服务器的 |
 | 3 | P2-4、P2-12 | 最大的单笔流量 |
 | 4 | P2-5、P2-1、P3-13（P2）、P2-15 | 会让功能坏掉或写进本地经济的 |
 | 5 | P1-2（含 P3-20 简介半、P2-15 默认值半）、P2-13、P2-11、P3-23 | 不可信输入的上限 |
-| 6 | P2-3、P2-6、P2-16、P3-3、P3-6、P3-7、P3-11、P3-12、P3-16、P3-18、P3-19、P3-20 榜单半、P3-21、P3-22、主线程拷贝 | 其余 P3，按模块合批 |
+| 6 | P2-3、P2-6、P2-16、P3-3、P3-6、P3-7、P3-11、P3-12、P3-16、P3-18、P3-19、P3-20 榜单半、P3-22、主线程拷贝 | 其余 P3，按模块合批 |
 | 不做 | P2-17 原修法、P3-5、P3-15；撤销 P3-10、P3-14 | 见[不做与撤销](#不做与撤销) |
 
 括号里是终裁级别，与原编号不同时才标。每个批次提交一次，提交前只跑该批次列出的测试。
@@ -67,16 +68,21 @@
 
 ## 批次 2：直接多打服务器的
 
-### P2-2：临时游玩的音乐请求两次
+### P2-2 + P3-21：音乐下载路径
 
-`Infrastructure/Sonolus/SonolusClient.cs:219/223`、`:264-283`：先发一次请求探测文件头，再整包重下。只有临时游玩走这条路，下载、更新和修复走 `KeepOrDownloadAsync`，只请求一次。
+这两条改的是同一段音乐下载代码，合在一起做，避免同一处改两遍。
 
-**修法：** 只请求一次。拿到字节后按文件头判断格式，写进临时文件，用 `file://` 解码。`LibrarySmokeTests.cs:1263` 已经验证过不带扩展名的 `file://` 能解码。改完以后，`ProbeAudioTypeAsync` 的 catch 过滤问题（review-1 第六节）也随之消失。
+- **P2-2：** `Infrastructure/Sonolus/SonolusClient.cs:219/223`、`:264-283`：先发一次请求探测文件头，再整包重下。只有临时游玩走这条路，下载、更新和修复走 `KeepOrDownloadAsync`，只请求一次。
+- **P3-21：** `SonolusClient.cs:209/226-230`：`DownloadHandlerBuffer.data` 是一份完整的托管拷贝，256 MiB 的音乐峰值约 512 MiB，这是静态就能确定的。
+
+**修法：** 音乐只请求一次，用 `DownloadHandlerFile` 直接写临时文件。完成后读文件头判断格式，从文件流算 SHA-1，临时游玩用 `file://` 解码。`LibrarySmokeTests.cs:1263` 已经验证过不带扩展名的 `file://` 能解码。改完以后，`ProbeAudioTypeAsync` 的 catch 过滤问题（review-1 第六节）也随之消失。
+
+**只有音乐改成写文件，谱面保持字节。** `DownloadAsync` 被 `KeepOrDownloadAsync` 的字节复用和 `ReadDownloadedChartAsync`（`SonolusLevelInstaller.cs:543`）的解析共用，谱面上限只有 32 MiB，改成文件收益小，牵动大。`KeepOrDownloadAsync` 的音乐分支要改成按文件比较 SHA-1。
 
 ### P2-7 + P2-9：封面在途去重和取消中止
 
 - **P2-7：** `RemoteCovers.cs:177/193` 的 `_pending` 以 URL 作用域的 `MediaCacheKey` 为键，同一份字节换一个签名 URL 就会并发下载两次。**修法：** 声明了合法 SHA-1 时，改用 `VerifiedCacheKey` 作为在途键，否则仍用 `MediaCacheKey`。这不会写坏已验证名，因为 `StorePathOf` 只在字节通过校验时才使用 `sha1-` 名（`Infrastructure/Sonolus/SonolusCoverCache.cs:52-53`）。
-- **P2-9：** `RemoteCovers.cs:205-221` 在等待者降到 0 时中止在途下载。隐藏页面、卡片滑出视口、详情页重启封面加载都会触发，回来就要重下。**修法：** 已经发出的下载不再中止，跑完后照常写入缓存，只是不再回调已取消的等待者。还没发出的请求仍然可以取消。详情页这半由批次 1 的 P3-2 进一步减少。
+- **P2-9：** `RemoteCovers.cs:205-221` 在等待者降到 0 时中止在途下载。隐藏页面、卡片滑出视口、详情页重启封面加载都会触发，回来就要重下。**修法：** 页面隐藏、卡片滑出视口时，已经发出的下载不再中止，跑完后照常写入缓存，只是不再回调已取消的等待者。还没发出的请求仍然可以取消。**`RemoteCovers.Dispose`（离开服务器部分）仍然中止全部在途下载**，不能连这个也去掉，否则离开以后还有下载在跑。详情页这半由批次 1 的 P3-2 进一步减少。
 
 ### P2-14：封面失败不记忆
 
@@ -95,6 +101,8 @@
 `SonolusBrowsePage.cs:328-334`：会话随每次打开新建（`ServerScreen.cs:311`），所以每次打开服务器都会请求一次 `/info`。而且它在 `/levels/info` 之前 `await`，失败会让整页失败。它唯一的用途是顶栏标题，`Entry.Name` 本来就是兜底。
 
 **本文决定：** 删掉浏览时的 `/info` 请求，顶栏直接用 `Entry.Name`。这样不多发请求，还去掉了一个单点故障。另一种做法是把添加服务器时的探测结果存进 `ServerEntry`，但那要改存储格式，收益不比直接删掉大。
+
+`SonolusSession.Info` 全仓只有 `SonolusBrowsePage.cs:328/330` 两处使用，删掉请求后它就成了死代码，一起删掉：`ServerScreen.cs:695` 的属性，以及 `:698` 的 `Title` 改成直接返回 `Entry.Name`。同批核对 [服务器页面](../../architecture/server-screen.md) 的接口表，确认 `/sonolus/info` 只在添加服务器时使用。
 
 ### P3-8 + P3-9：统一用 `SonolusSrl.Sha1`，沿用旧 jacket
 
@@ -117,7 +125,7 @@ P3-8 必须在批次 3 的 P2-4 之前完成，因为 P2-4 的复用条件依赖
 
 `App/UI/Server/SonolusPreviewPlayer.cs:22/49/109`、`SonolusLevelPage.cs:837`：打开详情页会自动下载试听，服务器可以把整首歌放在 `preview` 里。缓存上限 50 MB（`SonolusPreviewCache.cs:17`）只放得下 6 到 16 首，所以会反复整首下载。
 
-**修法：** `preview` 与 `bgm` 的 URL 相同，或声明的 hash 相同时，按没有试听处理。再把单次下载上限 `MAX_BYTES`（`SonolusPreviewCache.cs:22`，现在是 24 MiB）降到片段的量级。
+**修法：** `preview` 与 `bgm` 的 URL 相同，或声明的 hash 相同时，按没有试听处理。再把单次下载上限 `MAX_BYTES`（`App/UI/Server/SonolusPreviewPlayer.cs:22`，现在是 24 MiB）降到 **4 MiB**。试听片段通常在 1 MiB 以内，4 MiB 留了余量，又放不下一首完整的歌。
 
 **测试：** `Sonolus/SonolusInstallIndexTests`（新增「更新时音乐未变不重下」和「只改封面不重下谱面与音乐」用例；`ARepairThatGetsTheSameBytesAgainStopsAskingForRepair` 这组要保持通过）、`Sonolus/SonolusPreviewCacheTests`、`Packages/ServerChartImportTests`、PlayMode `LibrarySmokeTests.InterruptedSonolusUpdateLeavesTheOldPackagePlayableFromTheLibrary`。
 
@@ -129,12 +137,20 @@ P3-8 必须在批次 3 的 P2-4 之前完成，因为 P2-4 的复用条件依赖
 
 **修法：** 在发任何请求之前先做恢复。恢复失败时把坏的 pending 改名隔离（例如加 `.broken-<时间>` 后缀），记日志，然后继续安装，不发多余请求。
 
+**隔离时注意孤儿目录。** pending 里记着本次更新拥有的目录（`Incoming` 和 `DownloadStage`，`SonolusLevelInstaller.cs:773`），直接隔离会留下最多约 290 MB 的孤儿目录。隔离前尽量解析出这两个字段，校验合法后用现成的 `SongPackageManager.DeleteOwnedTree` 删掉（`:761-765` 的恢复路径就是这样做的）。解析不出来时，至少把 pending 的原文和这两个目录的路径写进日志。
+
 ### P2-1：探测失败被判成网站，以及反方向
 
 - `App/Server/ServerAddressClassifier.cs:86`、`App/UI/Server/ServerAddPanel.cs:179`：429、503、5xx、超过大小上限、本地限流都被 `MeansWebsite` 判成「是网站」，服务器被静默存成网页服务器。
 - `Infrastructure/Sonolus/SonolusModels.cs:429-451`：反过来，任何 2xx 的 JSON 都会被 `SonolusServerInfo.From` 当成 Sonolus 服务器。
 
-**修法：** 两个方向一次改完。只有 404、405、410，或者「答了但不是 Sonolus 数据」才算网站。限流、5xx、超时、本地拒绝一律显示错误，不保存。`From` 要求有最低字段：至少 `title` 是字符串，`buttons` 如果存在必须是数组，不满足就按「不是 Sonolus 数据」处理。最低字段以现有服务器为准（可用 `Sonolus/SonolusLiveServerTests` 的样本核对），不能把现有的 Sonolus 服务器判成网站。
+**修法：** 两个方向一次改完。只有 404、405、410，或者「答了但不是 Sonolus 数据」才算网站。限流、5xx、超时、超过大小上限、本地拒绝一律显示错误，不保存。
+
+**「不是 Sonolus 数据」要有单独的标记。** 现在 `SendAsync` 的三种超限（`SonolusClient.cs:341/350/386`）、非 Success 的「请求失败」（`:381`）和 `GetJsonAsync` 的 JSON 解析失败（`:307`）都抛 `SonolusException.InvalidResponse`，共用同一个判断。如果只按现在的异常种类实现，超大的 `/sonolus/info` 仍然会被存成网站。要给解析失败和 `From` 不通过单独加一种异常种类（或标记），`MeansWebsite`（`ServerAddressClassifier.cs:86`）只认这个标记和 404/405/410。
+
+`From` 的最低字段是 **`buttons` 必须是数组**。Sonolus 的 `/info` 一定有 `buttons`，而 `title` 有真实服务器会省略，不能作为判断条件。不满足就按「不是 Sonolus 数据」处理。离线测试用编辑器里的 `SampleServer`（`Assets/Game/Editor/OpenSekai/Screenshots/SampleServer.cs:100-102`，返回 `{title, buttons:[{type:"level"}]}`）。`Sonolus/SonolusLiveServerTests` 需要环境变量，CI 跑不到，不能作为依据。
+
+同批更新 [服务器页面](../../architecture/server-screen.md) 文件表里 `ServerAddressClassifier` 那一行，现在写的是「询问失败时只有网络错误不算网站」。
 
 ### P3-13（P2）：`rating` 没有上限，会写进本地经济
 
@@ -159,7 +175,7 @@ P3-8 必须在批次 3 的 P2-4 之前完成，因为 P2-4 的复用条件依赖
 - **前一个 multi 的 `values` 比后一个多：** `_flags` 被覆盖（`:108`），`Rebuild` 末尾的 `_rows.Refresh()`（`:261`）按前者的下标读后者的数组，首次打开服务器就抛异常。此时首页停在「正在连接…」，没有重试按钮。筛选按钮保持可见，但点下去在 `Open()` 的 `_rows.Refresh()`（`:81`）里再抛一次。顶栏每次刷新都重取 `/levels/info` 再崩一次。离开再回来，首页会被建出来，但状态条留在屏幕中央；结果页按返回会得到空白页。
 - **前一个比后一个少：** `Rebuild` 里两边都安全。只有在该服务器保存过高级筛选时，才会在 `RestoreValues`（`:151-152`）里抛；否则在提交时 `BuildQuery`（`:180-185`）里抛，页面可用，只是点搜索没反应。
 
-**修法：** 解析层按 `Query` 去重，保留第一个。`SonolusSearchPanel` 里读 `_flags` 的三处都按 `Math.Min(flags.Length, option.Values.Count)` 取界。再加上批次 1 的兜底 catch，就算还有别的畸形表单，也只会显示错误。默认值没有长度上限的那一半是 P3，放进批次 5 的 P1-2 一起做。
+**修法：** 解析层按 `Query` 去重，保留第一个；同时丢掉空名和保留名（`type`、`page`、`cursor`、`localization`、`keywords`），否则这些参数会和客户端自己加的同名参数一起重复发送（`SonolusSearchPanel.cs:168`、`SonolusClient.cs:288/422/426`）。`SonolusSearchPanel` 里读 `_flags` 的三处都按 `Math.Min(flags.Length, option.Values.Count)` 取界。再加上批次 1 的兜底 catch，就算还有别的畸形表单，也只会显示错误。默认值没有长度上限的那一半是 P3，放进批次 5 的 P1-2 一起做。
 
 **测试：** `Sonolus/ServerAddressClassifierTests`（新增 429、503、超时不判成网站，以及缺最低字段的 JSON 不算 Sonolus）、`Sonolus/SonolusProtocolTests`（重名 `query`、越界和 NaN 的 `rating`）、`Sonolus/SonolusInstallIndexTests`（新增「坏 pending 被隔离后可以正常安装」用例）、`Packages/ServerChartImportTests`、`Packages/RankingHistoryTests`、`Packages/AchievementTests`（新增「越界等级不计入 Best 30 和成就」用例）、PlayMode `ServerEditPanelTests`、`SonolusBrowseTests`。
 
@@ -171,6 +187,7 @@ P3-8 必须在批次 3 的 P2-4 之前完成，因为 P2-4 的复用条件依赖
 
 **修法：**
 
+0. **先降低 JSON 的下载上限。** 下面三条都在 `JToken.Parse` 之后才生效，而这时 8 MiB 文本的 DOM 已经分配好了，按 5 到 15 倍估算约 40 到 120 MB，`downloadHandler.text` 还会再多一份字符串。`MAX_JSON_BYTES`（`SonolusClient.cs:48`）现在是所有接口共用的 8 MiB。改成按接口分别设：`levels/info`、`levels/list`、评论和记录降到 2 MiB 左右，详情保留现值。具体数值在实现前用 UntitledCharts 和 Sbuga 的实际应答大小核对，留 10 倍余量。彻底的修法是边读边解析、读到条目上限就停，但改动大，这次不做。
 1. **解析层上限：** 每个栏目的条目数、`tags` 数、搜索字段数和每个字段的候选数、评论条数、记录条数，以及单个字符串的长度（含 `title`、`description`、栏目标题和搜索默认值）。超出的部分截断，不报错。具体数值在实现时按现有服务器样本定，并写进 [服务器页面](../../architecture/server-screen.md)。
 2. **首页每个栏目只建前 N 张卡。**
 3. **列表项不再持有 `Raw`**（`SonolusModels.cs:175`），否则整份 DOM 会一直留在内存里。生产代码只读 `details.Raw`（`SonolusLevelInstaller.cs:868`），保留它。测试 `Assets/Tests/EditMode/Sonolus/SonolusInstallIndexTests.cs:42` 用 `Level(name: name).Raw` 改 `rating`，要连带把这个 helper 改成直接返回 `JObject`。
@@ -201,13 +218,12 @@ P3-8 必须在批次 3 的 P2-4 之前完成，因为 P2-4 的复用条件依赖
 
 | 模块 | 条目 | 位置 | 修法 |
 | --- | --- | --- | --- |
-| 网络层 | P2-3 | `Infrastructure/Sonolus/SonolusClient.cs:322-327/371-373`、`SonolusServerAddress.cs:193-213` | 请求完成后复核最终 origin，scheme 必须仍是 HTTPS，host 不能变；`Backoff` 记在响应实际所属的 origin 上。附带问题：重定向到的 host 不进闸门、`SonolusRequestGate` 也没有全局上限，跨源并发能到 4 + 4 × 源站数，复核 origin 之后这个问题也随之收住 |
+| 网络层 | P2-3 | `Infrastructure/Sonolus/SonolusClient.cs:322-327/371-373`、`SonolusServerAddress.cs:193-213` | 不能简单禁止跳转换 host：签名 URL 过期后 302 到新地址是 CDN 的常见形态，硬拒会让下载直接失败。改成 `redirectLimit = 0`，由 `SendAsync` 自己跟随 3xx：每一跳只允许 HTTPS，最多 5 跳，跟随前按目标 host 重新进一次闸门；`Backoff` 记在实际回 429/503 的那个 host 上。这样每一跳都按自己的 host 计入并发和令牌桶，跨源并发能到 4 + 4 × 源站数的问题也随之收住。**实现前先验证：** 在编辑器和 Android 上确认 `redirectLimit = 0` 时能拿到 3xx 状态码和 `Location` 头，而不是 Redirect Limit Exceeded 错误；并且自己处理 3xx 要放在现有 `result != Success` 判断（`:379-382`）之前 |
 | 媒体缓存 | P3-6、P3-7，以及 P2-8 接管失败显式化 | `Infrastructure/Sonolus/SonolusCoverCache.cs:72-76/94-97/174/183`、`App/UI/Server/SonolusPreviewCache.cs:39-59` | 合成一次改动：接管 1.1.3 的 `u<fnv64>.img` 和 `url-<…>` 两族旧文件；接管失败时记日志并删掉或隔离旧文件，避免每次下载前都整份读一遍再哈希；trim 时清掉残留的 `.tmp` |
 | 安装与入库 | P3-11 | `Assets/Game/Runtime/OpenSekai.Game/Shared/Packages/SongPackageStorage.cs:123-139` | 在 `CreateFolderName` 里按字节截断目录名，这样本地导入也一起修好 |
 | | P3-12 | `App/UI/ServerChartDownloads.cs:225` | `Imported?.Invoke()` 放进 try，逐个调用订阅者，每个单独 catch 并记日志 |
 | | P2-6 | `ServerChartDownloads.cs:198-203`、`Assets/Plugins/iOS/OpenSekaiWebView.mm:701-702` | 只有 `InvalidDataException`（确实不是曲包）才删压缩包，IO 错误、空间不足、入库后的异常都保留文件 |
 | | 主线程拷贝 | `Infrastructure/Packages/SongPackageManager.cs:197-218/753-762`、`SonolusLevelInstaller.cs:621-622/626-629/653` | 真机测一下 290 MB 拷贝的耗时，超过 5 秒就升 P2。如果把拷贝挪到工作线程，拷贝后必须再检查一次 token 并走恢复，否则会重新打开已撤销的 P3-10 那个窗口 |
-| | P3-21 | `SonolusClient.cs:209/226-230` | 下载、更新和修复路径改用 `DownloadHandlerFile` 直接写临时文件，再从文件算 SHA-1，去掉一份托管拷贝。256 MiB 音乐的峰值约 512 MiB，这是静态就能确定的 |
 | 服务器列表 | P2-16 | `App/Server/ServerRegistry.cs:316/325-345/370-382` | `servers.json` 读不了时改名隔离坏文件，不清空；单条坏条目跳过，不中断循环；`servers` 不是数组时打 warning |
 | | P3-18 | `App/UI/Server/ServerListPage.cs:62/152-166` | 重建时取消进场动画，分帧建卡，建卡途中列表变化就重新开始，不叠加 |
 | 页面 | P3-3 | `SonolusLevelPage.cs:261-266` | 试听下载进行中被 `OnHidden` 时，不中止下载，让它写进缓存 |
@@ -243,6 +259,13 @@ P3-8 必须在批次 3 的 P2-4 之前完成，因为 P2-4 的复用条件依赖
 ## 本轮范围外
 
 `App/Playback/DanSongPreparation.cs` 在谱面未安装时会新建 `SonolusClient` 再取一次详情，比必要的多一次详情请求，紧接着就是整包下载。目前只记录。下一轮可以和 `ChartRankLookup` 一起归到「请求策略」再看。
+
+## 复核修订
+
+本方案初稿（`3e27a99a`）经另一组复核，下面这些地方已经直接改进正文。每一处都对照代码核实过。
+
+- **更正：** P2-12 的 `MAX_BYTES` 在 `SonolusPreviewPlayer.cs:22`，不在 `SonolusPreviewCache.cs`；P2-1 的超限、请求失败和解析失败共用 `InvalidResponse`，需要单独的「不是 Sonolus 数据」标记；P1-2 的三条修法都在解析之后才生效，补上按接口降低 `MAX_JSON_BYTES`；P2-3 不能禁止跳转换 host，改成自己跟随 3xx、每跳重新进闸门。
+- **补强：** P2-5 隔离坏 pending 时清理它拥有的目录；P2-2 与 P3-21 合并，只有音乐改成写文件；P2-12 的上限定为 4 MiB；P2-15 去重时丢掉空名和保留名；P2-1 的最低字段改成 `buttons` 必须是数组，离线测试用 `SampleServer`；P2-9 写明 `Dispose` 仍然中止下载；硬约束加上第 5 条，文档和测试登记同批提交。
 
 ## 相关文档
 
