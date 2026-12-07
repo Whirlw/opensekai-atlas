@@ -90,6 +90,7 @@
 - [代码审查报告（2026-12-07，Sonolus 服务器）](plans/sonolus-review-2026-12-07/review-1.md)
 - [Sonolus 审查终裁（2026-12-07）](plans/sonolus-review-2026-12-07/review-3.md)
 - [Sonolus 审查结案（2026-12-07）](plans/sonolus-review-2026-12-07/review-5.md)
+- [Sonolus 审查最终修复方案（2026-12-07）](plans/sonolus-review-2026-12-07/review-final.md)
 - [代码审查过程归档（2026-11-20）](plans/archive-review-2026-11-20/README.md)
 - [代码审查过程归档（2026-12-02）](plans/archive-review-2026-12-02/README.md)
 
