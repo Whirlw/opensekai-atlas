@@ -226,6 +226,86 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(records[0].Value, Is.EqualTo("AP | 1000000"));
         }
 
+        // P1-2: every count a server controls is cut to a limit, not an error.
+        [Test]
+        public void OversizedCountsAreCutToTheirLimits()
+        {
+            JArray Levels(int count) => new JArray(Enumerable.Range(0, count).Select(i => new JObject { ["name"] = "level-" + i }));
+
+            var level = new JObject
+            {
+                ["name"] = "tagged",
+                ["tags"] = new JArray(Enumerable.Range(0, 100).Select(i => new JObject { ["title"] = "tag " + i }))
+            };
+            Assert.That(SonolusLevel.From(level).Tags.Count, Is.EqualTo(SonolusLimits.TAGS));
+            Assert.That(SonolusLevel.ListFrom(Levels(300)).Count, Is.EqualTo(SonolusLimits.PAGE_ITEMS));
+
+            var sections = new JArray(Enumerable.Range(0, 40).Select(i => new JObject
+            {
+                ["title"] = "section " + i, ["itemType"] = "level", ["items"] = Levels(80)
+            }));
+            var values = new JArray(Enumerable.Range(0, 400).Select(i => new JObject { ["name"] = "v" + i, ["title"] = "V" + i }));
+            var options = new JArray(Enumerable.Range(0, 100).Select(i => new JObject
+            {
+                ["query"] = "q" + i, ["name"] = "Q" + i, ["type"] = "select", ["values"] = values
+            }));
+            var searches = new JArray(Enumerable.Range(0, 30).Select(i => new JObject
+            {
+                ["type"] = "advanced" + i, ["title"] = "S" + i, ["options"] = options
+            }));
+            SonolusLevelsInfo info = SonolusLevelsInfo.From(new JObject { ["sections"] = sections, ["searches"] = searches });
+            Assert.That(info.Sections.Count, Is.EqualTo(SonolusLimits.SECTIONS));
+            Assert.That(info.Sections.All(section => section.Levels.Count == SonolusLimits.SECTION_ITEMS));
+            Assert.That(info.Searches.Count, Is.EqualTo(SonolusLimits.SEARCHES));
+            Assert.That(info.Searches[0].Options.Count, Is.EqualTo(SonolusLimits.SEARCH_OPTIONS));
+            Assert.That(info.Searches[0].Options[0].Values.Count, Is.EqualTo(SonolusLimits.OPTION_VALUES));
+
+            var comments = new JArray(Enumerable.Range(0, 300).Select(i => new JObject { ["name"] = "c" + i, ["content"] = "hi" }));
+            Assert.That(SonolusComment.ListFrom(comments).Count, Is.EqualTo(SonolusLimits.PAGE_ITEMS));
+            var records = new JArray(Enumerable.Range(0, 300).Select(i => new JObject { ["name"] = "r" + i, ["player"] = "p" }));
+            Assert.That(SonolusRecord.ListFrom(records).Count, Is.EqualTo(SonolusLimits.PAGE_ITEMS));
+            var boards = new JArray(Enumerable.Range(0, 100).Select(i => new JObject { ["name"] = "b" + i }));
+            SonolusLevelDetails details = SonolusLevelDetails.From(new JObject { ["item"] = JObject.Parse(LEVEL_JSON), ["leaderboards"] = boards });
+            Assert.That(details.Leaderboards.Count, Is.EqualTo(SonolusLimits.LEADERBOARDS));
+        }
+
+        // P1-2 and P3-23: a long string is cut without splitting a surrogate pair; control characters go, line breaks stay.
+        [Test]
+        public void LongStringsAreCutAndControlCharactersDropped()
+        {
+            string longTitle = new string('a', SonolusLimits.STRING_LENGTH - 1) + "\U0001F3B5" + new string('b', 100);
+            SonolusLevel level = SonolusLevel.From(new JObject { ["name"] = "long", ["title"] = longTitle });
+            Assert.That(level.Title.Length, Is.EqualTo(SonolusLimits.STRING_LENGTH - 1), "the emoji's halves stay together or both go");
+            Assert.That(char.IsHighSurrogate(level.Title[level.Title.Length - 1]), Is.False);
+
+            SonolusLevelDetails details = SonolusLevelDetails.From(new JObject
+            {
+                ["item"] = new JObject { ["name"] = "x", ["title"] = "A\u0000B\u0007C\u009F" },
+                ["description"] = "one\r\ntwo\tthree\u001B[31m"
+            });
+            Assert.That(details.Level.Title, Is.EqualTo("ABC"));
+            Assert.That(details.Description, Is.EqualTo("one\ntwo\tthree[31m"));
+
+            string padded = new string('\u0001', 20) + new string('c', SonolusLimits.STRING_LENGTH + 5);
+            Assert.That(Json.Clean(padded), Is.EqualTo(new string('c', SonolusLimits.STRING_LENGTH)));
+            string plain = "<b>tags stay text</b>";
+            Assert.That(Json.Clean(plain), Is.SameAs(plain), "a clean string is not copied");
+        }
+
+        // P2-11: pageCount is clamped on the double, not cast past int on whatever the platform does.
+        [TestCase("1e300", SonolusLimits.PAGE_COUNT)]
+        [TestCase("3000000000", SonolusLimits.PAGE_COUNT)]
+        [TestCase("1577", 1577)]
+        [TestCase("2.9", 2)]
+        [TestCase("-5", -1)]
+        [TestCase("-1e300", -1)]
+        [TestCase("\"many\"", 0)]
+        [TestCase("\"NaN\"", 0)]
+        public void PageCountIsClampedBeforeItBecomesAnInt(string pageCount, int expected)
+        {
+            Assert.That(Json.PageCount(JObject.Parse("{\"pageCount\":" + pageCount + "}")), Is.EqualTo(expected));
+        }
+
         [Test]
         public void PagesByNumberOrByCursor()
         {

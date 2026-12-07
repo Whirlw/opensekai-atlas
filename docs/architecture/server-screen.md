@@ -70,6 +70,32 @@
 
 UntitledCharts 实测（2026-11-18）：`levels/info` 有 4 个栏目（Random Staff Pick、#NEWEST、#RANDOM、#POPULAR）和一个 14 字段的 `advanced` 表单；列表 1557 页；详情含 7 个排行榜。
 
+### 不可信输入的上限
+
+服务器的应答一律当作不可信输入，超出下面的上限就截断或当作失败，不报错，也不为此多发请求。
+
+**JSON 下载上限**按接口区分（`SonolusClient`）：`/info`、`levels/info`、列表、评论和记录 2 MiB（`MAX_JSON_BYTES`），详情 8 MiB（`MAX_DETAILS_JSON_BYTES`，完整应答要写进 `sonolus-source.json`）。2026-12-07 实测：UntitledCharts 的 `levels/info` 73,867 B、一页列表 69,631 B、`/info` 1,902 B、详情 7,417 B；Sbuga 的 `levels/info` 60,915 B、列表 53,167 B。2 MiB 约是最大实测值的 28 倍。上限在 `JToken.Parse` 之前生效，DOM 最多约 2 MiB 的 5 到 15 倍。
+
+**解析层上限**（`SonolusLimits`，超出部分丢掉）：
+
+| 项目 | 上限 | 实测参考 |
+| --- | --- | --- |
+| 栏目数 / 每个栏目的谱面 | 16 / 50 | UntitledCharts 4 个栏目，每个 1 到 3 首 |
+| 一页列表、评论、记录 | 200 条 | 列表每页 10 首 |
+| 每首谱面的标签 | 32 | 最多 11 |
+| 搜索表单 / 每个表单的字段 / 每个字段的候选与默认勾选 | 16 / 64 / 256 | 1 个表单、16 个字段、最多 13 个候选 |
+| 排行榜 | 32 | 7 |
+| 单个字符串（标题、简介、栏目标题、搜索默认值等） | 8192 个字符，不拆开代理对 | |
+| `pageCount` | 先在 `double` 上夹到 [-1, 100000] 再转 `int`，NaN 读作 0 | 1577 页 |
+
+列表项不保留整份 JSON（`SonolusLevel` 没有 `Raw`），只有详情的 `Raw` 留着写进曲包。首页每个栏目最多建 20 张卡（`HOME_CARDS_PER_SECTION`）。
+
+**分页终止**：「全部谱面」和搜索结果在一页不足一屏时会立刻请求下一页，所以除了服务器的最后一页，下面任一情况也停止翻页：这一页没有新谱面（按 `name` 去重后为空，含空页）、cursor 和发出去的一样、已列出 5000 首（`LIST_ITEMS`）。评论和记录的「加载更多」同样要求 cursor 前进，且最多 1000 条（`DETAIL_ROWS`）。
+
+**封面尺寸**：只有魔数还不够，解码前先读尺寸（PNG 的 IHDR、JPEG 的第一个 SOF，`ImageBounds`），边长超过 4096 或超过 8M 像素的封面当作下载失败，按失败记忆在一段时间内不再请求，也不存盘。缩略图生成时再查一次文件头（覆盖已装曲包的 `jacket`），Android 解码器还会先用 `inJustDecodeBounds` 读尺寸；像素缓冲的大小用 `checked` 计算。
+
+**服务器文本当纯文本显示**：承载服务器文本的标签关掉 TMP 的 `richText`（`ServerWidgets.ServerLabel`、`Chip(richText: false)`、高级搜索的 `LibrarySettingRows.PlainText`、榜单下拉框、状态行、服务器列表），`<b>` 之类原样显示。本地文案不受影响，二十多处本地文字依赖富文本。解析层只去掉换行和制表符以外的控制字符，不转义 `<` 和 `>`，避免改动谱面名、URL 和写进曲包的标题。已下载谱面在曲库里显示的标题不在这一批的范围内。
+
 ### 下载与入库
 
 接受 NextRUSH+（`NextRUSH_P`）、Sbuga Next RUSH（`next-rush`）和 Next SEKAI 官方服（`coconut-next-sekai-1`）。后者在读取音乐前使用游玩加载器检查普通谱，详情页会显示音符高度等具体限制；带动态舞台的谱面在 `NextSekaiEngineSwitch` 打开时（默认打开）跳过这一检查，交给 Next SEKAI 引擎游玩；关闭开关时这类谱面仍按「动态舞台」拒绝。其它引擎在详情页标明原因并禁用下载。
@@ -127,7 +153,9 @@ powershell -File Tools/capture-screens.ps1 -Server -Width 1920 -Height 1080
 
 ## 验证
 
-- `Assets/Tests/EditMode/Sonolus/SonolusProtocolTests.cs`（不联网）：地址与分享链接解析、前缀拼接与资源 URL、栏目 / 搜索表单 / 详情 / 评论 / 排行榜解析、分页、文本常量、引擎判断、manifest 映射、媒体文件头、服务器列表的保存与恢复。
+- `Assets/Tests/EditMode/Sonolus/SonolusProtocolTests.cs`（不联网）：地址与分享链接解析、前缀拼接与资源 URL、栏目 / 搜索表单 / 详情 / 评论 / 排行榜解析、分页、文本常量、引擎判断、manifest 映射、媒体文件头、服务器列表的保存与恢复，以及[不可信输入的上限](#不可信输入的上限)（超量条目截断、超长字符串与控制字符、`pageCount` 越界）。
+- `RemoteCoversTests`：尺寸过大的封面不存盘、被记住；PNG / JPEG 文件头的尺寸读取。
+- PlayMode `SonolusBrowseTests`：cursor 不前进、整页重复或空页时停止翻页；服务器标题、标签和作者按纯文本显示。
 - `ServerAddressClassifierTests`：添加服务器时的类型判断，opensekai.com 不经询问直接算网站。
 - `ChartRankPreviewTests`：opensekai.com 谱面的 Ranked 检查不发请求。
 - `SonolusLiveServerTests`（可选，联网）：设置 `OPENSEKAI_SONOLUS_LIVE=untitledcharts.com` 后读取栏目与两页列表，把第一首 NextRUSH+ 谱面装进临时曲库，检查谱面字节与 SHA-1 一致、可解析、索引为「已下载」。
@@ -140,7 +168,7 @@ Android 的 WebView 顶栏、试听解码和下载后开局按网页下载指南
 - **添加时提示「服务器返回的不是 Sonolus 数据」**：地址指向了网站首页以外的东西，或服务器不在根路径；带上路径前缀，或直接粘贴一个谱面分享链接。
 - **详情页「下载」是灰的**：谱面使用了其他引擎，或详情还没加载完。
 - **游玩后想保存谱面**：在结算点「返回服务器」，回到原详情后点「下载」。若缓存已被回收，则会重新请求所需资源。
-- **封面一直是占位**：封面不是 PNG / JPEG，或下载失败（见日志 `[Sonolus] Cover download failed`）。
+- **封面一直是占位**：封面不是 PNG / JPEG、尺寸超过上限，或下载失败（见日志 `[Sonolus] Cover download failed`）。
 
 ## 相关文档
 

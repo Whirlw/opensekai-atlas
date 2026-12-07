@@ -40,7 +40,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             var server = SonolusServerAddress.Parse("sonolus.sbuga.com");
             string name = "rank-test-" + Guid.NewGuid().ToString("N");
             string stage = StagePackage(withCover: false);
-            var item = Level(name: name).Raw;
+            var item = LevelJson(name: name);
             item["rating"] = 30;
             item["data"]["hash"] = SonolusLevelInstaller.Sha1Hex(File.ReadAllBytes(Path.Combine(stage, "score.json")));
             var level = SonolusLevel.From(item);
@@ -744,13 +744,16 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             return path;
         }
 
-        private static SonolusLevel Level(string bgmHash = "music", string coverHash = "cover", string name = "level") => SonolusLevel.From(new JObject
+        private static SonolusLevel Level(string bgmHash = "music", string coverHash = "cover", string name = "level") =>
+            SonolusLevel.From(LevelJson(bgmHash, coverHash, name));
+
+        private static JObject LevelJson(string bgmHash = "music", string coverHash = "cover", string name = "level") => new JObject
         {
             ["name"] = name,
             ["version"] = 1,
             ["data"] = new JObject { ["hash"] = "chart", ["url"] = "/chart" },
             ["bgm"] = new JObject { ["hash"] = bgmHash, ["url"] = "/music" },
             ["cover"] = coverHash == null ? null : new JObject { ["hash"] = coverHash, ["url"] = "/cover" }
-        });
+        };
     }
 }

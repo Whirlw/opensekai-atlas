@@ -216,9 +216,9 @@ namespace OpenSekai.App.UI
                 LibraryUi.UseSpacedCondensedFont(eyebrow, 26f);
                 LibraryWidgets.TopStrip(eyebrow.rectTransform, pad, pad + 120f, pad - 4f, 28f);
 
-                TextMeshProUGUI title = LibraryWidgets.Label("Title", content, entry.Name, 40f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+                TextMeshProUGUI title = ServerWidgets.ServerLabel("Title", content, entry.Name, 40f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
                 LibraryWidgets.TopStrip(title.rectTransform, pad, pad + 100f, pad + 34f, 54f);
-                TextMeshProUGUI address = LibraryWidgets.Label("Address", content, entry.DisplayAddress, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
+                TextMeshProUGUI address = ServerWidgets.ServerLabel("Address", content, entry.DisplayAddress, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
                 LibraryWidgets.TopStrip(address.rectTransform, pad, pad + 100f, pad + 94f, 30f);
 
                 string what = sonolus ? "游戏内浏览 · 高级搜索 · 下载"
@@ -263,6 +263,9 @@ namespace OpenSekai.App.UI
             RectTransform root = LibraryUi.CreateRect("ServerActions", screen.ModalLayer);
             LibraryUi.Stretch(root);
             _modal = new LibraryModal(root, new Vector2(WIDTH, HeightFor(3)), string.Empty, Close, withSubtitle: true);
+            // The name can be a server's own title (P3-23).
+            _modal.Title.richText = false;
+            _modal.Subtitle.richText = false;
             float button = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
 
             Button open = ServerWidgets.LabelledButton(_modal.Body, "Open", "打开", LibraryIcon.Forward, () =>

@@ -30,7 +30,7 @@ namespace OpenSekai.App.UI
         private readonly ScrollRect _scroll;
         private readonly Dictionary<string, string> _values = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, bool[]> _flags = new Dictionary<string, bool[]>(StringComparer.Ordinal);
-        private LibrarySettingRows _rows = new LibrarySettingRows();
+        private LibrarySettingRows _rows = new LibrarySettingRows { PlainText = true };
         private SonolusSearch _search;
 
         /// <param name="run">Runs the search; the flag says whether any field differs from its default.</param>
@@ -43,6 +43,8 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_root);
             _modal = new LibraryModal(_root, new Vector2(WIDTH, HEIGHT), "高级搜索", Close, withSubtitle: true);
             _modal.Subtitle.text = "条件由服务器提供";
+            // The title is the server's name for the form (P3-23).
+            _modal.Title.richText = false;
 
             RectTransform area = LibraryUi.CreateRect("Fields", _modal.Body);
             LibraryWidgets.Inset(area, 0f, FOOTER, 0f, 0f);
@@ -224,7 +226,7 @@ namespace OpenSekai.App.UI
         private void Rebuild()
         {
             _rows.Dispose();
-            _rows = new LibrarySettingRows();
+            _rows = new LibrarySettingRows { PlainText = true };
             for (int i = _content.childCount - 1; i >= 0; i--)
             {
                 UnityEngine.Object.Destroy(_content.GetChild(i).gameObject);

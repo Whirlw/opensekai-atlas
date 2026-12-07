@@ -71,7 +71,11 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         private const int JSON_TIMEOUT_SECONDS = 20;
         private const int DOWNLOAD_TIMEOUT_SECONDS = 180;
-        private const int MAX_JSON_BYTES = 8 * 1024 * 1024;
+        // Per endpoint, checked before parsing: a JSON DOM takes several times its text (P1-2). Lists and home pages
+        // measured 50–75 KB on UntitledCharts and Sbuga (2026-12-07), so 2 MiB leaves over 25 times that; a level's
+        // details keep the old ceiling, as they are kept whole in the package's sonolus-source.json.
+        private const int MAX_JSON_BYTES = 2 * 1024 * 1024;
+        private const int MAX_DETAILS_JSON_BYTES = 8 * 1024 * 1024;
         internal const double DETAILS_LIFETIME_SECONDS = 300;
         internal const int MAX_KEPT_DETAILS = 64;
 
@@ -123,7 +127,7 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             AddPaging(parameters, page, cursor);
             JObject value = await GetJsonAsync("/levels/list", parameters, cancellationToken) as JObject ?? new JObject();
-            return new SonolusPage<SonolusLevel>(SonolusLevel.ListFrom(value["items"]), (int)Json.Number(value, "pageCount"), Json.String(value, "cursor"));
+            return new SonolusPage<SonolusLevel>(SonolusLevel.ListFrom(value["items"]), Json.PageCount(value), Json.String(value, "cursor"));
         }
 
         /// <summary>
@@ -168,7 +172,8 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         internal async UniTask<SonolusLevelDetails> ReadLevelDetailsAsync(string name, CancellationToken cancellationToken)
         {
-            SonolusLevelDetails details = SonolusLevelDetails.From(await GetJsonAsync("/levels/" + Escape(name), null, cancellationToken));
+            SonolusLevelDetails details = SonolusLevelDetails.From(
+                await GetJsonAsync("/levels/" + Escape(name), null, cancellationToken, MAX_DETAILS_JSON_BYTES));
             if (details == null || details.Level.Name != name)
             {
                 throw SonolusException.InvalidResponse("服务器返回的谱面详情无效。");
@@ -191,7 +196,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             AddPaging(parameters, page, cursor);
             JObject value = await GetJsonAsync("/levels/" + Escape(name) + "/community/comments/list", parameters, cancellationToken) as JObject
                 ?? new JObject();
-            return new SonolusPage<SonolusComment>(SonolusComment.ListFrom(value["comments"]), (int)Json.Number(value, "pageCount"), Json.String(value, "cursor"));
+            return new SonolusPage<SonolusComment>(SonolusComment.ListFrom(value["comments"]), Json.PageCount(value), Json.String(value, "cursor"));
         }
 
         public async UniTask<IReadOnlyList<SonolusRecord>> GetTopRecordsAsync(
@@ -210,7 +215,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             JObject value = await GetJsonAsync(
                 "/levels/" + Escape(name) + "/leaderboards/" + Escape(leaderboard) + "/records/list", parameters, cancellationToken) as JObject
                 ?? new JObject();
-            return new SonolusPage<SonolusRecord>(SonolusRecord.ListFrom(value["records"]), (int)Json.Number(value, "pageCount"), Json.String(value, "cursor"));
+            return new SonolusPage<SonolusRecord>(SonolusRecord.ListFrom(value["records"]), Json.PageCount(value), Json.String(value, "cursor"));
         }
 
         /// <summary>
@@ -323,7 +328,7 @@ namespace OpenSekai.Infrastructure.Sonolus
         };
 
         private async UniTask<JToken> GetJsonAsync(
-            string path, List<KeyValuePair<string, string>> query, CancellationToken cancellationToken)
+            string path, List<KeyValuePair<string, string>> query, CancellationToken cancellationToken, long maxBytes = MAX_JSON_BYTES)
         {
             var parameters = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("localization", LOCALIZATION) };
             if (query != null)
@@ -336,7 +341,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             {
                 request.timeout = JSON_TIMEOUT_SECONDS;
                 request.SetRequestHeader("Accept", "application/json");
-                await SendAsync(request, MAX_JSON_BYTES, null, cancellationToken);
+                await SendAsync(request, maxBytes, null, cancellationToken);
                 string text = request.downloadHandler.text;
                 try
                 {

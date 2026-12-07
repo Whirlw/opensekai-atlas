@@ -102,6 +102,7 @@ namespace OpenSekai.App.UI
             _refreshDetails = getDetails ?? session.Client.RefreshLevelAsync;
             _level = level;
             RectTransform bar = ServerWidgets.TopBar(Root, "谱面详情", screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle, out float rightInset);
+            subtitle.richText = false;
             subtitle.text = session.Title;
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
             Button refresh = ServerWidgets.IconButton(bar, "Refresh", LibraryIcon.Refresh, RefreshDetails);
@@ -171,6 +172,7 @@ namespace OpenSekai.App.UI
 
             _title = LibraryUi.CreateText("Title", right, string.Empty, LibraryTheme.FontSize.DETAIL_TITLE, FontStyles.Bold, TextAlignmentOptions.TopLeft);
             _title.color = LibraryTheme.Colors.TextPrimary;
+            _title.richText = false;
             _title.textWrappingMode = TextWrappingModes.Normal;
             _title.overflowMode = TextOverflowModes.Ellipsis;
             _title.maxVisibleLines = 2;
@@ -336,7 +338,7 @@ namespace OpenSekai.App.UI
             {
                 bool supported = SonolusLevelInstaller.IsSupported(_level, out _);
                 PlaceChip(_chips, ServerWidgets.Chip(_chips, engine, null, LibraryTheme.Colors.Hairline,
-                    supported ? LibraryTheme.Colors.TextSecondary : LibraryTheme.Colors.Warning, out float w2), x, w2);
+                    supported ? LibraryTheme.Colors.TextSecondary : LibraryTheme.Colors.Warning, out float w2, richText: false), x, w2);
             }
         }
 
@@ -362,7 +364,7 @@ namespace OpenSekai.App.UI
                 }
 
                 RectTransform chip = ServerWidgets.Chip(_tags, text ?? string.Empty, icon, LibraryTheme.Colors.Control,
-                    LibraryTheme.Colors.TextSecondary, out float width);
+                    LibraryTheme.Colors.TextSecondary, out float width, richText: false);
                 _tagChips.Add((chip, width));
             }
 
@@ -421,7 +423,7 @@ namespace OpenSekai.App.UI
         {
             TextMeshProUGUI name = LibraryWidgets.Label("Caption-" + caption, parent, caption, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.TopStrip(name.rectTransform, 0f, 0f, top, 34f);
-            TextMeshProUGUI value = LibraryWidgets.Label("Credit-" + caption, parent, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
+            TextMeshProUGUI value = ServerWidgets.ServerLabel("Credit-" + caption, parent, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.TopStrip(value.rectTransform, 92f, 0f, top, 34f);
             return value;
         }
@@ -519,7 +521,7 @@ namespace OpenSekai.App.UI
             RectTransform row = ServerWidgets.ListItem(_descriptionContent, "Meta-" + caption, 32f);
             TextMeshProUGUI name = LibraryWidgets.Label("Caption", row, caption, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.Inset(name.rectTransform, 0f, 0f, 0f, 0f);
-            TextMeshProUGUI text = LibraryWidgets.Label("Value", row, value, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextSecondary);
+            TextMeshProUGUI text = ServerWidgets.ServerLabel("Value", row, value, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.Inset(text.rectTransform, 120f, 0f, 0f, 0f);
         }
 
@@ -984,7 +986,10 @@ namespace OpenSekai.App.UI
                     AddComment(comment);
                 }
 
-                _commentsMore = page.Items.Count > 0 && page.HasMoreAfter(_commentPage);
+                // Each page is a tap, yet rows still end: at a cursor that does not move or past the row limit (P2-11).
+                _commentsMore = page.Items.Count > 0 && page.HasMoreAfter(_commentPage)
+                    && !(page.UsesCursor && string.Equals(page.Cursor, _commentCursor, StringComparison.Ordinal))
+                    && _commentsContent.childCount < SonolusLimits.DETAIL_ROWS;
                 _commentCursor = page.UsesCursor ? page.Cursor : null;
                 _commentPage++;
                 if (_commentsContent.childCount == 0)
@@ -1043,7 +1048,7 @@ namespace OpenSekai.App.UI
             RectTransform header = ServerWidgets.ListItem(item, "Header", 30f);
             Image avatar = LibraryWidgets.Icon(header, LibraryIcon.User, LibraryTheme.Colors.TextMuted, 24f);
             LibraryWidgets.Place(avatar.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(24f, 24f));
-            TextMeshProUGUI author = LibraryWidgets.Label("Author", header, comment.Author, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            TextMeshProUGUI author = ServerWidgets.ServerLabel("Author", header, comment.Author, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.Inset(author.rectTransform, 34f, 0f, 200f, 0f);
             TextMeshProUGUI time = LibraryWidgets.Label("Time", header, ServerWidgets.DescribeTime(comment.Time), LibraryTheme.FontSize.CAPTION,
                 LibraryTheme.Colors.TextMuted, FontStyles.Normal, TextAlignmentOptions.Right);
@@ -1147,7 +1152,9 @@ namespace OpenSekai.App.UI
                     AddRecord(record);
                 }
 
-                _recordsMore = page.Items.Count > 0 && page.HasMoreAfter(_recordPage);
+                _recordsMore = page.Items.Count > 0 && page.HasMoreAfter(_recordPage)
+                    && !(page.UsesCursor && string.Equals(page.Cursor, _recordCursor, StringComparison.Ordinal))
+                    && _recordCount < SonolusLimits.DETAIL_ROWS;
                 _recordCursor = page.UsesCursor ? page.Cursor : null;
                 _recordPage++;
                 _boardInfo.text = _recordCount > 0
@@ -1197,13 +1204,13 @@ namespace OpenSekai.App.UI
 
             int position = _recordCount;
             Color32 rankColor = position == 1 ? _gold : position <= 3 ? _accent : LibraryTheme.Colors.TextSecondary;
-            TextMeshProUGUI rank = LibraryWidgets.Label("Rank", row, string.IsNullOrEmpty(record.Rank) ? "#" + position : record.Rank,
+            TextMeshProUGUI rank = ServerWidgets.ServerLabel("Rank", row, string.IsNullOrEmpty(record.Rank) ? "#" + position : record.Rank,
                 30f, rankColor, FontStyles.Bold, TextAlignmentOptions.Center);
             LibraryUi.UseCondensedFont(rank);
             LibraryWidgets.Place(rank.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(96f, 64f));
-            TextMeshProUGUI player = LibraryWidgets.Label("Player", row, record.Player, 22f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            TextMeshProUGUI player = ServerWidgets.ServerLabel("Player", row, record.Player, 22f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.Inset(player.rectTransform, 120f, 0f, 380f, 0f);
-            TextMeshProUGUI value = LibraryWidgets.Label("Value", row, record.Value, 24f, LibraryTheme.Colors.TextSecondary,
+            TextMeshProUGUI value = ServerWidgets.ServerLabel("Value", row, record.Value, 24f, LibraryTheme.Colors.TextSecondary,
                 FontStyles.Normal, TextAlignmentOptions.Right);
             LibraryUi.UseSpacedCondensedFont(value, 2f);
             LibraryWidgets.Place(value.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(360f, 64f));

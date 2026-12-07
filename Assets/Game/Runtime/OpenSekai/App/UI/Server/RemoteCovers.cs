@@ -283,7 +283,8 @@ namespace OpenSekai.App.UI
                 pending.Sent = true;
                 byte[] bytes = await _download(server, cover, pending.Token);
                 pending.Token.ThrowIfCancellationRequested();
-                if (SonolusLevelInstaller.ImageExtension(bytes) == null)
+                // Not an image, or one whose header names a size too large to decode (P2-13): a failure, remembered.
+                if (SonolusLevelInstaller.ImageExtension(bytes) == null || !ImageBounds.HeaderFits(bytes))
                 {
                     Remember(path);
                 }

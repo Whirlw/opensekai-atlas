@@ -336,7 +336,63 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(RemoteCovers.VersionOf(path), Is.Not.EqualTo(written));
         }
 
-        private static byte[] Png(byte seed) => new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, seed };
+        private static byte[] Png(byte seed) => Png(seed, 16, 16);
+
+        // A PNG signature and IHDR naming the size; enough for the header checks, not a decodable image.
+        private static byte[] Png(byte seed, uint width, uint height) => new byte[]
+        {
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, (byte)'I', (byte)'H', (byte)'D', (byte)'R',
+            (byte)(width >> 24), (byte)(width >> 16), (byte)(width >> 8), (byte)width,
+            (byte)(height >> 24), (byte)(height >> 16), (byte)(height >> 8), (byte)height, 8, 6, 0, 0, 0, seed
+        };
+
+        // P2-13: a cover whose header names an image too large to decode is a failure, remembered like any other.
+        [UnityTest]
+        public IEnumerator ACoverTooLargeToDecodeIsNotKeptAndNotAskedForAgain() => UniTask.ToCoroutine(async () =>
+        {
+            var server = SonolusServerAddress.Parse("charts.test");
+            byte[] huge = Png(8, 20000, 20000);
+            var cover = new SonolusSrl(SonolusLevelInstaller.Sha1Hex(huge), "/covers/huge.png");
+            int downloads = 0;
+            using var covers = new RemoteCovers(_tempDirectory, (_, _, _) =>
+            {
+                downloads++;
+                return UniTask.FromResult(huge);
+            }, () => _now);
+
+            Assert.That(await covers.FetchAsync(server, cover, default), Is.Null);
+            Assert.That(File.Exists(SonolusCoverCache.VerifiedPathOf(_tempDirectory, cover)), Is.False);
+            Assert.That(File.Exists(SonolusCoverCache.PathOf(_tempDirectory, server, cover)), Is.False);
+            Assert.That(await covers.FetchAsync(server, cover, default), Is.Null);
+            Assert.That(downloads, Is.EqualTo(1), "a refused cover is not requested again at once");
+        });
+
+        [Test]
+        public void ImageSizeIsReadFromPngAndJpegHeaders()
+        {
+            Assert.That(ImageBounds.TryReadSize(Png(1, 740, 512), out int width, out int height), Is.True);
+            Assert.That((width, height), Is.EqualTo((740, 512)));
+            Assert.That(ImageBounds.HeaderFits(Png(1, 740, 512)), Is.True);
+            Assert.That(ImageBounds.HeaderFits(Png(1, 20000, 20000)), Is.False);
+            Assert.That(ImageBounds.HeaderFits(Png(1, 4096, 4096)), Is.False, "16 M pixels is over the pixel cap");
+            Assert.That(ImageBounds.HeaderFits(Png(1, 0xFFFFFFFF, 1)), Is.False, "a size past int is refused, not wrapped");
+            Assert.That(ImageBounds.HeaderFits(Png(1, 0, 16)), Is.False);
+
+            // SOI, an APP0 segment of 16 bytes, then SOF0 naming 600 high by 800 wide.
+            var jpeg = new List<byte> { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10 };
+            jpeg.AddRange(new byte[14]);
+            jpeg.AddRange(new byte[] { 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x02, 0x58, 0x03, 0x20, 0x03 });
+            Assert.That(ImageBounds.TryReadSize(jpeg.ToArray(), out width, out height), Is.True);
+            Assert.That((width, height), Is.EqualTo((800, 600)));
+            jpeg[^3] = 0xFF;
+            jpeg[^2] = 0xFF;
+            Assert.That(ImageBounds.HeaderTooLarge(jpeg.ToArray()), Is.True, "65535 wide is over the side cap");
+
+            Assert.That(ImageBounds.TryReadSize(new byte[] { 0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x02 }, out _, out _), Is.False,
+                "no SOF before the scan");
+            Assert.That(ImageBounds.HeaderTooLarge(new byte[] { 1, 2, 3 }), Is.False, "an unreadable header is left to the decoder");
+            Assert.That(ImageBounds.TryReadSize(Png(1, 16, 16).AsSpan(0, 20).ToArray(), out _, out _), Is.False, "cut-off IHDR");
+        }
 
         // P3-24: the thumbnails are named after the cover's write time, so a reuse marks the access time instead.
         [Test]

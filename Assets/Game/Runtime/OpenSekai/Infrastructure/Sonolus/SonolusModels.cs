@@ -99,6 +99,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             {
                 foreach (JToken item in array)
                 {
+                    if (tags.Count == SonolusLimits.TAGS) break;
                     if (item is JObject tag)
                     {
                         string title = Json.String(tag, "title");
@@ -138,9 +139,6 @@ namespace OpenSekai.Infrastructure.Sonolus
         public SonolusSrl Preview { get; private set; }
         public SonolusSrl Data { get; private set; }
 
-        /// <summary>The level object exactly as the server sent it.</summary>
-        public JObject Raw { get; private set; }
-
         /// <summary>The rating as the server would print it: whole numbers without decimals.</summary>
         public string RatingText => Rating == Math.Floor(Rating)
             ? ((long)Rating).ToString(CultureInfo.InvariantCulture)
@@ -178,8 +176,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 Cover = SonolusSrl.From(value["cover"]),
                 Bgm = bgm,
                 Preview = IsTheMusic(preview, bgm) ? null : preview,
-                Data = SonolusSrl.From(value["data"]),
-                Raw = value
+                Data = SonolusSrl.From(value["data"])
             };
         }
 
@@ -198,13 +195,14 @@ namespace OpenSekai.Infrastructure.Sonolus
                 || preview.Sha1 != null && preview.Sha1 == bgm.Sha1;
         }
 
-        internal static List<SonolusLevel> ListFrom(JToken token)
+        internal static List<SonolusLevel> ListFrom(JToken token, int limit = SonolusLimits.PAGE_ITEMS)
         {
             var levels = new List<SonolusLevel>();
             if (token is JArray array)
             {
                 foreach (JToken item in array)
                 {
+                    if (levels.Count == limit) break;
                     SonolusLevel level = From(item);
                     if (level != null)
                     {
@@ -239,6 +237,7 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             foreach (JToken item in array)
             {
+                if (sections.Count == SonolusLimits.SECTIONS) break;
                 if (!(item is JObject value))
                 {
                     continue;
@@ -256,7 +255,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                     Icon = Json.String(value, "icon"),
                     Description = Json.String(value, "description"),
                     ItemType = type ?? "level",
-                    Levels = SonolusLevel.ListFrom(value["items"]),
+                    Levels = SonolusLevel.ListFrom(value["items"], SonolusLimits.SECTION_ITEMS),
                     SearchValues = Json.String(value, "searchValues")
                 };
                 if (section.Levels.Count > 0)
@@ -318,6 +317,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             {
                 foreach (JToken item in array)
                 {
+                    if (values.Count == SonolusLimits.OPTION_VALUES) break;
                     if (item is JObject choice)
                     {
                         string name = Json.String(choice, "name");
@@ -329,7 +329,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                     else if (item.Type == JTokenType.String)
                     {
                         // Older servers list bare titles; their index is the value.
-                        values.Add(new SonolusOptionValue(values.Count.ToString(CultureInfo.InvariantCulture), (string)item));
+                        values.Add(new SonolusOptionValue(values.Count.ToString(CultureInfo.InvariantCulture), Json.Clean((string)item)));
                     }
                 }
             }
@@ -341,6 +341,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             {
                 foreach (JToken flag in defArray)
                 {
+                    if (flags.Count == SonolusLimits.OPTION_VALUES) break;
                     flags.Add(flag.Type == JTokenType.Boolean && (bool)flag);
                 }
 
@@ -360,7 +361,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
             else
             {
-                defaultText = def.ToString();
+                defaultText = Json.Clean(def.ToString());
             }
 
             double step = Json.Number(value, "step");
@@ -408,6 +409,7 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             foreach (JToken item in array)
             {
+                if (searches.Count == SonolusLimits.SEARCHES) break;
                 if (!(item is JObject value))
                 {
                     continue;
@@ -421,6 +423,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 {
                     foreach (JToken option in list)
                     {
+                        if (options.Count == SonolusLimits.SEARCH_OPTIONS) break;
                         if (option is JObject field)
                         {
                             SonolusSearchOption parsed = SonolusSearchOption.From(field);
@@ -573,6 +576,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             {
                 foreach (JToken board in boards)
                 {
+                    if (leaderboards.Count == SonolusLimits.LEADERBOARDS) break;
                     if (board is JObject entry)
                     {
                         string name = Json.String(entry, "name");
@@ -614,6 +618,7 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             foreach (JToken item in array)
             {
+                if (comments.Count == SonolusLimits.PAGE_ITEMS) break;
                 if (!(item is JObject value))
                 {
                     continue;
@@ -659,6 +664,7 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             foreach (JToken item in array)
             {
+                if (records.Count == SonolusLimits.PAGE_ITEMS) break;
                 if (item is JObject value)
                 {
                     records.Add(new SonolusRecord
@@ -675,6 +681,36 @@ namespace OpenSekai.Infrastructure.Sonolus
         }
     }
 
+    /// <summary>
+    /// How much of a server's answer is kept (P1-2). A server alone could otherwise build cards, rows and strings
+    /// until the app runs out of memory or stalls; what is past a limit is dropped quietly. Real servers sit far below
+    /// these: a home section shows about 5–20 levels, a list page 20–30, a level a handful of tags, the largest search
+    /// form seen (UntitledCharts) 14 fields.
+    /// </summary>
+    internal static class SonolusLimits
+    {
+        internal const int SECTIONS = 16;
+        internal const int SECTION_ITEMS = 50;
+        internal const int PAGE_ITEMS = 200;
+        internal const int TAGS = 32;
+        internal const int SEARCHES = 16;
+        internal const int SEARCH_OPTIONS = 64;
+        internal const int OPTION_VALUES = 256;
+        internal const int LEADERBOARDS = 32;
+
+        /// <summary>The largest page count read; UntitledCharts has about 1,600 pages.</summary>
+        internal const int PAGE_COUNT = 100000;
+
+        /// <summary>Levels one list or search shows at most before it stops asking for more pages (P2-11).</summary>
+        internal const int LIST_ITEMS = 5000;
+
+        /// <summary>Comments or leaderboard rows a level page shows at most, however many pages are tapped open.</summary>
+        internal const int DETAIL_ROWS = 1000;
+
+        /// <summary>Characters of any one string: titles, descriptions, comments, search defaults, URLs.</summary>
+        internal const int STRING_LENGTH = 8192;
+    }
+
     /// <summary>Lenient field readers: a missing or mistyped field reads as its empty value.</summary>
     internal static class Json
     {
@@ -686,8 +722,42 @@ namespace OpenSekai.Infrastructure.Sonolus
                 return null;
             }
 
-            return token.Type == JTokenType.String ? (string)token : token.ToString();
+            return Clean(token.Type == JTokenType.String ? (string)token : token.ToString());
         }
+
+        /// <summary>
+        /// <paramref name="text"/> without control characters other than line feed and tab (P3-23), cut to
+        /// <see cref="SonolusLimits.STRING_LENGTH"/> characters, never between the halves of a surrogate pair (P1-2).
+        /// A string that needs neither comes back as it is.
+        /// </summary>
+        internal static string Clean(string text)
+        {
+            if (text == null) return null;
+            int controls = 0;
+            foreach (char c in text)
+            {
+                if (IsStripped(c)) controls++;
+            }
+
+            if (controls > 0)
+            {
+                var kept = new StringBuilder(Math.Min(text.Length - controls, SonolusLimits.STRING_LENGTH));
+                foreach (char c in text)
+                {
+                    if (kept.Length == SonolusLimits.STRING_LENGTH) break;
+                    if (!IsStripped(c)) kept.Append(c);
+                }
+
+                text = kept.ToString();
+            }
+
+            if (text.Length <= SonolusLimits.STRING_LENGTH) return text;
+            int length = SonolusLimits.STRING_LENGTH;
+            if (char.IsHighSurrogate(text[length - 1])) length--;
+            return text.Substring(0, length);
+        }
+
+        private static bool IsStripped(char c) => char.IsControl(c) && c != '\n' && c != '\t';
 
         /// <summary>
         /// A display field rendered as Sonolus text (<c>##:name#123</c> reads name#123), or null.
@@ -716,6 +786,18 @@ namespace OpenSekai.Infrastructure.Sonolus
                 && double.TryParse((string)token, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
                 ? parsed
                 : 0d;
+        }
+
+        /// <summary>
+        /// <c>pageCount</c> clamped as a double before it becomes an int, so no platform's out-of-range conversion
+        /// decides it (P2-11): negative means cursor paging, NaN means no page after this one.
+        /// </summary>
+        internal static int PageCount(JObject value)
+        {
+            double count = Number(value, "pageCount");
+            if (double.IsNaN(count)) return 0;
+            if (count < 0d) return -1;
+            return (int)Math.Min(count, SonolusLimits.PAGE_COUNT);
         }
 
         internal static bool Bool(JObject value, string key)

@@ -238,8 +238,10 @@ namespace OpenSekai.Tests.PlayMode
             var item = new JObject
             {
                 ["name"] = "test",
+                ["title"] = "<size=400><color=red>Loud</color>",
                 ["author"] = "##:LandiaMite#1454780",
                 ["tags"] = new JArray(
+                    new JObject { ["title"] = "<b>bold</b>" },
                     new JObject { ["title"] = "269", ["icon"] = "heartHollow" },
                     new JObject { ["title"] = "28", ["icon"] = "comment" },
                     new JObject { ["title"] = "##TIME_RELATIVE:" + (now - 5 * 3_600_000L) },
@@ -271,6 +273,14 @@ namespace OpenSekai.Tests.PlayMode
                 var labels = chips.Select(chip => chip.GetComponentInChildren<TMP_Text>().text).ToList();
                 Assert.That(labels, Is.SupersetOf(new[] { "5 小时前", "光敏警告", "MASTER", "多指", "特殊机制", "动态舞台", "本周谱面", "长版" }));
                 Assert.That(right.Find("Credit-谱面作者").GetComponent<TMP_Text>().text, Is.EqualTo("LandiaMite#1454780"));
+
+                // P3-23: a server's tags are shown as written, not read as TMP rich text.
+                var title = right.Find("Title").GetComponent<TMP_Text>();
+                Assert.That(title.richText, Is.False);
+                Assert.That(title.text, Is.EqualTo("<size=400><color=red>Loud</color>"));
+                TMP_Text bold = chips.Select(chip => chip.GetComponentInChildren<TMP_Text>()).Single(label => label.text == "<b>bold</b>");
+                Assert.That(bold.richText, Is.False);
+                Assert.That(right.Find("Credit-谱面作者").GetComponent<TMP_Text>().richText, Is.False);
 
                 float rowStep = ServerWidgets.CHIP_HEIGHT;
                 Assert.That(chips.Sum(chip => chip.rect.width), Is.GreaterThan(tags.rect.width), "the tags are too many for one row");
@@ -357,6 +367,64 @@ namespace OpenSekai.Tests.PlayMode
             finally
             {
                 UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        // P2-11: a short page asks for the next one at once, so a server whose cursor never moves or whose pages
+        // repeat must not be paged without end.
+        [UnityTest]
+        public IEnumerator PagingStopsWhenTheCursorDoesNotMoveOrAPageAddsNothingNew()
+        {
+            int stuckCalls = 0;
+            yield return Browse((query, page, cursor, token) =>
+            {
+                stuckCalls++;
+                var level = SonolusLevel.From(new JObject { ["name"] = "stuck-" + stuckCalls });
+                return UniTask.FromResult(new SonolusPage<SonolusLevel>(new[] { level }, -1, "same"));
+            });
+            Assert.That(stuckCalls, Is.EqualTo(2), "the second page sent the cursor it got back, so paging stopped");
+
+            int repeatCalls = 0;
+            yield return Browse((query, page, cursor, token) =>
+            {
+                repeatCalls++;
+                var level = SonolusLevel.From(new JObject { ["name"] = "again" });
+                return UniTask.FromResult(new SonolusPage<SonolusLevel>(new[] { level, level }, SonolusLimits.PAGE_COUNT, null));
+            });
+            Assert.That(repeatCalls, Is.EqualTo(2), "a page with no new level ends paging");
+
+            int emptyCalls = 0;
+            yield return Browse((query, page, cursor, token) =>
+            {
+                emptyCalls++;
+                SonolusLevel[] levels = page == 0 ? new[] { SonolusLevel.From(new JObject { ["name"] = "only" }) } : Array.Empty<SonolusLevel>();
+                return UniTask.FromResult(new SonolusPage<SonolusLevel>(levels, 50, null));
+            });
+            Assert.That(emptyCalls, Is.EqualTo(2), "an empty page ends paging");
+
+            static IEnumerator Browse(
+                Func<IEnumerable<KeyValuePair<string, string>>, int, string, CancellationToken, UniTask<SonolusPage<SonolusLevel>>> list)
+            {
+                SonolusServerAddress address = SonolusServerAddress.Parse("example.com");
+                var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl);
+                var session = new SonolusSession(entry, address) { LevelsInfo = SonolusLevelsInfo.From(null) };
+                ServerScreen screen = ServerScreen.Create();
+                SonolusBrowsePage browse = null;
+                try
+                {
+                    screen.SetPresented(true, false);
+                    browse = new SonolusBrowsePage(screen, session, list);
+                    browse.Search("test chart");
+                    for (int i = 0; i < 10; i++)
+                    {
+                        yield return null;
+                    }
+                }
+                finally
+                {
+                    browse?.Dispose();
+                    UnityEngine.Object.Destroy(screen.gameObject);
+                }
             }
         }
 
