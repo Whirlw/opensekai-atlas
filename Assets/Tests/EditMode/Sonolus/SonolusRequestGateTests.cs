@@ -101,6 +101,29 @@ namespace OpenSekai.Tests.EditMode.Sonolus
 
         // ---------------------------------------------------------------- redirects (P2-3), against local servers
 
+        // review-check 七: a redirect's body is not the download. A backend that reads it would fill the bar and then
+        // drop it back to the start of the next hop, so a 3xx hop reports no progress at all.
+        [TestCase(301)]
+        [TestCase(302)]
+        [TestCase(303)]
+        [TestCase(307)]
+        [TestCase(308)]
+        public void ARedirectHopReportsNoProgress(long status)
+        {
+            Assert.That(SonolusClient.TryProgress(status, 100, 100, out _), Is.False);
+        }
+
+        [Test]
+        public void TheHopWithTheFileReportsItsShareOrUnknown()
+        {
+            Assert.That(SonolusClient.TryProgress(200, 100, 50, out float half), Is.True);
+            Assert.That(half, Is.EqualTo(0.5f));
+            Assert.That(SonolusClient.TryProgress(200, -1, 50, out float unknown), Is.True);
+            Assert.That(unknown, Is.EqualTo(-1f), "no Content-Length");
+            Assert.That(SonolusClient.TryProgress(0, 100, 0, out float waiting), Is.True, "no headers yet");
+            Assert.That(waiting, Is.Zero);
+        }
+
         // A redirect to another host is a request of that host's: it waits its turn in that host's gate.
         [UnityTest]
         public IEnumerator ARedirectWaitsForTheGateOfTheHostItGoesTo() => UniTask.ToCoroutine(async () =>

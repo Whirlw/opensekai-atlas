@@ -532,19 +532,21 @@ namespace OpenSekai.Infrastructure.Sonolus
                 }
 
                 string declared = request.GetResponseHeader("Content-Length");
-                if (declared != null && long.TryParse(declared, NumberStyles.Integer, CultureInfo.InvariantCulture, out long length))
+                long length = -1;
+                if (declared != null && long.TryParse(declared, NumberStyles.Integer, CultureInfo.InvariantCulture, out long declaredLength))
                 {
-                    if (length > maxBytes)
+                    if (declaredLength > maxBytes)
                     {
                         request.Abort();
                         throw SonolusException.TooLarge(allowance.MaxBytes);
                     }
 
-                    progress?.Invoke(length > 0 ? Mathf.Clamp01((float)received / length) : -1f);
+                    length = declaredLength;
                 }
-                else
+
+                if (progress != null && TryProgress(request.responseCode, length, received, out float done))
                 {
-                    progress?.Invoke(-1f);
+                    progress(done);
                 }
 
                 await UniTask.Yield(PlayerLoopTiming.Update);
@@ -590,6 +592,17 @@ namespace OpenSekai.Infrastructure.Sonolus
         }
 
         private static bool IsRedirect(long status) => status is 301 or 302 or 303 or 307 or 308;
+
+        /// <summary>
+        /// The share of this hop received, or -1 while its length is unknown. A redirect's own body is not the
+        /// download, so it reports nothing: on a backend that reads it, the bar would fill and then drop back to the
+        /// start of the next hop.
+        /// </summary>
+        internal static bool TryProgress(long status, long length, ulong received, out float value)
+        {
+            value = length > 0 ? Mathf.Clamp01((float)received / length) : -1f;
+            return !IsRedirect(status);
+        }
 
         /// <summary>Where a redirect from <paramref name="from"/> leads, refused when it is missing or leaves HTTPS.</summary>
         internal static string RedirectTarget(Uri from, string location)

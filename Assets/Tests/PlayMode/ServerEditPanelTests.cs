@@ -6,6 +6,7 @@ using System.Linq;
 using NUnit.Framework;
 using OpenSekai.App.Server;
 using OpenSekai.App.UI;
+using OpenSekai.Infrastructure.Sonolus;
 using TMPro;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -95,6 +96,49 @@ namespace OpenSekai.Tests.PlayMode
             {
                 add.Dispose();
                 actions.Dispose();
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        // review-check 七: an /info whose buttons array is empty is a Sonolus server with no charts. The card says so
+        // and adds nothing, instead of taking the address as a website.
+        [UnityTest]
+        public IEnumerator AServerThatOffersNoChartsIsNotAdded()
+        {
+            string info = Path.Combine(_root, "info.json");
+            File.WriteAllText(info, "{\"title\":\"Empty\",\"buttons\":[]}");
+            var asked = new List<string>();
+            Func<string, string> previous = SonolusClient.CaptureResponder;
+            SonolusClient.CaptureResponder = url =>
+            {
+                asked.Add(new Uri(url).AbsolutePath);
+                return new Uri(info).AbsoluteUri;
+            };
+            var screen = ServerScreen.Create();
+            var registry = new ServerRegistry(_root);
+            screen.Registry = registry;
+            var add = new ServerAddPanel(screen, null);
+            try
+            {
+                screen.SetPresented(true, false);
+                Transform addRoot = screen.ModalLayer.Cast<Transform>().Last(child => child.name == "AddServer");
+                add.Open();
+                yield return null;
+                FieldIn(addRoot, "Address").text = "charts.test";
+                ButtonIn(addRoot, "Confirm").onClick.Invoke();
+                TMP_Text error = addRoot.GetComponentsInChildren<TMP_Text>(true).Single(text => text.name == "Error");
+                for (int i = 0; i < 120 && string.IsNullOrEmpty(error.text); i++) yield return null;
+
+                Assert.That(error.text, Is.EqualTo("这是 Sonolus 服务器，但没有提供谱面。"));
+                Assert.That(add.IsOpen, Is.True);
+                Assert.That(registry.Servers, Is.Empty);
+                Assert.That(asked, Is.EqualTo(new[] { "/sonolus/info" }));
+                Assert.That(ButtonIn(addRoot, "Confirm").interactable, Is.True, "ready to try another address");
+            }
+            finally
+            {
+                SonolusClient.CaptureResponder = previous;
+                add.Dispose();
                 UnityEngine.Object.Destroy(screen.gameObject);
             }
         }

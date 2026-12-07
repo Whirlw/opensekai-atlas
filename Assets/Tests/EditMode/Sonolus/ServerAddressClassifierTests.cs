@@ -83,6 +83,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
 
         [TestCase("{\"title\":\"Charts\",\"buttons\":[{\"type\":\"level\"}]}", true, true)]
         [TestCase("{\"buttons\":[{\"type\":\"post\"}]}", true, false)]
+        [TestCase("{\"title\":\"Empty\",\"buttons\":[]}", true, false)]
         [TestCase("{\"title\":\"A website's JSON\"}", false, false)]
         [TestCase("{\"title\":\"Charts\",\"buttons\":{}}", false, false)]
         [TestCase("[]", false, false)]

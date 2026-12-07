@@ -35,7 +35,7 @@
 | `App/UI/Server/ServerScreen.cs` | 相机、Canvas、背景光晕、页面栈与滑动、模态层与下拉层、提示条、幕布；`ServerPage` 基类、`SonolusSession` |
 | `App/UI/Server/ServerListPage.cs` | 服务器卡片网格（沿用首页卡片框）、⋯ 菜单（打开 / 编辑 / 移除）。列表变化时先取消进场动画，再一帧一张地重建；重建途中又有变化就从头开始，不会叠出第二套卡片 |
 | `App/Server/ServerAddressClassifier.cs` | 不用选类型：按地址判断 Sonolus 链接、opensekai.com（直接算网站）、需要询问的地址和不可用的地址；询问失败时只有「答了但不是 Sonolus 数据」（不是 JSON，或 `/sonolus/info` 没有 `buttons` 数组）和 404 / 405 / 410 算网站；限流、5xx、超时、超过大小上限和本地限流都只显示错误，不保存 |
-| `App/UI/Server/ServerAddPanel.cs` | 添加服务器卡：地址、名称；需要时先请求 `/sonolus/info`，是 Sonolus 服务器就验证并取默认名称。「编辑」复用同一张卡（`OpenEdit`），经 `ServerRegistry.TryUpdate` 原位保存，换了地址的服务器清掉旧的高级筛选 |
+| `App/UI/Server/ServerAddPanel.cs` | 添加服务器卡：地址、名称；需要时先请求 `/sonolus/info`，是 Sonolus 服务器就验证并取默认名称；`buttons` 为空或没有谱面入口时提示「这是 Sonolus 服务器，但没有提供谱面」，不添加，也不当作网站。「编辑」复用同一张卡（`OpenEdit`），经 `ServerRegistry.TryUpdate` 原位保存，换了地址的服务器清掉旧的高级筛选 |
 | `App/UI/Server/SonolusBrowsePage.cs` | 首页栏目（栏目标题下两列谱面卡）、全部谱面与搜索结果（两列虚拟列表，滚到底自动加载下一页）、快速搜索、筛选；按本地曲包记录的来源匹配已下载与 AP / FC（`LocalRecords`）；只为当前视口内的卡片请求封面，快速滑动期间不发新的封面请求、丢掉还在排队的（已发出的照常下完存进缓存），停稳后再请求当前屏幕内的封面 |
 | `App/UI/Server/SonolusSearchPanel.cs` | 按服务器 `searches` 声明生成的高级搜索表单 |
 | `App/UI/Server/SonolusLevelPage.cs` | 谱面详情含封面、等级、难度、引擎、署名和标签。提供试听、临时游玩 / 游玩、下载 / 更新，以及简介、社区和排行榜。顶栏「复制链接」复制服务器网站上的谱面页地址（`LevelPage`）。 |
@@ -98,7 +98,7 @@ UntitledCharts 实测（2026-11-18）：`levels/info` 有 4 个栏目（Random S
 
 ### 重定向
 
-`SonolusClient.SendAsync` 把 `redirectLimit` 设为 0，自己跟随 301 / 302 / 303 / 307 / 308：每一跳都是一次独立请求，先过目标域名的闸门（并发、令牌桶、暂停），429 / 503 记在给出它的域名上，而不是最初请求的域名。最多 5 跳，超过就当作「服务器重定向次数过多」。可以换域名（媒体放在 CDN 的服务器常这样），但不能从 HTTPS 降到 HTTP；没有 `Location` 或目标没有主机名（如 `https:///x`）也算失败。大小上限和超时属于整次下载，不是每一跳：第一跳按请求自己的超时定下截止时间，之后每一跳只拿剩下的秒数，没有剩余就不再发出；重定向读到的字节从后面各跳的上限里扣掉（编辑器的 curl 后端读完响应头就结束这一跳，不读重定向的正文）。编辑器的示例应答（`CaptureResponder`）每一跳都会映射，所以重定向到的地址也能用本地文件代替，不会真的联网。下载到文件时每一跳新建 `DownloadHandlerFile`，中途失败删掉写了一半的文件。
+`SonolusClient.SendAsync` 把 `redirectLimit` 设为 0，自己跟随 301 / 302 / 303 / 307 / 308：每一跳都是一次独立请求，先过目标域名的闸门（并发、令牌桶、暂停），429 / 503 记在给出它的域名上，而不是最初请求的域名。最多 5 跳，超过就当作「服务器重定向次数过多」。可以换域名（媒体放在 CDN 的服务器常这样），但不能从 HTTPS 降到 HTTP；没有 `Location` 或目标没有主机名（如 `https:///x`）也算失败。大小上限和超时属于整次下载，不是每一跳：第一跳按请求自己的超时定下截止时间，之后每一跳只拿剩下的秒数，没有剩余就不再发出；重定向读到的字节从后面各跳的上限里扣掉（编辑器的 curl 后端读完响应头就结束这一跳，不读重定向的正文）。重定向那一跳不报告进度，进度条只跟着真正给出文件的那一跳走，不会在读重定向正文的后端上先满再跳回开头。编辑器的示例应答（`CaptureResponder`）每一跳都会映射，所以重定向到的地址也能用本地文件代替，不会真的联网。下载到文件时每一跳新建 `DownloadHandlerFile`，中途失败删掉写了一半的文件。
 
 编辑器（curl 后端）里已确认：`redirectLimit = 0` 时 302 返回 `responseCode = 302`、`result = ConnectionError`、错误「Redirect limit exceeded」，`Location` 头可以读到，所以先看状态码再判断连接错误。Android 的 `UnityWebRequest` 后端是否同样给出状态码和 `Location` 还要真机确认；如果不是，重定向会表现为连接错误。
 
@@ -164,7 +164,8 @@ powershell -File Tools/capture-screens.ps1 -Server -Width 1920 -Height 1080
 - `Assets/Tests/EditMode/Sonolus/SonolusProtocolTests.cs`（不联网）：地址与分享链接解析、前缀拼接与资源 URL、栏目 / 搜索表单 / 详情 / 评论 / 排行榜解析、分页、文本常量、引擎判断、manifest 映射、媒体文件头、服务器列表的保存与恢复，以及[不可信输入的上限](#不可信输入的上限)（超量条目截断、超长字符串与控制字符、`pageCount` 越界）。
 - `RemoteCoversTests`：尺寸过大的封面不存盘、被记住；PNG / JPEG 文件头的尺寸读取。
 - PlayMode `SonolusBrowseTests`：cursor 不前进、整页重复或空页时停止翻页，列表停在 5000 首；打开服务器只请求 `levels/info`，栏目最多 20 张卡；超过 4 MiB 的试听只下载一次；服务器标题、标签和作者按纯文本显示。
-- `SonolusRequestGateTests`：重定向逐跳过闸门、共用一个超时、不降到 HTTP、目标必须有主机名。
+- `SonolusRequestGateTests`：重定向逐跳过闸门、共用一个超时、不降到 HTTP、目标必须有主机名、重定向那一跳不报告进度。
+- `ServerEditPanelTests.AServerThatOffersNoChartsIsNotAdded`：`buttons` 为空的服务器不添加，卡片留着并说明原因。
 - `ServerAddressClassifierTests`：添加服务器时的类型判断，opensekai.com 不经询问直接算网站。
 - `ChartRankPreviewTests`：opensekai.com 谱面的 Ranked 检查不发请求。
 - `SonolusLiveServerTests`（可选，联网）：设置 `OPENSEKAI_SONOLUS_LIVE=untitledcharts.com` 后读取栏目与两页列表，把第一首 NextRUSH+ 谱面装进临时曲库，检查谱面字节与 SHA-1 一致、可解析、索引为「已下载」。

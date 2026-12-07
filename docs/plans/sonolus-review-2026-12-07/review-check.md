@@ -167,7 +167,7 @@
 | 按接口的 JSON 上限 | `DetailsMayBeLargerThanAList`：3 MiB 的详情能读，同样大的列表被拒 |
 | 旧名黄金值 | 见上 |
 | P3-9 回退分支 | 新增 `ARepairWhoseCoverDownloadFailsFallsBackToTheJacketItHad`（旧封面与声明不符，会请求封面，拿到的不是图片就沿用旧封面）；`testing.md` 里原用例的措辞改成它实际覆盖的「直接复用」 |
-| 其它 | 空标题、代理对截断补了用例；`{}` / `{"buttons":[]}`、`ProbeAsync` 的 `catch`、iOS 导入失败、缺文件按文件复用沿用已有用例，没有再加 |
+| 其它 | 空标题、代理对截断补了用例；`{}`、`ProbeAsync` 的 `catch`、iOS 导入失败、缺文件按文件复用沿用已有用例，没有再加；`{"buttons":[]}` 当时并没有用例，第八节补上 |
 
 本批跑过的测试：EditMode `SonolusRequestGateTests|RemoteCoversTests|SonolusPreviewCacheTests|SonolusLevelDetailsCacheTests|SonolusInstallIndexTests|ServerChartImportTests|SonolusProtocolTests|ChartRankPreviewTests|ServerAddressClassifierTests` 全部通过；PlayMode `SonolusBrowseTests|ServerEditPanelTests` 全部通过。
 
@@ -204,6 +204,17 @@
 仍然挂着的只有三件事，都不是代码问题：Android 真机确认 `redirectLimit = 0` 时是否给出 `responseCode` 与 `Location`（唯一硬风险，不给会让签名 URL 的下载失败）；三项产品决策（顶栏用玩家命名、首页栏目超 20 首不可达、被 WAF 403 / 503 挡住的网站加不进来）；以及 `SonolusClient` 每跳 `progress` 会重置导致进度条可能回跳，属既有行为，本轮未动。
 
 结论：实现与方案一致，`c47585a7` 里查出的 4 + 10 条已全部处理，没有引入新的请求放大。
+
+## 八、对复核确认的处理
+
+基线 `67d4f9f1`。第七节的三处出入和进度条回跳逐条核对：
+
+1. **`{"buttons":[]}` 没有用例：成立，已补。** `ServerAddressClassifierTests.OnlyInfoWithAButtonsArrayIsSonolus` 加了空数组一例（是 Sonolus、`HasLevels = false`）；PlayMode `ServerEditPanelTests.AServerThatOffersNoChartsIsNotAdded` 用示例应答走完整个添加流程：只请求一次 `/sonolus/info`，提示「这是 Sonolus 服务器，但没有提供谱面。」，不添加、不当作网站，卡片留着可以换地址再试。第六节那句措辞已改正。
+2. **测试结果无法从仓库验证：维持。** 测试结果不进仓库。本节在 `67d4f9f1` 加上改动后重跑：EditMode 用第六节的筛选条件，235 例全过（含本节新加的 7 例）；PlayMode `SonolusBrowseTests|ServerEditPanelTests` 20 例全过。要核对就按这两条筛选重跑。
+3. **10 秒冷却无用例：维持。** 要先把冷却改成可注入时钟，留到下次改 `SonolusBrowsePage` 时做。
+4. **进度条每跳重置：成立，已修。** `SendOnceAsync` 原先每一跳都按本跳的 `Content-Length` 报进度；读重定向正文的后端上，3xx 那一跳会先报到 1，下一跳又从 0 开始。现在进度由 `SonolusClient.TryProgress` 给出，3xx 那一跳不报告，进度条只跟给出文件的那一跳；大小上限的检查不变。编辑器的 curl 后端不读重定向正文，回跳在编辑器里看不到，所以用例直接固定 `TryProgress`（`SonolusRequestGateTests.ARedirectHopReportsNoProgress`、`TheHopWithTheFileReportsItsShareOrUnknown`）。没有增加请求。
+
+仍然挂着的：Android 真机确认 `redirectLimit = 0` 时的 `responseCode` 与 `Location`（顺带看重定向正文读不读）；三项产品决策。
 
 ## 相关文档
 
