@@ -93,7 +93,7 @@ $zip.Dispose()
 
 - `bundleVersion`（`projectVersion`）用语义化版本 `MAJOR.MINOR.PATCH`；`AndroidBundleVersionCode` 是单调递增的整数，每次发布 +1，**不能重复**（Google 的要求不适用，但 Android 覆盖安装仍然要求它不小于已安装版本）。
 - tag 用 `v` + `bundleVersion`，例如 `v2.1.0`。tag 指向构建用的提交，或指向源码树完全一致的合并提交。发布前用 `git diff --exit-code <构建提交> <发布提交>` 核对。
-- 建议在 release notes 里写出构建用的提交短哈希，便于对照。
+- release notes 开头只写 tag 指向的提交短哈希，不写构建用的提交；两者源码树一致，发布前已用上面的命令核对过。
 
 ### 发布前检查
 
@@ -143,9 +143,9 @@ GitHub 在国内下载慢，所以 APK 另外放一份到网盘。网盘只是�
 ## Open Sekai Atlas v2.1.0
 
 - 提交：<短哈希>
-- 引擎：Unity 6000.6.7f1 / URP 17.6.0
 - 包体：<bytes> 字节（<MiB> MiB）
 - SHA-256：<hash>
+- 适用：Android 8.0 及以上，arm64-v8a，仅申请 `INTERNET` 权限
 
 ### 变更
 - …
@@ -159,7 +159,7 @@ GitHub 在国内下载慢，所以 APK 另外放一份到网盘。网盘只是�
 - …
 ```
 
-「网盘下载」和 iOS 两节由 Actions 追加，不用写进模板。
+「网盘下载」和 iOS 两节由 Actions 追加，不用写进模板。引擎版本、签名证书指纹、versionCode 和 minSdk / targetSdk 不写进 notes：它们在本文的[签名](#签名)和发布前检查里，每个版本都一样或能从包里读出。
 
 ## 示例
 
