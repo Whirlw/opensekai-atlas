@@ -78,7 +78,9 @@ namespace OpenSekai.NextSekai
 
         private const int BLOCK_SLOTS = 18;
         private const int UI_CONFIGURATION_SIZE = 64;
+        private const int ENVIRONMENT_INPUT_OFFSET = 3;
         private const string BPM_CHANGE = "#BPM_CHANGE";
+        private const string NOTE_LAYOUT_MISMATCH = "Next SEKAI 引擎的音符数据布局与本播放器不一致（判定时间、判定区间或判定框不在约定位置），无法游玩。";
         // Loop iterations one callback may run. Upstream walks chains at most a few entities long per step; a level
         // whose references form a cycle would loop forever, and this turns that into a load or play error.
         private const int LOOP_BUDGET = 1 << 24;
@@ -87,6 +89,7 @@ namespace OpenSekai.NextSekai
         private readonly ISonolusPlayHost _host;
         private ISonolusPlayHost _activeHost;
         private readonly double _timeScale;
+        private readonly double _inputOffsetSeconds;
         private readonly int _dataLength;
         private readonly int _memoryLength;
         private readonly int _sharedLength;
@@ -155,8 +158,9 @@ namespace OpenSekai.NextSekai
         /// Scales chart beats-to-seconds and BPM (time / timeScale, bpm * timeScale) so fixed-duration upstream
         /// judgment windows match wall-clock duration at variable playback rates.
         /// </param>
+        /// <param name="inputOffsetSeconds">Seconds the engine's draw clock leads its judge clock, in engine units.</param>
         public SonolusPlayRuntime(SonolusEngine engine, SonolusLevel level, ISonolusPlayHost host, double aspectRatio,
-            IReadOnlyDictionary<string, double> options = null, double timeScale = 1.0)
+            IReadOnlyDictionary<string, double> options = null, double timeScale = 1.0, double inputOffsetSeconds = 0.0)
         {
             _engine = engine ?? throw new ArgumentNullException(nameof(engine));
             _host = host ?? throw new ArgumentNullException(nameof(host));
@@ -165,6 +169,7 @@ namespace OpenSekai.NextSekai
             if (!(timeScale > 0.0) || double.IsInfinity(timeScale) || double.IsNaN(timeScale))
                 throw new ArgumentOutOfRangeException(nameof(timeScale), "Time scale must be finite and positive.");
             _timeScale = timeScale;
+            _inputOffsetSeconds = inputOffsetSeconds;
             _dataLength = engine.EntityDataLength;
             _memoryLength = engine.EntityMemoryLength;
             _sharedLength = engine.EntitySharedMemoryLength;
@@ -207,6 +212,7 @@ namespace OpenSekai.NextSekai
             {
                 0.0, aspectRatio, 0.0, 0.0, 0.0, -aspectRatio, aspectRatio, -1.0, 1.0,
             };
+            _blocks[Slot(RUNTIME_ENVIRONMENT)][ENVIRONMENT_INPUT_OFFSET] = _inputOffsetSeconds;
             _blocks[Slot(RUNTIME_TOUCH_ARRAY)] = new double[TOUCH_STRIDE * 16];
             var configuration = new double[UI_CONFIGURATION_SIZE];
             for (int i = 0; i < configuration.Length; i++) configuration[i] = 1.0;
@@ -363,11 +369,16 @@ namespace OpenSekai.NextSekai
 
         // Lifecycle -------------------------------------------------------------------------------------------------
 
-        /// <summary>Runs preprocess and spawnOrder for the level's entities. Call once before the first step.</summary>
+        /// <summary>
+        /// Runs preprocess and spawnOrder for the level's entities. Call once before the first step. Throws
+        /// <see cref="InvalidDataException"/> when the engine keeps a note's judgment time, input window or
+        /// hitbox somewhere other than the fixed indices this player reads (see <see cref="VerifyNoteLayout"/>).
+        /// </summary>
         public void Prepare()
         {
             RunOrdered(SonolusCallback.Preprocess, _levelEntityCount, false);
             RunOrdered(SonolusCallback.SpawnOrder, _levelEntityCount, false);
+            VerifyNoteLayout();
 
             _spawnQueue = new int[_levelEntityCount];
             for (int e = 0; e < _levelEntityCount; e++) _spawnQueue[e] = e;
@@ -379,6 +390,92 @@ namespace OpenSekai.NextSekai
             });
             _spawnHead = 0;
         }
+
+        /// <summary>
+        /// The player reads a scored note's judgment time (<see cref="SonolusAutoplay.NOTE_TARGET_TIME"/>), input
+        /// windows (<see cref="NOTE_INPUT_INTERVAL_START"/> and the rest) and hitbox
+        /// (<see cref="SonolusAutoplay.NOTE_HITBOX_BOUNDS"/>) at the pinned engine's fixed indices: autoplay plans with
+        /// them, seeking clips them, the tally and the timeline end at them. An engine build whose entity layout moved
+        /// would leave all of that silently wrong, so after preprocess this checks the layout once and fails the load
+        /// instead: the blocks must be long enough, no scored archetype may import level data into those indices,
+        /// and at least one scored note must hold a finite judgment time inside its own unadjusted input
+        /// window, an adjusted window shifted by the same amount at both ends, and a finite hitbox with area. One such
+        /// note is enough, so a level with a few notes the engine cannot time still loads; a moved layout breaks
+        /// every note at once. Upstream fixtures and the tests' levels all pass for every note.
+        /// </summary>
+        private void VerifyNoteLayout()
+        {
+            bool[] checkedArchetypes = null;
+            bool hasScored = false;
+            for (int e = 0; e < _levelEntityCount; e++)
+            {
+                int archetypeId = _archetypes[e];
+                var archetype = _engine.Archetypes[archetypeId];
+                if (!archetype.HasInput) continue;
+                if (!hasScored)
+                {
+                    hasScored = true;
+                    if (_dataLength <= Math.Max(SonolusAutoplay.NOTE_TARGET_TIME, NOTE_UNADJUSTED_INPUT_INTERVAL_END)
+                        || _sharedLength < SonolusAutoplay.NOTE_HITBOX_BOUNDS + 8)
+                    {
+                        throw new InvalidDataException(NOTE_LAYOUT_MISMATCH + $"（entityDataLength {_dataLength}、entitySharedMemoryLength {_sharedLength}）");
+                    }
+
+                    checkedArchetypes = new bool[_engine.Archetypes.Count];
+                }
+
+                if (checkedArchetypes[archetypeId]) continue;
+                checkedArchetypes[archetypeId] = true;
+                foreach (var import in archetype.Imports)
+                {
+                    int index = import.Value;
+                    if (index == SonolusAutoplay.NOTE_TARGET_TIME
+                        || index >= NOTE_INPUT_INTERVAL_START && index <= NOTE_UNADJUSTED_INPUT_INTERVAL_END)
+                    {
+                        throw new InvalidDataException(NOTE_LAYOUT_MISMATCH + $"（{archetype.Name} 把 {import.Key} 导入到第 {index} 项）");
+                    }
+                }
+            }
+
+            if (!hasScored) return;
+            for (int e = 0; e < _levelEntityCount; e++)
+            {
+                if (_engine.Archetypes[_archetypes[e]].HasInput && HasPinnedNoteLayout(e)) return;
+            }
+
+            throw new InvalidDataException(NOTE_LAYOUT_MISMATCH);
+        }
+
+        private bool HasPinnedNoteLayout(int entity)
+        {
+            int data = entity * _dataLength;
+            double target = _data[data + SonolusAutoplay.NOTE_TARGET_TIME];
+            double start = _data[data + NOTE_UNADJUSTED_INPUT_INTERVAL_START];
+            double end = _data[data + NOTE_UNADJUSTED_INPUT_INTERVAL_END];
+            if (!IsFinite(target) || !IsFinite(start) || !IsFinite(end) || target < start || target > end)
+            {
+                return false;
+            }
+
+            double startShift = _data[data + NOTE_INPUT_INTERVAL_START] - start;
+            double endShift = _data[data + NOTE_INPUT_INTERVAL_END] - end;
+            if (!IsFinite(startShift) || !(Math.Abs(startShift - endShift) <= 1e-6 * Math.Max(1.0, Math.Abs(end)))) return false;
+
+            int hitbox = entity * _sharedLength + SonolusAutoplay.NOTE_HITBOX_BOUNDS;
+            double area = 0;
+            for (int corner = 0; corner < 4; corner++)
+            {
+                int next = (corner + 1) % 4;
+                double x = _shared[hitbox + corner * 2];
+                double y = _shared[hitbox + corner * 2 + 1];
+                if (!IsFinite(x) || !IsFinite(y)) return false;
+                area += x * _shared[hitbox + next * 2 + 1] - _shared[hitbox + next * 2] * y;
+            }
+
+            return Math.Abs(area) * 0.5 > 1e-9;
+        }
+
+        private static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
 
         /// <summary>Snapshots the prepared state after <see cref="Prepare"/> so <see cref="Seek"/> can rewind without re-preprocessing.</summary>
         public void CapturePreparedSnapshot()
@@ -414,6 +511,11 @@ namespace OpenSekai.NextSekai
             Array.Copy(_preparedData, _data, _preparedData.Length);
             Array.Copy(_preparedMemory, _memory, _preparedMemory.Length);
             Array.Copy(_preparedShared, _shared, _preparedShared.Length);
+            // Runtime-spawned slots will be reused on the next step without going through level loading.
+            int spawnedCount = _entityCount - _levelEntityCount;
+            Array.Clear(_data, _preparedData.Length, spawnedCount * _dataLength);
+            Array.Clear(_memory, _preparedMemory.Length, spawnedCount * _memoryLength);
+            Array.Clear(_shared, _preparedShared.Length, spawnedCount * _sharedLength);
             Array.Copy(_preparedSpawnQueue, _spawnQueue, _preparedSpawnQueue.Length);
             Array.Clear(_input, 0, _entityCount * ENTITY_INPUT_LENGTH);
             Array.Clear(_despawn, 0, _entityCount);
@@ -456,10 +558,10 @@ namespace OpenSekai.NextSekai
         /// <summary>
         /// Rewinds to the prepared snapshot, skips scored notes before <paramref name="seekTime"/> (or matching
         /// <paramref name="skipDespawned"/> when provided), clips input intervals at or after
-        /// <paramref name="endExclusiveTime"/>, and advances silently to <paramref name="seekTime"/>.
+        /// <paramref name="endExclusiveTime"/>, and advances silently to the draw clock for the seek point.
         /// </summary>
         public void Seek(double seekTime, double endExclusiveTime = double.PositiveInfinity,
-            ISonolusPlayHost silentHost = null, bool[] skipDespawned = null)
+            ISonolusPlayHost silentHost = null, bool[] skipDespawned = null, double? drawTime = null)
         {
             if (!_hasPreparedSnapshot) throw new InvalidOperationException("Call CapturePreparedSnapshot after Prepare before seeking.");
             ResetToPrepared();
@@ -487,7 +589,7 @@ namespace OpenSekai.NextSekai
             _activeHost = silentHost ?? (_silentHost ??= new SilentPlayHost(_host));
             try
             {
-                Step(seekTime, 0.0, ReadOnlySpan<SonolusTouch>.Empty);
+                Step(drawTime ?? seekTime + _inputOffsetSeconds, 0.0, ReadOnlySpan<SonolusTouch>.Empty);
             }
             finally
             {
@@ -515,7 +617,7 @@ namespace OpenSekai.NextSekai
             public void DestroyParticleEffect(int handle) { }
         }
 
-        /// <summary>Advances one frame: spawns, initializes, updates, feeds touches and despawns.</summary>
+        /// <summary>Advances one frame on the draw clock. Touch timestamps use the offset-adjusted judge clock.</summary>
         public void Step(double time, double deltaTime, ReadOnlySpan<SonolusTouch> touches)
         {
             if (_spawnQueue == null) throw new InvalidOperationException("Call Prepare before the first step.");

@@ -573,14 +573,8 @@ namespace OpenSekai.NextSekai
                 case SonolusOp.BeatToStartingTime:
                 case SonolusOp.BeatToTime:
                     return BeatFunction(op, Evaluate(a[s]));
-                case SonolusOp.TimeToScaledTime: return Evaluate(a[s]);
-                case SonolusOp.TimeToStartingScaledTime:
-                case SonolusOp.TimeToStartingTime:
-                    Evaluate(a[s]);
-                    return 0.0;
-                case SonolusOp.TimeToTimeScale:
-                    Evaluate(a[s]);
-                    return 1.0;
+                // TimeToScaledTime, TimeToStartingTime, TimeToStartingScaledTime and TimeToTimeScale are refused at
+                // load (SonolusGraphCheck.IsSupported) and reach the default case.
                 case SonolusOp.Random:
                 {
                     double lo = Evaluate(a[s]);

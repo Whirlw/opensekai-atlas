@@ -105,14 +105,20 @@ namespace OpenSekai.Infrastructure.Sonolus
         /// between a list and its levels asks the server once. Ranked checks read them fresh
         /// (<see cref="ReadLevelDetailsAsync"/>).
         /// </summary>
-        public async UniTask<SonolusLevelDetails> GetLevelAsync(string name, CancellationToken cancellationToken)
+        public UniTask<SonolusLevelDetails> GetLevelAsync(string name, CancellationToken cancellationToken)
         {
             if (name != null && _details.TryGetValue(name, out KeptDetails kept) && _now() - kept.At < DETAILS_LIFETIME_SECONDS)
             {
-                return kept.Details;
+                return UniTask.FromResult(kept.Details);
             }
 
+            return RefreshLevelAsync(name, cancellationToken);
+        }
+
+        internal async UniTask<SonolusLevelDetails> RefreshLevelAsync(string name, CancellationToken cancellationToken)
+        {
             SonolusLevelDetails details = await ReadLevelDetailsAsync(name, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (_details.Count >= MAX_KEPT_DETAILS && !_details.ContainsKey(name))
             {
                 _details.Clear();

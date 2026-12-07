@@ -442,6 +442,58 @@ namespace OpenSekai.Tests.EditMode
             }
         }
 
+        // P3-11: inside the library the scene changes a frame or more after the start returned Started, once the
+        // loading curtain is in. A change given up then withdraws the hand-over instead of leaving it in the slot.
+        [Test]
+        public async System.Threading.Tasks.Task AbandonedNextSekaiEntryWithdrawsTheHandOver()
+        {
+            string directory = WriteDynamicStagePackage();
+            bool enabled = NextSekaiEngineSwitch.Enabled;
+            NextSekaiEngineSwitch.Enabled = true;
+            var earlier = new OpenSekai.NextSekai.Live.NextSekaiBootData();
+            OpenSekai.NextSekai.Live.NextSekaiBoot.Publish(earlier);
+            try
+            {
+                var result = await _service.StartAsync(new PlayRequest(directory, false, SceneManager.Scene.Library),
+                    CancellationToken.None);
+                Assert.That(result.Status, Is.EqualTo(PlayStartStatus.Started), result.Message);
+                Assert.That(_service.IsStarting, Is.True, "the lock is held until the scene goes");
+                Assert.That(PlayHistoryRecorder.Current, Is.SameAs(_playHistory));
+                var boot = OpenSekai.NextSekai.Live.NextSekaiBoot.Peek();
+                Assert.That(boot, Is.Not.SameAs(earlier));
+                Assert.That(boot.Views, Is.Not.Null);
+                int released = _audio.ReleaseCount;
+
+                _surface.AbandonNextSekaiEntry();
+
+                Assert.That(OpenSekai.NextSekai.Live.NextSekaiBoot.Peek(), Is.SameAs(earlier), "the earlier hand-over comes back");
+                Assert.That(boot.Views, Is.Null, "the views' skins are released with the withdrawn boot");
+                Assert.That(PlayHistoryRecorder.Current, Is.SameAs(_previousRecorder));
+                Assert.That(_audio.ReleaseCount, Is.EqualTo(released + 1));
+                Assert.That(_service.IsStarting, Is.False, "another start can begin");
+                Assert.That(_surface.SceneExitHandlers, Is.Zero);
+
+                // Once the scene has taken a boot, a late abandon leaves everything to the live.
+                var second = await _service.StartAsync(new PlayRequest(directory, false, SceneManager.Scene.Library),
+                    CancellationToken.None);
+                Assert.That(second.Status, Is.EqualTo(PlayStartStatus.Started), second.Message);
+                var taken = OpenSekai.NextSekai.Live.NextSekaiBoot.Take();
+                released = _audio.ReleaseCount;
+                _surface.AbandonNextSekaiEntry();
+                Assert.That(taken.Views, Is.Not.Null);
+                Assert.That(_audio.ReleaseCount, Is.EqualTo(released));
+                Assert.That(_service.IsStarting, Is.True);
+                taken.Views.ReleaseMaterialAudio();
+                _surface.RaiseSceneExit();
+            }
+            finally
+            {
+                NextSekaiEngineSwitch.Enabled = enabled;
+                OpenSekai.NextSekai.Live.NextSekaiBoot.Clear();
+                Directory.Delete(directory, true);
+            }
+        }
+
         [Test]
         public async System.Threading.Tasks.Task DynamicStageChartsSupportConstantScrollAndPerfect()
         {
@@ -812,9 +864,16 @@ namespace OpenSekai.Tests.EditMode
 
             public void EnterCore() => PushLiveLoading();
 
-            public void EnterNextSekaiEngine() => EnteredNextSekaiEngine++;
+            public void EnterNextSekaiEngine(Action onAbandoned)
+            {
+                EnteredNextSekaiEngine++;
+                AbandonNextSekaiEntry = onAbandoned;
+            }
 
             public int EnteredNextSekaiEngine { get; private set; }
+
+            /// <summary>What the curtain calls when the deferred scene change is given up.</summary>
+            public Action AbandonNextSekaiEntry { get; private set; }
             public void PushLiveLoading()
             {
                 if (FailOnPush)

@@ -54,7 +54,8 @@ namespace OpenSekai.App.Playback
             _directory = Path.Combine(root, Guid.NewGuid().ToString("N"));
         }
 
-        internal async UniTask<PreparedDanSong> PrepareAsync(string link, CancellationToken token)
+        internal async UniTask<PreparedDanSong> PrepareAsync(string link, CancellationToken token,
+            SonolusHashMismatchPrompt confirmMismatch = null)
         {
             token.ThrowIfCancellationRequested();
             if (_prepared.TryGetValue(link, out var previous)) return previous;
@@ -77,7 +78,7 @@ namespace OpenSekai.App.Playback
                 {
                     var client = new SonolusClient(address);
                     var details = await client.GetLevelAsync(level, token);
-                    var installed = await _installer.InstallAsync(client, details, null, token);
+                    var installed = await _installer.InstallAsync(client, details, null, token, confirmMismatch);
                     local = installed.RootDirectory;
                 }
                 fallbackTitle = level;

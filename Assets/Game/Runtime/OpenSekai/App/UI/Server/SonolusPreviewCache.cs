@@ -1,16 +1,14 @@
 using System;
-using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
-using System.Text;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Storage;
 
 namespace OpenSekai.App.UI
 {
     /// <summary>
     /// Preview clips kept on disk, so opening a level again does not download its preview again.
-    /// A clip is named by its SHA-1 when the server gives one, else by a hash of its full URL.
+    /// A clip is keyed to its endpoint and resource declaration.
     /// Past <see cref="LimitBytes"/> the clips used longest ago are deleted, never the one just stored.
     /// </summary>
     internal sealed class SonolusPreviewCache
@@ -46,8 +44,7 @@ namespace OpenSekai.App.UI
                     continue;
                 }
 
-                try { File.SetLastWriteTimeUtc(path, DateTime.UtcNow); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                SonolusCoverCache.MarkUsed(path);
                 return path;
             }
 
@@ -61,19 +58,8 @@ namespace OpenSekai.App.UI
         internal string Store(SonolusServerAddress server, SonolusSrl resource, byte[] bytes, string extension)
         {
             string name = NameOf(server, resource) ?? Guid.NewGuid().ToString("N");
-            System.IO.Directory.CreateDirectory(Directory);
             string path = Path.Combine(Directory, name + extension);
-            string temporary = path + "." + Guid.NewGuid().ToString("N") + ".part";
-            File.WriteAllBytes(temporary, bytes);
-            try
-            {
-                if (File.Exists(path)) File.Delete(path);
-                File.Move(temporary, path);
-            }
-            finally
-            {
-                if (File.Exists(temporary)) File.Delete(temporary);
-            }
+            AtomicFile.Write(path, temporary => File.WriteAllBytes(temporary, bytes));
 
             Trim(path);
             return path;
@@ -114,28 +100,6 @@ namespace OpenSekai.App.UI
             }
         }
 
-        internal static string NameOf(SonolusServerAddress server, SonolusSrl resource)
-        {
-            if (resource == null || resource.IsEmpty)
-            {
-                return null;
-            }
-
-            if (!string.IsNullOrEmpty(resource.Hash) && resource.Hash.All(Uri.IsHexDigit))
-            {
-                return resource.Hash.ToLowerInvariant();
-            }
-
-            string url = server?.Resolve(resource.Url) ?? resource.Url;
-            using var sha = SHA256.Create();
-            byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(url));
-            var name = new StringBuilder("url-", 4 + 32);
-            for (int i = 0; i < 16; i++)
-            {
-                name.Append(digest[i].ToString("x2", CultureInfo.InvariantCulture));
-            }
-
-            return name.ToString();
-        }
+        internal static string NameOf(SonolusServerAddress server, SonolusSrl resource) => resource?.MediaCacheKey(server);
     }
 }

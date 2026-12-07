@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 using OpenSekai.App.UI;
 using OpenSekai.Shared.Diagnostics;
@@ -68,7 +69,7 @@ namespace OpenSekai.Diagnostics
         private static long _lastLongFrameLogStamp;
         private static int _suppressedLongFrames;
         private static FrameSpans.Scope _camera;
-        private static readonly Dictionary<Camera, string> _cameraLabels = new Dictionary<Camera, string>();
+        private static ConditionalWeakTable<Camera, string> _cameraLabels = new ConditionalWeakTable<Camera, string>();
 
         internal static bool IsInstalled => _installed;
 
@@ -141,7 +142,7 @@ namespace OpenSekai.Diagnostics
             RenderPipelineManager.endCameraRendering -= EndCamera;
             _camera.Dispose();
             _camera = default;
-            _cameraLabels.Clear();
+            _cameraLabels = new ConditionalWeakTable<Camera, string>();
             FrameSpans.Active = false;
             FrameSpans.Drain(null, 0d);
 
@@ -457,12 +458,7 @@ namespace OpenSekai.Diagnostics
         // The render stretch is every camera's turn in one; a span per camera says whose turn a stall was.
         private static void BeginCamera(ScriptableRenderContext context, Camera camera)
         {
-            if (!_cameraLabels.TryGetValue(camera, out string label))
-            {
-                label = "camera:" + camera.name;
-                _cameraLabels[camera] = label;
-            }
-
+            string label = _cameraLabels.GetValue(camera, static key => "camera:" + key.name);
             _camera = FrameSpans.Measure(label);
         }
 

@@ -6,7 +6,7 @@ Open Sekai Atlas：以社区自制谱面为主的下落式音游，基于上游 
 
 - 文档在 `docs/`，用中文写。全部文档的索引在 `docs/INDEX.md`。`archive/`、`history/`、`changelog/`、`plans/` 记录的是当时的状态，里面的待办要先对照当前代码核实。
 - 架构文档里的文件路径有些已经过时（例如还写着 `Runtime/Sekai/Core/Live/...`）。以 `git ls-files` 和最近的 `.asmdef` 为准。
-- 编辑器里运行：打开 `Assets/Game/Scenes/Library.unity` 按 Play。构建场景依次是 `Library` → `TransitionBlank` → `Core`。
+- 编辑器里运行：打开 `Assets/Game/Scenes/Library.unity` 按 Play。构建场景依次是 `Library` → `TransitionBlank` → `Core` → `NextSekaiLive`。
 
 ## 常用命令
 
@@ -45,12 +45,13 @@ pwsh -File Tools/verify-resource-paths.ps1              # 校验 Resources.Load 
 
 ### 程序集与依赖方向
 
-运行时依赖方向是 `OpenSekai.App → OpenSekai.Game → OpenSekai.Core`，反向引用会编译失败。
+运行时依赖方向是 `OpenSekai.App → OpenSekai.NextSekai → OpenSekai.Game → OpenSekai.Core`。App 也直接引用 Game 和 Core，NextSekai 也直接引用 Core。
 
 | 程序集 | 目录 | 命名空间 | 说明 |
 | --- | --- | --- | --- |
 | `OpenSekai.Core` | `Runtime/OpenSekai.Core/` | `OpenSekai.*`、`Sekai.*` 混用 | `noEngineReferences`：纯 C#（只引用 Newtonsoft.Json）。谱面 JSON、曲包清单、SUS 解析、计分、设置数据 |
 | `OpenSekai.Game` | `Runtime/OpenSekai.Game/` | 主要是 `Sekai.*` | 从原工程移植的引擎：页面栈、Live 运行时与判定、音符、音频、资源加载、渲染 |
+| `OpenSekai.NextSekai` | `Runtime/OpenSekai.NextSekai/` | `OpenSekai.NextSekai.Live` | Next SEKAI 场景控制器与宿主，连接 Core 里的 Sonolus 解释器与 Game 的局内视图、音频及结算 |
 | `OpenSekai.App` | `Runtime/OpenSekai/` | `OpenSekai.App.*`、`OpenSekai.Infrastructure.*` | 新写的部分：首页、曲库、服务器（Sonolus）、商店与资源包等 UI，开局流程，曲库存储 |
 | `OpenSekai.Editor` | `Game/Editor/` | `OpenSekai.EditorTools.*` | 构建、AssetBundle、截图、校验菜单、`TestRunnerBridge` |
 
@@ -68,6 +69,8 @@ Game 不能引用 App，切场景时也没有传参通道。约定是：Game 定
 ### 一局的主干
 
 Library 场景（首页、曲库，代码构建的 UI）→ `PlayService` 生成运行时谱面并发布 `FreeLiveBootData` → Core 场景每帧跑 `LiveLogic` 的 `OnUpdate` → `OnInput` → `OnView` → 结算经 `PlayResultHandoff` 回到曲库或服务器详情页。细节见 `docs/architecture/play-session.md` 和 `docs/architecture/live-runtime.md`。
+
+适用 Next SEKAI 回退的谱面由 `PlayService` 发布 `NextSekaiBoot` 并进入 `NextSekaiLive` 场景。该场景由 `NextSekaiLiveController` 驱动，返回时使用同一个 `PlayResultHandoff`。
 
 `ScreenManager` 是旧的 prefab 注册表页面栈，只剩 `Header`、`TouchEffect`、`LiveLoading` 三个页面。新页面用代码构建（参照 `LibraryPageRegistry` 的做法），不要往注册表里加。
 

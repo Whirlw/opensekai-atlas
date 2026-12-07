@@ -24,7 +24,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         }
 
         [Test]
-        public void AStoredPreviewIsFoundAgainByItsHashOrUrl()
+        public void AStoredPreviewUsesItsUrlEvenWhenTheDeclaredHashIsShared()
         {
             var cache = new SonolusPreviewCache(_root);
             var hashed = new SonolusSrl("ABCDEF0123", "/preview/a");
@@ -33,11 +33,16 @@ namespace OpenSekai.Tests.EditMode.Sonolus
 
             string first = cache.Store(_server, hashed, new byte[] { 1, 2, 3 }, ".mp3");
             string second = cache.Store(_server, unhashed, new byte[] { 4, 5 }, ".ogg");
-            Assert.That(Path.GetFileName(first), Is.EqualTo("abcdef0123.mp3"));
             Assert.That(cache.Find(_server, hashed), Is.EqualTo(first));
             Assert.That(cache.Find(_server, unhashed), Is.EqualTo(second));
             Assert.That(cache.Find(SonolusServerAddress.Parse("https://other.test"), unhashed), Is.Null, "the same path on another server is another file");
-            Assert.That(cache.Find(_server, new SonolusSrl("abcdef0123", "/elsewhere")), Is.EqualTo(first), "the hash names the clip, wherever it is served");
+            var other = new SonolusSrl("abcdef0123", "/elsewhere");
+            Assert.That(cache.Find(_server, other), Is.Null);
+            string otherPath = cache.Store(_server, other, new byte[] { 4, 5 }, ".mp3");
+            Assert.That(otherPath, Is.Not.EqualTo(first));
+            Assert.That(File.ReadAllBytes(first), Is.EqualTo(new byte[] { 1, 2, 3 }));
+            Assert.That(cache.Store(_server, new SonolusSrl(new string('a', 2048), "/long"), new byte[2], ".wav"),
+                Does.EndWith(".wav"));
         }
 
         [Test]

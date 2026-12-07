@@ -7,7 +7,7 @@ namespace OpenSekai.NextSekai
 {
     public struct SonolusTallyOptions
     {
-        public int InitialLife { get; set; }
+        public int? InitialLife { get; set; }
         public bool UseCustomDamage { get; set; }
         public int DamagePerfect { get; set; }
         public int DamageGreat { get; set; }
@@ -17,6 +17,16 @@ namespace OpenSekai.NextSekai
         public bool DeathMode { get; set; }
         public bool PerfectMode { get; set; }
         public bool IsPractice { get; set; }
+
+        /// <summary>
+        /// An autoplay run's notes keep the combo, as ScoreLogic does in the fake-Perfect autoplay mode
+        /// (LiveSettingData.UsesAutoFakePerfectMode). Off, autoplay breaks the combo on every note, as ScoreLogic's
+        /// default autoplay mode does (NoteResult.Auto is below Great).
+        /// </summary>
+        public bool AutoKeepsCombo { get; set; }
+
+        /// <summary>The chart's rank thresholds (ScoreGauge.Create of its play-level score), as ScoreLogic uses; null for the standard ones.</summary>
+        public ScoreGauge Gauge { get; set; }
     }
 
     /// <summary>
@@ -25,7 +35,10 @@ namespace OpenSekai.NextSekai
     /// (1 Perfect, 2 Great, 3 Good, 0 Miss) is counted in despawn order, with the same cumulative split of
     /// 1,000,000 the original engine uses (ScoreLogic): note i of n is worth
     /// round(1e6 (i + 1) / n) - round(1e6 i / n) at Perfect, 85 % at Great and 50 % at Good, rounded half to even
-    /// in single precision like Mathf.RoundToInt.
+    /// in single precision like Mathf.RoundToInt. Combo and rank follow ScoreLogic too: Perfect and Great keep the
+    /// combo, an autoplay note breaks it unless <see cref="SonolusTallyOptions.AutoKeepsCombo"/>, and the rank uses
+    /// the chart's <see cref="SonolusTallyOptions.Gauge"/>. A note the engine never despawns is counted as a Miss
+    /// when the run ends early (<see cref="Close"/>), so the four counts always add up to the note count.
     /// </summary>
     public sealed class SonolusJudgmentTally
     {
@@ -44,6 +57,7 @@ namespace OpenSekai.NextSekai
         private readonly SonolusPlayRuntime _runtime;
         private readonly bool _auto;
         private readonly SonolusTallyOptions _options;
+        private readonly ScoreGauge _gauge;
         private readonly bool[] _isDamageArchetype;
         private readonly int[] _pending;
         private int _pendingCount;
@@ -51,13 +65,15 @@ namespace OpenSekai.NextSekai
         private LiveScore _score;
 
         /// <param name="auto">An autoplay run: its Perfect judgments count as auto, as ScoreLogic counts NoteResult.Auto,
-        /// so the result shows them as autoplay and the run earns no clear award.</param>
+        /// so the result shows them as autoplay and the run earns no clear award; they break the combo unless
+        /// <see cref="SonolusTallyOptions.AutoKeepsCombo"/>.</param>
         public SonolusJudgmentTally(SonolusPlayRuntime runtime, bool auto = false,
             SonolusTallyOptions options = default, double endExclusiveTime = double.PositiveInfinity)
         {
             _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
             _auto = auto;
             _options = options;
+            _gauge = options.Gauge ?? ScoreGauge.Standard;
             var archetypes = runtime.Engine.Archetypes;
             _isDamageArchetype = new bool[archetypes.Count];
             for (int a = 0; a < archetypes.Count; a++)
@@ -80,7 +96,7 @@ namespace OpenSekai.NextSekai
             }
 
             _score.totalComboCount = totalCombo;
-            _score.life = options.InitialLife > 0 ? options.InitialLife : DEFAULT_LIFE;
+            _score.life = options.InitialLife ?? DEFAULT_LIFE;
             _score.rank = ScoreRank.D;
         }
 
@@ -92,6 +108,7 @@ namespace OpenSekai.NextSekai
             if (previous == null) throw new ArgumentNullException(nameof(previous));
             _auto = previous._auto;
             _options = previous._options;
+            _gauge = previous._gauge;
             _score = previous._score;
             _scored = previous._scored;
             ComboBroken = previous.ComboBroken;
@@ -158,6 +175,21 @@ namespace OpenSekai.NextSekai
             _pendingCount = kept;
         }
 
+        /// <summary>
+        /// Ends the run with notes still unjudged (the engine never despawned them, and the host gave up waiting):
+        /// each one is counted as a Miss, in level order, with its damage and <see cref="Judged"/>, so the counts add
+        /// up to <see cref="NoteCount"/> and the score is not short without a Miss to show for it. A run already
+        /// <see cref="Stopped"/> counts nothing more, as <see cref="Update"/> does. Idempotent; allocates nothing.
+        /// </summary>
+        public void Close()
+        {
+            int count = _pendingCount;
+            _pendingCount = 0;
+            if (Stopped) return;
+            // A Miss here can stop the run (death or Perfect mode); the rest are still counted.
+            for (int i = 0; i < count; i++) Add(_pending[i], JUDGMENT_MISS);
+        }
+
         /// <summary>Drains remaining life to zero (e.g. a no-pause course lost to leaving the screen).</summary>
         public void DrainLife()
         {
@@ -191,10 +223,12 @@ namespace OpenSekai.NextSekai
                     break;
             }
 
-            // Perfect and Great keep the combo, as in ScoreLogic.UpdateCombo.
-            _score.combo = judgment == JUDGMENT_PERFECT || judgment == JUDGMENT_GREAT ? _score.combo + 1 : 0;
+            // Perfect and Great keep the combo, as in ScoreLogic.UpdateCombo; an autoplay Perfect is NoteResult.Auto
+            // there, which is below Great and keeps the combo only in the fake-Perfect autoplay mode.
+            bool keeps = judgment == JUDGMENT_PERFECT ? !_auto || _options.AutoKeepsCombo : judgment == JUDGMENT_GREAT;
+            _score.combo = keeps ? _score.combo + 1 : 0;
             if (_score.combo > _score.maxCombo) _score.maxCombo = _score.combo;
-            _score.rank = ScoreGauge.Standard.RankOf(_score.totalScore);
+            _score.rank = _gauge.RankOf(_score.totalScore);
 
             ApplyDamage(entity, judgment);
 

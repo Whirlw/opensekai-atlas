@@ -222,7 +222,6 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.TopStrip(address.rectTransform, pad, pad + 100f, pad + 94f, 30f);
 
                 string what = sonolus ? "游戏内浏览 · 高级搜索 · 下载"
-                    : !ServerChartDownloads.IsAvailable ? "当前平台不支持网页浏览"
                     : Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer
                         ? "曲包下载后自动导入"
                         : "网页浏览 · 曲包下载";

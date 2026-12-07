@@ -25,11 +25,14 @@ namespace OpenSekai.Infrastructure.Sonolus
         /// <summary>Not in the library.</summary>
         Missing,
 
-        /// <summary>In the library, with the same chart, music and cover the server has now.</summary>
+        /// <summary>In the library, matching the server's current resource declarations.</summary>
         Installed,
 
         /// <summary>In the library, but the server's assets have changed since.</summary>
-        Outdated
+        Outdated,
+
+        /// <summary>The user accepted bytes that did not match a download's SHA-1.</summary>
+        NeedsRepair
     }
 
     /// <summary>A downloaded file whose SHA-1 differs from the one the server declared.</summary>
@@ -183,8 +186,41 @@ namespace OpenSekai.Infrastructure.Sonolus
             bool sameVersion = entry.Version == level.Version;
             bool same = MatchesResource(entry.Data, level.Data, sameVersion)
                 && MatchesResource(entry.Bgm, level.Bgm, sameVersion)
-                && MatchesResource(entry.Cover, level.Cover, sameVersion);
-            return same ? SonolusInstallState.Installed : SonolusInstallState.Outdated;
+                && (!entry.CoverObserved && entry.Cover == null || MatchesResource(entry.Cover, level.Cover, sameVersion));
+            if (!same) return SonolusInstallState.Outdated;
+            return entry.NeedsRepair == true ? SonolusInstallState.NeedsRepair : SonolusInstallState.Installed;
+        }
+
+        internal async UniTask CheckLegacyInstallationAsync(SonolusServerAddress server, SonolusLevel level, CancellationToken token)
+        {
+            if (StateOf(server, level) != SonolusInstallState.Installed
+                || !TryGetEntry(server, level.Name, out IndexEntry entry) || entry.NeedsRepair.HasValue) return;
+
+            var package = FindPlayableInstalled(server, level.Name);
+            if (package == null) return;
+            bool mismatch = await UniTask.RunOnThreadPool(() =>
+                HasDifferentHash(package.ScorePath, level.Data?.Hash)
+                || HasDifferentHash(package.AudioPath, level.Bgm?.Hash)
+                || (File.Exists(package.JacketPath) && HasDifferentHash(package.JacketPath, entry.Cover?.Hash)),
+                cancellationToken: token);
+            token.ThrowIfCancellationRequested();
+            entry.NeedsRepair = mismatch;
+        }
+
+        private static bool HasDifferentHash(string path, string expected)
+        {
+            if (string.IsNullOrEmpty(expected)) return false;
+            try
+            {
+                using var stream = File.OpenRead(path);
+                using var sha = SHA1.Create();
+                return !string.Equals(BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", ""), expected,
+                    StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return true;
+            }
         }
 
         private static bool MatchesResource(SonolusSrl installed, SonolusSrl remote, bool sameVersion)
@@ -216,6 +252,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
 
             SonolusServerAddress server = client.Address;
+            await CheckLegacyInstallationAsync(server, level, cancellationToken);
             SongPackage current = FindCurrentPackage(server, level);
             if (current != null)
             {
@@ -225,11 +262,11 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
 
             var cached = FindTemporary(server, level);
-            // Bytes the player kept despite a mismatch are reused only by a caller that would have asked too.
-            if (cached != null && (!cached.KeptMismatch || confirmMismatch != null))
+            // An installation or a repair should try the server again when the temporary copy failed verification.
+            if (cached != null && !cached.KeptMismatch)
             {
                 SongPackage installed = await SaveDownloadedAsync(server, details, cached.ChartData, cached.AudioData,
-                    cached.CoverData, !cached.ChartMismatch, progress, cancellationToken);
+                    cached.CoverData, chartVerified: true, progress, cancellationToken, needsRepair: false);
                 ForgetTemporary(cached);
                 return installed;
             }
@@ -244,11 +281,12 @@ namespace OpenSekai.Infrastructure.Sonolus
             progress?.Invoke(0.1f, "正在下载音乐…");
             byte[] audio = await client.DownloadAsync(level.Bgm, MAX_AUDIO_BYTES,
                 value => progress?.Invoke(0.1f + 0.75f * Known(value), "正在下载音乐…"), cancellationToken);
-            await VerifyAsync(audio, level.Bgm.Hash, "音乐", false, confirmMismatch, cancellationToken);
+            bool audioVerified = await VerifyAsync(audio, level.Bgm.Hash, "音乐", false, confirmMismatch, cancellationToken);
             if (AudioExtension(audio) == null) throw new SonolusException("音乐格式无法识别（仅支持 MP3 / OGG / WAV）。");
 
-            (byte[] cover, _) = await DownloadCoverAsync(client, level, progress, confirmMismatch, cancellationToken);
-            return await SaveDownloadedAsync(server, details, data, audio, cover, chartVerified, progress, cancellationToken);
+            (byte[] cover, bool coverVerified) = await DownloadCoverAsync(client, level, progress, confirmMismatch, cancellationToken);
+            bool needsRepair = !chartVerified || !audioVerified || (cover != null && !coverVerified);
+            return await SaveDownloadedAsync(server, details, data, audio, cover, chartVerified, progress, cancellationToken, needsRepair);
         }
 
         /// <returns>The cover, or null when there is none to use; and whether it passed its SHA-1 check.</returns>
@@ -302,7 +340,8 @@ namespace OpenSekai.Infrastructure.Sonolus
         }
 
         private async UniTask<SongPackage> SaveDownloadedAsync(SonolusServerAddress server, SonolusLevelDetails details,
-            byte[] data, byte[] audio, byte[] cover, bool chartVerified, Action<float, string> progress, CancellationToken token)
+            byte[] data, byte[] audio, byte[] cover, bool chartVerified, Action<float, string> progress, CancellationToken token,
+            bool needsRepair)
         {
             string audioExtension = AudioExtension(audio);
             string coverExtension = cover == null ? null : ImageExtension(cover);
@@ -318,7 +357,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                     File.WriteAllBytes(Path.Combine(staging, "jacket" + coverExtension), cover);
                 File.WriteAllText(Path.Combine(staging, SongPackageStorage.MANIFEST_FILE_NAME), manifestJson, new UTF8Encoding(false));
                 File.WriteAllText(Path.Combine(staging, SOURCE_FILE_NAME), sourceJson, new UTF8Encoding(false));
-            }, progress, token);
+            }, progress, token, needsRepair);
             string rankKey = ChartRankCache.SonolusKey(server, details.Level.Name);
             // A chart kept despite its SHA-1 is not the one the server ranked: no score key, so it reads Unranked.
             // ObserveRankAsync and the library's check compare the file with the server's hash again and agree.
@@ -395,7 +434,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 {
                     Ranked = ranked && chartVerified,
                     ChartMismatch = !chartVerified,
-                    KeptMismatch = !(chartVerified && audioVerified && coverVerified)
+                    KeptMismatch = !chartVerified || !audioVerified || (cover != null && !coverVerified)
                 };
                 RememberTemporary(client.Address, level, package);
                 return package;
@@ -466,7 +505,7 @@ namespace OpenSekai.Infrastructure.Sonolus
         }
 
         internal async UniTask<SongPackage> StageAndPublishAsync(SonolusServerAddress server, SonolusLevel level,
-            Action<string> writePackage, Action<float, string> progress, CancellationToken cancellationToken)
+            Action<string> writePackage, Action<float, string> progress, CancellationToken cancellationToken, bool needsRepair = false)
         {
             string staging = Path.Combine(_stagingRoot, Guid.NewGuid().ToString("N"));
             try
@@ -486,7 +525,8 @@ namespace OpenSekai.Infrastructure.Sonolus
                 cancellationToken.ThrowIfCancellationRequested();
                 progress?.Invoke(0.98f, "正在将曲包加入曲库…");
                 cancellationToken.ThrowIfCancellationRequested();
-                SongPackage installed = FindCurrentPackage(server, level) ?? PublishPackage(staging, server, level, ownsDownloadStage: true);
+                SongPackage installed = FindCurrentPackage(server, level)
+                    ?? PublishPackage(staging, server, level, ownsDownloadStage: true, needsRepair: needsRepair);
                 progress?.Invoke(1f, "曲包已加入曲库");
                 return installed;
             }
@@ -502,13 +542,14 @@ namespace OpenSekai.Infrastructure.Sonolus
                 ? FindPlayableInstalled(server, level.Name) : null;
         }
 
-        internal SongPackage PublishPackage(string staging, SonolusServerAddress server, SonolusLevel level, bool ownsDownloadStage = false)
+        internal SongPackage PublishPackage(string staging, SonolusServerAddress server, SonolusLevel level,
+            bool ownsDownloadStage = false, bool needsRepair = false)
         {
             SongPackage installed;
             try
             {
                 installed = PreparePublish(staging, server, level, ownsDownloadStage);
-                CommitPublication(server, level, installed);
+                CommitPublication(server, level, installed, needsRepair);
             }
             catch (Exception exception)
             {
@@ -859,7 +900,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             return true;
         }
 
-        internal void CommitPublication(SonolusServerAddress server, SonolusLevel level, SongPackage installed)
+        internal void CommitPublication(SonolusServerAddress server, SonolusLevel level, SongPackage installed, bool needsRepair = false)
         {
             var updated = new Dictionary<string, IndexEntry>(ReadIndexFile(), StringComparer.Ordinal)
             {
@@ -868,7 +909,9 @@ namespace OpenSekai.Infrastructure.Sonolus
                     Directory = installed.RootDirectory,
                     Data = level.Data,
                     Bgm = level.Bgm,
-                    Cover = File.Exists(installed.JacketPath) ? level.Cover : null,
+                    Cover = level.Cover,
+                    CoverObserved = true,
+                    NeedsRepair = needsRepair,
                     Version = level.Version
                 }
             };
@@ -925,6 +968,8 @@ namespace OpenSekai.Infrastructure.Sonolus
                     Data = SonolusSrl.From(value["data"]),
                     Bgm = SonolusSrl.From(value["bgm"]),
                     Cover = SonolusSrl.From(value["cover"]),
+                    CoverObserved = value.Value<bool?>("coverObserved") ?? false,
+                    NeedsRepair = value.Value<bool?>("needsRepair"),
                     Version = (int)Json.Number(value, "version")
                 };
             }
@@ -949,6 +994,8 @@ namespace OpenSekai.Infrastructure.Sonolus
                     ["data"] = ResourceJson(pair.Value.Data),
                     ["bgm"] = ResourceJson(pair.Value.Bgm),
                     ["cover"] = ResourceJson(pair.Value.Cover),
+                    ["coverObserved"] = pair.Value.CoverObserved,
+                    ["needsRepair"] = pair.Value.NeedsRepair,
                     ["version"] = pair.Value.Version
                 };
             }
@@ -964,6 +1011,8 @@ namespace OpenSekai.Infrastructure.Sonolus
             internal SonolusSrl Data;
             internal SonolusSrl Bgm;
             internal SonolusSrl Cover;
+            internal bool CoverObserved;
+            internal bool? NeedsRepair;
             internal int Version;
         }
     }

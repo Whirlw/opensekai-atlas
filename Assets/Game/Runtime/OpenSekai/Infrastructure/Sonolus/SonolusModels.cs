@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Newtonsoft.Json.Linq;
 
 namespace OpenSekai.Infrastructure.Sonolus
@@ -25,6 +27,16 @@ namespace OpenSekai.Infrastructure.Sonolus
         public string Url { get; }
 
         public bool IsEmpty => string.IsNullOrEmpty(Url);
+
+        // Scope media bytes to their endpoint. Servers sometimes reuse a declared hash for unrelated files.
+        internal string MediaCacheKey(SonolusServerAddress server)
+        {
+            if (IsEmpty) return null;
+            string url = server?.Resolve(Url) ?? Url;
+            using var sha = SHA256.Create();
+            byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(url + "\n" + Hash?.ToLowerInvariant()));
+            return "media-" + BitConverter.ToString(digest).Replace("-", "").ToLowerInvariant();
+        }
 
         internal static SonolusSrl From(JToken token)
         {

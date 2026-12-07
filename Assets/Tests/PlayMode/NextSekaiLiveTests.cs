@@ -263,6 +263,53 @@ namespace OpenSekai.Tests.PlayMode
             }
         }
 
+        // The visual latency moves the picture, all of it: the stage and the live's views (HUD, background, movie) run
+        // on one view clock, the audio timeline moved by the latency; judgement and music stay where they are.
+        [UnityTest]
+        public IEnumerator TheViewsDrawOnTheStagesViewClockWithAPositiveVisualLatency() => ViewsFollowVisualLatency(120f);
+
+        [UnityTest]
+        public IEnumerator TheViewsDrawOnTheStagesViewClockWithANegativeVisualLatency() => ViewsFollowVisualLatency(-120f);
+
+        private static IEnumerator ViewsFollowVisualLatency(float latencyMs)
+        {
+            SonolusLevel level = LoadArcTest();
+            PlayResultHandoff.Clear();
+            NextSekaiBoot.Publish(new NextSekaiBootData
+            {
+                Level = level, BgmOffset = level.BgmOffset, IsAuto = true, Title = LEVEL, Views = CreateViews(skipIntro: true),
+                ChartHash = "stage-latency-hash", ReturnScene = SceneManager.Scene.None, VisualLatencyMs = latencyMs,
+            });
+            UnitySceneManager.LoadScene("NextSekaiLive");
+            yield return null;
+
+            NextSekaiLiveController live = null;
+            int checkedFrames = 0;
+            float until = Time.realtimeSinceStartup + 90f;
+            while (PlayResultHandoff.Pending == null)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(until), "the level should end within a minute and a half");
+                if (live == null) live = Object.FindFirstObjectByType<NextSekaiLiveController>();
+                if (live != null && !live.IsInIntro && !live.IsPaused && !live.IsInOutro && !live.IsFinished
+                    && live.EngineTime >= 1.0 && checkedFrames < 60)
+                {
+                    double views = live.ViewsDrawnAtSeconds;
+                    Assert.That(views - live.TimelineSeconds, Is.EqualTo(latencyMs / 1000.0).Within(1e-6),
+                        "the views draw the audio timeline moved by the visual latency");
+                    Assert.That(views - live.BgmOffsetSeconds, Is.EqualTo(live.StageDrawChartSeconds).Within(1e-6),
+                        "the views and the stage draw the same moment");
+                    checkedFrames++;
+                }
+
+                yield return null;
+            }
+
+            Assert.That(checkedFrames, Is.EqualTo(60));
+            var result = PlayResultHandoff.Take();
+            Assert.That(result.Kind, Is.EqualTo(PlayResultKind.Completed), result.Message);
+            Assert.That(result.Score, Is.EqualTo(1_000_000), "the latency moves the picture, not the judgement");
+        }
+
         private sealed class RecordingHistory : IPlayHistoryRecorder
         {
             internal readonly List<(FreeLiveBootData Boot, LiveScore Score, PlayResultKind Kind, long Length, string SessionId, string Hash, int Rules)> Calls = new();
@@ -336,6 +383,17 @@ namespace OpenSekai.Tests.PlayMode
                             "the live's own hit effects play the engine's");
                         Assert.That(live.PackSlotCount, Is.EqualTo(1), "the pack's tap note is drawn over the atlas");
                         Assert.That(live.PackEffectAtlasCount, Is.Zero);
+                    }
+                    else
+                    {
+                        // Alone, the stage and its particles share the camera's distance and the transparent queue:
+                        // the order, not the engine's tie-break, puts the particles' light over the stage.
+                        Transform quads = live.transform.Find("NextSekaiQuads");
+                        Assert.That(quads, Is.Not.Null);
+                        Transform particles = quads.Find("NextSekaiParticles");
+                        Assert.That(particles, Is.Not.Null, "alone, the stage draws the particles");
+                        Assert.That(particles.GetComponent<Renderer>().sortingOrder,
+                            Is.GreaterThan(quads.GetComponent<Renderer>().sortingOrder), "the particles draw over the stage");
                     }
 
                     Capture(live.StageCamera, Path.Combine(output, $"{LEVEL}{suffix}-{_snapshots[shot]:0.0}s.png"));
@@ -656,14 +714,19 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "practice run should finish");
                 if (live == null) live = Object.FindFirstObjectByType<NextSekaiLiveController>();
 
-                if (live?.PracticeControls != null && !changedMidRunRate && live.CurrentScore.combo >= 1)
+                // An autoplay Perfect breaks the combo as in ScoreLogic (no fake-Perfect mode here), so the first
+                // judged note is seen by the score, not the combo.
+                if (live?.PracticeControls != null && !changedMidRunRate && live.CurrentScore.autoCount >= 1)
                 {
                     int scoreBefore = live.CurrentScore.totalScore;
+                    int autoBefore = live.CurrentScore.autoCount;
                     int comboBefore = live.CurrentScore.combo;
                     live.PracticeControls.SetRate(1.5);
                     yield return null;
                     Assert.That(live.CurrentScore.totalScore, Is.GreaterThanOrEqualTo(scoreBefore),
                         "mid-run rate change must preserve score");
+                    Assert.That(live.CurrentScore.autoCount, Is.GreaterThanOrEqualTo(autoBefore),
+                        "mid-run rate change must keep the judged notes");
                     Assert.That(live.CurrentScore.combo, Is.GreaterThanOrEqualTo(comboBefore),
                         "mid-run rate change must preserve combo");
                     changedMidRunRate = true;

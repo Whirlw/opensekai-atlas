@@ -25,9 +25,8 @@ namespace OpenSekai.NextSekai.Live
     /// and after it, and follows the audio clock while the music plays. A pause (the views' pause button, the back
     /// key, or the system taking the screen) stops the clock, the music and the hold loops and opens the original
     /// live's pause card: resuming counts down three seconds first, a retry starts the level over in the same
-    /// scene, and quitting counts as retired. The engine runs
-    /// on that time minus the judge offset; it draws on the same time, so the visual latency setting does not
-    /// apply yet. When the library sends the original live's views along (<see cref="NextSekaiBootData.Views"/>),
+    /// scene, and quitting counts as retired. The engine draws on the visual clock and receives the lead over
+    /// the judge clock in its input offset. When the library sends the original live's views along (<see cref="NextSekaiBootData.Views"/>),
     /// the stage is drawn among them, over the live's background and under its score, and a completed run plays
     /// the live's result effect before it returns; every run leaves as the live does, fading to black. The engine's
     /// sound effects are the live's hit sounds (<see cref="NextSekaiSoundOutput"/>); autoplay has the engine schedule
@@ -121,6 +120,8 @@ namespace OpenSekai.NextSekai.Live
 
         // Seconds on the audio file's timeline (chart time + bgmOffset), as the original live keeps it.
         private double _timeline;
+        private double _stageDrawEngine;
+        private bool _viewPlaybackPending;
         private LiveTimelineSpan _timelineSpan;
 
         /// <summary>The views' boot, kept after the views take it over: the history record reads the run's facts from it.</summary>
@@ -145,21 +146,31 @@ namespace OpenSekai.NextSekai.Live
         private double _returnAt;
         private bool _fading;
         private bool _gcDisabled;
+        private bool _lockedOrientation;
 
         private bool UsesSourceClock => _boot?.Practice != null || _danSong is { Rate: not 1f };
 
-        private double PracticeInputWallOffset => -(_compensation.AudioLatencyMs + _compensation.JudgeOffsetMs) / 1000.0;
-
-        private double PracticeWallOffset(double seconds) =>
-            _rateHistory?.Distance(_lastWallTime, _lastWallTime + seconds) ?? seconds * _playbackRate;
-
         private double CurrentLogicDelaySeconds =>
-            UsesSourceClock ? -PracticeWallOffset(PracticeInputWallOffset) : _compensation.LogicDelaySeconds;
+            UsesSourceClock ? (_compensation.AudioLatencyMs + _compensation.JudgeOffsetMs) * _playbackRate / 1000.0
+                : _compensation.LogicDelaySeconds;
+
+        private double ViewOffsetFromTimelineSeconds => UsesSourceClock
+            ? (_compensation.VisualLatencyMs - _compensation.AudioLatencyMs) * _playbackRate / 1000.0
+            : _compensation.VisualLatencyMs / 1000.0;
+
+        private double ViewLeadSeconds => CurrentLogicDelaySeconds + ViewOffsetFromTimelineSeconds;
+
+        /// <summary>
+        /// The views' clock on the audio file: the timeline moved by the visual latency, the same move the stage gets
+        /// (its draw time is this less bgmOffset), as the original live's views run on its view clock.
+        /// </summary>
+        internal double ViewTimelineSeconds => _timeline + ViewOffsetFromTimelineSeconds;
 
         protected override void Start()
         {
-            base.Start();
+            // Take the hand-over first: a base start that throws must not leave it waiting in the slot.
             _boot = NextSekaiBoot.Take();
+            base.Start();
             if (_boot?.Level == null)
             {
                 ReleaseViews();
@@ -168,8 +179,14 @@ namespace OpenSekai.NextSekai.Live
             }
 
             FramerateUtility.ApplyFrameRateLimit(_boot.FrameRateLimit);
-            // Auto sizes the stage like the original live's default quality; ExitScene restores the native size.
-            ScreenConfig.ApplyLiveResolution(_boot.RenderResolution, ScreenConfig.ResolutionQuality.Low);
+            var localSettings = ApplicationLocalSettings.LoadFromStorage();
+            _lockedOrientation = localSettings.LockOrientationDuringLive;
+            LiveOrientationLock.Lock(_lockedOrientation);
+            var liveVolume = localSettings.LiveVolume ?? localSettings.SetupLiveVolume();
+            SoundManager.Instance.SetupVolume(1f, liveVolume.Bgm, liveVolume.Se, liveVolume.Voice);
+            var quality = _boot.Views?.MVQualityType == Sekai.MVQualityType.High
+                ? ScreenConfig.ResolutionQuality.High : ScreenConfig.ResolutionQuality.Low;
+            ScreenConfig.ApplyLiveResolution(_boot.RenderResolution, quality);
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             _camera = CreateCamera();
             _compensation = new TimingCompensation(_boot.AudioLatencyMs, _boot.VisualLatencyMs,
@@ -295,6 +312,7 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>Runs the level from the start: at the beginning, and again for each retry.</summary>
         private void StartRun()
         {
+            EnableGc();
             UnhookTally();
             _playId = Guid.NewGuid().ToString("N");
             _lastWallTime = Time.realtimeSinceStartupAsDouble;
@@ -349,7 +367,8 @@ namespace OpenSekai.NextSekai.Live
                 return;
             }
 
-            _views.BeginIntro(_timeline, _tally.Score);
+            _viewPlaybackPending = false;
+            _views.BeginIntro(ViewTimelineSeconds, _tally.Score);
             _introEnd = Time.realtimeSinceStartupAsDouble + Math.Max(INTRO_WAIT_SECONDS, _views.IntroDurationSeconds) +
                 INTRO_WAIT_SLACK_SECONDS;
             _phase = Phase.Intro;
@@ -365,7 +384,8 @@ namespace OpenSekai.NextSekai.Live
             double engineRate = _playbackRate / _timeScale;
             _soundOutput.EngineRate = engineRate;
             _sounds.EngineRate = engineRate;
-            _runtime = new SonolusPlayRuntime(_engine, _activeLevel, _renderer, _aspect, _options, timeScale);
+            _runtime = new SonolusPlayRuntime(_engine, _activeLevel, _renderer, _aspect, _options, timeScale,
+                inputOffsetSeconds: ViewLeadSeconds / timeScale);
             _runtime.Prepare();
             if (captureSnapshot) _runtime.CapturePreparedSnapshot();
             _autoplay = _boot.IsAuto ? new SonolusAutoplay(_runtime) : null;
@@ -385,6 +405,11 @@ namespace OpenSekai.NextSekai.Live
                 DeathMode = _boot.Death && _boot.Practice == null,
                 PerfectMode = _boot.Perfect && !_boot.IsAuto && _boot.Practice == null,
                 IsPractice = _boot.Practice != null,
+                // As ScoreLogic.Setup: an autoplay Perfect keeps the combo only in the fake-Perfect autoplay mode, and
+                // the rank follows the chart's own gauge. The views' boot carries both; without it, the stored settings.
+                AutoKeepsCombo = (_historyBoot?.LiveSettingData ?? OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Load())
+                    ?.UsesAutoFakePerfectMode ?? false,
+                Gauge = OpenSekai.Shared.Scoring.ScoreGauge.Create(_historyBoot?.MusicData?.Score),
             };
             return new SonolusJudgmentTally(_runtime, _boot.IsAuto, options, endExclusiveEngineTime);
         }
@@ -481,6 +506,15 @@ namespace OpenSekai.NextSekai.Live
 
         /// <summary>The audio-file timeline position (seconds).</summary>
         internal double TimelineSeconds => _timeline;
+
+        /// <summary>The chart time the stage drew its last frame at (the engine's draw time back in chart seconds).</summary>
+        internal double StageDrawChartSeconds => _stageDrawEngine * _timeScale;
+
+        /// <summary>The audio-file time the views were last drawn at; NaN without views.</summary>
+        internal double ViewsDrawnAtSeconds => _views?.DrawnTimelineSeconds ?? double.NaN;
+
+        /// <summary>The level's bgmOffset: the audio-file time of chart second zero.</summary>
+        internal double BgmOffsetSeconds => _boot?.BgmOffset ?? 0.0;
 
         /// <summary>The live's timeline bounds and skip windows, computed like the native engine.</summary>
         internal LiveTimelineSpan TimelineSpan => _timelineSpan;
@@ -604,7 +638,8 @@ namespace OpenSekai.NextSekai.Live
                 return;
             }
 
-            using (FrameSpans.Measure("ns:viewsDraw")) _views?.Draw(_timeline);
+            StartViewPlaybackWhenDue();
+            using (FrameSpans.Measure("ns:viewsDraw")) _views?.Draw(ViewTimelineSeconds);
             Step();
             if (_phase == Phase.Active)
             {
@@ -630,10 +665,13 @@ namespace OpenSekai.NextSekai.Live
             StepFrame(logicChart, Time.realtimeSinceStartupAsDouble, preview: false, force: false, cutoffWall: false);
         }
 
-        private void StepFrame(double logicChart, double wallClock, bool preview, bool force, bool cutoffWall)
+        private void StepFrame(double logicChart, double wallClock, bool preview, bool force, bool cutoffWall,
+            double? drawChart = null)
         {
             double logicEngine = logicChart / _timeScale;
+            double viewEngine = (drawChart ?? logicChart + ViewLeadSeconds) / _timeScale;
             if (!force && !preview && logicEngine <= _logicTime) return;
+            _stageDrawEngine = viewEngine;
             double deltaEngine = preview || double.IsNegativeInfinity(_logicTime) || _justSeeked
                 ? 0.0
                 : Math.Max(0.0, logicEngine - _logicTime);
@@ -659,12 +697,12 @@ namespace OpenSekai.NextSekai.Live
                         : _input.Read(logicEngine, wallClock, deltaWall, UsesSourceClock ? _rateHistory : null, _timeScale, cutoffWall);
                 }
 
-                _renderer.BeginFrame(_runtime, logicEngine);
+                _renderer.BeginFrame(_runtime, viewEngine);
                 _soundOutput.BeginFrame(logicEngine);
                 _sounds.BeginFrame(logicEngine);
-                using (FrameSpans.Measure("ns:runtimeStep")) _runtime.Step(logicEngine, deltaEngine, touches);
+                using (FrameSpans.Measure("ns:runtimeStep")) _runtime.Step(viewEngine, deltaEngine, touches);
                 if (!preview) _sounds.Update(logicEngine);
-                using (FrameSpans.Measure("ns:renderEnd")) _renderer.EndFrame(logicEngine);
+                using (FrameSpans.Measure("ns:renderEnd")) _renderer.EndFrame(viewEngine);
                 if (!preview) _tally.Update();
             }
             catch (Exception exception)
@@ -694,6 +732,24 @@ namespace OpenSekai.NextSekai.Live
 
             if (preview || _practice != null || _phase != Phase.Active) return;
 
+            // The engine never despawned some notes and the wait ran out: they count as Misses, so the counts add up
+            // to the note count and the score is not short without a Miss to show for it (P3-2). Before the mode
+            // checks, so a Miss here fails a death run or restarts a Perfect one like any other.
+            bool stuck = _timelineSpan.HasNotes && logicChart >= _lastNoteTime + LAST_NOTE_TIMEOUT_SECONDS;
+            if (stuck && _tally.Remaining > 0)
+            {
+                // Close raises Judged for every note it settles; a listener that throws must not take Update down
+                // with it. The run is ending either way (stuck sends it to the outro below).
+                try
+                {
+                    _tally.Close();
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception);
+                }
+            }
+
             if (_tally.PerfectBroken)
             {
                 // 完美 mode: must check before `done`, otherwise a non-Perfect last note would complete the song.
@@ -711,13 +767,13 @@ namespace OpenSekai.NextSekai.Live
             }
 
             bool done = _timelineSpan.HasNotes ? _tally.Remaining == 0 : _timeline >= _timelineSpan.EndSeconds;
-            bool stuck = _timelineSpan.HasNotes && logicChart >= _lastNoteTime + LAST_NOTE_TIMEOUT_SECONDS;
             if (done && _danSong is { IsLastSong: true } && _tally.LifeZero)
             {
                 SoundManager.Instance.StopIngame();
                 Finish(PlayResultKind.Failed, earlyFailure: true);
                 return;
             }
+
 
             if (stuck && _danSong != null)
             {
@@ -801,7 +857,7 @@ namespace OpenSekai.NextSekai.Live
                 SoundManager.Instance.SeekIngame(playbackMs);
             }
 
-            _views?.MusicSeek(_timeline);
+            _views?.MusicSeek(ViewTimelineSeconds);
         }
 
         private void StartMusicPlayback()
@@ -816,7 +872,22 @@ namespace OpenSekai.NextSekai.Live
             }
 
             SoundManager.Instance.ResumePreparedPlaybackIngame();
-            _views?.MusicPlaybackStarted(_timeline);
+            _viewPlaybackPending = true;
+            StartViewPlaybackWhenDue();
+        }
+
+        /// <summary>
+        /// The views' movie starts when their clock reaches the music's start, as in the original live
+        /// (BaseLiveController.OnViewPlaybackStarted): at once with the music when the picture leads it, later when
+        /// it trails.
+        /// </summary>
+        private void StartViewPlaybackWhenDue()
+        {
+            // Against the position the music was prepared at in the file, as the original compares its view clock with
+            // _preparedMusicStartMs: _musicStartMs is the timeline time the audio latency moved it to.
+            if (!_viewPlaybackPending || ViewTimelineSeconds * 1000.0 < _preparedMusicStartMs) return;
+            _viewPlaybackPending = false;
+            _views?.MusicPlaybackStarted(ViewTimelineSeconds);
         }
 
         private void AdvanceClock()
@@ -936,7 +1007,7 @@ namespace OpenSekai.NextSekai.Live
             _lastWallTime = Time.realtimeSinceStartupAsDouble;
             if (_clockPhase == ClockPhase.Playing) SoundManager.Instance.Resume();
             _sounds.Resume();
-            _views?.ResumeViews(_timeline);
+            _views?.ResumeViews(ViewTimelineSeconds);
         }
 
         /// <summary>Starts the level over, from the pause card.</summary>
@@ -1160,6 +1231,7 @@ namespace OpenSekai.NextSekai.Live
         {
             base.ExitScene();
             EnableGc();
+            ReleaseOrientation();
             _danSong?.BindRetire(null);
             if (_phase != Phase.Finished || _heldResult != null || _exitAfterFade) SoundManager.Instance.StopIngame();
             Screen.sleepTimeout = SleepTimeout.SystemSetting;
@@ -1170,6 +1242,7 @@ namespace OpenSekai.NextSekai.Live
         private void OnDestroy()
         {
             EnableGc();
+            ReleaseOrientation();
             _danSong?.BindRetire(null);
             _sounds?.StopAll();
             ReleaseViews();
@@ -1179,12 +1252,19 @@ namespace OpenSekai.NextSekai.Live
             _input?.Dispose();
         }
 
+        private void ReleaseOrientation()
+        {
+            if (!_lockedOrientation) return;
+            _lockedOrientation = false;
+            LiveOrientationLock.Release();
+        }
+
         private void DisableGcForPlay(bool collectFirst)
         {
             if (_gcDisabled) return;
             if (collectFirst)
             {
-                GC.Collect(0, GCCollectionMode.Forced, true, true);
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true);
                 GC.WaitForPendingFinalizers();
             }
 

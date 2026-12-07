@@ -76,6 +76,7 @@ namespace OpenSekai.App.UI
         private RectTransform _timingPreviewRoot;
         private IEnumerator<object> _timingPreviewBuild;
         private int _timingPreviewFrame = -1;
+        private bool _timingPreviewWanted;
         private LocalLogPanel _logs;
         private TextMeshProUGUI _timingDescription;
         private readonly LibrarySettingRows[] _tabRows = new LibrarySettingRows[_tabLabels.Length];
@@ -130,6 +131,7 @@ namespace OpenSekai.App.UI
         {
             if (_tracePanel != null) _tracePanel.SetActive(false);
             _timingHelp?.Close();
+            _timingPreviewWanted = false;
             _timingPreview?.Cancel();
             _modal.Close();
         }
@@ -569,8 +571,20 @@ namespace OpenSekai.App.UI
         private void OpenTimingPreview()
         {
             PrepareTimingPreview();
-            // Open finishes whatever the frames before it did not build.
-            _timingPreviewBuild = null;
+            if (_timingPreviewBuild != null)
+            {
+                // A quick tap finds the card still being built: it opens the frame after its last piece, rather
+                // than having the rest built in the tap's frame (12.2).
+                _timingPreviewWanted = true;
+                return;
+            }
+
+            ShowTimingPreview();
+        }
+
+        private void ShowTimingPreview()
+        {
+            _timingPreviewWanted = false;
             ApplicationLocalSettings.VolumeSettings volume = _localSettings?.LiveVolume;
             _timingPreview.Open(_settings, volume?.Bgm ?? 1f, (volume?.Se ?? 1f) * SoundManager.NOTE_GAIN);
         }
@@ -599,10 +613,20 @@ namespace OpenSekai.App.UI
 
         private void AdvanceTimingPreview()
         {
-            if (_timingPreviewBuild == null || Time.frameCount == _timingPreviewFrame || !IsOpen) return;
+            if ((_timingPreviewBuild == null && !_timingPreviewWanted) || Time.frameCount == _timingPreviewFrame || !IsOpen) return;
+            if (_timingPreviewBuild == null)
+            {
+                // Built in an earlier frame; the tap that asked for it is answered now.
+                ShowTimingPreview();
+                return;
+            }
+
             bool more;
             using (FrameSpans.Measure("settings.preview")) more = _timingPreviewBuild.MoveNext();
-            if (!more) _timingPreviewBuild = null;
+            if (more) return;
+            _timingPreviewBuild = null;
+            // Opening is a frame's work of its own (the lane starts, the rows refresh): not with the last piece.
+            _timingPreviewFrame = Time.frameCount;
         }
 
         private void BuildTracePanel(RectTransform card)

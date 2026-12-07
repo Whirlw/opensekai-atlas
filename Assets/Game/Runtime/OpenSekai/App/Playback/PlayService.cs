@@ -97,7 +97,11 @@ namespace OpenSekai.App.Playback
             bool transitionAccepted = false;
             bool audioRegistrationStarted = false;
             bool bootPublished = false;
+            bool recorderPublished = false;
             LiveBootState previousBoot = default;
+            NextSekaiBootData stageBoot = null;
+            NextSekaiBootData previousStageBoot = null;
+            IPlayHistoryRecorder previousRecorder = PlayHistoryRecorder.Current;
             MaterialAudioPreparation material = null;
             var materialDiagnostics = new List<string>();
             try
@@ -184,13 +188,14 @@ namespace OpenSekai.App.Playback
                         return Result(PlayStartStatus.Failed, "当前界面已切换，请返回后重试。");
                     _surface.SubscribeSceneExit(ReleaseStartLock);
                     _releaseOnSceneExit = true;
-                    NextSekaiBootData stageBoot = CreateStageBoot(request, entry, stageLevel, chartHash, settings,
+                    stageBoot = CreateStageBoot(request, entry, stageLevel, chartHash, settings,
                         practiceMin, practiceMax);
                     LiveSettingData viewSettings = settings.ToLegacyData();
                     // The stage draws its own lane, and the views see no notes to show the accuracy of.
                     viewSettings.ShowAccuracyBar = false;
                     stageBoot.Views = LegacyLiveBootAdapter.CreateStageViews(request, entry, viewSettings, material,
                         _deckSelection.SelectedDeckId);
+                    stageBoot.Views.MusicData.NativeBgmOffsetSeconds = stageBoot.BgmOffset;
                     // The run is written to the history like any other: the stage hands the views' boot to the recorder.
                     stageBoot.Views.CustomMusicScoreKey = chartHash;
                     stageBoot.Views.CustomMusicScoreRanked = ranked;
@@ -200,11 +205,18 @@ namespace OpenSekai.App.Playback
                     stageBoot.Views.RecordRetryStart = OpenSekai.App.Library.PlayerProfileStore.Local.RecordRetryStart;
                     ApplyRetrySource(stageBoot.Views, request, chartHash);
                     PlayHistoryRecorder.Current = _playHistory;
+                    recorderPublished = true;
+                    previousStageBoot = NextSekaiBoot.Peek();
                     NextSekaiBoot.Publish(stageBoot);
+                    NextSekaiBootData handedOver = stageBoot;
+                    NextSekaiBootData handedOverPrevious = previousStageBoot;
                     using (FrameSpans.Measure("play.enter"))
                     {
                         _surface.ForceFinishTransition();
-                        _surface.EnterNextSekaiEngine();
+                        // Inside the library the scene changes once the loading curtain is in, a frame or more after
+                        // this returns; a change given up then withdraws the hand-over here (P3-11).
+                        _surface.EnterNextSekaiEngine(
+                            () => AbandonStageHandoff(handedOver, handedOverPrevious, previousRecorder));
                     }
                     transitionAccepted = true;
                     // The live owns the skins now and releases them when it goes.
@@ -264,6 +276,7 @@ namespace OpenSekai.App.Playback
                 // builds its own context, so the App-side implementation travels through the Game's
                 // registration slot, never through a Game -> App reference.
                 PlayHistoryRecorder.Current = _playHistory;
+                recorderPublished = true;
                 using (FrameSpans.Measure("play.publish")) _boot.Publish(boot);
                 bootPublished = true;
                 using (FrameSpans.Measure("play.enter"))
@@ -304,6 +317,9 @@ namespace OpenSekai.App.Playback
                 // Keep the lock until the scene transition actually starts.
                 if (!transitionAccepted)
                 {
+                    if (stageBoot != null) NextSekaiBoot.RestoreIfPending(stageBoot, previousStageBoot);
+                    if (recorderPublished && ReferenceEquals(PlayHistoryRecorder.Current, _playHistory))
+                        PlayHistoryRecorder.Current = previousRecorder;
                     DisposeMaterial(material);
                     if (bootPublished && _surface.CurrentScene == request.SourceScene)
                     {
@@ -460,6 +476,21 @@ namespace OpenSekai.App.Playback
             }
 
             sound.IngameBgmGain = LoudnessNormalization.GainFor(package.Loudness);
+        }
+
+        /// <summary>
+        /// Rolls back a Next SEKAI start whose scene change was given up after <see cref="StartAsync(PlayRequest,
+        /// CancellationToken, Action{string})"/> had returned Started: the boot leaves the slot with its skins, the
+        /// recorder and the package audio go back, and the start lock opens. Nothing happens once the scene has
+        /// taken the boot; the live owns it then.
+        /// </summary>
+        private void AbandonStageHandoff(NextSekaiBootData boot, NextSekaiBootData previous, IPlayHistoryRecorder previousRecorder)
+        {
+            if (!NextSekaiBoot.Abandon(boot, previous)) return;
+            Debug.LogWarning("[PlayService] The Next SEKAI scene change was abandoned before the scene took its boot; the start is rolled back.");
+            if (ReferenceEquals(PlayHistoryRecorder.Current, _playHistory)) PlayHistoryRecorder.Current = previousRecorder;
+            _audio.Release();
+            ReleaseStartLock();
         }
 
         private void ReleaseStartLock()

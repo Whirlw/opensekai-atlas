@@ -5,6 +5,7 @@ using System.IO;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Storage;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 
@@ -12,7 +13,7 @@ namespace OpenSekai.App.UI
 {
     /// <summary>
     /// Covers of levels on a server. The first request downloads the image into a disk cache
-    /// (named by its SHA-1 when the server gives one, else by its URL); decoding, shrinking and the
+    /// keyed to its endpoint and resource declaration; decoding, shrinking and the
     /// palette are then the library's own <see cref="JacketThumbnails"/>. Downloads are rate-limited
     /// per host, requests for the same cover share one download, and a download is cancelled once
     /// every caller that asked for it has cancelled.
@@ -26,6 +27,7 @@ namespace OpenSekai.App.UI
         private const long MAX_BYTES = 8L * 1024 * 1024;
 
         private readonly string _directory;
+        private readonly string _thumbnailDirectory;
         private readonly JacketThumbnails _small;
         private readonly JacketThumbnails _large;
         private readonly Func<SonolusServerAddress, SonolusSrl, CancellationToken, UniTask<byte[]>> _download;
@@ -50,11 +52,34 @@ namespace OpenSekai.App.UI
             _limiter = new CoverRateLimiter(now);
             if (createThumbnails)
             {
-                string thumbnails = Path.Combine(Application.temporaryCachePath, "SonolusThumbnails");
-                _small = new JacketThumbnails(thumbnails, JacketThumbnails.LIST_SIZE, 128);
-                _large = new JacketThumbnails(thumbnails, JacketThumbnails.DETAIL_SIZE, 6);
+                _thumbnailDirectory = SonolusCoverCache.DefaultThumbnailDirectory;
+                _small = new JacketThumbnails(_thumbnailDirectory, JacketThumbnails.LIST_SIZE, 128);
+                _large = new JacketThumbnails(_thumbnailDirectory, JacketThumbnails.DETAIL_SIZE, 6);
+            }
+
+            // Browsing reuses covers without downloading any, so the quota is also kept when the pages open.
+            string coverDirectory = _directory;
+            string thumbnailDirectory = _thumbnailDirectory;
+            if (coverDirectory != null)
+            {
+                UniTask.RunOnThreadPool(() => TrimCache(coverDirectory, null, thumbnailDirectory)).Forget();
             }
         }
+
+        /// <summary>The thumbnail files a cover can have: one per size this class makes.</summary>
+        internal static IEnumerable<string> ThumbnailsOf(string coverPath, long length, long lastWriteTicks)
+        {
+            yield return JacketThumbnails.ThumbnailFileName(coverPath, length, lastWriteTicks, JacketThumbnails.LIST_SIZE);
+            yield return JacketThumbnails.ThumbnailFileName(coverPath, length, lastWriteTicks, JacketThumbnails.DETAIL_SIZE);
+        }
+
+        /// <summary>
+        /// Covers and their thumbnails share one quota; a deleted cover takes its thumbnails with it (the cache runs
+        /// one trim at a time).
+        /// </summary>
+        internal static void TrimCache(string coverDirectory, string keep, string thumbnailDirectory,
+            long limitBytes = SonolusCoverCache.LIMIT_BYTES) =>
+            SonolusCoverCache.Trim(coverDirectory, keep, thumbnailDirectory, ThumbnailsOf, limitBytes);
 
         /// <summary>A cover already decoded at list size, for a cell that wants to skip the placeholder.</summary>
         internal bool TryGetLoaded(SonolusServerAddress server, SonolusSrl cover, out JacketThumbnail thumbnail)
@@ -120,6 +145,7 @@ namespace OpenSekai.App.UI
 
             if (File.Exists(path))
             {
+                SonolusCoverCache.MarkCoverUsed(path);
                 return path;
             }
 
@@ -169,17 +195,8 @@ namespace OpenSekai.App.UI
                 {
                     await UniTask.RunOnThreadPool(() =>
                     {
-                        Directory.CreateDirectory(_directory);
-                        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                        File.WriteAllBytes(temporary, bytes);
-                        if (!File.Exists(path))
-                        {
-                            File.Move(temporary, path);
-                        }
-                        else
-                        {
-                            File.Delete(temporary);
-                        }
+                        if (!File.Exists(path)) AtomicFile.Write(path, temporary => File.WriteAllBytes(temporary, bytes));
+                        TrimCache(_directory, path, _thumbnailDirectory);
                     });
                     result = path;
                 }

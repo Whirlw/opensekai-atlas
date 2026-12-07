@@ -71,7 +71,9 @@ namespace OpenSekai.App.Bootstrap
         {
             bool suspended = _isSuspended != null && _isSuspended();
             bool hasActivity = HasUserActivity();
-            int desired = Evaluate(Time.unscaledDeltaTime, hasActivity, suspended, FramerateUtility.ActiveTargetFrameRate);
+            float delta = Time.unscaledDeltaTime;
+            // A frame delayed by loading or a scene transition is not evidence of idle interaction.
+            int desired = Evaluate(delta, hasActivity || delta > 0.25f, suspended, FramerateUtility.ActiveTargetFrameRate);
             FramerateUtility.SetTransientTargetFrameRate(desired);
         }
 

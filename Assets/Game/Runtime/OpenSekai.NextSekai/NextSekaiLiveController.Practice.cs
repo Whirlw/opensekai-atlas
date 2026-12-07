@@ -41,6 +41,14 @@ namespace OpenSekai.NextSekai.Live
         private void AlignPracticeRange()
         {
             if (PracticePlan == null) return;
+            // The clip editor uses the complete audio file, including silence beyond the normal result effect.
+            if (!PracticePlan.RecordResult && _boot.PracticeMaximum > _boot.PracticeMinimum)
+            {
+                _practiceMinimum = _boot.PracticeMinimum;
+                _practiceMaximum = _boot.PracticeMaximum;
+                return;
+            }
+
             _practiceMinimum = _timelineSpan.StartSeconds - _boot.BgmOffset;
             _practiceMaximum = Math.Max(_practiceMinimum, _timelineSpan.ResultEffectSeconds - _boot.BgmOffset);
         }

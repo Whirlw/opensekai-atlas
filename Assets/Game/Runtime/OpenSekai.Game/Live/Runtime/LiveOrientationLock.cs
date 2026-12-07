@@ -1,4 +1,7 @@
 using UnityEngine;
+#if UNITY_IOS && !UNITY_EDITOR
+using System.Runtime.InteropServices;
+#endif
 
 namespace Sekai
 {
@@ -10,19 +13,43 @@ namespace Sekai
 	public static class LiveOrientationLock
 	{
 		private static bool _locked;
+#if UNITY_ANDROID && !UNITY_EDITOR
+		private const int ANDROID_ORIENTATION_LOCKED = 14;
+		private static int _previousRequestedOrientation;
+#elif UNITY_IOS && !UNITY_EDITOR
+		private static ScreenOrientation _previousOrientation;
+
+		[DllImport("__Internal")]
+		private static extern int _OpenSekai_CurrentLandscapeSide();
+#endif
 
 		public static void Lock(bool enabled)
 		{
-			if (!enabled || _locked)
+			if (!enabled)
 			{
+				Release();
 				return;
 			}
+			if (_locked) return;
 
-			// The getter reports the side the screen is on now, even while auto-rotation is requested.
-			Screen.orientation = Screen.orientation == ScreenOrientation.LandscapeRight
-				? ScreenOrientation.LandscapeRight
-				: ScreenOrientation.LandscapeLeft;
+#if UNITY_ANDROID && !UNITY_EDITOR
+			var activity = UnityEngine.Android.AndroidApplication.currentActivity;
+			if (activity == null) return;
+			_previousRequestedOrientation = activity.Call<int>("getRequestedOrientation");
+			activity.Call("setRequestedOrientation", ANDROID_ORIENTATION_LOCKED);
 			_locked = true;
+#elif UNITY_IOS && !UNITY_EDITOR
+			_previousOrientation = Screen.orientation;
+			ScreenOrientation orientation = _OpenSekai_CurrentLandscapeSide() switch
+			{
+				1 => ScreenOrientation.LandscapeLeft,
+				2 => ScreenOrientation.LandscapeRight,
+				_ => ScreenOrientation.AutoRotation,
+			};
+			if (orientation == ScreenOrientation.AutoRotation) return;
+			Screen.orientation = orientation;
+			_locked = true;
+#endif
 		}
 
 		public static void Release()
@@ -33,7 +60,11 @@ namespace Sekai
 			}
 
 			_locked = false;
-			Screen.orientation = ScreenOrientation.AutoRotation;
+#if UNITY_ANDROID && !UNITY_EDITOR
+			UnityEngine.Android.AndroidApplication.currentActivity?.Call("setRequestedOrientation", _previousRequestedOrientation);
+#elif UNITY_IOS && !UNITY_EDITOR
+			Screen.orientation = _previousOrientation;
+#endif
 		}
 	}
 }

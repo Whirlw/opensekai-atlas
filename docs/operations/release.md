@@ -34,6 +34,7 @@ unity command build run --target Android `
 
 # 4. 校验签名与权限
 apksigner verify -v --print-certs --min-sdk-version 23 $apk   # v1 和 v2 都应为 true
+zipalign -c -P 16 4 $apk   # 检查其他条目的 4 字节对齐及未压缩原生库的 16 KiB 对齐
 jarsigner -verify $apk   # 不应报 internal inconsistencies（签名文件要在包的最前面）
 aapt2 dump badging $apk |
   Select-String "package:|sdkVersion|targetSdkVersion|native-code|uses-permission"
@@ -71,7 +72,7 @@ APK 同时带 v1（JAR）和 v2 签名。minSdk 26 时 Android Gradle 插件默�
 
 v1 签名文件还必须排在包的**最前面**。Gradle 插件把 `META-INF/MANIFEST.MF`、`CERT.SF`、`CERT.RSA` 写在所有条目之后，而按顺序读包的工具（`JarInputStream` 以及基于它的第三方安装器、文件管理器和部分 ROM 的安装前扫描）只在开头找清单，找不到就报「安装包没有签名文件」。1.0.1 就是这样：v1 签名有效，但在 Android 17 上有用户被这样拦下。`apksigner verify` 和 `jarsigner -verify` 都按 zip 末尾的目录随机读取，查不出这个问题。
 
-`Assets/Game/Editor/ReleaseSigningPostBuildStep.cs` 在 APK 生成后处理这件事：`ApkJarSignatureOrder` 把这三个文件原样挪到最前面（其他条目的字节和顺序不变），再用 Android SDK 里的 apksigner 加 `--append-signature` 重签 v2（同一把 key，apksigner 顺带做 16 KB 对齐），最后校验 v1、v2 都有效且签名文件仍在最前面，否则让构建失败。只签 v2 时不能省掉 `--append-signature`，否则 apksigner 会删掉已有的 v1 文件。
+`Assets/Game/Editor/ReleaseSigningPostBuildStep.cs` 在 APK 生成后处理这件事。`ApkJarSignatureOrder` 保留条目内容，把三个签名文件移到包首。接着用 `zipalign -P 16 4` 对齐，再用同一把密钥和 apksigner 的 `--append-signature` 重签 v2。构建会检查 v1、v2、条目顺序和 16 KiB 对齐，全部通过后才替换 APK。只签 v2 时需要保留 `--append-signature`，以便沿用已有的 v1 文件。对齐用例（`ApkJarSignatureOrderTests.ZipalignAfterReorderingAlignsStoredDataAndKeepsTheSignatureFirst`）和这几个类一样只在编辑器的构建目标是 Android 时编译，找不到 Android build-tools 时标为 Ignored；CI 的结构检查不跑 Unity，所以它绿不代表对齐验证过，改签名流程后要在 Android 目标的编辑器里跑一次 `-Filter ApkJarSignatureOrderTests`，确认这条是 Passed 而不是 Ignored。[Android SDK 的 zipalign 说明](https://developer.android.com/tools/zipalign)
 
 核对顺序时用 `jarsigner -verify`：输出里不应出现 `internal inconsistencies`（中文环境为「内部不一致」）和 `Manifest is missing when reading via JarInputStream`。也可以直接看第一个条目：
 

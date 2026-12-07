@@ -19,7 +19,7 @@
 | 脚本后端 | 编辑器用 Mono；Android 用 IL2CPP | `ProjectSettings/ProjectSettings.asset` |
 | 版本号 | `1.1.3`（versionCode 98） | 同上 |
 | Android SDK | minSdk 26，targetSdk 随构建环境选择（0.5.0 发布包为 36） | 同上 |
-| 构建场景（按序） | `Assets/Game/Scenes/Library.unity` → `Assets/Game/Scenes/TransitionBlank.unity` → `Assets/Game/Scenes/Core.unity` | `ProjectSettings/EditorBuildSettings.asset` |
+| 构建场景（按序） | `Assets/Game/Scenes/Library.unity` → `Assets/Game/Scenes/TransitionBlank.unity` → `Assets/Game/Scenes/Core.unity` → `Assets/Game/Scenes/NextSekaiLive.unity` | `ProjectSettings/EditorBuildSettings.asset` |
 | 首场景入口组件 | `Assets/Game/Runtime/OpenSekai/App/Bootstrap/LibraryEntryPoint.cs` | 场景内挂载 |
 
 ## 详细说明

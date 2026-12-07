@@ -25,10 +25,16 @@ namespace OpenSekai.NextSekai
     /// </remarks>
     public sealed class SonolusAutoplay
     {
-        /// <summary>Entity data index of a note's judgment time in the pinned engine (BaseNote.target_time).</summary>
+        /// <summary>
+        /// Entity data index of a note's judgment time in the pinned engine (BaseNote.target_time).
+        /// <see cref="SonolusPlayRuntime.Prepare"/> refuses an engine whose notes do not keep it here.
+        /// </summary>
         public const int NOTE_TARGET_TIME = 26;
 
-        /// <summary>Entity shared-memory index of a note's hitbox quad (bl, tl, tr, br) in the pinned engine.</summary>
+        /// <summary>
+        /// Entity shared-memory index of a note's hitbox quad (bl, tl, tr, br) in the pinned engine.
+        /// <see cref="SonolusPlayRuntime.Prepare"/> refuses an engine whose notes do not keep it here.
+        /// </summary>
         public const int NOTE_HITBOX_BOUNDS = 19;
 
         private const double FLICK_SPEED = 1000.0;
@@ -81,7 +87,6 @@ namespace OpenSekai.NextSekai
             public int Id;
             public int Cursor;
             public bool Ending;
-            public bool NeedsStart;
             public double X;
             public double Y;
         }
@@ -163,7 +168,7 @@ namespace OpenSekai.NextSekai
 
         /// <summary>
         /// Repositions autoplay to <paramref name="engineTime"/> (in engine seconds), stopping at
-        /// <paramref name="endExclusiveEngineTime"/>. Contacts that span the seek point resume with a fresh touch.
+        /// <paramref name="endExclusiveEngineTime"/>. Contacts that span the seek point resume as already held.
         /// </summary>
         public void Seek(double engineTime, double endExclusiveEngineTime = double.PositiveInfinity)
         {
@@ -197,7 +202,6 @@ namespace OpenSekai.NextSekai
                 contact.Id = _nextId++;
                 contact.Cursor = k;
                 contact.Ending = k <= last && _times[k] >= endExclusiveEngineTime;
-                contact.NeedsStart = true;
                 contact.X = x;
                 contact.Y = y;
                 _active[_activeCount++] = c;
@@ -241,7 +245,6 @@ namespace OpenSekai.NextSekai
             contact.Id = _nextId++;
             contact.Cursor = w + 1;
             contact.Ending = false;
-            contact.NeedsStart = false;
             contact.X = _xs[w];
             contact.Y = _ys[w];
             touch = new SonolusTouch
@@ -257,8 +260,6 @@ namespace OpenSekai.NextSekai
         private bool Continue(ref Contact contact, double time, double deltaTime, ref SonolusTouch touch)
         {
             int start = contact.First;
-            bool started = contact.NeedsStart;
-            contact.NeedsStart = false;
             double x = contact.X;
             double y = contact.Y;
             double touchTime = time;
@@ -309,12 +310,10 @@ namespace OpenSekai.NextSekai
             double dy = y - contact.Y;
             touch = new SonolusTouch
             {
-                Id = contact.Id, Started = started, Ended = contact.Ending, Time = touchTime,
-                StartTime = started ? touchTime : _times[start],
-                X = x, Y = y, StartX = started ? x : _xs[start], StartY = started ? y : _ys[start],
-                DeltaX = started ? 0 : dx, DeltaY = started ? 0 : dy,
+                Id = contact.Id, Ended = contact.Ending, Time = touchTime, StartTime = _times[start],
+                X = x, Y = y, StartX = _xs[start], StartY = _ys[start], DeltaX = dx, DeltaY = dy,
             };
-            if (!started && deltaTime > 0 && !teleport)
+            if (deltaTime > 0 && !teleport)
             {
                 touch.VelocityX = dx / deltaTime;
                 touch.VelocityY = dy / deltaTime;

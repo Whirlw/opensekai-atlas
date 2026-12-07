@@ -63,5 +63,17 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             await other.GetLevelAsync("alpha", CancellationToken.None);
             Assert.That(_asked, Has.Count.EqualTo(5), "each server session keeps its own");
         });
+
+        [UnityTest]
+        public IEnumerator AnExplicitRefreshReplacesFreshCachedDetails() => UniTask.ToCoroutine(async () =>
+        {
+            var client = new SonolusClient(SonolusServerAddress.Parse("https://charts.test"), () => _now);
+            SonolusLevelDetails first = await client.GetLevelAsync("alpha", CancellationToken.None);
+            SonolusLevelDetails refreshed = await client.RefreshLevelAsync("alpha", CancellationToken.None);
+
+            Assert.That(refreshed, Is.Not.SameAs(first));
+            Assert.That(await client.GetLevelAsync("alpha", CancellationToken.None), Is.SameAs(refreshed));
+            Assert.That(_asked, Is.EqualTo(new[] { "alpha", "alpha" }));
+        });
     }
 }

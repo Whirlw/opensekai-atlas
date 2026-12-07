@@ -122,15 +122,15 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         }
 
         [Test]
-        public void MissingOptionalCoverLeavesThePackageAvailableAndCanBeRetried()
+        public void MissingOptionalCoverMatchesItsRemoteDeclarationWithoutRequiringAnUpdate()
         {
             SongPackage package = CreateInstaller().PublishPackage(StagePackage(withCover: false), _server, Level());
 
             var reloaded = CreateInstaller();
             Assert.That(reloaded.FindInstalled(_server, Level().Name), Is.EqualTo(package.RootDirectory));
             Assert.That(File.Exists(package.AudioPath), Is.True);
-            Assert.That(reloaded.StateOf(_server, Level()), Is.EqualTo(SonolusInstallState.Outdated));
-            Assert.That(reloaded.StateOf(_server, Level(coverHash: null)), Is.EqualTo(SonolusInstallState.Installed));
+            Assert.That(reloaded.StateOf(_server, Level()), Is.EqualTo(SonolusInstallState.Installed));
+            Assert.That(reloaded.StateOf(_server, Level(coverHash: "new-cover")), Is.EqualTo(SonolusInstallState.Outdated));
         }
 
         [Test]
@@ -288,10 +288,11 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         public IEnumerator AMismatchedChartTheOwnerDeclinesLeavesNothingBehind() => UniTask.ToCoroutine(() => DeclineAsync(withPrompt: true));
 
         [UnityTest]
-        public IEnumerator AMismatchedChartTheOwnerKeepsIsInstalledButNeverRanked() => UniTask.ToCoroutine(async () =>
+        public IEnumerator AMismatchedChartIsUnrankedUntilReplacedByAVerifiedDownload() => UniTask.ToCoroutine(async () =>
         {
             var server = SonolusServerAddress.Parse("sonolus.sbuga.com");
-            var details = ServedLevel(server, out string rankKey);
+            byte[] repairedChart = Encoding.UTF8.GetBytes("{ \"bgmOffset\": 0, \"entities\": [] }");
+            var details = ServedLevel(server, out string rankKey, chartHash: SonolusLevelInstaller.Sha1Hex(repairedChart));
             try
             {
                 SongPackage package = await InstallServedAsync(server, details, (_, _) => UniTask.FromResult(true));
@@ -299,8 +300,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
                 Assert.That(File.ReadAllBytes(package.ScorePath), Is.EqualTo(_servedChart), "the downloaded bytes are kept");
                 var installer = CreateInstaller();
                 Assert.That(installer.FindInstalled(server, details.Level.Name), Is.EqualTo(package.RootDirectory));
-                Assert.That(installer.StateOf(server, details.Level), Is.EqualTo(SonolusInstallState.Installed),
-                    "the server's own hash is recorded, so the same answer does not read as an update");
+                Assert.That(installer.StateOf(server, details.Level), Is.EqualTo(SonolusInstallState.NeedsRepair));
                 string scoreKey = SongPackageHash.Compute(package.ScorePath);
                 var verdict = ChartRankCache.Read(rankKey);
                 Assert.That(verdict, Is.Not.Null);
@@ -309,6 +309,10 @@ namespace OpenSekai.Tests.EditMode.Sonolus
                 // Revisiting the page checks the file against the server's hash again and agrees.
                 await installer.ObserveRankAsync(server, details.Level, CancellationToken.None);
                 Assert.That(ChartRankCache.Read(rankKey).Matches(scoreKey, 30), Is.False);
+
+                SongPackage repaired = await InstallServedAsync(server, details, null, servedChart: repairedChart);
+                Assert.That(File.ReadAllBytes(repaired.ScorePath), Is.EqualTo(repairedChart));
+                Assert.That(CreateInstaller().StateOf(server, details.Level), Is.EqualTo(SonolusInstallState.Installed));
             }
             finally
             {
@@ -401,7 +405,8 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         private static readonly byte[] _servedAudio = Encoding.ASCII.GetBytes("RIFF\0\0\0\0WAVEfmt audio fixture");
         private static readonly byte[] _servedCover = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4 };
 
-        private static SonolusLevelDetails ServedLevel(SonolusServerAddress server, out string rankKey, bool withCover = false)
+        private static SonolusLevelDetails ServedLevel(SonolusServerAddress server, out string rankKey, bool withCover = false,
+            string chartHash = DECLARED_CHART_HASH)
         {
             string name = "mismatch-" + Guid.NewGuid().ToString("N");
             rankKey = ChartRankCache.SonolusKey(server, name);
@@ -413,7 +418,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
                     ["version"] = 1,
                     ["rating"] = 30,
                     ["engine"] = new JObject { ["name"] = SonolusLevelInstaller.SUPPORTED_ENGINE },
-                    ["data"] = new JObject { ["hash"] = DECLARED_CHART_HASH, ["url"] = "/chart" },
+                    ["data"] = new JObject { ["hash"] = chartHash, ["url"] = "/chart" },
                     ["bgm"] = new JObject { ["hash"] = SonolusLevelInstaller.Sha1Hex(_servedAudio), ["url"] = "/music" },
                     ["cover"] = withCover ? new JObject { ["hash"] = SonolusLevelInstaller.Sha1Hex(_servedCover), ["url"] = "/cover" } : null
                 }
@@ -422,12 +427,12 @@ namespace OpenSekai.Tests.EditMode.Sonolus
 
         // Runs a real install against local files standing in for the server's chart and music.
         private async UniTask<SongPackage> InstallServedAsync(SonolusServerAddress server, SonolusLevelDetails details,
-            SonolusHashMismatchPrompt prompt, byte[] servedCover = null)
+            SonolusHashMismatchPrompt prompt, byte[] servedCover = null, byte[] servedChart = null)
         {
             string served = Directory.CreateDirectory(Path.Combine(_root, "served")).FullName;
             string chart = Path.Combine(served, "chart");
             string music = Path.Combine(served, "music");
-            File.WriteAllBytes(chart, _servedChart);
+            File.WriteAllBytes(chart, servedChart ?? _servedChart);
             File.WriteAllBytes(music, _servedAudio);
             string cover = Path.Combine(served, "cover");
             File.WriteAllBytes(cover, servedCover ?? Array.Empty<byte>());

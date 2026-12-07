@@ -31,7 +31,10 @@ namespace OpenSekai.App.UI
         private static extern void _OpenSekaiWebView_Open(string url, string title);
 
         [DllImport("__Internal")]
-        private static extern string _OpenSekaiWebView_Query();
+        private static extern IntPtr _OpenSekaiWebView_Query();
+
+        [DllImport("__Internal")]
+        private static extern void _OpenSekaiWebView_Free(IntPtr json);
 
         [DllImport("__Internal")]
         private static extern void _OpenSekaiWebView_Acknowledge(string id);
@@ -48,12 +51,6 @@ namespace OpenSekai.App.UI
             DontDestroyOnLoad(host);
             Current = host.AddComponent<ServerChartDownloads>();
         }
-
-        /// <summary>
-        /// Whether chart websites can be opened at all. Both Android (WebView) and iOS (WKWebView)
-        /// provide an embedded browser with automatic download import.
-        /// </summary>
-        public static bool IsAvailable => true;
 
         /// <summary>
         /// Opens a chart website in the system WebView (an Android activity or an iOS WKWebView
@@ -114,7 +111,9 @@ namespace OpenSekai.App.UI
             using var plugin = new AndroidJavaClass("com.opensekai.MiniWebView");
             return plugin.CallStatic<string>("query");
 #elif UNITY_IOS
-            return _OpenSekaiWebView_Query() ?? "[]";
+            IntPtr json = _OpenSekaiWebView_Query();
+            try { return Marshal.PtrToStringUTF8(json) ?? "[]"; }
+            finally { _OpenSekaiWebView_Free(json); }
 #endif
         }
 
@@ -140,10 +139,10 @@ namespace OpenSekai.App.UI
 
         private void Poll()
         {
-            if (_import != null && !_import.IsCompleted)
+            bool importing = _import != null && !_import.IsCompleted;
+            if (importing)
             {
                 Report("正在解压并导入曲包 " + Mathf.RoundToInt(Volatile.Read(ref _progress) * 100) + "%");
-                return;
             }
             foreach (JObject item in JArray.Parse(NativeQuery()))
             {
@@ -157,7 +156,7 @@ namespace OpenSekai.App.UI
                     Report("曲包下载超过 2 GiB，已取消。");
                     continue;
                 }
-                if (status == 8 && !_attempted.Contains(id))
+                if (!importing && status == 8 && !_attempted.Contains(id))
                 {
                     _attempted.Add(id);
                     _progress = 0;
@@ -173,8 +172,8 @@ namespace OpenSekai.App.UI
                     Report("曲包下载失败（" + item["reason"] + "），请在服务器中重新下载。");
                     NativeCancel(id);
                 }
-                else if (status == 4) Report("曲包下载已暂停，等待网络恢复（" + item["reason"] + "）");
-                else if (status == 1 || status == 2)
+                else if (!importing && status == 4) Report("曲包下载已暂停，等待网络恢复（" + item["reason"] + "）");
+                else if (!importing && (status == 1 || status == 2))
                     Report(total > 0 ? $"曲包下载中 {bytes * 100 / total}%" : $"曲包下载中 {bytes / 1024} KiB");
             }
         }
@@ -192,15 +191,52 @@ namespace OpenSekai.App.UI
                 string key = ChartRankCache.Key(source);
                 if (key != null)
                     ChartRankCache.RecordWebDownload(key, zone, level, manager.ScoreKeyOf(package), package.Manifest.playLevel);
-                NativeAcknowledge(id);
-                Imported?.Invoke();
-                Report("曲包已自动导入曲库");
-                try { File.Delete(path); } catch (IOException e) { Debug.LogWarning(e.Message); }
             }
             catch (Exception e)
             {
                 Debug.LogWarning("[ServerChartDownloads] " + e);
+#if UNITY_IOS
+                NativeCancel(id);
+                Report("曲包自动导入失败：" + e.Message + "。请在服务器中重新下载。");
+#else
                 Report("曲包自动导入失败：" + e.Message + "。重新打开服务器可重试。");
+#endif
+                return;
+            }
+
+            // The package is in the library: the download is acknowledged whatever becomes of its file, or the
+            // next poll would import it again (P2-15). Acknowledged first: dying between the two steps then leaves
+            // only a stray file, not a native record pointing at a deleted one. This task is not awaited, so a throw
+            // would vanish: failures are logged. When neither the acknowledgement nor a cancel takes the record
+            // away, the file stays too, so the record does not point at nothing and fail every time the server opens
+            // (a later session imports it again instead).
+            if (Settle(id, NativeAcknowledge, "确认") || Settle(id, NativeCancel, "取消"))
+            {
+                try
+                {
+                    File.Delete(path);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    Debug.LogWarning("[ServerChartDownloads] 无法删除已导入的下载文件 " + path + "：" + e.Message);
+                }
+            }
+
+            Imported?.Invoke();
+            Report("曲包已自动导入曲库");
+        }
+
+        private static bool Settle(string id, Action<string> native, string what)
+        {
+            try
+            {
+                native(id);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[ServerChartDownloads] 无法" + what + "已导入的下载 " + id + "：" + e);
+                return false;
             }
         }
 #endif

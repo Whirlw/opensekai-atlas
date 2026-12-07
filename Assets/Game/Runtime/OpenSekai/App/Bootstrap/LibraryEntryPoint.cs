@@ -28,6 +28,8 @@ namespace OpenSekai.App.Bootstrap
             EnsureEventSystem();
             TextMeshProUtility.SetupBuiltinFontAsset();
             GarbageCollector.GCMode = GarbageCollector.Mode.Enabled;
+            // A Next SEKAI hand-over still waiting here was never taken by its scene: nothing will take it now.
+            OpenSekai.NextSekai.Live.NextSekaiBoot.Clear();
 
             SoundUtility.SetupGlobalSeSettings(GlobalSeSettings.Normal);
 

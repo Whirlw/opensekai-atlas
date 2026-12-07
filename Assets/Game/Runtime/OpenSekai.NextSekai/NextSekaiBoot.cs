@@ -78,6 +78,38 @@ namespace OpenSekai.NextSekai.Live
 
         public static NextSekaiBootData Peek() => _current;
 
+        /// <summary>Restores a retained handoff if the scene has not taken this one.</summary>
+        /// <returns>True when <paramref name="pending"/> was still waiting and has been withdrawn.</returns>
+        public static bool RestoreIfPending(NextSekaiBootData pending, NextSekaiBootData previous)
+        {
+            if (pending == null || !ReferenceEquals(_current, pending)) return false;
+            _current = previous;
+            return true;
+        }
+
+        /// <summary>
+        /// Withdraws <paramref name="pending"/> when the scene never took it (the hand-over was abandoned after the
+        /// start had returned) and releases the resource pack skins its views were holding for the live.
+        /// </summary>
+        /// <returns>False when the scene already took it: the live owns it and its cleanup then.</returns>
+        public static bool Abandon(NextSekaiBootData pending, NextSekaiBootData previous)
+        {
+            if (!RestoreIfPending(pending, previous)) return false;
+            pending.Views?.ReleaseMaterialAudio();
+            pending.Views = null;
+            return true;
+        }
+
+        /// <summary>Drops whatever is waiting, releasing its views' skins; for a hand-over nobody will take.</summary>
+        public static void Clear()
+        {
+            NextSekaiBootData stale = _current;
+            _current = null;
+            if (stale == null) return;
+            stale.Views?.ReleaseMaterialAudio();
+            stale.Views = null;
+        }
+
         public static NextSekaiBootData Take()
         {
             var data = _current;

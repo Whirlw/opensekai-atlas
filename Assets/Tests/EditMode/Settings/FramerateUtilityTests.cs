@@ -12,16 +12,19 @@ namespace OpenSekai.Tests.EditMode.Settings
     public class FramerateUtilityTests
     {
         private int _savedTargetFrameRate;
+        private int _savedActiveTargetFrameRate;
 
         [SetUp]
         public void SetUp()
         {
             _savedTargetFrameRate = Application.targetFrameRate;
+            _savedActiveTargetFrameRate = FramerateUtility.ActiveTargetFrameRate;
         }
 
         [TearDown]
         public void TearDown()
         {
+            FramerateUtility.SetFrameRate(_savedActiveTargetFrameRate);
             Application.targetFrameRate = _savedTargetFrameRate;
         }
 

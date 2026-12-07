@@ -113,7 +113,7 @@ namespace OpenSekai.NextSekai
                     {
                         if (value.Name != "initialLife" || value.Reference != null) continue;
                         int life = (int)Math.Round(value.Value);
-                        return life > 0 ? life : 1000;
+                        return life >= 0 ? life : 1000;
                     }
                 }
 
@@ -474,15 +474,21 @@ namespace OpenSekai.NextSekai
         }
 
         /// <summary>
-        /// The level without the entities the engine does not define and the project ignores (skills, fever, editor
-        /// folders). Entities of any other undefined archetype stay, so the runtime still refuses them.
+        /// Discards authored copies of managers the engine spawns itself, and unused authoring entities that are
+        /// absent from the engine. Other undefined archetypes stay so the runtime can report them.
         /// </summary>
         public SonolusLevel PlayableBy(SonolusEngine engine)
         {
             if (engine == null) throw new ArgumentNullException(nameof(engine));
-            if (Entities.All(e => engine.ArchetypeId(e.Archetype) >= 0)) return this;
-            var kept = Entities.Where(e => engine.ArchetypeId(e.Archetype) >= 0
-                || NextRushCompatibility.Classify(e.Archetype) != NextRushEntityStatus.IgnoredByProject).ToList();
+            bool Keep(SonolusLevelEntity entity)
+            {
+                var status = NextRushCompatibility.Classify(entity.Archetype);
+                return status != NextRushEntityStatus.RuntimeOnly
+                    && (status != NextRushEntityStatus.IgnoredByProject || engine.ArchetypeId(entity.Archetype) >= 0);
+            }
+
+            if (Entities.All(Keep)) return this;
+            var kept = Entities.Where(Keep).ToList();
             return new SonolusLevel(BgmOffset, kept);
         }
 

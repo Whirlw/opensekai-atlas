@@ -27,6 +27,8 @@ namespace OpenSekai.NextSekai.Live
             double newTimeScale = judgmentFollows ? 1.0 : rate;
             double newScrollMultiplier = judgmentFollows == speedFollows ? 1.0 : (speedFollows ? rate : 1.0 / rate);
 
+            double previousViewOffset = ViewOffsetFromTimelineSeconds;
+            double previousViewLead = ViewLeadSeconds;
             _playbackRate = rate;
             _rateHistory ??= new PracticeRateHistory(rate);
             _rateHistory.Change(Time.realtimeSinceStartupAsDouble, rate);
@@ -36,13 +38,16 @@ namespace OpenSekai.NextSekai.Live
             _sounds.EngineRate = engineRate;
             if (_hasMusic) SoundManager.Instance.SetIngameBgmPitch((float)rate);
 
-            if (Math.Abs(newTimeScale - _timeScale) > 1e-9 || Math.Abs(newScrollMultiplier - _scrollMultiplier) > 1e-9)
+            if (Math.Abs(newTimeScale - _timeScale) > 1e-9 || Math.Abs(newScrollMultiplier - _scrollMultiplier) > 1e-9
+                || Math.Abs(ViewOffsetFromTimelineSeconds - previousViewOffset) > 1e-9
+                || Math.Abs(ViewLeadSeconds - previousViewLead) > 1e-9)
             {
                 SonolusJudgmentTally previousTally = _tally;
                 var despawned = new bool[_runtime.LevelEntityCount];
                 for (int e = 0; e < despawned.Length; e++)
                     despawned[e] = _runtime.StateOf(e) == SonolusPlayRuntime.STATE_DESPAWNED;
 
+                _renderer.ClearParticles();
                 BuildRuntime(newTimeScale, newScrollMultiplier, captureSnapshot: true);
                 double seekChart = _timeline - _boot.BgmOffset - (_practiceHeld ? 0.0 : CurrentLogicDelaySeconds);
                 SeekRuntimeAt(seekChart, _practiceEndChart, preview: _practiceHeld,
@@ -101,8 +106,11 @@ namespace OpenSekai.NextSekai.Live
             _input?.Reset();
 
             SeekRuntimeAt(chartSeconds, _practiceEndChart, preview: !playing);
-            _views?.MusicSeek(_timeline);
-            _views?.Draw(_timeline);
+            // Held, the stage shows the exact position (SeekRuntimeAt draws it at chartSeconds); playing, it runs on
+            // the view clock. The views draw at the same time as the stage.
+            double viewTimeline = playing ? ViewTimelineSeconds : _timeline;
+            _views?.MusicSeek(viewTimeline);
+            _views?.Draw(viewTimeline);
 
             if (playing) PracticeContinue();
             else PracticeHold();
@@ -116,7 +124,8 @@ namespace OpenSekai.NextSekai.Live
                 ? double.PositiveInfinity
                 : endChartSeconds / _timeScale;
 
-            _runtime.Seek(seekEngine, endEngine, skipDespawned: skipDespawned);
+            double drawChart = preview ? chartSeconds : _timeline - _boot.BgmOffset + ViewOffsetFromTimelineSeconds;
+            _runtime.Seek(seekEngine, endEngine, skipDespawned: skipDespawned, drawTime: drawChart / _timeScale);
             BindTally(previousTally != null
                 ? new SonolusJudgmentTally(_runtime, previousTally, endEngine)
                 : CreateTally(endEngine));
@@ -127,7 +136,8 @@ namespace OpenSekai.NextSekai.Live
             _justSeeked = true;
 
             if (preview)
-                StepFrame(chartSeconds, Time.realtimeSinceStartupAsDouble, preview: true, force: true, cutoffWall: false);
+                StepFrame(chartSeconds - ViewLeadSeconds, Time.realtimeSinceStartupAsDouble,
+                    preview: true, force: true, cutoffWall: false, drawChart: drawChart);
         }
 
         private void PracticeHold()
@@ -147,7 +157,7 @@ namespace OpenSekai.NextSekai.Live
             _lastWallTime = Time.realtimeSinceStartupAsDouble;
             _rateHistory?.Reset(_playbackRate);
             _sounds.Resume();
-            _views?.ResumeViews(_timeline);
+            _views?.ResumeViews(ViewTimelineSeconds);
 
             double musicLengthSec = MusicLengthMs() / 1000.0;
             if (!_hasMusic || _timeline >= musicLengthSec)
@@ -198,7 +208,7 @@ namespace OpenSekai.NextSekai.Live
             double cutoff = wallNow - late;
             double logicChart = _practiceEndChart - CurrentLogicDelaySeconds;
             StepFrame(logicChart, cutoff, preview: false, force: true, cutoffWall: true);
-            _views?.Draw(_practiceEndTimelineSeconds);
+            _views?.Draw(_practiceEndTimelineSeconds + ViewOffsetFromTimelineSeconds);
         }
     }
 }

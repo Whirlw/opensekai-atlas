@@ -1,5 +1,10 @@
+using System.IO;
+using System.Reflection;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using OpenSekai.Shared.Diagnostics;
+using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace EditMode.Diagnostics
 {
@@ -187,6 +192,123 @@ namespace EditMode.Diagnostics
 
             Assert.DoesNotThrow(LiveTrace.Shutdown);
             Assert.DoesNotThrow(LiveTrace.Flush);
+        }
+
+        [Test]
+        public void StorageFailureLeavesJudgementLogsInMemoryAndDisablesDiskForTheRound()
+        {
+            LiveTrace.JudgeLogEnabled = true;
+            string path = LiveTrace.LogFilePath;
+            string round = LiveTrace.RoundId;
+            FieldInfo sinkField = typeof(LiveTrace).GetField("_sink", BindingFlags.Static | BindingFlags.NonPublic);
+            using var stream = new FailingLogStream();
+            var writer = new StreamWriter(stream) { AutoFlush = true };
+            ((StreamWriter)sinkField.GetValue(null)).Dispose();
+            sinkField.SetValue(null, writer);
+            stream.Fail = true;
+            try
+            {
+                LogAssert.Expect(LogType.Warning, new Regex("^LiveTrace stopped writing its log file for this round:"));
+                Assert.DoesNotThrow(() => LiveTrace.Write(LiveTraceCategory.Judge, "failed write"));
+                Assert.That(sinkField.GetValue(null), Is.Null);
+                Assert.DoesNotThrow(() => LiveTrace.Write(LiveTraceCategory.Judge, "after failure"));
+                Assert.DoesNotThrow(() => LiveTrace.WritePerformance("after failure"));
+                Assert.DoesNotThrow(LiveTrace.Flush);
+                Assert.That(LiveTrace.Recent(2), Does.Contain("failed write").And.Contain("after failure"));
+                Assert.That(LiveTrace.RoundId, Is.EqualTo(round));
+                Assert.That(sinkField.GetValue(null), Is.Null);
+
+                LiveTrace.BeginRound();
+                Assert.That(sinkField.GetValue(null), Is.Not.Null);
+                Assert.That(LiveTrace.RoundId, Is.Not.EqualTo(round));
+            }
+            finally
+            {
+                string nextPath = LiveTrace.LogFilePath;
+                LiveTrace.Shutdown();
+                if (nextPath != null) File.Delete(nextPath);
+                if (path != null && path != nextPath) File.Delete(path);
+            }
+        }
+
+        [Test]
+        public void AFailureThatIsNotTheDisksStillNeverReachesTheJudgement()
+        {
+            LiveTrace.JudgeLogEnabled = true;
+            string path = LiveTrace.LogFilePath;
+            FieldInfo sinkField = typeof(LiveTrace).GetField("_sink", BindingFlags.Static | BindingFlags.NonPublic);
+            using var stream = new FailingLogStream { Error = new System.NotSupportedException("test encoder failure") };
+            var writer = new StreamWriter(stream) { AutoFlush = true };
+            ((StreamWriter)sinkField.GetValue(null)).Dispose();
+            sinkField.SetValue(null, writer);
+            stream.Fail = true;
+            try
+            {
+                LogAssert.Expect(LogType.Warning, new Regex("^LiveTrace stopped writing its log file for this round:"));
+                LogAssert.Expect(LogType.Exception, new Regex("NotSupportedException: test encoder failure"));
+                Assert.DoesNotThrow(() => LiveTrace.Write(LiveTraceCategory.Judge, "failed write"));
+                Assert.That(sinkField.GetValue(null), Is.Null, "the file stops for the round");
+                Assert.DoesNotThrow(() => LiveTrace.Write(LiveTraceCategory.Judge, "after failure"));
+                Assert.DoesNotThrow(LiveTrace.Flush);
+                Assert.That(LiveTrace.Recent(2), Does.Contain("failed write").And.Contain("after failure"));
+            }
+            finally
+            {
+                LiveTrace.Shutdown();
+                if (path != null) File.Delete(path);
+            }
+        }
+
+        [Test]
+        public void AnOldRoundThatCannotBeTrimmedLeavesTheNewRoundWriting()
+        {
+            const string ROUNDS_KEY = "diagnostics.play.rounds";
+            bool hadLimit = PlayerPrefs.HasKey(ROUNDS_KEY);
+            int previousLimit = PlayerPrefs.GetInt(ROUNDS_KEY, 10);
+            LiveTrace.Shutdown();
+            string directory = LocalLogs.DirectoryPath;
+            Directory.CreateDirectory(directory);
+            string old = Path.Combine(directory, "live-20000101-000000.log");
+            File.WriteAllText(old, "# an old round\n");
+            string path = null;
+            // Held without delete sharing, so trimming it fails as a file still open elsewhere does.
+            var hold = new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.Read);
+            try
+            {
+                PlayerPrefs.SetInt(ROUNDS_KEY, 1);
+                LiveTrace.Enabled = true;
+                LogAssert.Expect(LogType.Warning, new Regex("^LiveTrace could not trim old round logs:"));
+                LiveTrace.BeginRound();
+                path = LiveTrace.LogFilePath;
+                LiveTrace.Write(LiveTraceCategory.Hold, "still-written");
+                LiveTrace.Flush();
+
+                Assert.That(path, Is.Not.Null);
+                Assert.That(ReadAll(path), Does.Contain("still-written"), "a failed trim is not a failed write");
+                Assert.That(File.Exists(old), Is.True);
+            }
+            finally
+            {
+                hold.Dispose();
+                LiveTrace.Shutdown();
+                if (hadLimit) PlayerPrefs.SetInt(ROUNDS_KEY, previousLimit);
+                else PlayerPrefs.DeleteKey(ROUNDS_KEY);
+                File.Delete(old);
+                if (path != null) File.Delete(path);
+            }
+        }
+
+        private sealed class FailingLogStream : MemoryStream
+        {
+            public bool Fail { get; set; }
+
+            public System.Exception Error { get; set; } = new IOException("test disk failure");
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                if (Fail) throw Error;
+                base.Write(buffer, offset, count);
+            }
         }
 
         [Test]

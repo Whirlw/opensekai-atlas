@@ -88,17 +88,17 @@ Unity 扫描将缺失脚本的资产路径、GUID、fileID 和数量写入 `Test
 EditMode：
 
 - `Core/HitTimingTests`：结算页「延迟统计」的数据。准时带（±1/120 s）不算偏早偏晚、平均值与标准差、空局、日志扩容与重置、最远一次命中落在末柱、8 ms 分柱的边界和柱的主判定档。界面这一半在 `App/ResultPageTests`（翻页、自动演奏没有第二页、横滑翻页而竖滑不翻、调整建议的文案）。
-- `Core/TapCalibrationTests`：设置里「预览调整」的点击判定，包括匹配最近音符的 ±125 ms 窗口、判定延迟对误差的影响、点按音符的判定档、最近 16 次的平均值与标准差，以及「修正音频延迟」的取整和钳制。
+- `Core/TapCalibrationTests`：设置里「预览调整」的点击判定，包括匹配最近音符的 ±900 ms 窗口（拍距 2 秒，大音频延迟也采得到样本）、判定延迟对误差的影响、点按音符的判定档、最近 16 次的平均值与标准差，以及「修正音频延迟」的取整和钳制。预览轨道与面板本身在 `App/TimingPreviewTests`：开、关、再开时点击、命中、标记、音符和 `AudioListener.pause` 都复位，打开前已有的暂停原样归还，过线的音符在匹配窗内停在判定线上（标记不出掩膜），音符是否还画着按判定时钟（与点击匹配同一个时钟）判断、和「此刻点击还算不算它」逐点一致，画面延迟与判定延迟取正负都一样；流速 12 时匹配窗里有一段点击找不到已出现的音符、不计入，遮挡后面的音符也不计入，结算页延迟统计柱的展开与收起幂等。
 - `Core/TimingCompensationTests`：三个时机补偿各自移动哪条时钟（音频延迟只移背景音乐播放位置、画面延迟只移画面、判定偏移只移判定）、组合后键与条身共用一条画面时钟、时钟不小于 0、取值钳制、旧帧数迁移的符号，以及 `ViewProgress` 的规则（在途键提前且不过线、在线/越线的键不动、负提前、无提前或无窗口不变）。`Live/ViewLeadTests` 在真实音符与 `LongNoteView` 上固定同一规则；`Settings/LiveSettingsStoreTests` 固定旧值迁移只发生一次、已有毫秒值优先、三个值往返保存。
 - `Core/AudioOutputPlanTests`：音频输出配置的选择。改到设备原生采样率；混音块对齐到硬件 burst 的整数倍、不低于 128 帧、且永不变大；设备给不出有效值时保持原配置。真机上的实际结果看 `[AudioOut]` 日志（`AudioOutputTuning`）。
 - `Core/NextSekaiStageGoldenTests`：Next SEKAI 引擎（`OpenSekai.Core/NextSekai/` 的 Sonolus 游玩模式解释器）与上游参考实现逐帧一致。8 张上游测试关卡跑完整个时长，在采样帧上比对关卡数据、实体字段与判定框、镜头与动态布局、每块舞台的共享内存和全部绘制调用。`ScriptedTouchesMatchUpstream` 另有 3 张关卡喂入脚本化触点，比对到每个音符的判定。改 `NextSekai/` 下任何文件、`Assets/Game/Resources/NextSekai/` 或升级上游后必跑；基准怎么来、失败怎么查见 [Next SEKAI 引擎编译与几何基准](next-sekai-baseline.md)。
-- `Core/NextSekaiAutoplayTests`、`Core/SonolusJudgmentTallyTests`：动态舞台的自动播放（8 张关卡每个计分音符都是 Perfect；`target_time` 和判定框的内存位置与引擎布局一致；Trace、Flick 旁 0.1 秒处有 Tap 时，自动播放多出的按下不被 Tap 抢走，手指先移出舞台再抬起）和计分（自动播放得 1,000,000；不按时只有避开的伤害音符得分；每个音符触发一次 `Judged`，所加分数之和等于总分）。改 `SonolusAutoplay.cs`、`SonolusJudgmentTally.cs` 或升级上游后必跑。
+- `Core/NextSekaiAutoplayTests`、`Core/SonolusJudgmentTallyTests`：动态舞台的自动播放（8 张关卡每个计分音符都是 Perfect；`target_time` 和判定框的内存位置与引擎布局一致；Trace、Flick 旁 0.1 秒处有 Tap 时，自动播放多出的按下不被 Tap 抢走，手指先移出舞台再抬起）和计分（自动播放得 1,000,000，Auto 与原生 `ScoreLogic` 一样断连、伪 Perfect 模式才保持连击；评级按谱面自己的阈值；不按时只有避开的伤害音符得分；每个音符触发一次 `Judged`，所加分数之和等于总分；`Close` 把局终仍未结算的音符记 Miss，各类计数之和等于总连击）。`NextSekaiAutoplayTests` 另查加载期的音符布局校验（导入字段占用固定下标、没有一个音符有合法判定区间时拒绝加载）和谱面里手写的引擎管理器实体（7/8/85）丢弃无害。改 `SonolusAutoplay.cs`、`SonolusJudgmentTally.cs`、`SonolusPlayRuntime.VerifyNoteLayout` 或升级上游后必跑。
 - `Core/SonolusSoundEffectsTests`：动态舞台的音效按 Sonolus 的规则播放（同一音效在最小间隔内只播一次；排定的音效按时间顺序在到点那一帧播出；排定的循环音按时开始和停止；结束时停掉所有循环音、丢弃未播的排定；暂停时循环音停掉但保持打开，继续时重新起播，排定的音效留在队列里；暂停期间被停止的循环音不再起播；重置后旧的排定清空，同一音效的最小间隔从头算；没有声音的音效报告缺失、从不播放）。再用上游测试关卡跑两遍：打开 `#EFFECT_AUTO` 时，引擎在预处理时把每个音符的音效排在它的时刻，每个音符时刻都有音效、在到点那一帧播出；关闭时在判定那一帧播；两种情况下长条的循环音都会停掉。改 `SonolusSoundEffects.cs`、`NextSekaiSoundOutput.cs` 或升级上游后必跑。
 - `Core/SonolusParticlesTests`：动态舞台的粒子用局内打击特效图集画出。上游引擎的每个效果名都有画法，带音符种类或颜色的名字取对应的配色；效果在时长结束时熄灭，循环效果直到销毁；销毁一个效果不影响其他效果的句柄；画出的格子都在效果四边形之内、取自图集里的一格；上游测试关卡和彩色关卡自动播放到底，期间生成了效果（含长条的循环效果），最后全部熄灭；每个画出的效果都对应一个资源包 `hitFx` 槽位（`SonolusParticleSlots`，槽位光和拖尾除外），覆盖除 Great、Good、受伤闪屏和拖尾外的全部槽位，按种类和颜色取槽位；效果的四边形带着它的纹理层。改 `SonolusParticleStyle.cs`、`SonolusParticles.cs`、`SonolusParticleSlots.cs`、重画 `tex_note_common_all_v2.png` 或升级上游后必跑。
-- `Core/SonolusPlayRuntimeTests`：解释器的运算语义，以及关卡数据里指向不存在实体的引用按 0 读（Next SEKAI 编辑器把 `editorName` 写成这种引用），无限循环在回调循环预算用尽时报错而不卡死。改 `SonolusPlayRuntime*.cs` 后必跑。
+- `Core/SonolusPlayRuntimeTests`：解释器的运算语义，以及关卡数据里指向不存在实体的引用按 0 读（Next SEKAI 编辑器把 `editorName` 写成这种引用），无限循环在回调循环预算用尽时报错而不卡死，未实现的 `TimeTo*` 时间函数在加载期被拒绝。改 `SonolusPlayRuntime*.cs`、`SonolusGraphCheck.cs` 后必跑。
 - `Core/NextSekaiSkinTests`：动态舞台用音符皮肤的美术绘制。上游每个精灵名都映射到图集里有效的区域（只有预览和整块音符精灵报告缺失），按颜色重染的音符、trace 和箭头取对应颜色的那套美术，黑色压暗；`next_sekai.png` 的尺寸与 `NextSekaiSkinLayout` 一致，仓库里两套皮肤的图与 `ArtSource` 的生成结果相同，箭头尺寸与 `flick-arrows.csv` 一致，区域互不重叠；本体重切后端头宽度等于皮肤的端头宽度，窄音符对半分；`SonolusQuadBatch` 合并本体切片、单独画落单的切片、按 z 稳定排序，舞台各块按深度分条取纹理行，判定线两端保持比例、过短时两端各取一部分，判定线的渐变条不画，长条边轨在四边形内且透明度跟随设置；测试关卡跑 20 秒，纹理坐标都在图集内；材质包音符槽位表（`NextSekaiSkinSlots`）的键都是材质包的音符槽位、区域互不重复，覆盖除伤害摩擦节点外的全部音符块和箭头。改 `SonolusSkinMap.cs`、`NextSekaiSkinSlots.cs`、`SonolusSpriteStyle.cs`、`SonolusQuadBatch.cs`、`NextSekaiSkinLayout.cs`、`ArtSource/Tools/StagePieces.cs` 或重画 `next_sekai.png` 后必跑。
 - `EditMode/NextSekai/NextSekaiServerSampleTests`（`[Explicit]`）：把一批下载的服务器谱面按真实路径逐张走一遍（读谱、兼容预检、读成 Sonolus 关卡、去掉忽略的实体、预处理、自动播放到结束），按结果分类写到 `TestResults/next-sekai/server-samples.tsv`。读不了或跑不完的谱面算失败，自动播放没全 Perfect 的只列出。社区谱面不入库：环境变量 `OPENSEKAI_NEXT_SEKAI_SAMPLES` 指向本地目录，每张谱面一个子目录，内含 `level-data.json.gz`；`OPENSEKAI_NEXT_SEKAI_SAMPLE_FILTER` 只跑名字含该字符串的谱面。改解释器、自动播放、兼容预检或升级上游后，有样本时跑。
-- `PlayMode/NextSekaiLiveTests`：`NextSekaiLive` 场景从开局数据自动播放到结算，得 1,000,000；舞台单独画和放在局内视图（背景、HUD、结算特效）里各跑一遍，后者还核对舞台由前景相机画出、局内视图的开局数据成为保留的开局数据（资源包音效从这里取）、开局数据里材质包的点按音符画到了舞台的图集上、材质包两个长条特效槽位共用的图集多建了一个粒子网格（`NextSekaiParticles1`，排序同内置粒子）；画面写到 `TestResults/next-sekai/`。自动播放期间有粒子，结束后清空；放在局内视图里时粒子网格在舞台之上（`sortingOrder` -94），并且先经过曲目信息页、期间时钟停在开局前。`APauseHoldsTheRunAndARetryStartsItOver` 在局内视图里自动演奏到 3 秒时暂停：暂停卡片出现，时钟和粒子不动，继续后倒计时 3 秒、从暂停处接着走；再暂停后重试，从头打到 1,000,000。`EveryEngineClipHasAHitSound` 加载内置音效包后核对上游的每个音效都映射到局内的打击音，自动演奏不用空按音。改 `OpenSekai.NextSekai` 程序集（时钟、渲染、视图、音效、粒子、结算）或着色器 `next-sekai-quad.shader` 后跑。
+- `PlayMode/NextSekaiLiveTests`：`NextSekaiLive` 场景从开局数据自动播放到结算，得 1,000,000；舞台单独画和放在局内视图（背景、HUD、结算特效）里各跑一遍，后者还核对舞台由前景相机画出、局内视图的开局数据成为保留的开局数据（资源包音效从这里取）、开局数据里材质包的点按音符画到了舞台的图集上、材质包两个长条特效槽位共用的图集多建了一个粒子网格（`NextSekaiParticles1`，排序同内置粒子）；画面写到 `TestResults/next-sekai/`。自动播放期间有粒子，结束后清空；放在局内视图里时粒子网格在舞台之上（`sortingOrder` -94），舞台单独画时也在舞台之上（`NextSekaiQuadRenderer.PARTICLE_SORTING_ORDER`），并且先经过曲目信息页、期间时钟停在开局前。`APauseHoldsTheRunAndARetryStartsItOver` 在局内视图里自动演奏到 3 秒时暂停：暂停卡片出现，时钟和粒子不动，继续后倒计时 3 秒、从暂停处接着走；再暂停后重试，从头打到 1,000,000。`TheViewsDrawOnTheStagesViewClockWith{APositive,ANegative}VisualLatency` 设 ±120 ms 画面延迟，核对局内视图画在音频时间加画面延迟上、与舞台的绘制时刻相同（差 `bgmOffset`），且仍得 1,000,000。`EveryEngineClipHasAHitSound` 加载内置音效包后核对上游的每个音效都映射到局内的打击音，自动演奏不用空按音。改 `OpenSekai.NextSekai` 程序集（时钟、渲染、视图、音效、粒子、结算）或着色器 `next-sekai-quad.shader` 后跑。
 - `PlayMode/NextSekaiSkinPatchTests`：材质包的音符图在 GPU 上画到动态舞台图集的对应区域，读回逐像素核对：点按单元格整块换成材质包的图、首末空行和留边透明，箭头按 `NoteSlice`（从上往下量）取对的那一半且上下不颠倒，长条条身换掉，没换的区域保持原图；材质包没有舞台用到的槽位时不建渲染纹理。改 `NextSekaiSkinPatch.cs`、`next-sekai-skin-patch.shader` 或 `LiveNoteSkin.TryGetArt` 后跑。
 - `Charts/ChartDocumentTests`：深拷贝、`Migrate` 的版本与事件过滤、空值容忍、`HasPlayableNotes`。
 - `Charts/ChartJsonTests`：JSON 往返、旧类型名映射（`MusicScoreMakerData` → `ChartDocument`）、`MusicId` 覆盖。
@@ -108,7 +108,7 @@ EditMode：
 - `Packages/ChartFileReaderTests`：写读往返、`MusicId` 打戳、迁移、缺失文件、null 参数、拒绝非谱面扩展名。
 - `Playback/PlaySessionTests`：四个 `ArgumentNullException` 守卫、session 字段保持同一引用、`PlaybackSettingsSnapshot` 与后续编辑解耦。
 - `Live/ScoreLogicTests`：1/7/64/221/348/1000/2019 音符全 Perfect 严格合计 1,000,000、Perfect/Great/Good/Bad/Miss 的 100%/85%/50%/20%/0%、技能倍率、装饰音符不计分、连击在 Great 及以上累加、空谱基分为 0。
-- `Live/ScoreGaugeCalculatorTests`：S/A/B/C 阈值、gauge 单调与夹紧。
+- `Core/ScoreGaugeTests`：S/A/B/C 阈值、gauge 单调与夹紧。
 - `Live/PlayResultTests`：`IsAllPerfectClear` 的六种边界、`KindText`、`PlayResultHandoff` 单槽语义。
 - `Charts/RuntimeChartConverterTests`：七类 `noteBaseType` 到具体 Note 的映射、长条是「一个 root + hold 子节点」、连接音符并入同一 root、装饰音符不参与计数、Critical 保留类型、BPM 事件进时间轴、只有链头成为 root、孤立尾巴被丢弃、悬空 `nextConnectionId` 不致命、环形连接抛 `InvalidDataException`、FrictionLong 对折叠成 `FrictionHideLongNote`；自动中间点每个 1/8 小节格点都生成，本条自己的连接点所在格点也不避让（与上游一致）。
 - `Live/InteriorPointJudgingTests`：长条中间点的四种形态（见[中间点的四种形态](../architecture/interior-point-kinds.md)）。`Tools/fixtures/grid-connections` 经转换器和 `LiveHarness` 固定：隐藏连接点所在格点照样有自动点并计入总连击，可见连接点和它下面的自动点各判一次、各计一次，总连击等于实际判定点数、全 Auto 为 1,000,000。**动到 `AddComboNote`（JSON 或 SUS）、`LongNote.BuildJudgedPoints` 或 `LiveUtility.CalculateTotalComboCount` 时必须跑它**，连同 `AutoplayFrameSkipTests`、`AutoplayCompletionTests`、`SusChartSnapshotTests`。
@@ -133,7 +133,7 @@ EditMode：
 - `Live/HeadDecouplingTests`：头的离场出口。除原有的「按住头只发布一次」「判过的头不被宽限结束覆盖」外，新增三条盯 `LongNote.LeavePlayState()`：条在头结算前被 `ForceTerminate(tail)` 结束仍要补发 Miss（**这条是先红后绿的**）、重复调用只发布一次、已结束的条再按不改变任何结果。**动到 `ForceTerminate` / `FinishSilently` / `SettleExpiredHead` 或 `LongNoteHead.TryJudge` 时必须跑它**。
 - `Live/TailBehaviourContractTests`：尾的策略契约（`ITailBehaviour.TryFinish` 一处决定，bar 上不许再出现三个布尔开关）。另有两项盯「**同一根尾只发布一次**」：把已判过的条硬塞回 `Scrolling` 后，窗口过期 / 抬手 / 自判解绑三条路径都必须被拒且不改写任何结果（**先红后绿**）；以及池复用后能重新发布一次。**动到 `LongNoteTail` 的 `PublishTail` / `FailTail` / `DetachStandaloneTail` 或 `Reset` 时必须跑它**。
 - `Live/FlickEndBehaviourTests`：划键尾的窗口、延迟结算、方向与速度门槛。其中的独立尾（摩擦划）几条按 `tail-classes.md` §3 的 R1/R2/R3 改写：尾自己写 Miss（条只驱动与读取）、尾判定不结束条、条结束把没判的中间点判 Perfect。**动到 `DetachStandaloneTail`、`ForceTerminate` 对尾的判定、或 `SettleLeftoverAsPerfect` 时必须跑它**。
-- `App/PlayServiceDependencyTests`：开局路径依赖全部换成假端口，覆盖四种前置拒绝（曲库未就绪、加载界面未就绪、请求目标不是曲库、当前不在曲库场景）、推入加载界面失败后的回滚与锁释放、开局成功后的持锁与场景退场释放、以及连续两局；并断言发布的 `FreeLiveBootData.DeckData.UserInfo.DeckId` 取自端口而不是单例；`NextSekaiEngineSwitch` 打开时动态舞台谱面改走 `NextSekaiBoot` 和 `NextSekaiLive` 场景（开局数据带局内视图用的 `Views`，按设置显示曲目信息页，不显示准度条）、特殊模式被拒绝，关闭时按原来的「动态舞台（…）」拒绝；原生加载器拒绝的谱面（如音符高度）在开关打开时改交 Next SEKAI 引擎、关闭时按原生理由拒绝；全是装饰的谱面手动和自动都能开局。**动开局流程或 `PlayService` 的前置判断时必须跑它**。
+- `App/PlayServiceDependencyTests`：开局路径依赖全部换成假端口，覆盖四种前置拒绝（曲库未就绪、加载界面未就绪、请求目标不是曲库、当前不在曲库场景）、推入加载界面失败后的回滚与锁释放、开局成功后的持锁与场景退场释放、以及连续两局。用例核对发布的 `FreeLiveBootData.DeckData.UserInfo.DeckId` 取自端口。`NextSekaiEngineSwitch` 打开时，动态舞台谱面通过 `NextSekaiBoot` 进入 `NextSekaiLive` 场景，携带局内视图，按设置显示曲目信息页。用例覆盖手动、自动、练习与区间选择、段位开局数据及无变速、死亡、完美模式，也覆盖越界练习的拒绝。原生加载器拒绝的谱面（如音符高度）在开关打开时回退到 Next SEKAI 引擎，关闭时沿用原生拒绝理由。全是装饰的谱面手动和自动都能开局。`AbandonedNextSekaiEntryWithdrawsTheHandOver` 固定异步入场被放弃（加载幕布在盖满前消失）时撤回 `NextSekaiBoot`、释放视图皮肤、还原记录器与曲包音频并解锁，场景已取走开局数据后不再动。**动开局流程或 `PlayService` 的前置判断时必须跑它**。
 - `LiveContextTests`：`LiveContext.FromRetainedBoot()` 把 `UserDataManager`、`EntryPoint.PlayMode`、`PlaySessionContext` 的五个事实逐项抄进上下文；缺 Boot 时其余字段仍完整，null 会话字段降级成空串，两次读取互不影响。用例在 `[SetUp]/[TearDown]` 里存旧值并写回，不会污染同一进程里的其它用例。
 - `Resources/GeneratedAssetSaveGuardTests` 覆盖四个思源字体和 TMP 的 LiberationSans 后备字体，包括有意重烘的保存范围、预烘省略号的构建设置，以及真实字体写入新字后的磁盘哈希和内存还原。**动到 `GeneratedAssetSaveGuard`、字体资产或清单时必须跑它**。
 - `Resources/ResourceCatalogTests`：`ResourceCatalog` 里每条固定 `Resources` 路径都能加载、类型正确、回退只在主路径失败时生效；另含两条字体相关断言——`Fonts/SourceHanSansSC-Medium` 能被 TMP 建成字面、以及 `LibraryUi.EnsureRequiredGlyphs` 能对三条来源（bundled / OS / 项目资产）补上省略号字形。项目 SDF 资产在用例里是**克隆**后操作的，避免编辑器回写被跟踪的 `.asset`。
@@ -169,7 +169,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools\compare-test-runs.ps1 
 
 脚本按「测试全名 + 结果」逐项比较，出现缺项、多项或结果变化就以非零退出，因此也可以直接进 CI。
 
-2026-11-12 的结果：两次都是 **569 项 / 565 通过 / 0 失败 / 4 跳过**，逐项完全相同，耗时 8.11 s 与 8.11 s。4 个跳过全部来自已停放的 `Live/DecorationTailJudgmentTests`（原因见上文「覆盖范围」，替代用例是 `DecorationTailFromChartTests`）。
+2026-11-12 的结果：两次都是 **569 项 / 565 通过 / 0 失败 / 4 跳过**，逐项完全相同，耗时 8.11 s 与 8.11 s。当日跳过的 4 条 `Live/DecorationTailJudgmentTests` 后来已改写恢复。现行用例见上文「覆盖范围」。
 
 > 此后基线继续增长：2026-11-12 判定解耦这一轮收尾时为 **598 项 / 594 通过 / 0 失败 / 4 跳过**（`Live/DecouplingAcceptanceTests` 六条 + `Live/HeadDecouplingTests` 的出口三条 + `Live/TailBehaviourContractTests` 的发布与「Done 不再判」三条 + `Live/FlickEndBehaviourTests` 类 1 的改写三条与新增五条）。上面的 569 是那次一致性实验的记录，不是当前基线。
 
@@ -293,7 +293,7 @@ unity command test status --format json
 - **镜像里未必有 `6000.6.7f1`**：`game-ci` 的 unity3d 镜像按版本打 tag，新版本往往滞后。第一次真跑若卡在「找不到该 Unity 版本」，把 workflow 的 `unityVersion` 临时钉到镜像里已有的版本，或自建镜像。
 - **fork / PR 拿不到 secret**：`pull_request` 来自 fork 时 secret 为空，上面那套「未配置则跳过」的逻辑会让它绿着跳过，这是预期的，别误以为测试跑过了。
 - **付费额度**：public 仓库的 Actions 免费额度较宽松，但一次 EditMode 跑要下载并解压 Unity 镜像，通常 6–12 分钟，注意别在循环里反复触发。
-- **不要提交 `.ulf`**：它是机器绑定的授权文件，属于凭据。仓库的 `.gitignore` 没有专门列它，放本机 `LocalPacks/` 或别处，只通过 secret 传递。
+- **不要提交 `.ulf`**。它是机器绑定的授权凭据，`.gitignore` 已忽略 `*.ulf`。只通过 secret 传递。
 
 ## 相关文档
 

@@ -544,6 +544,7 @@ namespace Sekai.Live
 
 		public override void Finish()
 		{
+			_stagePaused = true;
 			SetContinuousStageCameraEnabled(false);
 			StopMovie();
 		}

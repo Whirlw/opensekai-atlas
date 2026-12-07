@@ -9,7 +9,7 @@
 
 用仓库里固定的测试曲包代替动辄两分半的正式曲：`Tools/fixtures/baseline_tap`（manifest 标题 `Test`，总键数 221，9 秒前奏 + 约 40 秒谱面，一局约 55 秒）。
 
-总键数是计分判定点的个数：谱面 173 个音符，加上转换器生成的 77 个长条自动中间点，减去 29 个不判定的音符（隐藏中间点、Guide 条、FrictionHide 头和尾）。2026-11-13 到 2026-12-04 之间自动中间点避让本条自己音符的位置，这个数曾是 209；之后按上游恢复为不避让（见[中间点的四种形态](../architecture/interior-point-kinds.md)），又回到 221。`AutoplayCompletionTests.BaselineTapHas221JudgedNotes` 固定这个数，它变了要同时改这里、`AGENTS.md` 和推包脚本的提示。
+总键数是计分判定点的个数：谱面 173 个音符，加上转换器生成的 77 个长条自动中间点，减去 29 个不判定的音符（隐藏中间点、Guide 条、FrictionHide 头和尾）。2026-11-13 到 2026-12-04 之间自动中间点避让本条自己音符的位置，这个数曾是 209；之后按上游恢复为不避让（见[中间点的四种形态](../architecture/interior-point-kinds.md)），又回到 221。`AutoplayCompletionTests.BaselineTapHas221JudgedNotes` 固定这个数。变更时同步本页、[构建与运行](../getting-started/build-and-run.md)、[发布流程](release.md)和 `Tools/push-device-test-chart.ps1` 的提示。
 
 这份谱面是按类别手写的，覆盖运行时全部音符类别（Normal / Long / Connection / Flick / Friction / FrictionHide / FrictionLong / FrictionHideLong / FrictionFlick / Hidden / Guide 等），所以一局就能看出某类音符有没有退化。`Tools/generate-test-chart.ps1` 是同一份 fixture 的程序化版本（7 类 × Default/Critical），需要纯自动生成时用它覆盖 `score.json`。
 

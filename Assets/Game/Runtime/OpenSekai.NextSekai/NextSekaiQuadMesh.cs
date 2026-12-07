@@ -25,7 +25,11 @@ namespace OpenSekai.NextSekai.Live
         public Texture Texture => _material.mainTexture;
 
         /// <param name="additive">Adds the quads' light to what is under them instead of covering it.</param>
-        public NextSekaiQuadMesh(string name, Transform parent, Texture texture, bool additive, int capacity)
+        /// <param name="sortingOrder">
+        /// Where the mesh draws among the others at the camera's distance: the meshes share a distance and the
+        /// transparent queue, so without it their order is the engine's tie-break.
+        /// </param>
+        public NextSekaiQuadMesh(string name, Transform parent, Texture texture, bool additive, int capacity, int sortingOrder)
         {
             Resize(Math.Max(1, capacity));
             _mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
@@ -46,6 +50,7 @@ namespace OpenSekai.NextSekai.Live
             meshRenderer.sharedMaterial = _material;
             meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
             meshRenderer.receiveShadows = false;
+            meshRenderer.sortingOrder = sortingOrder;
         }
 
         public GameObject Object => _object;

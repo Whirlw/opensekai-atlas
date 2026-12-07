@@ -165,10 +165,10 @@ namespace OpenSekai.NextSekai
             _endExclusive = endExclusiveTime;
             _now = startTime;
             for (int i = 0; i < _lastPlayed.Length; i++) _lastPlayed[i] = double.NegativeInfinity;
-            if (!_sorted) Sort();
-            int cursor = 0;
-            while (cursor < _count && _events[cursor].Time < startTime) cursor++;
-            _next = cursor;
+            // Seeking can revisit consumed events, including runs where only the unplayed suffix was sorted.
+            _next = 0;
+            Sort();
+            while (_next < _count && _events[_next].Time < startTime) _next++;
         }
 
         /// <summary>Stops every looped clip and drops what is still scheduled: the run is over.</summary>

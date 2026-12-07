@@ -58,7 +58,7 @@
 | 打歌分辨率 | `RenderResolution` | 自动（0）/ 原生（-1）/ 1440p / 1080p / 720p，默认自动。数值项把屏幕短边限制到该像素数，保持宽高比，不会放大；自动沿用原有规则，按屏幕密度取约 350 dpi，短边夹在 640–1080 之间。普通打歌和 NextRUSH 动态舞台都在开局时用 `Screen.SetResolution` 应用，退出这一局后恢复原生分辨率；菜单界面始终是原生分辨率。只在 Android / iOS 上生效。低像素密度的高分辨率平板（如 2800×1840）帧率不足时调低这一项 | 下次开局（`ScreenConfig.ApplyLiveResolution`） |
 | 音乐音量 | `ApplicationLocalSettings.LiveVolume` | 0–200%，每步 10%。超过 100% 的部分由 `AudioSourceGain` 放大采样，响的曲子可能削顶；试听也用这一项 | **立即**（`SoundManager.SetupVolume`） |
 | 音效音量 | `ApplicationLocalSettings.LiveVolume.Se` | 0–200% | 立即 |
-| 界面音量 | `ApplicationLocalSettings.UiVolume` | 0–200% | 立即 |
+| 界面音量 | `ApplicationLocalSettings.UiVolume` | 0–200%。界面音效素材录得较轻（峰值约 −11.5 dBFS），`UiSound` 固定乘 2 倍补偿，100% 时峰值约 −5.5 dBFS；超过 1 倍振幅的部分由 `AudioSourceGain` 放大，200% 可能轻微削顶 | 立即 |
 | 主界面音乐 | `ApplicationLocalSettings.MenuMusicVolume` | 0–200%，默认 60%。只管主界面背景音乐（`MenuMusic`），不影响试听和演奏 | 立即 |
 | 响度平均 | `ApplicationLocalSettings.LoudnessNormalization` | 用于试听和演奏 | 正在播放的试听立即生效 |
 | 播放 2D MV | `CustomMusicScoreLiveBackgroundMode`（`UsesCustomMusicScore2DMVBackground`） | 默认开。关闭后带 2D MV 的谱面也不播视频，改用封面场景、资源包背景或选用的动态背景 | 下次开局 |
@@ -78,9 +78,9 @@
 
 「判定」页的「通过预览进行详细设置」打开一张卡片，左边是设置，右边是一条正在播放的轨道。卡片里的改动先只作用于预览，点「确定」才保存；「取消」、关闭按钮和返回键都不保存。卡片打开期间，主界面音乐和试听会暂停（`AudioListener.pause`），关闭后继续。
 
-- 轨道以 120 BPM 播放合成的敲击声（木鱼似的短促敲击，每小节第一拍略高，峰值归一到满幅），音量跟随「音乐」设置，每拍有一个音符到线。音符的透视、流速与打歌画面使用同一套换算（`LiveConfig.GetNoteViewProgress`、`NoteDisplayOffsetTimeFor`），外观使用当前资源包的点按音符（`notes.notes_2`），并像打歌的 `note-slide.shader` 一样把音符平躺在轨道上（`LaneSlide`：顶点 x 乘以 `1 − ly / 8.42`，两个文件的 `LaneDepth` 要一起改）；资源包没有替换这个槽位时，使用所选内置套装的音符。轨道底板、分道线和判定线也和打歌一样：取打歌画面 `LaneView` 的三层，资源包的 `lane.base`、`lane.dividers`、`lane.judgeLine` 槽位替换对应的层（`LaneView.Describe`），透明度跟随轨道透明度和判定线透明度设置；读不到打歌画面的轨道时，改画预览自带的简易轨道。
+- 轨道每 2 秒一拍（`TimingPreviewLane.BEAT`）播放合成的敲击声（木鱼似的短促敲击，每小节第一拍略高，峰值归一到满幅），音量跟随「音乐」设置，每拍有一个音符到线。音符的透视、流速与打歌画面使用同一套换算（`LiveConfig.GetNoteViewProgress`、`NoteDisplayOffsetTimeFor`），外观使用当前资源包的点按音符（`notes.notes_2`），并像打歌的 `note-slide.shader` 一样把音符平躺在轨道上（`LaneSlide`：顶点 x 乘以 `1 − ly / 8.42`，两个文件的 `LaneDepth` 要一起改）；资源包没有替换这个槽位时，使用所选内置套装的音符。轨道底板、分道线和判定线也和打歌一样：取打歌画面 `LaneView` 的三层，资源包的 `lane.base`、`lane.dividers`、`lane.judgeLine` 槽位替换对应的层（`LaneView.Describe`），透明度跟随轨道透明度和判定线透明度设置；读不到打歌画面的轨道时，改画预览自带的简易轨道。
 - 音符流速可按 ±0.01、±0.1、±1 调整，范围 0.5–12。音符出现位置是轨道上方被遮住的比例，0–80，对应 `NoteShowRate = 1 − 值/100`，打歌时由 `NoteShowRateView` 绘制遮挡。三个延迟可按 ±1、±10 ms 调整，取值范围和 `TimingCompensation` 相同；标题旁的 i 打开该项的说明（正负方向和示例，文字与设置页音频延迟的说明相同），说明盖住轨道期间点击不计入误差。「音频延迟」一行的标题用主题强调色加粗，表明「修正音频延迟」改的是它。
-- 点击轨道按打歌的方式判定：使用触摸事件自带的时间戳，时钟由 `AudioClockDrift` 校准到节拍声的采样位置，匹配 ±125 ms 内最近的音符。命中的音符立即消失，并按判定档播放打击音（Perfect / Great / Good 用资源包当前配置的 `audio.perfect` / `audio.great` / `audio.good`，没有则用内置音效，Bad 不发声，和打歌一致；音量为音效设置的 `SoundManager.NOTE_GAIN` 倍）。原位置留下一个描边框，框住按下那一刻音符的可见部分（点早时在判定线上方，点晚时在下方），误差毫秒数写在框内，框和数字的颜色表示对应的判定档。负数表示点早，正数表示点晚。
+- 点击轨道按打歌的方式判定：使用触摸事件自带的时间戳，时钟由 `AudioClockDrift` 校准到节拍声的采样位置，匹配 ±900 ms 内最近的音符（`CALIBRATION_MATCH_SECONDS`，拍距 2 秒，大音频延迟的设备也采得到样本、不会匹配到相邻一拍）。过线没被点到的音符停在判定线上，直到按判定时钟（与匹配用的同一个时钟，含判定延迟，不含画面延迟）超出这 900 ms，此时再点已不计入它，音符随之消失。反过来，音符还没进入画面（流速快于约 10 时它在到线前不到 0.9 秒才出现，比匹配窗打开得晚；或者还在遮挡后面）时的点击也不计入它。命中的音符立即消失，并按判定档播放打击音（Perfect / Great / Good 用资源包当前配置的 `audio.perfect` / `audio.great` / `audio.good`，没有则用内置音效，Bad 不发声，和打歌一致；音量为音效设置的 `SoundManager.NOTE_GAIN` 倍）。原位置留下一个描边框，框住按下那一刻音符的可见部分（点早时在判定线上方，点晚时就在判定线上，因为过线的音符停在线上），误差毫秒数写在框内，框和数字的颜色表示对应的判定档。负数表示点早，正数表示点晚。
 - 「点击误差」显示最近 16 次命中的平均误差和标准差。满 4 次后，「修正音频延迟」会把平均值加到音频延迟上（玩家跟着听到的节拍点，偏差主要来自音频输出延迟）。改动任一延迟都会清空统计。计算见 `TapCalibration`。
 
 ### 其余常用字段（无界面入口）

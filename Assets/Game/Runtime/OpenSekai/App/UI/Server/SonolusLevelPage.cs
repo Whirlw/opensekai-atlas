@@ -35,6 +35,7 @@ namespace OpenSekai.App.UI
 
         private readonly SonolusSession _session;
         private readonly Func<string, CancellationToken, UniTask<SonolusLevelDetails>> _getDetails;
+        private readonly Func<string, CancellationToken, UniTask<SonolusLevelDetails>> _refreshDetails;
         private SonolusLevel _level;
         private SonolusLevelDetails _details;
 
@@ -98,11 +99,12 @@ namespace OpenSekai.App.UI
         {
             _session = session;
             _getDetails = getDetails ?? session.Client.GetLevelAsync;
+            _refreshDetails = getDetails ?? session.Client.RefreshLevelAsync;
             _level = level;
             RectTransform bar = ServerWidgets.TopBar(Root, "谱面详情", screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle, out float rightInset);
             subtitle.text = session.Title;
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
-            Button refresh = ServerWidgets.IconButton(bar, "Refresh", LibraryIcon.Refresh, LoadDetails);
+            Button refresh = ServerWidgets.IconButton(bar, "Refresh", LibraryIcon.Refresh, RefreshDetails);
             LibraryWidgets.Place((RectTransform)refresh.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-rightInset, 0f), new Vector2(height, height));
             ServerWidgets.CopyLinkButton(bar, screen, () => _session.Address.LevelPage(_level.Name), rightInset + height + 16f);
 
@@ -424,14 +426,19 @@ namespace OpenSekai.App.UI
             return value;
         }
 
-        private void LoadDetails()
+        private void LoadDetails() => LoadDetails(_getDetails);
+
+        private void RefreshDetails() => LoadDetails(_refreshDetails);
+
+        private void LoadDetails(Func<string, CancellationToken, UniTask<SonolusLevelDetails>> getDetails)
         {
             Cancel(ref _detailLoad);
             _detailLoad = new CancellationTokenSource();
-            LoadDetailsAsync(_detailLoad.Token).Forget();
+            LoadDetailsAsync(getDetails, _detailLoad.Token).Forget();
         }
 
-        private async UniTaskVoid LoadDetailsAsync(CancellationToken cancellationToken)
+        private async UniTaskVoid LoadDetailsAsync(Func<string, CancellationToken, UniTask<SonolusLevelDetails>> getDetails,
+            CancellationToken cancellationToken)
         {
             if (_details == null)
             {
@@ -441,13 +448,15 @@ namespace OpenSekai.App.UI
 
             try
             {
-                SonolusLevelDetails details = await _getDetails(_level.Name, cancellationToken);
+                SonolusLevelDetails details = await getDetails(_level.Name, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 await Screen.Installer.ObserveRankAsync(_session.Address, details.Level, cancellationToken);
+                await Screen.Installer.CheckLegacyInstallationAsync(_session.Address, details.Level, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 _details = details;
                 _detailStatus.Hide();
-                bool coverChanged = details.Level.Cover?.Url != _level.Cover?.Url;
+                bool coverChanged = details.Level.Cover?.Url != _level.Cover?.Url
+                    || details.Level.Cover?.Hash != _level.Cover?.Hash;
                 ShowLevel(details.Level);
                 TryAutoPreview();
                 ShowDescription();
@@ -589,6 +598,10 @@ namespace OpenSekai.App.UI
             {
                 ServerWidgets.SetLabelledButton(_download, "更新", LibraryIcon.Refresh, LibraryTheme.Colors.Control, LibraryTheme.Colors.Warning);
             }
+            else if (state == SonolusInstallState.NeedsRepair)
+            {
+                ServerWidgets.SetLabelledButton(_download, "重新下载", LibraryIcon.Refresh, LibraryTheme.Colors.Control, LibraryTheme.Colors.Warning);
+            }
             else
             {
                 ServerWidgets.SetLabelledButton(_download, "下载", LibraryIcon.Download, LibraryTheme.Colors.Control,
@@ -622,6 +635,10 @@ namespace OpenSekai.App.UI
             else if (state == SonolusInstallState.Outdated)
             {
                 SetState("服务器上的谱面已更新。点「更新」替换曲库中的旧曲包。", LibraryTheme.Colors.Warning);
+            }
+            else if (state == SonolusInstallState.NeedsRepair)
+            {
+                SetState("上次保留的文件未通过校验。点「重新下载」检查服务器上的文件。", LibraryTheme.Colors.Warning);
             }
             else
             {
@@ -707,7 +724,12 @@ namespace OpenSekai.App.UI
 
         private void StartInstall(bool temporary)
         {
-            string action = temporary ? "临时游玩" : InstallState == SonolusInstallState.Outdated ? "更新" : "下载";
+            string action = temporary ? "临时游玩" : InstallState switch
+            {
+                SonolusInstallState.Outdated => "更新",
+                SonolusInstallState.NeedsRepair => "重新下载",
+                _ => "下载",
+            };
             _preparingPlay = temporary;
             _install = new CancellationTokenSource();
             UpdateActions();
@@ -872,7 +894,7 @@ namespace OpenSekai.App.UI
             }
             else
             {
-                status.ShowError(_detailError, LoadDetails);
+                status.ShowError(_detailError, RefreshDetails);
             }
         }
 

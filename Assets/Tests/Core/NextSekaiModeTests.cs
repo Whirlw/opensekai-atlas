@@ -31,6 +31,21 @@ namespace OpenSekai.Tests.Core
             }
         }
 
+        [TestCase(-0.3)]
+        [TestCase(0.1)]
+        [TestCase(0.45)]
+        public void TheDrawClockCanLeadOrLagAPlayWithoutMovingTheJudgment(double drawLead)
+        {
+            SonolusLevel level = OnArcTestStage(new[] { TapNote("tap", 4.0, 0.0, 1.0) });
+            var runtime = new SonolusPlayRuntime(_engine, level, new NullSonolusPlayHost(), 16.0 / 9.0,
+                inputOffsetSeconds: drawLead);
+            runtime.Prepare();
+            int tap = FindEntity(runtime, "NormalTapNote");
+            Assert.That(runtime.EntityData(tap, SonolusPlayRuntime.NOTE_INPUT_INTERVAL_START), Is.EqualTo(
+                runtime.EntityData(tap, SonolusPlayRuntime.NOTE_UNADJUSTED_INPUT_INTERVAL_START) + drawLead).Within(1e-9));
+            Assert.That(RunSingleTapAt(runtime, tap, 4.0, drawLead), Is.EqualTo(SonolusJudgmentTally.JUDGMENT_PERFECT));
+        }
+
         [Test]
         public void InputIntervalOffsetsMatchThePinnedEngine()
         {
@@ -396,7 +411,7 @@ namespace OpenSekai.Tests.Core
             throw new AssertionException($"Missing archetype {archetypeName}");
         }
 
-        private static double RunSingleTapAt(SonolusPlayRuntime runtime, int tapEntity, double hitTime)
+        private static double RunSingleTapAt(SonolusPlayRuntime runtime, int tapEntity, double hitTime, double drawLead = 0)
         {
             double delta = 1.0 / FPS;
             bool touched = false;
@@ -423,11 +438,11 @@ namespace OpenSekai.Tests.Core
                         StartY = y,
                     };
                     touched = true;
-                    runtime.Step(hitTime, delta, touches);
+                    runtime.Step(hitTime + drawLead, delta, touches);
                 }
                 else
                 {
-                    runtime.Step(t, delta, ReadOnlySpan<SonolusTouch>.Empty);
+                    runtime.Step(t + drawLead, delta, ReadOnlySpan<SonolusTouch>.Empty);
                 }
             }
 

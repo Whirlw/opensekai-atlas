@@ -84,7 +84,8 @@ namespace OpenSekai.App.Playback
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset() => Local = new DanChallengeService();
 
-        public async UniTask<PlayStartResult> StartAsync(DanDefinition definition, CancellationToken token = default)
+        public async UniTask<PlayStartResult> StartAsync(DanDefinition definition, CancellationToken token = default,
+            SonolusHashMismatchPrompt confirmMismatch = null)
         {
             if (_operation != null || PlayService.Instance.IsStarting)
                 return new PlayStartResult(PlayStartStatus.Busy, "已有游玩正在准备或进行。");
@@ -111,7 +112,7 @@ namespace OpenSekai.App.Playback
                 {
                     SongNumber = i + 1;
                     SetPhase(DanPhase.Preparing);
-                    _songs[i] = await _preparation.PrepareAsync(definition.Songs[i], preparationToken);
+                    _songs[i] = await _preparation.PrepareAsync(definition.Songs[i], preparationToken, confirmMismatch);
                 }
                 preparationToken.ThrowIfCancellationRequested();
                 BeginAttempt();
