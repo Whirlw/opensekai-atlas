@@ -67,7 +67,7 @@ unity_command build.run --target Android --outputPath .review-tmp/build/OpenSeka
 
 | # | 项 | 断言方式 | 可行性 |
 | --- | --- | --- | --- |
-| 1 | 旋转锁 + 局内 BGM 音量（P2-C / P3-61） | 进一局后 `dumpsys window` 看该窗口 `screenOrientation=SCREEN_ORIENTATION_LOCKED`；再 `settings put system user_rotation` 强制另一侧横屏，断言画面不翻；退局恢复。音量只能人耳 | 旋转锁可自动（需进局）；音量人工 |
+| 1 | 旋转锁 + 局内 BGM 音量（P2-C / P3-61） | 进一局后 logcat 有 `[OrientationLock] locked LandscapeLeft/Right`，退局有 `released`；`requestedOrientation` 应保持 `LANDSCAPE(0)` 或 `REVERSE_LANDSCAPE(8)`，不会出现 `LOCKED(14)`（原因见 [device-acceptance.md](device-acceptance.md) 附带观察第 1 条）。画面不随翻转需手持翻转确认（adb 改 `user_rotation` 对固定方向无效）。音量只能人耳 | 日志可自动；翻转与音量人工 |
 | 2 | 双时钟 + 2DMV 同步 | 只能人耳+人眼（`screenrecord` 无音轨；`input tap` 抖动 10–50 ms） | 人工 |
 | 3 | 完美模式连续重试（P2-A） | 进 Next SEKAI 谱后**不操作**，Miss 会触发自动 Retry；循环里采 `dumpsys meminfo` + `[LongFrame] gc=` / `[FrameWork]` 断言不单调增长 | 可自动（需进一局 Next SEKAI 谱） |
 | 4 | 校准（含临界流速 10） | 设置持久化/门控可自动（读 `files` 下的设置文件、看日志）；校准手感人工 | 一半自动 |
@@ -81,7 +81,7 @@ unity_command build.run --target Android --outputPath .review-tmp/build/OpenSeka
 
 关键代码位置（读断言前先看）：
 
-- `Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/LiveOrientationLock.cs`：Android 用 `setRequestedOrientation(14 = LOCKED)`，退出时写回 `getRequestedOrientation` 的旧值。
+- `Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/LiveOrientationLock.cs`：两端都用 `Screen.orientation` 固定当前一侧（Android 按 Unity 当前请求的 `0`/`8` 判断左右），退出时恢复 `AutoRotation`。不要绕过 Unity 直接调 `setRequestedOrientation`，Unity 自己的传感器监听会写回。
 - `Assets/Game/Runtime/OpenSekai/App/Bootstrap/MenuIdleFramerate.cs`：`Update` 里 `delta > 0.25f` 也算用户活动（这就是 P3-27 的修复点）。
 - `Assets/Game/Runtime/OpenSekai/App/Diagnostics/LongFrameLog.cs`：`[LongFrame]` / `[FrameWork]` 两种行，阈值 `min(25, max(10, 帧预算×1.35))`。
 - `Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusCoverCache.cs`：`LastUsedUtc` 取 `atime > mtime ? atime : mtime`；`Trim` 有 `_trimLock`。

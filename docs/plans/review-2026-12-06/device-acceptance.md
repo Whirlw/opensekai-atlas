@@ -10,7 +10,7 @@
 
 - **通过（4 项）**：#3 完美模式连续重试、#8 剪辑练习、#9 高刷降帧、#11 Android `atime`（附带 1 条亚微秒截断观察）
 - **部分通过（2 项）**：#4 校准（临界流速 10 与持久化通过，手感待人工）、#6 跨平台出包 + 16 KB 页（host 侧对齐通过，运行时需 16 KB 页设备）
-- **异常/未达预期（1 项）**：#1 旋转锁（实测 `requestedOrientation` 始终为 `SCREEN_ORIENTATION_LANDSCAPE` 而非 `SCREEN_ORIENTATION_LOCKED`，详见下文；局内 BGM 音量待人工）
+- **异常/未达预期（1 项）**：#1 旋转锁（实测 `requestedOrientation` 始终为 `SCREEN_ORIENTATION_LANDSCAPE` 而非 `SCREEN_ORIENTATION_LOCKED`，详见下文；局内 BGM 音量待人工）。原因已查明并修复，复查见「附带观察」第 1 条，翻转手感待人工
 - **待人工 / 环境阻塞（4 项）**：#2 双时钟 + 2DMV 同步、#5 iOS 下载与音频会话、#7 存储故障日志、#10 无视图舞台绘制顺序
 
 ## 逐项结果与证据
@@ -31,5 +31,8 @@
 
 ## 附带观察
 
-1. **#1 旋转锁（建议跟进）**：菜单态与局内均显示 `requestedOrientation=SCREEN_ORIENTATION_LANDSCAPE` 而非 `USER_LANDSCAPE` / `LOCKED`。需确认是 Unity 6 初始化时写死了单向横屏，还是 MIUI/HyperOS 覆写了 `setRequestedOrientation(14)`；若是前者，菜单内自动翻转双横屏本身也会失效。
+1. **#1 旋转锁（2026-12-07 复查，已修复）**：不是 MIUI 覆写，也不是 Unity 写死单向横屏。HyperOS 的 `mOriginRequestOrientation` 是应用自己传入的值，菜单态下已是 `LANDSCAPE`，系统日志为 `WindowManager: request=SCREEN_ORIENTATION_LANDSCAPE`。Unity 6 在两侧横屏自动旋转下自带传感器监听（`classes.jar` 的 `UnityPlayer.startOrientationListener` 与 `OrientationLockListener`，`libunity.so` 经 JNI 调 `setRequestedOrientation`），自己在 `LANDSCAPE(0)` 与 `REVERSE_LANDSCAPE(8)` 之间切换，所以菜单内双横屏翻转正常。`LiveOrientationLock` 绕过 Unity 直接写 `LOCKED(14)`，Unity 下次请求方向时会写回，倾斜手机时也会照常请求另一侧。
+   - 修复：锁定改走 `Screen.orientation`。开局按 Unity 当前的请求（`0` 为 `LandscapeLeft`，`8` 为 `LandscapeRight`）固定在当前一侧，退局恢复 `AutoRotation`，并写 `[OrientationLock] locked …` / `released` 日志。iOS 分支原先退局写回进局前读到的 `Screen.orientation`，在手机上读到的是当前一侧，会把屏幕永久固定在那一侧，已一并改为恢复 `AutoRotation`。
+   - 真机复查（同一台 `22041216C`，HyperOS 2.0）：Core 局内（`Aegisfortia`，自动演奏）日志为 `locked LandscapeLeft`，退局为 `released`，`requestedOrientation` 前后均为 `LANDSCAPE`，符合预期。验收不应再以 `dumpsys` 出现 `LOCKED(14)` 为准。
+   - 待人工：adb 无法伪造 Unity 监听的加速度计，「局内把手机翻到另一侧，画面不翻；退局后翻转，画面跟随」需手持确认。
 2. **#11 `atime` 微秒截断（低优先级）**：Mono/IL2CPP 的 `File.SetLastAccessTimeUtc` 底层调用微秒精度的 `utimes()`，首次命中时会把原 `mtime` 的亚微秒尾数（如 `.705935877`）截断为 `.705935000`，导致 `FileInfo.LastWriteTimeUtc.Ticks` 变化 8 ticks 并触发这批封面在首次复用时重生成一次缩略图；之后因已微秒对齐，不会再反复触发。
