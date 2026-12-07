@@ -15,5 +15,6 @@
 - [代码审查最终报告（2026-11-20）](code-review-2026-11-20-final.md)：第一轮审查的结论与仍开放的 P2 项、专项测量。
 - [代码审查报告（2026-12-07，Sonolus 服务器）](sonolus-review-2026-12-07/review-1.md)：只审游戏访问 Sonolus 服务器的部分，5 个模块并行、去重后 2 项 P1、17 项 P2、23 项 P3，重点是重复请求与不可信应答。
 - [Sonolus 审查终裁（2026-12-07）](sonolus-review-2026-12-07/review-3.md)：对 review-1 的 42 条与 review-2 的逐条复核做裁定，最终 1 项 P1、14 项 P2、23 项 P3，另有 3 条只记录、2 条撤销。
+- [Sonolus 审查结案（2026-12-07）](sonolus-review-2026-12-07/review-5.md)：裁定 review-4 对终裁的复核，更正两边的 17 处事实与归属，级别不变并固定修复顺序；四轮文档到此收口。
 
 代码审查（2026-12-02）的修复汇报与复核已结案，过程文档在 [archive-review-2026-12-02/](archive-review-2026-12-02/README.md)。成就判定口径已移到[参考 · 成就规则](../reference/achievement-rules.md)。已完成或已被后续工作取代的计划见[历史归档](../archive/README.md)。
