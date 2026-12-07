@@ -27,7 +27,7 @@
 | `Infrastructure/Sonolus/SonolusServerAddress.cs` | 地址与分享链接解析（裸域名、HTTPS、路径前缀、`/levels/{name}`、`sonolus://`、`open.sonolus.com` 包装），资源 URL 相对服务器前缀解析；拒绝 HTTP |
 | `Infrastructure/Sonolus/SonolusModels.cs` | 宽松解析：服务器信息、`levels/info` 的栏目与搜索表单、列表分页（页码 / cursor）、详情、评论、排行榜记录 |
 | `Infrastructure/Sonolus/SonolusClient.cs` | `UnityWebRequest` 匿名 GET，`localization=zhs`、超时、取消、大小上限，401/403/404/429/5xx 转成中文提示 |
-| `Infrastructure/Sonolus/SonolusCoverCache.cs` | 封面缓存的位置与命名（`temporaryCachePath/SonolusCovers`，有 SHA-1 按 SHA-1，没有按完整 URL 的哈希）。`RemoteCovers` 往里存，下载谱面时先从这里取封面，内容与谱面声明的 SHA-1 不符才重新下载 |
+| `Infrastructure/Sonolus/SonolusCoverCache.cs` | 封面缓存的位置与命名（`temporaryCachePath/SonolusCovers`）。内容与声明的 SHA-1 一致的封面按 SHA-1 命名，不管来自哪个地址都共用一份，签名或会变的 URL 也能命中；没有 SHA-1 或内容不符的按「完整 URL + 声明」命名，只在该地址内复用。1.1.3 按裸哈希存的旧文件先校验再接管，不重新下载。封面和缩略图共用 128 MB 上限，超出时先删最久没用的。`RemoteCovers` 往里存，下载谱面时先从这里取封面，内容与谱面声明的 SHA-1 不符才重新下载 |
 | `Infrastructure/Sonolus/SonolusRequestGate.cs` | 所有发往服务器的请求共用的限流（`SendAsync` 里），按域名计：同时最多 4 个，令牌桶容量 30、每秒补 4 个；收到 429 或 503 后按 `Retry-After`（默认 30 秒，最长 10 分钟）暂停该域名，期间的请求不发出、直接提示稍后再试 |
 | `Infrastructure/Sonolus/SonolusLevelInstaller.cs` | 下载 data / bgm / cover、校验 SHA-1、按文件头识别格式、解析一次谱面、写 manifest 与 `sonolus-source.json`，经 `SongPackageManager.ImportFolder` 入库；维护「已下载 / 可更新」索引 |
 | `Infrastructure/Sonolus/SonolusText.cs` | `#NEWEST`、`#KEYWORDS` 等 Sonolus 文本常量的中文 |
@@ -40,9 +40,9 @@
 | `App/UI/Server/SonolusSearchPanel.cs` | 按服务器 `searches` 声明生成的高级搜索表单 |
 | `App/UI/Server/SonolusLevelPage.cs` | 谱面详情含封面、等级、难度、引擎、署名和标签。提供试听、临时游玩 / 游玩、下载 / 更新，以及简介、社区和排行榜。顶栏「复制链接」复制服务器网站上的谱面页地址（`LevelPage`）。 |
 | `App/UI/Server/SonolusLevelCard.cs` | 谱面卡，仿 Sonolus 的列表项：左封面照曲库网格的做法（右下难度与等级、左下 AP / FC、右上已下载标记），右侧上行作者、引擎与 RANKED，下面居中曲名、曲师和标签。栏目与列表共用 |
-| `App/UI/Server/RemoteCovers.cs` | 远程封面磁盘缓存（按 SHA-1 命名），按域名限流（同时最多 2 个，令牌桶容量 4、每秒补 2 个）；全部调用方取消时中止下载；解码与取色复用曲库的 `JacketThumbnails` |
+| `App/UI/Server/RemoteCovers.cs` | 远程封面磁盘缓存（命名见 `SonolusCoverCache`；写入时间取整秒，保证手机上 IL2CPP 改访问时间不会改动缩略图名；同一批下载结束后统一清理一次），按域名限流（同时最多 2 个，令牌桶容量 4、每秒补 2 个）；全部调用方取消时中止下载；解码与取色复用曲库的 `JacketThumbnails` |
 | `App/UI/Server/SonolusPreviewPlayer.cs` | 试听：下载 preview（没有就不试听），按音乐音量循环播放并淡入淡出；也可从给定秒数起播 |
-| `App/UI/Server/SonolusPreviewCache.cs` | 试听片段的磁盘缓存（`temporaryCachePath/SonolusPreview`），按 SHA-1（没有就按完整 URL 的哈希）命名，再次打开同一谱面不再下载；总量超过 50 MB 时先删最久没用的 |
+| `App/UI/Server/SonolusPreviewCache.cs` | 试听片段的磁盘缓存（`temporaryCachePath/SonolusPreview`），命名规则同封面缓存（内容符合 SHA-1 的按 SHA-1 共用，其余按完整 URL 和声明），再次打开同一谱面不再下载；总量超过 50 MB 时先删最久没用的 |
 | `App/UI/UiToast.cs` | 首页与服务器页共用的底部提示条 |
 
 路径均相对 `Assets/Game/Runtime/OpenSekai/`。复用的曲库部件：`LibraryWidgets`（新增 `TextField`）、`LibrarySettingRows`（新增文本、数值、多选行，供高级搜索）、`LibraryModal`、`LibraryDropdown`、`VirtualListView`、`JacketThumbnails`、首页的 `HomeCardFrame`。
@@ -88,6 +88,8 @@ sonolus-source.json    服务器地址、name、version、引擎、各资源 has
 
 「已下载」索引在 `persistentDataPath/sonolus-downloads.json`，按服务器和谱面名称记录安装目录、谱面、音乐及封面资源。目录被删后，安装记录自动失效。
 其中任一资源的哈希改变都会显示「更新」。双方都未提供哈希时，按资源地址和版本判断。更新先安装新包，再原子保存索引，成功后才删除旧包。
+
+谱面或音乐的 SHA-1 不符、而玩家选择保留时，索引记为需要修复，详情页显示「重新下载」。封面是可选的，保留不符的封面不算需要修复。重新下载时，已经符合 SHA-1 的部分直接复用，只向服务器重新请求不符的部分。如果服务器再次给出完全相同的字节，说明是服务器的声明有误，再下载也不会变好：这次不再询问，也不再标记为需要修复，谱面仍按未核验处理（不计 Ranked）。临时游玩时保留的不符数据同样按部分复用。在索引记录修复状态之前安装的曲包，第一次打开详情页时只核对谱面和音乐，结果写回索引，之后不再重复计算。
 复制开始前，安装器将本次更新的新旧目录和操作标识写入 `sonolus-downloads.json.pending`。应用启动时按磁盘上的下载索引恢复：索引尚未切换就保留旧包，已切换就保留新包。清理仅针对本次更新标记的目录和专用暂存区，曲库缓存同步后才移除更新记录。
 
 下载可随时取消；能否播放仍以 [NextRUSH+ 原生加载](native-next-rush.md) 的兼容范围为准，不兼容的谱面在开局时报原因。

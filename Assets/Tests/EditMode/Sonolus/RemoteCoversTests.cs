@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -7,6 +8,7 @@ using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using OpenSekai.App.UI;
 using OpenSekai.Infrastructure.Sonolus;
+using UnityEngine.TestTools;
 
 namespace OpenSekai.Tests.EditMode.Sonolus
 {
@@ -146,6 +148,92 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(resolved, Is.EqualTo(cachedPath));
             Assert.That(downloads, Is.Zero);
         }
+
+        // A cover whose bytes match its SHA-1 is one file, whatever URL (signed, mirrored, another level) serves it.
+        [UnityTest]
+        public IEnumerator ACoverThatMatchesItsSha1IsSharedByEveryUrlServingIt() => UniTask.ToCoroutine(async () =>
+        {
+            var server = SonolusServerAddress.Parse("charts.test");
+            byte[] png = Png(1);
+            string sha1 = SonolusLevelInstaller.Sha1Hex(png);
+            int downloads = 0;
+            using var covers = new RemoteCovers(_tempDirectory, (_, _, _) =>
+            {
+                downloads++;
+                return UniTask.FromResult(png);
+            }, () => _now);
+
+            var signed = new SonolusSrl(sha1, "/covers/a.png?signature=1");
+            string first = await covers.FetchAsync(server, signed, default);
+            string second = await covers.FetchAsync(SonolusServerAddress.Parse("mirror.test"),
+                new SonolusSrl(sha1.ToUpperInvariant(), "/covers/a.png?signature=2"), default);
+
+            Assert.That(downloads, Is.EqualTo(1));
+            Assert.That(first, Is.EqualTo(SonolusCoverCache.VerifiedPathOf(_tempDirectory, signed)));
+            Assert.That(File.GetLastWriteTimeUtc(first).Ticks % TimeSpan.TicksPerSecond, Is.Zero,
+                "a stored cover's write time is in whole seconds, as utime() keeps it on a phone");
+            Assert.That(second, Is.EqualTo(first));
+
+            var stale = new SonolusSrl(new string('0', 40), "/covers/b.png");
+            string third = await covers.FetchAsync(server, stale, default);
+            Assert.That(downloads, Is.EqualTo(2));
+            Assert.That(third, Is.EqualTo(SonolusCoverCache.PathOf(_tempDirectory, server, stale)),
+                "bytes that do not match their SHA-1 stay scoped to their URL");
+        });
+
+        // Updating from 1.1.3 does not download the covers it already kept under their bare hash again.
+        [UnityTest]
+        public IEnumerator ACoverThe113CacheKeptIsCheckedAndTakenOver() => UniTask.ToCoroutine(async () =>
+        {
+            var server = SonolusServerAddress.Parse("charts.test");
+            byte[] png = Png(2);
+            var kept = new SonolusSrl(SonolusLevelInstaller.Sha1Hex(png), "/covers/kept.png");
+            var wrong = new SonolusSrl(SonolusLevelInstaller.Sha1Hex(Png(3)), "/covers/wrong.png");
+            Directory.CreateDirectory(_tempDirectory);
+            string keptLegacy = SonolusCoverCache.LegacyPathOf(_tempDirectory, kept, ".img");
+            string wrongLegacy = SonolusCoverCache.LegacyPathOf(_tempDirectory, wrong, ".img");
+            File.WriteAllBytes(keptLegacy, png);
+            File.WriteAllBytes(wrongLegacy, png);
+            int downloads = 0;
+            using var covers = new RemoteCovers(_tempDirectory, (_, _, _) =>
+            {
+                downloads++;
+                return UniTask.FromResult(Png(3));
+            }, () => _now);
+
+            string adopted = await covers.FetchAsync(server, kept, default);
+            Assert.That(downloads, Is.Zero);
+            Assert.That(adopted, Is.EqualTo(SonolusCoverCache.VerifiedPathOf(_tempDirectory, kept)));
+            Assert.That(File.ReadAllBytes(adopted), Is.EqualTo(png));
+            Assert.That(File.Exists(keptLegacy), Is.False);
+
+            string downloaded = await covers.FetchAsync(server, wrong, default);
+            Assert.That(downloads, Is.EqualTo(1), "a kept file that is not the declared cover is downloaded again");
+            Assert.That(File.Exists(wrongLegacy), Is.False);
+            Assert.That(File.ReadAllBytes(downloaded), Is.EqualTo(Png(3)));
+        });
+
+        // A cover downloaded again after the trim deleted it must not hit the failed load of the deleted file.
+        [Test]
+        public void ACoverWrittenAgainGetsANewThumbnailKey()
+        {
+            Directory.CreateDirectory(_tempDirectory);
+            string path = Path.Combine(_tempDirectory, "cover.img");
+            long missing = RemoteCovers.VersionOf(path);
+            File.WriteAllBytes(path, Png(4));
+            File.SetLastWriteTimeUtc(path, new DateTime(2026, 12, 7, 10, 0, 0, 500, DateTimeKind.Utc));
+            RemoteCovers.StampWritten(path);
+            long written = RemoteCovers.VersionOf(path);
+            Assert.That(written, Is.Not.EqualTo(missing));
+            Assert.That(File.GetLastWriteTimeUtc(path), Is.EqualTo(new DateTime(2026, 12, 7, 10, 0, 0, DateTimeKind.Utc)));
+
+            File.Delete(path);
+            File.WriteAllBytes(path, Png(4));
+            RemoteCovers.StampWritten(path);
+            Assert.That(RemoteCovers.VersionOf(path), Is.Not.EqualTo(written));
+        }
+
+        private static byte[] Png(byte seed) => new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, seed };
 
         // P3-24: the thumbnails are named after the cover's write time, so a reuse marks the access time instead.
         [Test]

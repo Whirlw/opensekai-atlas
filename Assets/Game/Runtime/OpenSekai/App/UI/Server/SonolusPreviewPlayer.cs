@@ -99,6 +99,11 @@ namespace OpenSekai.App.UI
                 _cache ??= new SonolusPreviewCache(Path.Combine(Application.temporaryCachePath, "SonolusPreview"));
                 SonolusPreviewCache cache = _cache;
                 string path = cache.Find(server, resource);
+                if (path == null && cache.HasLegacy(resource))
+                {
+                    path = await UniTask.RunOnThreadPool(() => cache.AdoptLegacy(resource), cancellationToken: cancellationToken);
+                }
+
                 if (path == null)
                 {
                     byte[] bytes = await new SonolusClient(server).DownloadAsync(resource, MAX_BYTES, null, cancellationToken);

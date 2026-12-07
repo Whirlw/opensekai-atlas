@@ -8,7 +8,8 @@ namespace OpenSekai.App.UI
 {
     /// <summary>
     /// Preview clips kept on disk, so opening a level again does not download its preview again.
-    /// A clip is keyed to its endpoint and resource declaration.
+    /// A clip whose bytes match its declared SHA-1 is kept under that SHA-1, shared by every URL serving
+    /// it; any other clip is keyed to its endpoint and resource declaration.
     /// Past <see cref="LimitBytes"/> the clips used longest ago are deleted, never the one just stored.
     /// </summary>
     internal sealed class SonolusPreviewCache
@@ -28,9 +29,41 @@ namespace OpenSekai.App.UI
         internal long LimitBytes { get; }
 
         /// <summary>The cached clip for <paramref name="resource"/>, marked as just used; null when there is none.</summary>
-        internal string Find(SonolusServerAddress server, SonolusSrl resource)
+        internal string Find(SonolusServerAddress server, SonolusSrl resource) =>
+            FindNamed(resource?.VerifiedCacheKey) ?? FindNamed(NameOf(server, resource));
+
+        /// <summary>
+        /// Adopts a clip the 1.1.3 cache kept under its bare declared hash: bytes that match it move to the verified
+        /// name, others are deleted. Returns the clip's path when adopted. Reads the file: call off Unity's thread.
+        /// </summary>
+        internal string AdoptLegacy(SonolusSrl resource)
         {
-            string name = NameOf(server, resource);
+            string verified = resource?.VerifiedCacheKey;
+            if (verified == null)
+            {
+                return null;
+            }
+
+            foreach (string extension in _extensions)
+            {
+                string adopted = SonolusCoverCache.AdoptLegacyFile(SonolusCoverCache.LegacyPathOf(Directory, resource, extension),
+                    Path.Combine(Directory, verified + extension), resource);
+                if (adopted != null)
+                {
+                    SonolusCoverCache.MarkUsed(adopted);
+                    return adopted;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Whether a clip the 1.1.3 cache kept for <paramref name="resource"/> may be on disk.</summary>
+        internal bool HasLegacy(SonolusSrl resource) =>
+            _extensions.Any(extension => SonolusCoverCache.LegacyPathOf(Directory, resource, extension) is string path && File.Exists(path));
+
+        private string FindNamed(string name)
+        {
             if (name == null)
             {
                 return null;
@@ -57,7 +90,9 @@ namespace OpenSekai.App.UI
         /// </summary>
         internal string Store(SonolusServerAddress server, SonolusSrl resource, byte[] bytes, string extension)
         {
-            string name = NameOf(server, resource) ?? Guid.NewGuid().ToString("N");
+            // Bytes that match the declared SHA-1 go under it, shared by every URL that serves them.
+            string name = (resource != null && resource.IsVerifiedBy(bytes) ? resource.VerifiedCacheKey : NameOf(server, resource))
+                ?? Guid.NewGuid().ToString("N");
             string path = Path.Combine(Directory, name + extension);
             AtomicFile.Write(path, temporary => File.WriteAllBytes(temporary, bytes));
 

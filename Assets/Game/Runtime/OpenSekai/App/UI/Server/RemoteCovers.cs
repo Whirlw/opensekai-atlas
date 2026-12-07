@@ -12,8 +12,9 @@ using Debug = UnityEngine.Debug;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// Covers of levels on a server. The first request downloads the image into a disk cache
-    /// keyed to its endpoint and resource declaration; decoding, shrinking and the
+    /// Covers of levels on a server. The first request downloads the image into a disk cache: under its
+    /// SHA-1 when the bytes match the declared one (shared by every URL serving them), else under its
+    /// endpoint and declaration (<see cref="SonolusCoverCache"/>); decoding, shrinking and the
     /// palette are then the library's own <see cref="JacketThumbnails"/>. Downloads are rate-limited
     /// per host, requests for the same cover share one download, and a download is cancelled once
     /// every caller that asked for it has cancelled.
@@ -26,6 +27,9 @@ namespace OpenSekai.App.UI
 
         private const long MAX_BYTES = 8L * 1024 * 1024;
 
+        /// <summary>Downloads that finish within this many seconds of each other share one trim of the cache.</summary>
+        internal const double TRIM_DELAY_SECONDS = 2;
+
         private readonly string _directory;
         private readonly string _thumbnailDirectory;
         private readonly JacketThumbnails _small;
@@ -34,6 +38,9 @@ namespace OpenSekai.App.UI
         private readonly CoverRateLimiter _limiter;
         private readonly Dictionary<string, PendingDownload> _pending = new Dictionary<string, PendingDownload>();
         private readonly CancellationTokenSource _lifetime = new CancellationTokenSource();
+        private readonly HashSet<string> _marked = new HashSet<string>(StringComparer.Ordinal);
+        private string _lastStored;
+        private bool _trimQueued;
         private bool _disposed;
 
         internal RemoteCovers()
@@ -90,8 +97,8 @@ namespace OpenSekai.App.UI
                 return false;
             }
 
-            string path = PathOf(server, cover);
-            return path != null && File.Exists(path) && _small.TryGetLoaded(path, 0, out thumbnail);
+            string path = SonolusCoverCache.Find(_directory, server, cover);
+            return path != null && _small.TryGetLoaded(path, VersionOf(path), out thumbnail);
         }
 
         /// <param name="large">The detail page's size rather than a list cell's.</param>
@@ -110,7 +117,37 @@ namespace OpenSekai.App.UI
                 return JacketThumbnail.None;
             }
 
-            return await thumbnails.LoadAsync(path, 0, cancellationToken);
+            return await thumbnails.LoadAsync(path, VersionOf(path), cancellationToken);
+        }
+
+        /// <summary>
+        /// The thumbnails' memory key for a cover file: its write time, so a cover downloaded again after the cache
+        /// trimmed it is loaded afresh instead of hitting a failed load of the deleted file. Whole seconds, as the covers
+        /// are written (<see cref="StampWritten"/>).
+        /// </summary>
+        internal static long VersionOf(string path)
+        {
+            long ticks = File.GetLastWriteTimeUtc(path).Ticks;
+            return ticks - ticks % TimeSpan.TicksPerSecond;
+        }
+
+        /// <summary>
+        /// Gives a cover a write time in whole seconds. IL2CPP sets file times through utime(), which keeps whole seconds
+        /// only, so marking a cover used would otherwise move its write time once, and with it its thumbnails' names.
+        /// </summary>
+        internal static void StampWritten(string path)
+        {
+            try
+            {
+                long ticks = File.GetLastWriteTimeUtc(path).Ticks;
+                if (ticks % TimeSpan.TicksPerSecond != 0)
+                {
+                    File.SetLastWriteTimeUtc(path, new DateTime(ticks - ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc));
+                }
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+            }
         }
 
         public void Dispose()
@@ -143,10 +180,12 @@ namespace OpenSekai.App.UI
                 return null;
             }
 
-            if (File.Exists(path))
+            string kept = SonolusCoverCache.Find(_directory, server, cover);
+            if (kept != null)
             {
-                SonolusCoverCache.MarkCoverUsed(path);
-                return path;
+                // The trim only needs to know a cover was used in this visit: once is enough, not on every bind.
+                if (_marked.Add(kept)) SonolusCoverCache.MarkCoverUsed(kept);
+                return kept;
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -182,23 +221,49 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private async UniTaskVoid DownloadAsync(SonolusServerAddress server, SonolusSrl cover, string path, PendingDownload pending)
+        private async UniTaskVoid DownloadAsync(SonolusServerAddress server, SonolusSrl cover, string key, PendingDownload pending)
         {
             string result = null;
             string host = HostOf(server, cover);
             try
             {
+                // A cover the 1.1.3 cache kept under its bare hash is checked and taken over, not downloaded again.
+                string directory = _directory;
+                string legacy = SonolusCoverCache.LegacyPathOf(directory, cover, ".img");
+                if (legacy != null && File.Exists(legacy))
+                {
+                    result = await UniTask.RunOnThreadPool(() =>
+                    {
+                        string adopted = SonolusCoverCache.AdoptLegacy(directory, cover);
+                        if (adopted != null) StampWritten(adopted);
+                        return adopted;
+                    }, cancellationToken: pending.Token);
+                    if (result != null)
+                    {
+                        _marked.Add(result);
+                        return;
+                    }
+                }
+
                 using IDisposable lease = await _limiter.EnterAsync(host, pending.Token);
                 byte[] bytes = await _download(server, cover, pending.Token);
                 pending.Token.ThrowIfCancellationRequested();
                 if (SonolusLevelInstaller.ImageExtension(bytes) != null)
                 {
-                    await UniTask.RunOnThreadPool(() =>
+                    result = await UniTask.RunOnThreadPool(() =>
                     {
-                        if (!File.Exists(path)) AtomicFile.Write(path, temporary => File.WriteAllBytes(temporary, bytes));
-                        TrimCache(_directory, path, _thumbnailDirectory);
+                        // Bytes that match the SHA-1 go under it, shared by every URL that serves them.
+                        string target = SonolusCoverCache.StorePathOf(directory, server, cover, bytes);
+                        if (!File.Exists(target))
+                        {
+                            AtomicFile.Write(target, temporary => File.WriteAllBytes(temporary, bytes));
+                            StampWritten(target);
+                        }
+
+                        return target;
                     });
-                    result = path;
+                    _marked.Add(result);
+                    ScheduleTrim(result);
                 }
             }
             catch (OperationCanceledException)
@@ -211,14 +276,46 @@ namespace OpenSekai.App.UI
             }
             finally
             {
-                if (_pending.TryGetValue(path, out PendingDownload current) && ReferenceEquals(current, pending))
+                if (_pending.TryGetValue(key, out PendingDownload current) && ReferenceEquals(current, pending))
                 {
-                    _pending.Remove(path);
+                    _pending.Remove(key);
                 }
 
                 pending.Dispose();
                 pending.Completion.TrySetResult(result);
             }
+        }
+
+        // A page of new covers arrives together: one trim after them, not a listing of the cache per cover.
+        private void ScheduleTrim(string keep)
+        {
+            _lastStored = keep;
+            if (_trimQueued || _disposed)
+            {
+                return;
+            }
+
+            _trimQueued = true;
+            TrimLaterAsync(_lifetime.Token).Forget();
+        }
+
+        private async UniTaskVoid TrimLaterAsync(CancellationToken lifetime)
+        {
+            try
+            {
+                await UniTask.Delay(TimeSpan.FromSeconds(TRIM_DELAY_SECONDS), DelayType.Realtime, cancellationToken: lifetime);
+            }
+            catch (OperationCanceledException)
+            {
+                // The page closed; the next one trims when it opens.
+                return;
+            }
+
+            _trimQueued = false;
+            string directory = _directory;
+            string keep = _lastStored;
+            string thumbnailDirectory = _thumbnailDirectory;
+            await UniTask.RunOnThreadPool(() => TrimCache(directory, keep, thumbnailDirectory));
         }
 
         private static UniTask<byte[]> DownloadDefaultAsync(SonolusServerAddress server, SonolusSrl cover, CancellationToken cancellationToken) =>

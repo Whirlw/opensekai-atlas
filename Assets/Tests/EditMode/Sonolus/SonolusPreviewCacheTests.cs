@@ -46,6 +46,44 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         }
 
         [Test]
+        public void AClipThatMatchesItsSha1IsSharedByEveryUrlServingIt()
+        {
+            var cache = new SonolusPreviewCache(_root);
+            byte[] bytes = { 1, 2, 3 };
+            string sha1 = SonolusLevelInstaller.Sha1Hex(bytes);
+            string stored = cache.Store(_server, new SonolusSrl(sha1, "/preview?signature=1"), bytes, ".mp3");
+            Assert.That(cache.Find(SonolusServerAddress.Parse("https://mirror.test"), new SonolusSrl(sha1.ToUpperInvariant(), "/preview?signature=2")),
+                Is.EqualTo(stored));
+
+            var stale = new SonolusSrl(new string('0', 40), "/stale");
+            string other = cache.Store(_server, stale, bytes, ".mp3");
+            Assert.That(cache.Find(_server, new SonolusSrl(new string('0', 40), "/elsewhere")), Is.Null,
+                "bytes that do not match their SHA-1 stay scoped to their URL");
+            Assert.That(cache.Find(_server, stale), Is.EqualTo(other));
+        }
+
+        [Test]
+        public void AClipThe113CacheKeptIsCheckedAndTakenOver()
+        {
+            var cache = new SonolusPreviewCache(_root);
+            byte[] bytes = { 7, 8, 9 };
+            var kept = new SonolusSrl(SonolusLevelInstaller.Sha1Hex(bytes), "/kept");
+            var wrong = new SonolusSrl(SonolusLevelInstaller.Sha1Hex(new byte[] { 1 }), "/wrong");
+            Directory.CreateDirectory(_root);
+            File.WriteAllBytes(Path.Combine(_root, kept.Sha1 + ".ogg"), bytes);
+            File.WriteAllBytes(Path.Combine(_root, wrong.Sha1 + ".mp3"), bytes);
+
+            Assert.That(cache.Find(_server, kept), Is.Null);
+            Assert.That(cache.HasLegacy(kept), Is.True);
+            string adopted = cache.AdoptLegacy(kept);
+            Assert.That(adopted, Is.EqualTo(Path.Combine(_root, kept.VerifiedCacheKey + ".ogg")));
+            Assert.That(cache.Find(_server, kept), Is.EqualTo(adopted));
+
+            Assert.That(cache.AdoptLegacy(wrong), Is.Null);
+            Assert.That(cache.HasLegacy(wrong), Is.False, "a kept clip that is not the declared one is deleted");
+        }
+
+        [Test]
         public void TheClipsUsedLongestAgoGoFirstButNeverTheOneJustStored()
         {
             var cache = new SonolusPreviewCache(_root, 10);

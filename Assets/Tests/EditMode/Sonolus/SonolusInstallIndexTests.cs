@@ -320,6 +320,97 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             }
         });
 
+        // A server whose declaration is simply wrong serves the same bytes again: a repair settles it instead of
+        // asking for another one forever, and the music that matched is not downloaded again.
+        [UnityTest]
+        public IEnumerator ARepairThatGetsTheSameBytesAgainStopsAskingForRepair() => UniTask.ToCoroutine(async () =>
+        {
+            var server = SonolusServerAddress.Parse("sonolus.sbuga.com");
+            var details = ServedLevel(server, out string rankKey);
+            try
+            {
+                SongPackage package = await InstallServedAsync(server, details, (_, _) => UniTask.FromResult(true));
+                Assert.That(CreateInstaller().StateOf(server, details.Level), Is.EqualTo(SonolusInstallState.NeedsRepair));
+
+                int asked = 0;
+                SongPackage repaired = await InstallServedAsync(server, details, (_, _) =>
+                {
+                    asked++;
+                    return UniTask.FromResult(true);
+                }, serveMusic: false);
+
+                Assert.That(asked, Is.Zero, "the bytes were accepted before");
+                Assert.That(File.ReadAllBytes(repaired.ScorePath), Is.EqualTo(_servedChart));
+                Assert.That(CreateInstaller().StateOf(server, details.Level), Is.EqualTo(SonolusInstallState.Installed));
+                Assert.That(ChartRankCache.Read(rankKey).Matches(SongPackageHash.Compute(repaired.ScorePath), 30), Is.False,
+                    "a chart the server did not vouch for stays Unranked");
+                Assert.That(package, Is.Not.Null);
+            }
+            finally
+            {
+                ForgetRank(rankKey);
+            }
+        });
+
+        // The cover is optional: keeping one that does not match is the player's choice, not a broken package.
+        [UnityTest]
+        public IEnumerator AKeptCoverMismatchDoesNotAskForARepair() => UniTask.ToCoroutine(async () =>
+        {
+            var server = SonolusServerAddress.Parse("sonolus.sbuga.com");
+            byte[] chart = _servedChart;
+            var details = ServedLevel(server, out string rankKey, withCover: true, chartHash: SonolusLevelInstaller.Sha1Hex(chart));
+            byte[] otherCover = (byte[])_servedCover.Clone();
+            otherCover[otherCover.Length - 1] ^= 0xFF;
+            try
+            {
+                await InstallServedAsync(server, details, (_, _) => UniTask.FromResult(true), otherCover);
+                Assert.That(CreateInstaller().StateOf(server, details.Level), Is.EqualTo(SonolusInstallState.Installed));
+            }
+            finally
+            {
+                ForgetRank(rankKey);
+            }
+        });
+
+        // A copy from before the index recorded repairs is hashed once: the verdict is saved, and only the score and
+        // music count.
+        [UnityTest]
+        public IEnumerator TheCheckOfAnOlderCopyIsSavedAndIgnoresItsCover() => UniTask.ToCoroutine(async () =>
+        {
+            string stage = StagePackage(withCover: true);
+            string scoreHash = SonolusLevelInstaller.Sha1Hex(File.ReadAllBytes(Path.Combine(stage, "score.json")));
+            string audioHash = SonolusLevelInstaller.Sha1Hex(File.ReadAllBytes(Path.Combine(stage, "audio.ogg")));
+            SonolusLevel matching = LegacyLevel("matching", scoreHash, audioHash);
+            SonolusLevel broken = LegacyLevel("broken", new string('0', 40), audioHash);
+            var installer = CreateInstaller();
+            installer.PublishPackage(stage, _server, matching);
+            installer.PublishPackage(StagePackage(withCover: true), _server, broken);
+            string index = Path.Combine(_indexDirectory, "sonolus-downloads.json");
+            var rows = JObject.Parse(File.ReadAllText(index));
+            foreach (var row in rows.Properties()) ((JObject)row.Value).Remove("needsRepair");
+            File.WriteAllText(index, rows.ToString());
+
+            var legacy = CreateInstaller();
+            await legacy.CheckLegacyInstallationAsync(_server, matching, CancellationToken.None);
+            await legacy.CheckLegacyInstallationAsync(_server, broken, CancellationToken.None);
+
+            var reloaded = CreateInstaller();
+            Assert.That(reloaded.StateOf(_server, matching), Is.EqualTo(SonolusInstallState.Installed), "a cover that is not the declared one is no repair");
+            Assert.That(reloaded.StateOf(_server, broken), Is.EqualTo(SonolusInstallState.NeedsRepair));
+            var saved = JObject.Parse(File.ReadAllText(index));
+            Assert.That(saved.Properties().Select(row => row.Value["needsRepair"]?.Type), Has.All.EqualTo(JTokenType.Boolean),
+                "both verdicts are on disk");
+        });
+
+        private static SonolusLevel LegacyLevel(string name, string scoreHash, string audioHash) => SonolusLevel.From(new JObject
+        {
+            ["name"] = name,
+            ["version"] = 1,
+            ["data"] = new JObject { ["hash"] = scoreHash, ["url"] = "/chart" },
+            ["bgm"] = new JObject { ["hash"] = audioHash, ["url"] = "/music" },
+            ["cover"] = new JObject { ["hash"] = new string('1', 40), ["url"] = "/cover" }
+        });
+
         [UnityTest]
         public IEnumerator AnInstallTakesTheCoverTheServerPagesAlreadyDownloaded() => UniTask.ToCoroutine(async () =>
         {
@@ -427,7 +518,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
 
         // Runs a real install against local files standing in for the server's chart and music.
         private async UniTask<SongPackage> InstallServedAsync(SonolusServerAddress server, SonolusLevelDetails details,
-            SonolusHashMismatchPrompt prompt, byte[] servedCover = null, byte[] servedChart = null)
+            SonolusHashMismatchPrompt prompt, byte[] servedCover = null, byte[] servedChart = null, bool serveMusic = true)
         {
             string served = Directory.CreateDirectory(Path.Combine(_root, "served")).FullName;
             string chart = Path.Combine(served, "chart");
@@ -440,7 +531,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             try
             {
                 SonolusClient.CaptureResponder = url => new Uri(url.EndsWith("/chart", StringComparison.Ordinal) ? chart
-                    : url.EndsWith("/music", StringComparison.Ordinal) ? music
+                    : url.EndsWith("/music", StringComparison.Ordinal) && serveMusic ? music
                     : url.EndsWith("/cover", StringComparison.Ordinal) && servedCover != null ? cover : throw new AssertionException("unexpected request " + url)).AbsoluteUri;
                 return await CreateInstaller().InstallAsync(new SonolusClient(server), details, null, CancellationToken.None, prompt);
             }

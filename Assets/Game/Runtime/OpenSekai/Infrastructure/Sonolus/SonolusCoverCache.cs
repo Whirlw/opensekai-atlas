@@ -27,7 +27,10 @@ namespace OpenSekai.Infrastructure.Sonolus
         /// <summary>Where the server pages' cover thumbnails are stored (JacketThumbnails).</summary>
         internal static string DefaultThumbnailDirectory => Path.Combine(Application.temporaryCachePath, THUMBNAIL_DIRECTORY);
 
-        /// <summary>The file the cover is kept in, whether or not it is there yet; null when there is no cover.</summary>
+        /// <summary>
+        /// Where bytes of the cover that cannot be checked, or did not match its SHA-1, are kept, whether or not they are
+        /// there yet; null when there is no cover. Also the key a download of it is shared under.
+        /// </summary>
         internal static string PathOf(string directory, SonolusServerAddress server, SonolusSrl cover)
         {
             if (directory == null || server == null || cover == null || cover.IsEmpty)
@@ -38,11 +41,72 @@ namespace OpenSekai.Infrastructure.Sonolus
             return Path.Combine(directory, cover.MediaCacheKey(server) + ".img");
         }
 
-        /// <summary>The cover's bytes when the cache has them; null when it does not or they cannot be read.</summary>
+        /// <summary>Where bytes that match the cover's SHA-1 are kept, on any server; null when it declares none.</summary>
+        internal static string VerifiedPathOf(string directory, SonolusSrl cover)
+        {
+            string key = cover?.VerifiedCacheKey;
+            return directory == null || key == null ? null : Path.Combine(directory, key + ".img");
+        }
+
+        /// <summary>Where these bytes of the cover belong: the shared verified name when they match its SHA-1.</summary>
+        internal static string StorePathOf(string directory, SonolusServerAddress server, SonolusSrl cover, byte[] bytes) =>
+            cover != null && cover.IsVerifiedBy(bytes) ? VerifiedPathOf(directory, cover) : PathOf(directory, server, cover);
+
+        /// <summary>The kept file of the cover, verified bytes first; null when there is none.</summary>
+        internal static string Find(string directory, SonolusServerAddress server, SonolusSrl cover)
+        {
+            string verified = VerifiedPathOf(directory, cover);
+            if (verified != null && File.Exists(verified)) return verified;
+            string other = PathOf(directory, server, cover);
+            return other != null && File.Exists(other) ? other : null;
+        }
+
+        /// <summary>
+        /// Adopts a cover the 1.1.3 cache kept under its bare declared hash: bytes that match it move to the verified
+        /// name, others are deleted. Returns the verified path when adopted. Reads the file: call off Unity's thread.
+        /// </summary>
+        internal static string AdoptLegacy(string directory, SonolusSrl cover) =>
+            AdoptLegacyFile(LegacyPathOf(directory, cover, ".img"), VerifiedPathOf(directory, cover), cover);
+
+        /// <summary>The name the 1.1.3 caches gave a file with this SHA-1; null when it declares none.</summary>
+        internal static string LegacyPathOf(string directory, SonolusSrl cover, string extension)
+        {
+            string sha1 = cover?.Sha1;
+            return directory == null || sha1 == null ? null : Path.Combine(directory, sha1 + extension);
+        }
+
+        /// <summary>Moves <paramref name="legacy"/> to <paramref name="verified"/> when its bytes match, else deletes it.</summary>
+        internal static string AdoptLegacyFile(string legacy, string verified, SonolusSrl resource)
+        {
+            if (legacy == null || verified == null || !File.Exists(legacy)) return null;
+            try
+            {
+                if (!resource.IsVerifiedBy(File.ReadAllBytes(legacy)))
+                {
+                    File.Delete(legacy);
+                    return null;
+                }
+
+                if (File.Exists(verified)) File.Delete(legacy);
+                else File.Move(legacy, verified);
+                return verified;
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                return File.Exists(verified) ? verified : null;
+            }
+        }
+
+        /// <summary>
+        /// The cover's bytes when the cache has them (verified, then other, then the 1.1.3 name); null when it does not
+        /// or they cannot be read. The caller still checks them against the cover's SHA-1.
+        /// </summary>
         internal static byte[] TryRead(string directory, SonolusServerAddress server, SonolusSrl cover)
         {
-            string path = PathOf(directory, server, cover);
-            if (path == null || !File.Exists(path))
+            string path = Find(directory, server, cover);
+            string legacy = LegacyPathOf(directory, cover, ".img");
+            if (path == null && legacy != null && File.Exists(legacy)) path = legacy;
+            if (path == null)
             {
                 return null;
             }

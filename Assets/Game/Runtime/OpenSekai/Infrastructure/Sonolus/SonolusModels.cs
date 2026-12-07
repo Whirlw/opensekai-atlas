@@ -28,7 +28,36 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         public bool IsEmpty => string.IsNullOrEmpty(Url);
 
-        // Scope media bytes to their endpoint. Servers sometimes reuse a declared hash for unrelated files.
+        /// <summary>The declared hash in lowercase when it is a SHA-1 (40 hex digits) the bytes can be checked against; else null.</summary>
+        internal string Sha1
+        {
+            get
+            {
+                if (Hash == null || Hash.Length != 40) return null;
+                foreach (char c in Hash)
+                {
+                    if (!Uri.IsHexDigit(c)) return null;
+                }
+
+                return Hash.ToLowerInvariant();
+            }
+        }
+
+        /// <summary>
+        /// Cache name for bytes whose SHA-1 is the declared one. Such bytes are the same file wherever they came
+        /// from, so a signed or moving URL, a mirror and another level with the same art share one copy; null when
+        /// the declaration is not a SHA-1.
+        /// </summary>
+        internal string VerifiedCacheKey => Sha1 == null ? null : "sha1-" + Sha1;
+
+        /// <summary>Whether <paramref name="bytes"/> are what the declared SHA-1 names.</summary>
+        internal bool IsVerifiedBy(byte[] bytes) =>
+            Sha1 != null && bytes != null && string.Equals(SonolusLevelInstaller.Sha1Hex(bytes), Sha1, StringComparison.Ordinal);
+
+        /// <summary>
+        /// Cache name for bytes that cannot be checked or did not match: scoped to their endpoint and declaration,
+        /// since servers sometimes reuse a declared hash for unrelated files.
+        /// </summary>
         internal string MediaCacheKey(SonolusServerAddress server)
         {
             if (IsEmpty) return null;

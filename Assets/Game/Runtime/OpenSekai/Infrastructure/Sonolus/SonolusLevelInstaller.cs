@@ -191,6 +191,11 @@ namespace OpenSekai.Infrastructure.Sonolus
             return entry.NeedsRepair == true ? SonolusInstallState.NeedsRepair : SonolusInstallState.Installed;
         }
 
+        /// <summary>
+        /// Checks a copy installed before the index recorded repairs: a score or music file that is not the one the
+        /// server declares needs repair. The cover is optional and never does. The result is saved, so each copy is
+        /// hashed once.
+        /// </summary>
         internal async UniTask CheckLegacyInstallationAsync(SonolusServerAddress server, SonolusLevel level, CancellationToken token)
         {
             if (StateOf(server, level) != SonolusInstallState.Installed
@@ -198,13 +203,32 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             var package = FindPlayableInstalled(server, level.Name);
             if (package == null) return;
+            string directory = entry.Directory;
             bool mismatch = await UniTask.RunOnThreadPool(() =>
                 HasDifferentHash(package.ScorePath, level.Data?.Hash)
-                || HasDifferentHash(package.AudioPath, level.Bgm?.Hash)
-                || (File.Exists(package.JacketPath) && HasDifferentHash(package.JacketPath, entry.Cover?.Hash)),
+                || HasDifferentHash(package.AudioPath, level.Bgm?.Hash),
                 cancellationToken: token);
             token.ThrowIfCancellationRequested();
-            entry.NeedsRepair = mismatch;
+            RecordRepairCheck(server, level.Name, directory, mismatch);
+        }
+
+        // Written on the entry as it is now: the index may have been read again or replaced while the files were hashed.
+        private void RecordRepairCheck(SonolusServerAddress server, string levelName, string directory, bool mismatch)
+        {
+            try
+            {
+                var updated = new Dictionary<string, IndexEntry>(ReadIndexFile(), StringComparer.Ordinal);
+                if (!updated.TryGetValue(KeyOf(server, levelName), out IndexEntry entry) || entry == null
+                    || entry.Directory != directory || entry.NeedsRepair.HasValue) return;
+                entry.NeedsRepair = mismatch;
+                SaveIndex(updated);
+                _index = updated;
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException
+                || exception is InvalidDataException || exception is JsonException)
+            {
+                Debug.LogWarning("[Sonolus] Could not record the repair check: " + exception.Message);
+            }
         }
 
         private static bool HasDifferentHash(string path, string expected)
@@ -262,7 +286,6 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
 
             var cached = FindTemporary(server, level);
-            // An installation or a repair should try the server again when the temporary copy failed verification.
             if (cached != null && !cached.KeptMismatch)
             {
                 SongPackage installed = await SaveDownloadedAsync(server, details, cached.ChartData, cached.AudioData,
@@ -271,22 +294,91 @@ namespace OpenSekai.Infrastructure.Sonolus
                 return installed;
             }
 
+            // A repair, or a copy kept for play despite a mismatch: the parts that match their SHA-1 are reused and only
+            // the others are asked of the server again.
+            SongPackage repairing = StateOf(server, level) == SonolusInstallState.NeedsRepair
+                ? FindPlayableInstalled(server, level.Name) : null;
+            (byte[] keptChart, byte[] keptAudio) = await UniTask.RunOnThreadPool(
+                () => (ReadKept(repairing?.ScorePath) ?? cached?.ChartData, ReadKept(repairing?.AudioPath) ?? cached?.AudioData),
+                cancellationToken: cancellationToken);
+
             // Weights roughly follow typical sizes: the music dominates.
             progress?.Invoke(0f, "正在下载谱面…");
-            byte[] data = await client.DownloadAsync(level.Data, MAX_DATA_BYTES,
-                value => progress?.Invoke(0.1f * Known(value), "正在下载谱面…"), cancellationToken);
-            bool chartVerified = await VerifyAsync(data, level.Data.Hash, "谱面", false, confirmMismatch, cancellationToken);
+            KeptOrDownloaded chart = await KeepOrDownloadAsync(client, level.Data, MAX_DATA_BYTES, keptChart, "谱面",
+                value => progress?.Invoke(0.1f * Known(value), "正在下载谱面…"), confirmMismatch, cancellationToken);
+            byte[] data = chart.Bytes;
             await ReadDownloadedChartAsync(data, level, cancellationToken);
 
             progress?.Invoke(0.1f, "正在下载音乐…");
-            byte[] audio = await client.DownloadAsync(level.Bgm, MAX_AUDIO_BYTES,
-                value => progress?.Invoke(0.1f + 0.75f * Known(value), "正在下载音乐…"), cancellationToken);
-            bool audioVerified = await VerifyAsync(audio, level.Bgm.Hash, "音乐", false, confirmMismatch, cancellationToken);
+            KeptOrDownloaded music = await KeepOrDownloadAsync(client, level.Bgm, MAX_AUDIO_BYTES, keptAudio, "音乐",
+                value => progress?.Invoke(0.1f + 0.75f * Known(value), "正在下载音乐…"), confirmMismatch, cancellationToken);
+            byte[] audio = music.Bytes;
             if (AudioExtension(audio) == null) throw new SonolusException("音乐格式无法识别（仅支持 MP3 / OGG / WAV）。");
 
-            (byte[] cover, bool coverVerified) = await DownloadCoverAsync(client, level, progress, confirmMismatch, cancellationToken);
-            bool needsRepair = !chartVerified || !audioVerified || (cover != null && !coverVerified);
-            return await SaveDownloadedAsync(server, details, data, audio, cover, chartVerified, progress, cancellationToken, needsRepair);
+            // The cover is optional: a kept mismatch is the player's choice and never asks for a repair.
+            (byte[] cover, _) = await DownloadCoverAsync(client, level, progress, confirmMismatch, cancellationToken);
+            bool needsRepair = !chart.Settled || !music.Settled;
+            return await SaveDownloadedAsync(server, details, data, audio, cover, chart.Verified, progress, cancellationToken, needsRepair);
+        }
+
+        private readonly struct KeptOrDownloaded
+        {
+            internal KeptOrDownloaded(byte[] bytes, bool verified, bool settled)
+            {
+                Bytes = bytes;
+                Verified = verified;
+                Settled = settled;
+            }
+
+            internal byte[] Bytes { get; }
+
+            /// <summary>Whether the bytes match the declared SHA-1 (or none was declared).</summary>
+            internal bool Verified { get; }
+
+            /// <summary>
+            /// Whether another download could not give better bytes: they match, or the server served the very bytes
+            /// kept before, so its declaration, not the transfer, is wrong.
+            /// </summary>
+            internal bool Settled { get; }
+        }
+
+        /// <summary>
+        /// Kept bytes that match <paramref name="resource"/>'s SHA-1, else a download. A download identical to the kept
+        /// bytes was accepted before: it is not asked about again and does not need repair.
+        /// </summary>
+        private static async UniTask<KeptOrDownloaded> KeepOrDownloadAsync(SonolusClient client, SonolusSrl resource, long maxBytes,
+            byte[] kept, string what, Action<float> progress, SonolusHashMismatchPrompt confirmMismatch, CancellationToken token)
+        {
+            string expected = resource.Hash;
+            string keptHash = kept == null ? null : await UniTask.RunOnThreadPool(() => Sha1Hex(kept), cancellationToken: token);
+            if (keptHash != null && (string.IsNullOrEmpty(expected) || string.Equals(keptHash, expected, StringComparison.OrdinalIgnoreCase)))
+            {
+                return new KeptOrDownloaded(kept, true, true);
+            }
+
+            byte[] bytes = await client.DownloadAsync(resource, maxBytes, progress, token);
+            if (keptHash != null && string.Equals(await UniTask.RunOnThreadPool(() => Sha1Hex(bytes), cancellationToken: token), keptHash,
+                    StringComparison.Ordinal))
+            {
+                Debug.LogWarning("[Sonolus] The server serves the same " + what + " again; its declared SHA-1 " + expected + " is stale.");
+                return new KeptOrDownloaded(bytes, false, true);
+            }
+
+            bool verified = await VerifyAsync(bytes, expected, what, false, confirmMismatch, token);
+            return new KeptOrDownloaded(bytes, verified, verified);
+        }
+
+        private static byte[] ReadKept(string path)
+        {
+            if (path == null) return null;
+            try
+            {
+                return File.Exists(path) ? File.ReadAllBytes(path) : null;
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
 
         /// <returns>The cover, or null when there is none to use; and whether it passed its SHA-1 check.</returns>
@@ -424,7 +516,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             try
             {
                 bool audioVerified = await VerifyAsync(audio.Data, level.Bgm.Hash, "音乐", false, confirmMismatch, token);
-                (byte[] cover, bool coverVerified) = await DownloadCoverAsync(client, level, progress, confirmMismatch, token);
+                (byte[] cover, _) = await DownloadCoverAsync(client, level, progress, confirmMismatch, token);
                 token.ThrowIfCancellationRequested();
                 string extension = AudioExtension(audio.Data);
                 var metadata = new SongPackage(null, CreateManifest(details, extension, null));
@@ -434,7 +526,8 @@ namespace OpenSekai.Infrastructure.Sonolus
                 {
                     Ranked = ranked && chartVerified,
                     ChartMismatch = !chartVerified,
-                    KeptMismatch = !chartVerified || !audioVerified || (cover != null && !coverVerified)
+                    // The cover is optional: keeping one that does not match is no reason to download the level again.
+                    KeptMismatch = !chartVerified || !audioVerified
                 };
                 RememberTemporary(client.Address, level, package);
                 return package;
