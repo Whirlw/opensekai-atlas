@@ -53,6 +53,16 @@ pwsh -NoProfile -File Tools/connect-android-wifi.ps1 -Connect 192.168.31.120:398
 
 如果手机固定了局域网 IP 并长期监听 `5555` 端口（例如通过 KernelSU 模块在开机后自动开启无线 adb），可以把目标地址写进环境变量 `OPENSEKAI_ANDROID_TARGET` 或本地忽略文件 `Tools/.android-wifi-target`（例如 `192.168.31.120:5555`）。之后直接运行 `Tools/read-android-logs.ps1` 等依赖 `AndroidAdb.psm1` 的测试或采集脚本时，若当前没有可用设备（或显式指定的 `IP:端口` 处于断开/`offline` 状态），`Select-AdbDevice` 会自动清理 `offline` 并尝试重连。
 
+### 开机自启无线 adb（KernelSU 模块）
+
+已获取 Root（KernelSU）的测试机可以刷入本地模块包 `Tools/ksu-auto-wifi-adb.zip`（因内含本机 `adbkey.pub`，随 `*.zip` 规则被 `.gitignore` 忽略，仅保留在本地）：
+
+1. 在手机端 **KernelSU 管理器 → 模块** 中安装 `Tools/ksu-auto-wifi-adb.zip` 并重启。
+2. 模块安装时会把本机 `adbkey.pub` 预置到 `/data/misc/adb/adb_keys`（免弹窗授权），并生成 `/data/adb/auto-wifi-adb.conf`（模板见包内 `auto-wifi-adb.conf.example`）。
+3. 在手机上编辑 `/data/adb/auto-wifi-adb.conf`，每行填一个允许自动开启无线 adb 的 Wi-Fi SSID（精确匹配、区分大小写，`#` 开头为注释）。
+4. 后台 `service.sh` 每 15 秒检查一次当前连接的 Wi-Fi SSID：命中白名单时自动开启 `5555` 端口并打开调试开关，断开或切到其他网络时自动关闭 `5555` 端口。
+5. 需要设为默认无线目标时，将 `<手机IP>:5555` 写入 `Tools/.android-wifi-target` 或环境变量 `OPENSEKAI_ANDROID_TARGET`；多台手机同时在线时通过 `-Device` 或 `$env:ANDROID_SERIAL` 指定。
+
 ## 用无线连接跑现有脚本
 
 [read-android-logs.ps1](../../Tools/read-android-logs.ps1)、[push-device-test-chart.ps1](../../Tools/push-device-test-chart.ps1)、[measure-android-fps.ps1](../../Tools/measure-android-fps.ps1) 和连接脚本都通过 [AndroidAdb.psm1](../../Tools/lib/AndroidAdb.psm1) 选择设备，规则依次是：
