@@ -29,6 +29,22 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         internal static SonolusException InvalidResponse(string message) =>
             new SonolusException(message) { IsInvalidResponse = true };
+
+        /// <summary>
+        /// What a server page shows when a load fails: a request's own message, or, for anything else
+        /// (data the parser let through that a page then could not use), a plain notice. The latter is
+        /// logged, since it is a gap to close rather than the server's doing alone.
+        /// </summary>
+        internal static string MessageOf(Exception exception)
+        {
+            if (exception is SonolusException sonolus)
+            {
+                return sonolus.Message;
+            }
+
+            Debug.LogException(exception);
+            return "服务器返回了无法识别的数据。";
+        }
     }
 
     /// <summary>

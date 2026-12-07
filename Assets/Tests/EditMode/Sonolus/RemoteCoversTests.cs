@@ -194,6 +194,9 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             string wrongLegacy = SonolusCoverCache.LegacyPathOf(_tempDirectory, wrong, ".img");
             File.WriteAllBytes(keptLegacy, png);
             File.WriteAllBytes(wrongLegacy, png);
+            var old = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            File.SetLastWriteTimeUtc(keptLegacy, old);
+            File.SetLastAccessTimeUtc(keptLegacy, old);
             int downloads = 0;
             using var covers = new RemoteCovers(_tempDirectory, (_, _, _) =>
             {
@@ -206,6 +209,8 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(adopted, Is.EqualTo(SonolusCoverCache.VerifiedPathOf(_tempDirectory, kept)));
             Assert.That(File.ReadAllBytes(adopted), Is.EqualTo(png));
             Assert.That(File.Exists(keptLegacy), Is.False);
+            Assert.That(SonolusCoverCache.LastUsedUtc(new FileInfo(adopted)), Is.GreaterThan(DateTime.UtcNow.AddMinutes(-5)),
+                "a cover taken over is marked used, so the next trim does not pick it first");
 
             string downloaded = await covers.FetchAsync(server, wrong, default);
             Assert.That(downloads, Is.EqualTo(1), "a kept file that is not the declared cover is downloaded again");

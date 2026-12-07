@@ -155,6 +155,11 @@ namespace OpenSekai.Tests.EditMode.Sonolus
 
             var comments = SonolusComment.ListFrom(JToken.Parse(@"[ { ""name"": ""1"", ""author"": ""A#1"", ""time"": 1771199972192, ""content"": ""nice"" } ]"));
             Assert.That(comments[0].Time.Value.ToUnixTimeMilliseconds(), Is.EqualTo(1771199972192L));
+            // A time DateTimeOffset cannot hold (microseconds, 1e18, a huge float) reads as no time instead of throwing.
+            var odd = SonolusComment.ListFrom(JToken.Parse(
+                @"[ { ""name"": ""1"", ""time"": 1771199972192000 }, { ""name"": ""2"", ""time"": 1e18 }, { ""name"": ""3"", ""time"": 1e300 },
+                    { ""name"": ""4"", ""time"": -5 }, { ""name"": ""5"", ""time"": 253402300799999 } ]"));
+            Assert.That(odd.Select(comment => comment.Time.HasValue), Is.EqualTo(new[] { false, false, false, false, true }));
             var records = SonolusRecord.ListFrom(JToken.Parse(@"[ { ""rank"": ""#1"", ""player"": ""P#2"", ""value"": ""AP | 1000000"" } ]"));
             Assert.That(records[0].Value, Is.EqualTo("AP | 1000000"));
         }

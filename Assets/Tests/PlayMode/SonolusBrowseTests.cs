@@ -157,6 +157,78 @@ namespace OpenSekai.Tests.PlayMode
             yield return null;
         }
 
+        // Data the parser let through but a page cannot use ends in an error with a retry, not a page
+        // stuck on its loading text.
+        [UnityTest]
+        public IEnumerator AnUnexpectedDetailFailureShowsAnErrorWithRetry()
+        {
+            int calls = 0;
+            var address = SonolusServerAddress.Parse("example.com");
+            var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl);
+            var session = new SonolusSession(entry, address);
+            var item = new JObject { ["name"] = "test" };
+            var screen = ServerScreen.Create();
+            SonolusLevelPage page = null;
+            try
+            {
+                screen.SetPresented(true, false);
+                LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("IndexOutOfRangeException"));
+                page = new SonolusLevelPage(screen, session, SonolusLevel.From(item), (_, __) => ++calls == 1
+                    ? UniTask.FromException<SonolusLevelDetails>(new IndexOutOfRangeException())
+                    : UniTask.FromResult(SonolusLevelDetails.From(new JObject { ["item"] = item })));
+                page.OnShown();
+                var status = page.Root.GetComponentsInChildren<TMP_Text>(true)
+                    .Single(text => text.text == "服务器返回了无法识别的数据。" && text.gameObject.activeInHierarchy);
+                Button retry = status.transform.parent.Find("Retry").GetComponent<Button>();
+                Assert.That(retry.gameObject.activeInHierarchy, Is.True);
+                retry.onClick.Invoke();
+                Assert.That(calls, Is.EqualTo(2));
+                Assert.That(page.HasDetails, Is.True);
+            }
+            finally
+            {
+                page?.Dispose();
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator AnUnexpectedListFailureShowsAnErrorWithRetry()
+        {
+            int calls = 0;
+            SonolusServerAddress address = SonolusServerAddress.Parse("example.com");
+            var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl);
+            var session = new SonolusSession(entry, address) { LevelsInfo = SonolusLevelsInfo.From(null) };
+            ServerScreen screen = ServerScreen.Create();
+            SonolusBrowsePage browse = null;
+            try
+            {
+                screen.SetPresented(true, false);
+                LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("InvalidOperationException"));
+                browse = new SonolusBrowsePage(screen, session, (query, page, cursor, token) => ++calls == 1
+                    ? UniTask.FromException<SonolusPage<SonolusLevel>>(new InvalidOperationException())
+                    : UniTask.FromResult(new SonolusPage<SonolusLevel>(Array.Empty<SonolusLevel>(), 0, null)));
+                var status = browse.Root.Find("Body/Status/Text").GetComponent<TMP_Text>();
+
+                browse.Search("test chart");
+                Assert.That(status.text, Is.EqualTo("服务器返回了无法识别的数据。"));
+                Button retry = status.transform.parent.Find("Retry").GetComponent<Button>();
+                Assert.That(retry.gameObject.activeInHierarchy, Is.True);
+                retry.onClick.Invoke();
+                Assert.That(calls, Is.EqualTo(2));
+                Assert.That(status.text, Is.EqualTo("没有找到符合条件的谱面"));
+            }
+            finally
+            {
+                browse?.Dispose();
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+
+            yield return null;
+        }
+
         [UnityTest]
         public IEnumerator DetailTagsRenderTheirTextAndWrapAboveTheTabs()
         {

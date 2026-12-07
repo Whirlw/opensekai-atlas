@@ -85,10 +85,11 @@ namespace OpenSekai.App.Server
         /// </summary>
         internal static bool MeansWebsite(SonolusException exception) => !exception.IsNetworkFailure;
 
-        // opensekai.com is a website and is added as one without asking it for /sonolus/info.
+        // opensekai.com (with or without www) is a website and is added as one without asking it for /sonolus/info.
         internal static bool IsOpenSekaiSite(string address) =>
             Uri.TryCreate(address, UriKind.Absolute, out Uri uri) && uri.Scheme == Uri.UriSchemeHttps
-            && uri.IsDefaultPort && string.Equals(uri.Host, "opensekai.com", StringComparison.OrdinalIgnoreCase);
+            && uri.IsDefaultPort && (string.Equals(uri.Host, "opensekai.com", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(uri.Host, "www.opensekai.com", StringComparison.OrdinalIgnoreCase));
 
         private static bool IsSonolusLink(string text) =>
             text.StartsWith("sonolus:", StringComparison.OrdinalIgnoreCase)

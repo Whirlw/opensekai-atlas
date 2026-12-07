@@ -235,7 +235,13 @@ namespace OpenSekai.App.UI
                     result = await UniTask.RunOnThreadPool(() =>
                     {
                         string adopted = SonolusCoverCache.AdoptLegacy(directory, cover);
-                        if (adopted != null) StampWritten(adopted);
+                        if (adopted != null)
+                        {
+                            StampWritten(adopted);
+                            // The kept file's own times are old: unmarked it would be the trim's first pick.
+                            SonolusCoverCache.MarkCoverUsed(adopted);
+                        }
+
                         return adopted;
                     }, cancellationToken: pending.Token);
                     if (result != null)

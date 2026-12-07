@@ -455,8 +455,9 @@ namespace OpenSekai.App.UI
                 cancellationToken.ThrowIfCancellationRequested();
                 _details = details;
                 _detailStatus.Hide();
-                bool coverChanged = details.Level.Cover?.Url != _level.Cover?.Url
-                    || details.Level.Cover?.Hash != _level.Cover?.Hash;
+                // Only a new address restarts the cover: a changed declaration alone would abort the
+                // download in flight and ask again for the same URL.
+                bool coverChanged = details.Level.Cover?.Url != _level.Cover?.Url;
                 ShowLevel(details.Level);
                 TryAutoPreview();
                 ShowDescription();
@@ -478,17 +479,18 @@ namespace OpenSekai.App.UI
             catch (OperationCanceledException)
             {
             }
-            catch (SonolusException exception)
+            catch (Exception exception)
             {
+                string message = SonolusException.MessageOf(exception);
                 if (_details == null)
                 {
-                    _detailError = exception.Message;
+                    _detailError = message;
                     ShowDetailStatus();
                     UpdateActions();
                 }
                 else
                 {
-                    Screen.ShowToast(exception.Message);
+                    Screen.ShowToast(message);
                 }
             }
         }
@@ -551,6 +553,11 @@ namespace OpenSekai.App.UI
             }
             catch (OperationCanceledException)
             {
+            }
+            catch (Exception exception)
+            {
+                // RemoteCovers turns a bad cover into a placeholder; anything else is a gap to log.
+                Debug.LogException(exception);
             }
         }
 
@@ -997,13 +1004,14 @@ namespace OpenSekai.App.UI
             catch (OperationCanceledException)
             {
             }
-            catch (SonolusException exception)
+            catch (Exception exception)
             {
                 _commentLoad?.Dispose();
                 _commentLoad = null;
+                string message = SonolusException.MessageOf(exception);
                 if (_commentsContent.childCount == 0)
                 {
-                    _commentsStatus.ShowError(exception.Message, () =>
+                    _commentsStatus.ShowError(message, () =>
                     {
                         _commentsStarted = false;
                         StartComments();
@@ -1012,7 +1020,7 @@ namespace OpenSekai.App.UI
                 else
                 {
                     SetMoreButton(_commentsMoreButton, "重试", true);
-                    Screen.ShowToast(exception.Message);
+                    Screen.ShowToast(message);
                 }
             }
         }
@@ -1162,18 +1170,19 @@ namespace OpenSekai.App.UI
             catch (OperationCanceledException)
             {
             }
-            catch (SonolusException exception)
+            catch (Exception exception)
             {
                 _recordLoad?.Dispose();
                 _recordLoad = null;
+                string message = SonolusException.MessageOf(exception);
                 if (_recordCount == 0)
                 {
-                    _recordsStatus.ShowError(exception.Message, RestartRecords);
+                    _recordsStatus.ShowError(message, RestartRecords);
                 }
                 else
                 {
                     SetMoreButton(_recordsMoreButton, "重试", true);
-                    Screen.ShowToast(exception.Message);
+                    Screen.ShowToast(message);
                 }
             }
         }

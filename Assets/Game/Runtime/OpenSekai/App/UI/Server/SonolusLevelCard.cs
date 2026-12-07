@@ -390,6 +390,17 @@ namespace OpenSekai.App.UI
             {
                 // Recycled, scrolled off screen, or closed before the cover arrived.
             }
+            catch (Exception exception)
+            {
+                // RemoteCovers turns a bad cover into a placeholder; this is a gap, so it is logged and
+                // the card keeps its placeholder rather than asking again.
+                Debug.LogException(exception);
+                if (ReferenceEquals(_shownCover, cover))
+                {
+                    _coverAttempted = true;
+                    DisposeCoverLoad();
+                }
+            }
         }
 
         private void ShowCover(JacketThumbnail thumbnail)

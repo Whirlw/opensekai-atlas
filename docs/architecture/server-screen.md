@@ -96,7 +96,7 @@ sonolus-source.json    服务器地址、name、version、引擎、各资源 has
 
 ### opensekai.com
 
-opensekai.com 和其它网页服务器一样在 WebView 里打开，游戏不调用它的接口。添加时不请求 `/sonolus/info`，直接记为网页服务器（`ServerAddressClassifier.IsOpenSekaiSite`）。
+opensekai.com 和其它网页服务器一样在 WebView 里打开，游戏不调用它的接口。添加时不请求 `/sonolus/info`，直接记为网页服务器（`ServerAddressClassifier.IsOpenSekaiSite`，带 `www` 的地址也算）。
 
 游戏内浏览（谱面广场、详情、试听、下载与更新）整套移除。原因是站方在 2026-12-06 的公告里反映 `OpenSekaiAtlas` 用户代理造成大量流量，主要来自整首音乐的试听。之前的实现在 git 历史里（`Infrastructure/OpenSekaiSite/`、`OpenSekaiBrowsePage`、`OpenSekaiChartPage`），和站方商定优化方案后再考虑恢复。
 

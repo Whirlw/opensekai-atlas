@@ -586,13 +586,21 @@ namespace OpenSekai.Infrastructure.Sonolus
                 {
                     Name = Json.String(value, "name"),
                     Author = Json.Text(value, "author") ?? string.Empty,
-                    Time = time > 0d ? DateTimeOffset.FromUnixTimeMilliseconds((long)time) : (DateTimeOffset?)null,
+                    Time = TimeOf(time),
                     Content = Json.Text(value, "content") ?? string.Empty
                 });
             }
 
             return comments;
         }
+
+        private static readonly double _maxTimeMilliseconds = DateTimeOffset.MaxValue.ToUnixTimeMilliseconds();
+
+        // A time outside what DateTimeOffset holds (a microsecond stamp, 1e18, NaN) reads as no time.
+        internal static DateTimeOffset? TimeOf(double milliseconds) =>
+            milliseconds > 0d && milliseconds <= _maxTimeMilliseconds
+                ? DateTimeOffset.FromUnixTimeMilliseconds((long)milliseconds)
+                : (DateTimeOffset?)null;
     }
 
     /// <summary>One line of a leaderboard: rank and value are display text the server formats.</summary>

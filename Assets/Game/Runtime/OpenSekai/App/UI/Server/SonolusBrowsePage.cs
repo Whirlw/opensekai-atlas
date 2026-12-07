@@ -127,15 +127,9 @@ namespace OpenSekai.App.UI
             searchRect.anchorMax = right;
             searchRect.offsetMin = new Vector2(16f, -height * 0.5f);
             searchRect.offsetMax = new Vector2(-(rightInset + height + 16f + FILTER_WIDTH + 16f), height * 0.5f);
+            // A phone keyboard's done key submits too (TMP_InputField calls OnSubmit on Status.Done);
+            // only that searches, not tapping elsewhere after typing.
             _search.onSubmit.AddListener(RunQuickSearch);
-            _search.onEndEdit.AddListener(text =>
-            {
-                // A phone keyboard's done key ends the edit without a submit event.
-                if (TouchScreenKeyboard.isSupported && _search.wasCanceled == false)
-                {
-                    RunQuickSearch(text);
-                }
-            });
 
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
             float top = LibraryTheme.Layout.TOP_BAR_HEIGHT;
@@ -355,13 +349,18 @@ namespace OpenSekai.App.UI
             catch (OperationCanceledException)
             {
             }
-            catch (SonolusException exception)
+            catch (Exception exception)
             {
                 _infoLoad?.Dispose();
                 _infoLoad = null;
+                // A half-built home (the levels read, the search form then threw) is not kept: the
+                // next visit or retry asks again instead of building on it.
+                _session.LevelsInfo = null;
+                _homeBuilt = false;
+                string message = SonolusException.MessageOf(exception);
                 if (_mode == Mode.Home)
                 {
-                    _status.ShowError(exception.Message, LoadInfo);
+                    _status.ShowError(message, LoadInfo);
                 }
             }
         }
@@ -514,26 +513,27 @@ namespace OpenSekai.App.UI
             catch (OperationCanceledException)
             {
             }
-            catch (SonolusException exception)
+            catch (Exception exception)
             {
                 if (cancellationToken.IsCancellationRequested)
                 {
                     return;
                 }
 
-                _listLoad.Dispose();
+                _listLoad?.Dispose();
                 _listLoad = null;
                 _loadingMore = false;
+                string message = SonolusException.MessageOf(exception);
                 if (_results.Count == 0)
                 {
-                    _status.ShowError(exception.Message, () => StartList(_query, _resultLabel, _mode));
+                    _status.ShowError(message, () => StartList(_query, _resultLabel, _mode));
                 }
                 else
                 {
-                    Screen.ShowToast(exception.Message);
+                    Screen.ShowToast(message);
                 }
 
-                UpdatePageInfo(exception.Message);
+                UpdatePageInfo(message);
             }
         }
 

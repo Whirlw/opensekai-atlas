@@ -31,17 +31,19 @@ namespace OpenSekai.Tests.EditMode.Sonolus
 
         [TestCase("https://opensekai.com/next/")]
         [TestCase("opensekai.com")]
+        [TestCase("www.opensekai.com")]
         public void OpenSekaiIsAWebsiteWithoutAsking(string input)
         {
             var result = ServerAddressClassifier.Classify(input);
             Assert.That(result.Guess, Is.EqualTo(ServerAddressGuess.Web));
-            Assert.That(result.Web, Does.StartWith("https://opensekai.com"));
+            Assert.That(result.Web, Does.StartWith("https://opensekai.com").Or.StartWith("https://www.opensekai.com"));
         }
 
         [TestCase("https://opensekai.com", true)]
         [TestCase("https://OpenSekai.com/chart?id=1", true)]
         [TestCase("https://opensekai.com:8443/", false)]
-        [TestCase("https://www.opensekai.com", false)]
+        [TestCase("https://www.opensekai.com", true)]
+        [TestCase("https://www.opensekai.com.example", false)]
         [TestCase("https://charts.example", false)]
         [TestCase("not a url", false)]
         public void OnlyTheSiteItselfSkipsTheSonolusProbe(string address, bool site)
