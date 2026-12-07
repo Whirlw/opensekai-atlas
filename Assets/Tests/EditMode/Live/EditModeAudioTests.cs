@@ -131,7 +131,7 @@ namespace OpenSekai.Tests.EditMode.Live
                 AudioSourceGain.Apply(source, .8f);
                 Assert.That(source.volume, Is.EqualTo(.8f).Within(.0001f));
                 Assert.That(AudioSourceGain.SetBoost(owner, .8f), Is.EqualTo(1f));
-                Assert.That(gain.enabled, Is.False, "back at or under 100% the filter is switched off, not left running");
+                Assert.That(gain.enabled, Is.True, "back at or under 100% the filter passes samples through; switching it off breaks the mix");
                 Assert.That(gain.Boost, Is.EqualTo(1f));
             }
             finally
@@ -149,13 +149,14 @@ namespace OpenSekai.Tests.EditMode.Live
                 owner.AddComponent<AudioSource>();
                 AudioSourceGain gain = AudioSourceGain.Attach(owner);
                 Assert.That(gain, Is.Not.Null);
-                Assert.That(gain.enabled, Is.False);
+                Assert.That(gain.enabled, Is.True, "idle, not switched off");
                 Assert.That(gain.Boost, Is.EqualTo(1f));
 
                 Assert.That(gain.Follow(1.5f), Is.EqualTo(1.5f).Within(.0001f));
                 Assert.That(gain.enabled, Is.True);
                 Assert.That(AudioSourceGain.Attach(owner), Is.SameAs(gain));
-                Assert.That(gain.enabled, Is.False, "attaching again leaves it idle");
+                Assert.That(gain.enabled, Is.True, "attaching again leaves it idle, still enabled");
+                Assert.That(gain.Boost, Is.EqualTo(1f));
                 Assert.That(owner.GetComponents<AudioSourceGain>(), Has.Length.EqualTo(1));
             }
             finally
@@ -198,7 +199,8 @@ namespace OpenSekai.Tests.EditMode.Live
 
                 AudioSourceGain.ApplyAmplitude(source, .7f);
                 Assert.That(source.volume, Is.EqualTo(.7f).Within(.0001f));
-                Assert.That(gain.enabled, Is.False);
+                Assert.That(gain.enabled, Is.True, "idle at 1, never switched off");
+                Assert.That(gain.Boost, Is.EqualTo(1f));
             }
             finally
             {

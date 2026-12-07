@@ -1,8 +1,10 @@
+using System.Collections;
 using System.Linq;
 using CriWare;
 using NUnit.Framework;
 using Sekai;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace OpenSekai.Tests.PlayMode
 {
@@ -26,7 +28,7 @@ namespace OpenSekai.Tests.PlayMode
                 AudioSource source = SourceOf(clip);
                 Assert.That(source.TryGetComponent(out AudioSourceGain gain), Is.True,
                     "the filter comes with the pooled object, not with the first play above 100%");
-                Assert.That(gain.enabled, Is.False, "at or under 100% the filter stays out of the audio thread");
+                Assert.That(gain.enabled, Is.True, "at or under 100% the filter stays on and passes the samples through");
                 Assert.That(gain.Boost, Is.EqualTo(1f));
                 Assert.That(source.volume, Is.EqualTo(.5f).Within(TOLERANCE));
             }
@@ -63,7 +65,7 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(second.volume, Is.EqualTo(.5f).Within(TOLERANCE));
 
                 CriAtomAudioRuntime.SetVolume(id, .8f);
-                Assert.That(gain.enabled || secondGain.enabled, Is.False);
+                Assert.That(gain.enabled && secondGain.enabled, Is.True, "back under 100% the filters stay on, idle");
                 Assert.That(gain.Boost, Is.EqualTo(1f));
                 Assert.That(first.volume, Is.EqualTo(.8f).Within(TOLERANCE));
                 Assert.That(second.volume, Is.EqualTo(.4f).Within(TOLERANCE), "the quiet layer keeps its half");
@@ -79,6 +81,56 @@ namespace OpenSekai.Tests.PlayMode
                 if (id != 0) CriAtomAudioRuntime.Stop(id);
                 Object.Destroy(loud);
                 Object.Destroy(quiet);
+            }
+        }
+
+        // A filter switched off before the mixer had run it once broke the whole mix in 1.1.4: the output became a
+        // steady 375 Hz buzz and the music under it was gone. A playback that grows new layers has to be heard.
+        [UnityTest]
+        public IEnumerator ANewLayersIdleFilterLetsTheMixThrough()
+        {
+            const int RATE = 48000;
+            const float TONE = 440f;
+            AudioClip clip = AudioClip.Create("mix tone", RATE * 2, 1, RATE, false);
+            var wave = new float[clip.samples];
+            for (int i = 0; i < wave.Length; i++) wave[i] = .25f * Mathf.Sin(2f * Mathf.PI * TONE * i / RATE);
+            clip.SetData(wave, 0);
+            var listenerHost = new GameObject("Mix listener");
+            uint id = 0;
+            try
+            {
+                if (Object.FindFirstObjectByType<AudioListener>() == null) listenerHost.AddComponent<AudioListener>();
+                // More layers than any pooled playback has, so the runtime makes new ones (with their idle filters)
+                // and parks them at once, as it warms its pool.
+                var layers = Enumerable.Repeat(new CriAtomExAcb.CueAudioClip(clip, 1f), 8).ToArray();
+                CriAtomAudioRuntime.Stop(CriAtomAudioRuntime.Play(layers, .1f, 0f).id);
+                yield return null;
+
+                // The music's way in (SoundManager.PrepareIngameBGM): played, held at once, let go later.
+                id = CriAtomAudioRuntime.Play(new[] { new CriAtomExAcb.CueAudioClip(clip, 1f) }, .1f, 0f).id;
+                Assert.That(id, Is.Not.Zero);
+                CriAtomAudioRuntime.Pause(id);
+                for (int frame = 0; frame < 10; frame++) yield return null;
+                CriAtomAudioRuntime.Resume(id);
+                for (int frame = 0; frame < 20; frame++) yield return null;
+
+                var spectrum = new float[2048];
+                AudioListener.GetSpectrumData(spectrum, 0, FFTWindow.BlackmanHarris);
+                int peak = 0;
+                for (int i = 1; i < spectrum.Length; i++)
+                {
+                    if (spectrum[i] > spectrum[peak]) peak = i;
+                }
+
+                float binHz = AudioSettings.outputSampleRate / 2f / spectrum.Length;
+                Assume.That(spectrum[peak], Is.GreaterThan(1e-6f), "no audio output to listen to");
+                Assert.That(peak * binHz, Is.EqualTo(TONE).Within(3f * binHz), "the mix carries the playback, nothing else");
+            }
+            finally
+            {
+                if (id != 0) CriAtomAudioRuntime.Stop(id);
+                Object.Destroy(listenerHost);
+                Object.Destroy(clip);
             }
         }
 

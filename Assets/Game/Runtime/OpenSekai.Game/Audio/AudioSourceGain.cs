@@ -4,11 +4,15 @@ namespace Sekai
 {
     /// <summary>
     /// Volume past an <see cref="AudioSource"/>'s ceiling of 1: the sources on this object play at the setting divided
-    /// by the boost, and this filter scales their samples back up. At or under 100% it is disabled, and the audio
-    /// thread bypasses a disabled script filter. Objects reused in a live (the audio runtime's playback pool, made outside the
-    /// run) carry it from the start (<see cref="Attach"/>) and only switch it; elsewhere it is added the first time a
-    /// setting goes above 100%.
+    /// by the boost, and this filter scales their samples back up. At or under 100% it stays enabled and passes the
+    /// samples through untouched. Objects reused in a live (the audio runtime's playback pool, made outside the run)
+    /// carry it from the start (<see cref="Attach"/>); elsewhere it is added the first time a setting goes above 100%.
     /// </summary>
+    /// <remarks>
+    /// Never switch the component off to bypass it. A script filter disabled before the mixer has run it breaks the
+    /// whole mix, not only its own source (1.1.4): the output turns into a steady buzz and every other sound,
+    /// the music included, drops out of it until the filter is enabled again.
+    /// </remarks>
     [DisallowMultipleComponent]
     public sealed class AudioSourceGain : MonoBehaviour
     {
@@ -93,8 +97,8 @@ namespace Sekai
         }
 
         /// <summary>
-        /// The filter on <paramref name="target"/>, added now if it has none and left idle (boost 1, disabled), for an
-        /// object whose later plays must not add components: call it where the object is made.
+        /// The filter on <paramref name="target"/>, added now if it has none and left idle (boost 1, passing the
+        /// samples through), for an object whose later plays must not add components: call it where the object is made.
         /// </summary>
         public static AudioSourceGain Attach(GameObject target)
         {
@@ -115,16 +119,11 @@ namespace Sekai
         /// <summary>Sets this object's boost for <paramref name="volume"/> and returns it; allocates nothing.</summary>
         public float Follow(float volume) => FollowBoost(BoostFor(volume));
 
+        // Only the factor changes: see the remarks on why the component is never switched off.
         private float FollowBoost(float level)
         {
             float boost = Mathf.Clamp(level, 1f, MAX_BOOST);
             _boost = boost;
-            bool active = boost > 1f;
-            if (enabled != active)
-            {
-                enabled = active;
-            }
-
             return boost;
         }
 
