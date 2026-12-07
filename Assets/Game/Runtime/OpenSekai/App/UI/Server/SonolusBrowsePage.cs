@@ -38,9 +38,11 @@ namespace OpenSekai.App.UI
         /// <summary>How long the scroll must stay stopped after a fast scroll before covers start loading.</summary>
         internal const float SCROLL_SETTLE_SECONDS = 0.15f;
 
+        /// <summary>After a later page fails, scrolling asks for it again only once this many seconds have passed.</summary>
+        internal const double LIST_RETRY_SECONDS = 10;
+
         private readonly SonolusSession _session;
         private readonly Func<IEnumerable<KeyValuePair<string, string>>, int, string, CancellationToken, UniTask<SonolusPage<SonolusLevel>>> _listLevels;
-        private readonly TextMeshProUGUI _title;
         private readonly TextMeshProUGUI _subtitle;
         private readonly TMP_InputField _search;
         private readonly Button _filter;
@@ -76,6 +78,7 @@ namespace OpenSekai.App.UI
         private int _pageCount;
         private bool _hasMore;
         private bool _loadingMore;
+        private double _retryListAfter;
         private bool _homeBuilt;
         private bool _advancedActive;
         private bool _shown = true;
@@ -100,7 +103,7 @@ namespace OpenSekai.App.UI
         {
             _session = session;
             _listLevels = listLevels ?? session.Client.ListLevelsAsync;
-            RectTransform bar = ServerWidgets.TopBar(Root, session.Title, screen.Back, screen.OpenSettings, out _title, out _subtitle, out float rightInset);
+            RectTransform bar = ServerWidgets.TopBar(Root, session.Title, screen.Back, screen.OpenSettings, out _, out _subtitle, out float rightInset);
             _subtitle.text = session.Address.Host + session.Address.Prefix;
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
             Vector2 right = new Vector2(1f, 0.5f);
@@ -319,12 +322,7 @@ namespace OpenSekai.App.UI
 
             try
             {
-                if (_session.Info == null)
-                {
-                    _session.Info = await _session.Client.GetServerInfoAsync(cancellationToken);
-                    _title.text = _session.Title;
-                }
-
+                // No /sonolus/info here: adding the server already asked it, and its title is the entry's name.
                 _session.LevelsInfo = await _session.Client.GetLevelsInfoAsync(cancellationToken);
                 _infoLoad?.Dispose();
                 _infoLoad = null;
@@ -449,6 +447,7 @@ namespace OpenSekai.App.UI
             _pageCount = 0;
             _hasMore = true;
             _loadingMore = false;
+            _retryListAfter = 0;
             _mode = mode;
             ApplyMode();
             _grid.SetItemCount(0);
@@ -523,6 +522,8 @@ namespace OpenSekai.App.UI
                 _listLoad?.Dispose();
                 _listLoad = null;
                 _loadingMore = false;
+                // Scrolling asks for the next page again only after a pause, not on every scroll event.
+                _retryListAfter = Time.realtimeSinceStartupAsDouble + LIST_RETRY_SECONDS;
                 string message = SonolusException.MessageOf(exception);
                 if (_results.Count == 0)
                 {
@@ -539,7 +540,8 @@ namespace OpenSekai.App.UI
 
         private void MaybeLoadMore()
         {
-            if (_mode == Mode.Home || _loadingMore || !_hasMore || _results.Count == 0)
+            if (_mode == Mode.Home || _loadingMore || !_hasMore || _results.Count == 0
+                || Time.realtimeSinceStartupAsDouble < _retryListAfter)
             {
                 return;
             }
@@ -570,7 +572,7 @@ namespace OpenSekai.App.UI
             }
             else if (error != null)
             {
-                text += "  ·  加载失败，滚动到底部重试";
+                text += "  ·  加载失败，稍后滚动到底部重试";
             }
             else if (!_hasMore && _results.Count > 0)
             {

@@ -16,8 +16,12 @@ namespace OpenSekai.App.UI
     /// SHA-1 when the bytes match the declared one (shared by every URL serving them), else under its
     /// endpoint and declaration (<see cref="SonolusCoverCache"/>); decoding, shrinking and the
     /// palette are then the library's own <see cref="JacketThumbnails"/>. Downloads are rate-limited
-    /// per host, requests for the same cover share one download, and a download is cancelled once
-    /// every caller that asked for it has cancelled.
+    /// per host, and requests for the same cover share one download: by its SHA-1 when it declares one,
+    /// so signed URLs and mirrors of the same bytes are one request. A download still waiting for its
+    /// turn is dropped once every caller has cancelled; one already sent runs to the end and is kept,
+    /// so a page hidden or a card scrolled away does not cost the server the request twice. Only
+    /// <see cref="Dispose"/> (leaving the server screens) aborts those. A cover that failed is not asked
+    /// for again for <see cref="FAILURE_MEMORY_SECONDS"/>.
     /// </summary>
     internal sealed class RemoteCovers : IDisposable
     {
@@ -30,6 +34,11 @@ namespace OpenSekai.App.UI
         /// <summary>Downloads that finish within this many seconds of each other share one trim of the cache.</summary>
         internal const double TRIM_DELAY_SECONDS = 2;
 
+        /// <summary>How long a cover that failed (an error, or bytes that are not an image) is not asked for again.</summary>
+        internal const double FAILURE_MEMORY_SECONDS = 300;
+
+        private static readonly Stopwatch _clock = Stopwatch.StartNew();
+
         private readonly string _directory;
         private readonly string _thumbnailDirectory;
         private readonly JacketThumbnails _small;
@@ -39,6 +48,8 @@ namespace OpenSekai.App.UI
         private readonly Dictionary<string, PendingDownload> _pending = new Dictionary<string, PendingDownload>();
         private readonly CancellationTokenSource _lifetime = new CancellationTokenSource();
         private readonly HashSet<string> _marked = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, double> _failedAt = new Dictionary<string, double>(StringComparer.Ordinal);
+        private readonly Func<double> _now;
         private string _lastStored;
         private bool _trimQueued;
         private bool _disposed;
@@ -56,7 +67,8 @@ namespace OpenSekai.App.UI
         {
             _directory = directory;
             _download = download ?? DownloadDefaultAsync;
-            _limiter = new CoverRateLimiter(now);
+            _now = now ?? (() => _clock.Elapsed.TotalSeconds);
+            _limiter = new CoverRateLimiter(_now);
             if (createThumbnails)
             {
                 _thumbnailDirectory = SonolusCoverCache.DefaultThumbnailDirectory;
@@ -190,12 +202,25 @@ namespace OpenSekai.App.UI
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (!_pending.TryGetValue(path, out PendingDownload pending))
+            // This address of the cover failed a moment ago: not asked again until the memory lapses.
+            if (_failedAt.TryGetValue(path, out double failedAt))
+            {
+                if (_now() - failedAt < FAILURE_MEMORY_SECONDS)
+                {
+                    return null;
+                }
+
+                _failedAt.Remove(path);
+            }
+
+            // The same bytes under another URL (a signed or mirrored address) share the download in flight.
+            string key = SonolusCoverCache.VerifiedPathOf(_directory, cover) ?? path;
+            if (!_pending.TryGetValue(key, out PendingDownload pending))
             {
                 pending = new PendingDownload(_lifetime.Token);
-                _pending[path] = pending;
+                _pending[key] = pending;
                 pending.Waiters = 1;
-                DownloadAsync(server, cover, path, pending).Forget();
+                DownloadAsync(server, cover, key, path, pending).Forget();
             }
             else
             {
@@ -209,11 +234,13 @@ namespace OpenSekai.App.UI
             finally
             {
                 pending.Waiters--;
-                if (pending.Waiters == 0 && !pending.Completion.Task.Status.IsCompleted())
+                // Nobody waits any more. A download not yet sent is dropped; one sent finishes and is kept, and a
+                // caller coming back meanwhile joins it.
+                if (pending.Waiters == 0 && !pending.Sent && !pending.Completion.Task.Status.IsCompleted())
                 {
-                    if (_pending.TryGetValue(path, out PendingDownload current) && ReferenceEquals(current, pending))
+                    if (_pending.TryGetValue(key, out PendingDownload current) && ReferenceEquals(current, pending))
                     {
-                        _pending.Remove(path);
+                        _pending.Remove(key);
                     }
 
                     pending.Cancel();
@@ -221,7 +248,8 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private async UniTaskVoid DownloadAsync(SonolusServerAddress server, SonolusSrl cover, string key, PendingDownload pending)
+        private async UniTaskVoid DownloadAsync(SonolusServerAddress server, SonolusSrl cover, string key, string path,
+            PendingDownload pending)
         {
             string result = null;
             string host = HostOf(server, cover);
@@ -252,9 +280,14 @@ namespace OpenSekai.App.UI
                 }
 
                 using IDisposable lease = await _limiter.EnterAsync(host, pending.Token);
+                pending.Sent = true;
                 byte[] bytes = await _download(server, cover, pending.Token);
                 pending.Token.ThrowIfCancellationRequested();
-                if (SonolusLevelInstaller.ImageExtension(bytes) != null)
+                if (SonolusLevelInstaller.ImageExtension(bytes) == null)
+                {
+                    Remember(path);
+                }
+                else
                 {
                     result = await UniTask.RunOnThreadPool(() =>
                     {
@@ -279,6 +312,10 @@ namespace OpenSekai.App.UI
             catch (Exception exception)
             {
                 Debug.LogWarning("[Sonolus] Cover download failed: " + exception.Message);
+                if (pending.Sent)
+                {
+                    Remember(path);
+                }
             }
             finally
             {
@@ -289,6 +326,15 @@ namespace OpenSekai.App.UI
 
                 pending.Dispose();
                 pending.Completion.TrySetResult(result);
+            }
+        }
+
+        // Only a request that went out is remembered: a cover dropped while it waited for its turn is asked for again.
+        private void Remember(string path)
+        {
+            if (!_disposed)
+            {
+                _failedAt[path] = _now();
             }
         }
 
@@ -351,6 +397,9 @@ namespace OpenSekai.App.UI
             internal UniTaskCompletionSource<string> Completion { get; } = new UniTaskCompletionSource<string>();
             internal CancellationToken Token => _cancellation.Token;
             internal int Waiters { get; set; }
+
+            /// <summary>The request has gone out: from then on only disposing the covers aborts it.</summary>
+            internal bool Sent { get; set; }
 
             internal void Cancel()
             {

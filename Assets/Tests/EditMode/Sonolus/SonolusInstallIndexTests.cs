@@ -448,6 +448,51 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             }
         });
 
+        // P3-8: a declaration that is not a SHA-1 cannot be checked. It counts as none: no mismatch prompt, no
+        // repair, and the cover the server pages kept is used instead of being downloaded again.
+        [UnityTest]
+        public IEnumerator ADeclarationThatIsNotASha1IsNotCheckedAndAsksForNoRepair() => UniTask.ToCoroutine(async () =>
+        {
+            var server = SonolusServerAddress.Parse("sonolus.sbuga.com");
+            var details = ServedLevel(server, out string rankKey, withCover: true,
+                chartHash: "sha256-" + new string('a', 64), coverHash: "cover-v2");
+            KeepCover(server, details, _servedCover);
+            try
+            {
+                SongPackage package = await InstallServedAsync(server, details,
+                    (_, _) => throw new AssertionException("there is nothing to compare against"));
+                Assert.That(CreateInstaller().StateOf(server, details.Level), Is.EqualTo(SonolusInstallState.Installed));
+                Assert.That(File.ReadAllBytes(Path.Combine(package.RootDirectory, "jacket.png")), Is.EqualTo(_servedCover),
+                    "the kept cover is used; asking the server for it fails this test");
+            }
+            finally
+            {
+                ForgetRank(rankKey);
+            }
+        });
+
+        // P3-9: a repair or an update that cannot get the cover keeps the jacket the copy had rather than none.
+        [UnityTest]
+        public IEnumerator ARepairThatCannotGetTheCoverKeepsTheJacketItHad() => UniTask.ToCoroutine(async () =>
+        {
+            var server = SonolusServerAddress.Parse("sonolus.sbuga.com");
+            var details = ServedLevel(server, out string rankKey, withCover: true);
+            try
+            {
+                await InstallServedAsync(server, details, (_, _) => UniTask.FromResult(true), _servedCover);
+                Assert.That(CreateInstaller().StateOf(server, details.Level), Is.EqualTo(SonolusInstallState.NeedsRepair));
+                if (Directory.Exists(CoverDirectory)) Directory.Delete(CoverDirectory, true);
+
+                SongPackage repaired = await InstallServedAsync(server, details, (_, _) => UniTask.FromResult(true),
+                    Encoding.ASCII.GetBytes("<html>not found</html>"));
+                Assert.That(File.ReadAllBytes(Path.Combine(repaired.RootDirectory, "jacket.png")), Is.EqualTo(_servedCover));
+            }
+            finally
+            {
+                ForgetRank(rankKey);
+            }
+        });
+
         private void KeepCover(SonolusServerAddress server, SonolusLevelDetails details, byte[] bytes)
         {
             string path = SonolusCoverCache.PathOf(CoverDirectory, server, details.Level.Cover);
@@ -497,7 +542,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         private static readonly byte[] _servedCover = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4 };
 
         private static SonolusLevelDetails ServedLevel(SonolusServerAddress server, out string rankKey, bool withCover = false,
-            string chartHash = DECLARED_CHART_HASH)
+            string chartHash = DECLARED_CHART_HASH, string coverHash = null)
         {
             string name = "mismatch-" + Guid.NewGuid().ToString("N");
             rankKey = ChartRankCache.SonolusKey(server, name);
@@ -511,7 +556,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
                     ["engine"] = new JObject { ["name"] = SonolusLevelInstaller.SUPPORTED_ENGINE },
                     ["data"] = new JObject { ["hash"] = chartHash, ["url"] = "/chart" },
                     ["bgm"] = new JObject { ["hash"] = SonolusLevelInstaller.Sha1Hex(_servedAudio), ["url"] = "/music" },
-                    ["cover"] = withCover ? new JObject { ["hash"] = SonolusLevelInstaller.Sha1Hex(_servedCover), ["url"] = "/cover" } : null
+                    ["cover"] = withCover ? new JObject { ["hash"] = coverHash ?? SonolusLevelInstaller.Sha1Hex(_servedCover), ["url"] = "/cover" } : null
                 }
             });
         }

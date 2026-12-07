@@ -147,13 +147,14 @@ namespace OpenSekai.Infrastructure.Packages
 
         internal static async UniTask<string> VerifyLocalAsync(SongPackage package, SonolusLevel level)
         {
-            if (string.IsNullOrEmpty(level.Data?.Hash)) return null;
+            string expected = level.Data?.Sha1;
+            if (expected == null) return null;
             return await UniTask.RunOnThreadPool(() =>
             {
                 using var file = File.OpenRead(package.ScorePath);
                 using var sha = SHA1.Create();
                 string actual = Hex(sha.ComputeHash(file));
-                if (!string.Equals(actual, level.Data.Hash, StringComparison.OrdinalIgnoreCase)) return null;
+                if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase)) return null;
                 file.Position = 0;
                 using var sha256 = SHA256.Create();
                 return Hex(sha256.ComputeHash(file));

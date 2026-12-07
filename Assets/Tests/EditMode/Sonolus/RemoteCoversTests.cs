@@ -88,45 +88,143 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(refilled, Is.EqualTo((int)RemoteCovers.RATE_PER_SECOND));
         }
 
-        [Test]
-        public void CancellingAllWaitersCancelsTheSharedDownloadAndAllowsRetry()
+        // P2-9: a request that went out is not thrown away because the page hid or the card scrolled off;
+        // only leaving the server screens (Dispose) aborts it.
+        [UnityTest]
+        public IEnumerator ASentDownloadOutlivesItsCallersAndALaterCallerJoinsIt() => UniTask.ToCoroutine(async () =>
         {
             var server = SonolusServerAddress.Parse("charts.test");
-            var cover = new SonolusSrl("abcdef0123456789abcdef0123456789abcdef01", "/covers/a.png");
+            byte[] png = Png(4);
+            var cover = new SonolusSrl(SonolusLevelInstaller.Sha1Hex(png), "/covers/a.png");
             var tokens = new List<CancellationToken>();
-            var pendingDownloads = new List<UniTaskCompletionSource<byte[]>>();
-
-            using var covers = new RemoteCovers(_tempDirectory, (_, _, token) =>
+            var sources = new List<UniTaskCompletionSource<byte[]>>();
+            var covers = new RemoteCovers(_tempDirectory, (_, _, token) =>
             {
                 tokens.Add(token);
                 var source = new UniTaskCompletionSource<byte[]>();
-                pendingDownloads.Add(source);
+                sources.Add(source);
+                return source.Task.AttachExternalCancellation(token);
+            }, () => _now);
+            try
+            {
+                using var firstCts = new CancellationTokenSource();
+                using var secondCts = new CancellationTokenSource();
+                UniTask<string> first = covers.FetchAsync(server, cover, firstCts.Token);
+                UniTask<string> second = covers.FetchAsync(server, cover, secondCts.Token);
+                Assert.That(tokens, Has.Count.EqualTo(1), "concurrent callers share one download");
+
+                firstCts.Cancel();
+                secondCts.Cancel();
+                Assert.Throws<OperationCanceledException>(() => first.GetAwaiter().GetResult());
+                Assert.Throws<OperationCanceledException>(() => second.GetAwaiter().GetResult());
+                Assert.That(tokens[0].IsCancellationRequested, Is.False, "a request already sent keeps running");
+
+                UniTask<string> third = covers.FetchAsync(server, cover, default);
+                Assert.That(tokens, Has.Count.EqualTo(1), "a caller coming back joins the request in flight");
+                sources[0].TrySetResult(png);
+                Assert.That(await third, Is.EqualTo(SonolusCoverCache.VerifiedPathOf(_tempDirectory, cover)));
+
+                var other = new SonolusSrl(SonolusLevelInstaller.Sha1Hex(Png(5)), "/covers/b.png");
+                UniTask<string> left = covers.FetchAsync(server, other, default);
+                Assert.That(tokens, Has.Count.EqualTo(2));
+                covers.Dispose();
+                Assert.That(tokens[1].IsCancellationRequested, Is.True, "leaving the server screens aborts what is in flight");
+                Assert.That(await left, Is.Null);
+            }
+            finally
+            {
+                covers.Dispose();
+            }
+        });
+
+        // A download still waiting for its turn has cost the server nothing: it is dropped when nobody waits.
+        [UnityTest]
+        public IEnumerator ADownloadWaitingForItsTurnIsDroppedWhenEveryCallerCancels() => UniTask.ToCoroutine(async () =>
+        {
+            var server = SonolusServerAddress.Parse("charts.test");
+            var urls = new List<string>();
+            var sources = new List<UniTaskCompletionSource<byte[]>>();
+            using var covers = new RemoteCovers(_tempDirectory, (_, cover, token) =>
+            {
+                urls.Add(cover.Url);
+                var source = new UniTaskCompletionSource<byte[]>();
+                sources.Add(source);
                 return source.Task.AttachExternalCancellation(token);
             }, () => _now);
 
-            using var firstCts = new CancellationTokenSource();
-            using var secondCts = new CancellationTokenSource();
-            UniTask<string> first = covers.FetchAsync(server, cover, firstCts.Token);
-            UniTask<string> second = covers.FetchAsync(server, cover, secondCts.Token);
+            for (int i = 0; i < RemoteCovers.MAX_PARALLEL; i++)
+            {
+                covers.FetchAsync(server, new SonolusSrl(null, "/covers/busy" + i + ".png"), default).Forget();
+            }
 
-            Assert.That(tokens, Has.Count.EqualTo(1), "concurrent callers share one download");
-            Assert.That(tokens[0].IsCancellationRequested, Is.False);
+            using var waitingCts = new CancellationTokenSource();
+            UniTask<string> waiting = covers.FetchAsync(server, new SonolusSrl(null, "/covers/waiting.png"), waitingCts.Token);
+            Assert.That(urls, Has.Count.EqualTo(RemoteCovers.MAX_PARALLEL), "the host's slots are full");
+            waitingCts.Cancel();
+            Assert.Throws<OperationCanceledException>(() => waiting.GetAwaiter().GetResult());
 
-            firstCts.Cancel();
-            Assert.Throws<OperationCanceledException>(() => first.GetAwaiter().GetResult());
-            Assert.That(tokens[0].IsCancellationRequested, Is.False, "another caller is still waiting");
+            foreach (UniTaskCompletionSource<byte[]> source in sources.ToArray())
+            {
+                source.TrySetResult(Png(6));
+            }
 
-            secondCts.Cancel();
-            Assert.Throws<OperationCanceledException>(() => second.GetAwaiter().GetResult());
-            Assert.That(tokens[0].IsCancellationRequested, Is.True, "download cancels once every caller cancels");
+            await UniTask.DelayFrame(5);
+            Assert.That(urls, Has.No.Member("/covers/waiting.png"), "a cover nobody waits for any more is not requested");
+        });
 
-            using var thirdCts = new CancellationTokenSource();
-            UniTask<string> third = covers.FetchAsync(server, cover, thirdCts.Token);
-            Assert.That(tokens, Has.Count.EqualTo(2), "a later caller starts a fresh download");
-            Assert.That(tokens[1].IsCancellationRequested, Is.False);
-            thirdCts.Cancel();
-            Assert.Throws<OperationCanceledException>(() => third.GetAwaiter().GetResult());
-        }
+        // P2-7: signed or mirrored URLs of the same bytes in flight together are one request.
+        [UnityTest]
+        public IEnumerator ConcurrentUrlsOfTheSameSha1ShareOneDownload() => UniTask.ToCoroutine(async () =>
+        {
+            byte[] png = Png(7);
+            string sha1 = SonolusLevelInstaller.Sha1Hex(png);
+            var source = new UniTaskCompletionSource<byte[]>();
+            int downloads = 0;
+            using var covers = new RemoteCovers(_tempDirectory, (_, _, token) =>
+            {
+                downloads++;
+                return source.Task.AttachExternalCancellation(token);
+            }, () => _now);
+
+            UniTask<string> first = covers.FetchAsync(SonolusServerAddress.Parse("charts.test"),
+                new SonolusSrl(sha1, "/covers/a.png?signature=1"), default);
+            UniTask<string> second = covers.FetchAsync(SonolusServerAddress.Parse("mirror.test"),
+                new SonolusSrl(sha1, "/covers/a.png?signature=2"), default);
+            Assert.That(downloads, Is.EqualTo(1));
+            source.TrySetResult(png);
+            string path = await first;
+            Assert.That(await second, Is.EqualTo(path));
+            Assert.That(path, Is.EqualTo(SonolusCoverCache.VerifiedPathOf(_tempDirectory, new SonolusSrl(sha1, "/x"))));
+        });
+
+        // P2-14: a cover that failed is not asked for again on every bind, until the memory lapses.
+        [UnityTest]
+        public IEnumerator AFailedCoverIsNotAskedForAgainForAWhile() => UniTask.ToCoroutine(async () =>
+        {
+            var server = SonolusServerAddress.Parse("charts.test");
+            var broken = new SonolusSrl(null, "/covers/broken.png");
+            var html = new SonolusSrl(null, "/covers/page.png");
+            int downloads = 0;
+            using var covers = new RemoteCovers(_tempDirectory, (_, cover, _) =>
+            {
+                downloads++;
+                return ReferenceEquals(cover, broken)
+                    ? UniTask.FromException<byte[]>(new SonolusException("404", 404))
+                    : UniTask.FromResult(new byte[] { (byte)'<', (byte)'h', (byte)'t', (byte)'m', (byte)'l' });
+            }, () => _now);
+
+            Assert.That(await covers.FetchAsync(server, broken, default), Is.Null);
+            Assert.That(await covers.FetchAsync(server, html, default), Is.Null);
+            Assert.That(downloads, Is.EqualTo(2));
+
+            Assert.That(await covers.FetchAsync(server, broken, default), Is.Null);
+            Assert.That(await covers.FetchAsync(server, html, default), Is.Null);
+            Assert.That(downloads, Is.EqualTo(2), "failed covers are not requested again at once");
+
+            _now += RemoteCovers.FAILURE_MEMORY_SECONDS + 1;
+            Assert.That(await covers.FetchAsync(server, broken, default), Is.Null);
+            Assert.That(downloads, Is.EqualTo(3), "after a while a failed cover is asked for once more");
+        });
 
         [Test]
         public void CachedCoverOnDiskBypassesDownloaderAndRateLimiter()

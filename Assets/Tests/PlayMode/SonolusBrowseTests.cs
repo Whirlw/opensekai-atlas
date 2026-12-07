@@ -541,7 +541,14 @@ namespace OpenSekai.Tests.PlayMode
                 yield return null;
 
                 Assert.That(requested.Count, Is.EqualTo(initialCount), "fast scroll does not start new cover requests");
-                Assert.That(initialTokens.All(t => t.IsCancellationRequested), Is.True, "in-flight requests cancel on fast scroll");
+                Assert.That(initialTokens.Any(t => t.IsCancellationRequested), Is.False,
+                    "covers already sent keep downloading through a fast scroll, so coming back needs no new request");
+
+                // Let the sent downloads finish so the visible cards get their turn.
+                foreach (UniTaskCompletionSource<byte[]> source in pending.ToList())
+                {
+                    source.TrySetResult(Array.Empty<byte>());
+                }
 
                 // Stop scrolling and wait for the settle delay.
                 scroll.velocity = Vector2.zero;

@@ -692,9 +692,8 @@ namespace OpenSekai.App.UI
         internal ServerEntry Entry { get; }
         internal SonolusServerAddress Address { get; }
         internal SonolusClient Client { get; }
-        internal SonolusServerInfo Info { get; set; }
         internal SonolusLevelsInfo LevelsInfo { get; set; }
 
-        internal string Title => !string.IsNullOrWhiteSpace(Info?.Title) ? Info.Title : Entry.Name;
+        internal string Title => Entry.Name;
     }
 }

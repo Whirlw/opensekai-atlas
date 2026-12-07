@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Text;
 using System.Threading;
 using Cysharp.Threading.Tasks;
@@ -226,47 +227,82 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
         }
 
-        internal async UniTask<(AudioClip Clip, byte[] Data)> DownloadAudioAsync(
-            SonolusSrl resource, long maxBytes, Action<float> progress, CancellationToken cancellationToken)
+        /// <summary>
+        /// Downloads a resource straight into <paramref name="path"/>, so large music is never held in managed memory.
+        /// The file is removed when the download fails or is cancelled.
+        /// </summary>
+        internal async UniTask DownloadToFileAsync(
+            SonolusSrl resource, string path, long maxBytes, Action<float> progress, CancellationToken cancellationToken)
         {
             string url = resource != null ? Address.Resolve(resource.Url) : null;
-            if (url == null) throw new SonolusException("服务器没有提供有效的 HTTPS 音频地址。");
+            if (url == null)
+            {
+                throw new SonolusException("服务器没有提供该资源，或资源地址不是 HTTPS。");
+            }
 
-            AudioType type = await ProbeAudioTypeAsync(url, maxBytes, cancellationToken);
-            if (type == AudioType.UNKNOWN)
-                throw new SonolusException("音乐格式无法识别（仅支持 MP3 / OGG / WAV）。");
-
-            using var request = UnityWebRequestMultimedia.GetAudioClip(url, type);
-            request.timeout = DOWNLOAD_TIMEOUT_SECONDS;
-            await SendAsync(request, maxBytes, progress, cancellationToken);
-            byte[] data = request.downloadHandler.data;
-            if (AudioTypeOf(data) != type)
-                throw new SonolusException("服务器返回的音乐与文件头不一致，请重试。");
-
-            AudioClip clip = DownloadHandlerAudioClip.GetContent(request);
-            if (clip == null) throw new SonolusException("无法解码服务器音频。");
-            return (clip, data);
-        }
-
-        // Sonolus audio URLs are often content hashes. FMOD cannot reliably infer the format
-        // from an extensionless URL with AudioType.UNKNOWN, especially on mobile.
-        private static async UniTask<AudioType> ProbeAudioTypeAsync(
-            string url, long maxBytes, CancellationToken cancellationToken)
-        {
-            var header = new AudioHeaderDownload();
-            using var request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbGET, header, null);
-            request.timeout = JSON_TIMEOUT_SECONDS;
             try
             {
-                await SendAsync(request, maxBytes, null, cancellationToken);
+                using var request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbGET,
+                    new DownloadHandlerFile(path) { removeFileOnAbort = true }, null);
+                request.timeout = DOWNLOAD_TIMEOUT_SECONDS;
+                await SendAsync(request, maxBytes, progress, cancellationToken);
             }
-            catch (SonolusException) when (header.StoppedAfterHeader
-                && request.responseCode >= 200 && request.responseCode < 300)
+            catch
             {
-                // The handler declines the remaining body once it has the signature.
+                TryDelete(path);
+                throw;
             }
+        }
 
-            return header.Type;
+        /// <summary>
+        /// The level's music for playing without installing: one request, written to <paramref name="path"/> and
+        /// decoded from there by the format its header names (Sonolus URLs are often extensionless content hashes, and
+        /// FMOD cannot reliably infer the format from them, especially on mobile). The file is removed afterwards.
+        /// </summary>
+        internal async UniTask<(AudioClip Clip, byte[] Data)> DownloadAudioAsync(
+            SonolusSrl resource, string path, long maxBytes, Action<float> progress, CancellationToken cancellationToken)
+        {
+            if (resource == null || Address.Resolve(resource.Url) == null)
+                throw new SonolusException("服务器没有提供有效的 HTTPS 音频地址。");
+
+            try
+            {
+                await DownloadToFileAsync(resource, path, maxBytes, progress, cancellationToken);
+                byte[] data = await UniTask.RunOnThreadPool(() => File.ReadAllBytes(path), cancellationToken: cancellationToken);
+                AudioType type = AudioTypeOf(data);
+                if (type == AudioType.UNKNOWN)
+                    throw new SonolusException("音乐格式无法识别（仅支持 MP3 / OGG / WAV）。");
+
+                // A local file: decoded without a second request and without the server gate.
+                using var request = UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri, type);
+                try
+                {
+                    await request.SendWebRequest().WithCancellation(cancellationToken);
+                }
+                catch (UnityWebRequestException)
+                {
+                    throw new SonolusException("无法解码服务器音频。");
+                }
+
+                AudioClip clip = DownloadHandlerAudioClip.GetContent(request);
+                if (clip == null) throw new SonolusException("无法解码服务器音频。");
+                return (clip, data);
+            }
+            finally
+            {
+                TryDelete(path);
+            }
+        }
+
+        private static void TryDelete(string path)
+        {
+            try
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+            }
         }
 
         internal static AudioType AudioTypeOf(byte[] header) => SonolusLevelInstaller.AudioExtension(header) switch
@@ -276,27 +312,6 @@ namespace OpenSekai.Infrastructure.Sonolus
             ".wav" => AudioType.WAV,
             _ => AudioType.UNKNOWN
         };
-
-        private sealed class AudioHeaderDownload : DownloadHandlerScript
-        {
-            private readonly byte[] _header = new byte[12];
-            private int _length;
-
-            internal AudioHeaderDownload() : base(new byte[4096]) { }
-
-            internal AudioType Type => _length == _header.Length ? AudioTypeOf(_header) : AudioType.UNKNOWN;
-            internal bool StoppedAfterHeader { get; private set; }
-
-            protected override bool ReceiveData(byte[] data, int dataLength)
-            {
-                if (dataLength == 0) return true;
-                int copied = Math.Min(_header.Length - _length, dataLength);
-                Array.Copy(data, 0, _header, _length, copied);
-                _length += copied;
-                StoppedAfterHeader = copied < dataLength;
-                return !StoppedAfterHeader;
-            }
-        }
 
         private async UniTask<JToken> GetJsonAsync(
             string path, List<KeyValuePair<string, string>> query, CancellationToken cancellationToken)
@@ -397,7 +412,9 @@ namespace OpenSekai.Infrastructure.Sonolus
                 throw SonolusException.InvalidResponse("请求失败：" + request.error);
             }
 
-            if (request.downloadedBytes > (ulong)maxBytes || request.downloadHandler.nativeData.Length > maxBytes)
+            // A file download keeps no bytes in memory to measure; its received count is the size.
+            long held = request.downloadHandler is DownloadHandlerFile ? 0 : request.downloadHandler.nativeData.Length;
+            if (request.downloadedBytes > (ulong)maxBytes || held > maxBytes)
             {
                 throw SonolusException.InvalidResponse("资源超过大小限制（" + FormatBytes(maxBytes) + "）。");
             }
