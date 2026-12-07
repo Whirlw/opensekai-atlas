@@ -43,7 +43,7 @@ namespace OpenSekai.App.UI
         /// <summary>The page in view, or the one a turn is heading to.</summary>
         internal int Page => _page;
 
-        /// <summary>Whether the run has a 延迟统计 page: a manual run that produced a score.</summary>
+        /// <summary>Whether the run has sampled hit offsets to show.</summary>
         internal bool HasTimingPage => _paged;
 
         internal ResultTimingView Timing => _timing;
@@ -86,7 +86,7 @@ namespace OpenSekai.App.UI
         /// <summary>A new run starts on 总评, with the timing page bound and its bars down.</summary>
         private void BindPages(PlayResult result)
         {
-            _paged = result.HasScore && !result.IsAuto;
+            _paged = result.HasScore && !result.IsAuto && result.Timing?.IsEmpty == false;
             _pageTabs.Root.gameObject.SetActive(_paged);
             _timing.Bind(result);
             EndSwipe();
