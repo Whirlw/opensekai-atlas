@@ -19,7 +19,9 @@ namespace OpenSekai.App.UI
     /// </summary>
     internal sealed class SonolusPreviewPlayer : MonoBehaviour
     {
-        private const long MAX_BYTES = 24L * 1024 * 1024;
+        // Previews are usually under 1 MiB; 4 MiB leaves room yet holds no whole song, so a server that serves its
+        // music as the preview cannot make every visit to the page download it (P2-12).
+        internal const long MAX_BYTES = 4L * 1024 * 1024;
         private const float FADE = 0.4f;
 
         private AudioSource _source;

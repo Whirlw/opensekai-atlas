@@ -50,6 +50,24 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(error, Is.Not.Empty);
         }
 
+        // P2-12: a preview that is the level's music under another name is no preview.
+        [TestCase("/music", null, "/music", null, false)]
+        [TestCase("/music?v=2", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "/music", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false)]
+        [TestCase("/preview", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "/music", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", true)]
+        [TestCase("/preview", "v1", "/music", "v1", true)]
+        public void APreviewThatIsTheMusicIsNoPreview(string previewUrl, string previewHash, string bgmUrl, string bgmHash, bool kept)
+        {
+            SonolusLevel level = SonolusLevel.From(new JObject
+            {
+                ["name"] = "level",
+                ["bgm"] = new JObject { ["url"] = bgmUrl, ["hash"] = bgmHash },
+                ["preview"] = new JObject { ["url"] = previewUrl, ["hash"] = previewHash }
+            });
+
+            Assert.That(level.Preview != null, Is.EqualTo(kept));
+            Assert.That(level.Bgm.Url, Is.EqualTo(bgmUrl));
+        }
+
         [Test]
         public void EndpointsHangOffThePrefixAndEncodeTheQuery()
         {

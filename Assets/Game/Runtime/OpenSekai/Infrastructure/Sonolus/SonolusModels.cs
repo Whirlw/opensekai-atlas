@@ -130,6 +130,10 @@ namespace OpenSekai.Infrastructure.Sonolus
         public int EngineVersion { get; private set; }
         public SonolusSrl Cover { get; private set; }
         public SonolusSrl Bgm { get; private set; }
+        /// <summary>
+        /// The preview clip; null when there is none, or when it is the level's music under another name (the same
+        /// URL or the same SHA-1): the whole song is not downloaded to listen to (P2-12).
+        /// </summary>
         public SonolusSrl Preview { get; private set; }
         public SonolusSrl Data { get; private set; }
 
@@ -155,6 +159,8 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
 
             var engine = value["engine"] as JObject;
+            SonolusSrl bgm = SonolusSrl.From(value["bgm"]);
+            SonolusSrl preview = SonolusSrl.From(value["preview"]);
             return new SonolusLevel
             {
                 Name = name,
@@ -169,11 +175,18 @@ namespace OpenSekai.Infrastructure.Sonolus
                 EngineTitle = engine != null ? Json.String(engine, "title") : null,
                 EngineVersion = engine != null ? (int)Json.Number(engine, "version") : 0,
                 Cover = SonolusSrl.From(value["cover"]),
-                Bgm = SonolusSrl.From(value["bgm"]),
-                Preview = SonolusSrl.From(value["preview"]),
+                Bgm = bgm,
+                Preview = IsTheMusic(preview, bgm) ? null : preview,
                 Data = SonolusSrl.From(value["data"]),
                 Raw = value
             };
+        }
+
+        private static bool IsTheMusic(SonolusSrl preview, SonolusSrl bgm)
+        {
+            if (preview == null || bgm == null) return false;
+            return string.Equals(preview.Url, bgm.Url, StringComparison.Ordinal)
+                || preview.Sha1 != null && preview.Sha1 == bgm.Sha1;
         }
 
         internal static List<SonolusLevel> ListFrom(JToken token)
