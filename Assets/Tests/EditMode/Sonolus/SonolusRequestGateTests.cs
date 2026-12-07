@@ -174,14 +174,45 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.Throws<SonolusException>(() => SonolusClient.RedirectTarget(from, "http://cdn.test/a.png"));
             Assert.Throws<SonolusException>(() => SonolusClient.RedirectTarget(from, "ftp://cdn.test/a.png"));
             Assert.Throws<SonolusException>(() => SonolusClient.RedirectTarget(from, null));
+            Assert.Throws<SonolusException>(() => SonolusClient.RedirectTarget(from, "https:///x"), "an address with no host");
         }
 
-        private static async UniTask<string> Send(string url, SonolusRequestGate gate)
+        // review-check: the time limit is the download's too. Each hop alone fits in it; the two together do not.
+        [UnityTest]
+        public IEnumerator RedirectsShareOneTimeLimit() => UniTask.ToCoroutine(async () =>
+        {
+            using var cdn = new LocalServer(path =>
+            {
+                Thread.Sleep(1500);
+                return Ok("cover");
+            });
+            using var api = new LocalServer(path =>
+            {
+                Thread.Sleep(1500);
+                return Redirect(cdn.Url("/cover"));
+            });
+
+            SonolusException refused = null;
+            try
+            {
+                await Send(api.Url("/cover"), Gate(), timeout: 2);
+            }
+            catch (SonolusException exception)
+            {
+                refused = exception;
+            }
+
+            Assert.That(refused, Is.Not.Null, "1.5 s and 1.5 s is past a 2 s limit");
+            Assert.That(refused.IsTooLarge, Is.False);
+            Assert.That(api.Requests, Is.EqualTo(1));
+        });
+
+        private static async UniTask<string> Send(string url, SonolusRequestGate gate, int timeout = 10)
         {
             using UnityWebRequest request = await SonolusClient.SendAsync(url, hop =>
             {
                 UnityWebRequest get = UnityWebRequest.Get(hop);
-                get.timeout = 10;
+                get.timeout = timeout;
                 return get;
             }, 1024, null, default, gate);
             return request.downloadHandler.text;

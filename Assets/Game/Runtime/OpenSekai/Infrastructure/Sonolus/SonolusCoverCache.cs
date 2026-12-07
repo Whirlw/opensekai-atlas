@@ -75,7 +75,9 @@ namespace OpenSekai.Infrastructure.Sonolus
         internal static string AdoptLegacy(string directory, SonolusServerAddress server, SonolusSrl cover, Func<byte[], bool> usable = null)
         {
             string verified = VerifiedPathOf(directory, cover);
-            return AdoptLegacyFile(LegacyPathOf(directory, cover, ".img"), verified, cover, usable: usable)
+            // A bare hash that is not a SHA-1 cannot vouch for the bytes: they move to the cover's own unverified name.
+            string unverified = cover?.Sha1 == null ? PathOf(directory, server, cover) : null;
+            return AdoptLegacyFile(LegacyPathOf(directory, cover, ".img"), verified, cover, unverified, usable)
                 ?? AdoptLegacyFile(LegacyUrlPathOf(directory, server, cover), verified, cover, PathOf(directory, server, cover), usable);
         }
 
@@ -84,11 +86,17 @@ namespace OpenSekai.Infrastructure.Sonolus
             LegacyPathOf(directory, cover, ".img") is string byHash && File.Exists(byHash)
             || LegacyUrlPathOf(directory, server, cover) is string byUrl && File.Exists(byUrl);
 
-        /// <summary>The name the 1.1.3 caches gave a file with this SHA-1; null when it declares none.</summary>
-        internal static string LegacyPathOf(string directory, SonolusSrl cover, string extension)
+        /// <summary>
+        /// The name the 1.1.3 caches gave a file by its declared hash: any hash of hex digits, lowercased, between 16 and
+        /// 128 of them for a cover (<paramref name="cover"/>) and of any length for a preview clip. Not only a SHA-1: a
+        /// 64-digit hash was named the same way. Null when the resource was named by its URL instead.
+        /// </summary>
+        internal static string LegacyPathOf(string directory, SonolusSrl resource, string extension, bool cover = true)
         {
-            string sha1 = cover?.Sha1;
-            return directory == null || sha1 == null ? null : Path.Combine(directory, sha1 + extension);
+            string hash = resource?.Hash;
+            if (directory == null || string.IsNullOrEmpty(hash) || !hash.All(Uri.IsHexDigit)) return null;
+            if (cover && (hash.Length < 16 || hash.Length > 128)) return null;
+            return Path.Combine(directory, hash.ToLowerInvariant() + extension);
         }
 
         /// <summary>
@@ -241,6 +249,8 @@ namespace OpenSekai.Infrastructure.Sonolus
                 var thumbnails = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
                 if (thumbnailDirectory != null && thumbnailsOf != null && Directory.Exists(thumbnailDirectory))
                 {
+                    // Thumbnails are written the same way, so an interrupted one leaves the same kind of file.
+                    DeleteStaleTemporaries(thumbnailDirectory);
                     var owned = new HashSet<string>(covers.SelectMany(cover => cover.Thumbnails), StringComparer.OrdinalIgnoreCase);
                     foreach (FileInfo file in new DirectoryInfo(thumbnailDirectory).GetFiles(THUMBNAIL_PATTERN))
                     {

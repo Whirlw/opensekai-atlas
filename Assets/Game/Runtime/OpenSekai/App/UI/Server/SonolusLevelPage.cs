@@ -93,6 +93,7 @@ namespace OpenSekai.App.UI
         private bool _recordsMore;
         private Button _recordsMoreButton;
         private int _recordCount;
+        private bool _previewByHand;
 
         /// <summary>Each leaderboard's first page as shown, for this level page's life.</summary>
         private readonly Dictionary<string, KeptRecords> _firstRecords = new Dictionary<string, KeptRecords>(StringComparer.Ordinal);
@@ -161,6 +162,8 @@ namespace OpenSekai.App.UI
             _progressFill.rectTransform.offsetMax = Vector2.zero;
             _progressTrack.gameObject.SetActive(false);
             _state = LibraryWidgets.Label("State", left, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
+            // Its reasons quote the server's engine title (P3-23).
+            _state.richText = false;
             _state.textWrappingMode = TextWrappingModes.Normal;
             _state.overflowMode = TextOverflowModes.Ellipsis;
             _state.maxVisibleLines = 2;
@@ -857,6 +860,7 @@ namespace OpenSekai.App.UI
             if (preview.IsPlaying || preview.IsLoading)
             {
                 UiSound.Play(UiCue.Press);
+                _previewByHand = false;
                 preview.Stop();
                 OnPreviewState(false);
                 return;
@@ -870,12 +874,24 @@ namespace OpenSekai.App.UI
             }
 
             UiSound.Play(UiCue.Press);
+            _previewByHand = true;
             preview.Play(_session.Address, _level);
             ServerWidgets.SetLabelledButton(_preview, "加载试听…", LibraryIcon.Wave, LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
         }
 
         private void OnPreviewState(bool playing)
         {
+            // A preview asked for by hand that could not start says why; the one that starts by itself stays quiet.
+            if (!playing && _previewByHand && _presented && Screen.Preview.LastFailure != null && !Screen.Preview.IsLoading)
+            {
+                Screen.ShowToast("无法试听：" + Screen.Preview.LastFailure);
+            }
+
+            if (!playing)
+            {
+                _previewByHand = false;
+            }
+
             if (playing)
             {
                 ServerWidgets.SetLabelledButton(_preview, "停止试听", LibraryIcon.Close, LibraryTheme.Colors.ControlActive, _accent);

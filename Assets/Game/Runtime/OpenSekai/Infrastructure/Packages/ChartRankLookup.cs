@@ -146,17 +146,26 @@ namespace OpenSekai.Infrastructure.Packages
         internal static string CachedLabel(SongPackageItem item) => item.RankKey == null ? UNRANKED
             : Label(ChartRankCache.Read(item.RankKey), item.ScoreKey, item.Entry.Manifest.playLevel);
 
+        /// <summary>
+        /// The installed chart's score key when it is the chart the server names; null when it is not. A level that
+        /// declares no SHA-1 (none, or a value that is not one) is taken as it is, as installing it was: there is nothing
+        /// to check it against, and a new and an old copy of it must not read differently (Ranked against Unranked).
+        /// </summary>
         internal static async UniTask<string> VerifyLocalAsync(SongPackage package, SonolusLevel level)
         {
-            string expected = level.Data?.Sha1;
-            if (expected == null) return null;
+            if (level.Data == null) return null;
+            string expected = level.Data.Sha1;
             return await UniTask.RunOnThreadPool(() =>
             {
                 using var file = File.OpenRead(package.ScorePath);
-                using var sha = SHA1.Create();
-                string actual = Hex(sha.ComputeHash(file));
-                if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase)) return null;
-                file.Position = 0;
+                if (expected != null)
+                {
+                    using var sha = SHA1.Create();
+                    string actual = Hex(sha.ComputeHash(file));
+                    if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase)) return null;
+                    file.Position = 0;
+                }
+
                 using var sha256 = SHA256.Create();
                 return Hex(sha256.ComputeHash(file));
             });

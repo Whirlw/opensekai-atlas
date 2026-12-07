@@ -508,6 +508,11 @@ namespace OpenSekai.Tests.EditMode.Sonolus
                 Assert.That(CreateInstaller().StateOf(server, details.Level), Is.EqualTo(SonolusInstallState.Installed));
                 Assert.That(File.ReadAllBytes(Path.Combine(package.RootDirectory, "jacket.png")), Is.EqualTo(_servedCover),
                     "the kept cover is used; asking the server for it fails this test");
+                // review-check: the Ranked check takes it as installing did, so a new and an old copy read the same.
+                string scoreKey;
+                using (var sha256 = System.Security.Cryptography.SHA256.Create())
+                    scoreKey = BitConverter.ToString(sha256.ComputeHash(File.ReadAllBytes(package.ScorePath))).Replace("-", "").ToLowerInvariant();
+                Assert.That(await ChartRankLookup.VerifyLocalAsync(package, details.Level), Is.EqualTo(scoreKey));
             }
             finally
             {
@@ -529,6 +534,32 @@ namespace OpenSekai.Tests.EditMode.Sonolus
 
                 SongPackage repaired = await InstallServedAsync(server, details, (_, _) => UniTask.FromResult(true),
                     Encoding.ASCII.GetBytes("<html>not found</html>"));
+                Assert.That(File.ReadAllBytes(Path.Combine(repaired.RootDirectory, "jacket.png")), Is.EqualTo(_servedCover));
+            }
+            finally
+            {
+                ForgetRank(rankKey);
+            }
+        });
+
+        // P3-9 (review-check): the fallback itself. The jacket is not the cover the level names, so the repair asks
+        // for the cover; what comes back is not an image, and the jacket the copy had is kept rather than none.
+        [UnityTest]
+        public IEnumerator ARepairWhoseCoverDownloadFailsFallsBackToTheJacketItHad() => UniTask.ToCoroutine(async () =>
+        {
+            var server = SonolusServerAddress.Parse("sonolus.sbuga.com");
+            var details = ServedLevel(server, out string rankKey, withCover: true,
+                coverHash: SonolusLevelInstaller.Sha1Hex(new byte[] { 1, 2, 3 }));
+            try
+            {
+                await InstallServedAsync(server, details, (_, _) => UniTask.FromResult(true), _servedCover);
+                Assert.That(CreateInstaller().StateOf(server, details.Level), Is.EqualTo(SonolusInstallState.NeedsRepair));
+                if (Directory.Exists(CoverDirectory)) Directory.Delete(CoverDirectory, true);
+
+                var requests = new List<string>();
+                SongPackage repaired = await InstallServedAsync(server, details, (_, _) => UniTask.FromResult(true),
+                    Encoding.ASCII.GetBytes("<html>not found</html>"), requests: requests);
+                Assert.That(requests, Does.Contain("/cover"), "a jacket that is not the named cover is not reused as it is");
                 Assert.That(File.ReadAllBytes(Path.Combine(repaired.RootDirectory, "jacket.png")), Is.EqualTo(_servedCover));
             }
             finally

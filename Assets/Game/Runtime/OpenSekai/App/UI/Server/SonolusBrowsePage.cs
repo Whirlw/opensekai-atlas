@@ -131,6 +131,8 @@ namespace OpenSekai.App.UI
             _filterDot.raycastTarget = false;
             LibraryWidgets.Place(_filterDot.rectTransform, new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-18f, -16f), new Vector2(12f, 12f));
             _filterDot.enabled = false;
+            // Shown once the level home page names an advanced search; not after it failed to load.
+            _filter.gameObject.SetActive(FindAdvancedSearch() != null);
 
             _search = LibraryWidgets.TextField("Search", bar, height, "搜索谱面", LibraryIcon.Search);
             _search.characterLimit = 100;
@@ -307,6 +309,7 @@ namespace OpenSekai.App.UI
             {
                 _session.LevelsInfo = null;
                 _homeBuilt = false;
+                _filter.gameObject.SetActive(false);
                 LoadInfo();
             }
             else
@@ -364,6 +367,7 @@ namespace OpenSekai.App.UI
                 // next visit or retry asks again instead of building on it.
                 _session.LevelsInfo = null;
                 _homeBuilt = false;
+                _filter.gameObject.SetActive(false);
                 string message = SonolusException.MessageOf(exception);
                 if (_mode == Mode.Home)
                 {
@@ -580,7 +584,10 @@ namespace OpenSekai.App.UI
             }
 
             string text = _results.Count + " 首";
-            if (_pageCount > 0)
+            // Paging that stopped before the server's last page (nothing new, a cursor that did not move, the list
+            // limit) shows no page count: "page 2 of 100000, all loaded" would contradict itself.
+            bool stoppedEarly = !_hasMore && _nextPage < _pageCount;
+            if (_pageCount > 0 && !stoppedEarly)
             {
                 text += "  ·  第 " + Mathf.Min(_nextPage, _pageCount) + " / " + _pageCount + " 页";
             }
@@ -592,6 +599,10 @@ namespace OpenSekai.App.UI
             else if (error != null)
             {
                 text += "  ·  加载失败，稍后滚动到底部重试";
+            }
+            else if (!_hasMore && _results.Count >= SonolusLimits.LIST_ITEMS)
+            {
+                text += "  ·  只列出前 " + SonolusLimits.LIST_ITEMS + " 首，请用搜索缩小范围";
             }
             else if (!_hasMore && _results.Count > 0)
             {

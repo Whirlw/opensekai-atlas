@@ -133,6 +133,53 @@
 - **唯一真机风险**：Android 的 `UnityWebRequest` 在 `redirectLimit = 0` 时是否同样给出 `responseCode` 与 `Location`。文档已标待真机；若不给，所有重定向会以连接错误收场，签名 URL 的下载会失败。这是本轮最需要真机确认的一点。
 - 三处行为变更需产品确认（都合规）：顶栏标题改用玩家命名；首页栏目超 20 条不可达且无「查看全部」；被 WAF 403/503 挡住的普通网站现在加不进来（方案取舍，应写进使用指南）。
 
+## 六、复核与处理
+
+逐条回到代码复核，结论与处理如下。发布前修的 4 条、跟修的 10 条全部成立，都已修复；第四节的测试缺口除了 10 秒冷却都补了用例。
+
+### 发布前修
+
+| 条目 | 复核 | 处理 |
+| --- | --- | --- |
+| 1 重定向逐跳重算预算 | 成立 | `SendAsync` 为整次下载建一个 `Allowance`：第一跳按请求自己的超时定截止时间，后面每一跳只拿剩余秒数，没有剩余就不发；重定向读到的字节从后续各跳的上限里扣。用例 `RedirectsShareOneTimeLimit`（两跳各 1.5 秒，2 秒超时必失败）。字节这一半在编辑器上测不出来：curl 后端在 `redirectLimit = 0` 时读完响应头就结束这一跳，不读重定向正文，所以编辑器本来就不会多收；扣减代码留给会读正文的后端 |
+| 2 4 MiB 试听没有失败记忆 | 成立 | `SonolusPreviewPlayer` 按缓存名记住「超过 4 MiB」和「不是音频」，服务器页打开期间不再下载；网络错误、服务器忙不记，下次照常请求。失败原因留在 `LastFailure`，手动点的试听失败时详情页弹出原因。用例 `APreviewTooLargeToKeepIsNotDownloadedAgain` |
+| 3 `FromBytesAsync` 留孤儿文件 | 成立 | 写盘不再带取消令牌，写完再检查取消；写盘失败或取消都删掉文件再抛出 |
+| 4 非 SHA-1 声明的 Ranked 不一致 | 成立 | `VerifyLocalAsync` 在没有 SHA-1 声明时直接返回本地谱面的 SHA-256 键，与安装时一致；有 SHA-1 时先核对再返回。已确认没有用例断言过旧行为。用例并入 `ADeclarationThatIsNotASha1IsNotCheckedAndAsksForNoRepair` |
+
+### 跟修
+
+10 条全部成立并已修复：详情页 `_state` 与 `UiToast` 关掉富文本；提前停止翻页时不显示页码，到 5000 首时提示用搜索缩小范围；`levels/info` 加载失败或刷新时隐藏「筛选」；标题清洗后为空时回落到 `name`；`Json.Clean` 的去控制字符分支在上限处不留半个代理对；缩略图目录的 `*.tmp` 随清理一起删；被拒的封面记 `[Sonolus] Cover download failed: not a PNG or JPEG` / `image too large to decode` 和 URL；`RedirectTarget` 要求目标有主机名（.NET Core 的 `Uri.TryCreate` 已经拒绝 `https:///x`，Mono 不一定，所以保留这道检查）；`CaptureResponder` 每一跳都映射。
+
+### 审查列为 △ 的条目
+
+- **P3-6 旧名接管**：成立。对照 1.1.3（`24806116`）的代码，封面按 16 到 128 位十六进制哈希命名、试听按任意长度的十六进制哈希命名，不只是 40 位 SHA-1。现在两类都接管：是 SHA-1 且内容相符的移到 SHA-1 名下，其它的移到该地址自己的名下。补了黄金值（`u21e5067689d2e6ab.img`、`url-2f9280054371fd802c7b70e868eaa8f9.mp3`，都按 UTF-8 字节算；按字符算会得到 `u94a109ff0d07c0d4`）和 64 位哈希的接管用例。
+- **P3-7 `.tmp` 清理**：成立，缩略图目录已一并清理。
+- **P2-14 失败记忆按 URL**：保留现状。失败是「这个地址给出的东西」的属性，换了地址的同一张图可能能下，按 SHA-1 合并会让一个坏镜像连累好镜像。
+- **P3-2 `|| !_cover.enabled`**：保留。它让从没显示出来的封面在下次刷新时重试，在途下载按地址去重，不会产生第二次 GET。
+
+### 测试缺口
+
+| 缺口 | 处理 |
+| --- | --- |
+| 取消不记成失败 | `ADownloadWaitingForItsTurnIsDroppedWhenEveryCallerCancels` 取消后再取同一张，断言会重新请求并拿到结果 |
+| 首页 20 张、5000 条、不请求 `/info` | `HomeAsksOnlyForItsSectionsAndShowsTwentyCardsOfEach`（30 首的栏目只建 20 张卡，只请求 `levels/info`）、`AListStopsAtItsLimitAndSaysSo` |
+| 10 秒冷却 | 暂无用例：冷却读真实时钟（`Time.realtimeSinceStartupAsDouble`），要测得先注入时钟，留到下次改这段代码时一起做 |
+| 按接口的 JSON 上限 | `DetailsMayBeLargerThanAList`：3 MiB 的详情能读，同样大的列表被拒 |
+| 旧名黄金值 | 见上 |
+| P3-9 回退分支 | 新增 `ARepairWhoseCoverDownloadFailsFallsBackToTheJacketItHad`（旧封面与声明不符，会请求封面，拿到的不是图片就沿用旧封面）；`testing.md` 里原用例的措辞改成它实际覆盖的「直接复用」 |
+| 其它 | 空标题、代理对截断补了用例；`{}` / `{"buttons":[]}`、`ProbeAsync` 的 `catch`、iOS 导入失败、缺文件按文件复用沿用已有用例，没有再加 |
+
+本批跑过的测试：EditMode `SonolusRequestGateTests|RemoteCoversTests|SonolusPreviewCacheTests|SonolusLevelDetailsCacheTests|SonolusInstallIndexTests|ServerChartImportTests|SonolusProtocolTests|ChartRankPreviewTests|ServerAddressClassifierTests` 全部通过；PlayMode `SonolusBrowseTests|ServerEditPanelTests` 全部通过。
+
+### 文档
+
+`review-final.md` 注明行号基于 `441448c5`、已偏移，改正 `keywords` 与 P3-2 两处措辞；`server-screen.md` 删掉平台名，补上整次下载共用上限、每跳映射示例应答、试听失败记忆、无 SHA-1 声明的 Ranked、任意长度哈希的旧名、缩略图 `.tmp`、页码与筛选的变化；`SonolusModels.cs` 的类注释不再说列表项保留原始 JSON；使用指南写明被防火墙 403 / 503 挡住的网站加不进来。
+
+### 仍需确认
+
+- **真机**：Android 的 `UnityWebRequest` 在 `redirectLimit = 0` 时是否给出 `responseCode` 和 `Location`，以及它是否读重定向正文。
+- **产品**：顶栏标题用玩家起的名字；首页栏目超过 20 首时多出的只能从「全部谱面」或搜索找到，没有「查看全部」；被 WAF 挡住的网站加不进来。三项都符合硬约束，是否接受由产品决定。
+
 ## 相关文档
 
 - [review-1](./review-1.md)：首轮 42 条

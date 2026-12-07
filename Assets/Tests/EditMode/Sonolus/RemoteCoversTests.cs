@@ -170,6 +170,13 @@ namespace OpenSekai.Tests.EditMode.Sonolus
 
             await UniTask.DelayFrame(5);
             Assert.That(urls, Has.No.Member("/covers/waiting.png"), "a cover nobody waits for any more is not requested");
+
+            // Dropped is not failed: the failure memory would keep it from being asked for for five minutes.
+            UniTask<string> again = covers.FetchAsync(server, new SonolusSrl(null, "/covers/waiting.png"), default);
+            await UniTask.DelayFrame(2);
+            Assert.That(urls, Has.Member("/covers/waiting.png"), "a cancelled wait is not remembered as a failure");
+            sources[sources.Count - 1].TrySetResult(Png(6));
+            Assert.That(await again, Is.Not.Null);
         });
 
         // P2-7: signed or mirrored URLs of the same bytes in flight together are one request.
@@ -329,6 +336,9 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(Path.GetFileName(legacy), Does.Match("^u[0-9a-f]{16}\\.img$"));
             Assert.That(SonolusCoverCache.LegacyUrlPathOf(_tempDirectory, server, new SonolusSrl(new string('a', 16), "/covers/a.png")),
                 Is.Null, "a cover with a 16–128 digit hex hash was named by it");
+            // The name 1.1.3 wrote: FNV-1a 64 over the UTF-8 bytes of the URL, not over its characters.
+            Assert.That(Path.GetFileName(SonolusCoverCache.LegacyUrlPathOf(_tempDirectory, server,
+                new SonolusSrl(null, "https://cdn.test/封面.png"))), Is.EqualTo("u21e5067689d2e6ab.img"));
             File.WriteAllBytes(legacy, Png(5));
             string brokenLegacy = SonolusCoverCache.LegacyUrlPathOf(_tempDirectory, server, broken);
             File.WriteAllBytes(brokenLegacy, new byte[] { (byte)'<', (byte)'h', (byte)'t', (byte)'m', (byte)'l', 0, 0, 0 });
@@ -348,6 +358,32 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(await covers.FetchAsync(server, broken, default), Is.Not.Null);
             Assert.That(downloads, Is.EqualTo(1), "a kept file that is not an image is downloaded again");
             Assert.That(File.Exists(brokenLegacy), Is.False);
+        });
+
+        // P3-6: 1.1.3 named a cover by any 16–128 digit hex hash, not only a SHA-1. Such a hash cannot vouch for the
+        // bytes, so the file moves to the cover's own unverified name instead of being deleted.
+        [UnityTest]
+        public IEnumerator ACoverThe113CacheKeptUnderAHashThatIsNotASha1IsTakenOver() => UniTask.ToCoroutine(async () =>
+        {
+            var server = SonolusServerAddress.Parse("charts.test");
+            var cover = new SonolusSrl(new string('C', 64), "/covers/c.png");
+            Assert.That(cover.Sha1, Is.Null);
+            Directory.CreateDirectory(_tempDirectory);
+            string legacy = SonolusCoverCache.LegacyPathOf(_tempDirectory, cover, ".img");
+            Assert.That(Path.GetFileName(legacy), Is.EqualTo(new string('c', 64) + ".img"), "1.1.3 lowercased the hash");
+            File.WriteAllBytes(legacy, Png(7));
+            int downloads = 0;
+            using var covers = new RemoteCovers(_tempDirectory, (_, _, _) =>
+            {
+                downloads++;
+                return UniTask.FromResult(Png(8));
+            }, () => _now);
+
+            string adopted = await covers.FetchAsync(server, cover, default);
+            Assert.That(downloads, Is.Zero);
+            Assert.That(adopted, Is.EqualTo(SonolusCoverCache.PathOf(_tempDirectory, server, cover)));
+            Assert.That(File.ReadAllBytes(adopted), Is.EqualTo(Png(7)));
+            Assert.That(File.Exists(legacy), Is.False);
         });
 
         // P3-7: a write a crash cut short leaves <name>.<guid>.tmp, which no cover pattern counts; the trim removes old ones.

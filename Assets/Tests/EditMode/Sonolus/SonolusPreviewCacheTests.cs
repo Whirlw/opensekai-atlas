@@ -95,6 +95,8 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             string first = cache.LegacyUrlPathOf(_server, unhashed, ".mp3");
             string second = cache.LegacyUrlPathOf(_server, declared, ".mp3");
             Assert.That(Path.GetFileName(first), Does.Match("^url-[0-9a-f]{32}\\.mp3$"));
+            Assert.That(Path.GetFileName(cache.LegacyUrlPathOf(_server, new SonolusSrl(null, "https://cdn.test/试听.mp3"), ".mp3")),
+                Is.EqualTo("url-2f9280054371fd802c7b70e868eaa8f9.mp3"), "the name 1.1.3 wrote: SHA-256 of the URL's UTF-8 bytes");
             Assert.That(cache.LegacyUrlPathOf(_server, new SonolusSrl("abcdef", "/clips/a.mp3"), ".mp3"), Is.Null,
                 "a clip with a hex hash was named by it");
             File.WriteAllBytes(first, bytes);
@@ -107,6 +109,26 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(cache.Find(_server, unhashed), Is.EqualTo(adopted));
             Assert.That(cache.AdoptLegacy(_server, declared), Is.Not.Null);
             Assert.That(cache.HasLegacy(_server, declared), Is.False);
+        }
+
+        // P3-6: a clip 1.1.3 kept under a hex hash that is not a SHA-1 (any length) moves to the clip's own name.
+        [Test]
+        public void AClipThe113CacheKeptUnderAHashThatIsNotASha1IsTakenOver()
+        {
+            var cache = new SonolusPreviewCache(_root);
+            byte[] bytes = { 3, 1, 4 };
+            var clip = new SonolusSrl("ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789", "/clips/c.ogg");
+            Assert.That(clip.Sha1, Is.Null);
+            Directory.CreateDirectory(_root);
+            string legacy = Path.Combine(_root, clip.Hash.ToLowerInvariant() + ".ogg");
+            File.WriteAllBytes(legacy, bytes);
+
+            Assert.That(cache.HasLegacy(_server, clip), Is.True);
+            string adopted = cache.AdoptLegacy(_server, clip);
+            Assert.That(adopted, Is.EqualTo(Path.Combine(_root, SonolusPreviewCache.NameOf(_server, clip) + ".ogg")));
+            Assert.That(File.ReadAllBytes(adopted), Is.EqualTo(bytes));
+            Assert.That(File.Exists(legacy), Is.False);
+            Assert.That(cache.Find(_server, clip), Is.EqualTo(adopted));
         }
 
         [Test]

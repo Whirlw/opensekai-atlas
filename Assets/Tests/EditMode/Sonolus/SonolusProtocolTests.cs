@@ -288,8 +288,21 @@ namespace OpenSekai.Tests.EditMode.Sonolus
 
             string padded = new string('\u0001', 20) + new string('c', SonolusLimits.STRING_LENGTH + 5);
             Assert.That(Json.Clean(padded), Is.EqualTo(new string('c', SonolusLimits.STRING_LENGTH)));
+            // review-check: the branch that drops control characters cuts at a pair the same way.
+            string pairAtTheLimit = "\u0001" + new string('c', SonolusLimits.STRING_LENGTH - 1) + "\U0001F3B5tail";
+            Assert.That(Json.Clean(pairAtTheLimit), Is.EqualTo(new string('c', SonolusLimits.STRING_LENGTH - 1)));
             string plain = "<b>tags stay text</b>";
             Assert.That(Json.Clean(plain), Is.SameAs(plain), "a clean string is not copied");
+        }
+
+        // review-check: a title that is empty or only spaces shows the level's name instead of a blank card.
+        [TestCase("")]
+        [TestCase("   ")]
+        [TestCase("\u0007")]
+        public void ABlankTitleFallsBackToTheName(string title)
+        {
+            SonolusLevel level = SonolusLevel.From(new JObject { ["name"] = "level-name", ["title"] = title });
+            Assert.That(level.Title, Is.EqualTo("level-name"));
         }
 
         // P2-11: pageCount is clamped on the double, not cast past int on whatever the platform does.

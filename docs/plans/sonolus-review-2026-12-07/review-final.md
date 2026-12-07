@@ -1,6 +1,6 @@
 # Sonolus 服务器审查最终修复方案（review-final）
 
-本文把 [review-1](./review-1.md) 到 [review-5](./review-5.md) 五份文档汇总成一份可以直接照着改的修复方案。各条的级别和事实以 review-5 为准，本文不再改级。代码基线是 `dev` 的 `441448c5`，`git diff efeae727 441448c5 -- Assets` 为空，所以文中行号都有效。路径如无特别说明，都相对 `Assets/Game/Runtime/OpenSekai/`。
+本文把 [review-1](./review-1.md) 到 [review-5](./review-5.md) 五份文档汇总成一份可以直接照着改的修复方案。各条的级别和事实以 review-5 为准，本文不再改级。代码基线是 `dev` 的 `441448c5`，`git diff efeae727 441448c5 -- Assets` 为空，所以文中行号在当时都有效；之后六批修复改动了这些文件，行号已整体偏移，按函数名查找。路径如无特别说明，都相对 `Assets/Game/Runtime/OpenSekai/`。
 
 **范围：** 1 项 P1、14 项 P2、23 项 P3 要修，3 项只记录，2 项撤销。没有失控的请求风暴，浪费集中在两处：同一资源请求两次，以及失败后没有节流的重试。
 
@@ -59,7 +59,7 @@
 
 | 条目 | 位置 | 修法 |
 | --- | --- | --- |
-| P3-2 | `SonolusLevelPage.cs:458-459` | `coverChanged` 只比较 `Cover?.Url`，不比较 `Hash`。这样封面没变时 `LoadCover` 不会重启，也就不会中止在途下载，同时减轻 P2-9 |
+| P3-2 | `SonolusLevelPage.cs:458-459` | `coverChanged` 只比较 `Cover?.Url`，不比较 `Hash`。（实现后：封面没变时 `LoadCover` 仍会重启，但在途下载按地址去重，不再产生第二次 GET，也不中止在途下载，同时减轻 P2-9） |
 | P3-17 | `App/Server/ServerAddressClassifier.cs:89-91` | `IsOpenSekaiSite` 也接受 `www.opensekai.com`，不再先探测一次 |
 | P2-8（P3） | `App/UI/Server/RemoteCovers.cs:235-245` | 接管旧封面后显式调用 `MarkCoverUsed`。`utime` 不受 `noatime` 影响，所以不管设备怎么挂载都正确。试听那边的接管已经调用了 `MarkUsed` |
 | P3-4 | `SonolusBrowsePage.cs:130-138` | 删掉 `onEndEdit` 监听和 `:133` 过时的注释。按 Done 搜索仍由 `onSubmit` 负责 |
@@ -175,7 +175,7 @@ P3-8 必须在批次 3 的 P2-4 之前完成，因为 P2-4 的复用条件依赖
 - **前一个 multi 的 `values` 比后一个多：** `_flags` 被覆盖（`:108`），`Rebuild` 末尾的 `_rows.Refresh()`（`:261`）按前者的下标读后者的数组，首次打开服务器就抛异常。此时首页停在「正在连接…」，没有重试按钮。筛选按钮保持可见，但点下去在 `Open()` 的 `_rows.Refresh()`（`:81`）里再抛一次。顶栏每次刷新都重取 `/levels/info` 再崩一次。离开再回来，首页会被建出来，但状态条留在屏幕中央；结果页按返回会得到空白页。
 - **前一个比后一个少：** `Rebuild` 里两边都安全。只有在该服务器保存过高级筛选时，才会在 `RestoreValues`（`:151-152`）里抛；否则在提交时 `BuildQuery`（`:180-185`）里抛，页面可用，只是点搜索没反应。
 
-**修法：** 解析层按 `Query` 去重，保留第一个；同时丢掉空名和保留名（`type`、`page`、`cursor`、`localization`、`keywords`），否则这些参数会和客户端自己加的同名参数一起重复发送（`SonolusSearchPanel.cs:168`、`SonolusClient.cs:288/422/426`）。`SonolusSearchPanel` 里读 `_flags` 的三处都按 `Math.Min(flags.Length, option.Values.Count)` 取界。再加上批次 1 的兜底 catch，就算还有别的畸形表单，也只会显示错误。默认值没有长度上限的那一半是 P3，放进批次 5 的 P1-2 一起做。
+**修法：** 解析层按 `Query` 去重，保留第一个；同时丢掉空名和保留名（`type`、`page`、`cursor`、`localization`；实现时 `keywords` 不算保留名，服务器的高级表单常声明它，客户端只在快速搜索时自己加），否则这些参数会和客户端自己加的同名参数一起重复发送（`SonolusSearchPanel.cs:168`、`SonolusClient.cs:288/422/426`）。`SonolusSearchPanel` 里读 `_flags` 的三处都按 `Math.Min(flags.Length, option.Values.Count)` 取界。再加上批次 1 的兜底 catch，就算还有别的畸形表单，也只会显示错误。默认值没有长度上限的那一半是 P3，放进批次 5 的 P1-2 一起做。
 
 **测试：** `Sonolus/ServerAddressClassifierTests`（新增 429、503、超时不判成网站，以及缺最低字段的 JSON 不算 Sonolus）、`Sonolus/SonolusProtocolTests`（重名 `query`、越界和 NaN 的 `rating`）、`Sonolus/SonolusInstallIndexTests`（新增「坏 pending 被隔离后可以正常安装」用例）、`Packages/ServerChartImportTests`、`Packages/RankingHistoryTests`、`Packages/AchievementTests`（新增「越界等级不计入 Best 30 和成就」用例）、PlayMode `ServerEditPanelTests`、`SonolusBrowseTests`。
 

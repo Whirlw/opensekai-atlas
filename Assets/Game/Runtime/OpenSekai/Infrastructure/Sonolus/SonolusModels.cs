@@ -12,8 +12,8 @@ namespace OpenSekai.Infrastructure.Sonolus
     // field reads as empty, never throws, because servers add fields and leave optional ones out.
     // Names a level, comment or record shows (title, artists, author...) are rendered as Sonolus
     // text here; labels, tags and descriptions stay as sent and are rendered where shown.
-    // Only what the game shows or downloads is kept; the raw level JSON is kept for the package's
-    // sonolus-source.json. Spec: https://wiki.sonolus.com/custom-server-specs/
+    // Only what the game shows or downloads is kept. A list item keeps no JSON of its own; only a level's details
+    // keep their whole response (SonolusLevelDetails.Raw), for the package's sonolus-source.json. Spec: https://wiki.sonolus.com/custom-server-specs/
 
     /// <summary>A Sonolus resource locator: an optional SHA-1 of the bytes and where to get them.</summary>
     public sealed class SonolusSrl
@@ -166,7 +166,8 @@ namespace OpenSekai.Infrastructure.Sonolus
                 Source = Json.String(value, "source"),
                 Version = (int)Json.Number(value, "version"),
                 Rating = RatingOf(value),
-                Title = Json.Text(value, "title") ?? name,
+                // A title that cleans to nothing (only control characters) falls back to the name, as a missing one does.
+                Title = Json.Text(value, "title") is string title && !string.IsNullOrWhiteSpace(title) ? title : name,
                 Artists = Json.Text(value, "artists") ?? string.Empty,
                 Author = Json.Text(value, "author") ?? string.Empty,
                 Tags = SonolusTag.ListFrom(value["tags"]),
@@ -746,6 +747,12 @@ namespace OpenSekai.Infrastructure.Sonolus
                 {
                     if (kept.Length == SonolusLimits.STRING_LENGTH) break;
                     if (!IsStripped(c)) kept.Append(c);
+                }
+
+                // Cut at the limit like the other branch: never the first half of a pair without its second.
+                if (kept.Length == SonolusLimits.STRING_LENGTH && char.IsHighSurrogate(kept[kept.Length - 1]))
+                {
+                    kept.Length--;
                 }
 
                 text = kept.ToString();

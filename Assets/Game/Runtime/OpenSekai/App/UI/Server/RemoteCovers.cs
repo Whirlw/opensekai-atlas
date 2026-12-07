@@ -287,6 +287,9 @@ namespace OpenSekai.App.UI
                 // Not an image, or one whose header names a size too large to decode (P2-13): a failure, remembered.
                 if (SonolusLevelInstaller.ImageExtension(bytes) == null || !ImageBounds.HeaderFits(bytes))
                 {
+                    Debug.LogWarning("[Sonolus] Cover download failed: " + (SonolusLevelInstaller.ImageExtension(bytes) == null
+                        ? "not a PNG or JPEG"
+                        : "image too large to decode") + " (" + cover.Url + ")");
                     Remember(path);
                 }
                 else

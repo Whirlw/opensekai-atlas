@@ -520,7 +520,26 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             internal static async UniTask<MusicFile> FromBytesAsync(string path, byte[] bytes, CancellationToken token)
             {
-                await UniTask.RunOnThreadPool(() => File.WriteAllBytes(path, bytes), cancellationToken: token);
+                try
+                {
+                    // Not cancelled half-way: the write finishes, then the file is removed, so nothing is left behind
+                    // for up to a day (up to 256 MiB) with no owner.
+                    await UniTask.RunOnThreadPool(() => File.WriteAllBytes(path, bytes));
+                    token.ThrowIfCancellationRequested();
+                }
+                catch
+                {
+                    try
+                    {
+                        File.Delete(path);
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                    }
+
+                    throw;
+                }
+
                 return new MusicFile(path, owned: true);
             }
 

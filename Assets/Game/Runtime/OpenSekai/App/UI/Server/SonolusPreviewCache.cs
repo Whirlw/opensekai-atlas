@@ -46,8 +46,10 @@ namespace OpenSekai.App.UI
             string own = NameOf(server, resource);
             foreach (string extension in _extensions)
             {
-                string adopted = SonolusCoverCache.AdoptLegacyFile(SonolusCoverCache.LegacyPathOf(Directory, resource, extension),
-                        verified == null ? null : Path.Combine(Directory, verified + extension), resource)
+                string ownPath = own == null ? null : Path.Combine(Directory, own + extension);
+                // A bare hash that is not a SHA-1 cannot vouch for the bytes: they move to the clip's own name.
+                string adopted = SonolusCoverCache.AdoptLegacyFile(SonolusCoverCache.LegacyPathOf(Directory, resource, extension, cover: false),
+                        verified == null ? null : Path.Combine(Directory, verified + extension), resource, resource?.Sha1 == null ? ownPath : null)
                     ?? SonolusCoverCache.AdoptLegacyFile(LegacyUrlPathOf(server, resource, extension),
                         verified == null ? null : Path.Combine(Directory, verified + extension), resource,
                         own == null ? null : Path.Combine(Directory, own + extension));
@@ -64,7 +66,7 @@ namespace OpenSekai.App.UI
         /// <summary>Whether a clip the 1.1.3 cache kept for <paramref name="resource"/> may be on disk.</summary>
         internal bool HasLegacy(SonolusServerAddress server, SonolusSrl resource) =>
             _extensions.Any(extension =>
-                SonolusCoverCache.LegacyPathOf(Directory, resource, extension) is string byHash && File.Exists(byHash)
+                SonolusCoverCache.LegacyPathOf(Directory, resource, extension, cover: false) is string byHash && File.Exists(byHash)
                 || LegacyUrlPathOf(server, resource, extension) is string byUrl && File.Exists(byUrl));
 
         /// <summary>

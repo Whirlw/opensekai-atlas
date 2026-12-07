@@ -31,6 +31,12 @@ namespace OpenSekai.App.UI
         private SonolusPreviewCache _cache;
         private CancellationTokenSource _load;
         private readonly Dictionary<string, UniTask<string>> _fetches = new Dictionary<string, UniTask<string>>();
+
+        /// <summary>
+        /// Clips that will not do whatever is asked again, by cache name, with why: one past <see cref="MAX_BYTES"/>
+        /// (cut off, so never cached) or not audio. Without this every visit to the page would download 4 MiB again.
+        /// </summary>
+        private readonly Dictionary<string, string> _refused = new Dictionary<string, string>();
         private float _fade;
         private bool _stopping;
 
@@ -50,6 +56,9 @@ namespace OpenSekai.App.UI
 
         internal bool IsLoading => _load != null;
 
+        /// <summary>Why the last <see cref="Play(SonolusServerAddress, SonolusSrl, float, float)"/> did not start; null when it did or is under way.</summary>
+        internal string LastFailure { get; private set; }
+
         /// <summary>Where clips are kept; the app's temporary cache folder unless a test gives another.</summary>
         internal SonolusPreviewCache Cache
         {
@@ -64,6 +73,7 @@ namespace OpenSekai.App.UI
         internal void Play(SonolusServerAddress server, SonolusSrl resource, float startSeconds, float loopStartSeconds)
         {
             Stop(false);
+            LastFailure = null;
             if (server == null || resource == null)
             {
                 StateChanged?.Invoke(false);
@@ -117,8 +127,12 @@ namespace OpenSekai.App.UI
                 if (path == null)
                 {
                     // Stopping playback stops the wait, not the download: it still lands in the cache (P3-3).
-                    path = await FetchAsync(cache, server, resource).AttachExternalCancellation(cancellationToken)
-                        ?? throw new SonolusException("无法下载试听音乐。");
+                    path = await FetchAsync(cache, server, resource).AttachExternalCancellation(cancellationToken);
+                    if (path == null)
+                    {
+                        _refused.TryGetValue(KeyOf(server, resource), out string reason);
+                        throw new SonolusException(reason ?? "无法下载试听音乐。");
+                    }
                 }
 
                 string fileExtension = Path.GetExtension(path);
@@ -158,6 +172,7 @@ namespace OpenSekai.App.UI
             catch (Exception exception)
             {
                 Debug.LogWarning("[Sonolus] Preview failed: " + exception.Message);
+                LastFailure = exception is SonolusException ? exception.Message : "无法播放试听音乐。";
                 _load = null;
                 StateChanged?.Invoke(false);
                 return;
@@ -173,10 +188,15 @@ namespace OpenSekai.App.UI
         /// </summary>
         private UniTask<string> FetchAsync(SonolusPreviewCache cache, SonolusServerAddress server, SonolusSrl resource)
         {
-            string key = SonolusPreviewCache.NameOf(server, resource) ?? server.Key + "\n" + resource.Url;
+            string key = KeyOf(server, resource);
             if (_fetches.TryGetValue(key, out UniTask<string> fetch))
             {
                 return fetch;
+            }
+
+            if (_refused.ContainsKey(key))
+            {
+                return UniTask.FromResult<string>(null);
             }
 
             fetch = DownloadAndStoreAsync(key, cache, server, resource, this.GetCancellationTokenOnDestroy()).Preserve();
@@ -188,13 +208,16 @@ namespace OpenSekai.App.UI
             return fetch;
         }
 
+        private static string KeyOf(SonolusServerAddress server, SonolusSrl resource) =>
+            SonolusPreviewCache.NameOf(server, resource) ?? server.Key + "\n" + resource.Url;
+
         private async UniTask<string> DownloadAndStoreAsync(string key, SonolusPreviewCache cache, SonolusServerAddress server,
             SonolusSrl resource, CancellationToken cancellationToken)
         {
             try
             {
                 byte[] bytes = await new SonolusClient(server).DownloadAsync(resource, MAX_BYTES, null, cancellationToken);
-                string extension = SonolusLevelInstaller.AudioExtension(bytes) ?? throw new SonolusException("音乐格式无法识别。");
+                string extension = SonolusLevelInstaller.AudioExtension(bytes) ?? throw SonolusException.NotAudio();
                 // A long preview can be several megabytes: written on a worker thread.
                 return await UniTask.RunOnThreadPool(() => cache.Store(server, resource, bytes, extension),
                     cancellationToken: cancellationToken);
@@ -207,6 +230,17 @@ namespace OpenSekai.App.UI
             {
                 // Logged here: nobody may be waiting any more to see it.
                 Debug.LogWarning("[Sonolus] Preview download failed: " + exception.Message);
+                // Too large or not audio is what this address serves, not a passing failure: not asked for again while
+                // the server part is open. Anything else (the network, a busy server) is tried again when asked.
+                if (exception is SonolusException { IsTooLarge: true })
+                {
+                    _refused[key] = "试听文件超过 " + SonolusClient.FormatBytes(MAX_BYTES) + "，不下载。";
+                }
+                else if (exception is SonolusException { IsNotAudio: true })
+                {
+                    _refused[key] = exception.Message;
+                }
+
                 return null;
             }
             finally
