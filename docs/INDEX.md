@@ -87,6 +87,7 @@
 - [Next SEKAI 引擎计划](plans/next-sekai-stage-engine.md)
 - [个人信息、成绩与段位方案](plans/player-profile-and-results.md)
 - [代码审查报告（2026-12-06）](plans/review-2026-12-06/review-1.md)
+- [代码审查报告（2026-12-07，Sonolus 服务器）](plans/sonolus-review-2026-12-07/review-1.md)
 - [代码审查过程归档（2026-11-20）](plans/archive-review-2026-11-20/README.md)
 - [代码审查过程归档（2026-12-02）](plans/archive-review-2026-12-02/README.md)
 
