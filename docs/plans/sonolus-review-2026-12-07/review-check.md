@@ -180,6 +180,31 @@
 - **真机**：Android 的 `UnityWebRequest` 在 `redirectLimit = 0` 时是否给出 `responseCode` 和 `Location`，以及它是否读重定向正文。
 - **产品**：顶栏标题用玩家起的名字；首页栏目超过 20 首时多出的只能从「全部谱面」或搜索找到，没有「查看全部」；被 WAF 挡住的网站加不进来。三项都符合硬约束，是否接受由产品决定。
 
+## 七、复核确认
+
+第六节的处理结果由另一组回到代码逐条复核，基线 `b27bc429`。**本文第二到四节记录的是 `c47585a7` 时的状态，那里的问题在 `b27bc429` 已处理完毕，读的时候注意版本。**
+
+四条发布前修与十条跟修**全部在代码里对到**，没有只改文档的地方：
+
+- 重定向的 `Allowance` 在闸门之后应用（`SonolusClient.cs:414-441/456-492`），`Deadline` 只由第一跳设定、后续跳取剩余秒数，重定向读到的字节从后续上限里扣；测试 `RedirectsShareOneTimeLimit` 用两个各 1.5 s 的跳加 2 s 超时断言必失败，并断言 `IsTooLarge == false`，钉住的是超时而不是大小。
+- 试听的失败记忆按缓存名只记 `IsTooLarge` 与 `IsNotAudio`（`SonolusPreviewPlayer.cs:31-40/188-247`），网络与 5xx 不记；`LastFailure` 只让手动点的试听弹原因。
+- `FromBytesAsync` 写盘不再带令牌，写完再检查取消，失败或取消删文件（`SonolusLevelInstaller.cs:521-545`）。
+- `VerifyLocalAsync` 在没有合法 SHA-1 时返回本地 SHA-256 键（`ChartRankLookup.cs:149-172`），新装与旧条目一致。
+- 十条跟修逐处核对：`_state` 与 `UiToast` 关富文本、早停不显示页码且到 5000 首改提示、`levels/info` 失败与刷新时隐藏「筛选」、空标题回落 `name`、`Clean` 的控制字符分支也保代理对、缩略图目录一并清 `.tmp`、被拒封面带 URL 的日志、`RedirectTarget` 要求主机名、`CaptureResponder` 每跳映射。
+- P3-6 的两族旧名与 P3-7 的 `.tmp` 都已补齐；`LegacyPathOf` 现在按「16 到 128 位十六进制（封面）/ 任意长度（试听）」认定，非 SHA-1 的裸哈希文件移到该地址自己的未校验名下，正好是 `MediaCacheKey` 的落点，后续下载不会重复。
+
+**旧名黄金值独立复现**（这是唯一能证伪「字节写成字符」的断言）：`https://cdn.test/封面.png` 按 UTF-8 字节的 FNV-1a-64 得 `u21e5067689d2e6ab`，与用例一致；按字符算得 `94a109ff0d07c0d4`，与第六节写的反例一致。`https://cdn.test/试听.mp3` 的 SHA-256 前 16 字节得 `url-2f9280054371fd802c7b70e868eaa8f9`，同样一致。
+
+三处小出入，都不影响结案：
+
+1. **`{"buttons":[]}` 仍没有用例。** 第六节说「`{}` / `{"buttons":[]}` 沿用已有用例」：`{}` 确实被 `{"title":"A website's JSON"}` 这条同路径覆盖，但空数组走的是另一支（`HasLevels = false` → 「这是 Sonolus 服务器，但没有提供谱面」），没有用例钉住。行为本身正确，只是这句措辞不精确。
+2. **「本批跑过的测试全部通过」无法从仓库验证。** `TestResults/*.json` 在 `.gitignore:136` 里被忽略；仓库有提交 `TestResults/*.redacted.log` 的惯例，这一批没有加。需要留证据就补一份日志或重跑。
+3. **10 秒冷却仍无用例**，第六节已如实说明原因（读真实时钟、需先注入时钟），是上一轮六个测试缺口里唯一未补的一个，可以接受。
+
+仍然挂着的只有三件事，都不是代码问题：Android 真机确认 `redirectLimit = 0` 时是否给出 `responseCode` 与 `Location`（唯一硬风险，不给会让签名 URL 的下载失败）；三项产品决策（顶栏用玩家命名、首页栏目超 20 首不可达、被 WAF 403 / 503 挡住的网站加不进来）；以及 `SonolusClient` 每跳 `progress` 会重置导致进度条可能回跳，属既有行为，本轮未动。
+
+结论：实现与方案一致，`c47585a7` 里查出的 4 + 10 条已全部处理，没有引入新的请求放大。
+
 ## 相关文档
 
 - [review-1](./review-1.md)：首轮 42 条
