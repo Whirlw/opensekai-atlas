@@ -77,6 +77,8 @@ namespace OpenSekai.Infrastructure.Sonolus
         /// <summary>Sonolus engine identifier for NextRUSH+.</summary>
         public const string SUPPORTED_ENGINE = "NextRUSH_P";
         internal const string NEXT_SEKAI_ENGINE = "coconut-next-sekai-1";
+        /// <summary>The same upstream Next SEKAI engine under its repository name, as sonolus.sekai.best serves it.</summary>
+        internal const string NEXT_SEKAI_ENGINE_UPSTREAM = "next-sekai";
 
         public const string SOURCE_FILE_NAME = "sonolus-source.json";
         public const string DATA_FILE_NAME = "level-data.json.gz";
@@ -137,7 +139,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 return false;
             }
 
-            if (level.EngineName != SUPPORTED_ENGINE && level.EngineName != "next-rush" && level.EngineName != NEXT_SEKAI_ENGINE)
+            if (level.EngineName != SUPPORTED_ENGINE && level.EngineName != "next-rush" && !IsNextSekaiEngine(level.EngineName))
             {
                 reason = "暂不支持 " + (level.EngineTitle ?? level.EngineName ?? "未知") + " 引擎的谱面。可读取 Next SEKAI、Next RUSH 和 NextRUSH+ 谱面。";
                 return false;
@@ -151,6 +153,9 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             return true;
         }
+
+        private static bool IsNextSekaiEngine(string engineName) =>
+            engineName == NEXT_SEKAI_ENGINE || engineName == NEXT_SEKAI_ENGINE_UPSTREAM;
 
         /// <summary>The library folder holding this level, or null when it is not downloaded (or was deleted since).</summary>
         public string FindInstalled(SonolusServerAddress server, string levelName)
@@ -772,7 +777,7 @@ namespace OpenSekai.Infrastructure.Sonolus
         // The caller checks the SHA-1 first.
         private static async UniTask<NextRushChart> ReadDownloadedChartAsync(byte[] data, SonolusLevel level, CancellationToken token)
         {
-            bool checkGameplay = level.EngineName == NEXT_SEKAI_ENGINE;
+            bool checkGameplay = IsNextSekaiEngine(level.EngineName);
             var settings = checkGameplay ? new ChartConversionSettings(ResourceCatalog.LiveBundleConfig.Load()) : default;
             return await UniTask.RunOnThreadPool(() =>
             {

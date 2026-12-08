@@ -406,6 +406,9 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(SonolusLevelInstaller.IsSupported(SonolusLevel.From(other), out _), Is.True);
             other["engine"]["name"] = "coconut-next-sekai-1";
             Assert.That(SonolusLevelInstaller.IsSupported(SonolusLevel.From(other), out _), Is.True);
+            other["engine"]["name"] = "next-sekai";
+            other["engine"]["title"] = "Next SEKAI";
+            Assert.That(SonolusLevelInstaller.IsSupported(SonolusLevel.From(other), out _), Is.True, "sonolus.sekai.best serves the upstream engine under its repository name");
             other["engine"]["name"] = "pjsekai";
             other["engine"]["title"] = "PJSekai";
             Assert.That(SonolusLevelInstaller.IsSupported(SonolusLevel.From(other), out string reason), Is.False);

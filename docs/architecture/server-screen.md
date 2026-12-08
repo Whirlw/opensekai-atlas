@@ -104,7 +104,7 @@ UntitledCharts 实测（2026-11-18）：`levels/info` 有 4 个栏目（Random S
 
 ### 下载与入库
 
-接受 NextRUSH+（`NextRUSH_P`）、Sbuga Next RUSH（`next-rush`）和 Next SEKAI 官方服（`coconut-next-sekai-1`）。后者在读取音乐前使用游玩加载器检查普通谱，详情页会显示音符高度等具体限制；带动态舞台的谱面在 `NextSekaiEngineSwitch` 打开时（默认打开）跳过这一检查，交给 Next SEKAI 引擎游玩；关闭开关时这类谱面仍按「动态舞台」拒绝。其它引擎在详情页标明原因并禁用下载。
+接受 NextRUSH+（`NextRUSH_P`）、Sbuga Next RUSH（`next-rush`）和 Next SEKAI 引擎（官方服的 `coconut-next-sekai-1`，以及其他服务器以上游仓库名 `next-sekai` 提供的同一引擎，例如 sonolus.sekai.best 的 v2.17.1，比内置的 v2.19.0 旧，关卡数据同为 v13）。Next SEKAI 引擎的谱面在读取音乐前使用游玩加载器检查普通谱，详情页会显示音符高度等具体限制；带动态舞台的谱面在 `NextSekaiEngineSwitch` 打开时（默认打开）跳过这一检查，交给 Next SEKAI 引擎游玩；关闭开关时这类谱面仍按「动态舞台」拒绝。其它引擎在详情页标明原因并禁用下载。
 上限：谱面数据 32 MiB、音乐 256 MiB、封面 16 MiB；有 hash 的资源逐个校验 SHA-1，失败不入库。
 `rating` 不在 (0, 100] 内（含缺失和 NaN）时读作 0，不夹到上限，manifest 的 `playLevel` 和 Ranked 判定都从这里取值；0 级谱面不计 Best 30、金币和等级成就（见[成就规则](../reference/achievement-rules.md#演奏记录怎样计数)）。
 暂存目录在 `temporaryCachePath/SonolusStaging/<随机>`，谱面能解析后才交给 `ImportFolder`，结束即删除。曲库目录名是「标题_id」，标题按 UTF-8 截到 120 字节（不拆代理对，`SongPackageStorage.MAX_TITLE_BYTES`），超长曲名不会让目录名超出文件系统的 255 字节；本地导入走同一个函数。
