@@ -693,13 +693,29 @@ namespace OpenSekai.EditorTools.Screenshots
             // A sample workspace shows its own stand-in server instead of a live one.
             string serverName = SampleLibrary.IsWorkspace ? SampleServer.NAME : "UntitledCharts";
             string serverUrl = SampleLibrary.IsWorkspace ? SampleServer.BASE_URL : "https://untitledcharts.com";
-            // Nor counts a day toward the player's support hint.
-            screen.SupportHints = null;
+            // Nor counts a day toward the player's support hint: the visits go to a scratch file that already holds four
+            // earlier days, so this opening is the fifth and shows the hint as a player would see it.
+            string visits = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OpenSekai-Visits-" + Guid.NewGuid().ToString("N"));
+            var hints = new OpenSekai.App.Server.ServerSupportHints(visits);
+            for (int day = 4; day >= 1; day--)
+            {
+                hints.RecordVisit(serverUrl, DateTime.Today.AddDays(-day), false);
+            }
+
+            screen.SupportHints = hints;
             screen.OpenServer(new OpenSekai.App.Server.ServerEntry(
                 "screenshots-server", OpenSekai.App.Server.ServerKind.Sonolus, serverName, serverUrl));
+            screen.SupportHints = null;
+            float opened = Time.realtimeSinceStartup;
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Capture(shot, stem + "-sonolus-support-hint", "support hint on the fifth day (shown only if the setting is on)", null);
+            if (System.IO.Directory.Exists(visits)) System.IO.Directory.Delete(visits, true);
+
             SonolusBrowsePage browse = null;
             yield return WaitUntil(() => (browse = screen.Top as SonolusBrowsePage) != null && browse.IsHomeReady && browse.Session.Info != null,
                 "the " + serverName + " sections and its card");
+            // The hint stays 9 seconds; the home page is taken without it.
+            while (Time.realtimeSinceStartup < opened + 10f) yield return null;
             yield return new WaitForSecondsRealtime(3f);
             yield return Capture(shot, stem + "-sonolus-home", serverName + " level home page", null);
 

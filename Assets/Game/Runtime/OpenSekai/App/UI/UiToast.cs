@@ -12,6 +12,9 @@ namespace OpenSekai.App.UI
     internal sealed class UiToast
     {
         private const float HEIGHT = 64f;
+        private const float TEXT_LEFT = 70f;
+        private const float TEXT_RIGHT = 30f;
+        private const float PADDING = 18f;
 
         private readonly RectTransform _toast;
         private readonly CanvasGroup _group;
@@ -40,11 +43,13 @@ namespace OpenSekai.App.UI
                 "Text", _toast, string.Empty, 22f, LibraryTheme.Colors.TextPrimary, FontStyles.Normal, TextAlignmentOptions.Left);
             // Messages quote server and package names; no toast uses markup of its own (P3-23).
             _text.richText = false;
-            LibraryWidgets.Inset(_text.rectTransform, 70f, 0f, 30f, 0f);
+            LibraryWidgets.Inset(_text.rectTransform, TEXT_LEFT, 0f, TEXT_RIGHT, 0f);
             _toast.gameObject.SetActive(false);
         }
 
-        internal void Show(string message, float hold = HomeTheme.Motion.TOAST)
+        /// <param name="wrapWidth">When above 0, a message wider than this wraps onto more lines in a taller card of
+        /// this width instead of stretching one line across the screen.</param>
+        internal void Show(string message, float hold = HomeTheme.Motion.TOAST, float wrapWidth = 0f)
         {
             if (string.IsNullOrEmpty(message))
             {
@@ -54,8 +59,19 @@ namespace OpenSekai.App.UI
             _text.text = message;
             RectTransform parent = (RectTransform)_toast.parent;
             float maxWidth = parent.rect.width > 0f ? parent.rect.width - 96f : 1600f;
-            float width = Mathf.Min(maxWidth, Mathf.Ceil(_text.GetPreferredValues(message).x) + 112f);
-            _toast.sizeDelta = new Vector2(width, HEIGHT);
+            float oneLine = Mathf.Ceil(_text.GetPreferredValues(message).x) + 112f;
+            float width = Mathf.Min(maxWidth, oneLine);
+            float height = HEIGHT;
+            // A message with lines of its own is one card of those lines, as wide as the longest.
+            bool wrap = wrapWidth > 0f && (oneLine > wrapWidth || message.IndexOf('\n') >= 0);
+            _text.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+            if (wrap)
+            {
+                width = Mathf.Min(maxWidth, Mathf.Min(wrapWidth, oneLine));
+                height = Mathf.Max(HEIGHT, WrappedHeight(message, width - TEXT_LEFT - TEXT_RIGHT) + PADDING * 2f);
+            }
+
+            _toast.sizeDelta = new Vector2(width, height);
             _motion.TryCancel();
             _motion = LMotion.Create(0f, hold + 0.6f, hold + 0.6f)
                 .WithScheduler(HomeMotion.Scheduler)
@@ -68,6 +84,14 @@ namespace OpenSekai.App.UI
                 });
             _toast.gameObject.SetActive(true);
             _toast.SetAsLastSibling();
+        }
+
+        // A preferred height stops at the last line's glyphs; the rest of that line's box is added back.
+        private float WrappedHeight(string message, float width)
+        {
+            float glyph = _text.GetPreferredValues("X", width, 0f).y;
+            float line = _text.GetPreferredValues("X\nX", width, 0f).y - glyph;
+            return Mathf.Ceil(_text.GetPreferredValues(message, width, 0f).y + Mathf.Max(0f, line - glyph));
         }
 
         internal void Hide()
