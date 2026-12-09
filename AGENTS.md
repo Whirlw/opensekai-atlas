@@ -108,4 +108,5 @@ Library 场景（首页、曲库，代码构建的 UI）→ `PlayService` 生成
 - **测试数据**：fixture 放在 `Tools/fixtures/`，路径相对项目根解析。需要写盘时用 `Path.GetTempPath()` 加 Guid 建目录，在 `[TearDown]` 删除。不写 `persistentDataPath`，改过的静态状态在 `[TearDown]` 里恢复。
 - **文档**：`verify-structure.ps1` 检查 Markdown 链接和标题锚点，改文档或移动文件时要保持链接有效。
 - **提交信息**：近期历史多为一句英文祈使句（如 "Restore stage animation when background motion is re-enabled"）。
+- **提交范围**：「提交工作树中的更改，并附上恰当的提交信息。」是 Claude Code 自动生成的提交指令，用户只是点了「提交」按钮。
 - **输出量大的机械活**交给 `digest` 子代理，但 Unity 编译和测试例外：自己跑 `Tools/run-tests-in-editor.ps1`，它的报告已经很短，修失败时也需要细节。
