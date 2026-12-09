@@ -683,6 +683,17 @@ namespace OpenSekai.App.UI
         /// <summary>Closes something open on the page for the back key; false when nothing was.</summary>
         internal virtual bool TryHandleBack() => false;
 
+        /// <summary>
+        /// Whether a refresh of <paramref name="list"/> (its button or a pull) may go now
+        /// (<see cref="SonolusSession.CanRefresh"/>); if not, a toast says how long to wait.
+        /// </summary>
+        protected bool MayRefresh(SonolusSession session, string list)
+        {
+            if (session.CanRefresh(list, out int secondsLeft)) return true;
+            Screen.ShowToast("刚刚刷新过，" + secondsLeft + " 秒后才能再刷新。");
+            return false;
+        }
+
         public void Dispose()
         {
             if (_disposed)
@@ -743,6 +754,31 @@ namespace OpenSekai.App.UI
         private readonly CancellationTokenSource _closed = new CancellationTokenSource();
         private readonly Dictionary<string, SonolusPostDetails> _posts = new Dictionary<string, SonolusPostDetails>(StringComparer.Ordinal);
         private readonly Queue<string> _postOrder = new Queue<string>();
+        private readonly Dictionary<string, float> _lastAsked = new Dictionary<string, float>(StringComparer.Ordinal);
+
+        /// <summary>How long after a list was last asked for (opened or refreshed) its refresh waits.</summary>
+        internal const float REFRESH_COOLDOWN_SECONDS = 10f;
+
+        /// <summary>Seconds, for <see cref="CanRefresh"/>; tests set their own.</summary>
+        internal Func<float> Clock { get; set; } = () => Time.realtimeSinceStartup;
+
+        /// <summary>Notes that <paramref name="list"/> (a page's own name for one of its lists) was asked for just now.</summary>
+        internal void MarkAsked(string list) => _lastAsked[list] = Clock();
+
+        /// <summary>
+        /// Whether <paramref name="list"/> may be refreshed now: at most once every <see cref="REFRESH_COOLDOWN_SECONDS"/>,
+        /// counted from when it was last asked for, so neither a button nor a pull can send the same request in a burst.
+        /// Retrying after a failure is not a refresh and does not wait. Kept for the visit, past the page.
+        /// </summary>
+        internal bool CanRefresh(string list, out int secondsLeft)
+        {
+            secondsLeft = 0;
+            if (!_lastAsked.TryGetValue(list, out float asked)) return true;
+            float left = REFRESH_COOLDOWN_SECONDS - (Clock() - asked);
+            if (left <= 0f) return true;
+            secondsLeft = Mathf.CeilToInt(left);
+            return false;
+        }
 
         // Reads on their way. A completion source, not a preserved task: a preserved task remembers its result once it
         // has one, but while it runs it still takes a single waiter, and here several wait on one read. It always ends
@@ -828,6 +864,16 @@ namespace OpenSekai.App.UI
 
             if (card != null) Entry.Card = card;
             Entry.CardRequested = true;
+        }
+
+        /// <summary>
+        /// Drops the post texts read so far (the 公告 page's refresh): each is read again when it is next opened. A read
+        /// still on its way is not stopped; it finishes into the cache, and opening its post waits for it.
+        /// </summary>
+        internal void ForgetPosts()
+        {
+            _posts.Clear();
+            _postOrder.Clear();
         }
 
         /// <summary>A post's text read on this visit, or null.</summary>

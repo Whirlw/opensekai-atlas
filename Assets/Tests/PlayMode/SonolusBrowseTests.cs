@@ -1008,6 +1008,141 @@ namespace OpenSekai.Tests.PlayMode
             yield return null;
         }
 
+        // Pulling the level list down searches again, like the refresh button; a short pull does nothing.
+        [UnityTest]
+        public IEnumerator PullingTheLevelsDownSearchesAgain()
+        {
+            var calls = new List<UniTaskCompletionSource<SonolusPage<SonolusLevel>>>();
+            SonolusServerAddress address = SonolusServerAddress.Parse("example.com");
+            var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl);
+            float now = 0f;
+            var session = new SonolusSession(entry, address) { LevelsInfo = SonolusLevelsInfo.From(null), Clock = () => now };
+            ServerScreen screen = ServerScreen.Create();
+            SonolusBrowsePage browse = null;
+            try
+            {
+                screen.SetPresented(true, false);
+                browse = new SonolusBrowsePage(screen, session, (query, page, cursor, token) =>
+                {
+                    var source = new UniTaskCompletionSource<SonolusPage<SonolusLevel>>();
+                    calls.Add(source);
+                    return source.Task;
+                });
+                browse.Search("test chart");
+                Assert.That(calls, Has.Count.EqualTo(1));
+                calls[0].TrySetResult(new SonolusPage<SonolusLevel>(Array.Empty<SonolusLevel>(), 0, null));
+                yield return null;
+
+                PullToRefresh pull = browse.Root.Find("Body/Grid/Levels").GetComponent<PullToRefresh>();
+                SonolusAnnouncementsTests.Pull(pull, PullToRefresh.THRESHOLD * 0.5f);
+                Assert.That(calls, Has.Count.EqualTo(1), "a short pull");
+                SonolusAnnouncementsTests.Pull(pull, PullToRefresh.THRESHOLD + 10f);
+                Assert.That(calls, Has.Count.EqualTo(1), "too soon after the search");
+                now = SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                SonolusAnnouncementsTests.Pull(pull, PullToRefresh.THRESHOLD + 10f);
+                SonolusAnnouncementsTests.Pull(pull, PullToRefresh.THRESHOLD + 10f);
+                Assert.That(calls, Has.Count.EqualTo(2), "the first page again, and not again while it loads");
+                calls[1].TrySetResult(new SonolusPage<SonolusLevel>(Array.Empty<SonolusLevel>(), 0, null));
+                yield return null;
+            }
+            finally
+            {
+                browse?.Dispose();
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        // Pulling a level page's tab down refreshes what that tab shows: the details, the comments from their first page,
+        // the leaderboard from its first page. A pull while that tab still loads asks nothing.
+        [UnityTest]
+        public IEnumerator PullingATabDownRefreshesWhatItShows()
+        {
+            string root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OpenSekai-Pull-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(root);
+            var asked = new List<string>();
+            Func<string, string> previous = SonolusClient.CaptureResponder;
+            SonolusClient.CaptureResponder = url =>
+            {
+                string path = new Uri(url).AbsolutePath;
+                if (!path.Contains("/leaderboards/") && !path.Contains("/community/"))
+                {
+                    return null;
+                }
+
+                asked.Add(path);
+                JObject body = path.EndsWith("/list", StringComparison.Ordinal)
+                    ? new JObject { ["pageCount"] = 1, ["items"] = new JArray() }
+                    : new JObject { ["topRecords"] = new JArray() };
+                string file = System.IO.Path.Combine(root, asked.Count + ".json");
+                System.IO.File.WriteAllText(file, body.ToString());
+                return new Uri(file).AbsoluteUri;
+            };
+            var address = SonolusServerAddress.Parse("pull.test");
+            float now = 0f;
+            var session = new SonolusSession(new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl), address) { Clock = () => now };
+            var details = SonolusLevelDetails.From(new JObject
+            {
+                ["item"] = new JObject { ["name"] = "pull-" + Guid.NewGuid().ToString("N") },
+                ["hasCommunity"] = true,
+                ["leaderboards"] = new JArray { new JObject { ["name"] = "a", ["title"] = "A" } }
+            });
+            int detailCalls = 0;
+            UniTaskCompletionSource<SonolusLevelDetails> refreshing = null;
+            var screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                using var page = new SonolusLevelPage(screen, session, details.Level, (_, __) =>
+                {
+                    if (++detailCalls == 1) return UniTask.FromResult(details);
+                    refreshing = new UniTaskCompletionSource<SonolusLevelDetails>();
+                    return refreshing.Task;
+                });
+                page.OnShown();
+                for (int i = 0; i < 30 && !page.HasDetails; i++) yield return null;
+                Assert.That(page.HasDetails, Is.True);
+                PullToRefresh[] pulls = page.Root.GetComponentsInChildren<PullToRefresh>(true);
+                PullToRefresh On(string parent) => pulls.Single(pull => pull.transform.parent.name == parent);
+
+                SonolusAnnouncementsTests.Pull(On("简介"), PullToRefresh.THRESHOLD * 0.5f);
+                Assert.That(detailCalls, Is.EqualTo(1), "a short pull");
+                SonolusAnnouncementsTests.Pull(On("简介"), PullToRefresh.THRESHOLD + 10f);
+                Assert.That(detailCalls, Is.EqualTo(1), "too soon after the page read them");
+                now = SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                SonolusAnnouncementsTests.Pull(On("简介"), PullToRefresh.THRESHOLD + 10f);
+                SonolusAnnouncementsTests.Pull(On("简介"), PullToRefresh.THRESHOLD + 10f);
+                Assert.That(detailCalls, Is.EqualTo(2), "the details again, and not again while they load");
+                refreshing.TrySetResult(details);
+                for (int i = 0; i < 10; i++) yield return null;
+
+                page.ShowTab(1);
+                yield return WaitForAnswers(asked, 1);
+                SonolusAnnouncementsTests.Pull(On("社区"), PullToRefresh.THRESHOLD + 10f);
+                for (int i = 0; i < 10; i++) yield return null;
+                Assert.That(asked, Has.Count.EqualTo(1), "too soon after the tab read them");
+                now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                SonolusAnnouncementsTests.Pull(On("社区"), PullToRefresh.THRESHOLD + 10f);
+                SonolusAnnouncementsTests.Pull(On("社区"), PullToRefresh.THRESHOLD + 10f);
+                yield return WaitForAnswers(asked, 2);
+                Assert.That(asked.Count(path => path.Contains("/community/")), Is.EqualTo(2), "the comments again, once");
+
+                page.ShowTab(2);
+                yield return WaitForAnswers(asked, 4);
+                now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                SonolusAnnouncementsTests.Pull(On("Records"), PullToRefresh.THRESHOLD + 10f);
+                SonolusAnnouncementsTests.Pull(On("Records"), PullToRefresh.THRESHOLD + 10f);
+                yield return WaitForAnswers(asked, 6);
+                Assert.That(asked.Count(path => path.Contains("/leaderboards/")), Is.EqualTo(4), "page 0 and the top records, twice");
+                Assert.That(detailCalls, Is.EqualTo(2));
+            }
+            finally
+            {
+                SonolusClient.CaptureResponder = previous;
+                UnityEngine.Object.Destroy(screen.gameObject);
+                System.IO.Directory.Delete(root, true);
+            }
+        }
+
         [UnityTest]
         public IEnumerator SwitchingBackToALeaderboardShowsWhatItShowedWithoutAsking()
         {

@@ -28,6 +28,8 @@ namespace OpenSekai.App.UI
         private const float CARD_GAP_Y = 20f;
         private const float SECTION_HEADER = 66f;
         private const float MODE_HEIGHT = 48f;
+        private const string HOME_LIST = "home";
+        private const string LEVELS_LIST = "levels";
 
         /// <summary>Cards that play their entrance when a list first appears.</summary>
         private const int ENTER_LIMIT = 12;
@@ -178,6 +180,7 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_homeArea);
             _homeContent = ServerWidgets.VerticalList(_homeArea, out _homeScroll, 18f, new RectOffset(20, 20, 16, 48));
             _homeScroll.onValueChanged.AddListener(_ => OnScrollChanged(_homeScroll));
+            PullToRefresh.Attach(_homeScroll, Reload);
             _notice = new SonolusNoticeBar(_homeContent, OpenAnnouncements);
 
             _gridArea = LibraryUi.CreateRect("Grid", body);
@@ -199,6 +202,7 @@ namespace OpenSekai.App.UI
                 MaybeLoadMore();
                 OnScrollChanged(_gridScroll);
             });
+            PullToRefresh.Attach(_gridScroll, Reload);
 
             _scrollMonitor = Root.gameObject.AddComponent<CoverScrollMonitor>();
             _scrollMonitor.Initialize(LibraryUi.RootCanvasOf(Root), TickCoverVisibility);
@@ -374,18 +378,19 @@ namespace OpenSekai.App.UI
         /// Reads what the page shows again, and only that: the home page's sections, or the list from its first page.
         /// The server's card and announcements stay as read. A tap while that is still loading does nothing.
         /// </summary>
+        /// <summary>The refresh button or a pull; waits out <see cref="SonolusSession.CanRefresh"/>.</summary>
         private void Reload()
         {
             if (_mode == Mode.Home || _session.LevelsInfo == null)
             {
-                if (_infoLoad != null)
+                if (_infoLoad != null || !MayRefresh(_session, HOME_LIST))
                 {
                     return;
                 }
 
                 ReloadHome();
             }
-            else if (!(_loadingMore && _results.Count == 0))
+            else if (!(_loadingMore && _results.Count == 0) && MayRefresh(_session, LEVELS_LIST))
             {
                 StartList(_query, _resultLabel, _mode);
             }
@@ -402,6 +407,7 @@ namespace OpenSekai.App.UI
 
         private void LoadInfo()
         {
+            _session.MarkAsked(HOME_LIST);
             Cancel(ref _infoLoad);
             _infoLoad = new CancellationTokenSource();
             LoadInfoAsync(_infoLoad.Token).Forget();
@@ -685,6 +691,7 @@ namespace OpenSekai.App.UI
             _mode = mode;
             ApplyMode();
             _grid.SetItemCount(0);
+            _session.MarkAsked(LEVELS_LIST);
             LoadPage();
         }
 

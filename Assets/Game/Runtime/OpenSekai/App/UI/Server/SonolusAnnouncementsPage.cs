@@ -15,7 +15,9 @@ namespace OpenSekai.App.UI
     /// right panel shows the one picked, as plain text. Addresses in the text are listed under it as links, and a link
     /// opens only through <see cref="SonolusLinkPanel"/>, which shows it whole first. Nothing is requested until the
     /// page is opened; what was read stays on the session (the card, the list, each post's text), so opening the page
-    /// again or going back to a post asks nothing. Refresh reads the post list again, and nothing else.
+    /// again or going back to a post asks nothing. Refresh (the button, or pulling the list down past its top) reads the
+    /// post list again and drops the post texts kept, so each is read again only when it is opened; the server's card is
+    /// not asked for again.
     /// </summary>
     internal sealed class SonolusAnnouncementsPage : ServerPage
     {
@@ -23,6 +25,7 @@ namespace OpenSekai.App.UI
         private const float COLUMN_GAP = 36f;
         private const float ENTRY_HEIGHT = 104f;
         private const float LINK_HEIGHT = 64f;
+        private const string POSTS_LIST = "posts";
 
         private readonly SonolusSession _session;
         private readonly Func<CancellationToken, UniTask<SonolusAnnouncements>> _getAnnouncements;
@@ -53,7 +56,7 @@ namespace OpenSekai.App.UI
             subtitle.richText = false;
             subtitle.text = session.Title;
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
-            Button refresh = ServerWidgets.IconButton(bar, "Refresh", LibraryIcon.Refresh, () => Load(true));
+            Button refresh = ServerWidgets.IconButton(bar, "Refresh", LibraryIcon.Refresh, Refresh);
             LibraryWidgets.Place((RectTransform)refresh.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-rightInset, 0f), new Vector2(height, height));
 
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
@@ -66,7 +69,8 @@ namespace OpenSekai.App.UI
             list.pivot = new Vector2(0f, 1f);
             list.offsetMin = new Vector2(-12f, 0f);
             list.offsetMax = new Vector2(LIST_WIDTH, 0f);
-            _listContent = ServerWidgets.VerticalList(list, out _, 10f, new RectOffset(12, 12, 4, 24));
+            _listContent = ServerWidgets.VerticalList(list, out ScrollRect listScroll, 10f, new RectOffset(12, 12, 4, 24));
+            PullToRefresh.Attach(listScroll, Refresh);
 
             Image panel = LibraryWidgets.Panel("Article", body, LibraryTheme.Radius.PANEL, LibraryTheme.Colors.CardGlass);
             LibraryWidgets.Inset(panel.rectTransform, LIST_WIDTH + COLUMN_GAP, 0f, 0f, 0f);
@@ -127,6 +131,15 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- loading
 
+        /// <summary>The refresh button or a pull; waits out <see cref="SonolusSession.CanRefresh"/>.</summary>
+        private void Refresh()
+        {
+            if (_load == null && MayRefresh(_session, POSTS_LIST))
+            {
+                Load(true);
+            }
+        }
+
         private void Load(bool refresh)
         {
             // A refresh tapped while the list is still loading would only send the same request again.
@@ -140,6 +153,7 @@ namespace OpenSekai.App.UI
             if (refresh)
             {
                 _session.Announcements = null;
+                _session.ForgetPosts();
             }
 
             if (_session.Announcements != null)
@@ -154,6 +168,7 @@ namespace OpenSekai.App.UI
             _entries.Clear();
             _articleStatus.Hide();
             _status.ShowLoading();
+            _session.MarkAsked(POSTS_LIST);
             _load = new CancellationTokenSource();
             LoadAsync(_load.Token).Forget();
         }

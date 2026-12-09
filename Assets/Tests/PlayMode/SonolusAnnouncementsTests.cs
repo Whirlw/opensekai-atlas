@@ -11,6 +11,7 @@ using OpenSekai.App.UI;
 using OpenSekai.Infrastructure.Sonolus;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 
@@ -96,15 +97,18 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         // review-1 (2026-12-09) P2-1, P2-2, P3-2: switching A → B → A while A loads asks for A once; a post read stays
-        // read for the visit, past the page; refresh reads the list again and nothing else, and a second tap while it
-        // loads does nothing.
+        // read for the visit, past the page; refresh (the button or a pull) reads the list again, not the server's card,
+        // and drops the post texts, read again only when opened; a second refresh while it loads does nothing, and one within
+        // the cooldown of the last read only says how long to wait.
         [UnityTest]
-        public IEnumerator PostsAreAskedOnceAVisitAndRefreshOnlyReadsTheListAgain()
+        public IEnumerator PostsAreAskedOnceAVisitAndRefreshReadsThemAgainOnlyWhenOpened()
         {
             SonolusServerAddress address = SonolusServerAddress.Parse("example.com");
             var session = new SonolusSession(new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl), address);
             SonolusServerInfo info = SonolusServerInfo.From(JObject.Parse(@"{ ""title"": ""Example"", ""buttons"": [ { ""type"": ""post"" } ] }"));
             session.Info = info;
+            float now = 0f;
+            session.Clock = () => now;
             List<SonolusPost> posts = SonolusPost.ListFrom(JArray.Parse(@"[ { ""name"": ""a"", ""title"": ""A"" }, { ""name"": ""b"", ""title"": ""B"" } ]"), 20);
             var announcementCalls = new List<UniTaskCompletionSource<SonolusAnnouncements>>();
             var postCalls = new List<string>();
@@ -154,15 +158,6 @@ namespace OpenSekai.Tests.PlayMode
                 page.Select(2);
                 Assert.That(page.ArticleText, Does.Contain("text of B"), "B finished while A was shown, into the cache");
 
-                // Refresh: the list again, the card kept; a second tap while it loads sends nothing.
-                Button refresh = page.Root.GetComponentsInChildren<Button>(true).First(button => button.name == "Refresh");
-                refresh.onClick.Invoke();
-                refresh.onClick.Invoke();
-                Assert.That(announcementCalls, Has.Count.EqualTo(2));
-                Assert.That(session.Info, Is.SameAs(info), "the server's card is kept");
-                announcementCalls[1].TrySetResult(new SonolusAnnouncements(info, posts, null));
-                yield return null;
-
                 // Another page on the same visit: the posts read stay read.
                 screen.Back();
                 var again = new SonolusAnnouncementsPage(screen, session, GetAnnouncements, GetPost);
@@ -170,12 +165,66 @@ namespace OpenSekai.Tests.PlayMode
                 again.Select(1);
                 again.Select(2);
                 Assert.That(postCalls, Is.EqualTo(new[] { "a", "b" }));
+                Assert.That(announcementCalls, Has.Count.EqualTo(1));
+
+                // Refresh: within the cooldown of the first read, only a toast; after it, the list again, the card kept;
+                // a second tap while it loads sends nothing.
+                Button refresh = again.Root.GetComponentsInChildren<Button>(true).First(button => button.name == "Refresh");
+                now = SonolusSession.REFRESH_COOLDOWN_SECONDS - 0.5f;
+                refresh.onClick.Invoke();
+                Assert.That(announcementCalls, Has.Count.EqualTo(1), "too soon after the page read it");
+                Assert.That(ToastShows(screen, "刚刚刷新过，1 秒后才能再刷新。"), Is.True);
+                now = SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                refresh.onClick.Invoke();
+                refresh.onClick.Invoke();
                 Assert.That(announcementCalls, Has.Count.EqualTo(2));
+                Assert.That(session.Info, Is.SameAs(info), "the server's card is kept");
+                announcementCalls[1].TrySetResult(new SonolusAnnouncements(info, posts, null));
+                yield return null;
+                Assert.That(postCalls, Is.EqualTo(new[] { "a", "b" }), "nothing is read before it is opened");
+                again.Select(1);
+                Assert.That(postCalls, Is.EqualTo(new[] { "a", "b", "a" }), "the post texts were dropped");
+                pending["a"].TrySetResult(Details("new text of A"));
+                yield return null;
+                Assert.That(again.ArticleText, Does.Contain("new text of A"));
+
+                // Pulling the list down: a short pull does nothing; past the mark it refreshes, and again while that
+                // loads, nothing.
+                PullToRefresh pull = again.Root.GetComponentInChildren<PullToRefresh>();
+                Pull(pull, PullToRefresh.THRESHOLD * 0.5f);
+                Assert.That(announcementCalls, Has.Count.EqualTo(2), "a short pull");
+                now += SonolusSession.REFRESH_COOLDOWN_SECONDS - 1f;
+                Pull(pull, PullToRefresh.THRESHOLD + 10f);
+                Assert.That(announcementCalls, Has.Count.EqualTo(2), "a pull waits out the cooldown like the button");
+                now += 1f;
+                Pull(pull, PullToRefresh.THRESHOLD + 10f);
+                Pull(pull, PullToRefresh.THRESHOLD + 10f);
+                Assert.That(announcementCalls, Has.Count.EqualTo(3));
+                announcementCalls[2].TrySetResult(new SonolusAnnouncements(info, posts, null));
+                yield return null;
+                Assert.That(again.EntryCount, Is.EqualTo(3));
+                again.Select(1);
+                Assert.That(postCalls, Is.EqualTo(new[] { "a", "b", "a", "a" }));
+                Assert.That(session.Info, Is.SameAs(info));
             }
             finally
             {
                 UnityEngine.Object.Destroy(screen.gameObject);
             }
+        }
+
+        internal static bool ToastShows(ServerScreen screen, string message) =>
+            screen.GetComponentsInChildren<TMP_Text>(true).Any(text => text.text == message);
+
+        /// <summary>A drag on the list that ends with its content <paramref name="distance"/> past the top.</summary>
+        internal static void Pull(PullToRefresh pull, float distance)
+        {
+            ScrollRect scroll = pull.GetComponent<ScrollRect>();
+            var drag = new PointerEventData(EventSystem.current);
+            pull.OnBeginDrag(drag);
+            scroll.content.anchoredPosition = new Vector2(0f, -distance);
+            pull.OnEndDrag(drag);
+            scroll.content.anchoredPosition = Vector2.zero;
         }
 
         [UnityTest]

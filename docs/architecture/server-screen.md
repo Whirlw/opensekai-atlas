@@ -42,6 +42,7 @@
 | `App/UI/Server/SonolusSearchPanel.cs` | 按服务器 `searches` 声明生成的高级搜索表单；同一张卡也做「服务器设置」（`/info` 的 `configuration`，见[服务器设置](#服务器设置)） |
 | `App/UI/Server/SonolusNoticeBar.cs` | 谱面首页最上面的公告横条：左侧「ⓘ 公告」和一条同色竖线，右边是保存的 `/info` 卡片里简介的前两行（去掉空行），没有卡片时是固定的「点这里查看服务器简介和公告。」，点开「公告」页 |
 | `App/UI/Server/SonolusAnnouncementsPage.cs` | 「公告」页（从首页的公告横条进入）：左列服务器简介和公告列表，右侧正文和其中的链接 |
+| `App/UI/Server/PullToRefresh.cs` | 列表下拉刷新：挂在列表的 `ScrollRect` 上，松手时内容拉过顶端超过阈值就刷新；拉开的空隙里显示随拉动转动的刷新图标，到阈值变强调色。用在首页、谱面列表、详情的三个页签和公告页左列（见[下拉刷新](#下拉刷新)） |
 | `App/UI/Server/SonolusLinkPanel.cs` | 公告里的链接卡：先单独一行显示要去的主机（ASCII 形式，http 链接注明未加密），下面是地址，再选「复制链接」或「在浏览器打开」 |
 | `App/UI/Server/SonolusLevelPage.cs` | 谱面详情含封面、等级、难度、引擎、署名和标签。提供试听、临时游玩 / 游玩、下载 / 更新，以及简介、社区和排行榜。顶栏「复制链接」复制服务器网站上的谱面页地址（`LevelPage`）。 |
 | `App/UI/Server/SonolusLevelCard.cs` | 谱面卡，仿 Sonolus 的列表项：左封面照曲库网格的做法（右下难度与等级、左下 AP / FC、右上已下载标记），右侧上行作者、引擎与 RANKED，下面居中曲名、曲师和标签。栏目与列表共用 |
@@ -65,9 +66,25 @@
 | 详情 / 简介 | `GET /sonolus/levels/{name}`：`item`、`description`、`hasCommunity`、`leaderboards`。`GetLevelAsync` 在同一服务器会话里把详情留 5 分钟，来回打开同一谱面不重复请求；Ranked 核验走 `ReadLevelDetailsAsync`，总是重新读 |
 | 社区 | `GET /sonolus/levels/{name}/community/comments/list?page=n` |
 | 排行榜 | `GET /sonolus/levels/{name}/leaderboards/{lb}/records/list?page=n`，空时回退到 `/leaderboards/{lb}` 的 `topRecords`（只填 `topRecords` 的服务器只有这一个来源）。第 0 页的结果按榜单记住（包括空结果），详情页存在期间切回同一榜单不再请求 |
-| 公告 | 点公告横条时才请求。先看保存的卡片（见上）的 `buttons` 里有没有 `post`；有 `post` 时只请求一次 `GET /sonolus/posts/info`，取 `#ANNOUNCEMENT` 栏目，没有就取第一个帖子栏目，最多 20 条。`posts/info` 回 404 或 422（服务器没有这一页，如 UntitledCharts）时，这一次改请求 `GET /sonolus/posts/list` 第一页，并在卡片上记下 `postsFrom: list`，不论列表读没读到；以后打开公告页只请求 `posts/list`，换了地址的服务器随卡片一起清掉这个标记。其他失败（5xx、401、403、网络、本地限流）或什么都没有就到此为止，列表下说明原因，不改取列表。结果在本次打开服务器期间留在会话里；公告页的刷新只重读这一个请求，读取中再点不发 |
+| 公告 | 点公告横条时才请求。先看保存的卡片（见上）的 `buttons` 里有没有 `post`；有 `post` 时只请求一次 `GET /sonolus/posts/info`，取 `#ANNOUNCEMENT` 栏目，没有就取第一个帖子栏目，最多 20 条。`posts/info` 回 404 或 422（服务器没有这一页，如 UntitledCharts）时，这一次改请求 `GET /sonolus/posts/list` 第一页，并在卡片上记下 `postsFrom: list`，不论列表读没读到；以后打开公告页只请求 `posts/list`，换了地址的服务器随卡片一起清掉这个标记。其他失败（5xx、401、403、网络、本地限流）或什么都没有就到此为止，列表下说明原因，不改取列表。结果在本次打开服务器期间留在会话里。公告页的刷新（顶栏按钮，或把左列下拉超过 96 后松手）重读这一个请求，并丢掉会话里记住的公告正文，正文等再点开哪条才重读哪条；不重读 `/info`，读取中再刷新不发 |
 | 公告正文 | `GET /sonolus/posts/{name}`：只看应答结构（`item` 是对象），不核对它自报的名字，标题用列表里的。按名字记在会话里（最多 32 条），进行中的请求也共用：来回切换帖子不取消、不重发。名字是 `.`、`..`、`info`、`list` 的帖子不列出（会撞上别的路由），`.` 和 `..` 也不会出现在任何请求路径里。帖子接口遇到重定向就报错，不跟随 |
 | 下载 / 试听 / 封面 | 跟随 SRL 的 `url`，以 `/` 开头的相对服务器地址（含前缀）拼接 |
+
+#### 下拉刷新
+
+服务器里能刷新的列表都可以下拉刷新（`PullToRefresh`）：把列表拉过顶端约 96 再松手。每次下拉只做一次刷新，刷新的东西就是正在看的那个列表，这个列表还在读取时再下拉不发请求。
+
+**冷却**：下拉和顶栏刷新按钮共用一个冷却。同一个列表从上次请求（打开时的读取也算）起 10 秒内不能再刷新，只弹提示「刚刚刷新过，N 秒后才能再刷新。」（`SonolusSession.CanRefresh`、`REFRESH_COOLDOWN_SECONDS`）。冷却按列表分开记：首页、谱面列表、公告列表各一个，详情、评论、排行榜按谱面各一个；记在会话里，离开页面再回来不重置，离开服务器才清掉。加载失败后点「重试」不是刷新，不等冷却。
+
+| 列表 | 刷新的内容 |
+| --- | --- |
+| 首页栏目、谱面列表 | 和顶栏刷新按钮一样：首页重读 `levels/info`，列表从第一页重读 |
+| 详情的「简介」页签 | 和顶栏刷新按钮一样，绕过详情缓存重读 `levels/{name}`；读取中再点按钮也不发 |
+| 「社区」页签 | 评论从第一页重读 |
+| 「排行榜」页签 | 当前榜单从第一页重读（空时照旧回退 `topRecords`）；记住的其他榜单第一页一起丢掉，切过去时再读 |
+| 公告页左列 | 和公告页的刷新按钮一样：重读帖子列表、丢掉记住的正文（见上表「公告」） |
+
+都不重读 `/info`。服务器列表和高级搜索卡不请求服务器，没有下拉刷新。
 
 谱面卡上的内容只取自列表应答和本地记录，不为它多发任何请求：
 
@@ -198,11 +215,12 @@ powershell -File Tools/capture-screens.ps1 -Server -Width 1920 -Height 1080
 
 - `Assets/Tests/EditMode/Sonolus/SonolusProtocolTests.cs`（不联网）：地址与分享链接解析、前缀拼接与资源 URL、栏目 / 搜索表单 / 详情 / 评论 / 排行榜解析、分页、文本常量、引擎判断、manifest 映射、媒体文件头、服务器列表的保存与恢复，以及[不可信输入的上限](#不可信输入的上限)（超量条目截断、超长字符串与控制字符、`pageCount` 越界）。
 - `RemoteCoversTests`：尺寸过大的封面不存盘、被记住；PNG / JPEG 文件头的尺寸读取。
+- PlayMode `SonolusBrowseTests.PullingTheLevelsDownSearchesAgain`、`PullingATabDownRefreshesWhatItShows`：下拉不够远不刷新；列表下拉从第一页重读，详情三个页签各自重读简介、评论、排行榜，读取中再下拉不发，上次请求后 10 秒内下拉不发。
 - PlayMode `SonolusBrowseTests`：cursor 不前进、整页重复或空页时停止翻页，列表停在 5000 首；有保存卡片的服务器打开时只请求 `levels/info` 并直接显示卡片里的简介，返回首页不补请求，栏目最多 20 张卡；旧存档第一次打开读一次 `/info` 并存下，期间点服务器设置不重发，失败后这次和下次打开都不自动重试，只有点了才再读；公告横条去掉空行、排在栏目上面，点开公告页不再请求；保存的服务器设置随下一次请求发出，默认值和没变的值不发；设置表单按预算构建、只保存改过的字段；选项的说明显示在该行下面；超过 4 MiB 的试听只下载一次；服务器标题、标签和作者按纯文本显示。
 - `SonolusProtocolTests` 的公告部分：`buttons` 里的 `post`（最多看 64 个）、帖子列表与详情的解析（去重、缺名丢弃、保留名丢弃、没有标题用名字、条数和扫描上限）、`#ANNOUNCEMENT` 栏目或第一个帖子栏目的挑选、链接提取（按解析后的形式、长度上限）、改变文字方向的字符被去掉。`SonolusLevelDetailsCacheTests.InfoGoesWithoutSettingsAndPostsAreOneRequestEach`：`/info` 不带设置，公告只请求一次 `posts/info`，`.` 和 `..` 的帖子名不发请求。`AMissingPostHomePageFallsBackToTheListOnceAndIsRemembered`（本机回环服务器）：`posts/info` 回 422 或 404 时只再请求一次 `posts/list` 并报告给卡片记下，列表也失败时照样记下；记下后只请求 `posts/list`；500、403、401 不改取列表；服务器自己在 `/info` 里写的 `postsFrom` 不算数。
 - `SonolusProtocolTests` 的服务器设置部分：`configuration` 解析成表单（重名保留第一个，`keywords` 和客户端参数丢掉，没有 `configuration` 的旧服务器没有选项），设置按服务器保存、改名保留、换地址清掉、存默认值即删除。`SonolusLevelDetailsCacheTests.ServerSettingsGoWithEveryRequestAndChangingThemForgetsKeptDetails`：设置加在列表和详情请求上，同名时请求自己的参数优先，改设置后详情重新请求。
 - `ServerSupportHintsTests`：同一天多次只算一天，第 5 天提示一次、之后不再提示且重启后仍记得，关掉提示时只计天，地址大小写和末尾斜杠视为同一个服务器，坏文件从零开始。
-- PlayMode `SonolusAnnouncementsTests`：简介在前、公告在后，服务器文本不按富文本解析；点链接只打开链接卡，返回键先关卡；公告正文按会话记住，来回切换不重发，同一次访问再开公告页不再请求；刷新只重读帖子列表，读取中再点不发；帖子读取失败时简介照常显示，列表下说明原因。
+- PlayMode `SonolusAnnouncementsTests`：简介在前、公告在后，服务器文本不按富文本解析；点链接只打开链接卡，返回键先关卡；公告正文按会话记住，来回切换不重发，同一次访问再开公告页不再请求；刷新（按钮或下拉）重读帖子列表、不重读 `/info`，丢掉记住的正文、点开才重读，下拉不够远不刷新，读取中再刷新不发，冷却内按钮和下拉都只弹提示；帖子读取失败时简介照常显示，列表下说明原因。
 - `SonolusRequestGateTests`：重定向逐跳过闸门、共用一个超时、不降到 HTTP、目标必须有主机名、重定向那一跳不报告进度。
 - `ServerEditPanelTests.AServerThatOffersNoChartsIsNotAdded`：`buttons` 为空的服务器不添加，卡片留着并说明原因。`SavedServerSettingsAreClearedFromTheEditCardWithoutARequest`：编辑卡上清除服务器设置，不发请求。
 - `ServerAddressClassifierTests`：添加服务器时的类型判断，opensekai.com 不经询问直接算网站。
