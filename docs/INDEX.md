@@ -76,6 +76,7 @@
 ## 开发计划（plans/）
 
 - [开发计划](plans/README.md)
+- [AI 对战出分模型](plans/ai-opponent-model.md)
 - [OpenSekai Android 延迟优化计划](plans/android-latency-optimization-plan.md)
 - [OpenSekai 代码审查最终方案](plans/code-review-2026-11-20-final.md)
 - [OpenSekai 代码审查最终报告（2026-11-20 基线之后）](plans/code-review-2026-12-02-final.md)
