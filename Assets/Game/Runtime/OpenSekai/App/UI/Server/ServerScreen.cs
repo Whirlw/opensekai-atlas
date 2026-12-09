@@ -30,9 +30,6 @@ namespace OpenSekai.App.UI
         internal static readonly string SUPPORT_HINT = "这已经是你第 " + ServerSupportHints.HINT_DAY + " 天访问这个服务器了，它由第三方运营，维持服务需要成本。\n如果你喜欢这里，可以点开首页顶部的公告，了解怎样支持他们。";
         private const float SUPPORT_HINT_SECONDS = 9f;
 
-        /// <summary>The hint is several lines in a card this wide, not one line across the screen.</summary>
-        private const float SUPPORT_HINT_WIDTH = 1000f;
-
         private readonly List<ServerPage> _pages = new List<ServerPage>();
         private Camera _camera;
         private GameObject _canvasRoot;
@@ -330,7 +327,7 @@ namespace OpenSekai.App.UI
             bool allowed = ApplicationLocalSettings.LoadFromStorage().ShowServerSupportHints;
             if (SupportHints.RecordVisit(entry.Address, DateTime.Now, allowed))
             {
-                _toast.Show(SUPPORT_HINT, SUPPORT_HINT_SECONDS, SUPPORT_HINT_WIDTH);
+                _toast.Show(SUPPORT_HINT, SUPPORT_HINT_SECONDS);
             }
         }
 
