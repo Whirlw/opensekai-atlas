@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Newtonsoft.Json.Linq;
@@ -11,6 +12,7 @@ using OpenSekai.Infrastructure.Sonolus;
 using TMPro;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace OpenSekai.Tests.PlayMode
 {
@@ -91,6 +93,89 @@ namespace OpenSekai.Tests.PlayMode
             }
 
             yield return null;
+        }
+
+        // review-1 (2026-12-09) P2-1, P2-2, P3-2: switching A → B → A while A loads asks for A once; a post read stays
+        // read for the visit, past the page; refresh reads the list again and nothing else, and a second tap while it
+        // loads does nothing.
+        [UnityTest]
+        public IEnumerator PostsAreAskedOnceAVisitAndRefreshOnlyReadsTheListAgain()
+        {
+            SonolusServerAddress address = SonolusServerAddress.Parse("example.com");
+            var session = new SonolusSession(new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl), address);
+            SonolusServerInfo info = SonolusServerInfo.From(JObject.Parse(@"{ ""title"": ""Example"", ""buttons"": [ { ""type"": ""post"" } ] }"));
+            session.Info = info;
+            List<SonolusPost> posts = SonolusPost.ListFrom(JArray.Parse(@"[ { ""name"": ""a"", ""title"": ""A"" }, { ""name"": ""b"", ""title"": ""B"" } ]"), 20);
+            var announcementCalls = new List<UniTaskCompletionSource<SonolusAnnouncements>>();
+            var postCalls = new List<string>();
+            var pending = new Dictionary<string, UniTaskCompletionSource<SonolusPostDetails>>();
+            UniTask<SonolusAnnouncements> GetAnnouncements(CancellationToken token)
+            {
+                var source = new UniTaskCompletionSource<SonolusAnnouncements>();
+                announcementCalls.Add(source);
+                return source.Task;
+            }
+
+            UniTask<SonolusPostDetails> GetPost(string name, CancellationToken token)
+            {
+                postCalls.Add(name);
+                pending[name] = new UniTaskCompletionSource<SonolusPostDetails>();
+                return pending[name].Task;
+            }
+
+            SonolusPostDetails Details(string text) => SonolusPostDetails.From(new JObject
+            {
+                ["item"] = new JObject { ["name"] = "whatever the page says" },
+                ["description"] = text
+            });
+
+            ServerScreen screen = ServerScreen.Create();
+            SonolusAnnouncementsPage page = null;
+            try
+            {
+                screen.SupportHints = null;
+                screen.SetPresented(true, false);
+                page = new SonolusAnnouncementsPage(screen, session, GetAnnouncements, GetPost);
+                screen.Push(page, false);
+                announcementCalls[0].TrySetResult(new SonolusAnnouncements(info, posts, null));
+                yield return null;
+                Assert.That(page.EntryCount, Is.EqualTo(3));
+
+                page.Select(1);
+                page.Select(2);
+                page.Select(1);
+                Assert.That(postCalls, Is.EqualTo(new[] { "a", "b" }), "A, still on its way, is not asked for again");
+                pending["a"].TrySetResult(Details("text of A"));
+                yield return null;
+                Assert.That(page.ArticleText, Does.Contain("text of A"));
+                Assert.That(page.ArticleText, Does.Contain("A"), "the heading is the list's");
+                pending["b"].TrySetResult(Details("text of B"));
+                yield return null;
+                page.Select(2);
+                Assert.That(page.ArticleText, Does.Contain("text of B"), "B finished while A was shown, into the cache");
+
+                // Refresh: the list again, the card kept; a second tap while it loads sends nothing.
+                Button refresh = page.Root.GetComponentsInChildren<Button>(true).First(button => button.name == "Refresh");
+                refresh.onClick.Invoke();
+                refresh.onClick.Invoke();
+                Assert.That(announcementCalls, Has.Count.EqualTo(2));
+                Assert.That(session.Info, Is.SameAs(info), "the server's card is kept");
+                announcementCalls[1].TrySetResult(new SonolusAnnouncements(info, posts, null));
+                yield return null;
+
+                // Another page on the same visit: the posts read stay read.
+                screen.Back();
+                var again = new SonolusAnnouncementsPage(screen, session, GetAnnouncements, GetPost);
+                screen.Push(again, false);
+                again.Select(1);
+                again.Select(2);
+                Assert.That(postCalls, Is.EqualTo(new[] { "a", "b" }));
+                Assert.That(announcementCalls, Has.Count.EqualTo(2));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
         }
 
         [UnityTest]

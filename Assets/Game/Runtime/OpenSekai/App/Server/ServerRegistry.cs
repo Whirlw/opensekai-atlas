@@ -46,6 +46,28 @@ namespace OpenSekai.App.Server
         /// </summary>
         internal JObject Configuration { get; set; }
 
+        /// <summary>
+        /// The server's own card, kept from <c>/info</c> (<see cref="SonolusServerInfo.CardOf"/>): read when the server was
+        /// added, and used for its notice strip, announcements and settings instead of asking again. Null for a website,
+        /// and for a Sonolus server whose card could not be read.
+        /// </summary>
+        internal JObject Card { get; set; }
+
+        /// <summary>
+        /// The card was asked for once, whether or not it came. A server saved before cards were kept has neither, and is
+        /// asked once the first time it is opened; after that only the player's taps ask again, while the card is missing.
+        /// </summary>
+        internal bool CardRequested { get; set; }
+
+        /// <summary>A copy to save in place of this entry, every field carried over.</summary>
+        internal ServerEntry Copy() => new ServerEntry(Id, Kind, Name, Address)
+        {
+            AdvancedSearch = AdvancedSearch,
+            Configuration = Configuration,
+            Card = Card,
+            CardRequested = CardRequested
+        };
+
         /// <summary>The saved server settings as query parameters, in the order saved; empty when there are none.</summary>
         internal List<KeyValuePair<string, string>> ConfigurationQuery
         {
@@ -116,7 +138,8 @@ namespace OpenSekai.App.Server
         /// <c>sonolus://</c> links reduce to their server); a website must be HTTPS.
         /// </summary>
         /// <param name="error">Why it was refused, for the UI.</param>
-        public ServerEntry TryAdd(ServerKind kind, string name, string address, out string error)
+        /// <param name="card">A Sonolus server's card, as read to check the address (<see cref="SonolusClient.GetServerCardAsync"/>).</param>
+        public ServerEntry TryAdd(ServerKind kind, string name, string address, out string error, JObject card = null)
         {
             string normalized = Normalize(kind, address, null, out error);
             if (normalized == null)
@@ -124,7 +147,12 @@ namespace OpenSekai.App.Server
                 return null;
             }
 
-            var entry = new ServerEntry("user-" + Guid.NewGuid().ToString("N").Substring(0, 12), kind, TitleOf(name, normalized), normalized);
+            bool sonolus = kind == ServerKind.Sonolus;
+            var entry = new ServerEntry("user-" + Guid.NewGuid().ToString("N").Substring(0, 12), kind, TitleOf(name, normalized), normalized)
+            {
+                Card = sonolus ? card : null,
+                CardRequested = sonolus && card != null
+            };
             var updated = new List<ServerEntry>(_servers) { entry };
             if (!TrySave(updated, out error))
             {
@@ -153,7 +181,9 @@ namespace OpenSekai.App.Server
             }
 
             var updated = new List<ServerEntry>(_servers);
-            updated[index] = new ServerEntry(entry.Id, entry.Kind, title, entry.Address) { AdvancedSearch = entry.AdvancedSearch, Configuration = entry.Configuration };
+            ServerEntry renamed = entry.Copy();
+            renamed.Name = title;
+            updated[index] = renamed;
             if (!TrySave(updated, out error))
             {
                 return false;
@@ -166,9 +196,10 @@ namespace OpenSekai.App.Server
 
         /// <summary>
         /// Changes a saved server's type, name and address in place, keeping its place in the list.
-        /// Its saved filters stay only while it is still the same server.
+        /// Its saved filters, settings and card stay only while it is still the same server; a card read for the new
+        /// address (<paramref name="card"/>) takes the old one's place.
         /// </summary>
-        public bool TryUpdate(ServerEntry entry, ServerKind kind, string name, string address, out string error)
+        public bool TryUpdate(ServerEntry entry, ServerKind kind, string name, string address, out string error, JObject card = null)
         {
             int index = _servers.IndexOf(entry);
             if (index < 0)
@@ -187,8 +218,14 @@ namespace OpenSekai.App.Server
             bool same = entry.Kind == kind && SameAddress(entry.Address, normalized);
             JObject search = same ? entry.AdvancedSearch : null;
             JObject configuration = same ? entry.Configuration : null;
+            bool sonolus = kind == ServerKind.Sonolus;
+            JObject kept = !sonolus ? null : card ?? (same ? entry.Card : null);
+            bool requested = sonolus && (card != null || (same && entry.CardRequested));
             var updated = new List<ServerEntry>(_servers);
-            updated[index] = new ServerEntry(entry.Id, kind, title, normalized) { AdvancedSearch = search, Configuration = configuration };
+            updated[index] = new ServerEntry(entry.Id, kind, title, normalized)
+            {
+                AdvancedSearch = search, Configuration = configuration, Card = kept, CardRequested = requested
+            };
             if (!TrySave(updated, out error))
             {
                 return false;
@@ -199,6 +236,8 @@ namespace OpenSekai.App.Server
             entry.Address = normalized;
             entry.AdvancedSearch = search;
             entry.Configuration = configuration;
+            entry.Card = kept;
+            entry.CardRequested = requested;
             RaiseChanged();
             return true;
         }
@@ -246,7 +285,9 @@ namespace OpenSekai.App.Server
             if (JToken.DeepEquals(entry.AdvancedSearch, search)) return true;
 
             var updated = new List<ServerEntry>(_servers);
-            updated[index] = new ServerEntry(entry.Id, entry.Kind, entry.Name, entry.Address) { AdvancedSearch = search, Configuration = entry.Configuration };
+            ServerEntry saved = entry.Copy();
+            saved.AdvancedSearch = search;
+            updated[index] = saved;
             if (!TrySave(updated, out error)) return false;
 
             entry.AdvancedSearch = search;
@@ -275,10 +316,40 @@ namespace OpenSekai.App.Server
             if (JToken.DeepEquals(entry.Configuration, configuration)) return true;
 
             var updated = new List<ServerEntry>(_servers);
-            updated[index] = new ServerEntry(entry.Id, entry.Kind, entry.Name, entry.Address) { AdvancedSearch = entry.AdvancedSearch, Configuration = configuration };
+            ServerEntry saved = entry.Copy();
+            saved.Configuration = configuration;
+            updated[index] = saved;
             if (!TrySave(updated, out error)) return false;
 
             entry.Configuration = configuration;
+            return true;
+        }
+
+        /// <summary>
+        /// Keeps what came of asking a Sonolus server for its card: the card, or null when it could not be read. Either
+        /// way the server counts as asked (<see cref="ServerEntry.CardRequested"/>). An entry not in the list (a server
+        /// opened only for screenshots) keeps it in memory alone.
+        /// </summary>
+        internal bool TrySaveCard(ServerEntry entry, JObject card, out string error)
+        {
+            error = null;
+            if (entry.Kind != ServerKind.Sonolus) return true;
+            JObject kept = card ?? entry.Card;
+            if (entry.CardRequested && JToken.DeepEquals(entry.Card, kept)) return true;
+
+            int index = _servers.IndexOf(entry);
+            if (index >= 0)
+            {
+                var updated = new List<ServerEntry>(_servers);
+                ServerEntry saved = entry.Copy();
+                saved.Card = kept;
+                saved.CardRequested = true;
+                updated[index] = saved;
+                if (!TrySave(updated, out error)) return false;
+            }
+
+            entry.Card = kept;
+            entry.CardRequested = true;
             return true;
         }
 
@@ -441,7 +512,10 @@ namespace OpenSekai.App.Server
             return new ServerEntry(id, kind, string.IsNullOrEmpty(name) ? HostOf(address) : name, address)
             {
                 AdvancedSearch = kind == ServerKind.Sonolus ? value["advancedSearch"] as JObject : null,
-                Configuration = kind == ServerKind.Sonolus ? value["configuration"] as JObject : null
+                Configuration = kind == ServerKind.Sonolus ? value["configuration"] as JObject : null,
+                Card = kind == ServerKind.Sonolus ? value["card"] as JObject : null,
+                CardRequested = kind == ServerKind.Sonolus && (value["card"] is JObject
+                    || (value["cardRequested"] is JValue requested && requested.Type == JTokenType.Boolean && (bool)requested))
             };
         }
 
@@ -482,6 +556,8 @@ namespace OpenSekai.App.Server
                 };
                 if (server.AdvancedSearch != null) value["advancedSearch"] = server.AdvancedSearch.DeepClone();
                 if (server.Configuration != null) value["configuration"] = server.Configuration.DeepClone();
+                if (server.Card != null) value["card"] = server.Card.DeepClone();
+                else if (server.CardRequested) value["cardRequested"] = true;
                 servers.Add(value);
             }
 

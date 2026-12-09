@@ -499,6 +499,12 @@ namespace OpenSekai.Infrastructure.Sonolus
     /// <summary>The server's own card: <c>GET /sonolus/info</c>.</summary>
     public sealed class SonolusServerInfo
     {
+        /// <summary>Entries of <c>buttons</c> looked at, at most.</summary>
+        internal const int MAX_BUTTONS = 64;
+
+        /// <summary>Characters of a server's settings kept with its saved card, at most (<see cref="CardOf"/>).</summary>
+        internal const int MAX_CARD_CONFIGURATION_CHARS = 64 * 1024;
+
         public string Title { get; private set; }
         public string Description { get; private set; }
         public SonolusSrl Banner { get; private set; }
@@ -511,6 +517,65 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         /// <summary>The server's settings (<c>configuration.options</c>), as a form; never null, often without fields.</summary>
         public SonolusSearch Configuration { get; private set; }
+
+        /// <summary>The server declared settings too large to keep with its saved card, so none are shown.</summary>
+        public bool ConfigurationOmitted { get; private set; }
+
+        /// <summary>
+        /// The server's post home page was found missing (404 or 422) once, so its announcements are the first page of
+        /// <c>/posts/list</c> from then on (<see cref="WithPostsFromList"/>). Only a kept card says so, never <c>/info</c>.
+        /// </summary>
+        public bool PostsFromList { get; private set; }
+
+        private const string POSTS_FROM = "postsFrom";
+        private const string POSTS_FROM_LIST = "list";
+
+        /// <summary>A copy of a kept card that says the server's announcements come from <c>/posts/list</c>.</summary>
+        internal static JObject WithPostsFromList(JObject card)
+        {
+            var marked = (JObject)card.DeepClone();
+            marked[POSTS_FROM] = POSTS_FROM_LIST;
+            return marked;
+        }
+
+        /// <summary>
+        /// What the game keeps of <c>/info</c> in the server list, read once (when the server is added, or the first
+        /// time a server saved before this was opened) and used from then on instead of asking again: the title and
+        /// description as cleaned, whether it offers levels and posts, and its settings as sent, unless they run past
+        /// <see cref="MAX_CARD_CONFIGURATION_CHARS"/>. <see cref="From"/> reads it back like an answer. Null for anything
+        /// that is not a Sonolus <c>/info</c>.
+        /// </summary>
+        internal static JObject CardOf(JToken token)
+        {
+            SonolusServerInfo info = From(token);
+            if (info == null)
+            {
+                return null;
+            }
+
+            var buttons = new JArray();
+            if (info.HasLevels) buttons.Add(new JObject { ["type"] = "level" });
+            if (info.HasPosts) buttons.Add(new JObject { ["type"] = "post" });
+            var card = new JObject { ["title"] = info.Title, ["buttons"] = buttons };
+            if (info.Description != null)
+            {
+                card["description"] = info.Description;
+            }
+
+            if (((JObject)token)["configuration"] is JObject configuration)
+            {
+                if (configuration.ToString(Newtonsoft.Json.Formatting.None).Length <= MAX_CARD_CONFIGURATION_CHARS)
+                {
+                    card["configuration"] = configuration.DeepClone();
+                }
+                else
+                {
+                    card["configurationOmitted"] = true;
+                }
+            }
+
+            return card;
+        }
 
         /// <returns>
         /// Null unless the answer has the one thing every Sonolus <c>/info</c> has, a <c>buttons</c> array (some real
@@ -525,8 +590,11 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             bool hasLevels = false;
             bool hasPosts = false;
+            int scanned = 0;
             foreach (JToken button in buttons)
             {
+                // A real server has a dozen buttons at most; a padded list is not read to its end.
+                if (scanned++ == MAX_BUTTONS || (hasLevels && hasPosts)) break;
                 string type = button is JObject entry ? Json.String(entry, "type") : null;
                 hasLevels |= type == "level";
                 hasPosts |= type == "post";
@@ -539,7 +607,9 @@ namespace OpenSekai.Infrastructure.Sonolus
                 Banner = SonolusSrl.From(value["banner"]),
                 HasLevels = hasLevels,
                 HasPosts = hasPosts,
-                Configuration = SonolusSearch.Configuration(value["configuration"])
+                Configuration = SonolusSearch.Configuration(value["configuration"]),
+                ConfigurationOmitted = value["configurationOmitted"] is JValue omitted && omitted.Type == JTokenType.Boolean && (bool)omitted,
+                PostsFromList = Json.String(value, POSTS_FROM) == POSTS_FROM_LIST
             };
         }
     }
@@ -814,7 +884,14 @@ namespace OpenSekai.Infrastructure.Sonolus
             return text.Substring(0, length);
         }
 
-        private static bool IsStripped(char c) => char.IsControl(c) && c != '\n' && c != '\t';
+        private static bool IsStripped(char c) => (char.IsControl(c) && c != '\n' && c != '\t') || IsBidiControl(c);
+
+        /// <summary>
+        /// Marks that reorder the text around them (U+061C, U+200E, U+200F, U+202A–U+202E, U+2066–U+2069). They are
+        /// format characters, not control ones, and in a server's text they could show an address backwards.
+        /// </summary>
+        internal static bool IsBidiControl(char c) =>
+            c == '\u061C' || c == '\u200E' || c == '\u200F' || (c >= '\u202A' && c <= '\u202E') || (c >= '\u2066' && c <= '\u2069');
 
         /// <summary>
         /// A display field rendered as Sonolus text (<c>##:name#123</c> reads name#123), or null.

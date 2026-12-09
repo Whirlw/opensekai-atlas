@@ -93,6 +93,7 @@
 - [Sonolus 审查结案（2026-12-07）](plans/sonolus-review-2026-12-07/review-5.md)
 - [Sonolus 审查最终修复方案（2026-12-07）](plans/sonolus-review-2026-12-07/review-final.md)
 - [Sonolus 审查实现核查（2026-12-07）](plans/sonolus-review-2026-12-07/review-check.md)
+- [Sonolus 审查合并报告（2026-12-09，v1.1.4 之后）](plans/sonolus-review-2026-12-09/review-1.md)
 - [代码审查过程归档（2026-11-20）](plans/archive-review-2026-11-20/README.md)
 - [代码审查过程归档（2026-12-02）](plans/archive-review-2026-12-02/README.md)
 

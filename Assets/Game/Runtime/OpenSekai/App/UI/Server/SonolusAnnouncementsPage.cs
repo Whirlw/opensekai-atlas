@@ -14,7 +14,8 @@ namespace OpenSekai.App.UI
     /// <c>/info</c> description) and the posts it leads with (<see cref="SonolusClient.GetAnnouncementsAsync"/>); the
     /// right panel shows the one picked, as plain text. Addresses in the text are listed under it as links, and a link
     /// opens only through <see cref="SonolusLinkPanel"/>, which shows it whole first. Nothing is requested until the
-    /// page is opened; what was read stays on the session, and a post's text on the page.
+    /// page is opened; what was read stays on the session (the card, the list, each post's text), so opening the page
+    /// again or going back to a post asks nothing. Refresh reads the post list again, and nothing else.
     /// </summary>
     internal sealed class SonolusAnnouncementsPage : ServerPage
     {
@@ -33,7 +34,6 @@ namespace OpenSekai.App.UI
         private readonly ServerStatusView _articleStatus;
         private readonly List<Entry> _entries = new List<Entry>();
         private readonly List<string> _links = new List<string>();
-        private readonly Dictionary<string, SonolusPostDetails> _posts = new Dictionary<string, SonolusPostDetails>(StringComparer.Ordinal);
         private SonolusAnnouncements _announcements;
         private SonolusLinkPanel _linkPanel;
         private CancellationTokenSource _load;
@@ -46,8 +46,8 @@ namespace OpenSekai.App.UI
             : base(screen, "SonolusAnnouncements")
         {
             _session = session;
-            // The home page has usually read the server's card already; a refresh (which clears it) reads it again.
-            _getAnnouncements = getAnnouncements ?? (token => session.Client.GetAnnouncementsAsync(session.Info, token));
+            // The server's card is read once a visit, whoever asks first (this page or 服务器设置).
+            _getAnnouncements = getAnnouncements ?? (async token => await session.Client.GetAnnouncementsAsync(await session.ReadInfoAsync(token), token));
             _getPost = getPost ?? session.Client.GetPostAsync;
             RectTransform bar = ServerWidgets.TopBar(Root, "公告", screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle, out float rightInset);
             subtitle.richText = false;
@@ -129,13 +129,17 @@ namespace OpenSekai.App.UI
 
         private void Load(bool refresh)
         {
+            // A refresh tapped while the list is still loading would only send the same request again.
+            if (refresh && _load != null)
+            {
+                return;
+            }
+
             Cancel(ref _load);
             Cancel(ref _postLoad);
             if (refresh)
             {
                 _session.Announcements = null;
-                _session.Info = null;
-                _posts.Clear();
             }
 
             if (_session.Announcements != null)
@@ -160,9 +164,8 @@ namespace OpenSekai.App.UI
             {
                 SonolusAnnouncements announcements = await _getAnnouncements(cancellationToken);
                 if (cancellationToken.IsCancellationRequested) return;
-                _load = null;
-                _session.Announcements = announcements;
-                _session.Info = announcements.Info;
+                Release(ref _load);
+                _session.KeepAnnouncements(announcements);
                 Show(announcements);
             }
             catch (OperationCanceledException)
@@ -171,7 +174,7 @@ namespace OpenSekai.App.UI
             catch (Exception exception)
             {
                 if (cancellationToken.IsCancellationRequested) return;
-                _load = null;
+                Release(ref _load);
                 _status.ShowError(SonolusException.MessageOf(exception), () => Load(true));
             }
         }
@@ -249,6 +252,7 @@ namespace OpenSekai.App.UI
                 _entries[i].Set(i == index);
             }
 
+            // Stops waiting for the post shown before, not its request: that finishes into the session's cache.
             Cancel(ref _postLoad);
             _articleStatus.Hide();
             SonolusPost post = _entries[index].Post;
@@ -261,9 +265,10 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            if (_posts.TryGetValue(post.Name, out SonolusPostDetails details))
+            SonolusPostDetails details = _session.KeptPost(post.Name);
+            if (details != null)
             {
-                ShowPost(details.Post, details.Description);
+                ShowPost(post, details.Description);
                 return;
             }
 
@@ -277,12 +282,12 @@ namespace OpenSekai.App.UI
         {
             try
             {
-                SonolusPostDetails details = await _getPost(post.Name, cancellationToken);
+                SonolusPostDetails details = await _session.ReadPostAsync(post.Name, _getPost, cancellationToken);
                 if (cancellationToken.IsCancellationRequested) return;
-                _postLoad = null;
-                _posts[post.Name] = details;
+                Release(ref _postLoad);
                 _articleStatus.Hide();
-                ShowPost(details.Post, details.Description);
+                // The heading is the list's: what the post's own page calls itself is not checked against it.
+                ShowPost(post, details.Description);
             }
             catch (OperationCanceledException)
             {
@@ -290,7 +295,7 @@ namespace OpenSekai.App.UI
             catch (Exception exception)
             {
                 if (cancellationToken.IsCancellationRequested) return;
-                _postLoad = null;
+                Release(ref _postLoad);
                 int index = _selected;
                 _articleStatus.ShowError(SonolusException.MessageOf(exception), () =>
                 {
@@ -385,6 +390,13 @@ namespace OpenSekai.App.UI
                 child.SetActive(false);
                 UnityEngine.Object.Destroy(child);
             }
+        }
+
+        /// <summary>A finished load's source, disposed without cancelling.</summary>
+        private static void Release(ref CancellationTokenSource source)
+        {
+            source?.Dispose();
+            source = null;
         }
 
         private static void Cancel(ref CancellationTokenSource source)

@@ -465,8 +465,8 @@ namespace OpenSekai.Tests.PlayMode
             }
         }
 
-        // review-check: a home section shows at most HOME_CARDS_PER_SECTION cards, and opening a server's levels asks
-        // for /levels/info only: adding the server already asked /info.
+        // review-check: a home section shows at most HOME_CARDS_PER_SECTION cards. review-1 (2026-12-09) P1-1: entering a
+        // server whose card the list keeps asks for /levels/info only, shows the kept card, and coming back asks nothing.
         [UnityTest]
         public IEnumerator HomeAsksOnlyForItsSectionsAndShowsTwentyCardsOfEach()
         {
@@ -490,7 +490,12 @@ namespace OpenSekai.Tests.PlayMode
                 return new Uri(info).AbsoluteUri;
             };
             SonolusServerAddress address = SonolusServerAddress.Parse("charts.test");
-            var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl);
+            var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl)
+            {
+                // As adding the server kept it.
+                Card = SonolusServerInfo.CardOf(JObject.Parse(@"{ ""title"": ""T"", ""description"": ""Kept text"", ""buttons"": [ { ""type"": ""level"" } ] }")),
+                CardRequested = true
+            };
             var session = new SonolusSession(entry, address);
             ServerScreen screen = ServerScreen.Create();
             SonolusBrowsePage browse = null;
@@ -500,12 +505,22 @@ namespace OpenSekai.Tests.PlayMode
                 browse = new SonolusBrowsePage(screen, session, (query, page, cursor, token) =>
                     UniTask.FromResult(new SonolusPage<SonolusLevel>(Array.Empty<SonolusLevel>(), 0, null)));
                 browse.OnShown();
-                for (int i = 0; i < 120 && session.LevelsInfo == null; i++) yield return null;
+                for (int i = 0; i < 120 && !browse.IsHomeReady; i++) yield return null;
                 yield return null;
 
-                // The level home page and the server's card (notice strip, server settings), each once; nothing else.
-                Assert.That(asked.Select(path => path.Substring(path.IndexOf("/sonolus/", StringComparison.Ordinal))).OrderBy(path => path),
-                    Is.EqualTo(new[] { "/sonolus/info", "/sonolus/levels/info" }));
+                Assert.That(asked.Select(path => path.Substring(path.IndexOf("/sonolus/", StringComparison.Ordinal))),
+                    Is.EqualTo(new[] { "/sonolus/levels/info" }), "the level home page and nothing else");
+                Assert.That(browse.Notice.IsShown, Is.True);
+                Assert.That(browse.Notice.Text, Is.EqualTo("Kept text"), "the kept card, without asking");
+
+                // Back from a level page, twice: nothing is asked.
+                browse.OnHidden();
+                browse.OnShown();
+                browse.OnHidden();
+                browse.OnShown();
+                for (int i = 0; i < 10; i++) yield return null;
+                Assert.That(asked, Has.Count.EqualTo(1));
+
                 Transform section = browse.Root.GetComponentsInChildren<Transform>(true).Single(child => child.name == "Section-#NEWEST");
                 int cards = 0;
                 foreach (Transform child in section)
@@ -524,6 +539,9 @@ namespace OpenSekai.Tests.PlayMode
             }
         }
 
+        // review-1 P1-1, P1-2, P1-4, P2-1: a server saved before cards were kept has its card read once, on its first
+        // visit, never with the settings, and a settings tap meanwhile waits for that read; saving what is in use asks
+        // nothing; a change asks for what is on screen only, once. The next visit uses the kept card.
         [UnityTest]
         public IEnumerator TheNoticeStripLeadsToAnnouncementsAndServerSettingsGoWithTheNextRequests()
         {
@@ -562,8 +580,9 @@ namespace OpenSekai.Tests.PlayMode
                 return new Uri(uri.AbsolutePath.EndsWith("/levels/info", StringComparison.Ordinal) ? levels : info).AbsoluteUri;
             };
             SonolusServerAddress address = SonolusServerAddress.Parse("charts.test");
-            // Not in the server list: saving its settings writes nothing to disk.
-            var session = new SonolusSession(new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl), address);
+            // Not in the server list: saving its settings and card writes nothing to disk. No card: saved by an older version.
+            var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl);
+            var session = new SonolusSession(entry, address);
             ServerScreen screen = ServerScreen.Create();
             SonolusBrowsePage browse = null;
             try
@@ -573,40 +592,67 @@ namespace OpenSekai.Tests.PlayMode
                 browse = new SonolusBrowsePage(screen, session, (query, page, cursor, token) =>
                     UniTask.FromResult(new SonolusPage<SonolusLevel>(Array.Empty<SonolusLevel>(), 0, null)));
                 screen.Push(browse, false);
-                for (int i = 0; i < 120 && !(browse.IsHomeReady && session.Info != null); i++) yield return null;
 
-                Assert.That(browse.Notice.IsShown, Is.True);
-                Assert.That(browse.Notice.Text, Is.EqualTo("First <b>line</b>\nSecond line"),
-                    "blank lines dropped, two lines kept whole with no ellipsis for the rest, text as written");
-                Assert.That(browse.Notice.Root.GetSiblingIndex(), Is.Zero, "above the sections");
-                Assert.That(asked.Any(uri => uri.Query.Contains("levelbg")), Is.False, "the server's defaults are not sent");
-
+                // Two taps while the card is on its way ask for nothing more; the card opens when it comes.
                 browse.OpenServerSettings();
+                browse.OpenServerSettings();
+                for (int i = 0; i < 120 && !(browse.IsHomeReady && browse.IsServerSettingsOpen); i++) yield return null;
                 Assert.That(browse.IsServerSettingsOpen, Is.True);
+                Assert.That(asked.Select(uri => uri.AbsolutePath.Substring(uri.AbsolutePath.IndexOf("/sonolus/", StringComparison.Ordinal))),
+                    Is.EqualTo(new[] { "/sonolus/levels/info", "/sonolus/info" }), "the one read for an older save, and the levels");
+                Assert.That(asked.Any(uri => uri.Query.Contains("levelbg")), Is.False, "the server's defaults are not sent");
+                Assert.That(entry.CardRequested, Is.True);
+                Assert.That(entry.Card, Is.Not.Null, "kept for the next visit");
                 Assert.That(screen.GetComponentsInChildren<TextMeshProUGUI>(true).Any(text => text.name == "Note" && text.text == "Pick a <b>background</b>." && !text.richText),
                     Is.True, "each option's description shows under it, as written");
+                Assert.That(browse.Notice.Text, Is.EqualTo("First <b>line</b>\nSecond line"),
+                    "once read, the card fills the strip: blank lines dropped, two lines kept whole, text as written");
+                Assert.That(browse.Notice.Root.GetSiblingIndex(), Is.Zero, "above the sections");
                 browse.CloseServerSettings();
 
+                // Saving the defaults that are in use asks nothing.
                 int before = asked.Count;
                 browse.SaveServerSettings(new List<KeyValuePair<string, string>>
                 {
+                    new KeyValuePair<string, string>("type", SonolusSearch.CONFIGURATION_TYPE)
+                }, false);
+                for (int i = 0; i < 10; i++) yield return null;
+                Assert.That(asked.Count, Is.EqualTo(before));
+
+                var black = new List<KeyValuePair<string, string>>
+                {
                     new KeyValuePair<string, string>("type", SonolusSearch.CONFIGURATION_TYPE),
                     new KeyValuePair<string, string>("levelbg", "black")
-                }, true);
+                };
+                browse.SaveServerSettings(black, true);
                 for (int i = 0; i < 120 && !browse.IsHomeReady; i++) yield return null;
                 Uri again = asked.Skip(before).Single();
-                Assert.That(again.AbsolutePath, Does.EndWith("/levels/info"), "the home page is read again");
+                Assert.That(again.AbsolutePath, Does.EndWith("/levels/info"), "the home page on screen is read again, and only it");
                 Assert.That(again.Query, Does.Contain("levelbg=black"));
                 Assert.That(session.Client.Configuration.Select(field => field.Key), Is.EqualTo(new[] { "levelbg" }));
 
-                // The strip opens the announcements with the card already read; no posts, so nothing more is asked.
+                // The same settings saved again ask nothing.
                 before = asked.Count;
+                browse.SaveServerSettings(black, true);
+                for (int i = 0; i < 10; i++) yield return null;
+                Assert.That(asked.Count, Is.EqualTo(before));
+
+                // The card is kept: opening the settings again asks nothing.
+                browse.OpenServerSettings();
+                Assert.That(browse.IsServerSettingsOpen, Is.True);
+                browse.CloseServerSettings();
+
+                // The strip opens the announcements with the card already read; no posts, so nothing more is asked.
                 browse.Notice.Root.GetComponent<Button>().onClick.Invoke();
                 Assert.That(screen.Top, Is.InstanceOf<SonolusAnnouncementsPage>());
                 for (int i = 0; i < 30 && !((SonolusAnnouncementsPage)screen.Top).IsLoaded; i++) yield return null;
                 Assert.That(((SonolusAnnouncementsPage)screen.Top).IsLoaded, Is.True);
-                Assert.That(asked.Count, Is.EqualTo(before));
                 screen.Back();
+                for (int i = 0; i < 10; i++) yield return null;
+                Assert.That(asked.Count, Is.EqualTo(before), "nor coming back from them");
+
+                // The next visit has the card from the list.
+                Assert.That(new SonolusSession(entry, address).Info.Description, Does.StartWith("First"));
             }
             finally
             {
@@ -614,6 +660,133 @@ namespace OpenSekai.Tests.PlayMode
                 UnityEngine.Object.Destroy(screen.gameObject);
                 System.IO.Directory.Delete(root, true);
             }
+        }
+
+        // review-1 P1-1, P2-6: a card that cannot be read on its one read is not asked for again by itself, on this visit
+        // or the next; only a tap asks again. A tap left waiting when the page is covered opens nothing over the page in front.
+        [UnityTest]
+        public IEnumerator AnUnreadableServerCardIsOnlyAskedAgainOnATap()
+        {
+            string root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OpenSekai-NoCard-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(root);
+            string levels = System.IO.Path.Combine(root, "levels.json");
+            string notSonolus = System.IO.Path.Combine(root, "not-sonolus.json");
+            string valid = System.IO.Path.Combine(root, "valid.json");
+            System.IO.File.WriteAllText(levels, @"{ ""sections"": [ { ""title"": ""#NEWEST"", ""itemType"": ""level"", ""items"": [ { ""name"": ""a"" } ] } ] }");
+            System.IO.File.WriteAllText(notSonolus, "{}");
+            System.IO.File.WriteAllText(valid, @"{ ""title"": ""S"", ""buttons"": [ { ""type"": ""level"" } ], ""configuration"": { ""options"": [
+                { ""query"": ""levelbg"", ""name"": ""B"", ""type"": ""toggle"", ""def"": false } ] } }");
+            string card = notSonolus;
+            var asked = new List<string>();
+            Func<string, string> previous = SonolusClient.CaptureResponder;
+            SonolusClient.CaptureResponder = url =>
+            {
+                string path = new Uri(url).AbsolutePath;
+                asked.Add(path.Substring(path.IndexOf("/sonolus/", StringComparison.Ordinal)));
+                return new Uri(path.EndsWith("/levels/info", StringComparison.Ordinal) ? levels : card).AbsoluteUri;
+            };
+            SonolusServerAddress address = SonolusServerAddress.Parse("charts.test");
+            var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl);
+            var session = new SonolusSession(entry, address);
+            ServerScreen screen = ServerScreen.Create();
+            SonolusBrowsePage browse = null;
+            SonolusBrowsePage next = null;
+            try
+            {
+                screen.SupportHints = null;
+                screen.SetPresented(true, false);
+                browse = new SonolusBrowsePage(screen, session, (query, page, cursor, token) =>
+                    UniTask.FromResult(new SonolusPage<SonolusLevel>(Array.Empty<SonolusLevel>(), 0, null)));
+                screen.Push(browse, false);
+                for (int i = 0; i < 120 && !(browse.IsHomeReady && !browse.IsWaitingForServerInfo); i++) yield return null;
+                Assert.That(browse.IsServerSettingsOpen, Is.False);
+                Assert.That(asked, Is.EqualTo(new[] { "/sonolus/levels/info", "/sonolus/info" }), "the one read for an older save");
+                Assert.That(browse.Notice.Text, Is.EqualTo(SonolusNoticeBar.UNREAD));
+
+                // The next visit does not try again by itself.
+                next = new SonolusBrowsePage(screen, new SonolusSession(entry, address), (query, page, cursor, token) =>
+                    UniTask.FromResult(new SonolusPage<SonolusLevel>(Array.Empty<SonolusLevel>(), 0, null)));
+                next.OnShown();
+                for (int i = 0; i < 120 && !next.IsHomeReady; i++) yield return null;
+                Assert.That(asked, Is.EqualTo(new[] { "/sonolus/levels/info", "/sonolus/info", "/sonolus/levels/info" }));
+                next.Dispose();
+                next = null;
+                asked.RemoveAt(2);
+
+                browse.OnHidden();
+                browse.OnShown();
+                browse.OnHidden();
+                browse.OnShown();
+                for (int i = 0; i < 10; i++) yield return null;
+                Assert.That(asked, Has.Count.EqualTo(2), "coming back does not ask for the card again");
+
+                // A tap asks again; covering the page before the answer opens nothing over what covers it.
+                card = valid;
+                browse.OpenServerSettings();
+                browse.OnHidden();
+                for (int i = 0; i < 120 && session.Info == null; i++) yield return null;
+                Assert.That(session.Info, Is.Not.Null, "the read still finishes into the session");
+                Assert.That(entry.Card, Is.Not.Null, "and into the list");
+                Assert.That(browse.IsServerSettingsOpen, Is.False);
+                Assert.That(asked, Has.Count.EqualTo(3));
+            }
+            finally
+            {
+                SonolusClient.CaptureResponder = previous;
+                next?.Dispose();
+                UnityEngine.Object.Destroy(screen.gameObject);
+                System.IO.Directory.Delete(root, true);
+            }
+        }
+
+        // review-1 P1-4, P1-5: the settings card keeps only the fields moved off their defaults, and builds within one
+        // budget however many choices the server declares; it is built when first opened, not when the card arrives.
+        [UnityTest]
+        public IEnumerator TheSettingsCardKeepsOnlyChangedFieldsAndBuildsWithinItsBudget()
+        {
+            var options = new JArray(Enumerable.Range(0, SonolusLimits.SEARCH_OPTIONS).Select(i => (JToken)new JObject
+            {
+                ["query"] = "multi" + i, ["name"] = "M" + i, ["type"] = "multi", ["description"] = string.Join("\n", Enumerable.Range(0, 40).Select(n => "line " + n)),
+                ["def"] = new JArray(Enumerable.Range(0, SonolusLimits.OPTION_VALUES).Select(n => (JToken)false)),
+                ["values"] = new JArray(Enumerable.Range(0, SonolusLimits.OPTION_VALUES).Select(n => (JToken)new JObject { ["name"] = "v" + n, ["title"] = "V" + n }))
+            }));
+            SonolusSearch configuration = SonolusServerInfo.From(new JObject
+            {
+                ["buttons"] = new JArray(),
+                ["configuration"] = new JObject { ["options"] = options }
+            }).Configuration;
+            SonolusServerAddress address = SonolusServerAddress.Parse("charts.test");
+            ServerScreen screen = ServerScreen.Create();
+            var panel = new SonolusSearchPanel(screen, address, (query, changed) => { }, settings: true);
+            try
+            {
+                screen.SetPresented(true, false);
+                panel.SetSearch(configuration, new JObject
+                {
+                    ["type"] = SonolusSearch.CONFIGURATION_TYPE,
+                    ["values"] = new JObject { ["multi3"] = "v1,v2" }
+                });
+                Assert.That(panel.ChipCount, Is.EqualTo(SonolusSearchPanel.MAX_CHIPS));
+                Transform form = screen.ModalLayer.Cast<Transform>().Last(child => child.name == "ServerSettings");
+                TextMeshProUGUI[] notes = form.GetComponentsInChildren<TextMeshProUGUI>(true).Where(text => text.name == "Note").ToArray();
+                Assert.That(notes.Any(text => text.text == SonolusSearchPanel.TOO_MANY_CHOICES), Is.True);
+                Assert.That(notes.Select(text => text.text.Split('\n').Length), Has.All.LessThanOrEqualTo(SonolusSearchPanel.MAX_NOTE_LINES));
+
+                List<KeyValuePair<string, string>> query = panel.BuildQuery(out bool changed);
+                Assert.That(changed, Is.True);
+                Assert.That(query, Is.EqualTo(new[]
+                {
+                    new KeyValuePair<string, string>("type", SonolusSearch.CONFIGURATION_TYPE),
+                    new KeyValuePair<string, string>("multi3", "v1,v2")
+                }), "only the field moved off its default");
+            }
+            finally
+            {
+                panel.Dispose();
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+
+            yield return null;
         }
 
         [UnityTest]

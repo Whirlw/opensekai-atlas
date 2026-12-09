@@ -471,6 +471,67 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             }
         }
 
+        // /info is read when a server is added, or once for a server saved before cards were kept; the list keeps the card.
+        [Test]
+        public void TheServerCardIsKeptWithTheServerAndAskedForOnceForAnOlderSave()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "servers-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                JObject card = SonolusServerInfo.CardOf(JObject.Parse(@"{ ""title"": ""S‮"", ""description"": ""Hello"", ""banner"": { ""url"": ""/b"" },
+                    ""buttons"": [ { ""type"": ""post"" }, { ""type"": ""level"" }, { ""type"": ""playlist"" } ],
+                    ""configuration"": { ""options"": [ { ""query"": ""levelbg"", ""name"": ""B"", ""type"": ""toggle"", ""def"": false } ] } }"));
+                Assert.That(card.ToString(Newtonsoft.Json.Formatting.None), Is.EqualTo(
+                    @"{""title"":""S"",""buttons"":[{""type"":""level""},{""type"":""post""}],""description"":""Hello"",""configuration"":{""options"":[{""query"":""levelbg"",""name"":""B"",""type"":""toggle"",""def"":false}]}}"),
+                    "cleaned text, only the buttons used, settings as sent");
+
+                var registry = new ServerRegistry(root);
+                ServerEntry added = registry.TryAdd(ServerKind.Sonolus, "added", "example.com/added", out string error, card);
+                Assert.That(added, Is.Not.Null, error);
+                Assert.That(registry.TryRename(added, "renamed", out error), Is.True, error);
+                Assert.That(registry.TryUpdate(added, ServerKind.Sonolus, "renamed", "https://example.com/added/", out error), Is.True, error);
+                ServerEntry saved = new ServerRegistry(root).Find(added.Id);
+                Assert.That(saved.CardRequested, Is.True);
+                Assert.That(SonolusServerInfo.From(saved.Card).Description, Is.EqualTo("Hello"), "kept through a rename and an edit to the same address");
+
+                // An entry from before cards were kept: asked once, and asked stays asked when the read fails.
+                ServerEntry older = registry.TryAdd(ServerKind.Sonolus, "older", "example.com/older", out error);
+                Assert.That(older.CardRequested, Is.False);
+                Assert.That(registry.TrySaveCard(older, null, out error), Is.True, error);
+                saved = new ServerRegistry(root).Find(older.Id);
+                Assert.That(saved.CardRequested, Is.True);
+                Assert.That(saved.Card, Is.Null);
+
+                // A post home page found missing is remembered with the card, once.
+                var session = new OpenSekai.App.UI.SonolusSession(added, SonolusServerAddress.Parse(added.Address), registry);
+                session.KeepAnnouncements(new SonolusAnnouncements(session.Info, null, null, foundPostsList: true));
+                Assert.That(session.Info.PostsFromList, Is.True);
+                saved = new ServerRegistry(root).Find(added.Id);
+                Assert.That(SonolusServerInfo.From(saved.Card).PostsFromList, Is.True);
+                Assert.That(SonolusServerInfo.From(saved.Card).Description, Is.EqualTo("Hello"), "the rest of the card as it was");
+
+                Assert.That(registry.TryUpdate(added, ServerKind.Sonolus, "moved", "example.com/elsewhere", out error), Is.True, error);
+                saved = new ServerRegistry(root).Find(added.Id);
+                Assert.That(saved.Card, Is.Null, "another address is another server, its posts asked anew");
+                Assert.That(saved.CardRequested, Is.False, "so its card is asked for once");
+
+                // Settings too large to keep leave the card without them, and say so.
+                var options = new JArray(Enumerable.Range(0, 64).Select(i => (JToken)new JObject
+                {
+                    ["query"] = "q" + i, ["name"] = new string('n', 2000), ["type"] = "toggle"
+                }));
+                JObject large = SonolusServerInfo.CardOf(new JObject { ["buttons"] = new JArray(), ["configuration"] = new JObject { ["options"] = options } });
+                Assert.That(large["configuration"], Is.Null);
+                SonolusServerInfo omitted = SonolusServerInfo.From(large);
+                Assert.That(omitted.ConfigurationOmitted, Is.True);
+                Assert.That(omitted.Configuration.Options, Is.Empty);
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
         [Test]
         public void ReadsPostsAndTheirDetails()
         {
@@ -497,22 +558,70 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(details.Post.Name, Is.EqualTo("donations"));
             Assert.That(details.Description, Is.EqualTo("Thanks!\nhttps://ko-fi.com/example"));
             Assert.That(SonolusPostDetails.From(JObject.Parse(@"{ ""description"": ""no item"" }")), Is.Null);
+            SonolusPostDetails nameless = SonolusPostDetails.From(JObject.Parse(@"{ ""item"": { ""title"": ""x"" }, ""description"": ""text"" }"));
+            Assert.That(nameless.Description, Is.EqualTo("text"), "a page is read for its text; its item's name is not needed");
+            Assert.That(nameless.Post, Is.Null);
+
+            // review-1 P2-4: a name whose page would be another route is not listed.
+            List<SonolusPost> reserved = SonolusPost.ListFrom(JArray.Parse(@"[ { ""name"": ""."" }, { ""name"": "".."" }, { ""name"": ""info"" },
+                { ""name"": ""list"" }, { ""name"": ""ok"" } ]"), 20);
+            Assert.That(reserved.Select(post => post.Name), Is.EqualTo(new[] { "ok" }));
+
+            // review-1 P2-7: unusable items are looked at four times the limit at most.
+            var padded = new JArray(Enumerable.Range(0, 100).Select(i => (JToken)new JObject { ["title"] = "nameless" }));
+            padded.Add(new JObject { ["name"] = "late" });
+            Assert.That(SonolusPost.ListFrom(padded, 20), Is.Empty);
         }
 
         [Test]
-        public void PicksTheAnnouncementSectionWhenThePostHomePageHasOne()
+        public void PicksTheAnnouncementSectionOrElseTheFirstPostSection()
         {
             // Next SEKAI mixes players' posts into its list and keeps its own under #ANNOUNCEMENT.
-            List<SonolusPost> announcements = SonolusAnnouncements.AnnouncementSection(JObject.Parse(@"{ ""sections"": [
+            List<SonolusPost> announcements = SonolusAnnouncements.PostsOf(JObject.Parse(@"{ ""sections"": [
                 { ""title"": ""#POST"", ""itemType"": ""post"", ""items"": [ { ""name"": ""player-post"" } ] },
                 { ""title"": ""#ANNOUNCEMENT"", ""itemType"": ""post"", ""items"": [ { ""name"": ""party"" }, { ""name"": ""rules"" } ] }
             ] }"));
             Assert.That(announcements.Select(post => post.Name), Is.EqualTo(new[] { "party", "rules" }));
 
-            // sekai.best and Sbuga name their sections otherwise: the caller lists every post.
-            Assert.That(SonolusAnnouncements.AnnouncementSection(JObject.Parse(@"{ ""sections"": [ { ""title"": ""#NEWEST"", ""itemType"": ""post"", ""items"": [ { ""name"": ""a"" } ] } ] }")), Is.Null);
-            Assert.That(SonolusAnnouncements.AnnouncementSection(JObject.Parse(@"{ ""sections"": [ { ""title"": ""#ANNOUNCEMENT"", ""itemType"": ""level"", ""items"": [] } ] }")), Is.Null);
-            Assert.That(SonolusAnnouncements.AnnouncementSection(JArray.Parse("[]")), Is.Null);
+            // sekai.best and Sbuga name their sections otherwise: their first post section, with no second request.
+            Assert.That(SonolusAnnouncements.PostsOf(JObject.Parse(@"{ ""sections"": [
+                { ""title"": ""#LEVELS"", ""itemType"": ""level"", ""items"": [ { ""name"": ""l"" } ] },
+                { ""title"": ""#NEWEST"", ""itemType"": ""post"", ""items"": [ { ""name"": ""a"" } ] } ] }")).Select(post => post.Name),
+                Is.EqualTo(new[] { "a" }));
+            Assert.That(SonolusAnnouncements.PostsOf(JObject.Parse(@"{ ""sections"": [ { ""title"": ""#ANNOUNCEMENT"", ""itemType"": ""level"", ""items"": [] } ] }")), Is.Empty);
+            Assert.That(SonolusAnnouncements.PostsOf(JArray.Parse("[]")), Is.Empty);
+
+            // review-1 P2-7: past SonolusLimits.SECTIONS sections nothing more is looked at.
+            var sections = new JArray(Enumerable.Range(0, SonolusLimits.SECTIONS).Select(i => (JToken)new JObject { ["itemType"] = "level" }));
+            sections.Add(new JObject { ["title"] = "#ANNOUNCEMENT", ["itemType"] = "post", ["items"] = new JArray(new JObject { ["name"] = "late" }) });
+            Assert.That(SonolusAnnouncements.PostsOf(new JObject { ["sections"] = sections }), Is.Empty);
+        }
+
+        // review-1 P1-4: what the settings add to each request has a ceiling, measured escaped.
+        [Test]
+        public void ServerSettingsLongerThanTheLimitDoNotFit()
+        {
+            Assert.That(SonolusClient.FitsConfiguration(new[] { new KeyValuePair<string, string>("levelbg", "black") }), Is.True);
+            Assert.That(SonolusClient.FitsConfiguration(Array.Empty<KeyValuePair<string, string>>()), Is.True);
+            Assert.That(SonolusClient.FitsConfiguration(new[] { new KeyValuePair<string, string>("q", new string('a', SonolusClient.MAX_CONFIGURATION_QUERY)) }),
+                Is.False);
+            // 700 characters that each escape to nine.
+            Assert.That(SonolusClient.FitsConfiguration(new[] { new KeyValuePair<string, string>("q", new string('中', 700)) }), Is.False);
+            Assert.That(SonolusClient.SameFields(new[] { new KeyValuePair<string, string>("a", "1") }, new[] { new KeyValuePair<string, string>("a", "1") }), Is.True);
+            Assert.That(SonolusClient.SameFields(new[] { new KeyValuePair<string, string>("a", "1") }, new[] { new KeyValuePair<string, string>("a", "2") }), Is.False);
+        }
+
+        // review-1 P2-5, P2-7: marks that reorder text are not kept, and /info's buttons are looked at 64 at most.
+        [Test]
+        public void ServerTextLosesBidiMarksAndButtonsAreReadWithinALimit()
+        {
+            SonolusServerInfo info = SonolusServerInfo.From(JObject.Parse(
+                "{ \"title\": \"a\u202Eb\u2066c\u200Fd\", \"buttons\": [ { \"type\": \"level\" } ] }"));
+            Assert.That(info.Title, Is.EqualTo("abcd"));
+
+            var buttons = new JArray(Enumerable.Range(0, SonolusServerInfo.MAX_BUTTONS).Select(i => (JToken)new JObject { ["type"] = "other" }));
+            buttons.Add(new JObject { ["type"] = "level" });
+            Assert.That(SonolusServerInfo.From(new JObject { ["buttons"] = buttons }).HasLevels, Is.False);
         }
 
         [Test]
@@ -527,6 +636,10 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             string many = string.Join(" ", Enumerable.Range(0, 12).Select(i => "https://example.com/" + i));
             Assert.That(SonolusAnnouncements.LinksIn(many), Has.Count.EqualTo(SonolusAnnouncements.MAX_LINKS));
             Assert.That(SonolusAnnouncements.LinksIn(null), Is.Empty);
+
+            // review-1 P2-5: the link is given as parsed, which is what opens; one too long to read is not offered.
+            Assert.That(SonolusAnnouncements.LinksIn("see https://Example.com"), Is.EqualTo(new[] { "https://example.com/" }));
+            Assert.That(SonolusAnnouncements.LinksIn("https://example.com/" + new string('a', SonolusAnnouncements.MAX_LINK_LENGTH)), Is.Empty);
         }
 
         // ---------------------------------------------------------------- installer mapping

@@ -31,18 +31,18 @@
 | `Infrastructure/Sonolus/SonolusRequestGate.cs` | 所有发往服务器的请求共用的限流（`SendAsync` 里），按域名计：同时最多 4 个，令牌桶容量 30、每秒补 4 个；收到 429 或 503 后按 `Retry-After`（默认 30 秒，最长 10 分钟）暂停给出应答的域名，期间的请求不发出、直接提示稍后再试。这种本地拒绝没有发出请求，Ranked 核验不因此记 10 分钟冷却 |
 | `Infrastructure/Sonolus/SonolusLevelInstaller.cs` | 下载 data / bgm / cover、校验 SHA-1（只认 40 位十六进制的声明，其它写法视为没有声明，见 `SonolusSrl.Sha1`）、按文件头识别格式、解析一次谱面、写 manifest 与 `sonolus-source.json`，经 `SongPackageManager.ImportFolder` 入库；维护「已下载 / 可更新」索引 |
 | `Infrastructure/Sonolus/SonolusText.cs` | `#NEWEST`、`#KEYWORDS` 等 Sonolus 文本常量的中文 |
-| `Infrastructure/Sonolus/SonolusPosts.cs` | 公告的数据：帖子列表项与详情的宽松解析、`posts/info` 里 `#ANNOUNCEMENT` 栏目的挑选、正文里链接的提取（见[公告与支持提示](#公告与支持提示)） |
+| `Infrastructure/Sonolus/SonolusPosts.cs` | 公告的数据：帖子列表项与详情的宽松解析、`posts/info` 里 `#ANNOUNCEMENT` 栏目（没有就取第一个帖子栏目）的挑选、正文里链接的提取（见[公告与支持提示](#公告与支持提示)） |
 | `App/Server/ServerSupportHints.cs` | 每个服务器被打开的不同天数（`persistentDataPath/server-visits.json`，按地址记），决定支持提示在哪一天出现 |
-| `App/Server/ServerRegistry.cs` | 保存的服务器（`persistentDataPath/servers.json`），只有玩家自己添加的；游戏不内置任何服务器。文件读不了（不是 JSON 或根不是对象）时改名为 `servers.json.corrupt-<时间>` 放到一边、列表从空开始，之后的保存不会覆盖它；单条坏条目只跳过自己；`servers` 不是数组时记 warning |
+| `App/Server/ServerRegistry.cs` | 保存的服务器（`persistentDataPath/servers.json`），只有玩家自己添加的；游戏不内置任何服务器。文件读不了（不是 JSON 或根不是对象）时改名为 `servers.json.corrupt-<时间>` 放到一边、列表从空开始，之后的保存不会覆盖它；单条坏条目只跳过自己；`servers` 不是数组时记 warning。Sonolus 服务器另存 `card`（`/info` 的副本，见[接口用法](#sonolus-接口用法)）和 `cardRequested`（读过一次，不论成败） |
 | `App/UI/Server/ServerScreen.cs` | 相机、Canvas、背景光晕、页面栈与滑动、模态层与下拉层、提示条、幕布；`ServerPage` 基类、`SonolusSession` |
 | `App/UI/Server/ServerListPage.cs` | 服务器卡片网格（沿用首页卡片框）、⋯ 菜单（打开 / 编辑 / 移除）。列表变化时先取消进场动画，再一帧一张地重建；重建途中又有变化就从头开始，不会叠出第二套卡片 |
 | `App/Server/ServerAddressClassifier.cs` | 不用选类型：按地址判断 Sonolus 链接、opensekai.com（直接算网站）、需要询问的地址和不可用的地址；询问失败时只有「答了但不是 Sonolus 数据」（不是 JSON，或 `/sonolus/info` 没有 `buttons` 数组）和 404 / 405 / 410 算网站；限流、5xx、超时、超过大小上限和本地限流都只显示错误，不保存 |
-| `App/UI/Server/ServerAddPanel.cs` | 添加服务器卡：地址、名称；需要时先请求 `/sonolus/info`，是 Sonolus 服务器就验证并取默认名称；`buttons` 为空或没有谱面入口时提示「这是 Sonolus 服务器，但没有提供谱面」，不添加，也不当作网站。「编辑」复用同一张卡（`OpenEdit`），经 `ServerRegistry.TryUpdate` 原位保存，换了地址的服务器清掉旧的高级筛选 |
+| `App/UI/Server/ServerAddPanel.cs` | 添加服务器卡：地址、名称；需要时先请求 `/sonolus/info`，是 Sonolus 服务器就验证并取默认名称，读到的卡片（`SonolusServerInfo.CardOf`）随服务器一起保存；`buttons` 为空或没有谱面入口时提示「这是 Sonolus 服务器，但没有提供谱面」，不添加，也不当作网站。「编辑」复用同一张卡（`OpenEdit`），经 `ServerRegistry.TryUpdate` 原位保存，换了地址的服务器清掉旧的高级筛选、设置和卡片（新地址探测时读到的卡片替上）。存过服务器设置的 Sonolus 服务器在编辑卡上有「清除服务器设置」 |
 | `App/UI/Server/SonolusBrowsePage.cs` | 首页栏目（栏目标题下两列谱面卡）、全部谱面与搜索结果（两列虚拟列表，滚到底自动加载下一页）、快速搜索、筛选；按本地曲包记录的来源匹配已下载与 AP / FC（`LocalRecords`）；只为当前视口内的卡片请求封面，快速滑动期间不发新的封面请求、丢掉还在排队的（已发出的照常下完存进缓存），停稳后再请求当前屏幕内的封面 |
 | `App/UI/Server/SonolusSearchPanel.cs` | 按服务器 `searches` 声明生成的高级搜索表单；同一张卡也做「服务器设置」（`/info` 的 `configuration`，见[服务器设置](#服务器设置)） |
-| `App/UI/Server/SonolusNoticeBar.cs` | 谱面首页最上面的公告横条：左侧「ⓘ 公告」和一条同色竖线，右边是 `/info` 简介的前两行（去掉空行），点开「公告」页 |
+| `App/UI/Server/SonolusNoticeBar.cs` | 谱面首页最上面的公告横条：左侧「ⓘ 公告」和一条同色竖线，右边是保存的 `/info` 卡片里简介的前两行（去掉空行），没有卡片时是固定的「点这里查看服务器简介和公告。」，点开「公告」页 |
 | `App/UI/Server/SonolusAnnouncementsPage.cs` | 「公告」页（从首页的公告横条进入）：左列服务器简介和公告列表，右侧正文和其中的链接 |
-| `App/UI/Server/SonolusLinkPanel.cs` | 公告里的链接卡：先完整显示地址，再选「复制链接」或「在浏览器打开」 |
+| `App/UI/Server/SonolusLinkPanel.cs` | 公告里的链接卡：先单独一行显示要去的主机（ASCII 形式，http 链接注明未加密），下面是地址，再选「复制链接」或「在浏览器打开」 |
 | `App/UI/Server/SonolusLevelPage.cs` | 谱面详情含封面、等级、难度、引擎、署名和标签。提供试听、临时游玩 / 游玩、下载 / 更新，以及简介、社区和排行榜。顶栏「复制链接」复制服务器网站上的谱面页地址（`LevelPage`）。 |
 | `App/UI/Server/SonolusLevelCard.cs` | 谱面卡，仿 Sonolus 的列表项：左封面照曲库网格的做法（右下难度与等级、左下 AP / FC、右上已下载标记），右侧上行作者、引擎与 RANKED，下面居中曲名、曲师和标签。栏目与列表共用 |
 | `App/UI/Server/RemoteCovers.cs` | 远程封面磁盘缓存（命名见 `SonolusCoverCache`；写入时间取整秒，保证手机上 IL2CPP 改访问时间不会改动缩略图名；同一批下载结束后统一清理一次），按域名限流（同时最多 2 个，令牌桶容量 4、每秒补 2 个）；有可信 SHA-1 的封面按 SHA-1 合并同时进行的下载，不同地址的同一张图只下一次。还在排队的下载在全部调用方取消时丢弃；已经发出的请求不因卡片滑出或页面隐藏而中止，下完照常写入缓存，只有关闭服务器页（`Dispose`）才中止。下载失败或拿到的不是图片时，同一地址 5 分钟内不再请求（调用方取消不算失败），不是 PNG / JPEG 或尺寸过大的封面会记一条带 URL 的 `[Sonolus] Cover download failed` 日志；解码与取色复用曲库的 `JacketThumbnails` |
@@ -56,8 +56,8 @@
 
 | 页面 | 请求 |
 | --- | --- |
-| 添加服务器 | `GET /sonolus/info`：标题、是否提供谱面 |
-| 公告横条与服务器设置 | 打开服务器时和 `levels/info` 同时请求 `GET /sonolus/info`：`description` 填公告横条，`configuration` 填服务器设置卡。读不到只是不显示横条，不影响栏目；页面标题仍用保存的名称。顶栏刷新时重新读 |
+| 添加服务器 | `GET /sonolus/info`：标题、是否提供谱面。这份应答整理成卡片（`SonolusServerInfo.CardOf`：清洗后的标题和简介、是否提供谱面和帖子、原样的 `configuration`）存进 `servers.json` 的 `card`。`configuration` 超过 64 KiB 字符就不存，记 `configurationOmitted`，设置卡提示「这个服务器提供的设置太多，无法显示」 |
+| 服务器卡片（`/info`） | 平时**不请求**，公告横条、公告页和服务器设置都用 `servers.json` 里的 `card`。只有两种情况读：添加服务器（或编辑成新地址）时，以及旧版本存下、既没有 `card` 也没有 `cardRequested` 的服务器第一次打开时。后一种先记下 `cardRequested` 再发，成败都只读这一次，下次打开不再自动读。没有卡片时（那一次失败了），点「服务器设置」或打开公告页才再读；读到就存起来，之后不再读。会话里同时只有一个读取（`SonolusSession.ReadInfoAsync`），几处同时要也只发一次。这个请求不带服务器设置，所以设置卡总能打开。卡片不会自动更新，顶栏和公告页的刷新都不重读；要换新的，删掉服务器再添加。页面标题仍用保存的名称 |
 | 首页栏目 | `GET /sonolus/levels/info`：`sections`（只显示 `itemType = level` 的非空栏目）、`searches` |
 | 全部谱面 | `GET /sonolus/levels/list?page=n`。下一页加载失败后 10 秒内滚到底不自动重试 |
 | 快速搜索 | `GET /sonolus/levels/list?type=quick&keywords=…` |
@@ -65,8 +65,8 @@
 | 详情 / 简介 | `GET /sonolus/levels/{name}`：`item`、`description`、`hasCommunity`、`leaderboards`。`GetLevelAsync` 在同一服务器会话里把详情留 5 分钟，来回打开同一谱面不重复请求；Ranked 核验走 `ReadLevelDetailsAsync`，总是重新读 |
 | 社区 | `GET /sonolus/levels/{name}/community/comments/list?page=n` |
 | 排行榜 | `GET /sonolus/levels/{name}/leaderboards/{lb}/records/list?page=n`，空时回退到 `/leaderboards/{lb}` 的 `topRecords`（只填 `topRecords` 的服务器只有这一个来源）。第 0 页的结果按榜单记住（包括空结果），详情页存在期间切回同一榜单不再请求 |
-| 公告 | 点公告横条时才请求帖子：沿用首页已读到的 `/info`（简介，`buttons` 里有没有 `post`；公告页的刷新会重新读）；有 `post` 时再 `GET /sonolus/posts/info`，取 `#ANNOUNCEMENT` 栏目，没有这个栏目或请求被拒（除 429 和连不上）时改取 `GET /sonolus/posts/list?page=0`，最多 20 条。结果在本次打开服务器期间留在会话里 |
-| 公告正文 | `GET /sonolus/posts/{name}`：只用 `item` 和 `description`，页面存在期间按名字记住 |
+| 公告 | 点公告横条时才请求。先看保存的卡片（见上）的 `buttons` 里有没有 `post`；有 `post` 时只请求一次 `GET /sonolus/posts/info`，取 `#ANNOUNCEMENT` 栏目，没有就取第一个帖子栏目，最多 20 条。`posts/info` 回 404 或 422（服务器没有这一页，如 UntitledCharts）时，这一次改请求 `GET /sonolus/posts/list` 第一页，并在卡片上记下 `postsFrom: list`，不论列表读没读到；以后打开公告页只请求 `posts/list`，换了地址的服务器随卡片一起清掉这个标记。其他失败（5xx、401、403、网络、本地限流）或什么都没有就到此为止，列表下说明原因，不改取列表。结果在本次打开服务器期间留在会话里；公告页的刷新只重读这一个请求，读取中再点不发 |
+| 公告正文 | `GET /sonolus/posts/{name}`：只看应答结构（`item` 是对象），不核对它自报的名字，标题用列表里的。按名字记在会话里（最多 32 条），进行中的请求也共用：来回切换帖子不取消、不重发。名字是 `.`、`..`、`info`、`list` 的帖子不列出（会撞上别的路由），`.` 和 `..` 也不会出现在任何请求路径里。帖子接口遇到重定向就报错，不跟随 |
 | 下载 / 试听 / 封面 | 跟随 SRL 的 `url`，以 `/` 开头的相对服务器地址（含前缀）拼接 |
 
 谱面卡上的内容只取自列表应答和本地记录，不为它多发任何请求：
@@ -112,26 +112,28 @@ UntitledCharts 实测（2026-11-18）：`levels/info` 有 4 个栏目（Random S
 
 ### 公告与支持提示
 
-谱面首页最上面的公告横条（`SonolusNoticeBar`）显示 `/info` 简介的前两行，和 Sonolus 客户端在服务器首页显示的一样；空行去掉，只取前两行，后面的内容不加省略号（右侧箭头已表示还有更多），只有一行长到放不下时才以省略号结尾，按纯文本显示。没有简介但服务器提供帖子时显示「这个服务器没有写简介，点这里查看公告。」，两者都没有或 `/info` 读不到时不显示。点横条打开 `SonolusAnnouncementsPage`。左列第一项是「服务器简介」（`/info` 的标题和简介），下面是服务器的公告；右侧显示选中项的正文，全部按纯文本显示，不显示横幅和缩略图。
+谱面首页最上面的公告横条（`SonolusNoticeBar`）一直显示，内容来自保存的卡片，进入服务器时不请求 `/info`。显示简介的前两行，和 Sonolus 客户端在服务器首页显示的一样：空行去掉，只取前两行，逐行扫描取够两行就停，后面的内容不加省略号（右侧箭头已表示还有更多），只有一行长到放不下时才以省略号结尾，按纯文本显示。没有简介时，服务器提供帖子就显示「这个服务器没有写简介，点这里查看公告。」，不提供就显示「这个服务器没有写简介。」。没有卡片（旧存档那一次读取失败）时显示固定的「点这里查看服务器简介和公告。」。简介是添加服务器时的版本，服务器后来改了也不更新（[审查 P1-1](../plans/sonolus-review-2026-12-09/review-1.md#p1-1-每次进入服务器都会请求-info失败后还会反复重试g-m-c)）。点横条打开 `SonolusAnnouncementsPage`。左列第一项是「服务器简介」（`/info` 的标题和简介），下面是服务器的公告；右侧显示选中项的正文，全部按纯文本显示，不显示横幅和缩略图。
 
 公告取哪些帖子，按服务器自己的分类来（2026-12-08 实测）：
 
 | 服务器 | `posts/info` | 公告页列出 |
 | --- | --- | --- |
 | Next SEKAI 官方服 | `#ANNOUNCEMENT`、`#POST`（玩家发帖）、`#REVIEWING` | `#ANNOUNCEMENT` 栏目的 3 条，不混入玩家帖子 |
-| UntitledCharts | 422 | 列表第一页 3 条（含 Supporting UntitledCharts） |
-| Sbuga | `#COLLABORATION` | 列表第一页（联动曲目页） |
-| sonolus.sekai.best | `#NEWEST` | 列表第一页 1 条 |
+| UntitledCharts | 422 | 第一次改读 `posts/list` 第一页并记下，以后只读 `posts/list`（见[审查 P1-3](../plans/sonolus-review-2026-12-09/review-1.md#p1-3-打开公告时会自动请求第二个帖子接口g-m-c)的修复记录） |
+| Sbuga | `#COLLABORATION` | 这个栏目（联动曲目页） |
+| sonolus.sekai.best | `#NEWEST` | 这个栏目 |
 
-**链接**：正文里的 http / https 地址（去掉句末标点，去重，带账号信息的不要，最多 8 个）列在正文下面。点一下只打开 `SonolusLinkPanel`，它显示完整地址，玩家再选「复制链接」或「在浏览器打开」（`Application.OpenURL`）。游戏不认哪条是捐助链接，也不在别处放链接。
+**链接**：正文里的 http / https 地址（去掉句末标点，去重，带账号信息的不要，超过 2048 字符的不要，最多 8 个）按解析后的形式（`Uri.AbsoluteUri`）列在正文下面，显示的和交给浏览器的是同一个字符串。点一下只打开 `SonolusLinkPanel`：第一行单独显示主机名（`IdnHost`，国际化域名显示成 ASCII，长地址也遮不住它；http 链接注明「未加密」），下面是地址，玩家再选「复制链接」或「在浏览器打开」（`Application.OpenURL`）。服务器文本里改变文字方向的字符（U+061C、U+200E、U+200F、U+202A–U+202E、U+2066–U+2069）在解析时和控制字符一起去掉。游戏不认哪条是捐助链接，也不在别处放链接。
 
 **支持提示**：从服务器列表打开一个 Sonolus 服务器时（`ServerScreen.OpenServer`），`ServerSupportHints` 记下今天；同一天再打开不算。到第 5 个不同的日子，底部提示卡显示一次「这已经是你第 5 天访问这个服务器了，它由第三方运营，维持服务需要成本。如果你喜欢这里，可以点开首页顶部的公告，了解怎样支持他们。」（分两行，卡片宽度随最长一行；换行规则和其他提示条一样，见 `UiToast`），9 秒后消失，不弹窗、不带链接。每个服务器一生只提示一次，按地址记（改名、删掉再加回来都不重来），最多记 256 个服务器。设置「画面 → 系统 → 服务器支持提示」（`ApplicationLocalSettings.ShowServerSupportHints`，默认开）关掉时照常计天，但不提示，也不算用掉；重新打开后下次进入时补上。截图工具打开服务器时换成一个临时文件里的记录（预先记好前 4 天），这次打开正好是第 5 天，拍下提示条（`-sonolus-support-hint`），不碰玩家自己的天数；提示卡消失后再拍首页。
 
 ### 服务器设置
 
-谱面首页顶栏的「服务器设置」（筛选和刷新之间）打开服务器在 `/info` 的 `configuration.options` 里声明的选项，用的是高级搜索那张卡（`SonolusSearchPanel`，`settings: true`），字段类型、默认值和重名规则相同；`keywords` 在这里也算保留名，因为设置会跟着快速搜索一起发。`/info` 还没读到时点按钮会等它读完再打开；服务器没有可显示的选项时提示「这个服务器没有提供设置」。
+谱面首页顶栏的「服务器设置」（筛选和刷新之间）打开服务器在 `/info` 的 `configuration.options` 里声明的选项，用的是高级搜索那张卡（`SonolusSearchPanel`，`settings: true`），字段类型、默认值和重名规则相同；`keywords` 在这里也算保留名，因为设置会跟着快速搜索一起发。选项来自保存的卡片，打开时不请求。没有卡片时点按钮才去读，读完再打开；正在读（包括旧存档第一次打开时那次）时点按钮会等它读完，不发第二次；读到前离开了首页就不打开，读失败提示一次，不自动重试。服务器后来增删的选项要删掉服务器再添加才看得到。服务器没有可显示的选项时提示「这个服务器没有提供设置」。表单在第一次打开时才构建，之后再打开只填回保存的值，不重建。整张表单（高级搜索也一样）最多 512 个多选按钮，超出的不显示，表单末尾提示「服务器提供的选项过多，只显示了一部分。」；每个选项的说明最多 4 行、400 字。
 
-点「保存」后：和默认值不同的话，按服务器存进 `servers.json` 的 `configuration`（`{ "type": "#configuration", "values": { … } }`），改名和同地址编辑保留，换地址清掉；全是默认值就删掉这一项，什么也不发。之后 `SonolusClient.Configuration` 把这些参数加在每个接口请求上（`/info`、`levels/info`、列表、详情、评论、记录、公告），请求自己带的同名参数优先；下载文件不带。改设置会清掉客户端记住的详情，重新读首页栏目，当前在列表里就从第一页重新加载。
+点「保存」后：只保存和默认值不同的那几项，按服务器存进 `servers.json` 的 `configuration`（`{ "type": "#configuration", "values": { … } }`），改名和同地址编辑保留，换地址清掉；全是默认值就删掉这一项，什么也不发。转义后的总长超过 2048 字符（`SonolusClient.MAX_CONFIGURATION_QUERY`）就不保存，提示「服务器设置太长，没有保存。」；以前存下的超长设置在打开服务器时不发送。之后 `SonolusClient.Configuration` 把这些参数加在除 `/info` 以外的每个接口请求上（`levels/info`、列表、详情、评论、记录、帖子），请求自己带的同名参数优先；下载文件不带。
+
+保存的值和正在用的一样时什么也不做，不清缓存，也不发请求。真的变了：清掉客户端记住的详情；在首页就重读首页栏目；在列表里只从第一页重开列表，首页等切回去时再读；已读到的公告保留。服务器列表里「编辑」卡上有「清除服务器设置」（只在存过设置的 Sonolus 服务器上出现），只改本地列表，不发请求，用在设置卡本身打不开的时候。
 
 2026-12-09 实测：UntitledCharts 有关卡背景、评定谱面（未评定 / 精选 / 聚光推荐）、显示服务器资源按钮，英文和土耳其语下另有一个 UwU 选项，中文请求时服务器不提供；Sbuga 有显示剧透谱面和关卡背景；sonolus.sekai.best 有剧透内容（乐曲 / 卡牌）；Next SEKAI 官方服没有选项。段位（`DanSongPreparation`）、Ranked 核验（`ChartRankLookup`）和添加服务器时的探测用自己的客户端，不带这些设置。
 
@@ -196,13 +198,13 @@ powershell -File Tools/capture-screens.ps1 -Server -Width 1920 -Height 1080
 
 - `Assets/Tests/EditMode/Sonolus/SonolusProtocolTests.cs`（不联网）：地址与分享链接解析、前缀拼接与资源 URL、栏目 / 搜索表单 / 详情 / 评论 / 排行榜解析、分页、文本常量、引擎判断、manifest 映射、媒体文件头、服务器列表的保存与恢复，以及[不可信输入的上限](#不可信输入的上限)（超量条目截断、超长字符串与控制字符、`pageCount` 越界）。
 - `RemoteCoversTests`：尺寸过大的封面不存盘、被记住；PNG / JPEG 文件头的尺寸读取。
-- PlayMode `SonolusBrowseTests`：cursor 不前进、整页重复或空页时停止翻页，列表停在 5000 首；打开服务器只请求 `levels/info` 和 `/info` 各一次，栏目最多 20 张卡；公告横条去掉空行、排在栏目上面，点开公告页不再请求；保存的服务器设置随下一次请求发出，默认值不发；选项的说明显示在该行下面；超过 4 MiB 的试听只下载一次；服务器标题、标签和作者按纯文本显示。
-- `SonolusProtocolTests` 的公告部分：`buttons` 里的 `post`、帖子列表与详情的解析（去重、缺名丢弃、没有标题用名字、条数上限）、`#ANNOUNCEMENT` 栏目的挑选、链接提取。
+- PlayMode `SonolusBrowseTests`：cursor 不前进、整页重复或空页时停止翻页，列表停在 5000 首；有保存卡片的服务器打开时只请求 `levels/info` 并直接显示卡片里的简介，返回首页不补请求，栏目最多 20 张卡；旧存档第一次打开读一次 `/info` 并存下，期间点服务器设置不重发，失败后这次和下次打开都不自动重试，只有点了才再读；公告横条去掉空行、排在栏目上面，点开公告页不再请求；保存的服务器设置随下一次请求发出，默认值和没变的值不发；设置表单按预算构建、只保存改过的字段；选项的说明显示在该行下面；超过 4 MiB 的试听只下载一次；服务器标题、标签和作者按纯文本显示。
+- `SonolusProtocolTests` 的公告部分：`buttons` 里的 `post`（最多看 64 个）、帖子列表与详情的解析（去重、缺名丢弃、保留名丢弃、没有标题用名字、条数和扫描上限）、`#ANNOUNCEMENT` 栏目或第一个帖子栏目的挑选、链接提取（按解析后的形式、长度上限）、改变文字方向的字符被去掉。`SonolusLevelDetailsCacheTests.InfoGoesWithoutSettingsAndPostsAreOneRequestEach`：`/info` 不带设置，公告只请求一次 `posts/info`，`.` 和 `..` 的帖子名不发请求。`AMissingPostHomePageFallsBackToTheListOnceAndIsRemembered`（本机回环服务器）：`posts/info` 回 422 或 404 时只再请求一次 `posts/list` 并报告给卡片记下，列表也失败时照样记下；记下后只请求 `posts/list`；500、403、401 不改取列表；服务器自己在 `/info` 里写的 `postsFrom` 不算数。
 - `SonolusProtocolTests` 的服务器设置部分：`configuration` 解析成表单（重名保留第一个，`keywords` 和客户端参数丢掉，没有 `configuration` 的旧服务器没有选项），设置按服务器保存、改名保留、换地址清掉、存默认值即删除。`SonolusLevelDetailsCacheTests.ServerSettingsGoWithEveryRequestAndChangingThemForgetsKeptDetails`：设置加在列表和详情请求上，同名时请求自己的参数优先，改设置后详情重新请求。
 - `ServerSupportHintsTests`：同一天多次只算一天，第 5 天提示一次、之后不再提示且重启后仍记得，关掉提示时只计天，地址大小写和末尾斜杠视为同一个服务器，坏文件从零开始。
-- PlayMode `SonolusAnnouncementsTests`：简介在前、公告在后，服务器文本不按富文本解析；点链接只打开链接卡，返回键先关卡；公告正文读一次记住，同一次访问再开公告页不再请求；帖子读取失败时简介照常显示，列表下说明原因。
+- PlayMode `SonolusAnnouncementsTests`：简介在前、公告在后，服务器文本不按富文本解析；点链接只打开链接卡，返回键先关卡；公告正文按会话记住，来回切换不重发，同一次访问再开公告页不再请求；刷新只重读帖子列表，读取中再点不发；帖子读取失败时简介照常显示，列表下说明原因。
 - `SonolusRequestGateTests`：重定向逐跳过闸门、共用一个超时、不降到 HTTP、目标必须有主机名、重定向那一跳不报告进度。
-- `ServerEditPanelTests.AServerThatOffersNoChartsIsNotAdded`：`buttons` 为空的服务器不添加，卡片留着并说明原因。
+- `ServerEditPanelTests.AServerThatOffersNoChartsIsNotAdded`：`buttons` 为空的服务器不添加，卡片留着并说明原因。`SavedServerSettingsAreClearedFromTheEditCardWithoutARequest`：编辑卡上清除服务器设置，不发请求。
 - `ServerAddressClassifierTests`：添加服务器时的类型判断，opensekai.com 不经询问直接算网站。
 - `ChartRankPreviewTests`：opensekai.com 谱面的 Ranked 检查不发请求。
 - `SonolusLiveServerTests`（可选，联网）：设置 `OPENSEKAI_SONOLUS_LIVE=untitledcharts.com` 后读取栏目与两页列表，把第一首 NextRUSH+ 谱面装进临时曲库，检查谱面字节与 SHA-1 一致、可解析、索引为「已下载」。

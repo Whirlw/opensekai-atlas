@@ -19,5 +19,6 @@
 - [Sonolus 审查结案（2026-12-07）](sonolus-review-2026-12-07/review-5.md)：裁定 review-4 对终裁的复核，更正两边的 17 处事实与归属，级别不变并固定修复顺序；四轮文档到此收口。
 - [Sonolus 审查最终修复方案（2026-12-07）](sonolus-review-2026-12-07/review-final.md)：汇总 review-1 到 review-5，按六个批次给出每条的位置、修法、注意事项和要跑的测试，是改代码时的依据。
 - [Sonolus 审查实现核查（2026-12-07）](sonolus-review-2026-12-07/review-check.md)：逐条核对方案落地情况，38 条全部实现、无 P1/P2 回归；列出 4 条发布前修、10 条跟修、6 处测试缺口与 1 项真机风险，并记录这些问题的处理结果、复核确认与对确认的处理。
+- [Sonolus 审查合并报告（2026-12-09，v1.1.4 之后）](sonolus-review-2026-12-09/review-1.md)：合并 GPT、Gemini、Claude 三份对 `v1.1.4..e494898c` 的审查，5 项 P1、7 项 P2、6 项 P3，集中在公告与服务器设置带来的自动补请求和不可信配置。
 
 代码审查（2026-12-02）的修复汇报与复核已结案，过程文档在 [archive-review-2026-12-02/](archive-review-2026-12-02/README.md)。成就判定口径已移到[参考 · 成就规则](../reference/achievement-rules.md)。已完成或已被后续工作取代的计划见[历史归档](../archive/README.md)。

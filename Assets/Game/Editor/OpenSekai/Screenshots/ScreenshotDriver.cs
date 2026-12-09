@@ -712,7 +712,9 @@ namespace OpenSekai.EditorTools.Screenshots
             if (System.IO.Directory.Exists(visits)) System.IO.Directory.Delete(visits, true);
 
             SonolusBrowsePage browse = null;
-            yield return WaitUntil(() => (browse = screen.Top as SonolusBrowsePage) != null && browse.IsHomeReady && browse.Session.Info != null,
+            // Not in the server list, so it has no kept card: like a server saved by an older version, its first visit
+            // reads the card once, beside the sections.
+            yield return WaitUntil(() => (browse = screen.Top as SonolusBrowsePage) != null && browse.IsHomeReady && !browse.IsWaitingForServerInfo,
                 "the " + serverName + " sections and its card");
             // The hint stays 9 seconds; the home page is taken without it.
             while (Time.realtimeSinceStartup < opened + 10f) yield return null;
@@ -724,9 +726,11 @@ namespace OpenSekai.EditorTools.Screenshots
             yield return Capture(shot, stem + "-sonolus-search", "advanced search", null);
             browse.CloseAdvancedSearch();
 
-            if (browse.Session.Info.Configuration.HasSupportedOptions)
+            // A server without settings answers with a toast; one whose card could not be read asks for it again.
+            browse.OpenServerSettings();
+            yield return WaitUntil(() => !browse.IsWaitingForServerInfo, "the " + serverName + " card");
+            if (browse.IsServerSettingsOpen)
             {
-                browse.OpenServerSettings();
                 yield return new WaitForSecondsRealtime(0.8f);
                 yield return Capture(shot, stem + "-sonolus-settings", "server settings", null);
                 browse.CloseServerSettings();

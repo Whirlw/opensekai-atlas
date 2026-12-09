@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.ExceptionServices;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using LitMotion;
 using LitMotion.Extensions;
+using Newtonsoft.Json.Linq;
 using OpenSekai.App.Server;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Sonolus;
@@ -316,7 +319,7 @@ namespace OpenSekai.App.UI
             }
 
             UiSound.Play(UiCue.Forward);
-            Push(new SonolusBrowsePage(this, new SonolusSession(entry, address)));
+            Push(new SonolusBrowsePage(this, new SonolusSession(entry, address, Registry)));
             SuggestSupport(entry);
         }
 
@@ -703,11 +706,19 @@ namespace OpenSekai.App.UI
     /// <summary>A Sonolus server opened from the list: its client and what was read from it.</summary>
     internal sealed class SonolusSession
     {
-        internal SonolusSession(ServerEntry entry, SonolusServerAddress address)
+        /// <param name="registry">Where a card read on this visit is kept; null keeps it on the entry alone.</param>
+        internal SonolusSession(ServerEntry entry, SonolusServerAddress address, ServerRegistry registry = null)
         {
             Entry = entry;
             Address = address;
-            Client = new SonolusClient(address) { Configuration = entry.ConfigurationQuery };
+            _registry = registry;
+            Info = entry.Card != null ? SonolusServerInfo.From(entry.Card) : null;
+            List<KeyValuePair<string, string>> configuration = entry.ConfigurationQuery;
+            // Settings saved before the limit, or edited by hand, that would make every request too long go unsent.
+            Client = new SonolusClient(address)
+            {
+                Configuration = SonolusClient.FitsConfiguration(configuration) ? configuration : null
+            };
         }
 
         internal ServerEntry Entry { get; }
@@ -715,13 +726,176 @@ namespace OpenSekai.App.UI
         internal SonolusClient Client { get; }
         internal SonolusLevelsInfo LevelsInfo { get; set; }
 
-        /// <summary>The server's own card (<c>/info</c>), read when the browse page opens: its description is the notice at the
-        /// top of the home page, its configuration the 服务器设置 card. Null until it arrives, or when it could not be read.</summary>
+        /// <summary>The server's own card (<c>/info</c>), as the server list keeps it (<see cref="ServerEntry.Card"/>): its
+        /// description fills the notice at the top of the home page, its configuration the 服务器设置 card. Null while the
+        /// list has none (<see cref="NeedsCard"/>, or a read that failed).</summary>
         internal SonolusServerInfo Info { get; set; }
 
         /// <summary>Read when the 公告 page was first opened on this visit; null until then.</summary>
         internal SonolusAnnouncements Announcements { get; set; }
 
         internal string Title => Entry.Name;
+
+        /// <summary>Post texts kept for the visit at most; the oldest goes first.</summary>
+        internal const int MAX_KEPT_POSTS = 32;
+
+        private readonly ServerRegistry _registry;
+        private readonly CancellationTokenSource _closed = new CancellationTokenSource();
+        private readonly Dictionary<string, SonolusPostDetails> _posts = new Dictionary<string, SonolusPostDetails>(StringComparer.Ordinal);
+        private readonly Queue<string> _postOrder = new Queue<string>();
+
+        // Reads on their way. A completion source, not a preserved task: a preserved task remembers its result once it
+        // has one, but while it runs it still takes a single waiter, and here several wait on one read. It always ends
+        // with a value: the failure is carried in it, since nobody may be waiting when it fails, and an exception no one
+        // observed would be reported later, wherever the garbage collector happens to find it.
+        private readonly Dictionary<string, UniTaskCompletionSource<(SonolusPostDetails value, Exception error)>> _postReads =
+            new Dictionary<string, UniTaskCompletionSource<(SonolusPostDetails value, Exception error)>>(StringComparer.Ordinal);
+        private UniTaskCompletionSource<(SonolusServerInfo value, Exception error)> _infoRead;
+
+        /// <summary>
+        /// A server saved before cards were kept, never asked for one: the first visit asks once
+        /// (<see cref="MarkCardRequested"/> first, so a read that fails is not repeated on later visits either).
+        /// </summary>
+        internal bool NeedsCard => Info == null && !Entry.CardRequested;
+
+        /// <summary>Notes in the server list that the card is being asked for, before it is.</summary>
+        internal void MarkCardRequested() => SaveCard(null);
+
+        /// <summary>
+        /// The server's card: the one the server list keeps, or else read now and kept there. While a read is on its way
+        /// every caller waits on that one. A caller that stops waiting does not stop the request (it was sent already); it
+        /// still fills <see cref="Info"/>. Apart from the one read <see cref="NeedsCard"/> asks for, only the player's
+        /// taps call this, and only while the card is missing.
+        /// </summary>
+        internal async UniTask<SonolusServerInfo> ReadInfoAsync(CancellationToken cancellationToken)
+        {
+            if (Info != null) return Info;
+            UniTaskCompletionSource<(SonolusServerInfo value, Exception error)> read = _infoRead;
+            if (read == null)
+            {
+                read = new UniTaskCompletionSource<(SonolusServerInfo value, Exception error)>();
+                _infoRead = read;
+                ReadInfoOnceAsync(read).Forget();
+            }
+
+            return Unwrap(await read.Task.AttachExternalCancellation(cancellationToken));
+        }
+
+        /// <summary>Whether the server's card is on its way.</summary>
+        internal bool IsReadingInfo => _infoRead != null;
+
+        private async UniTaskVoid ReadInfoOnceAsync(UniTaskCompletionSource<(SonolusServerInfo value, Exception error)> read)
+        {
+            (SonolusServerInfo value, Exception error) outcome;
+            try
+            {
+                JObject card = await Client.GetServerCardAsync(_closed.Token);
+                SonolusServerInfo info = SonolusServerInfo.From(card);
+                Info = info;
+                SaveCard(card);
+                outcome = (info, null);
+            }
+            catch (Exception exception)
+            {
+                outcome = (null, exception);
+            }
+
+            if (_infoRead == read) _infoRead = null;
+            read.TrySetResult(outcome);
+        }
+
+        /// <summary>
+        /// Keeps what an announcements read found: its posts for this visit, and, when the post home page turned out
+        /// missing, a mark on the kept card so later visits ask <c>/posts/list</c> alone.
+        /// </summary>
+        internal void KeepAnnouncements(SonolusAnnouncements announcements)
+        {
+            Announcements = announcements;
+            Info = announcements.Info;
+            if (!announcements.FoundPostsList || Info.PostsFromList || Entry.Card == null) return;
+            JObject marked = SonolusServerInfo.WithPostsFromList(Entry.Card);
+            Info = SonolusServerInfo.From(marked);
+            SaveCard(marked);
+        }
+
+        private void SaveCard(JObject card)
+        {
+            if (_registry != null)
+            {
+                _registry.TrySaveCard(Entry, card, out _);
+                return;
+            }
+
+            if (card != null) Entry.Card = card;
+            Entry.CardRequested = true;
+        }
+
+        /// <summary>A post's text read on this visit, or null.</summary>
+        internal SonolusPostDetails KeptPost(string name) => _posts.TryGetValue(name, out SonolusPostDetails details) ? details : null;
+
+        /// <summary>
+        /// A post's text through <paramref name="read"/>, asked once per name on a visit: kept once read (at most
+        /// <see cref="MAX_KEPT_POSTS"/>), and a read still on its way is shared. A caller that stops waiting, as
+        /// switching to another post does, does not stop it; it finishes into the cache.
+        /// </summary>
+        internal async UniTask<SonolusPostDetails> ReadPostAsync(string name, Func<string, CancellationToken, UniTask<SonolusPostDetails>> read,
+            CancellationToken cancellationToken)
+        {
+            if (_posts.TryGetValue(name, out SonolusPostDetails kept)) return kept;
+            if (!_postReads.TryGetValue(name, out UniTaskCompletionSource<(SonolusPostDetails value, Exception error)> pending))
+            {
+                pending = new UniTaskCompletionSource<(SonolusPostDetails value, Exception error)>();
+                _postReads[name] = pending;
+                ReadPostOnceAsync(name, read, pending).Forget();
+            }
+
+            return Unwrap(await pending.Task.AttachExternalCancellation(cancellationToken));
+        }
+
+        private async UniTaskVoid ReadPostOnceAsync(string name, Func<string, CancellationToken, UniTask<SonolusPostDetails>> read,
+            UniTaskCompletionSource<(SonolusPostDetails value, Exception error)> pending)
+        {
+            (SonolusPostDetails value, Exception error) outcome;
+            try
+            {
+                SonolusPostDetails details = await read(name, _closed.Token);
+                if (!_posts.ContainsKey(name))
+                {
+                    if (_posts.Count >= MAX_KEPT_POSTS && _postOrder.Count > 0)
+                    {
+                        _posts.Remove(_postOrder.Dequeue());
+                    }
+
+                    _postOrder.Enqueue(name);
+                }
+
+                _posts[name] = details;
+                outcome = (details, null);
+            }
+            catch (Exception exception)
+            {
+                outcome = (null, exception);
+            }
+
+            if (_postReads.TryGetValue(name, out UniTaskCompletionSource<(SonolusPostDetails value, Exception error)> current) && current == pending)
+            {
+                _postReads.Remove(name);
+            }
+
+            pending.TrySetResult(outcome);
+        }
+
+        /// <summary>The player left the server: what is still on its way is not waited for.</summary>
+        internal void Close()
+        {
+            if (_closed.IsCancellationRequested) return;
+            _closed.Cancel();
+        }
+
+        private static T Unwrap<T>((T value, Exception error) outcome)
+        {
+            if (outcome.error != null) ExceptionDispatchInfo.Capture(outcome.error).Throw();
+            return outcome.value;
+        }
     }
 }

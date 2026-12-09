@@ -248,7 +248,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             "HTTP/1.1 302 Found\r\nLocation: " + location + "\r\nContent-Length: 0\r\n\r\n";
 
         /// <summary>An HTTP/1.1 server on a loopback port that answers each request from its path and closes.</summary>
-        private sealed class LocalServer : IDisposable
+        internal sealed class LocalServer : IDisposable
         {
             private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
             private readonly Func<string, string> _answer;

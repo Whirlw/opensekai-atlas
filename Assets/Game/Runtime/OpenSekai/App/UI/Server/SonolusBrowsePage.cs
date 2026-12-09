@@ -90,6 +90,9 @@ namespace OpenSekai.App.UI
         private bool _loadingMore;
         private double _retryListAfter;
         private bool _homeBuilt;
+
+        /// <summary>The server settings changed while a list was showing: the home page is read again when it is next shown.</summary>
+        private bool _homeStale;
         private bool _advancedActive;
         private bool _shown = true;
         private ScrollRect _trackedScroll;
@@ -233,6 +236,12 @@ namespace OpenSekai.App.UI
 
         internal bool IsServerSettingsOpen => _settingsPanel.IsOpen;
 
+        /// <summary>服务器设置 was tapped and waits for the server's card.</summary>
+        internal bool IsWaitingForServerInfo => _serverInfoLoad != null;
+
+        /// <summary>Choice chips the settings card built (none until it is first opened).</summary>
+        internal int ServerSettingsChipCount => _settingsPanel.ChipCount;
+
         internal void CloseServerSettings() => _settingsPanel.Close();
 
         /// <summary>What the settings card's 保存 does with the values it holds.</summary>
@@ -256,15 +265,20 @@ namespace OpenSekai.App.UI
                 BuildHome();
             }
 
-            // Back from the 公告 page: it may have read the card again.
-            if (_session.Info != null)
+            // The server's card comes from the server list. One saved before cards were kept is asked for once, on its
+            // first visit; back from the 公告 page, a card read there shows.
+            if (_session.NeedsCard)
             {
-                ShowServerInfo();
+                _session.MarkCardRequested();
+                StartServerInfoRead();
             }
-            else if (_serverInfoLoad == null)
+            else if (_session.IsReadingInfo)
             {
-                LoadServerInfo();
+                // Left before it arrived: wait for the same read again, so the strip fills when it comes.
+                StartServerInfoRead();
             }
+
+            ShowServerInfo();
 
             // Back from a level: it may have been downloaded or played since.
             _local = null;
@@ -276,6 +290,9 @@ namespace OpenSekai.App.UI
         internal override void OnHidden()
         {
             _shown = false;
+            // A card still on its way finishes into the session; it opens no settings over another page.
+            _openSettingsOnInfo = false;
+            Cancel(ref _serverInfoLoad);
             CancelAllCoverLoads();
             if (_scrollMonitor != null)
             {
@@ -335,6 +352,7 @@ namespace OpenSekai.App.UI
             Cancel(ref _serverInfoLoad);
             Cancel(ref _infoLoad);
             Cancel(ref _listLoad);
+            _session.Close();
             foreach (SonolusLevelCard card in _homeCards)
             {
                 card.Release();
@@ -352,22 +370,34 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- loading
 
+        /// <summary>
+        /// Reads what the page shows again, and only that: the home page's sections, or the list from its first page.
+        /// The server's card and announcements stay as read. A tap while that is still loading does nothing.
+        /// </summary>
         private void Reload()
         {
-            _session.Info = null;
-            _session.Announcements = null;
-            LoadServerInfo();
             if (_mode == Mode.Home || _session.LevelsInfo == null)
             {
-                _session.LevelsInfo = null;
-                _homeBuilt = false;
-                _filter.gameObject.SetActive(false);
-                LoadInfo();
+                if (_infoLoad != null)
+                {
+                    return;
+                }
+
+                ReloadHome();
             }
-            else
+            else if (!(_loadingMore && _results.Count == 0))
             {
                 StartList(_query, _resultLabel, _mode);
             }
+        }
+
+        private void ReloadHome()
+        {
+            _homeStale = false;
+            _session.LevelsInfo = null;
+            _homeBuilt = false;
+            _filter.gameObject.SetActive(false);
+            LoadInfo();
         }
 
         private void LoadInfo()
@@ -431,30 +461,57 @@ namespace OpenSekai.App.UI
         // ---------------------------------------------------------------- server card (notice strip, server settings)
 
         /// <summary>
-        /// Reads <c>/info</c> beside the level home page: its description fills the notice strip and its configuration
-        /// the 服务器设置 card. A failure only leaves the strip hidden; the levels do not wait on it.
+        /// The notice strip, from the server's card as the server list keeps it. Entering the server asks for its levels
+        /// alone; the card was read when the server was added.
         /// </summary>
-        private void LoadServerInfo()
+        private void ShowServerInfo()
         {
-            Cancel(ref _serverInfoLoad);
-            _serverInfoLoad = new CancellationTokenSource();
-            LoadServerInfoAsync(_serverInfoLoad.Token).Forget();
+            _notice.Set(_session.Info, _session.Address);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_homeContent);
+            RequestVisibilitySync();
         }
 
-        private async UniTaskVoid LoadServerInfoAsync(CancellationToken cancellationToken)
+        /// <summary>
+        /// The server's settings card, from the server's card the server list keeps. Without one (its one read failed),
+        /// a tap asks for it again; a tap while a read is on its way waits for that one.
+        /// </summary>
+        internal void OpenServerSettings()
+        {
+            if (_session.Info != null)
+            {
+                ShowServerSettings();
+                return;
+            }
+
+            _openSettingsOnInfo = true;
+            StartServerInfoRead();
+        }
+
+        private void StartServerInfoRead()
+        {
+            if (_serverInfoLoad != null)
+            {
+                return;
+            }
+
+            _serverInfoLoad = new CancellationTokenSource();
+            WaitForServerInfoAsync(_serverInfoLoad.Token).Forget();
+        }
+
+        private async UniTaskVoid WaitForServerInfoAsync(CancellationToken cancellationToken)
         {
             try
             {
-                SonolusServerInfo info = await _session.Client.GetServerInfoAsync(cancellationToken);
+                await _session.ReadInfoAsync(cancellationToken);
                 if (cancellationToken.IsCancellationRequested) return;
                 _serverInfoLoad?.Dispose();
                 _serverInfoLoad = null;
-                _session.Info = info;
                 ShowServerInfo();
-                if (_openSettingsOnInfo)
+                bool open = _openSettingsOnInfo && _shown;
+                _openSettingsOnInfo = false;
+                if (open)
                 {
-                    _openSettingsOnInfo = false;
-                    OpenServerSettings();
+                    ShowServerSettings();
                 }
             }
             catch (OperationCanceledException)
@@ -465,38 +522,20 @@ namespace OpenSekai.App.UI
                 if (cancellationToken.IsCancellationRequested) return;
                 _serverInfoLoad?.Dispose();
                 _serverInfoLoad = null;
-                _notice.Set(null, _session.Address);
-                if (_openSettingsOnInfo)
+                bool wanted = _openSettingsOnInfo && _shown;
+                _openSettingsOnInfo = false;
+                if (wanted)
                 {
-                    _openSettingsOnInfo = false;
                     Screen.ShowToast("没能读取服务器设置：" + SonolusException.MessageOf(exception));
                 }
             }
         }
 
-        private void ShowServerInfo()
+        private void ShowServerSettings()
         {
-            _notice.Set(_session.Info, _session.Address);
-            if (!_settingsPanel.IsOpen)
+            if (_session.Info.ConfigurationOmitted)
             {
-                _settingsPanel.SetSearch(_session.Info.Configuration, _session.Entry.Configuration);
-            }
-
-            LayoutRebuilder.ForceRebuildLayoutImmediate(_homeContent);
-            RequestVisibilitySync();
-        }
-
-        /// <summary>The server's settings card; waits for <c>/info</c> when it is still on its way.</summary>
-        internal void OpenServerSettings()
-        {
-            if (_session.Info == null)
-            {
-                _openSettingsOnInfo = true;
-                if (_serverInfoLoad == null)
-                {
-                    LoadServerInfo();
-                }
-
+                Screen.ShowToast("这个服务器提供的设置太多，无法显示");
                 return;
             }
 
@@ -507,37 +546,52 @@ namespace OpenSekai.App.UI
             }
 
             UiSound.Play(UiCue.Press);
+            // Built on the first open of the visit; later opens only refill the same rows.
+            _settingsPanel.Load(_session.Info.Configuration, _session.Entry.Configuration);
             _settingsPanel.Open();
         }
 
         /// <summary>
-        /// Keeps the chosen settings for this server and asks it again: they may change which levels it lists and what
-        /// their pages hold. Settings left at the server's defaults are not sent at all.
+        /// Keeps the chosen settings for this server; they go with the requests the player makes next. Saving what was
+        /// already in use asks nothing. Otherwise only what is on screen is asked again: the home page, or the list from
+        /// its first page (the home page then waits until it is shown again). The announcements stay as read.
         /// </summary>
+        /// <param name="query">The fields moved off their defaults, with <c>type</c>.</param>
         private void ApplyConfiguration(List<KeyValuePair<string, string>> query, bool changed)
         {
-            if (!Screen.Registry.TrySaveConfiguration(_session.Entry, changed ? query : null, out string error))
-            {
-                Screen.ShowToast(error);
-            }
-
-            var sent = new List<KeyValuePair<string, string>>();
+            var fields = new List<KeyValuePair<string, string>>();
             if (changed)
             {
                 foreach (KeyValuePair<string, string> field in query)
                 {
-                    if (field.Key != "type") sent.Add(field);
+                    if (field.Key != "type") fields.Add(field);
                 }
             }
 
-            _session.Client.Configuration = sent;
-            _session.Announcements = null;
-            _session.LevelsInfo = null;
-            _homeBuilt = false;
-            // The home page is read again behind a list, which starts over from its first page.
-            LoadInfo();
-            if (_mode != Mode.Home)
+            if (!SonolusClient.FitsConfiguration(fields))
             {
+                Screen.ShowToast(SonolusClient.CONFIGURATION_TOO_LONG);
+                return;
+            }
+
+            if (!Screen.Registry.TrySaveConfiguration(_session.Entry, fields.Count > 0 ? query : null, out string error))
+            {
+                Screen.ShowToast(error);
+            }
+
+            if (SonolusClient.SameFields(_session.Client.Configuration, fields))
+            {
+                return;
+            }
+
+            _session.Client.Configuration = fields;
+            if (_mode == Mode.Home)
+            {
+                ReloadHome();
+            }
+            else
+            {
+                _homeStale = true;
                 StartList(_query, _resultLabel, _mode);
             }
         }
@@ -793,7 +847,11 @@ namespace OpenSekai.App.UI
             {
                 Cancel(ref _listLoad);
                 _loadingMore = false;
-                if (_session.LevelsInfo == null)
+                if (_homeStale)
+                {
+                    ReloadHome();
+                }
+                else if (_session.LevelsInfo == null)
                 {
                     LoadInfo();
                 }

@@ -13,13 +13,25 @@ namespace OpenSekai.App.UI
     /// The server's advanced search as a card of setting rows: one row per field the server
     /// declares (text, number, switch, choice, several choices), with the server's defaults.
     /// 搜索 sends every field; 重置 puts the defaults back. Nothing about any one server is
-    /// assumed: the rows come from <c>/sonolus/levels/info</c>.
+    /// assumed: the rows come from <c>/sonolus/levels/info</c>. As the server's settings card (<c>/info</c>'s
+    /// configuration), 保存 keeps only the fields the player moved off their defaults.
+    /// The form is built within one budget whatever the server declares: <see cref="MAX_CHIPS"/> choice chips in all,
+    /// and each field's description cut to <see cref="MAX_NOTE_LINES"/> lines.
     /// </summary>
     internal sealed class SonolusSearchPanel : IDisposable
     {
         private const float WIDTH = 1240f;
         private const float HEIGHT = 900f;
         private const float FOOTER = 104f;
+
+        /// <summary>Choice chips the whole form builds at most; a server may declare 64 fields of 256 choices each.</summary>
+        internal const int MAX_CHIPS = 512;
+
+        /// <summary>Lines, and characters, of a field's description the form shows at most.</summary>
+        internal const int MAX_NOTE_LINES = 4;
+        internal const int MAX_NOTE_CHARS = 400;
+
+        internal const string TOO_MANY_CHOICES = "服务器提供的选项过多，只显示了一部分。";
 
         private readonly ServerScreen _screen;
         private readonly SonolusServerAddress _address;
@@ -32,7 +44,9 @@ namespace OpenSekai.App.UI
         private readonly Dictionary<string, bool[]> _flags = new Dictionary<string, bool[]>(StringComparer.Ordinal);
         private LibrarySettingRows _rows = new LibrarySettingRows { PlainText = true };
         private readonly string _caption;
+        private readonly bool _settings;
         private SonolusSearch _search;
+        private int _chipsLeft = MAX_CHIPS;
 
         /// <param name="run">Runs the search; the flag says whether any field differs from its default.</param>
         /// <param name="settings">The server's settings (<c>/info</c>'s configuration) instead of a search: the card says so and its
@@ -43,6 +57,7 @@ namespace OpenSekai.App.UI
             _screen = screen;
             _address = address;
             _run = run;
+            _settings = settings;
             _caption = settings ? "选项" : "搜索条件";
             _root = LibraryUi.CreateRect(settings ? "ServerSettings" : "AdvancedSearch", screen.ModalLayer);
             LibraryUi.Stretch(_root);
@@ -68,6 +83,9 @@ namespace OpenSekai.App.UI
 
         internal bool IsOpen => _modal.IsOpen;
 
+        /// <summary>Choice chips the form built, for tests.</summary>
+        internal int ChipCount => MAX_CHIPS - _chipsLeft;
+
         internal void SetSearch(SonolusSearch search, JObject saved = null)
         {
             _search = search;
@@ -75,6 +93,23 @@ namespace OpenSekai.App.UI
             ResetValues();
             RestoreValues(saved);
             Rebuild();
+        }
+
+        /// <summary>
+        /// Shows <paramref name="saved"/> on the form for <paramref name="search"/>: the rows already built for that same
+        /// form are only refilled, so opening the card again builds nothing.
+        /// </summary>
+        internal void Load(SonolusSearch search, JObject saved)
+        {
+            if (search == null || search != _search)
+            {
+                SetSearch(search, saved);
+                return;
+            }
+
+            ResetValues();
+            RestoreValues(saved);
+            _rows.Refresh(true);
         }
 
         internal void Open()
@@ -168,7 +203,10 @@ namespace OpenSekai.App.UI
             _modal.Dispose();
         }
 
-        /// <summary>The query a search with the current values sends.</summary>
+        /// <summary>
+        /// The query a search with the current values sends; for the settings card, only the fields that differ from
+        /// their defaults (with <c>type</c>), since every one of them goes with each later request.
+        /// </summary>
         internal List<KeyValuePair<string, string>> BuildQuery(out bool changed)
         {
             changed = false;
@@ -181,6 +219,7 @@ namespace OpenSekai.App.UI
                 }
 
                 string value;
+                bool moved = false;
                 if (option.Type == "multi")
                 {
                     var chosen = new List<string>();
@@ -193,7 +232,7 @@ namespace OpenSekai.App.UI
                         }
 
                         bool fallback = i < option.DefaultFlags.Count && option.DefaultFlags[i];
-                        changed |= flags[i] != fallback;
+                        moved |= flags[i] != fallback;
                     }
 
                     value = string.Join(",", chosen);
@@ -201,7 +240,13 @@ namespace OpenSekai.App.UI
                 else
                 {
                     value = _values.TryGetValue(option.Query, out string current) ? current : DefaultOf(option);
-                    changed |= !string.Equals(value ?? string.Empty, DefaultOf(option) ?? string.Empty, StringComparison.Ordinal);
+                    moved = !string.Equals(value ?? string.Empty, DefaultOf(option) ?? string.Empty, StringComparison.Ordinal);
+                }
+
+                changed |= moved;
+                if (_settings && !moved)
+                {
+                    continue;
                 }
 
                 query.Add(new KeyValuePair<string, string>(option.Query, value ?? string.Empty));
@@ -230,6 +275,7 @@ namespace OpenSekai.App.UI
 
         private void Rebuild()
         {
+            _chipsLeft = MAX_CHIPS;
             _rows.Dispose();
             _rows = new LibrarySettingRows { PlainText = true };
             for (int i = _content.childCount - 1; i >= 0; i--)
@@ -258,9 +304,15 @@ namespace OpenSekai.App.UI
             }
 
             LibrarySettingRows.Section section = _rows.AddSection(_content, _caption, supported.Count, 0f, 12f, 0f);
+            bool cut = false;
             foreach (SonolusSearchOption option in supported)
             {
-                AddRow(section, option);
+                cut |= !AddRow(section, option);
+            }
+
+            if (cut)
+            {
+                _rows.AddNote(section, TOO_MANY_CHOICES);
             }
 
             // A row of many tag chips wraps and grows, so the content follows the rows' real height.
@@ -268,8 +320,10 @@ namespace OpenSekai.App.UI
             _rows.Refresh();
         }
 
-        private void AddRow(LibrarySettingRows.Section section, SonolusSearchOption option)
+        /// <returns>False when the field's choices did not all fit in what was left of <see cref="MAX_CHIPS"/>.</returns>
+        private bool AddRow(LibrarySettingRows.Section section, SonolusSearchOption option)
         {
+            bool whole = true;
             string label = option.Query == "order" && option.Name == "#SORT"
                 ? "排序顺序"
                 : SonolusText.Localize(option.Name, _address);
@@ -314,11 +368,24 @@ namespace OpenSekai.App.UI
                 }
                 case "multi":
                 {
+                    if (_chipsLeft == 0)
+                    {
+                        return false;
+                    }
+
                     var titles = new List<string>();
                     foreach (SonolusOptionValue value in option.Values)
                     {
+                        if (titles.Count == _chipsLeft)
+                        {
+                            whole = false;
+                            break;
+                        }
+
                         titles.Add(SonolusText.Localize(value.Title, _address));
                     }
+
+                    _chipsLeft -= titles.Count;
 
                     // Bounded by the flags this option owns, whatever another option under the same query left.
                     _rows.AddChips(section, label, titles, index => index < _flags[key].Length && _flags[key][index], (index, on) =>
@@ -332,8 +399,26 @@ namespace OpenSekai.App.UI
             // What the field does, in the server's words (Sonolus shows it under the field too).
             if (option.IsSupported)
             {
-                _rows.AddNote(section, SonolusText.Localize(option.Description, _address));
+                _rows.AddNote(section, ShortNote(SonolusText.Localize(option.Description, _address)));
             }
+
+            return whole;
+        }
+
+        /// <summary>The first <see cref="MAX_NOTE_LINES"/> lines of a description, at most <see cref="MAX_NOTE_CHARS"/> characters.</summary>
+        internal static string ShortNote(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return text;
+            text = text.Trim();
+            int end = 0;
+            for (int lines = 0; end < text.Length && end < MAX_NOTE_CHARS; end++)
+            {
+                if (text[end] == '\n' && ++lines == MAX_NOTE_LINES) break;
+            }
+
+            if (end >= text.Length) return text;
+            if (char.IsHighSurrogate(text[end - 1])) end--;
+            return text.Substring(0, end).TrimEnd() + "…";
         }
 
         private string Get(string key) => _values.TryGetValue(key, out string value) ? value : string.Empty;
