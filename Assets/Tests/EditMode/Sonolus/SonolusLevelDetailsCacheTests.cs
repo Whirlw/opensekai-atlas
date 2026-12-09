@@ -45,6 +45,45 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         }
 
         [UnityTest]
+        public IEnumerator ServerSettingsGoWithEveryRequestAndChangingThemForgetsKeptDetails() => UniTask.ToCoroutine(async () =>
+        {
+            var urls = new List<string>();
+            Func<string, string> answer = SonolusClient.CaptureResponder;
+            SonolusClient.CaptureResponder = url =>
+            {
+                urls.Add(url);
+                return answer(url);
+            };
+            var client = new SonolusClient(SonolusServerAddress.Parse("https://charts.test"), () => _now)
+            {
+                Configuration = new[]
+                {
+                    new KeyValuePair<string, string>("levelbg", "black"),
+                    new KeyValuePair<string, string>("genre", "pop")
+                }
+            };
+
+            await client.ListLevelsAsync(new[]
+            {
+                new KeyValuePair<string, string>("type", "advanced"),
+                new KeyValuePair<string, string>("genre", "rock")
+            }, 0, null, CancellationToken.None);
+            string list = new Uri(urls[0]).Query;
+            Assert.That(list, Does.Contain("levelbg=black"));
+            Assert.That(list, Does.Contain("genre=rock").And.Not.Contain("genre=pop"), "the request's own parameter wins");
+
+            await client.GetLevelAsync("alpha", CancellationToken.None);
+            Assert.That(new Uri(urls[1]).Query, Does.Contain("levelbg=black"));
+            await client.GetLevelAsync("alpha", CancellationToken.None);
+            Assert.That(_asked, Is.EqualTo(new[] { "list", "alpha" }));
+
+            client.Configuration = null;
+            await client.GetLevelAsync("alpha", CancellationToken.None);
+            Assert.That(_asked, Is.EqualTo(new[] { "list", "alpha", "alpha" }), "other settings may change the answer");
+            Assert.That(new Uri(urls[2]).Query, Does.Not.Contain("levelbg"));
+        });
+
+        [UnityTest]
         public IEnumerator ALevelOpenedAgainSoonIsNotAskedForAgain() => UniTask.ToCoroutine(async () =>
         {
             var client = new SonolusClient(SonolusServerAddress.Parse("https://charts.test"), () => _now);

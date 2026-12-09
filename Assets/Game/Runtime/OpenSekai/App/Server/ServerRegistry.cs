@@ -40,6 +40,33 @@ namespace OpenSekai.App.Server
 
         internal JObject AdvancedSearch { get; set; }
 
+        /// <summary>
+        /// The server settings the player chose (<c>{ "type": "#configuration", "values": { query: value } }</c>), sent with
+        /// every request to the server; null while they are the server's defaults.
+        /// </summary>
+        internal JObject Configuration { get; set; }
+
+        /// <summary>The saved server settings as query parameters, in the order saved; empty when there are none.</summary>
+        internal List<KeyValuePair<string, string>> ConfigurationQuery
+        {
+            get
+            {
+                var query = new List<KeyValuePair<string, string>>();
+                if (Configuration?["values"] is JObject values)
+                {
+                    foreach (JProperty value in values.Properties())
+                    {
+                        if (value.Value is JValue text && text.Type == JTokenType.String)
+                        {
+                            query.Add(new KeyValuePair<string, string>(value.Name, (string)text));
+                        }
+                    }
+                }
+
+                return query;
+            }
+        }
+
         /// <summary>The host shown under the name.</summary>
         public string DisplayAddress
         {
@@ -126,7 +153,7 @@ namespace OpenSekai.App.Server
             }
 
             var updated = new List<ServerEntry>(_servers);
-            updated[index] = new ServerEntry(entry.Id, entry.Kind, title, entry.Address) { AdvancedSearch = entry.AdvancedSearch };
+            updated[index] = new ServerEntry(entry.Id, entry.Kind, title, entry.Address) { AdvancedSearch = entry.AdvancedSearch, Configuration = entry.Configuration };
             if (!TrySave(updated, out error))
             {
                 return false;
@@ -157,9 +184,11 @@ namespace OpenSekai.App.Server
             }
 
             string title = TitleOf(name, normalized);
-            JObject search = entry.Kind == kind && SameAddress(entry.Address, normalized) ? entry.AdvancedSearch : null;
+            bool same = entry.Kind == kind && SameAddress(entry.Address, normalized);
+            JObject search = same ? entry.AdvancedSearch : null;
+            JObject configuration = same ? entry.Configuration : null;
             var updated = new List<ServerEntry>(_servers);
-            updated[index] = new ServerEntry(entry.Id, kind, title, normalized) { AdvancedSearch = search };
+            updated[index] = new ServerEntry(entry.Id, kind, title, normalized) { AdvancedSearch = search, Configuration = configuration };
             if (!TrySave(updated, out error))
             {
                 return false;
@@ -169,6 +198,7 @@ namespace OpenSekai.App.Server
             entry.Name = title;
             entry.Address = normalized;
             entry.AdvancedSearch = search;
+            entry.Configuration = configuration;
             RaiseChanged();
             return true;
         }
@@ -216,10 +246,39 @@ namespace OpenSekai.App.Server
             if (JToken.DeepEquals(entry.AdvancedSearch, search)) return true;
 
             var updated = new List<ServerEntry>(_servers);
-            updated[index] = new ServerEntry(entry.Id, entry.Kind, entry.Name, entry.Address) { AdvancedSearch = search };
+            updated[index] = new ServerEntry(entry.Id, entry.Kind, entry.Name, entry.Address) { AdvancedSearch = search, Configuration = entry.Configuration };
             if (!TrySave(updated, out error)) return false;
 
             entry.AdvancedSearch = search;
+            return true;
+        }
+
+        /// <summary>Keeps the server settings the player chose; null puts the server's defaults back.</summary>
+        internal bool TrySaveConfiguration(ServerEntry entry, IReadOnlyList<KeyValuePair<string, string>> query, out string error)
+        {
+            error = null;
+            int index = _servers.IndexOf(entry);
+            if (index < 0 || entry.Kind != ServerKind.Sonolus) return true;
+
+            JObject configuration = null;
+            if (query != null)
+            {
+                var values = new JObject();
+                foreach (var field in query)
+                {
+                    if (field.Key != "type") values[field.Key] = field.Value;
+                }
+
+                configuration = new JObject { ["type"] = SonolusSearch.CONFIGURATION_TYPE, ["values"] = values };
+            }
+
+            if (JToken.DeepEquals(entry.Configuration, configuration)) return true;
+
+            var updated = new List<ServerEntry>(_servers);
+            updated[index] = new ServerEntry(entry.Id, entry.Kind, entry.Name, entry.Address) { AdvancedSearch = entry.AdvancedSearch, Configuration = configuration };
+            if (!TrySave(updated, out error)) return false;
+
+            entry.Configuration = configuration;
             return true;
         }
 
@@ -381,7 +440,8 @@ namespace OpenSekai.App.Server
 
             return new ServerEntry(id, kind, string.IsNullOrEmpty(name) ? HostOf(address) : name, address)
             {
-                AdvancedSearch = kind == ServerKind.Sonolus ? value["advancedSearch"] as JObject : null
+                AdvancedSearch = kind == ServerKind.Sonolus ? value["advancedSearch"] as JObject : null,
+                Configuration = kind == ServerKind.Sonolus ? value["configuration"] as JObject : null
             };
         }
 
@@ -421,6 +481,7 @@ namespace OpenSekai.App.Server
                     ["address"] = server.Address
                 };
                 if (server.AdvancedSearch != null) value["advancedSearch"] = server.AdvancedSearch.DeepClone();
+                if (server.Configuration != null) value["configuration"] = server.Configuration.DeepClone();
                 servers.Add(value);
             }
 

@@ -7,6 +7,7 @@ using OpenSekai.App.Server;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Playback;
+using Sekai;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -24,6 +25,10 @@ namespace OpenSekai.App.UI
     public sealed class ServerScreen : HomePageScreen
     {
         private const float PUSH_OFFSET = 64f;
+
+        /// <summary>Said once per server, after <see cref="ServerSupportHints.HINT_DAY"/> days of use; no link, the server's own announcements say how.</summary>
+        internal const string SUPPORT_HINT = "这个服务器由第三方运营，维持服务需要成本。如果你常来这里，可以点开谱面首页顶部的公告，了解怎样支持他们。";
+        private const float SUPPORT_HINT_SECONDS = 7f;
 
         private readonly List<ServerPage> _pages = new List<ServerPage>();
         private Camera _camera;
@@ -87,6 +92,9 @@ namespace OpenSekai.App.UI
 
         /// <summary>The saved servers; tests swap in one kept in a temporary folder.</summary>
         internal ServerRegistry Registry { get; set; }
+
+        /// <summary>Days each server was opened, for the support hint; null (screenshot runs) counts nothing.</summary>
+        internal ServerSupportHints SupportHints { get; set; }
         internal SonolusLevelInstaller Installer { get; private set; }
         internal RemoteCovers Covers { get; set; }
         internal SonolusPreviewPlayer Preview { get; private set; }
@@ -309,6 +317,18 @@ namespace OpenSekai.App.UI
 
             UiSound.Play(UiCue.Forward);
             Push(new SonolusBrowsePage(this, new SonolusSession(entry, address)));
+            SuggestSupport(entry);
+        }
+
+        /// <summary>Counts the day the player opened <paramref name="entry"/>; on the day it is due, says once that someone runs the server.</summary>
+        private void SuggestSupport(ServerEntry entry)
+        {
+            if (SupportHints == null) return;
+            bool allowed = ApplicationLocalSettings.LoadFromStorage().ShowServerSupportHints;
+            if (SupportHints.RecordVisit(entry.Address, DateTime.Now, allowed))
+            {
+                _toast.Show(SUPPORT_HINT, SUPPORT_HINT_SECONDS);
+            }
         }
 
         internal void OpenLevel(SonolusSession session, SonolusLevel level)
@@ -450,6 +470,7 @@ namespace OpenSekai.App.UI
         private IEnumerator<object> Build()
         {
             Registry = ServerRegistry.Shared;
+            SupportHints = ServerSupportHints.Shared;
             Installer = SonolusLevelInstaller.Shared;
             Covers = new RemoteCovers();
             Preview = gameObject.AddComponent<SonolusPreviewPlayer>();
@@ -686,13 +707,20 @@ namespace OpenSekai.App.UI
         {
             Entry = entry;
             Address = address;
-            Client = new SonolusClient(address);
+            Client = new SonolusClient(address) { Configuration = entry.ConfigurationQuery };
         }
 
         internal ServerEntry Entry { get; }
         internal SonolusServerAddress Address { get; }
         internal SonolusClient Client { get; }
         internal SonolusLevelsInfo LevelsInfo { get; set; }
+
+        /// <summary>The server's own card (<c>/info</c>), read when the browse page opens: its description is the notice at the
+        /// top of the home page, its configuration the 服务器设置 card. Null until it arrives, or when it could not be read.</summary>
+        internal SonolusServerInfo Info { get; set; }
+
+        /// <summary>Read when the 公告 page was first opened on this visit; null until then.</summary>
+        internal SonolusAnnouncements Announcements { get; set; }
 
         internal string Title => Entry.Name;
     }

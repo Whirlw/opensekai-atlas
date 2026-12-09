@@ -31,18 +31,23 @@ namespace OpenSekai.App.UI
         private readonly Dictionary<string, string> _values = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, bool[]> _flags = new Dictionary<string, bool[]>(StringComparer.Ordinal);
         private LibrarySettingRows _rows = new LibrarySettingRows { PlainText = true };
+        private readonly string _caption;
         private SonolusSearch _search;
 
         /// <param name="run">Runs the search; the flag says whether any field differs from its default.</param>
-        internal SonolusSearchPanel(ServerScreen screen, SonolusServerAddress address, Action<List<KeyValuePair<string, string>>, bool> run)
+        /// <param name="settings">The server's settings (<c>/info</c>'s configuration) instead of a search: the card says so and its
+        /// button saves rather than searches.</param>
+        internal SonolusSearchPanel(ServerScreen screen, SonolusServerAddress address, Action<List<KeyValuePair<string, string>>, bool> run,
+            bool settings = false)
         {
             _screen = screen;
             _address = address;
             _run = run;
-            _root = LibraryUi.CreateRect("AdvancedSearch", screen.ModalLayer);
+            _caption = settings ? "选项" : "搜索条件";
+            _root = LibraryUi.CreateRect(settings ? "ServerSettings" : "AdvancedSearch", screen.ModalLayer);
             LibraryUi.Stretch(_root);
             _modal = new LibraryModal(_root, new Vector2(WIDTH, HEIGHT), "高级搜索", Close, withSubtitle: true);
-            _modal.Subtitle.text = "条件由服务器提供";
+            _modal.Subtitle.text = settings ? "选项由服务器提供，随每次请求发给这个服务器" : "条件由服务器提供";
             // The title is the server's name for the form (P3-23).
             _modal.Title.richText = false;
 
@@ -55,7 +60,7 @@ namespace OpenSekai.App.UI
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary);
             LibraryWidgets.Outline((Image)reset.targetGraphic, button * 0.5f);
             LibraryWidgets.Place((RectTransform)reset.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(200f, button));
-            Button search = ServerWidgets.LabelledButton(_modal.Body, "Search", "搜索", LibraryIcon.Search, Submit, 260f, button,
+            Button search = ServerWidgets.LabelledButton(_modal.Body, "Search", settings ? "保存" : "搜索", settings ? LibraryIcon.Check : LibraryIcon.Search, Submit, 260f, button,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.Forward);
             LibraryWidgets.Place((RectTransform)search.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(260f, button));
             _root.gameObject.SetActive(false);
@@ -252,7 +257,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            LibrarySettingRows.Section section = _rows.AddSection(_content, "搜索条件", supported.Count, 0f, 12f, 0f);
+            LibrarySettingRows.Section section = _rows.AddSection(_content, _caption, supported.Count, 0f, 12f, 0f);
             foreach (SonolusSearchOption option in supported)
             {
                 AddRow(section, option);
@@ -322,6 +327,12 @@ namespace OpenSekai.App.UI
                     });
                     break;
                 }
+            }
+
+            // What the field does, in the server's words (Sonolus shows it under the field too).
+            if (option.IsSupported)
+            {
+                _rows.AddNote(section, SonolusText.Localize(option.Description, _address));
             }
         }
 

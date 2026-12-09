@@ -503,8 +503,9 @@ namespace OpenSekai.Tests.PlayMode
                 for (int i = 0; i < 120 && session.LevelsInfo == null; i++) yield return null;
                 yield return null;
 
-                Assert.That(asked, Has.Count.EqualTo(1));
-                Assert.That(asked[0], Does.EndWith("/levels/info"), "no /info: adding the server asked it");
+                // The level home page and the server's card (notice strip, server settings), each once; nothing else.
+                Assert.That(asked.Select(path => path.Substring(path.IndexOf("/sonolus/", StringComparison.Ordinal))).OrderBy(path => path),
+                    Is.EqualTo(new[] { "/sonolus/info", "/sonolus/levels/info" }));
                 Transform section = browse.Root.GetComponentsInChildren<Transform>(true).Single(child => child.name == "Section-#NEWEST");
                 int cards = 0;
                 foreach (Transform child in section)
@@ -518,6 +519,98 @@ namespace OpenSekai.Tests.PlayMode
             {
                 SonolusClient.CaptureResponder = previous;
                 browse?.Dispose();
+                UnityEngine.Object.Destroy(screen.gameObject);
+                System.IO.Directory.Delete(root, true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheNoticeStripLeadsToAnnouncementsAndServerSettingsGoWithTheNextRequests()
+        {
+            string root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OpenSekai-Notice-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(root);
+            string info = System.IO.Path.Combine(root, "info.json");
+            string levels = System.IO.Path.Combine(root, "levels.json");
+            System.IO.File.WriteAllText(info, new JObject
+            {
+                ["title"] = "Test server",
+                ["description"] = "First <b>line</b>\r\n\n  \nSecond line\nThird line",
+                ["buttons"] = new JArray(new JObject { ["type"] = "level" }),
+                ["configuration"] = new JObject
+                {
+                    ["options"] = new JArray(new JObject
+                    {
+                        ["query"] = "levelbg", ["name"] = "#BACKGROUND", ["description"] = "Pick a <b>background</b>.", ["type"] = "select", ["def"] = "v3",
+                        ["values"] = new JArray(new JObject { ["name"] = "v3", ["title"] = "V3" }, new JObject { ["name"] = "black", ["title"] = "Black" })
+                    })
+                }
+            }.ToString());
+            System.IO.File.WriteAllText(levels, new JObject
+            {
+                ["sections"] = new JArray(new JObject
+                {
+                    ["title"] = "#NEWEST", ["itemType"] = "level",
+                    ["items"] = new JArray(new JObject { ["name"] = "level-0", ["title"] = "Level 0" })
+                })
+            }.ToString());
+            var asked = new List<Uri>();
+            Func<string, string> previous = SonolusClient.CaptureResponder;
+            SonolusClient.CaptureResponder = url =>
+            {
+                var uri = new Uri(url);
+                asked.Add(uri);
+                return new Uri(uri.AbsolutePath.EndsWith("/levels/info", StringComparison.Ordinal) ? levels : info).AbsoluteUri;
+            };
+            SonolusServerAddress address = SonolusServerAddress.Parse("charts.test");
+            // Not in the server list: saving its settings writes nothing to disk.
+            var session = new SonolusSession(new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl), address);
+            ServerScreen screen = ServerScreen.Create();
+            SonolusBrowsePage browse = null;
+            try
+            {
+                screen.SupportHints = null;
+                screen.SetPresented(true, false);
+                browse = new SonolusBrowsePage(screen, session, (query, page, cursor, token) =>
+                    UniTask.FromResult(new SonolusPage<SonolusLevel>(Array.Empty<SonolusLevel>(), 0, null)));
+                screen.Push(browse, false);
+                for (int i = 0; i < 120 && !(browse.IsHomeReady && session.Info != null); i++) yield return null;
+
+                Assert.That(browse.Notice.IsShown, Is.True);
+                Assert.That(browse.Notice.Text, Is.EqualTo("First <b>line</b>\nSecond line"),
+                    "blank lines dropped, two lines kept whole with no ellipsis for the rest, text as written");
+                Assert.That(browse.Notice.Root.GetSiblingIndex(), Is.Zero, "above the sections");
+                Assert.That(asked.Any(uri => uri.Query.Contains("levelbg")), Is.False, "the server's defaults are not sent");
+
+                browse.OpenServerSettings();
+                Assert.That(browse.IsServerSettingsOpen, Is.True);
+                Assert.That(screen.GetComponentsInChildren<TextMeshProUGUI>(true).Any(text => text.name == "Note" && text.text == "Pick a <b>background</b>." && !text.richText),
+                    Is.True, "each option's description shows under it, as written");
+                browse.CloseServerSettings();
+
+                int before = asked.Count;
+                browse.SaveServerSettings(new List<KeyValuePair<string, string>>
+                {
+                    new KeyValuePair<string, string>("type", SonolusSearch.CONFIGURATION_TYPE),
+                    new KeyValuePair<string, string>("levelbg", "black")
+                }, true);
+                for (int i = 0; i < 120 && !browse.IsHomeReady; i++) yield return null;
+                Uri again = asked.Skip(before).Single();
+                Assert.That(again.AbsolutePath, Does.EndWith("/levels/info"), "the home page is read again");
+                Assert.That(again.Query, Does.Contain("levelbg=black"));
+                Assert.That(session.Client.Configuration.Select(field => field.Key), Is.EqualTo(new[] { "levelbg" }));
+
+                // The strip opens the announcements with the card already read; no posts, so nothing more is asked.
+                before = asked.Count;
+                browse.Notice.Root.GetComponent<Button>().onClick.Invoke();
+                Assert.That(screen.Top, Is.InstanceOf<SonolusAnnouncementsPage>());
+                for (int i = 0; i < 30 && !((SonolusAnnouncementsPage)screen.Top).IsLoaded; i++) yield return null;
+                Assert.That(((SonolusAnnouncementsPage)screen.Top).IsLoaded, Is.True);
+                Assert.That(asked.Count, Is.EqualTo(before));
+                screen.Back();
+            }
+            finally
+            {
+                SonolusClient.CaptureResponder = previous;
                 UnityEngine.Object.Destroy(screen.gameObject);
                 System.IO.Directory.Delete(root, true);
             }

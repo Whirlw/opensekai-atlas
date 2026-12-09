@@ -693,10 +693,13 @@ namespace OpenSekai.EditorTools.Screenshots
             // A sample workspace shows its own stand-in server instead of a live one.
             string serverName = SampleLibrary.IsWorkspace ? SampleServer.NAME : "UntitledCharts";
             string serverUrl = SampleLibrary.IsWorkspace ? SampleServer.BASE_URL : "https://untitledcharts.com";
+            // Nor counts a day toward the player's support hint.
+            screen.SupportHints = null;
             screen.OpenServer(new OpenSekai.App.Server.ServerEntry(
                 "screenshots-server", OpenSekai.App.Server.ServerKind.Sonolus, serverName, serverUrl));
             SonolusBrowsePage browse = null;
-            yield return WaitUntil(() => (browse = screen.Top as SonolusBrowsePage) != null && browse.IsHomeReady, "the " + serverName + " sections");
+            yield return WaitUntil(() => (browse = screen.Top as SonolusBrowsePage) != null && browse.IsHomeReady && browse.Session.Info != null,
+                "the " + serverName + " sections and its card");
             yield return new WaitForSecondsRealtime(3f);
             yield return Capture(shot, stem + "-sonolus-home", serverName + " level home page", null);
 
@@ -704,6 +707,31 @@ namespace OpenSekai.EditorTools.Screenshots
             yield return new WaitForSecondsRealtime(0.8f);
             yield return Capture(shot, stem + "-sonolus-search", "advanced search", null);
             browse.CloseAdvancedSearch();
+
+            if (browse.Session.Info.Configuration.HasSupportedOptions)
+            {
+                browse.OpenServerSettings();
+                yield return new WaitForSecondsRealtime(0.8f);
+                yield return Capture(shot, stem + "-sonolus-settings", "server settings", null);
+                browse.CloseServerSettings();
+            }
+
+            browse.OpenAnnouncements();
+            SonolusAnnouncementsPage announcements = null;
+            yield return WaitUntil(() => (announcements = screen.Top as SonolusAnnouncementsPage) != null && announcements.IsLoaded,
+                "the announcements");
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Capture(shot, stem + "-sonolus-announcements", "announcements, the server's card", null);
+            if (announcements.EntryCount > 1)
+            {
+                announcements.Select(1);
+                yield return WaitUntil(() => announcements.IsLoaded, "the first announcement");
+                yield return new WaitForSecondsRealtime(0.8f);
+                yield return Capture(shot, stem + "-sonolus-announcement", "the first announcement", null);
+            }
+
+            screen.Back();
+            yield return new WaitForSecondsRealtime(0.8f);
 
             browse.ShowAllLevels();
             yield return WaitUntil(() => browse.IsListReady, "every level");

@@ -123,6 +123,23 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         public SonolusServerAddress Address { get; }
 
+        private IReadOnlyList<KeyValuePair<string, string>> _configuration = Array.Empty<KeyValuePair<string, string>>();
+
+        /// <summary>
+        /// The server settings the player chose, sent with every API request this client makes (not with file
+        /// downloads), as the Sonolus app does. A parameter the request names itself wins. Setting it forgets the kept
+        /// level details, since the server may answer differently.
+        /// </summary>
+        internal IReadOnlyList<KeyValuePair<string, string>> Configuration
+        {
+            get => _configuration;
+            set
+            {
+                _configuration = value ?? Array.Empty<KeyValuePair<string, string>>();
+                _details.Clear();
+            }
+        }
+
 #if UNITY_EDITOR
         /// <summary>
         /// Installed by the editor's sample content: gives the local file that answers a request, or
@@ -139,6 +156,63 @@ namespace OpenSekai.Infrastructure.Sonolus
         public async UniTask<SonolusLevelsInfo> GetLevelsInfoAsync(CancellationToken cancellationToken)
         {
             return SonolusLevelsInfo.From(await GetJsonAsync("/levels/info", null, cancellationToken));
+        }
+
+        /// <summary>
+        /// The server's card and the posts it leads with, for the announcements page: <c>/info</c>, then (when the
+        /// server offers posts) the #ANNOUNCEMENT section of <c>/posts/info</c>, or failing that the first page of
+        /// <c>/posts/list</c>. At most three small requests, sent only when the player opens the page. Posts that cannot
+        /// be read leave the card standing with <see cref="SonolusAnnouncements.PostsError"/> set.
+        /// </summary>
+        public UniTask<SonolusAnnouncements> GetAnnouncementsAsync(CancellationToken cancellationToken) =>
+            GetAnnouncementsAsync(null, cancellationToken);
+
+        /// <param name="known">The server's card when it was already read; null asks <c>/info</c> again.</param>
+        public async UniTask<SonolusAnnouncements> GetAnnouncementsAsync(SonolusServerInfo known, CancellationToken cancellationToken)
+        {
+            SonolusServerInfo info = known ?? await GetServerInfoAsync(cancellationToken);
+            if (!info.HasPosts)
+            {
+                return new SonolusAnnouncements(info, null, null);
+            }
+
+            try
+            {
+                List<SonolusPost> posts = null;
+                try
+                {
+                    posts = SonolusAnnouncements.AnnouncementSection(await GetJsonAsync("/posts/info", null, cancellationToken));
+                }
+                catch (SonolusException exception) when (!exception.IsLocalRefusal && exception.Status != 429 && !exception.IsNetworkFailure)
+                {
+                    // Some servers answer the post home page with an error (UntitledCharts: 422) and still list posts.
+                }
+
+                if (posts == null)
+                {
+                    var parameters = new List<KeyValuePair<string, string>>();
+                    AddPaging(parameters, 0, null);
+                    JObject value = await GetJsonAsync("/posts/list", parameters, cancellationToken) as JObject ?? new JObject();
+                    posts = SonolusPost.ListFrom(value["items"], SonolusAnnouncements.MAX_POSTS);
+                }
+
+                return new SonolusAnnouncements(info, posts, null);
+            }
+            catch (SonolusException exception)
+            {
+                return new SonolusAnnouncements(info, null, exception.Message);
+            }
+        }
+
+        public async UniTask<SonolusPostDetails> GetPostAsync(string name, CancellationToken cancellationToken)
+        {
+            SonolusPostDetails details = SonolusPostDetails.From(await GetJsonAsync("/posts/" + Escape(name), null, cancellationToken));
+            if (details == null || details.Post.Name != name)
+            {
+                throw SonolusException.InvalidResponse("服务器返回的公告内容无效。");
+            }
+
+            return details;
         }
 
         /// <param name="query">Search parameters (<c>type</c> and the form's fields); null lists everything.</param>
@@ -375,6 +449,16 @@ namespace OpenSekai.Infrastructure.Sonolus
             _ => AudioType.UNKNOWN
         };
 
+        private static bool Names(List<KeyValuePair<string, string>> parameters, string key)
+        {
+            foreach (KeyValuePair<string, string> parameter in parameters)
+            {
+                if (parameter.Key == key) return true;
+            }
+
+            return false;
+        }
+
         private async UniTask<JToken> GetJsonAsync(
             string path, List<KeyValuePair<string, string>> query, CancellationToken cancellationToken, long maxBytes = MAX_JSON_BYTES)
         {
@@ -382,6 +466,11 @@ namespace OpenSekai.Infrastructure.Sonolus
             if (query != null)
             {
                 parameters.AddRange(query);
+            }
+
+            foreach (KeyValuePair<string, string> setting in _configuration)
+            {
+                if (!Names(parameters, setting.Key)) parameters.Add(setting);
             }
 
             string url = Address.Endpoint(path, parameters);

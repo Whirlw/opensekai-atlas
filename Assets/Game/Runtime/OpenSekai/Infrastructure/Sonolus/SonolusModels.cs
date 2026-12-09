@@ -416,25 +416,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                     continue;
                 }
 
-                // Each query is sent once: a repeated one keeps the first, and an empty or reserved one (the client
-                // sends those itself) is dropped (P2-15).
-                var options = new List<SonolusSearchOption>();
-                var queries = new HashSet<string>(StringComparer.Ordinal);
-                if (value["options"] is JArray list)
-                {
-                    foreach (JToken option in list)
-                    {
-                        if (options.Count == SonolusLimits.SEARCH_OPTIONS) break;
-                        if (option is JObject field)
-                        {
-                            SonolusSearchOption parsed = SonolusSearchOption.From(field);
-                            if (string.IsNullOrEmpty(parsed.Query) || Array.IndexOf(_reservedQueries, parsed.Query) >= 0
-                                || !queries.Add(parsed.Query)) continue;
-                            options.Add(parsed);
-                        }
-                    }
-                }
-
+                List<SonolusSearchOption> options = OptionsFrom(value["options"], _reservedQueries);
                 string type = Json.String(value, "type");
                 if (string.IsNullOrEmpty(type))
                 {
@@ -452,6 +434,66 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             return searches;
         }
+
+        /// <summary>The type of the form <see cref="Configuration"/> makes: not a search the server knows.</summary>
+        internal const string CONFIGURATION_TYPE = "#configuration";
+
+        /// <summary>
+        /// Parameters a server's configuration may not name: everything the client sends itself on some request,
+        /// <c>keywords</c> included, since configuration goes along with every request, quick searches too.
+        /// </summary>
+        private static readonly string[] _reservedConfiguration = { "type", "page", "cursor", "localization", "keywords" };
+
+        /// <summary>
+        /// The server's configuration (<c>/info</c>'s <c>configuration.options</c>) as a form the search card can show:
+        /// its fields are the same kinds a search has.
+        /// </summary>
+        internal static SonolusSearch Configuration(JToken configuration) => new SonolusSearch
+        {
+            Type = CONFIGURATION_TYPE,
+            Title = "服务器设置",
+            Options = OptionsFrom((configuration as JObject)?["options"], _reservedConfiguration)
+        };
+
+        // Each query is sent once: a repeated one keeps the first, and an empty or reserved one (the client sends those
+        // itself) is dropped (P2-15).
+        private static List<SonolusSearchOption> OptionsFrom(JToken token, string[] reserved)
+        {
+            var options = new List<SonolusSearchOption>();
+            var queries = new HashSet<string>(StringComparer.Ordinal);
+            if (!(token is JArray list))
+            {
+                return options;
+            }
+
+            foreach (JToken option in list)
+            {
+                if (options.Count == SonolusLimits.SEARCH_OPTIONS) break;
+                if (option is JObject field)
+                {
+                    SonolusSearchOption parsed = SonolusSearchOption.From(field);
+                    if (string.IsNullOrEmpty(parsed.Query) || Array.IndexOf(reserved, parsed.Query) >= 0
+                        || !queries.Add(parsed.Query)) continue;
+                    options.Add(parsed);
+                }
+            }
+
+            return options;
+        }
+
+        /// <summary>Whether the form has a field the card can show.</summary>
+        internal bool HasSupportedOptions
+        {
+            get
+            {
+                foreach (SonolusSearchOption option in Options)
+                {
+                    if (option.IsSupported) return true;
+                }
+
+                return false;
+            }
+        }
     }
 
     /// <summary>The server's own card: <c>GET /sonolus/info</c>.</summary>
@@ -463,6 +505,12 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         /// <summary>False when the server's button list leaves levels out.</summary>
         public bool HasLevels { get; private set; }
+
+        /// <summary>Whether the server's button list offers posts (announcements, news).</summary>
+        public bool HasPosts { get; private set; }
+
+        /// <summary>The server's settings (<c>configuration.options</c>), as a form; never null, often without fields.</summary>
+        public SonolusSearch Configuration { get; private set; }
 
         /// <returns>
         /// Null unless the answer has the one thing every Sonolus <c>/info</c> has, a <c>buttons</c> array (some real
@@ -476,12 +524,12 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
 
             bool hasLevels = false;
+            bool hasPosts = false;
             foreach (JToken button in buttons)
             {
-                if (button is JObject entry && Json.String(entry, "type") == "level")
-                {
-                    hasLevels = true;
-                }
+                string type = button is JObject entry ? Json.String(entry, "type") : null;
+                hasLevels |= type == "level";
+                hasPosts |= type == "post";
             }
 
             return new SonolusServerInfo
@@ -489,7 +537,9 @@ namespace OpenSekai.Infrastructure.Sonolus
                 Title = Json.String(value, "title") ?? string.Empty,
                 Description = Json.String(value, "description"),
                 Banner = SonolusSrl.From(value["banner"]),
-                HasLevels = hasLevels
+                HasLevels = hasLevels,
+                HasPosts = hasPosts,
+                Configuration = SonolusSearch.Configuration(value["configuration"])
             };
         }
     }
