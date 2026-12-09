@@ -81,6 +81,28 @@ namespace OpenSekai.Infrastructure.Sonolus
         }
     }
 
+    /// <summary>What a range request brought back: some bytes of a resource and where they start in it.</summary>
+    internal readonly struct SonolusRange
+    {
+        internal SonolusRange(byte[] bytes, long start, long total)
+        {
+            Bytes = bytes;
+            Start = start;
+            Total = total;
+        }
+
+        internal byte[] Bytes { get; }
+
+        /// <summary>Where <see cref="Bytes"/> start in the resource: 0 for a server that sent the whole of it.</summary>
+        internal long Start { get; }
+
+        /// <summary>The whole resource's length; -1 when the server did not say.</summary>
+        internal long Total { get; }
+
+        /// <summary>Whether these bytes run to the end of the resource.</summary>
+        internal bool ReachesEnd => Total >= 0 && Start + Bytes.Length >= Total;
+    }
+
     /// <summary>
     /// Reads a Sonolus server's level endpoints anonymously: the server card, the level home page
     /// with its sections and search forms, paged lists and searches, one level's details, its
@@ -426,6 +448,76 @@ namespace OpenSekai.Infrastructure.Sonolus
                 return get;
             }, maxBytes, progress, cancellationToken);
             return request.downloadHandler.data;
+        }
+
+        /// <summary>
+        /// Asks for the bytes of a resource from <paramref name="from"/> to <paramref name="to"/> (inclusive; -1 for the
+        /// rest). A server that ignores the range answers with the whole resource, which comes back as it is, so
+        /// <see cref="SonolusRange.Start"/> says which one arrived. <paramref name="maxBytes"/> limits either answer.
+        /// </summary>
+        internal async UniTask<SonolusRange> DownloadRangeAsync(
+            SonolusSrl resource, long from, long to, long maxBytes, CancellationToken cancellationToken)
+        {
+            string url = resource != null ? Address.Resolve(resource.Url) : null;
+            if (url == null)
+            {
+                throw new SonolusException("服务器没有提供该资源，或资源地址不是 HTTPS。");
+            }
+
+            string range = "bytes=" + from.ToString(CultureInfo.InvariantCulture) + "-"
+                + (to >= 0 ? to.ToString(CultureInfo.InvariantCulture) : "");
+            using UnityWebRequest request = await SendAsync(url, hop =>
+            {
+                UnityWebRequest get = UnityWebRequest.Get(hop);
+                get.timeout = DOWNLOAD_TIMEOUT_SECONDS;
+                get.SetRequestHeader("Range", range);
+                return get;
+            }, maxBytes, null, cancellationToken);
+            byte[] data = request.downloadHandler.data ?? Array.Empty<byte>();
+            if (request.responseCode != 206)
+            {
+                return new SonolusRange(data, 0, data.Length);
+            }
+
+            if (!TryParseContentRange(request.GetResponseHeader("Content-Range"), out long start, out long end, out long total)
+                || start != from || end - start + 1 != data.Length)
+            {
+                throw SonolusException.InvalidResponse("服务器返回的分段与请求不符。");
+            }
+
+            return new SonolusRange(data, start, total);
+        }
+
+        /// <summary>Reads <c>bytes first-last/total</c>; the total is -1 when the server wrote <c>*</c>.</summary>
+        internal static bool TryParseContentRange(string header, out long start, out long end, out long total)
+        {
+            start = end = total = -1;
+            if (header == null || !header.StartsWith("bytes ", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            string[] parts = header.Substring(6).Trim().Split('/');
+            if (parts.Length != 2)
+            {
+                return false;
+            }
+
+            string[] span = parts[0].Split('-');
+            if (span.Length != 2
+                || !long.TryParse(span[0], NumberStyles.None, CultureInfo.InvariantCulture, out start)
+                || !long.TryParse(span[1], NumberStyles.None, CultureInfo.InvariantCulture, out end)
+                || end < start)
+            {
+                return false;
+            }
+
+            if (parts[1] == "*")
+            {
+                return true;
+            }
+
+            return long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out total) && total > end;
         }
 
         /// <summary>
