@@ -356,7 +356,7 @@ namespace OpenSekai.App.UI
         {
             Clear(_tags);
             _tagChips.Clear();
-            if (ChartRankCache.IsSbuga(_session.Address))
+            if (ChartRankCache.RanksEveryLevel(_session.Address))
             {
                 var chip = ServerWidgets.Chip(_tags, "Ranked", LibraryIcon.Trophy, LibraryTheme.Colors.Control,
                     LibraryTheme.Colors.TextSecondary, out float width);

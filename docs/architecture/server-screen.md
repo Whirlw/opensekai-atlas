@@ -88,7 +88,7 @@
 
 谱面卡上的内容只取自列表应答和本地记录，不为它多发任何请求：
 
-- **RANKED**：按 `ChartRankCache.IsRankedLevel` 从列表数据直接算（Sbuga 全部、UntitledCharts 的精选与聚光推荐、社区名单），与详情页一致。UntitledCharts 的判定以谱面名为键（`ChartRanks/<名称>.json`）。名称现在是 `UnCh-` 加 32 位十六进制，正则放宽为 `UnCh-` 后跟 1 到 64 个小写字母、数字、`_` 或 `-`（首字符不能是 `_` 或 `-`），格式变了也不会让 Ranked 整体失效；字符集只留在任何文件系统上都安全、且不会只差大小写的字符，现有的判定文件照旧有效。
+- **RANKED**：按 `ChartRankCache.IsRankedLevel` 从列表数据直接算（Sbuga 与 sonolus.sekai.best 全部、UntitledCharts 的精选与聚光推荐、社区名单），与详情页一致。UntitledCharts 的判定以谱面名为键（`ChartRanks/<名称>.json`）。名称现在是 `UnCh-` 加 32 位十六进制，正则放宽为 `UnCh-` 后跟 1 到 64 个小写字母、数字、`_` 或 `-`（首字符不能是 `_` 或 `-`），格式变了也不会让 Ranked 整体失效；字符集只留在任何文件系统上都安全、且不会只差大小写的字符，现有的判定文件照旧有效。
 - **已下载与 AP / FC**：曲库缓存里每个曲包的 `sonolus-source.json` 记了服务器和谱面名，按它匹配本服务器的谱面；同一谱面有多份时取最好的 AP / FC，成绩来自内存中的游玩记录汇总。下载索引（`sonolus-downloads.json`）认得的副本也算已下载。从详情页返回时重新匹配。只临时游玩、没有下载的谱面没有本地曲包，不显示 AP / FC。
 
 `pageCount < 0` 的服务器按 cursor 分页。提交的高级搜索条件按服务器保存在 `servers.json` 的 `advancedSearch` 中，打开表单时按服务器当前声明恢复。高级搜索支持 `text`、`textArea`、`slider`、`toggle`、`select`、`multi`；其它类型（如 `serverItem`）不显示也不发送。字段的 `description`（服务器写的说明）以纯文本显示在该行下面，高级搜索和服务器设置都一样（`LibrarySettingRows.AddNote`）。同一表单里 `query` 重名时只保留第一个；空名和客户端自己会发的参数（`type`、`page`、`cursor`、`localization`）丢掉。`keywords` 不算保留名：客户端只在快速搜索时自己加它，服务器的高级表单常声明它（#KEYWORDS）。
