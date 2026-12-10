@@ -2,7 +2,7 @@
 
 > 目的：把「从当前源码打一个能发到 GitHub Releases 的包」这件事固定下来，包括版本号、签名、校验和与说明模板。
 > 适用读者：要发版或做发布验证的人。
-> 前置条件：读过 [Android 构建](android-build.md)，本机已装 Unity 6000.6.7f1 与 Android Build Support。
+> 前置条件：读过 [Android 构建](android-build.md)，本机已装 Unity 6000.7.0f1 与 Android Build Support。
 > 最后更新：2026-12-04（APK 文件名带版本号 `OpenSekaiAtlas-v<版本>.apk`，GitHub 附件同名；此前：v1 签名文件挪到包的最前面，Release 自动附上未签名的 iOS ipa，release notes 自动写网盘链接）
 
 ## 概述

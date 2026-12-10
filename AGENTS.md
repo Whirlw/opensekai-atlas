@@ -2,7 +2,7 @@
 
 ## 项目概况
 
-Open Sekai Atlas：以社区自制谱面为主的下落式音游，基于上游 cubeww/OpenSekai 大规模重构。Unity **6000.6.7f1**，URP，Android 是唯一发行平台（ARM64、IL2CPP，ADR 0006）。Windows 只用作编辑器宿主。
+Open Sekai Atlas：以社区自制谱面为主的下落式音游，基于上游 cubeww/OpenSekai 大规模重构。Unity **6000.7.0f1**，URP，Android 是唯一发行平台（ARM64、IL2CPP，ADR 0006）。Windows 只用作编辑器宿主。
 
 - 文档在 `docs/`，用中文写。全部文档的索引在 `docs/INDEX.md`。`archive/`、`history/`、`changelog/`、`plans/` 记录的是当时的状态，里面的待办要先对照当前代码核实。
 - 架构文档里的文件路径有些已经过时（例如还写着 `Runtime/Sekai/Core/Live/...`）。以 `git ls-files` 和最近的 `.asmdef` 为准。

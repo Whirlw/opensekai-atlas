@@ -1,6 +1,6 @@
 # 测试
 
-工程使用 Unity Test Framework（`com.unity.test-framework` 1.8.0）。测试分两层：
+工程使用 Unity Test Framework（`com.unity.test-framework` 1.9.0）。测试分两层：
 
 | 层 | 位置 | 运行环境 | 用途 |
 | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Mode all -IncludeExplicit  
 - PlayMode 各测试类在同一个运行里依次执行，场景和 `DontDestroyOnLoad` 对象会留给后面的类。加载了 Library 场景的测试类要加 `[UnityOneTimeTearDown]` 调用 `LibraryTestScene.Leave()`，换回空场景并关掉菜单音乐。否则菜单音乐会淡入，混进音频用例从监听器读到的输出；场景里留着名为 Library 的场景时，`SceneManager.CreateScene("Library")` 也会报错。这类问题单独跑某个类时不出现，只在全量运行时出现。
 - 从 Bash 用 Windows `powershell -File` 启动这些脚本会无声卡住，要在 PowerShell 7（`pwsh`）里运行。
 
-怀疑编辑器加载的代码和磁盘上的源码不一致时（例如截图退出 Play 模式后复测），可以先跑 `Tools/verify-editor-scripts.ps1`（需要 PowerShell 7.3 以上）。它比对游戏、编辑器与测试程序集实际加载的模块 ID、匹配的 PDB，以及其中每份项目 C# 源码的 SHA-256，也核对新增和删除的脚本。`-Repair` 在发现过期源码时定向导入并复验；省略它就只检查。这一步不是日常必需：它也会报出一些与本次改动无关的旧文件，看到时先核对再处理。
+怀疑编辑器加载的代码和磁盘上的源码不一致时（例如截图退出 Play 模式后复测），可以先跑 `Tools/verify-editor-scripts.ps1`（需要 PowerShell 7.3 以上）。它比对游戏、编辑器与测试程序集实际加载的模块 ID、匹配的 PDB，以及其中每份项目 C# 源码的 SHA-256，也核对新增和删除的脚本。`-Repair` 在发现过期源码时定向导入并复验；省略它就只检查。源码清单取自 `Library/Bee` 里模块 ID 相同的编译器原始 PDB，因为 Unity 后处理过的 PDB 会漏掉只有枚举或接口的文件；`Library/Bee` 里找不到那次编译时才退回后者，这时这类文件会被误报。这一步不是日常必需。
 
 ```powershell
 pwsh -NoProfile -File Tools/verify-editor-scripts.ps1 -Repair
@@ -40,11 +40,11 @@ unity command script recompile                          # 只是提交编译请�
 unity status --until-ready                              # 域重载期间 CLI 会断开，在这里等，不要轮询 eval
 unity command script recompile_status --result-only     # 要看到 status: completed|up_to_date、failed: false；errors 直接列出编译错误
 unity command test run --mode editor --filter <测试或类名>      # EditMode；不带 --filter 跑全套
-unity command test run --mode playmode --async_tests true --timeout 420   # PlayMode 必须异步（参数用下划线）
+unity command test run --mode playmode --async-tests true --timeout 420   # PlayMode 必须异步（参数用连字符）
 unity command test status --result-only                 # 轮询到 status: completed
 ```
 
-- 带 `[Explicit]` 的长流程用例要另加 `--include_explicit true`。
+- 带 `[Explicit]` 的长流程用例要另加 `--include-explicit true`。
 - 新一轮测试跑完前，`test status` 显示的还是上一轮结果。先核对总数和测试名再信它。
 - 编译错误看 `recompile_status`，不要去 `Logs/Editor.log` 里找，里面混着以前编译留下的旧错误。
 
@@ -158,10 +158,10 @@ PlayMode：
 - `LibrarySmokeTests.InterruptedSonolusUpdateLeavesTheOldPackagePlayableFromTheLibrary` 用四秒短谱验证曲库开局、自动判定、满分结算、返回曲库和释放音频。服务器往返和音频预设也用短谱完成真实播放。
 - `LibrarySmokeTests.ShippedWavePackRegistersEveryManifestCue`：按 `StreamingAssets/sound/manifest.csv` 核对清单内的 WAV 全部注册、长度非零、结算音能起播，以及缺失 cue 只警告一次并返回 0。
 
-跑 PlayMode **必须走异步**：进播放模式会触发域重载，同步请求会被丢掉（CLI 会直接拒绝并提示改用 `--async_tests`）。
+跑 PlayMode **必须走异步**：进播放模式会触发域重载，同步请求会被丢掉（CLI 会直接拒绝并提示改用 `--async-tests`）。
 
 ```powershell
-unity command test run --mode playmode --async_tests true --timeout 420
+unity command test run --mode playmode --async-tests true --timeout 420
 unity command test status --format json
 ```
 
@@ -216,8 +216,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools\compare-test-runs.ps1 
 可靠的替代路径是把 Unity 自己生成的编译参数直接喂给它自带的 Roslyn：
 
 ```powershell
-$dotnet = 'C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Data\DotNetSdk\dotnet.exe'
-$csc    = 'C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Data\DotNetSdk\sdk\8.0.318\Roslyn\bincore\csc.dll'
+$dotnet = 'C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Data\DotNetSdk\dotnet.exe'
+$csc    = 'C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Data\DotNetSdk\sdk\10.0.303\Roslyn\bincore\csc.dll'
 $rsp    = (Get-ChildItem 'Library\Bee\artifacts' -Recurse -Filter 'OpenSekai.Game.rsp' |
            Select-Object -First 1).FullName
 & $dotnet $csc "@$rsp" -nologo 2>&1 | Select-String 'error CS'
@@ -237,7 +237,7 @@ $rsp    = (Get-ChildItem 'Library\Bee\artifacts' -Recurse -Filter 'OpenSekai.Gam
 常规套件保留段位通关授牌、首曲提前失败，以及禁止暂停时切后台判失败（失焦走同一条路径，但编辑器里不触发失焦处理，要在真机上验）。末音失败与跳过收尾、第二曲重试与退出、零血量打完整套与逐曲变速三条段位流程可按需运行。
 
 ```powershell
-unity command test run --mode playmode --filter BaselineTapAutoplaysAndReturnsToTheLibrary --include_explicit true --async_tests true
+unity command test run --mode playmode --filter BaselineTapAutoplaysAndReturnsToTheLibrary --include-explicit true --async-tests true
 unity command test status --format json
 ```
 
@@ -252,7 +252,7 @@ unity command test status --format json
 
 - 本地/流水线通用入口：`powershell -NoProfile -ExecutionPolicy Bypass -File Tools/run-editmode-tests.ps1`（先关掉编辑器，CLI 才肯起实例）。脚本把 nunit 报告写到 `TestResults/editmode-ci.xml`、打印 `total/passed/failed`，并以 Unity 的退出码收尾，失败即非零。
 - GitHub Actions：`.github/workflows/structure.yml` 不需要 Unity 许可，跑 `verify-structure.ps1`（含上面三项结构门禁）；`.github/workflows/editmode-tests.yml` 用 `game-ci/unity-test-runner@v4`、`unityVersion: auto`、`testMode: EditMode`，上传 `TestResults` 产物。缺失脚本扫描是 EditMode 里的一条测试（`MissingScriptAuditTests`），所以**现有 EditMode 作业已经覆盖它**，不需要额外的 YAML。
-- PlayMode 在本地和发布前运行。用 `unity command test run --mode playmode --async_tests true` 启动，再用 `test status` 取结果。真实场景、音频设备和渲染仍由这套测试覆盖。
+- PlayMode 在本地和发布前运行。用 `unity command test run --mode playmode --async-tests true` 启动，再用 `test status` 取结果。真实场景、音频设备和渲染仍由这套测试覆盖。
 
 ### 为什么不开 license 时是「绿色跳过」而不是「失败」
 
@@ -285,10 +285,10 @@ unity command test status --format json
 2. **手动激活文件**（机器上没有已激活的编辑器，或不想动本机授权）
 
    ```powershell
-   "C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Unity.exe" -batchmode -nographics -createManualActivationFile -logFile -
+   "C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe" -batchmode -nographics -createManualActivationFile -logFile -
    ```
 
-   会生成 `Unity_v6000.6.7f1.alf`，上传到 <https://license.unity3d.com/manual> 选版本、下载 `.ulf`，再按上面的方式塞进 secret。
+   会生成 `Unity_v6000.7.0f1.alf`，上传到 <https://license.unity3d.com/manual> 选版本、下载 `.ulf`，再按上面的方式塞进 secret。
 
 3. **邮箱密码**（Personal 版最省事，但要求账号没有开二步验证）
 
@@ -301,7 +301,7 @@ unity command test status --format json
 
 ### 已知注意点
 
-- **镜像里未必有 `6000.6.7f1`**：`game-ci` 的 unity3d 镜像按版本打 tag，新版本往往滞后。第一次真跑若卡在「找不到该 Unity 版本」，把 workflow 的 `unityVersion` 临时钉到镜像里已有的版本，或自建镜像。
+- **镜像里未必有 `6000.7.0f1`**：`game-ci` 的 unity3d 镜像按版本打 tag，新版本往往滞后。第一次真跑若卡在「找不到该 Unity 版本」，把 workflow 的 `unityVersion` 临时钉到镜像里已有的版本，或自建镜像。
 - **fork / PR 拿不到 secret**：`pull_request` 来自 fork 时 secret 为空，上面那套「未配置则跳过」的逻辑会让它绿着跳过，这是预期的，别误以为测试跑过了。
 - **付费额度**：public 仓库的 Actions 免费额度较宽松，但一次 EditMode 跑要下载并解压 Unity 镜像，通常 6–12 分钟，注意别在循环里反复触发。
 - **不要提交 `.ulf`**。它是机器绑定的授权凭据，`.gitignore` 已忽略 `*.ulf`。只通过 secret 传递。
