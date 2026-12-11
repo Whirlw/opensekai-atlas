@@ -59,6 +59,47 @@ msgid ""
 "确定吗？"
 msgstr ""
 
+#: Assets/Game/Runtime/OpenSekai/App/Server/ServerAddressClassifier.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusServerAddress.cs
+msgid "请输入服务器地址。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/Server/ServerRegistry.cs
+msgid "服务器已不在列表中。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/Server/ServerRegistry.cs
+msgid "请输入服务器名称。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/Server/ServerRegistry.cs
+msgid "服务器列表已经变化，请重新排序。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/Server/ServerRegistry.cs
+msgid "请输入网址。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/Server/ServerRegistry.cs
+msgid "网址无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/Server/ServerRegistry.cs
+msgid "网页服务器仅支持 HTTPS。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/Server/ServerRegistry.cs
+msgid "网址不能包含账号信息。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/Server/ServerRegistry.cs
+#, csharp-format
+msgid "已经添加过这个服务器：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/Server/ServerRegistry.cs
+msgid "无法保存服务器列表，请检查应用存储后重试。"
+msgstr ""
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/ClipboardImport.cs
 msgid "检测到段位"
 msgstr ""
@@ -92,7 +133,7 @@ msgstr ""
 msgid "忽略"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
 msgid "取消"
 msgstr ""
 
@@ -329,7 +370,7 @@ msgstr[2] ""
 msgid "余额读取失败"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "刚刚"
 msgstr ""
 
@@ -373,7 +414,7 @@ msgstr ""
 
 #. 首页底部的页签，约 3 个汉字宽
 #. 设置面板顶部的页签，约 3 个汉字宽
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
 msgid "游玩"
 msgstr ""
 
@@ -388,7 +429,7 @@ msgctxt "eyebrow"
 msgid "发现新谱面"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "服务器"
 msgstr ""
 
@@ -533,11 +574,11 @@ msgstr ""
 msgid "分组"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryBrowser.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryBrowser.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "排序"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryBrowser.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryBrowser.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
 #, csharp-format
 msgid "{0} 首"
 msgid_plural "{0} 首"
@@ -553,7 +594,7 @@ msgstr ""
 msgid "刷新 Ranked 状态"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
 msgid "谱面详情"
 msgstr ""
 
@@ -561,7 +602,7 @@ msgstr ""
 msgid "Ranked 规则"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "来源"
 msgstr ""
 
@@ -573,7 +614,7 @@ msgstr ""
 msgid "来源网页"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
 msgid "Sonolus 服务器"
 msgstr ""
 
@@ -641,11 +682,11 @@ msgstr ""
 msgid "演唱"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "作曲"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
 msgid "谱面作者"
 msgstr ""
 
@@ -716,15 +757,15 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDropdown.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDropdown.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "升序"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDropdown.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDropdown.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "降序"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryGroupBar.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryGroupBar.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "全部"
 msgstr ""
 
@@ -770,7 +811,7 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "等级"
 msgstr ""
 
@@ -782,11 +823,11 @@ msgstr ""
 msgid "最高分"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "标题"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "难度"
 msgstr ""
 
@@ -802,7 +843,7 @@ msgstr ""
 msgid "不分组"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
 msgid "未知"
 msgstr ""
 
@@ -830,7 +871,7 @@ msgstr ""
 msgid "待确认"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "随机"
 msgstr ""
 
@@ -1130,7 +1171,7 @@ msgid "Unranked 谱面和不满足条件的成绩仍保存在游玩历史中。"
 msgstr ""
 
 #. 设置面板顶部的页签，约 3 个汉字宽
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "判定"
 msgstr ""
 
@@ -1363,7 +1404,7 @@ msgstr ""
 msgid "跟随系统"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "语言"
 msgstr ""
 
@@ -1387,7 +1428,7 @@ msgstr ""
 msgid "主界面音乐"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
 msgid "音乐"
 msgstr ""
 
@@ -1727,6 +1768,679 @@ msgstr ""
 msgid "备份"
 msgstr ""
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
+msgid "网站或 Sonolus 服务器地址均可，也可粘贴谱面分享链接、sonolus:// 链接"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
+msgid "添加服务器"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
+msgid "地址"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
+msgid "请输入服务器地址"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
+msgid "名称（可选）"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
+msgid "留空则使用服务器名称"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "添加"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
+msgid "清除服务器设置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
+msgid "已恢复这个服务器的默认设置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
+msgid "保存"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
+msgid "编辑服务器"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
+msgid "自动识别 Sonolus 服务器或网站"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
+msgid "修改名称或地址，改动的地址会重新识别类型"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
+msgid "这是 Sonolus 服务器，但没有提供谱面。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
+#, csharp-format
+msgid "已保存 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
+msgid "无法添加该服务器。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
+msgid "无法保存该服务器。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
+msgid "正在连接…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerCard.cs
+msgid "游戏内浏览 · 高级搜索 · 下载"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerCard.cs
+msgid "曲包下载后自动导入"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerCard.cs
+msgid "网页浏览 · 曲包下载"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
+msgid "Sonolus 服务器支持试听、临时游玩和下载。网页服务器提供曲包下载。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
+#, csharp-format
+msgid "已添加 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
+msgid "还没有服务器"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
+msgid "添加 Sonolus 服务器可在游戏内浏览谱面，也可添加提供曲包下载的网页服务器。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
+#, csharp-format
+msgid "{0} 个服务器"
+msgid_plural "{0} 个服务器"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
+msgid "Sonolus 服务器支持试听、临时游玩和下载。网页服务器提供曲包下载。长按卡片可拖动排序。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
+msgid "打开"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
+msgid "移到最前"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "编辑"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
+msgid "从列表中移除"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
+msgid "网页服务器"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
+#, csharp-format
+msgid "已将 {0} 移到最前"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
+msgid "再点一次确认"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
+#, csharp-format
+msgid "已移除 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerScreen.cs
+#, csharp-format
+msgid ""
+"这已经是你第 {0} 天访问这个服务器了，它由第三方运营，维持服务需要成本。\n"
+"如果你喜欢这里，可以点开首页顶部的公告，了解怎样支持他们。"
+msgid_plural ""
+"这已经是你第 {0} 天访问这个服务器了，它由第三方运营，维持服务需要成本。\n"
+"如果你喜欢这里，可以点开首页顶部的公告，了解怎样支持他们。"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerScreen.cs
+msgid "返回服务器"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerScreen.cs
+#, csharp-format
+msgid "刚刚刷新过，{0} 秒后才能再刷新。"
+msgid_plural "刚刚刷新过，{0} 秒后才能再刷新。"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerScreen.cs
+msgid "正在刷新…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerScreen.cs
+#, csharp-format
+msgid "没能刷新：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerWidgets.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLinkPanel.cs
+msgid "复制链接"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerWidgets.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLinkPanel.cs
+msgid "已复制链接"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerWidgets.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "重试"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerWidgets.cs
+msgid "正在加载…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusAnnouncementsPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusNoticeBar.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "公告"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusAnnouncementsPage.cs
+msgid "服务器简介"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusAnnouncementsPage.cs
+#, csharp-format
+msgid "公告列表没能读取：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusAnnouncementsPage.cs
+msgid "这个服务器还没有公告。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusAnnouncementsPage.cs
+msgid "服务器没有写简介。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusAnnouncementsPage.cs
+msgid "这条公告没有正文。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusAnnouncementsPage.cs
+msgid "链接"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+msgid "全部谱面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusModels.cs
+msgid "服务器设置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "筛选"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+msgid "搜索谱面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+msgid "首页"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+msgid "搜索结果"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+#, csharp-format
+msgid "正在连接 {0}…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+#, csharp-format
+msgid "没能读取服务器设置：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+msgid "这个服务器提供的设置太多，无法显示"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+msgid "这个服务器没有提供设置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+msgid "筛选结果"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+#, csharp-format
+msgid "“{0}”"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "正在加载谱面…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+msgid "没有找到符合条件的谱面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+msgid "服务器上还没有谱面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+#, csharp-format
+msgid "{0} 个栏目"
+msgid_plural "{0} 个栏目"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+#, csharp-format
+msgid "第 {0} / {1} 页"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+msgid "  ·  加载中…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+msgid "  ·  加载失败，稍后滚动到底部重试"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+#, csharp-format
+msgid "只列出前 {0} 首，请用搜索缩小范围"
+msgid_plural "只列出前 {0} 首，请用搜索缩小范围"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+msgid "  ·  已全部加载"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+#, csharp-format
+msgid "搜索：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+msgid "浏览全部谱面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+msgid "该服务器没有提供高级搜索"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
+msgid "服务器给出的 SHA-1 与下载的文件不符"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
+msgid "仍然继续"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
+#, csharp-format
+msgid "{0}校验不一致"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
+msgid "文件可能已损坏或被修改。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
+#, csharp-format
+msgid "取消则不使用{0}，下载照常进行。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "谱面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
+msgid "点击仍然继续会下载谱面，但是不计入 Ranked。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
+#, csharp-format
+msgid "点击仍然继续会下载{0}。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
+#, csharp-format
+msgid ""
+"应为 {0}\n"
+"实际 {1}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
+#, csharp-format
+msgid "不用{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "临时游玩"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "下载"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "试听"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "艺术家"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "简介"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "社区"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "排行榜"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "榜单"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "作者没有写简介。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "引擎"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "谱面 ID"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "准备临时游玩…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "已下载"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "更新"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "重新下载"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "没能读取谱面信息。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "正在读取谱面信息…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "曲包已加入曲库，可离线游玩。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "服务器上的谱面已更新。点「更新」替换曲库中的旧曲包。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "上次保留的文件未通过校验。点「重新下载」检查服务器上的文件。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "「临时游玩」只暂存数据。「下载」将曲包加入曲库。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "已取消。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "曲包已在曲库中"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#, csharp-format
+msgid "准备{0}…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#, csharp-format
+msgid "「{0}」的曲包已加入曲库"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#, csharp-format
+msgid "{0}失败：{1}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "加载试听…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "该谱面没有试听"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#, csharp-format
+msgid "无法试听：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "停止试听"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "无试听"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "该谱面没有开放社区"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "正在加载评论…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "加载中…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "还没有评论"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "加载更多"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "榜单有变化。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "查看"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "该谱面没有排行榜"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "正在加载排行榜…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#, csharp-format
+msgid "{0} 条记录"
+msgid_plural "{0} 条记录"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#, csharp-format
+msgid "共 {0} 页"
+msgid_plural "共 {0} 页"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "还没有人上榜"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLinkPanel.cs
+msgid "外部链接"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLinkPanel.cs
+msgid "来自服务器公告，打开后将离开游戏"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLinkPanel.cs
+msgid "在浏览器打开"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLinkPanel.cs
+#, csharp-format
+msgid "将打开：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLinkPanel.cs
+msgid "（http，未加密）"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusNoticeBar.cs
+msgid "这个服务器没有写简介，点这里查看公告。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusNoticeBar.cs
+msgid "点这里查看服务器简介和公告。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusNoticeBar.cs
+msgid "这个服务器没有写简介。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusPreviewDownloads.cs
+msgid "无法下载试听音乐。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusPreviewDownloads.cs
+msgid "服务器没有给全试听音乐。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusPreviewDownloads.cs
+msgid "无法保存试听音乐。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusPreviewDownloads.cs
+#, csharp-format
+msgid "试听文件超过 {0}，不下载。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusPreviewPlayer.cs
+msgid "无法播放试听音乐。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusPreviewPlayer.cs
+msgid "试听音乐不完整。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
+msgid "服务器提供的选项过多，只显示了一部分。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
+msgid "选项"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
+msgid "搜索条件"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
+msgid "高级搜索"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
+msgid "选项由服务器提供，随每次请求发给这个服务器"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
+msgid "条件由服务器提供"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
+msgid "重置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "搜索"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "排序顺序"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
+#, csharp-format
+msgid "（{0}）"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/ServerChartDownloads.cs
+msgid "没有要打开的网址。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/ServerChartDownloads.cs
+msgid "已在系统浏览器中打开。下载曲包后，请在曲库点「导入」。"
+msgstr ""
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewLane.cs
 msgid "跟着节拍点击轨道"
 msgstr ""
@@ -1822,6 +2536,16 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
+#. UntitledCharts 的 Staff Pick 评级，译文写原文 Staff Pick
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankCache.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "精选"
+msgstr ""
+
+#. UntitledCharts 的 Spotlight 评级，译文写原文 Spotlight
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankCache.cs
+msgid "聚光推荐"
+msgstr ""
+
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageItem.cs
 msgid "缺少配置"
 msgstr ""
@@ -1840,4 +2564,1157 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageItem.cs
 msgid "就绪"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+#, csharp-format
+msgid "无法连接服务器，请检查网络（{0}）。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+#, csharp-format
+msgid "服务器要求暂停请求，请 {0} 秒后再试（429）。"
+msgid_plural "服务器要求暂停请求，请 {0} 秒后再试（429）。"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+#, csharp-format
+msgid "资源超过大小限制（{0}）。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "服务器返回的分段与请求不符。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "音乐格式无法识别（仅支持 MP3 / OGG / WAV）。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "服务器返回的不是 Sonolus 数据，请确认地址。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "服务器返回了无法识别的数据。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "服务器设置太长，没有保存。请少改几项后再试。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "服务器返回的公告内容无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "服务器返回的谱面详情无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "服务器没有提供该资源，或资源地址不是 HTTPS。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "服务器没有提供有效的 HTTPS 音频地址。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "无法解码服务器音频。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "服务器重定向次数过多。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+#, csharp-format
+msgid "请求失败：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "服务器的重定向没有给出地址。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "服务器重定向到了不安全的地址。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "该内容需要登录服务器，暂不支持。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "服务器上找不到该内容（404）。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "请求太频繁，请稍后再试（429）。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+#, csharp-format
+msgid "服务器出错了（{0}），请稍后再试。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+#, csharp-format
+msgid "请求失败（HTTP {0}）。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "谱面名称为空。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
+msgid "服务器给出的名称无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "谱面信息缺失。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+#, csharp-format
+msgid "暂不支持 {0} 引擎的谱面。可读取 Next SEKAI、Next RUSH 和 NextRUSH+ 谱面。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "服务器没有提供谱面数据或音乐。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "正在下载谱面…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "正在下载音乐…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "正在下载封面…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "封面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "正在保存曲包…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "正在加载音乐…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "这张谱面没有可游玩的音符。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+#, csharp-format
+msgid "谱面数据无效：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "正在将曲包加入曲库…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "曲包已加入曲库"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+#, csharp-format
+msgid "无法保存下载记录：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "无法加入曲库。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+#, csharp-format
+msgid "无法完成上次更新的清理：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "无效的暂存目录。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "更新记录无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "目录没有本次更新的标记。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "下载索引仍在使用它。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "更新记录中的曲包目录重复。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "下载索引与更新记录不一致。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "索引指向的曲包无法读取。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "待清理曲包仍被下载索引引用。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+#, csharp-format
+msgid "{0}校验失败（SHA-1 不一致），请重试。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
+msgid "下载索引包含无效的曲包记录。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusServerAddress.cs
+msgid "地址过长。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusServerAddress.cs
+msgid "仅支持 HTTPS 服务器。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusServerAddress.cs
+#, csharp-format
+msgid "不支持的地址类型：{0}://"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusServerAddress.cs
+msgid "服务器地址无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "自定义服务器"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "收藏"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "帖子"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "歌单"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "皮肤"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "背景"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "音效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "粒子"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "回放"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "用户"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "房间"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "评级"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "街机分数"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "准确度分数"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "连击"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "准确度"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "分数"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "排名"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "排序方式"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "顺序"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "关键词"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "名称"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "最低等级"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "最高等级"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "副标题"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "时间"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "日期"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "作者"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "共同作者"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "合作者"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "作词"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "编曲"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "描述"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "曲风"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "类型"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "分类"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "状态"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "版本"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "时长"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "最短时长"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "最长时长"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "附加信息"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "时区"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "地区"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "标签"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "包含标签"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "排除标签"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "内容"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "评论"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "消息"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "通知"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "身份"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "权限"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "高级"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "快速"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "发布时间"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "上传时间"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "更新时间"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "游玩次数"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "下载次数"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "点赞"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "开"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "关"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "是"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "否"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "无"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "任意"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "其他"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "短"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "长"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "高"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "中"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "低"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "默认"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "最新"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "最早"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "推荐"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "热门"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "趋势"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "新"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "竞技"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "比赛"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "节日"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "限定"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "信息"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "帮助"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "维护"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "活动"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "相关"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "同一作者"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "同一艺术家"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "同等级"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "同分类"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "同难度"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "同曲风"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "同版本"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "其他作者"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "其他艺术家"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "其他等级"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "其他分类"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "其他难度"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "其他曲风"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "其他版本"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "草稿"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "公开"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "私有"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "未列出"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "流行"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "摇滚"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "嘻哈"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "乡村"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "电子"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "金属"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "古典"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "民谣"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "独立"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "动画"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "混音"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "纯音乐"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "短版"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "长版"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "剪辑版"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "完整版"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "加长版"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "现场版"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "串烧"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "露骨内容"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "多指"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "全手"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "交叉手"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "特殊机制"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "光敏警告"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "合作"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "所有者"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "管理员"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "开发者"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "版主"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "审核员"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已封禁"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "玩家"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "获胜者"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已添加"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "创建"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已创建"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "回复"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已回复"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "审核"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "审核中"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已审核"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "验证"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "验证中"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已验证"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "上传"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "上传中"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已上传"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "提交"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "提交中"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已提交"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "编辑中"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已编辑"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已点赞"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "点踩"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已点踩"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已收藏"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "删除"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已删除"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已移除"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已恢复"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "锁定"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已锁定"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已解锁"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "置顶"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已取消置顶"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "关注中"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已关注"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已订阅"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "发布"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "发布中"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已发布"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已通过"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已拒绝"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已接受"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已驳回"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已标星"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 年"
+msgid_plural "{1} 年"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 个月"
+msgid_plural "{1} 个月"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 天"
+msgid_plural "{1} 天"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 小时"
+msgid_plural "{1} 小时"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 分钟"
+msgid_plural "{1} 分钟"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 秒"
+msgid_plural "{1} 秒"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 毫秒"
+msgid_plural "{1} 毫秒"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 年前"
+msgid_plural "{1} 年前"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 个月前"
+msgid_plural "{1} 个月前"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 周前"
+msgid_plural "{1} 周前"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 天前"
+msgid_plural "{1} 天前"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 小时前"
+msgid_plural "{1} 小时前"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 分钟前"
+msgid_plural "{1} 分钟前"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 秒前"
+msgid_plural "{1} 秒前"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 毫秒前"
+msgid_plural "{1} 毫秒前"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 年后"
+msgid_plural "{1} 年后"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 个月后"
+msgid_plural "{1} 个月后"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 天后"
+msgid_plural "{1} 天后"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 小时后"
+msgid_plural "{1} 小时后"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 分钟后"
+msgid_plural "{1} 分钟后"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 秒后"
+msgid_plural "{1} 秒后"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "{1} 毫秒后"
+msgid_plural "{1} 毫秒后"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. 搜索框的占位文字，{0} 是字段名
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#, csharp-format
+msgid "输入{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "即将"
 msgstr ""

@@ -365,11 +365,16 @@ foreach ($file in Get-ChildItem -LiteralPath $l10nRuntime -Recurse -File -Filter
     $count = 0
     $previous = ''
     $chained = $false
+    $ignoring = $false
     foreach ($line in [System.IO.File]::ReadAllLines($file.FullName)) {
+        # `// l10n-ignore-begin: <why>` ... `// l10n-ignore-end` leaves out a block, such as a data table.
+        if ($line -match '^\s*//\s*l10n-ignore-begin\b') { $ignoring = $true; continue }
+        if ($line -match '^\s*//\s*l10n-ignore-end\b') { $ignoring = $false; continue }
+        if ($ignoring) { continue }
         # Blank lines and comments keep the state, so a note may sit inside a call.
         if ($line -notmatch '\S' -or $line -match '^\s*//') { continue }
         # A call broken after its parenthesis, L.Mark(<newline>"..."), or a wrapped literal
-        # joined to the next line's: L.T("..." +<newline>"...").
+        # followed on the next line: L.T("..." +<newline>"...").
         $carried = $chained -or $l10nWrapped.IsMatch($previous)
         $previous = $line
         $skipped = $l10nSkipped.IsMatch($line)
@@ -383,10 +388,14 @@ foreach ($file in Get-ChildItem -LiteralPath $l10nRuntime -Recurse -File -Filter
             $end = $match.Index + $match.Length
             if (!$wrapped -and !$skipped -and $l10nChinese.IsMatch($match.Value)) { $count++ }
         }
-        $chained = $wrapped -and $line.Substring($end) -match '^\s*\+\s*$'
+        # A wrapped literal ending its line with + or , carries on: L.N("…",<newline>"…", count).
+        $chained = $wrapped -and $line.Substring($end) -match '^\s*[+,]\s*$'
     }
     if ($count -gt 0) {
         $l10nCounts[$file.FullName.Substring($root.Length + 1).Replace('\', '/')] = $count
+    }
+    if ($ignoring) {
+        $issues.Add("$($file.FullName.Substring($root.Length + 1)): // l10n-ignore-begin has no // l10n-ignore-end.")
     }
 }
 $l10nTotal = 0

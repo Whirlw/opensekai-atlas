@@ -1,5 +1,6 @@
 using System;
 using LitMotion;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -107,12 +108,12 @@ namespace OpenSekai.App.UI
         internal static Button CopyLinkButton(RectTransform bar, ServerScreen screen, Func<string> link, float rightInset)
         {
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
-            Button button = LabelledButton(bar, "CopyLink", "复制链接", LibraryIcon.Export, () =>
+            Button button = LabelledButton(bar, "CopyLink", L.T("复制链接"), LibraryIcon.Export, () =>
                 {
                     string url = link();
                     if (string.IsNullOrEmpty(url)) return;
                     ClipboardImport.Copy(url);
-                    screen.ShowToast("已复制链接");
+                    screen.ShowToast(L.T("已复制链接"));
                 }, COPY_LINK_WIDTH, height, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Success);
             LibraryWidgets.Outline((Image)button.targetGraphic, height * 0.5f);
             Vector2 right = new Vector2(1f, 0.5f);
@@ -370,7 +371,7 @@ namespace OpenSekai.App.UI
             // Messages can carry a server's name or words (P3-23); none of the local ones use tags.
             _text.richText = false;
             LibraryWidgets.Place(_text.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(1100f, 120f));
-            _retry = LibraryWidgets.PillButton("Retry", _root, "重试", () => _onRetry?.Invoke(), 180f, 64f,
+            _retry = LibraryWidgets.PillButton("Retry", _root, L.T("重试"), () => _onRetry?.Invoke(), 180f, 64f,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Retry);
             _retryLabel = _retry.GetComponentInChildren<TextMeshProUGUI>(true);
             LibraryWidgets.Outline((Image)_retry.targetGraphic, 32f);
@@ -380,8 +381,9 @@ namespace OpenSekai.App.UI
 
         internal bool IsVisible => _root.gameObject.activeSelf;
 
-        internal void ShowLoading(string message = "正在加载…")
+        internal void ShowLoading(string message = null)
         {
+            message ??= L.T("正在加载…");
             Show(message, null);
             _loading = true;
             UpdateAnimation();
@@ -409,7 +411,7 @@ namespace OpenSekai.App.UI
         internal void ShowError(string message, Action retry, string action = null)
         {
             Show(message, retry);
-            if (_retryLabel != null) _retryLabel.text = action ?? "重试";
+            if (_retryLabel != null) _retryLabel.text = action ?? L.T("重试");
         }
 
         internal void Hide()

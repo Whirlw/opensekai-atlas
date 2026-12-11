@@ -30,7 +30,7 @@
 | `Infrastructure/Sonolus/SonolusCoverCache.cs` | 封面缓存的位置与命名（`temporaryCachePath/SonolusCovers`）。内容与声明的 SHA-1 一致的封面按 SHA-1 命名，不管来自哪个地址都共用一份，签名或会变的 URL 也能命中；没有 SHA-1 或内容不符的按「完整 URL + 声明」命名，只在该地址内复用。1.1.3 的旧文件（按 16 到 128 位十六进制哈希命名的，和没有这样的哈希时按 URL 命名的）先校验再接管：哈希是 SHA-1 且内容相符的移到 SHA-1 名下，不是 SHA-1 的（如 64 位）移到该地址自己的名下，不重新下载；内容不对或移动失败的旧文件直接删掉，之后照常重新下载。清理时顺带删掉封面目录和缩略图目录里 10 分钟以上的 `*.tmp`（没写完的写入）。封面和缩略图共用 128 MB 上限，超出时先删最久没用的。`RemoteCovers` 往里存，下载谱面时先从这里取封面，内容与谱面声明的 SHA-1 不符才重新下载 |
 | `Infrastructure/Sonolus/SonolusRequestGate.cs` | 所有发往服务器的请求共用的限流（`SendAsync` 里），按域名计：同时最多 4 个，令牌桶容量 30、每秒补 4 个；收到 429 或 503 后按 `Retry-After`（默认 30 秒，最长 10 分钟）暂停给出应答的域名，期间的请求不发出、直接提示稍后再试。这种本地拒绝没有发出请求，Ranked 核验不因此记 10 分钟冷却 |
 | `Infrastructure/Sonolus/SonolusLevelInstaller.cs` | 下载 data / bgm / cover、校验 SHA-1（只认 40 位十六进制的声明，其它写法视为没有声明，见 `SonolusSrl.Sha1`）、按文件头识别格式、解析一次谱面、写 manifest 与 `sonolus-source.json`，经 `SongPackageManager.ImportFolder` 入库；维护「已下载 / 可更新」索引 |
-| `Infrastructure/Sonolus/SonolusText.cs` | `#NEWEST`、`#KEYWORDS` 等 Sonolus 文本常量的中文 |
+| `Infrastructure/Sonolus/SonolusText.cs` | `#NEWEST`、`#KEYWORDS` 等 Sonolus 文本常量，经 `L` 按界面语言显示（规则见[多语言计划](../plans/localization.md#其他要改的地方)） |
 | `Infrastructure/Sonolus/SonolusPosts.cs` | 公告的数据：帖子列表项与详情的宽松解析、`posts/info` 里 `#ANNOUNCEMENT` 栏目（没有就取第一个帖子栏目）的挑选、正文里链接的提取（见[公告与支持提示](#公告与支持提示)） |
 | `App/Server/ServerSupportHints.cs` | 每个服务器被打开的不同天数（`persistentDataPath/server-visits.json`，按地址记），决定支持提示在哪一天出现 |
 | `App/Server/ServerRegistry.cs` | 保存的服务器（`persistentDataPath/servers.json`），只有玩家自己添加的；游戏不内置任何服务器。文件读不了（不是 JSON 或根不是对象）时改名为 `servers.json.corrupt-<时间>` 放到一边、列表从空开始，之后的保存不会覆盖它；单条坏条目只跳过自己；`servers` 不是数组时记 warning。Sonolus 服务器另存 `card`（`/info` 的副本，见[接口用法](#sonolus-接口用法)）和 `cardRequested`（读过一次，不论成败） |
