@@ -5,6 +5,7 @@ using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Diagnostics;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -43,7 +44,7 @@ namespace OpenSekai.App.UI
         internal const float CONTROLS_GAP = 14f;
 
         /// <summary>The empty list of a library with no package in it.</summary>
-        internal const string NO_PACKAGES = "还没有曲包";
+        internal static string NoPackages => L.T("还没有曲包");
 
         private const string THUMBNAIL_FOLDER = "JacketThumbnails";
         private const float CONTROL_HEIGHT = LibraryTheme.Layout.CONTROL_HEIGHT;
@@ -130,7 +131,7 @@ namespace OpenSekai.App.UI
         /// What the list says when it has nothing to offer at all, before any search or group: the library page's
         /// empty library, or a picker's library without a chart it can take.
         /// </summary>
-        internal string EmptyText { get; set; } = NO_PACKAGES;
+        internal string EmptyText { get; set; } = NoPackages;
 
         internal bool HasList => _rowList != null;
 
@@ -146,7 +147,7 @@ namespace OpenSekai.App.UI
 
         /// <summary>The library's search box, as the library page and the pickers place it.</summary>
         internal static TMP_InputField CreateSearchField(Transform parent, float height) =>
-            LibraryWidgets.TextField("Search", parent, height, "搜索曲名、作者", LibraryIcon.Search);
+            LibraryWidgets.TextField("Search", parent, height, L.T("搜索曲名、作者"), LibraryIcon.Search);
 
         /// <summary>Builds 曲库, its count and the browse controls into a row.</summary>
         /// <param name="bar">The row; everything is centered on it vertically.</param>
@@ -157,7 +158,7 @@ namespace OpenSekai.App.UI
         {
             Vector2 leftCenter = new Vector2(0f, 0.5f);
             TextMeshProUGUI title = LibraryWidgets.Label(
-                "Title", bar, "曲库", LibraryTheme.FontSize.PAGE_TITLE, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+                "Title", bar, L.T("曲库"), LibraryTheme.FontSize.PAGE_TITLE, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.Place(
                 title.rectTransform, leftCenter, leftCenter, new Vector2(left, 0f), new Vector2(TITLE_WIDTH, CONTROL_HEIGHT));
             _countText = LibraryWidgets.Label(
@@ -184,10 +185,10 @@ namespace OpenSekai.App.UI
             layout.childForceExpandWidth = false;
             layout.childForceExpandHeight = false;
 
-            _groupDropdown = LibraryDropdown.Create(_browseControls, overlay, "分组", GROUP_DROPDOWN_WIDTH, HEIGHT);
+            _groupDropdown = LibraryDropdown.Create(_browseControls, overlay, L.T("分组"), GROUP_DROPDOWN_WIDTH, HEIGHT);
             SetBrowseControlWidth(_groupDropdown.gameObject, DROPDOWN_MIN_WIDTH, GROUP_DROPDOWN_WIDTH);
             SetBrowseControlWidth(LibraryUi.CreateRect("DropdownGap", _browseControls).gameObject, 10f, 10f);
-            _sortDropdown = LibraryDropdown.Create(_browseControls, overlay, "排序", SORT_DROPDOWN_WIDTH, HEIGHT);
+            _sortDropdown = LibraryDropdown.Create(_browseControls, overlay, L.T("排序"), SORT_DROPDOWN_WIDTH, HEIGHT);
             SetBrowseControlWidth(_sortDropdown.gameObject, DROPDOWN_MIN_WIDTH, SORT_DROPDOWN_WIDTH);
             _groupDropdown.Resized = _sortDropdown.Resized = UpdateCaptions;
             LayoutElement space = LibraryUi.CreateRect("Space", _browseControls).gameObject.AddComponent<LayoutElement>();
@@ -300,7 +301,7 @@ namespace OpenSekai.App.UI
             }
 
             LibraryListing listing = state.Listing;
-            _countText.text = listing.TotalCount + " 首";
+            _countText.text = L.N("{0} 首", "{0} 首", listing.TotalCount);
             RectTransform count = _countText.rectTransform;
             float countWidth = Mathf.Min(count.rect.width, Mathf.Ceil(_countText.GetPreferredValues(_countText.text).x));
             _browseControls.offsetMin = new Vector2(count.anchoredPosition.x + countWidth + 16f, -CONTROL_HEIGHT * 0.5f);
@@ -324,7 +325,7 @@ namespace OpenSekai.App.UI
             }
 
             _emptyText.gameObject.SetActive(_items.Count == 0);
-            _emptyText.text = listing.TotalCount == 0 ? EmptyText : "没有符合条件的谱面";
+            _emptyText.text = listing.TotalCount == 0 ? EmptyText : L.T("没有符合条件的谱面");
         }
 
         /// <summary>Moves the selection inside the list on screen; <paramref name="reveal"/> also scrolls to it.</summary>

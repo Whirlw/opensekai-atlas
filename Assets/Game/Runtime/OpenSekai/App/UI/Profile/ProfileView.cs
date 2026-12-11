@@ -460,7 +460,7 @@ namespace OpenSekai.App.UI
 
             ProfileCopy.TryWhen(play, out string date, out string time);
             row.SetLead(date, time, LibraryTheme.Colors.TextSecondary, date.Length > 5 ? 22f : 30f);
-            string mode = ProfileCopy.IsAuto(play) ? LibraryModes.AUTO_TITLE : LibraryModes.MANUAL_TITLE;
+            string mode = ProfileCopy.IsAuto(play) ? LibraryModes.AutoTitle : LibraryModes.ManualTitle;
             string combo = play.TotalComboCount > 0
                 ? "  ·  连击 " + ProfileCopy.Number(play.MaxCombo) + " / " + ProfileCopy.Number(play.TotalComboCount)
                 : string.Empty;

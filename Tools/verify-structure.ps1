@@ -364,17 +364,26 @@ $l10nRuntime = Join-Path $root 'Assets/Game/Runtime'
 foreach ($file in Get-ChildItem -LiteralPath $l10nRuntime -Recurse -File -Filter '*.cs' | Sort-Object FullName) {
     $count = 0
     $previous = ''
+    $chained = $false
     foreach ($line in [System.IO.File]::ReadAllLines($file.FullName)) {
-        # A call broken after its parenthesis: L.Mark(<newline>"...")
-        $carried = $l10nWrapped.IsMatch($previous)
-        if ($line -match '\S') { $previous = $line }
-        if (!$l10nChinese.IsMatch($line) -or $l10nSkipped.IsMatch($line)) { continue }
+        # Blank lines and comments keep the state, so a note may sit inside a call.
+        if ($line -notmatch '\S' -or $line -match '^\s*//') { continue }
+        # A call broken after its parenthesis, L.Mark(<newline>"..."), or a wrapped literal
+        # joined to the next line's: L.T("..." +<newline>"...").
+        $carried = $chained -or $l10nWrapped.IsMatch($previous)
+        $previous = $line
+        $skipped = $l10nSkipped.IsMatch($line)
+        $wrapped = $false
+        $end = 0
         foreach ($match in $l10nLiteral.Matches($line)) {
-            if (!$l10nChinese.IsMatch($match.Value)) { continue }
             $before = $line.Substring(0, $match.Index)
-            if ($l10nWrapped.IsMatch($before) -or ($carried -and $before -notmatch '\S')) { continue }
-            $count++
+            $between = $line.Substring($end, $match.Index - $end)
+            $wrapped = $l10nWrapped.IsMatch($before) -or ($carried -and $before -notmatch '\S') -or
+                ($wrapped -and $between -match '^\s*\+\s*$')
+            $end = $match.Index + $match.Length
+            if (!$wrapped -and !$skipped -and $l10nChinese.IsMatch($match.Value)) { $count++ }
         }
+        $chained = $wrapped -and $line.Substring($end) -match '^\s*\+\s*$'
     }
     if ($count -gt 0) {
         $l10nCounts[$file.FullName.Substring($root.Length + 1).Replace('\', '/')] = $count

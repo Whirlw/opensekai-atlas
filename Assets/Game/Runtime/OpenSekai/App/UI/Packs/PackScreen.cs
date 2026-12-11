@@ -10,6 +10,7 @@ using Newtonsoft.Json;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -582,12 +583,12 @@ namespace OpenSekai.App.UI
             string message = null;
             try
             {
-                _importPanel.Show(IMPORT_TITLE, IMPORT_SUBTITLE, FileTaskPanel.Describe(DocumentPickStage.Opening, "资源包"),
+                _importPanel.Show(IMPORT_TITLE, IMPORT_SUBTITLE, FileTaskPanel.Describe(DocumentPickStage.Opening, L.T("资源包")),
                     () => cancellation.Cancel());
                 await FileTaskPanel.DrawnAsync(cancellation.Token);
                 path = await PackImport.PickZipAsync(stage =>
                 {
-                    if (this != null) _importPanel.SetStatus(FileTaskPanel.Describe(stage, "资源包"));
+                    if (this != null) _importPanel.SetStatus(FileTaskPanel.Describe(stage, L.T("资源包")));
                 }, cancellation.Token);
                 if (path == null) message = "没有选择资源包文件";
             }

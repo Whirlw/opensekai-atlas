@@ -66,7 +66,7 @@ namespace OpenSekai.EditorTools
                 "来源网页曲包下载链接已复制检查刷新中规则尚未核验暂按发布方返回的数据无法解析" +
                 "已与发布版本核对成绩可计入此来源不提供谱面内容或等级与发布版本不一致发布方未将此谱面列为";
             var glyphs = new System.Text.StringBuilder(LABELS);
-            glyphs.Append(LibraryChartInfoPanel.REFRESH_LABEL).Append("目标已达成，点击这项成就解锁后领取");
+            glyphs.Append("刷新 Ranked 状态").Append("目标已达成，点击这项成就解锁后领取");
             glyphs.Append(HomeMenuCharacters());
             foreach (string name in AchievementCopy.CategoryNames) glyphs.Append(name);
             for (int tier = 0; tier < RankingTiers.Count; tier++) glyphs.Append(RankingTiers.Name(tier));

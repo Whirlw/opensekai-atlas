@@ -4,6 +4,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Audio;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -77,7 +78,7 @@ namespace OpenSekai.App.UI
                     foreach (SongPackageItem item in pending)
                     {
                         token.ThrowIfCancellationRequested();
-                        _status?.Invoke("正在分析响度 " + (done + 1) + "/" + total);
+                        _status?.Invoke(L.T("正在分析响度 {0}/{1}", done + 1, total));
                         float? lufs = await MeasureAsync(item, token);
                         _packages.SetLoudness(item, lufs);
                         done++;
@@ -91,7 +92,7 @@ namespace OpenSekai.App.UI
 
                 if (done > 0)
                 {
-                    _status?.Invoke("响度分析完成：" + done + " 首");
+                    _status?.Invoke(L.N("响度分析完成：{0} 首", "响度分析完成：{0} 首", done));
                 }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)

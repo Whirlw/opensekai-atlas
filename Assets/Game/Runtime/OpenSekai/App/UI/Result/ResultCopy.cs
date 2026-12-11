@@ -33,7 +33,7 @@ namespace OpenSekai.App.UI
             }
         }
 
-        internal static string Mode(PlayResult result) => result.IsAuto ? LibraryModes.AUTO_TITLE : LibraryModes.MANUAL_TITLE;
+        internal static string Mode(PlayResult result) => result.IsAuto ? LibraryModes.AutoTitle : LibraryModes.ManualTitle;
 
         /// <summary>Why this run adds nothing to the Ranking Score; null when it takes part.</summary>
         internal static string Exclusion(PlayResult result, RankingSettlement ranking)
@@ -41,7 +41,7 @@ namespace OpenSekai.App.UI
             switch (ranking.Eligibility)
             {
                 case RankingEligibility.Eligible: return null;
-                case RankingEligibility.Auto: return LibraryModes.AUTO_TITLE + "不计入 Ranking Score";
+                case RankingEligibility.Auto: return LibraryModes.AutoTitle + "不计入 Ranking Score";
                 case RankingEligibility.Incomplete:
                     return result.Kind == PlayResultKind.Retired ? "中途退出，本局不计入 Ranking Score" : "本局未通关，不计入 Ranking Score";
                 case RankingEligibility.TestPlay: return "测试游玩不计入 Ranking Score";

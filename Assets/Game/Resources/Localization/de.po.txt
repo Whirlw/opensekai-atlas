@@ -59,6 +59,56 @@ msgid ""
 "确定吗？"
 msgstr ""
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/ClipboardImport.cs
+msgid "检测到段位"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/ClipboardImport.cs
+#, csharp-format
+msgid "「{0}」  ·  {1}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/ClipboardImport.cs
+msgid "剪贴板里有一份段位分享文本。要打开「粘贴段位」查看曲目和规则，并保存到本机吗？"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/ClipboardImport.cs
+msgid "查看段位"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/ClipboardImport.cs
+msgid "检测到谱面链接"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/ClipboardImport.cs
+msgid "剪贴板里有一个 Sonolus 谱面链接。要打开它的谱面页面吗？可以在那里试听、临时游玩或下载到曲库。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/ClipboardImport.cs
+msgid "打开谱面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/ClipboardPrompt.cs
+msgid "忽略"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "取消"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs
+#, csharp-format
+msgid "请在系统文件选择器中选择{0}文件"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs
+msgid "正在读取所选文件…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs
+msgid "正在打开系统文件选择器…"
+msgstr ""
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeAboutPanel.cs
 msgid "关于"
 msgstr ""
@@ -117,7 +167,7 @@ msgctxt "eyebrow"
 msgid "你的谱面"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryBrowser.cs
 msgid "曲库"
 msgstr ""
 
@@ -129,11 +179,11 @@ msgstr ""
 msgid "进入曲库"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
 msgid "最近游玩"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "曲包"
 msgstr ""
 
@@ -149,7 +199,7 @@ msgstr ""
 msgid "支持 ZIP / OSKP 曲包与文件夹"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
 msgid "还没有游玩记录"
 msgstr ""
 
@@ -234,15 +284,15 @@ msgstr ""
 msgid "未佩戴奖牌"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "正在准备…"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "正在进入…"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "开局失败，请检查运行日志。"
 msgstr ""
 
@@ -348,7 +398,7 @@ msgctxt "eyebrow"
 msgid "换一套手感"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
 msgid "资源包"
 msgstr ""
 
@@ -440,6 +490,634 @@ msgstr[1] ""
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
 #, csharp-format
 msgid "已解锁 {0} / {1}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryActionsPanel.cs
+msgid "删除曲包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryActionsPanel.cs
+msgid "删除曲库中的本地曲包文件，可重新导入或下载"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryActionsPanel.cs
+msgid "再点一次确认删除"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryActionsPanel.cs
+msgid "此操作无法撤销"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryActionsPanel.cs
+msgid "导出曲包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryActionsPanel.cs
+msgid "保存为 .oskp 文件，用于备份或分享"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryBrowser.cs
+msgid "还没有曲包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryBrowser.cs
+msgid "搜索曲名、作者"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryBrowser.cs
+msgid "分组"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryBrowser.cs
+msgid "排序"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryBrowser.cs
+#, csharp-format
+msgid "{0} 首"
+msgid_plural "{0} 首"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryBrowser.cs
+msgid "没有符合条件的谱面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "刷新 Ranked 状态"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "谱面详情"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
+msgid "Ranked 规则"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "来源"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "未记录来源链接"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "来源网页"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "Sonolus 服务器"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "曲包下载链接"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "Sonolus 谱面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "未记录来源链接，无法核验 Ranked 状态"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "已与发布版本核对，成绩可计入 Best 30"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "此来源不提供 Ranked 谱面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "尚未核验，暂按 Unranked 计"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "发布方返回的数据无法解析，已记为 Unranked"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "谱面内容或等级与发布版本不一致"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "发布方未将此谱面列为 Ranked"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "暂时无法更新"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "刷新中…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "复制"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
+msgid "已复制"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "封面占位"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "详情"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "演唱"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "作曲"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "谱面作者"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "试听中"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "最佳成绩"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "最大连击"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "模式"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "开始演奏"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "检查"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "检查中"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+#, csharp-format
+msgid "无法演奏 · {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+#, csharp-format
+msgid "上次游玩 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "点「开始演奏」，从当前列表里随机抽一首，抽到就开始。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "曲包不完整"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+#, csharp-format
+msgid "{0}。重新导入完整的曲包后即可演奏。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "打完整首（不失败、不中途退出）后，这里会显示最佳成绩、判定分布和最大连击。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "完成一次演奏后，这里会显示最佳成绩、判定分布和最大连击。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+#, csharp-format
+msgid "已游玩 {1} 次，还没有完成记录"
+msgid_plural "已游玩 {1} 次，还没有完成记录"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDropdown.cs
+msgid "升序"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDropdown.cs
+msgid "降序"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryGroupBar.cs
+msgid "全部"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryImport.cs
+msgid "曲包导入失败。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryImport.cs
+msgid "无法导入该曲包，请检查谱面、音乐和清单是否完整。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryImport.cs
+msgid "无法读写曲包文件，请检查文件是否被占用。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryImport.cs
+#, csharp-format
+msgid "曲包导入失败：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs
+msgid "准备中"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs
+msgid "准备中…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs
+msgid "正在取消…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoudnessScanner.cs
+#, csharp-format
+msgid "正在分析响度 {0}/{1}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoudnessScanner.cs
+#, csharp-format
+msgid "响度分析完成：{0} 首"
+msgid_plural "响度分析完成：{0} 首"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "等级"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "导入时间"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "最高分"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "标题"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "难度"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "通关状态"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "Ranked 状态"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "不分组"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "未知"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "未填写"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "未定级"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "已通关"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "未通关"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "未游玩"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "待确认"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "随机"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "未命名曲包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+#, csharp-format
+msgid "{0} · 谱面作者 {1}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+#, csharp-format
+msgid "{0}，无法演奏"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
+#, csharp-format
+msgid "谱面作者 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "自动演奏"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "手动演奏"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "当前模式的成绩按 Unranked 记录"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "练习"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "无变速"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "完美"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "死亡"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "由系统完成整首演奏，用来观看谱面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "全曲练习，可调整倍速和进度"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "忽略谱面里的变速，音符匀速下落"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "出现非 Perfect 判定就立即重试 · 再点一次关闭"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+#, csharp-format
+msgid "断连时立即失败 · 再点一次切到「{0}」"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "断连时立即失败"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+#, csharp-format
+msgid "不能与「{0}」或「{1}」同时开启"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "全曲练习"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "选取片段"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "游玩模式"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "下落速度跟随倍速"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "判定窗口跟随倍速"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "可以同时开启多个模式"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "已开启"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "互斥"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+#, csharp-format
+msgid "刷新失败：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+#, csharp-format
+msgid "已重新读取曲库：{0} 首"
+msgid_plural "已重新读取曲库：{0} 首"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+#, csharp-format
+msgid "读取曲库失败：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "还没有曲包。点「导入」添加，或把曲包文件夹放到 CustomMusicScores 目录后点「刷新」。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "找不到曲包文件夹，无法重试。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+#, csharp-format
+msgid "正在导出到 {0} …"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+#, csharp-format
+msgid "已导出：{0}"
+msgstr ""
+
+#. {0} 是系统给出的错误信息，通常是英文
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+#, csharp-format
+msgid "导出失败：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+#, csharp-format
+msgid "已删除曲包：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+#, csharp-format
+msgid "曲包删除失败：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "设置已保存。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "请选择曲包文件（.zip / .oskp）…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "已取消导入。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+#, csharp-format
+msgid "无法打开或读取曲包文件：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "正在导入曲包…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "正在解压曲包…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "正在写入曲库…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "请选择曲包文件夹…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "无法导入曲包，请检查文件是否完整，以及是否包含有效的 manifest.json。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+#, csharp-format
+msgid "已导入曲包：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "正在随机抽取…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "已取消随机选曲。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "随机选曲失败，请检查运行日志。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+#, csharp-format
+msgid "{0}：{1} — 准备中…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "已取消开局。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
+msgid "三个条件都满足才是 Ranked"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
+msgid "① 在游戏内「服务器」里下载"
+msgstr ""
+
+#. 「服务器」指游戏内的服务器页面，译名与首页卡片一致
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
+msgid "游戏靠下载时记下的来源检查 Ranked。从文件导入（包括在浏览器下载后再导入）或本地制作的谱面没有来源，一律是 Unranked，即使同一张谱面在发布方那里是 Ranked"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
+msgid "② 来自以下来源"
+msgstr ""
+
+#. 站点名、Staff Pick 和 Spotlight 保留原文
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
+msgid ""
+"· sonolus.sbuga.com 和 sonolus.sekai.best 上的全部谱面\n"
+"· opensekai.com 标为「上架」的谱面\n"
+"· UntitledCharts 评为 Staff Pick 或 Spotlight 的谱面\n"
+"· 玩家在项目仓库申请、经审核收录的谱面（名单随版本更新）\n"
+"其他服务器的谱面都是 Unranked"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
+msgid "③ 与发布版本一致"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
+msgid ""
+"· 谱面文件与发布方的版本完全相同，改动过的谱面会变成 Unranked\n"
+"· 曲包记录的谱面等级与发布等级相同"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
+msgid "如何确认状态"
+msgstr ""
+
+#. {0} 是谱面详情卡上的「刷新 Ranked 状态」按钮；「检查」是曲目卡上的按钮，译名与按钮一致
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
+#, csharp-format
+msgid ""
+"· 下载时一并记下状态。有来源链接且状态未知的谱面可点「检查」\n"
+"· 谱面详情的来源链接下方显示本地记录，点「{0}」可重新联网核验\n"
+"· 核验收到服务器响应后，同一谱面需等十分钟再核验。网络失败可立即重试\n"
+"· 返回数据无法解析时记为 Unranked，可从详情页重新核验\n"
+"· 浏览曲库、打开详情、开局和结算都只读本地记录\n"
+"· 尚未核验的谱面按 Unranked 计。无来源链接的谱面无法核验"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
+msgid "成绩如何计入 Best 30"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
+msgid ""
+"· 资格在开局时确定，整局按开局时的状态记录\n"
+"· 手动演奏并通关，结算时生命值大于 0\n"
+"· 成绩评级达到 C 级（900,000 分）\n"
+"· 基础积分由谱面等级和分数决定，全连奖励 +5，全 Perfect 奖励 +10，奖励只取较高的一项\n"
+"· 每张谱面只取最高积分。Best 30 中的谱面积分相加即为 Ranking Score\n"
+"· Sbuga 与 sekai.best 上同一首歌的同一难度算作一张谱面，最佳成绩和游玩次数也合在一起"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
+msgid "Unranked 谱面和不满足条件的成绩仍保存在游玩历史中。"
 msgstr ""
 
 #. 设置面板顶部的页签，约 3 个汉字宽
@@ -808,6 +1486,43 @@ msgid_plural "{0} 项已开启"
 msgstr[0] ""
 msgstr[1] ""
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
+msgid "返回曲库"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
+msgid "导入曲包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
+msgid "支持 .zip 与 .oskp 文件"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
+msgid "正在核验 Ranked 状态…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
+msgid "未记录来源链接，没有可查看的详情"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
+#, csharp-format
+msgid "已确认：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
+msgid "导入"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
+msgid "导入 ZIP / OSKP"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
+msgid "导入文件夹"
+msgstr ""
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogExport.cs
 msgid "导出日志"
 msgstr ""
@@ -906,10 +1621,99 @@ msgstr ""
 msgid "已导出{0}。"
 msgstr ""
 
-#. {0} 是系统给出的错误信息，通常是英文
-#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeForm.cs
+msgid "请输入有效的时间，例如 62.5 或 1:02.5。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeForm.cs
+msgid "谱尾"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeForm.cs
 #, csharp-format
-msgid "导出失败：{0}"
+msgid "{0} 秒"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeForm.cs
+msgid "结束时间必须晚于开始时间。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeForm.cs
+#, csharp-format
+msgid "开始时间超出了歌曲长度（{0}）。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeForm.cs
+#, csharp-format
+msgid "结束时间超出了歌曲长度（{0}），留空即练到谱尾。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeForm.cs
+#, csharp-format
+msgid "倍速范围为 {0} 至 {1}。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeForm.cs
+msgid "请用逗号分隔每一遍的倍速，例如 0.5x, 0.7x, 1x。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeForm.cs
+msgid "每遍练习前会自动倒计时，请从练习序列移除以 s 结尾的休息步骤。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeForm.cs
+msgid "每一遍写成倍速并以 x 结尾，例如 0.7x。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
+msgid "倍速"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
+msgid "标记"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
+msgid "添加标记"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
+msgid "重置标记"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
+msgid "暂停"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
+msgid "回到锚点"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
+msgid "退出练习"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
+#, csharp-format
+msgid "最多 {0} 个标记"
+msgid_plural "最多 {0} 个标记"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
+msgid "重播"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
+msgid "继续"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
+msgid "删除标记"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
+msgid "备份"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewLane.cs
@@ -973,10 +1777,6 @@ msgid "修正音频延迟"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
-msgid "取消"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
 msgid "确定"
 msgstr ""
 
@@ -1008,3 +1808,23 @@ msgid "平均 {1} ms · ±{2} · {0} 次"
 msgid_plural "平均 {1} ms · ±{2} · {0} 次"
 msgstr[0] ""
 msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageItem.cs
+msgid "缺少配置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageItem.cs
+msgid "缺少谱面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageItem.cs
+msgid "缺少音乐文件"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageItem.cs
+msgid "缺少封面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageItem.cs
+msgid "就绪"
+msgstr ""

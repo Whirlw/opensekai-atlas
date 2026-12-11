@@ -212,7 +212,7 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(_picker.IsOpen, Is.False);
 
             _picker.Show(Array.Empty<SongPackageItem>);
-            Assert.That(empty.text, Is.EqualTo(LibraryBrowser.NO_PACKAGES));
+            Assert.That(empty.text, Is.EqualTo(LibraryBrowser.NoPackages));
             _picker.Close();
         }
 

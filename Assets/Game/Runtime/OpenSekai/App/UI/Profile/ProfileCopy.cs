@@ -129,7 +129,7 @@ namespace OpenSekai.App.UI
         internal static string HistoryNote(CustomMusicScorePlayHistoryRecord play)
         {
             if (play.SchemaVersion < 3 || !play.EndReason.HasValue) return "旧版记录 · 不计入";
-            if (IsAuto(play)) return LibraryModes.AUTO_TITLE + " · 不计入";
+            if (IsAuto(play)) return LibraryModes.AutoTitle + " · 不计入";
             if (play.EndReason == PlayResultKind.Failed) return "未通关 · 不计入";
             if (play.EndReason == PlayResultKind.Retired) return "中途退出 · 不计入";
             return null;

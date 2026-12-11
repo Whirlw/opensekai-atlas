@@ -33,7 +33,7 @@ namespace OpenSekai.Tests.EditMode.ResourceLoading
             {
                 var look = AchievementCopy.For(goal.Id);
                 return look.Title + look.Goal + look.Rule + goal.MedalName + goal.AvatarName;
-            })) + LibraryChartInfoPanel.REFRESH_LABEL + "点击这项成就解锁后领取"
+            })) + "刷新 Ranked 状态" + "点击这项成就解锁后领取"
                 + "资源包预设混搭添加服务器商店剪辑段位延迟校准判定时机多押分配响度平均系统日志";
             foreach (var font in new[] { ResourceCatalog.MediumDynamicFont.Load(), ResourceCatalog.BoldDynamicFont.Load() })
             {

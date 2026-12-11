@@ -1491,7 +1491,7 @@ namespace OpenSekai.Tests.PlayMode
                 var rules = canvas.transform.Find("LibraryRankRules");
                 Assert.That(rules.gameObject.activeSelf, Is.True);
                 var rulesText = rules.GetComponentsInChildren<TextMeshProUGUI>().Single(label => label.name == "Text");
-                Assert.That(rulesText.text, Is.EqualTo(LibraryRankRulesPanel.RULES));
+                Assert.That(rulesText.text, Is.EqualTo(LibraryRankRulesPanel.Rules()));
                 Assert.That(rulesText.rectTransform.rect.height, Is.GreaterThan(400f));
                 panel.Back();
                 Assert.That(rules.gameObject.activeSelf, Is.False);

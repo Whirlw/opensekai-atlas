@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -136,8 +137,8 @@ namespace OpenSekai.App.UI
                 }
 
                 if (IsSaved != null && IsSaved(definition)) return;
-                Ask("检测到段位", "「" + definition.Label + "」  ·  " + DanCopy.Shape(definition),
-                    "剪贴板里有一份段位分享文本。要打开「粘贴段位」查看曲目和规则，并保存到本机吗？", "查看段位", LibraryIcon.Download,
+                Ask(L.T("检测到段位"), L.T("「{0}」  ·  {1}", definition.Label, DanCopy.Shape(definition)),
+                    L.T("剪贴板里有一份段位分享文本。要打开「粘贴段位」查看曲目和规则，并保存到本机吗？"), L.T("查看段位"), LibraryIcon.Download,
                     at => OfferDan?.Invoke(at, text));
                 return;
             }
@@ -146,8 +147,8 @@ namespace OpenSekai.App.UI
             {
                 if (!SonolusServerAddress.TryParse(link, out SonolusServerAddress address, out string name, out _)) continue;
                 if (SonolusLevelInstaller.Shared.FindPlayableInstalled(address, name) != null) return;
-                Ask("检测到谱面链接", address.Host + "  ·  " + name,
-                    "剪贴板里有一个 Sonolus 谱面链接。要打开它的谱面页面吗？可以在那里试听、临时游玩或下载到曲库。", "打开谱面", LibraryIcon.Play,
+                Ask(L.T("检测到谱面链接"), address.Host + "  ·  " + name,
+                    L.T("剪贴板里有一个 Sonolus 谱面链接。要打开它的谱面页面吗？可以在那里试听、临时游玩或下载到曲库。"), L.T("打开谱面"), LibraryIcon.Play,
                     at => OfferLevel?.Invoke(at, address, name));
                 return;
             }

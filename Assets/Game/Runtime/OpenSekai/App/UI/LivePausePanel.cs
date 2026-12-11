@@ -236,7 +236,7 @@ namespace OpenSekai.App.UI
             }
             if (info.IsAuto)
             {
-                text += (text.Length > 0 ? "  ·  " : string.Empty) + LibraryModes.AUTO_TITLE;
+                text += (text.Length > 0 ? "  ·  " : string.Empty) + LibraryModes.AutoTitle;
             }
             return text;
         }

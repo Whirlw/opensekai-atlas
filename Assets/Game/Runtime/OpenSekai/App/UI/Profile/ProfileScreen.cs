@@ -7,6 +7,7 @@ using Cysharp.Threading.Tasks;
 using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -762,7 +763,7 @@ namespace OpenSekai.App.UI
             var cancellation = new CancellationTokenSource();
             _operation = cancellation;
             DiscardPreview();
-            _busy.Show("导入备份", "确认合并之前不会改动本机档案", FileTaskPanel.Describe(DocumentPickStage.Opening, "备份"), () => cancellation.Cancel());
+            _busy.Show("导入备份", "确认合并之前不会改动本机档案", FileTaskPanel.Describe(DocumentPickStage.Opening, L.T("备份")), () => cancellation.Cancel());
             PlayerProfileStore store = Store;
             try
             {
@@ -770,7 +771,7 @@ namespace OpenSekai.App.UI
                 await FileTaskPanel.DrawnAsync(cancellation.Token);
                 ProfileImportPreview preview = await ProfileBackupPicker.PickImportAsync(cancellation.Token, store, stage =>
                 {
-                    if (this != null) _busy.SetStatus(FileTaskPanel.Describe(stage, "备份"));
+                    if (this != null) _busy.SetStatus(FileTaskPanel.Describe(stage, L.T("备份")));
                 });
                 if (this == null || !_presented)
                 {

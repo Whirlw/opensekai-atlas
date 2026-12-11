@@ -6,6 +6,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using LitMotion;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using TMPro;
 using UnityEngine;
@@ -336,7 +337,7 @@ namespace OpenSekai.App.UI
 
             if (_resultPage == null)
             {
-                _resultPage = ResultPage.Create(_page.transform, _presenter.OnResultRetry, "返回曲库");
+                _resultPage = ResultPage.Create(_page.transform, _presenter.OnResultRetry, L.T("返回曲库"));
                 _resultPage.OnClose = ResumePreview;
             }
             _resultPage.Show(result, null, Accent);
@@ -350,7 +351,7 @@ namespace OpenSekai.App.UI
             if (_loadingOverlay == null)
                 _loadingOverlay = LibraryLoadingOverlay.Create(_page.transform, _presenter.OnCancelPlayback);
 
-            _loadingOverlay.Show(title, "正在准备…", null, Accent);
+            _loadingOverlay.Show(title, L.T("正在准备…"), null, Accent);
             LoadPanelArtwork(packageDirectory, _loadingOverlay.SetArtwork);
         }
 
@@ -679,7 +680,7 @@ namespace OpenSekai.App.UI
         public void ShowImport(string status, Action cancel)
         {
             _importPanel ??= new FileTaskPanel((RectTransform)_page.transform);
-            _importPanel.Show("导入曲包", "支持 .zip 与 .oskp 文件", status, cancel);
+            _importPanel.Show(L.T("导入曲包"), L.T("支持 .zip 与 .oskp 文件"), status, cancel);
         }
 
         public void HideImport() => _importPanel?.Hide();
@@ -733,11 +734,11 @@ namespace OpenSekai.App.UI
                     break;
                 case ChartInfoAccess.Checking:
                     UiSound.Play(UiCue.Blocked);
-                    _detail.ShowHint("正在核验 Ranked 状态…");
+                    _detail.ShowHint(L.T("正在核验 Ranked 状态…"));
                     break;
                 default:
                     UiSound.Play(UiCue.Blocked);
-                    _detail.ShowHint("未记录来源链接，没有可查看的详情");
+                    _detail.ShowHint(L.T("未记录来源链接，没有可查看的详情"));
                     break;
             }
         }
@@ -761,7 +762,7 @@ namespace OpenSekai.App.UI
             if (_detail != null && item == _selected)
             {
                 _detail.ShowHint(result.Outcome == RankCheckOutcome.Known
-                    ? "已确认：" + ChartRankLookup.CachedLabel(item)
+                    ? L.T("已确认：{0}", LibraryModel.GroupName(ChartRankLookup.CachedLabel(item)))
                     : result.Reason);
             }
         }
@@ -782,7 +783,7 @@ namespace OpenSekai.App.UI
             string charter = item.Entry?.Manifest?.userName;
             if (!string.IsNullOrWhiteSpace(charter))
             {
-                text += "  ·  谱面作者 " + charter.Trim();
+                text += "  ·  " + L.T("谱面作者 {0}", charter.Trim());
             }
             return text;
         }
@@ -865,7 +866,7 @@ namespace OpenSekai.App.UI
 
             const float IMPORT_WIDTH = 140f;
             bool canPickFolder = LibraryImport.SupportsFolderPick;
-            Button import = LibraryWidgets.PillButton("Import", bar, "导入",
+            Button import = LibraryWidgets.PillButton("Import", bar, L.T("导入"),
                 canPickFolder ? null : _presenter.ImportZip, IMPORT_WIDTH, height,
                 LibraryTheme.Colors.Overlay(26), LibraryTheme.Colors.TextPrimary,
                 sound: canPickFolder ? UiCue.None : UiCue.Press);
@@ -876,7 +877,7 @@ namespace OpenSekai.App.UI
             add.rectTransform.anchoredPosition = new Vector2(-30f, 0f);
             if (canPickFolder)
             {
-                LibraryDropdown.AttachActions(import, overlay, new[] { "导入 ZIP / OSKP", "导入文件夹" }, index =>
+                LibraryDropdown.AttachActions(import, overlay, new[] { L.T("导入 ZIP / OSKP"), L.T("导入文件夹") }, index =>
                 {
                     if (index == 0)
                     {

@@ -145,7 +145,7 @@ namespace OpenSekai.App.UI
             }
 
             // A library with packages but none this card can take is not an empty library.
-            _browser.EmptyText = error ?? (libraryEmpty ? LibraryBrowser.NO_PACKAGES : _noCandidates);
+            _browser.EmptyText = error ?? (libraryEmpty ? LibraryBrowser.NoPackages : _noCandidates);
 
             _history = _loadHistory();
             _selected = selected;

@@ -3,6 +3,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using LitMotion;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -52,7 +53,7 @@ namespace OpenSekai.App.UI
             SetSweep(0.5f);
 
             float height = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
-            _cancel = ServerWidgets.LabelledButton(_modal.Body, "Cancel", "取消", LibraryIcon.Close, () => _onCancel?.Invoke(),
+            _cancel = ServerWidgets.LabelledButton(_modal.Body, "Cancel", L.T("取消"), LibraryIcon.Close, () => _onCancel?.Invoke(),
                 CANCEL_WIDTH, height, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Cancel);
             LibraryWidgets.Place((RectTransform)_cancel.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero,
                 new Vector2(CANCEL_WIDTH, height));
@@ -115,9 +116,9 @@ namespace OpenSekai.App.UI
         /// <param name="what">What is being chosen: 资源包, 曲包, 备份.</param>
         internal static string Describe(DocumentPickStage stage, string what) => stage switch
         {
-            DocumentPickStage.Choosing => "请在系统文件选择器中选择" + what + "文件",
-            DocumentPickStage.Reading => "正在读取所选文件…",
-            _ => "正在打开系统文件选择器…"
+            DocumentPickStage.Choosing => L.T("请在系统文件选择器中选择{0}文件", what),
+            DocumentPickStage.Reading => L.T("正在读取所选文件…"),
+            _ => L.T("正在打开系统文件选择器…")
         };
 
         private void SetSweep(float phase)

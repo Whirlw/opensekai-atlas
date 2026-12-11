@@ -6,6 +6,7 @@ using Cysharp.Threading.Tasks;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
 using Sekai;
@@ -369,7 +370,7 @@ namespace OpenSekai.App.UI
             catch (Exception exception)
             {
                 Debug.LogException(exception);
-                _view.SetStatus("刷新失败：" + exception.Message);
+                _view.SetStatus(L.T("刷新失败：{0}", exception.Message));
                 UiSound.Play(UiCue.Error);
                 return;
             }
@@ -377,7 +378,7 @@ namespace OpenSekai.App.UI
             Refresh();
             if (_items.Count > 0)
             {
-                _view.SetStatus("已重新读取曲库：" + _items.Count + " 首");
+                _view.SetStatus(L.N("已重新读取曲库：{0} 首", "已重新读取曲库：{0} 首", _items.Count));
             }
         }
 
@@ -399,14 +400,14 @@ namespace OpenSekai.App.UI
                 Debug.LogException(exception);
                 _items = Array.Empty<SongPackageItem>();
                 Render();
-                _view.SetStatus("读取曲库失败：" + exception.Message);
+                _view.SetStatus(L.T("读取曲库失败：{0}", exception.Message));
                 return;
             }
 
             ReadHistory();
             Render();
             _view.SetStatus(_items.Count == 0
-                ? "还没有曲包。点「导入」添加，或把曲包文件夹放到 CustomMusicScores 目录后点「刷新」。"
+                ? L.T("还没有曲包。点「导入」添加，或把曲包文件夹放到 CustomMusicScores 目录后点「刷新」。")
                 : string.Empty);
             if (!_isStartingPlayback)
             {
@@ -452,7 +453,7 @@ namespace OpenSekai.App.UI
         {
             if (result == null || string.IsNullOrEmpty(result.PackageDirectory))
             {
-                _view.SetStatus("找不到曲包文件夹，无法重试。");
+                _view.SetStatus(L.T("找不到曲包文件夹，无法重试。"));
                 return;
             }
 
@@ -475,7 +476,7 @@ namespace OpenSekai.App.UI
                 if (string.IsNullOrEmpty(destination))
                 {
                     destination = _packages.GetDefaultExportPath(baseName + PACKAGE_EXTENSION);
-                    _view.SetStatus("正在导出到 " + destination + " …");
+                    _view.SetStatus(L.T("正在导出到 {0} …", destination));
                 }
                 else if (!destination.EndsWith(PACKAGE_EXTENSION, StringComparison.OrdinalIgnoreCase))
                 {
@@ -484,13 +485,13 @@ namespace OpenSekai.App.UI
                 }
 
                 string written = _packages.ExportZip(item.Entry, destination);
-                _view.SetStatus("已导出：" + written);
+                _view.SetStatus(L.T("已导出：{0}", written));
                 UiSound.Play(UiCue.Success);
             }
             catch (Exception exception)
             {
                 Debug.LogException(exception);
-                _view.SetStatus("导出失败：" + exception.Message);
+                _view.SetStatus(L.T("导出失败：{0}", exception.Message));
                 UiSound.Play(UiCue.Error);
             }
         }
@@ -506,13 +507,13 @@ namespace OpenSekai.App.UI
             try
             {
                 _packages.DeleteEntry(item.Entry);
-                _view.SetStatus("已删除曲包：" + title);
+                _view.SetStatus(L.T("已删除曲包：{0}", title));
                 Refresh();
             }
             catch (Exception exception)
             {
                 Debug.LogException(exception);
-                _view.SetStatus("曲包删除失败：" + exception.Message);
+                _view.SetStatus(L.T("曲包删除失败：{0}", exception.Message));
                 UiSound.Play(UiCue.Error);
             }
         }
@@ -543,7 +544,7 @@ namespace OpenSekai.App.UI
 
         internal void OnSettingsChanged()
         {
-            _view.SetStatus("设置已保存。");
+            _view.SetStatus(L.T("设置已保存。"));
         }
 
         /// <summary>Picks a package and imports it; a second call while one is under way does nothing.</summary>
@@ -565,20 +566,20 @@ namespace OpenSekai.App.UI
             string path = null;
             try
             {
-                _view.SetStatus("请选择曲包文件（.zip / .oskp）…");
-                _view.ShowImport(FileTaskPanel.Describe(DocumentPickStage.Opening, "曲包"), cancel);
+                _view.SetStatus(L.T("请选择曲包文件（.zip / .oskp）…"));
+                _view.ShowImport(FileTaskPanel.Describe(DocumentPickStage.Opening, L.T("曲包")), cancel);
                 await FileTaskPanel.DrawnAsync(cancellation.Token);
                 path = await LibraryImport.PickZipAsync(stage =>
                 {
-                    if (!_disposed) _view.ShowImport(FileTaskPanel.Describe(stage, "曲包"), cancel);
+                    if (!_disposed) _view.ShowImport(FileTaskPanel.Describe(stage, L.T("曲包")), cancel);
                 }, cancellation.Token);
                 if (_disposed) return;
-                if (path == null) _view.SetStatus("已取消导入。");
+                if (path == null) _view.SetStatus(L.T("已取消导入。"));
                 else await ImportZipAsync(path, cancellation.Token);
             }
             catch (OperationCanceledException)
             {
-                if (!_disposed) _view.SetStatus("已取消导入。");
+                if (!_disposed) _view.SetStatus(L.T("已取消导入。"));
             }
             catch (Exception exception)
             {
@@ -586,7 +587,7 @@ namespace OpenSekai.App.UI
                 Debug.LogWarning("[LibraryImport] " + exception);
                 _view.SetStatus(exception is DocumentPickerUnavailableException
                     ? exception.Message + "。"
-                    : "无法打开或读取曲包文件：" + exception.Message);
+                    : L.T("无法打开或读取曲包文件：{0}", exception.Message));
                 UiSound.Play(UiCue.Error);
             }
             finally
@@ -601,8 +602,8 @@ namespace OpenSekai.App.UI
         /// <summary>Imports a package file with its progress on the import card, unpacking it off the main thread.</summary>
         internal async UniTask ImportZipAsync(string path, CancellationToken token)
         {
-            _view.SetStatus("正在导入曲包…");
-            _view.ShowImport("正在解压曲包…", () => _importCts?.Cancel());
+            _view.SetStatus(L.T("正在导入曲包…"));
+            _view.ShowImport(L.T("正在解压曲包…"), () => _importCts?.Cancel());
             SongPackage package;
             try
             {
@@ -610,7 +611,7 @@ namespace OpenSekai.App.UI
                 {
                     // What is left runs on the main thread and stops the card: it says so first.
                     if (_disposed) return;
-                    _view.ShowImport("正在写入曲库…", null);
+                    _view.ShowImport(L.T("正在写入曲库…"), null);
                     await FileTaskPanel.DrawnAsync(token);
                 }, token);
             }
@@ -625,12 +626,12 @@ namespace OpenSekai.App.UI
 
         internal void ImportFolder()
         {
-            _view.SetStatus("请选择曲包文件夹…");
+            _view.SetStatus(L.T("请选择曲包文件夹…"));
             LibraryImport.PickFolder(path =>
             {
                 if (string.IsNullOrEmpty(path))
                 {
-                    _view.SetStatus("已取消导入。");
+                    _view.SetStatus(L.T("已取消导入。"));
                     return;
                 }
 
@@ -640,7 +641,7 @@ namespace OpenSekai.App.UI
 
         internal void StartImport(string path, bool isFolder)
         {
-            _view.SetStatus("正在导入曲包…");
+            _view.SetStatus(L.T("正在导入曲包…"));
             try
             {
                 ReportImported(isFolder ? _packages.ImportFolder(path) : _packages.ImportZip(path));
@@ -655,15 +656,15 @@ namespace OpenSekai.App.UI
         {
             if (package == null)
             {
-                _view.SetStatus("无法导入曲包，请检查文件是否完整，以及是否包含有效的 manifest.json。");
+                _view.SetStatus(L.T("无法导入曲包，请检查文件是否完整，以及是否包含有效的 manifest.json。"));
                 UiSound.Play(UiCue.Error);
                 return;
             }
 
             string name = package.Manifest != null && !string.IsNullOrWhiteSpace(package.Manifest.title)
                 ? package.Manifest.title
-                : "未命名曲包";
-            _view.SetStatus("已导入曲包：" + name);
+                : L.T("未命名曲包");
+            _view.SetStatus(L.T("已导入曲包：{0}", name));
             Refresh();
             SelectPlayed(package.RootDirectory);
             UiSound.Play(UiCue.Success);
@@ -720,7 +721,7 @@ namespace OpenSekai.App.UI
             _loudness?.Stop();
             try
             {
-                _view.SetStatus("正在随机抽取…");
+                _view.SetStatus(L.T("正在随机抽取…"));
                 await _view.SpinToAsync(pick, _playbackCts.Token);
                 _drawing = false;
             }
@@ -730,7 +731,7 @@ namespace OpenSekai.App.UI
                 if (_disposed) return;
                 bool cancelled = exception is OperationCanceledException;
                 if (!cancelled) Debug.LogException(exception);
-                _view.SetStatus(cancelled ? "已取消随机选曲。" : "随机选曲失败，请检查运行日志。");
+                _view.SetStatus(cancelled ? L.T("已取消随机选曲。") : L.T("随机选曲失败，请检查运行日志。"));
                 _loudness?.Start();
                 return;
             }
@@ -763,7 +764,7 @@ namespace OpenSekai.App.UI
             bool started = false;
             try
             {
-                _view.SetStatus((isAuto ? LibraryModes.AUTO_TITLE : LibraryModes.MANUAL_TITLE) + "：" + title + " — 准备中…");
+                _view.SetStatus(L.T("{0}：{1} — 准备中…", isAuto ? LibraryModes.AutoTitle : LibraryModes.ManualTitle, title));
                 _view.ShowLoading(title, packageDirectory);
                 PlayStartResult result = await _startPlay(
                     new PlayRequest(packageDirectory, isAuto, SceneManager.Scene.Library) {
@@ -795,19 +796,19 @@ namespace OpenSekai.App.UI
                     // The live scene unloads this page; keep the overlay until then so the
                     // transition does not flash an empty library behind the loading screen.
                     started = true;
-                    _view.SetLoadingMessage("正在进入…");
+                    _view.SetLoadingMessage(L.T("正在进入…"));
                 }
             }
             catch (OperationCanceledException)
             {
                 _view.HideLoading();
-                _view.SetStatus("已取消开局。");
+                _view.SetStatus(L.T("已取消开局。"));
             }
             catch (Exception exception)
             {
                 _view.HideLoading();
                 Debug.LogException(exception);
-                _view.SetStatus("开局失败，请检查运行日志。");
+                _view.SetStatus(L.T("开局失败，请检查运行日志。"));
                 UiSound.Play(UiCue.Error);
             }
             finally
