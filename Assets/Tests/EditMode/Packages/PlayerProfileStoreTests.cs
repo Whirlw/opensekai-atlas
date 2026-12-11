@@ -115,6 +115,7 @@ namespace OpenSekai.Tests.EditMode.Packages
             var live = settings.Load();
             live.LiveBackgroundId = stage;
             settings.Save(live);
+            SpacePurchases(Path.Combine(_sourceRoot, PlayerProfileStore.SPENDING_FILE), "first", "second", "third");
 
             store = new PlayerProfileStore(_sourceRoot, settings);
             Assert.That(store.Read().Coins, Is.EqualTo(18030));
@@ -480,6 +481,19 @@ namespace OpenSekai.Tests.EditMode.Packages
             var empty = new PlayerProfileStore(_targetRoot);
             empty.History.Preload();
             Assert.That(empty.ReadHistory(0, 10).TotalCount, Is.Zero);
+        }
+
+        /// <summary>
+        /// Dates the saved purchases a minute apart, oldest first. Purchases made back to back can share one
+        /// tick of the system clock, and the newest is then no longer told by its time.
+        /// </summary>
+        private static void SpacePurchases(string path, params string[] oldestFirst)
+        {
+            var spending = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(path));
+            var start = new DateTimeOffset(2026, 11, 22, 0, 0, 0, TimeSpan.Zero);
+            for (int i = 0; i < oldestFirst.Length; i++)
+                spending["transactions"][oldestFirst[i]]["time"] = start.AddMinutes(i);
+            File.WriteAllText(path, spending.ToString());
         }
 
         private static void Save(PlayerProfileStore store, string id, string chart, int score = 1000000,
