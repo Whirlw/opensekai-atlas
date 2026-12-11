@@ -121,7 +121,7 @@
 - [ADR-0003：摘掉 uPalette / SoftMask / UI Particle 与视频导出](decisions/0003-drop-ui-packages.md)
 - [ADR-0004：计分改为累积摊分，满判严格等于 1,000,000](decisions/0004-cumulative-scoring.md)
 - [ADR-0005：全新重构，不为历史数据保留兼容](decisions/0005-no-legacy-compat.md)
-- [0006 Android 是唯一的发行平台](decisions/0006-android-only.md)
+- [0006 只发行移动端（Android 与 iOS），不做桌面 Player](decisions/0006-android-only.md)
 - [0007 时间网格只有一种：一小节 = 1920 tick = 四拍](decisions/0007-one-bar-is-four-beats.md)
 
 ## 代码规范（coding-standards/）
