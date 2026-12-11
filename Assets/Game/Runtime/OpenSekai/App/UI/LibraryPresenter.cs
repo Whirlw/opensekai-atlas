@@ -35,7 +35,7 @@ namespace OpenSekai.App.UI
         private readonly LibraryModel _model = new LibraryModel();
         private IReadOnlyList<SongPackageItem> _items = Array.Empty<SongPackageItem>();
         // The page's own copy, so a recorded run can update one package without touching the loader's.
-        private Dictionary<string, CustomMusicScorePlayHistorySummary> _history =
+        private readonly Dictionary<string, CustomMusicScorePlayHistorySummary> _history =
             new Dictionary<string, CustomMusicScorePlayHistorySummary>(StringComparer.Ordinal);
         private LibraryListing _listing;
         private SongPackageItem _selected;
@@ -79,6 +79,7 @@ namespace OpenSekai.App.UI
             }
             CustomMusicScorePlayHistoryStorage.Recorded += OnScoreRecorded;
             ChartRankCache.Changed += OnRankChanged;
+            SameChart.Changed += OnSameChartsChanged;
         }
 
         private void OnRankChanged(string key)
@@ -90,6 +91,40 @@ namespace OpenSekai.App.UI
                 if (_model.GroupKey == LibraryGroupKey.RankStatus) Render();
                 _view.RefreshRank(key);
                 return;
+            }
+        }
+
+        /// <summary>
+        /// The game learned or was corrected which chart a score key is, so summaries moved to other keys: reads them again
+        /// from memory and redraws the scores. Like a recorded run, this leaves the order to the next refresh.
+        /// </summary>
+        private void OnSameChartsChanged()
+        {
+            // A refresh reads the history after this, and the read itself can teach the game charts.
+            if (!_historyRead) return;
+            ReadHistory();
+            _view.RefreshScores();
+        }
+
+        private bool _historyRead;
+
+        /// <summary>Fills the history in place: the state the view was last given holds it.</summary>
+        private void ReadHistory()
+        {
+            _historyRead = false;
+            try
+            {
+                IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> loaded = _loadHistory();
+                if (loaded == null) return;
+                _history.Clear();
+                foreach (KeyValuePair<string, CustomMusicScorePlayHistorySummary> pair in loaded)
+                {
+                    _history[pair.Key] = pair.Value;
+                }
+            }
+            finally
+            {
+                _historyRead = true;
             }
         }
 
@@ -226,6 +261,7 @@ namespace OpenSekai.App.UI
             CancelPendingSearch();
             CustomMusicScorePlayHistoryStorage.Recorded -= OnScoreRecorded;
             ChartRankCache.Changed -= OnRankChanged;
+            SameChart.Changed -= OnSameChartsChanged;
             _loudness?.Dispose();
             _playbackCts?.Cancel();
             _playbackCts?.Dispose();
@@ -323,6 +359,7 @@ namespace OpenSekai.App.UI
 
             try
             {
+                _historyRead = false;
                 _items = _packages.LoadItems();
             }
             catch (Exception exception)
@@ -334,15 +371,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> loaded = _loadHistory();
-            if (loaded != null)
-            {
-                _history = new Dictionary<string, CustomMusicScorePlayHistorySummary>(StringComparer.Ordinal);
-                foreach (KeyValuePair<string, CustomMusicScorePlayHistorySummary> pair in loaded)
-                {
-                    _history[pair.Key] = pair.Value;
-                }
-            }
+            ReadHistory();
             Render();
             _view.SetStatus(_items.Count == 0
                 ? "还没有曲包。点「导入」添加，或把曲包文件夹放到 CustomMusicScores 目录后点「刷新」。"

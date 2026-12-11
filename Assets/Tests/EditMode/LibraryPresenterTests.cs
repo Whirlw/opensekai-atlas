@@ -328,6 +328,43 @@ namespace OpenSekai.Tests.EditMode
             }
         }
 
+        // M3-P2-2: the scores must not disappear from an open library when the game learns which chart a package is.
+        [Test]
+        public void LearningTheChartOfAPackageKeepsItsScoresOnTheOpenList()
+        {
+            File.WriteAllText(Path.Combine(AddPackage("alpha", "Alpha", 1), "score.json"), "{\"chart\":\"alpha\"}");
+            string previous = SameChart.FilePath;
+            SameChart.FilePath = Path.Combine(_root, "SameCharts.json");
+            string path = Path.Combine(_root, "PlayHistory.jsonl");
+            var cache = new PlayHistorySummaryCache();
+            int loads = 0;
+            var presenter = new LibraryPresenter(_view, _packages, StartPlayback, () =>
+            {
+                loads++;
+                return cache.Load(path);
+            });
+            try
+            {
+                string key = _packages.LoadItems().Single().ScoreKey;
+                SameChart.Learn("sekai-file", "pjsk-1-master");
+                cache.Append(path, new CustomMusicScorePlayHistoryRecord { ScoreKey = "sekai-file", TotalScore = 400, PlayedAtUtc = "2026-12-01T00:00:00Z" });
+                cache.Append(path, new CustomMusicScorePlayHistoryRecord { ScoreKey = key, TotalScore = 500, PlayedAtUtc = "2026-12-02T00:00:00Z" });
+                presenter.Refresh();
+                int renders = _view.Renders;
+
+                SameChart.Learn(key, "pjsk-1-master", replace: true);
+
+                var summary = LibraryModel.SummaryOf(_view.Items.Single(), _view.State.History);
+                Assert.That((summary.Best.TotalScore, summary.PlayCount), Is.EqualTo((500, 2)));
+                Assert.That((loads, _view.AllScoresRefreshed, _view.Renders), Is.EqualTo((2, 1, renders)));
+            }
+            finally
+            {
+                presenter.Dispose();
+                SameChart.FilePath = previous;
+            }
+        }
+
         [Test]
         public void TheRefreshButtonRescansFoldersAndReloadsHistoryWhileOpeningReadsTheCache()
         {
@@ -413,6 +450,8 @@ namespace OpenSekai.Tests.EditMode
             public void ShowActions(SongPackageItem item, Action export, Action delete) { }
             internal List<string> RefreshedScores { get; } = new List<string>();
             public void RefreshScore(string scoreKey) => RefreshedScores.Add(scoreKey);
+            internal int AllScoresRefreshed { get; private set; }
+            public void RefreshScores() => AllScoresRefreshed++;
             internal List<string> RefreshedRanks { get; } = new List<string>();
             public void RefreshRank(string rankKey) => RefreshedRanks.Add(rankKey);
 

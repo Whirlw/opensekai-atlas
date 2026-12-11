@@ -224,6 +224,20 @@ namespace OpenSekai.App.UI
             }
         }
 
+        public void RefreshScores()
+        {
+            if (_state == null)
+            {
+                return;
+            }
+
+            _browser.RefreshLabels(_ => true);
+            if (_selected != null)
+            {
+                _detail.ShowScore(_selected, LibraryModel.SummaryOf(_selected, _state.History));
+            }
+        }
+
         public void RefreshRank(string rankKey)
         {
             if (_state == null || rankKey == null)
