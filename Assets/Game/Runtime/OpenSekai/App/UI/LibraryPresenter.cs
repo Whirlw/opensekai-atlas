@@ -41,6 +41,7 @@ namespace OpenSekai.App.UI
         private SongPackageItem _selected;
         private LibraryViewMode _viewMode = LibraryViewMode.List;
         private CancellationTokenSource _playbackCts;
+        private CancellationTokenSource _importCts;
         private bool _isStartingPlayback;
         private bool _disposed;
 
@@ -258,6 +259,7 @@ namespace OpenSekai.App.UI
         public void Dispose()
         {
             _disposed = true;
+            _importCts?.Cancel();
             CancelPendingSearch();
             CustomMusicScorePlayHistoryStorage.Recorded -= OnScoreRecorded;
             ChartRankCache.Changed -= OnRankChanged;
@@ -510,26 +512,81 @@ namespace OpenSekai.App.UI
             _view.SetStatus("设置已保存。");
         }
 
+        /// <summary>Picks a package and imports it; a second call while one is under way does nothing.</summary>
         internal void ImportZip()
         {
-            _view.SetStatus("请选择曲包文件（.zip / .oskp）…");
-            LibraryImport.PickZip(path =>
-            {
-                if (_disposed) return;
-                if (string.IsNullOrEmpty(path))
-                {
-                    _view.SetStatus("已取消导入。");
-                    return;
-                }
+            if (_importCts != null) return;
+            PickAndImportAsync().Forget();
+        }
 
-                StartImport(path, false);
-            }, exception =>
+        /// <summary>
+        /// One card covers the whole import, on screen before the picker is asked for: the game stops drawing
+        /// while the picker comes up, and that can take seconds.
+        /// </summary>
+        private async UniTaskVoid PickAndImportAsync()
+        {
+            var cancellation = new CancellationTokenSource();
+            _importCts = cancellation;
+            Action cancel = () => cancellation.Cancel();
+            string path = null;
+            try
+            {
+                _view.SetStatus("请选择曲包文件（.zip / .oskp）…");
+                _view.ShowImport(FileTaskPanel.Describe(DocumentPickStage.Opening, "曲包"), cancel);
+                await FileTaskPanel.DrawnAsync(cancellation.Token);
+                path = await LibraryImport.PickZipAsync(stage =>
+                {
+                    if (!_disposed) _view.ShowImport(FileTaskPanel.Describe(stage, "曲包"), cancel);
+                }, cancellation.Token);
+                if (_disposed) return;
+                if (path == null) _view.SetStatus("已取消导入。");
+                else await ImportZipAsync(path, cancellation.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                if (!_disposed) _view.SetStatus("已取消导入。");
+            }
+            catch (Exception exception)
             {
                 if (_disposed) return;
                 Debug.LogWarning("[LibraryImport] " + exception);
-                _view.SetStatus("无法打开或读取曲包文件：" + exception.Message);
+                _view.SetStatus(exception is DocumentPickerUnavailableException
+                    ? exception.Message + "。"
+                    : "无法打开或读取曲包文件：" + exception.Message);
                 UiSound.Play(UiCue.Error);
-            });
+            }
+            finally
+            {
+                LibraryImport.DiscardPicked(path);
+                _importCts = null;
+                cancellation.Dispose();
+                if (!_disposed) _view.HideImport();
+            }
+        }
+
+        /// <summary>Imports a package file with its progress on the import card, unpacking it off the main thread.</summary>
+        internal async UniTask ImportZipAsync(string path, CancellationToken token)
+        {
+            _view.SetStatus("正在导入曲包…");
+            _view.ShowImport("正在解压曲包…", () => _importCts?.Cancel());
+            SongPackage package;
+            try
+            {
+                package = await _packages.ImportZipAsync(path, async () =>
+                {
+                    // What is left runs on the main thread and stops the card: it says so first.
+                    if (_disposed) return;
+                    _view.ShowImport("正在写入曲库…", null);
+                    await FileTaskPanel.DrawnAsync(token);
+                }, token);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                if (!_disposed) ReportImportFailure(exception);
+                return;
+            }
+
+            if (!_disposed) ReportImported(package);
         }
 
         internal void ImportFolder()
@@ -552,29 +609,36 @@ namespace OpenSekai.App.UI
             _view.SetStatus("正在导入曲包…");
             try
             {
-                SongPackage package = isFolder
-                    ? _packages.ImportFolder(path)
-                    : _packages.ImportZip(path);
-                if (package == null)
-                {
-                    _view.SetStatus("无法导入曲包，请检查文件是否完整，以及是否包含有效的 manifest.json。");
-                    UiSound.Play(UiCue.Error);
-                    return;
-                }
-
-                string name = package.Manifest != null && !string.IsNullOrWhiteSpace(package.Manifest.title)
-                    ? package.Manifest.title
-                    : "未命名曲包";
-                _view.SetStatus("已导入曲包：" + name);
-                Refresh();
-                SelectPlayed(package.RootDirectory);
-                UiSound.Play(UiCue.Success);
+                ReportImported(isFolder ? _packages.ImportFolder(path) : _packages.ImportZip(path));
             }
             catch (Exception exception)
             {
-                _view.SetStatus(LibraryImport.DescribeFailure(exception));
-                UiSound.Play(UiCue.Error);
+                ReportImportFailure(exception);
             }
+        }
+
+        private void ReportImported(SongPackage package)
+        {
+            if (package == null)
+            {
+                _view.SetStatus("无法导入曲包，请检查文件是否完整，以及是否包含有效的 manifest.json。");
+                UiSound.Play(UiCue.Error);
+                return;
+            }
+
+            string name = package.Manifest != null && !string.IsNullOrWhiteSpace(package.Manifest.title)
+                ? package.Manifest.title
+                : "未命名曲包";
+            _view.SetStatus("已导入曲包：" + name);
+            Refresh();
+            SelectPlayed(package.RootDirectory);
+            UiSound.Play(UiCue.Success);
+        }
+
+        private void ReportImportFailure(Exception exception)
+        {
+            _view.SetStatus(LibraryImport.DescribeFailure(exception));
+            UiSound.Play(UiCue.Error);
         }
 
         internal void StartPlayback(SongPackageItem item, bool isAuto)

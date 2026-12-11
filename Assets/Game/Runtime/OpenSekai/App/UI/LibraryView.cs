@@ -60,6 +60,7 @@ namespace OpenSekai.App.UI
         private ResultPage _resultPage;
         private LibraryLoadingOverlay _loadingOverlay;
         private LibraryActionsPanel _actionsPanel;
+        private FileTaskPanel _importPanel;
         private LibraryChartInfoPanel _chartInfo;
         private readonly HashSet<SongPackageItem> _checking = new HashSet<SongPackageItem>();
 
@@ -539,6 +540,7 @@ namespace OpenSekai.App.UI
 
         internal bool TryHandleBack()
         {
+            if (_importPanel?.TryCancel() == true) return true;
             if (_modes?.IsOpen == true) { _modes.Close(); return true; }
             if (_startingPlayback || (_loadingOverlay != null && _loadingOverlay.isActiveAndEnabled))
             {
@@ -611,6 +613,14 @@ namespace OpenSekai.App.UI
             return value;
         }
         public void SetLoadingMessage(string message) => _loadingOverlay?.SetMessage(message);
+
+        public void ShowImport(string status, Action cancel)
+        {
+            _importPanel ??= new FileTaskPanel((RectTransform)_page.transform);
+            _importPanel.Show("导入曲包", "支持 .zip 与 .oskp 文件", status, cancel);
+        }
+
+        public void HideImport() => _importPanel?.Hide();
 
         public void ShowActions(SongPackageItem item, Action export, Action delete)
         {
@@ -733,6 +743,7 @@ namespace OpenSekai.App.UI
             _glowMotion = default;
             _browser?.Release();
             _modes?.Dispose();
+            _importPanel?.Dispose();
             _detail?.Dispose();
             _detail = null;
             _chartInfo?.Dispose();

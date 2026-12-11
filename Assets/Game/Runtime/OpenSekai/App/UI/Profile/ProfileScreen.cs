@@ -45,7 +45,7 @@ namespace OpenSekai.App.UI
         private AchievementUnlockPopup _unlock;
         private LibrarySettingsPanel _settings;
         private ProfileEditPanel _editor;
-        private ProfileBusyPanel _busy;
+        private FileTaskPanel _busy;
         private ProfileImportPanel _import;
         private ProfileDeletePanel _deletion;
         private MedalPicker _medals;
@@ -762,11 +762,16 @@ namespace OpenSekai.App.UI
             var cancellation = new CancellationTokenSource();
             _operation = cancellation;
             DiscardPreview();
-            _busy.Show("正在读取备份…", "确认合并之前不会改动本机档案", "校验格式、版本与每一条记录", () => cancellation.Cancel());
+            _busy.Show("导入备份", "确认合并之前不会改动本机档案", FileTaskPanel.Describe(DocumentPickStage.Opening, "备份"), () => cancellation.Cancel());
             PlayerProfileStore store = Store;
             try
             {
-                ProfileImportPreview preview = await ProfileBackupPicker.PickImportAsync(cancellation.Token, store);
+                // The game stops drawing while the picker comes up: the card is on screen before that.
+                await FileTaskPanel.DrawnAsync(cancellation.Token);
+                ProfileImportPreview preview = await ProfileBackupPicker.PickImportAsync(cancellation.Token, store, stage =>
+                {
+                    if (this != null) _busy.SetStatus(FileTaskPanel.Describe(stage, "备份"));
+                });
                 if (this == null || !_presented)
                 {
                     if (preview != null) store.CancelImport(preview.Id);
@@ -950,7 +955,7 @@ namespace OpenSekai.App.UI
             _editor = new ProfileEditPanel(ModalLayer, SaveAppearance, deferTiles: true);
             yield return null;
             foreach (var step in _editor.BuildTiles()) yield return step;
-            _busy = new ProfileBusyPanel(ModalLayer);
+            _busy = new FileTaskPanel(ModalLayer);
             yield return null;
             _import = new ProfileImportPanel(ModalLayer);
             yield return null;

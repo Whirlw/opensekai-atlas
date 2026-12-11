@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -14,6 +15,7 @@ using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace OpenSekai.Tests.EditMode
 {
@@ -271,6 +273,22 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(_view.Selected.Entry.Manifest.id, Is.EqualTo("codexbaseline20261101tap"));
         }
 
+        [UnityTest]
+        public IEnumerator APickedPackageShowsItsProgressAndLandsInTheLibrary()
+        {
+            string zip = Path.Combine(_root, "picked.oskp");
+            Directory.CreateDirectory(_root);
+            ZipFile.CreateFromDirectory(Path.GetFullPath("Tools/fixtures/baseline_tap"), zip);
+
+            var import = _presenter.ImportZipAsync(zip, CancellationToken.None).AsTask();
+            Assert.That(_view.ImportStatus, Is.EqualTo("正在解压曲包…"));
+            while (!import.IsCompleted) yield return null;
+
+            Assert.That(import.IsFaulted, Is.False, import.Exception?.ToString());
+            Assert.That(_view.ImportStatus, Is.EqualTo("正在写入曲库…"));
+            Assert.That(_view.Selected.Entry.Manifest.id, Is.EqualTo("codexbaseline20261101tap"));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void ImportWithoutAManifestReportsFailureAndKeepsTheLibrary(bool isFolder)
@@ -447,6 +465,9 @@ namespace OpenSekai.Tests.EditMode
             public void ShowLoading(string title, string packageDirectory) => Loading = true;
             public void HideLoading() => Loading = false;
             public void SetLoadingMessage(string message) => LoadingMessage = message;
+            internal string ImportStatus { get; private set; }
+            public void ShowImport(string status, Action cancel) => ImportStatus = status;
+            public void HideImport() => ImportStatus = null;
             public void ShowActions(SongPackageItem item, Action export, Action delete) { }
             internal List<string> RefreshedScores { get; } = new List<string>();
             public void RefreshScore(string scoreKey) => RefreshedScores.Add(scoreKey);

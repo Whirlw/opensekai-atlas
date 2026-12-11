@@ -62,6 +62,11 @@ namespace OpenSekai.App.UI
         void ShowLoading(string title, string packageDirectory);
         void HideLoading();
         void SetLoadingMessage(string message);
+
+        /// <summary>Puts the import's progress card over the page, or moves the open one to its next step.</summary>
+        /// <param name="cancel">Null for a step that cannot be stopped.</param>
+        void ShowImport(string status, Action cancel);
+        void HideImport();
         void ShowActions(SongPackageItem item, Action export, Action delete);
     }
 }
