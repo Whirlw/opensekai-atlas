@@ -8,3 +8,995 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
+
+#: Assets/Game/Runtime/OpenSekai.Game/Data/WordingManager.cs
+msgctxt "button"
+msgid "确定"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Game/Data/WordingManager.cs
+msgctxt "button"
+msgid "取消"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Game/Data/WordingManager.cs
+msgctxt "button"
+msgid "重试"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Game/Data/WordingManager.cs
+msgctxt "button"
+msgid "退出"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Game/Data/WordingManager.cs
+msgctxt "button"
+msgid "主页"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Game/Data/WordingManager.cs
+msgctxt "button"
+msgid "返回打歌"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Game/Data/WordingManager.cs
+msgid "玩家 ID"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Game/Data/WordingManager.cs
+msgid ""
+"已暂停。\n"
+"要继续打歌吗？"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Game/Data/WordingManager.cs
+msgid "要从头重新开始这一局吗？"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Game/Data/WordingManager.cs
+msgid ""
+"将中断这一局并返回。\n"
+"确定吗？"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeAboutPanel.cs
+msgid "关于"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeAboutPanel.cs
+#, csharp-format
+msgid "版本 {0}"
+msgstr ""
+
+#. 关于面板的简介，三行，每行约 20 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeAboutPanel.cs
+msgid ""
+"开源下落式音游，支持导入本地曲包。\n"
+"在 Sonolus 搜索谱面、试听或临时游玩。\n"
+"点「下载」将曲包加入曲库，离线也能游玩。"
+msgstr ""
+
+#. 关于面板的出处表，左列标题约 3 个汉字宽，右列一行
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeAboutPanel.cs
+msgid "代码"
+msgstr ""
+
+#. 关于面板的出处表，左列标题约 3 个汉字宽，右列一行
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeAboutPanel.cs
+msgid "字体"
+msgstr ""
+
+#. 关于面板的出处表，左列标题约 3 个汉字宽，右列一行
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeAboutPanel.cs
+msgid "思源黑体 · Noto Sans SC · Barlow Condensed（SIL OFL 1.1）"
+msgstr ""
+
+#. 关于面板的出处表，左列标题约 3 个汉字宽，右列一行
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeAboutPanel.cs
+msgid "音频"
+msgstr ""
+
+#. 关于面板的出处表，左列标题约 3 个汉字宽，右列一行
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeAboutPanel.cs
+msgid "自制音效（CC0）· uisfx「zen」界面音效（CC0）"
+msgstr ""
+
+#. 关于面板的出处表，左列标题约 3 个汉字宽，右列一行
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeAboutPanel.cs
+msgid "美术"
+msgstr ""
+
+#. 关于面板的出处表，左列标题约 3 个汉字宽，右列一行
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeAboutPanel.cs
+msgid "音符皮肤、HUD、特效与图标均为自制或程序生成"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 LIBRARY，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+msgctxt "eyebrow"
+msgid "你的谱面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+msgid "曲库"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+msgid "导入曲包 · 试听音乐 · 开始演奏"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+msgid "进入曲库"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+msgid "最近游玩"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+msgid "曲包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+msgid "次游玩（现有曲包）"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+msgid "曲库为空，导入曲包即可游玩"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+msgid "支持 ZIP / OSKP 曲包与文件夹"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+msgid "还没有游玩记录"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+msgid "从右上角的“导入”开始"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+msgid "挑一首，开始第一次演奏"
+msgstr ""
+
+#. {0} 是「刚刚」「3 小时前」这类相对时间
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+#, csharp-format
+msgid "最近游玩 · {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+msgid "进入社区"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeMultiplayerCard.cs
+msgid "即将推出"
+msgstr ""
+
+#. 多人模式卡片上的功能列表，每行约 16 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeMultiplayerCard.cs
+msgid "好友房间 · 局域网或公网联机"
+msgstr ""
+
+#. 多人模式卡片上的功能列表，每行约 16 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeMultiplayerCard.cs
+msgid "AI 对战 · 晋级挑战 Boss"
+msgstr ""
+
+#. 多人模式卡片上的功能列表，每行约 16 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeMultiplayerCard.cs
+msgid "大赛模式 · 接入 OBS 直播"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 MULTIPLAYER，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeMultiplayerCard.cs
+msgctxt "eyebrow"
+msgid "一起来打"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeMultiplayerCard.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "多人模式"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeMultiplayerCard.cs
+msgid "和朋友联机，挑战 AI，或办一场直播比赛"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeMultiplayerCard.cs
+msgid "等待加入"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 PLAYER，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomePlayerCards.cs
+msgctxt "eyebrow"
+msgid "你的档案"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomePlayerCards.cs
+msgid "个人信息"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomePlayerCards.cs
+msgid "Best 30 谱面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomePlayerCards.cs
+msgid "次游玩"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomePlayerCards.cs
+msgid "档案暂时无法读取"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomePlayerCards.cs
+msgid "未佩戴奖牌"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
+msgid "正在准备…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
+msgid "正在进入…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
+msgid "开局失败，请检查运行日志。"
+msgstr ""
+
+#. 点到还没做的功能时的提示，{0} 是功能名（如「多人模式」）
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
+#, csharp-format
+msgid "{0}还在路上，敬请期待"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
+msgid "再按一次返回键退出"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
+#, csharp-format
+msgid "金币 {0}"
+msgstr ""
+
+#. 首页段位卡片底部的状态胶囊，约 10 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "开始挑战"
+msgstr ""
+
+#. 首页段位卡片底部的状态胶囊，约 10 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
+#, csharp-format
+msgid "{0} 套段位  ·  已通过 {1} 套"
+msgid_plural "{0} 套段位  ·  已通过 {1} 套"
+msgstr[0] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
+msgid "余额读取失败"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
+msgid "刚刚"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
+#, csharp-format
+msgid "{0} 分钟前"
+msgid_plural "{0} 分钟前"
+msgstr[0] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
+#, csharp-format
+msgid "{0} 小时前"
+msgid_plural "{0} 小时前"
+msgstr[0] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
+#, csharp-format
+msgid "{0} 天前"
+msgid_plural "{0} 天前"
+msgstr[0] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeSplash.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "开源下落式音游播放器"
+msgstr ""
+
+#. 首页底部右侧的一行短语，和左侧的标语共享一行
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "社区谱面  ·  离线打歌"
+msgstr ""
+
+#. 首页底部的页签，约 3 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "更多"
+msgstr ""
+
+#. 首页底部的页签，约 3 个汉字宽
+#. 设置面板顶部的页签，约 3 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "游玩"
+msgstr ""
+
+#. 首页底部的页签，约 3 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "个人"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 SERVER，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgctxt "eyebrow"
+msgid "发现新谱面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "服务器"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "浏览社区谱面 · 下载后自动导入"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 RESOURCE PACKS，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgctxt "eyebrow"
+msgid "换一套手感"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "资源包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "音符皮肤 · 打击音效 · 判定与界面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "管理资源"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 DAN，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgctxt "eyebrow"
+msgid "证明你的实力"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "段位"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "多曲连打 · 生命延续 · 段位牌"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 SHOP，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgctxt "eyebrow"
+msgid "花掉你的金币"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "商店"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "头像 · 主题 · 动态背景"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "用金币兑换"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 ACHIEVEMENTS，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgctxt "eyebrow"
+msgid "记录每一步"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "成就"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "练习 · 技巧 · 段位 · 特殊奖牌"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "查看进度"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 CLIPS，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgctxt "eyebrow"
+msgid "专练难点"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "剪辑"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "保存谱面片段 · 套用练习模板"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+msgid "管理剪辑"
+msgstr ""
+
+#. 首页成就卡片底部的状态胶囊，约 10 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+#, csharp-format
+msgid "已解锁 {1} / {2}  ·  {0} 项可解锁"
+msgid_plural "已解锁 {1} / {2}  ·  {0} 项可解锁"
+msgstr[0] ""
+
+#. 首页成就卡片底部的状态胶囊，约 10 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
+#, csharp-format
+msgid "已解锁 {0} / {1}"
+msgstr ""
+
+#. 设置面板顶部的页签，约 3 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "判定"
+msgstr ""
+
+#. 设置面板顶部的页签，约 3 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "画面"
+msgstr ""
+
+#. 设置面板顶部的页签，约 3 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "声音"
+msgstr ""
+
+#. 设置面板顶部的页签，约 3 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "开发"
+msgstr ""
+
+#. 设置项右侧的两段式选择，每段约 6 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "触摸时刻"
+msgstr ""
+
+#. 设置项右侧的两段式选择，每段约 6 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "下一帧(旧式)"
+msgstr ""
+
+#. 设置项右侧的两段式选择，每段约 6 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "按时间顺序"
+msgstr ""
+
+#. 设置项右侧的两段式选择，每段约 6 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "同帧候选(旧式)"
+msgstr ""
+
+#. 开发者追踪选项的开关标签
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "原始触摸（高频）"
+msgstr ""
+
+#. 开发者追踪选项的开关标签
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "按下事件"
+msgstr ""
+
+#. 开发者追踪选项的开关标签
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "常驻通道（高频）"
+msgstr ""
+
+#. 开发者追踪选项的开关标签
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "抬起事件"
+msgstr ""
+
+#. 开发者追踪选项的开关标签
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "长条持握"
+msgstr ""
+
+#. 开发者追踪选项的开关标签
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "长条尾键"
+msgstr ""
+
+#. 开发者追踪选项的开关标签
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "划动"
+msgstr ""
+
+#. 开发者追踪选项的开关标签
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "对象回收"
+msgstr ""
+
+#. 开发者追踪选项的开关标签
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "画面表现"
+msgstr ""
+
+#. 开发者追踪选项的开关标签
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "画面逐帧（高频）"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "设置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "音符"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "长条条身不透明度"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "引导线不透明度"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "同时线"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "判定与分数显示"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "显示准度条"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "准度条高度"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "显示 FAST / LATE"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "显示划键方向提示"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "减法分数"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "舞台"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "舞台大小"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "左右位置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "上下位置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "延迟校准"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "音频延迟"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "音符流速"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "通过预览进行详细设置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "判定方式"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "判定时机"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "多押分配"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "同拍键面优先"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "打歌背景"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "播放 2D MV"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "2D MV 亮度"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "背景亮度"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "背景动态"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "系统"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "帧率上限"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "打歌分辨率"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "播放开场动画"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "识别剪贴板"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "游玩期间关闭自动旋转"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "服务器支持提示"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "跟随系统"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "语言"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "音量"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "音乐音量"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "音效音量"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "界面音量"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "主界面音乐"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "音乐"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "响度平均"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "诊断"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "帧耗时日志"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "判定结果日志"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "音频同步日志"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "测试模式"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "进阶追踪选项"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "调试"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "调试码"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "输入调试码"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "使用"
+msgstr ""
+
+#. 延迟设置的说明弹窗；{0} 是这一项的说明
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+#, csharp-format
+msgid ""
+"{0}\n"
+"\n"
+"设为 0 可取消此项调整。修改从下次开局生效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "延迟采样在退出打歌时保存。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "诊断工具"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "性能 HUD"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "显示触摸点"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "Last 长条标红"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "延迟采样"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "打击音混音采样"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "输入与判定"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "长条与画面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "调试码无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "调试码使用失败，请重试"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+#, csharp-format
+msgid "{0} 项已开启"
+msgid_plural "{0} 项已开启"
+msgstr[0] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogExport.cs
+msgid "导出日志"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "系统日志"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "保留行数"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "导出系统日志"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "导出"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "游玩测试日志"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "保留局数"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "游玩日志"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "还没有游玩日志。开启测试模式后，每次开局记录一份。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "占用空间"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "清空"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+#, csharp-format
+msgid "请输入 1 到 {0} 之间的整数。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "确认清空"
+msgstr ""
+
+#. {0} 是「系统日志」或「游玩测试日志」
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+#, csharp-format
+msgid "再次点击将删除全部{0}。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "读取失败"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "旧版追踪和延迟采样缺少局标识，每个文件按一局计入。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "无法更新日志，请刷新后重试。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "未记录歌曲"
+msgstr ""
+
+#. 填进「正在导出{0}…」「已导出{0}。」里的名词短语
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+#, csharp-format
+msgid "「{0}」的日志"
+msgstr ""
+
+#. 填进「正在导出{0}…」「已导出{0}。」里的名词短语
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "这一局的日志"
+msgstr ""
+
+#. {0} 是「系统日志」或「这一局的日志」这类名词短语
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+#, csharp-format
+msgid "正在导出{0}…"
+msgstr ""
+
+#. {0} 是「系统日志」或「这一局的日志」这类名词短语
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+#, csharp-format
+msgid "已导出{0}。"
+msgstr ""
+
+#. {0} 是系统给出的错误信息，通常是英文
+#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+#, csharp-format
+msgid "导出失败：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewLane.cs
+msgid "跟着节拍点击轨道"
+msgstr ""
+
+#. 延迟设置的说明弹窗正文，约 760 像素宽，可换行
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid ""
+"调整打歌时背景音乐的播放时间。如果音符先到线、鼓点随后才响，可以增大这个值。\n"
+"\n"
+"+30 ms 会让音乐提前 30 毫秒，−30 ms 会让音乐推迟 30 毫秒。打击音仍在触发判定时播放。"
+msgstr ""
+
+#. 延迟设置的说明弹窗正文，约 760 像素宽，可换行
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid ""
+"调整音符到达判定线的时间。如果听到鼓点时音符还在判定线上方，可以增大这个值。\n"
+"\n"
+"+30 ms 会让音符提前 30 毫秒到线，−30 ms 会让音符推迟 30 毫秒到线。"
+msgstr ""
+
+#. 延迟设置的说明弹窗正文，约 760 像素宽，可换行
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid ""
+"移动手动演奏的判定窗口。如果打在节拍上却经常显示 LATE，可以增大这个值；经常显示 FAST 则可以减小。\n"
+"\n"
+"+30 ms 会让判定中心推迟 30 毫秒，−30 ms 会让它提前 30 毫秒。此设置对自动演奏无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "预览调整"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "音符出现位置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "时机"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "画面延迟"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "判定延迟"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "跟着节拍点击右侧轨道。负数为点早，正数为点晚；出现位置越大，音符越晚出现。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "点击误差"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "修正音频延迟"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "取消"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "确定"
+msgstr ""
+
+#. 预览调整里延迟项的说明弹窗；{0} 是这一项的说明
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+#, csharp-format
+msgid ""
+"{0}\n"
+"\n"
+"设为 0 可取消此项调整。点「确定」后保存，从下次开局生效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "尚未点击"
+msgstr ""
+
+#. 跟拍校准的结果，{1} 是平均误差（如 +12.5），约 16 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+#, csharp-format
+msgid "平均 {1} ms · 再点 {0} 次"
+msgid_plural "平均 {1} ms · 再点 {0} 次"
+msgstr[0] ""
+
+#. 跟拍校准的结果，{1} 是平均误差（如 +12.5），约 16 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+#, csharp-format
+msgid "平均 {1} ms · ±{2} · {0} 次"
+msgid_plural "平均 {1} ms · ±{2} · {0} 次"
+msgstr[0] ""

@@ -124,6 +124,13 @@ namespace OpenSekai.Shared.Localization
         /// <summary>English shown as it is in every language: a game term or a stamp, never translated.</summary>
         public static string Keep(string text) => text;
 
+        /// <summary>
+        /// Marks <paramref name="text"/> for extraction and returns it unchanged, for a table that is filled
+        /// before the language is loaded (a static field). Translate it where it is shown, with
+        /// <c>L.T(value)</c>.
+        /// </summary>
+        public static string Mark(string text) => text;
+
         private static string Find(State state, string context, string id, long count, string source, out bool found)
         {
             found = false;

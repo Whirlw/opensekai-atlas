@@ -164,6 +164,17 @@ namespace OpenSekai.App.UI
             SetLetterSpacing(label, spacing);
         }
 
+        /// <summary>
+        /// The small spaced line over a title, its text from <c>L.Eyebrow</c>. In languages not written in
+        /// Chinese characters, kana or hangul it holds a translated subtitle written in normal case, so the
+        /// label shows it in capitals like the English word it replaces.
+        /// </summary>
+        internal static void UseEyebrowFont(TextMeshProUGUI label, float spacing)
+        {
+            UseSpacedCondensedFont(label, spacing);
+            label.fontStyle |= FontStyles.UpperCase;
+        }
+
         /// <summary>Smallest size, as a share of the authored one, <see cref="FitWidth"/> shrinks a label to.</summary>
         internal const float FIT_MIN_RATIO = 0.75f;
 
@@ -338,7 +349,7 @@ namespace OpenSekai.App.UI
 
             // GDI may report localized family names (for example "微软雅黑" on a zh-CN system),
             // so fall back to substring markers in both languages.
-            string[] markers = { "YaHei", "雅黑", "SimHei", "黑体", "MSYH", "DengXian", "等线", "SimSun", "宋体", "Noto Sans SC", "Noto Sans CJK", "Source Han" };
+            string[] markers = { "YaHei", "雅黑", "SimHei", "黑体", "MSYH", "DengXian", "等线", "SimSun", "宋体", "Noto Sans SC", "Noto Sans CJK", "Source Han" }; // l10n-ignore: font family names
             for (int m = 0; m < markers.Length && _cjkFontAsset == null; m++)
             {
                 for (int i = 0; i < installed.Length && _cjkFontAsset == null; i++)

@@ -81,6 +81,7 @@ L.TC("button", "删除")                       // 同一句中文在不同场合
 L.N("{0} 首", "{0} 首", count)               // 需要单复数的语言按 PO 的 Plural-Forms 取
 L.Eyebrow("SERVER", "发现社区谱面")          // 英文点缀，见下文
 L.Keep("FULL COMBO")                         // 有意不翻译的英文
+L.Mark("游玩")                               // 只登记给抽取脚本，原样返回；显示处再 L.T(值)
 ```
 
 - 键是中文原文加上下文。查找是一次 `Dictionary` 查询，翻译表加载后只读，多线程读取安全。
@@ -89,25 +90,26 @@ L.Keep("FULL COMBO")                         // 有意不翻译的英文
 - 上下文单独用 `L.TC`，不做成 `L.T` 的可选参数：`L.T(文本, 字符串参数)` 会和它混淆。
 - 只在搭页面和改状态时调用，不在每帧调用。局内代码开局后关 GC（见 [`live-runtime.md`](../architecture/live-runtime.md)），局内 HUD 需要的文案在开局前取好。
 - Core 不能加载 Unity 资源。Game 的 `LocalizationStartup.Apply` 按设置和系统语言选定语言，从 Resources 读出 PO 文本交给 `L.Load`；`LibraryEntryPoint` 在搭任何页面之前调用它。加载前调用 `L.T` 返回原文。
-- 静态字段初始化器里不能调用 `L.T`，它在语言加载之前就执行了。现有的静态文案数组（如设置面板的 `_tabLabels`）在迁移时改成搭页面时再取。
+- 静态字段初始化器里不能调用 `L.T`，它在语言加载之前就执行了。静态文案数组改成搭页面时再取；数组本身还有别的用处时（如设置面板的 `_tabLabels` 也用来给页签对象起名 `Tab-游玩`，测试按这个名字找），条目改用 `L.Mark` 登记，显示的地方写 `L.T(_tabLabels[i])`。`L.T` 的参数不是字面量时，抽取脚本跳过它，文案要另有 `L.Mark` 登记。
 
 ### 翻译文件
 
 - 源文件放在 `Assets/Game/Resources/Localization/<代码>.po.txt`，中文没有翻译文件。
 - 文件名多带一个 `.txt`：Unity 6 自带的 `LocalizationImporter` 占着 `.po` 扩展名（编辑器自身的界面翻译用），`ScriptedImporter` 注册 `.po` 会被拒绝，导入结果也不是 `TextAsset`。`.txt` 由 Unity 直接导入成 `TextAsset`，内容仍是标准 PO，Poedit 等工具改个扩展名或直接按 PO 打开都行。运行时用 `Resources.Load<TextAsset>("Localization/" + 代码 + ".po")` 读取。这是按运行时算出的名字取资源，需要连同理由加进 `verify-structure.ps1` 的 `Resources.Load` 白名单。
-- 另有 `Assets/Game/Resources/Localization/messages.pot` 作为抽取出的模板，提交进仓库，方便在 diff 里看出这次新增或改了哪些文案。
-- 每条带上下文注释（`#.`），来自代码里紧挨着的 `// L10N:` 注释，写明控件类型和空间，例如 `// L10N: 按钮，约 6 个汉字宽`。机器翻译最需要这一行。
+- 另有 `Tools/l10n/messages.pot` 作为抽取出的模板，提交进仓库，方便在 diff 里看出这次新增或改了哪些文案。它不放在 `Resources` 下：那里的文件会打进安装包，模板运行时用不到。
+- PO 文件和模板在 `.gitattributes` 里固定为 LF，抽取脚本也按 LF 写出、比较时不计换行差异。
+- 每条带上下文注释（`#.`），来自代码里的 `// L10N:` 注释，写明控件类型和空间，例如 `// L10N: 按钮，约 6 个汉字宽`。机器翻译最需要这一行。注释可以写在调用所在语句（或静态字段）的上方、调用正上方（长参数列表里某个参数的上一行），或调用那一行的行尾；一条注释管到同一语句里的所有调用。
 - PO 解析器自己写，只支持用到的子集：`msgctxt`、`msgid`、`msgid_plural`、`msgstr[n]`、`#.` 注释、`#, fuzzy` 标记、文件头的 `Plural-Forms`。`fuzzy` 条目运行时视为缺失。
 
 ### 抽取与 CI
 
-- `Tools/l10n-extract.ps1`：用 Roslyn（`verify-coding-standards.ps1` 已经在用）扫描 `L.T`、`L.N`、`L.Eyebrow` 的字面量参数，生成 `messages.pot`，再合并进各语言 PO。原文改了的条目标为 `fuzzy`，删掉的条目移到文件末尾的废弃区。
+- `Tools/l10n-extract.ps1`（第 2 期已做）：用 Roslyn（`verify-coding-standards.ps1` 已经在用）扫描 `Assets/Game/Runtime` 里 `L.T`、`L.TC`、`L.N`、`L.Eyebrow`、`L.Mark` 的字面量参数（含用 `+` 连接的字面量），生成 `messages.pot`，再合并进各语言 PO（读写和合并在 `Tools/lib/Po.psm1`）。合并照 gettext 的 `msgmerge`：原样还在的条目保留译文；原文改了的条目按同一上下文里最相近的旧原文（编辑距离相似度不低于 0.6）带上旧译文，标为 `fuzzy` 并用 `#|` 记下旧原文；删掉的条目有译文的移到文件末尾的废弃区（`#~`），没译文的直接丢掉。`L.Eyebrow` 的副标题自动带一条说明眉题规则的 `#.`；带参数的条目标 `csharp-format`。插值字符串和非字面量的上下文、复数参数会报错退出。`-Check` 只比较不写入。
 - `verify-structure.ps1` 新增检查：
-  1. **中文字面量棘轮**：统计 `Assets/Game/Runtime` 里没包在 `L.*` 调用里的中文字面量，按目录和 `Tools/l10n-baseline.txt` 比较，只许减少不许增加。日志、内部诊断和测试用 `// l10n-ignore` 行尾注释豁免。迁移完基线归零。
-  2. **模板最新**：`messages.pot` 和代码一致。
-  3. **译文健全**：占位符个数和编号、TMP 富文本标签、首尾空白与原文一致。
-  4. **长度警告**：译文显示宽度超过原文的阈值时给警告，不失败。英语和日语以外的语言不报，避免刷屏。
-  5. **发布门槛**：带 `-Release` 时要求英语和日语没有缺失和 `fuzzy` 条目，接进 [`release.md`](../operations/release.md) 的发布前检查。
+  1. **中文字面量棘轮**（第 0 期）：统计 `Assets/Game/Runtime` 里没包在 `L.*` 调用里的中文字面量，按文件和 `Tools/l10n-baseline.txt` 比较，只许减少不许增加。日志、内部诊断和测试用 `// l10n-ignore` 行尾注释豁免。迁移完基线归零。
+  2. **模板最新**（第 2 期，下同）：`l10n-extract.ps1 -Check` 通过，即 `messages.pot` 和各语言 PO 与代码一致；抽取脚本对 `Tools/fixtures/l10n-extract/` 的样例输出不变。
+  3. **译文健全**：占位符编号、TMP 富文本标签、首尾空白与原文一致。复数条目的单数形式可以不写 `{0}`（如英语的「one file」），其他占位符至少有一个形式用到。
+  4. **长度警告**：译文显示宽度（全角字符算 2）超过原文的 1.6 倍且多出 8 列以上时给警告，不失败。只查英语和日语，避免刷屏。
+  5. **发布门槛**：带 `-Release` 时要求英语和日语没有缺失和 `fuzzy` 条目。第 5 期接进 [`release.md`](../operations/release.md) 的发布前检查。
 - 英文点缀不含中文，棘轮查不到。另加一条 Roslyn 规则：名为 `Eyebrow`、`Caption`、`Status` 的标签，文本参数不能是纯大写英文字面量，必须走 `L.Eyebrow` 或明确标为不翻译的术语（见[不翻译的英文](#不翻译的英文)）。
 
 ### 语言设置与切换
@@ -131,7 +133,7 @@ L.Keep("FULL COMBO")                         // 有意不翻译的英文
 
 ### 排版兜底
 
-- `LibraryWidgets.Label` 已经是不换行加省略号。固定宽度的控件另用 `LibraryUi.FitWidth` 开自动缩小，下限 75%，不够时再省略；第 1 期接上了 `PillButton`（含带图标的按钮）、首页页签和首页卡片标题，第 2 期改到哪页就给哪页的按钮、页签和标题接上。列表行重绑文本频繁，不开自动缩小，只省略，以免违反 [UI 帧预算](../coding-standards/12-ui-frame-budget.md)。
+- `LibraryWidgets.Label` 已经是不换行加省略号。固定宽度的控件另用 `LibraryUi.FitWidth` 开自动缩小，下限 75%，不够时再省略；第 1 期接上了 `PillButton`（含带图标的按钮）、首页页签和首页卡片标题，第 2 期改到哪页就给哪页的按钮、页签和标题接上（第一批：首页卡片的状态胶囊和行动按钮、设置面板的页签）。列表行重绑文本频繁，不开自动缩小，只省略，以免违反 [UI 帧预算](../coding-standards/12-ui-frame-budget.md)。
 - 字距只能走 `LibraryUi` 的接口（CI 已强制）。给中文正文调的字距改用 `LibraryUi.SetTextSpacing`，拉丁和西里尔字母语言里归零；大写点缀和字标继续用 `SetLetterSpacing`，所有语言保留。
 - 一档语言按页截图验收：`Tools/capture-screens.ps1 -Language ja`（或 `en`、`pseudo`）在指定语言下截图，语言还没开放也能用，不读也不改本机保存的语言。三种语言各截一套，对比溢出、截断和对齐。
 
@@ -160,7 +162,8 @@ L.Keep("FULL COMBO")                         // 有意不翻译的英文
   - 是对标题的补充，不复述标题，也不重复卡片下方已有的说明。
   - 英语控制在 3 个词或 24 个字符以内，其他语言按同等长度翻译。
   - PO 里写正常大小写，显示时由控件的 `FontStyles.UpperCase` 转大写。
-- 首页卡片的草拟例子，实施时再统一推敲：
+- 眉题标签用 `LibraryUi.UseEyebrowFont`：在 `UseSpacedCondensedFont` 之外加上 `FontStyles.UpperCase`，副标题因此按大写显示。
+- 首页卡片（第 2 期第一批已按下表接入，副标题原文即 PO 的 `msgid`）：
 
 | 位置 | 英文单词（中日韩显示） | 副标题原文 | 英语译文草案 |
 | --- | --- | --- | --- |
@@ -245,8 +248,8 @@ L.Keep("FULL COMBO")                         // 有意不翻译的英文
 | 期 | 内容 | 验收 |
 | --- | --- | --- |
 | 0（已完成） | ADR 0008；Core 的 `L` 和 PO 解析器；`.po.txt` 译文文件；`LanguageId` 设置和系统语言映射；伪语言；CI 棘轮以当前数量为基线；确认并处理 `WordingManager` | Core 和 EditMode 用例通过；伪语言下能进首页；CI 通过 |
-| 1（已完成） | 思源黑体 JP 子集（改名 OpenSekai Sans JP）与按语言的 fallback；禁则和韩语断行；固定宽度控件的自动缩小；按语言换算字距；`capture-screens.ps1 -Language` | 日语截图字形正确；字体文件增量（约 4.0 MB）已记入 `fonts.md`，安装包实测待下次出包 |
-| 2 | 抽取脚本 `Tools/l10n-extract.ps1` 和 PO 健全检查（第一批之前）；按页面分批抽取：首页与设置 → 曲库 → 服务器与 Sonolus → 材质包 → 档案、成就、段位、商店 → 结算与局内 → 导入与包管理的报错 → Core 的报错。每批同时改拼接和英文点缀 | 每批后棘轮基线下降；伪语言截图没有漏网的中文 |
+| 1（已完成） | 思源黑体 JP 子集（改名 OpenSekai Sans JP）与按语言的 fallback；禁则和韩语断行；固定宽度控件的自动缩小；按语言换算字距；`capture-screens.ps1 -Language` | 日语截图字形正确（2026-12-11 在 Windows 上用 `-Language ja` 截了首页、曲库和设置五页，日志确认用的是 JP 字体，排版无错位）；字体文件增量（约 4.0 MB）已记入 `fonts.md`，安装包实测待下次出包 |
+| 2（进行中） | 抽取脚本 `Tools/l10n-extract.ps1` 和 PO 健全检查（第一批之前，已完成）；按页面分批抽取：首页与设置（已完成，含设置里的延迟预览和日志面板）→ 曲库 → 服务器与 Sonolus → 材质包 → 档案、成就、段位、商店 → 结算与局内 → 导入与包管理的报错 → Core 的报错。每批同时改拼接和英文点缀 | 每批后棘轮基线下降（第一批后 3359 → 3136）；伪语言截图没有漏网的中文 |
 | 3 | 术语表；英语和日语翻译；把日语常用界面文字预烘进 JP 字体图集；一档截图验收 | 英语、日语 100%；截图检查通过 |
 | 4 | 二档语言翻译；Sonolus 语言参数和常量表；`community-ranked.json` 多语言说明；iOS `CFBundleLocalizations`；「改进翻译」入口和 issue 表单 | 二档语言能选、能显示，不崩溃 |
 | 5 | 发布：发布前检查加一档语言完整性门槛；更新 `ui-style-guide.md`、`fonts.md`、`release.md`、`AGENTS.md` | 发布前检查通过 |

@@ -67,13 +67,6 @@
 45 Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanView.cs
 3 Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanWidgets.cs
 5 Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs
-10 Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeAboutPanel.cs
-14 Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
-7 Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeMultiplayerCard.cs
-5 Assets/Game/Runtime/OpenSekai/App/UI/Home/HomePlayerCards.cs
-14 Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
-1 Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeSplash.cs
-29 Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
 6 Assets/Game/Runtime/OpenSekai/App/UI/LibraryActionsPanel.cs
 7 Assets/Game/Runtime/OpenSekai/App/UI/LibraryBrowser.cs
 22 Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
@@ -87,13 +80,9 @@
 24 Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
 34 Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 30 Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
-85 Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
-4 Assets/Game/Runtime/OpenSekai/App/UI/LibraryUi.cs
 11 Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 1 Assets/Game/Runtime/OpenSekai/App/UI/LiveHitClip.cs
 30 Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs
-1 Assets/Game/Runtime/OpenSekai/App/UI/LocalLogExport.cs
-26 Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
 2 Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalGradePicker.cs
 15 Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalLook.cs
 4 Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalPicker.cs
@@ -143,8 +132,6 @@
 1 Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopScreen.cs
 1 Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopStageDemo.cs
 1 Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopView.cs
-1 Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewLane.cs
-26 Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
 2 Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/ChartFileReader.cs
 49 Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
 7 Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushScrollCompiler.cs
