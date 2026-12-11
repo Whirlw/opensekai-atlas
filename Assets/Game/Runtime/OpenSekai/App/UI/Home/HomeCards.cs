@@ -239,6 +239,7 @@ namespace OpenSekai.App.UI
 
             TextMeshProUGUI title = LibraryWidgets.Label(
                 "Title", copyRoot, "曲库", 96f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            LibraryUi.FitWidth(title);
             LibraryWidgets.Place(title.rectTransform, topLeft, topLeft, new Vector2(pad - 4f, -pad - 34f), new Vector2(TEXT_WIDTH, 120f));
 
             _description = LibraryWidgets.Label(
@@ -517,6 +518,7 @@ namespace OpenSekai.App.UI
 
             TextMeshProUGUI titleLabel = LibraryWidgets.Label(
                 "Title", content, title, 54f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            LibraryUi.FitWidth(titleLabel);
             Stretch(titleLabel.rectTransform, pad - 2f, pad + 30f, 72f);
 
             TextMeshProUGUI descriptionLabel = LibraryWidgets.Label(

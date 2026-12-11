@@ -38,13 +38,13 @@
 | 文档截图 | `docs/images/ui-style` | 81 | 6.2 MB | 自制界面与示例封面的截图，不含第三方素材，见[截图工具](screenshot-tools.md#示例工作区) | 现行 |
 | README 宣传 GIF | `docs/images/promo` | 6 | 26.15 MB | 自制，剪自 Open Sekai Atlas 项目宣传片（提交 `40df8e53`、`c799eab7`），仅在项目文档中分发 | 现行 |
 | 应用图标 | `Assets/Graphics/Icons` | 3 | 0.95 MB | 程序生成（`BrandArt`，菜单 `OpenSekai/Brand/Export App Icons`；原 398 B 占位图已删） | 现行 |
-| 字体 | `Assets/Game/Resources/Fonts` | 5 | 32.07 MB | OFL（思源黑体 SC；Barlow Condensed SemiBold，许可见 `BarlowCondensed-OFL.txt`） | 保留 |
+| 字体 | `Assets/Game/Resources/Fonts` | 7 | 36.13 MB | OFL（思源黑体 SC；OpenSekai Sans JP，即思源黑体 JP 的子集修改版，因保留字体名「Source」而改名，说明见 `OFL.txt`；Barlow Condensed SemiBold，许可见 `BarlowCondensed-OFL.txt`） | 保留 |
 | 补字字体 | `Assets/Graphics/Fonts` | 3 | 0.06 MB | OFL（Noto Sans Armenian Bold，取自 notofonts，许可见 `NotoSansArmenian-OFL.txt`）。只把 ֎ 烘进 128×128 的静态 SDF 图集，挂在 TMP Settings 的全局后备字体上，用作真·皆传第 13 级的文字等级；静态图集不引用 ttf，ttf 不进安装包 | 现行 |
 | 代码 | `Assets/Game/Runtime` | 796 | 2.12 MB | MIT | 保留 |
 | Next SEKAI 引擎 | `Assets/Game/Resources/NextSekai` | 4 | 1.8 MB | MIT，Next SEKAI 官方引擎（github.com/Next-SEKAI/sonolus-next-sekai-engine，提交见 `Tools/next-sekai-baseline/upstream.json`）编译出的游玩模式节点与配置，许可见同目录 `LICENSE.txt`，生成方法见[动态舞台基准](next-sekai-baseline.md) | 现行 |
 | 动态舞台测试关卡与基准 | `Tools/fixtures/next-sekai-stage` | — | 3.0 MB | MIT，同一上游仓库自带的 8 张测试关卡及由它生成的基准，许可见同目录 `LICENSE.txt`；只用于测试，不进安装包 | 现行 |
 
-字体 33 MB 与代码 2 MB 按许可保留；主界面音乐按「限本项目」条款随包；其余素材均为自制或 CC0。
+字体 36 MB 与代码 2 MB 按许可保留；主界面音乐按「限本项目」条款随包；其余素材均为自制或 CC0。
 
 ## 维护规则
 

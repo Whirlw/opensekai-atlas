@@ -46,6 +46,7 @@
 | `-Finish` | 最后一个音符判完后的秒数，可多个（拍收尾演出） | — |
 | `-FinishAnimation` | 收尾演出：`allperfect` / `fullcombo` / `clear` / `finish` / `none` | `allperfect` |
 | `-PlainAuto` | 打歌画面显示原始自动游玩（AUTO、不计连击），不加时显示 PERFECT + 连击 | 关 |
+| `-Language` | 所有截图用哪种界面语言：`en` / `ja` / `zh-Hant` / `ko` / `es` / `pt-BR` / `fr` / `de` / `it` / `ru` / `id` / `vi` / `pseudo`。语言还没开放也能用，用来提前检查字体和排版。只在本次运行里生效，不读也不改本机保存的语言 | 简体中文 |
 | `-Theme` | 所有截图用哪套界面主题：`sakura` / `mint` / `amber` / `abyss` / `dusk` / `crimson` / `graphite` / `midnight` / `facet` / `block` / `ticket` / `leaf`。只在本次运行里生效，不读也不改本机保存的主题 | 默认外观 |
 | `-Library` | 拍曲库页 | 关 |
 | `-Settings` | 拍设置页的六个标签页：`settings.png`（游玩）和 `settings-timing` / `-display` / `-sound` / `-developer` / `-logs` | 关 |

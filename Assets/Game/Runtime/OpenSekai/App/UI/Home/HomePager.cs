@@ -99,6 +99,7 @@ namespace OpenSekai.App.UI
                 TextMeshProUGUI label = LibraryWidgets.Label("Label", hit.transform, names[i], fontSize, LibraryTheme.Colors.TextMuted,
                     FontStyles.Bold, TextAlignmentOptions.Center);
                 LibraryUi.Stretch(label.rectTransform);
+                LibraryUi.FitWidth(label);
                 _labels[i] = label;
             }
         }

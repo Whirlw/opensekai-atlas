@@ -518,7 +518,7 @@ namespace OpenSekai.App.UI
             _startButton.interactable = _playable;
             string unavailableReason = item.StatusText;
             _startLabel.text = _playable ? "开始演奏" : "无法演奏 · " + unavailableReason;
-            _startLabel.fontSize = _playable ? 28f : 24f;
+            LibraryUi.SetFontSize(_startLabel, _playable ? 28f : 24f);
             LibraryWidgets.Inset(_startLabel.rectTransform, _playable ? 40f : 0f, 0f, 0f, 0f);
             _startIcon.enabled = _playable;
             ApplyAccent();

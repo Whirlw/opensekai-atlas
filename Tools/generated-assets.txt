@@ -38,3 +38,5 @@
 6ec9983d3d0363b51322e4fa6acd728a51fce0ee69bbe729ecbb0ddfafb6a87b  6651  Assets/Graphics/Resources/font/SourceHanSansSC-Medium SDF_Base.asset
 f17dc582970a668b0d4b04148905ad1b0510488e37b61bf76393f410a806c96a  8959788  Assets/Graphics/Resources/font/SourceHanSansSC-Medium SDF_Dynamic.asset
 f53586850a70c4f308e7e71b99b63881a49f38de4bd40f4edb7fe7ae6ecf8a52  9748  Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF - Fallback.asset
+cefca533612a3648ee6d24636ba0cba738c9a2eb3ad4b180a007265347f9ffe0  6502  Assets/Graphics/Resources/font/OpenSekaiSansJP-Bold SDF_Dynamic.asset
+51a9c089a908cbbbb521477020e1020c1c327f36745bc8cf3b173d6c88e06272  6508  Assets/Graphics/Resources/font/OpenSekaiSansJP-Medium SDF_Dynamic.asset

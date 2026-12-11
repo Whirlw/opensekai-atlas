@@ -1,4 +1,5 @@
 using System;
+using OpenSekai.Shared.Localization;
 using Sekai;
 using TMPro;
 using UnityEngine;
@@ -23,8 +24,6 @@ namespace OpenSekai.Shared.UI
         private static Color32 AccentColor => UiTheme.Current.Accent;
         private static Color32 SongColor => UiTheme.Current.TextSecondary;
 
-        private static TMP_FontAsset _font;
-        private static bool _fontResolved;
 
         private Action _onResume;
         private Action _onRetry;
@@ -228,19 +227,8 @@ namespace OpenSekai.Shared.UI
         /// </summary>
         private static TMP_FontAsset ResolveFont()
         {
-            if (_fontResolved)
-            {
-                return _font;
-            }
-
-            _fontResolved = true;
-            _font = ResourceCatalog.MediumDynamicFont.Load();
-            if (_font == null)
-            {
-                _font = ResourceCatalog.BoldDynamicFont.Load();
-            }
-
-            return _font;
+            // Asked each time the layer is built: the language, and with it the font, can change between lives.
+            return LanguageFonts.Dynamic(false) ?? LanguageFonts.Dynamic(true);
         }
     }
 }

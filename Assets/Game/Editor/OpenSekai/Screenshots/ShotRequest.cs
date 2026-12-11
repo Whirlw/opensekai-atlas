@@ -28,6 +28,12 @@ namespace OpenSekai.EditorTools.Screenshots
         /// </summary>
         public string theme;
 
+        /// <summary>
+        /// The interface language every shot is taken in, as a <c>Languages</c> code (ja, en, pseudo…); empty for
+        /// the player's own. Works before the language is offered, so its fonts and layout can be checked early.
+        /// </summary>
+        public string language;
+
         /// <summary>Quit the editor when done (used when the script launched the editor itself).</summary>
         public bool quitWhenDone;
 

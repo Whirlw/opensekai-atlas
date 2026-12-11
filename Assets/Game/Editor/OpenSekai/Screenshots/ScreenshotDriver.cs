@@ -170,15 +170,24 @@ namespace OpenSekai.EditorTools.Screenshots
                 throw new InvalidOperationException("No theme is called " + _request.theme + ".");
             }
 
+            if (!string.IsNullOrEmpty(_request.language) && OpenSekai.Shared.Localization.Languages.Find(_request.language) == null)
+            {
+                throw new InvalidOperationException("No language has the code " + _request.language + ".");
+            }
+
             yield return WaitForLibrary();
-            if (string.IsNullOrEmpty(_request.theme)) yield break;
-            // Held for the whole run, lives included; the pages built so far are built again in it.
-            UiThemeCatalog.Pin(_request.theme);
+            bool themed = !string.IsNullOrEmpty(_request.theme);
+            bool translated = !string.IsNullOrEmpty(_request.language);
+            if (!themed && !translated) yield break;
+            // Held for the whole run, lives included; the pages built so far are built again in them.
+            if (themed) UiThemeCatalog.Pin(_request.theme);
+            if (translated) OpenSekai.Shared.Localization.LocalizationStartup.Pin(_request.language);
             HomeScreen.Current.Rebuild();
             yield return null;
             yield return null;
             yield return WaitForLibrary();
-            Log("theme " + _request.theme);
+            if (themed) Log("theme " + _request.theme);
+            if (translated) Log("language " + _request.language);
         }
 
         /// <summary>Runs <paramref name="body"/> with its nested steps; an exception ends it and goes to <paramref name="failed"/>.</summary>

@@ -82,8 +82,8 @@ namespace OpenSekai.App.UI
             Button button = LibraryWidgets.PillButton(name, parent, label, onClick, width, height, background, foreground,
                 fontSize, FontStyles.Bold, sound);
             TextMeshProUGUI text = button.GetComponentInChildren<TextMeshProUGUI>();
-            float textWidth = Mathf.Ceil(text.GetPreferredValues(label).x);
             float iconSize = height * 0.36f;
+            float textWidth = LabelWidth(text, label, width - iconSize - 10f, height);
             float total = iconSize + 10f + textWidth;
             Image glyph = LibraryWidgets.Icon(button.transform, icon, foreground, iconSize);
             glyph.name = "Glyph";
@@ -120,6 +120,13 @@ namespace OpenSekai.App.UI
             return button;
         }
 
+        /// <summary>
+        /// The label's natural width, capped to what the pill leaves it: a longer one (a translation) shrinks into
+        /// that room (<see cref="LibraryUi.FitWidth"/>) instead of running past the pill's ends.
+        /// </summary>
+        private static float LabelWidth(TextMeshProUGUI text, string label, float room, float height) =>
+            Mathf.Min(Mathf.Ceil(text.GetPreferredValues(label).x), room - height * 0.6f);
+
         /// <summary>Recolors and relabels a <see cref="LabelledButton"/>.</summary>
         internal static void SetLabelledButton(Button button, string label, LibraryIcon? icon, Color32 background, Color32 foreground)
         {
@@ -135,9 +142,11 @@ namespace OpenSekai.App.UI
                 height = ((RectTransform)button.transform).sizeDelta.y;
             }
 
-            float textWidth = Mathf.Ceil(text.GetPreferredValues(label).x);
             float iconSize = height * 0.36f;
             bool hasIcon = glyph != null && icon.HasValue;
+            float width = ((RectTransform)button.transform).rect.width;
+            if (width <= 0f) width = ((RectTransform)button.transform).sizeDelta.x;
+            float textWidth = LabelWidth(text, label, hasIcon ? width - iconSize - 10f : width, height);
             if (glyph != null)
             {
                 glyph.enabled = hasIcon;

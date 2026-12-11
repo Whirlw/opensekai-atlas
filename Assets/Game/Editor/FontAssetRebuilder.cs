@@ -39,6 +39,11 @@ namespace OpenSekai.EditorTools
         private const string NEW_BOLD_BASE = ASSET_FOLDER + "/SourceHanSansSC-Bold SDF_Base.asset";
         private const string NEW_BOLD_DYNAMIC = ASSET_FOLDER + "/SourceHanSansSC-Bold SDF_Dynamic.asset";
 
+        private const string JP_MEDIUM_FONT_PATH = FONT_FOLDER + "/OpenSekaiSansJP-Medium.otf";
+        private const string JP_BOLD_FONT_PATH = FONT_FOLDER + "/OpenSekaiSansJP-Bold.otf";
+        private const string JP_MEDIUM_DYNAMIC = ASSET_FOLDER + "/OpenSekaiSansJP-Medium SDF_Dynamic.asset";
+        private const string JP_BOLD_DYNAMIC = ASSET_FOLDER + "/OpenSekaiSansJP-Bold SDF_Dynamic.asset";
+
         [MenuItem("OpenSekai/Dev/Fonts/Bake Library Glyphs")]
         public static void BakeLibraryGlyphs()
         {
@@ -138,6 +143,26 @@ namespace OpenSekai.EditorTools
 
             Debug.Log("[FontRebuild] created fonts:\n" + Describe(NEW_MEDIUM_BASE) + Describe(NEW_MEDIUM_DYNAMIC) +
                       Describe(NEW_BOLD_BASE) + Describe(NEW_BOLD_DYNAMIC));
+        }
+
+        /// <summary>
+        /// Builds the Japanese fonts a Japanese interface puts in front of SC (<c>LanguageFonts</c>).
+        /// They ship cold: a 1x1 atlas, glyphs added at run time like a song title's. The source OTFs come
+        /// from Tools/subset-ui-font.ps1 and hold no Latin, so Latin text keeps resolving to the SC atlas.
+        /// </summary>
+        [MenuItem("OpenSekai/Dev/Fonts/Build Japanese Assets")]
+        public static void BuildJapaneseAssets()
+        {
+            Font medium = LoadFont(JP_MEDIUM_FONT_PATH);
+            Font bold = LoadFont(JP_BOLD_FONT_PATH);
+            using (GeneratedAssetSaveGuard.AllowSaves())
+            {
+                CreateMatchingFontAsset(medium, JP_MEDIUM_DYNAMIC, "OpenSekaiSansJP-Medium SDF_Dynamic", NEW_MEDIUM_DYNAMIC);
+                CreateMatchingFontAsset(bold, JP_BOLD_DYNAMIC, "OpenSekaiSansJP-Bold SDF_Dynamic", NEW_BOLD_DYNAMIC);
+                AssetDatabase.Refresh();
+            }
+
+            Debug.Log("[FontRebuild] created fonts:\n" + Describe(JP_MEDIUM_DYNAMIC) + Describe(JP_BOLD_DYNAMIC));
         }
 
         [MenuItem("OpenSekai/Dev/Fonts/Remap References And Delete Rodin")]
@@ -268,6 +293,56 @@ namespace OpenSekai.EditorTools
 
             EditorUtility.SetDirty(asset);
             // Save only this rebake while the guard is lifted. Other fonts may have pending TMP glyphs.
+            AssetDatabase.SaveAssetIfDirty(asset);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+        }
+
+        /// <summary>
+        /// A cold dynamic asset with the sampling and line metrics of <paramref name="templatePath"/>, so a
+        /// line mixing both fonts keeps one baseline and the same line height as the SC interface.
+        /// </summary>
+        private static void CreateMatchingFontAsset(Font source, string path, string assetName, string templatePath)
+        {
+            TMP_FontAsset template = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(templatePath);
+            if (template == null)
+            {
+                throw new InvalidOperationException("Template font asset not found: " + templatePath);
+            }
+
+            if (File.Exists(path))
+            {
+                AssetDatabase.DeleteAsset(path);
+            }
+
+            TMP_FontAsset asset = TMP_FontAsset.CreateFontAsset(
+                source,
+                (int)template.faceInfo.pointSize,
+                template.atlasPadding,
+                UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,
+                template.atlasWidth,
+                template.atlasHeight,
+                AtlasPopulationMode.Dynamic,
+                true);
+            if (asset == null)
+            {
+                throw new InvalidOperationException("TMP_FontAsset.CreateFontAsset returned null for " + source.name);
+            }
+
+            UnityEngine.TextCore.FaceInfo face = template.faceInfo;
+            face.familyName = asset.faceInfo.familyName;
+            face.styleName = asset.faceInfo.styleName;
+            asset.faceInfo = face;
+            asset.name = assetName;
+            asset.material.name = assetName + " Material";
+            AssetDatabase.CreateAsset(asset, path);
+            AssetDatabase.AddObjectToAsset(asset.material, asset);
+            for (int i = 0; i < asset.atlasTextures.Length; i++)
+            {
+                asset.atlasTextures[i].name = assetName + " Atlas " + i;
+                AssetDatabase.AddObjectToAsset(asset.atlasTextures[i], asset);
+            }
+
+            EditorUtility.SetDirty(asset);
             AssetDatabase.SaveAssetIfDirty(asset);
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
         }

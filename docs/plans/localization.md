@@ -120,20 +120,20 @@ L.Keep("FULL COMBO")                         // 有意不翻译的英文
 
 ### 字体
 
-- **日语**加思源黑体 JP。SC 能显示假名和大多数汉字，但汉字用的是简体中文的字形（「直」「骨」「角」等明显不同），日本玩家一眼能看出来。
-  - 用 `Tools/subset-ui-font.ps1` 裁成 JIS 第一、第二水准汉字加假名和常用符号，预计每个字重 4 MB 左右，两个字重约 8 MB，实施时实测后写进 [`fonts.md`](../reference/fonts.md)。
-  - 曲名里超出子集的字交给 SC 兜底。
-- **按语言调换 fallback 顺序**：日语界面 JP 在前、SC 在后；其他语言 SC 在前、JP 在后。中文界面里日文曲名的汉字仍用 SC 字形，和现在一样。
+- **日语**加思源黑体 JP 的子集。SC 能显示假名和大多数汉字，但汉字用的是简体中文的字形（「直」「骨」「角」等明显不同），日本玩家一眼能看出来。
+  - 第 1 期已做：`Tools/subset-ui-font.ps1` 裁成 JIS X 0208（两级汉字、假名、全角标点和符号）加半角片假名，不含拉丁字母，每个字重约 2 MB，两个字重合计约 4.0 MB。「Source」是保留字体名，子集改名为 OpenSekai Sans JP。细节见 [`fonts.md`](../reference/fonts.md#日语字形)。
+  - 曲名里超出子集的字交给 SC 兜底；拉丁字母本来就不在子集里，也由 SC 画。
+- **fallback 顺序**：日语界面 JP 在前、SC 在后；其他语言只用 SC，不加载 JP（SC 已经覆盖它们要显示的字）。中文界面里日文曲名的汉字仍用 SC 字形，和现在一样。
 - **繁体中文**沿用 SC 的字形，和台湾、香港的标准写法有细微差别，二档接受。
 - **韩语**用 SC 里的韩文字形，不加字体。
 - **拉丁字母**用思源黑体自带的拉丁字形（基于 Source Sans）。Barlow Condensed 覆盖西欧拉丁字母和越南语，不含西里尔字母，俄语的英文点缀和数字标签会回退到思源黑体，风格不一致，二档接受。
-- **断行**：确认 TMP Settings 的行首、行尾禁则字符覆盖日语（`。`、`、`、`ー`、小写假名等）。韩语界面打开 `m_UseModernHangulLineBreakingRules`（按词断行）。
+- **断行**：TMP 的禁则字符已覆盖日语（`。`、`、`、`ー`、小写假名等），第 1 期补了 `ゝゞ‥…`。韩语界面打开 `useModernHangulLineBreakingRules`（按词断行），由 `LocalizationStartup` 随语言切换。
 
 ### 排版兜底
 
-- `LibraryWidgets.Label` 已经是不换行加省略号。另在按钮、页签、卡片标题这些固定宽度的控件上开自动缩小，下限 75%，不够时再省略。列表行重绑文本频繁，不开自动缩小，只省略，以免违反 [UI 帧预算](../coding-standards/12-ui-frame-budget.md)。
-- 字距只能走 `LibraryUi.SetLetterSpacing`（CI 已强制）。中文界面的字距是给汉字调的，在这里按语言的文字系统换算：拉丁和西里尔字母正文字距归零，大写点缀保留。
-- 一档语言按页截图验收：给 `Tools/capture-screens.ps1` 加 `-Language` 参数，三种语言各截一套，对比溢出、截断和对齐。
+- `LibraryWidgets.Label` 已经是不换行加省略号。固定宽度的控件另用 `LibraryUi.FitWidth` 开自动缩小，下限 75%，不够时再省略；第 1 期接上了 `PillButton`（含带图标的按钮）、首页页签和首页卡片标题，第 2 期改到哪页就给哪页的按钮、页签和标题接上。列表行重绑文本频繁，不开自动缩小，只省略，以免违反 [UI 帧预算](../coding-standards/12-ui-frame-budget.md)。
+- 字距只能走 `LibraryUi` 的接口（CI 已强制）。给中文正文调的字距改用 `LibraryUi.SetTextSpacing`，拉丁和西里尔字母语言里归零；大写点缀和字标继续用 `SetLetterSpacing`，所有语言保留。
+- 一档语言按页截图验收：`Tools/capture-screens.ps1 -Language ja`（或 `en`、`pseudo`）在指定语言下截图，语言还没开放也能用，不读也不改本机保存的语言。三种语言各截一套，对比溢出、截断和对齐。
 
 ### 文案写法规范
 
@@ -245,9 +245,9 @@ L.Keep("FULL COMBO")                         // 有意不翻译的英文
 | 期 | 内容 | 验收 |
 | --- | --- | --- |
 | 0（已完成） | ADR 0008；Core 的 `L` 和 PO 解析器；`.po.txt` 译文文件；`LanguageId` 设置和系统语言映射；伪语言；CI 棘轮以当前数量为基线；确认并处理 `WordingManager` | Core 和 EditMode 用例通过；伪语言下能进首页；CI 通过 |
-| 1 | 思源黑体 JP 子集与按语言的 fallback；禁则和韩语断行；固定宽度控件的自动缩小；按语言换算字距；`capture-screens.ps1 -Language` | 日语截图字形正确；包体增量记入 `fonts.md` |
+| 1（已完成） | 思源黑体 JP 子集（改名 OpenSekai Sans JP）与按语言的 fallback；禁则和韩语断行；固定宽度控件的自动缩小；按语言换算字距；`capture-screens.ps1 -Language` | 日语截图字形正确；字体文件增量（约 4.0 MB）已记入 `fonts.md`，安装包实测待下次出包 |
 | 2 | 抽取脚本 `Tools/l10n-extract.ps1` 和 PO 健全检查（第一批之前）；按页面分批抽取：首页与设置 → 曲库 → 服务器与 Sonolus → 材质包 → 档案、成就、段位、商店 → 结算与局内 → 导入与包管理的报错 → Core 的报错。每批同时改拼接和英文点缀 | 每批后棘轮基线下降；伪语言截图没有漏网的中文 |
-| 3 | 术语表；英语和日语翻译；一档截图验收 | 英语、日语 100%；截图检查通过 |
+| 3 | 术语表；英语和日语翻译；把日语常用界面文字预烘进 JP 字体图集；一档截图验收 | 英语、日语 100%；截图检查通过 |
 | 4 | 二档语言翻译；Sonolus 语言参数和常量表；`community-ranked.json` 多语言说明；iOS `CFBundleLocalizations`；「改进翻译」入口和 issue 表单 | 二档语言能选、能显示，不崩溃 |
 | 5 | 发布：发布前检查加一档语言完整性门槛；更新 `ui-style-guide.md`、`fonts.md`、`release.md`、`AGENTS.md` | 发布前检查通过 |
 

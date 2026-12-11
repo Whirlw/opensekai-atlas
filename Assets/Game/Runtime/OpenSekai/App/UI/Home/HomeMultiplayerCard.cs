@@ -61,6 +61,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(eyebrow.rectTransform, topLeft, topLeft, new Vector2(pad, -pad + 4f), new Vector2(TEXT_WIDTH - pad, 30f));
 
             TextMeshProUGUI title = LibraryWidgets.Label("Title", content, "多人模式", 96f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            LibraryUi.FitWidth(title);
             LibraryWidgets.Place(title.rectTransform, topLeft, topLeft, new Vector2(pad - 4f, -pad - 34f), new Vector2(TEXT_WIDTH, 120f));
 
             TextMeshProUGUI description = LibraryWidgets.Label(

@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 
 namespace OpenSekai.Shared.Localization
@@ -22,15 +23,48 @@ namespace OpenSekai.Shared.Localization
         /// </summary>
         public static LanguageInfo Apply(string savedLanguage)
         {
+            LanguageInfo language = IsPinned ? L.Language : Resolve(savedLanguage);
+            Use(language);
+            return language;
+        }
+
+        /// <summary>
+        /// True while a tool holds the language (<see cref="Pin"/>): the saved choice is not applied over it.
+        /// </summary>
+        public static bool IsPinned { get; private set; }
+
+        /// <summary>
+        /// Puts the interface in <paramref name="code"/> for a tool (screenshots), whether or not the language
+        /// is offered yet, and keeps it there until play mode ends. The player's choice is neither read nor changed.
+        /// </summary>
+        public static void Pin(string code)
+        {
+            LanguageInfo language = Languages.Find(code);
+            if (language == null)
+            {
+                throw new System.ArgumentException("No language has the code " + code + ".", nameof(code));
+            }
+
+            IsPinned = true;
+            Use(language);
+        }
+
+        /// <summary>Releases a <see cref="Pin"/>; the next <see cref="Apply"/> follows the saved choice again.</summary>
+        internal static void Unpin() => IsPinned = false;
+
+        private static void Use(LanguageInfo language)
+        {
             if (!_logging)
             {
                 _logging = true;
                 L.Warned += message => Debug.LogWarning("[Localization] " + message);
             }
 
-            LanguageInfo language = Resolve(savedLanguage);
             if (language != L.Language) L.Load(language, Read);
-            return language;
+            // Also when the language stays: an editor play session can start with the last one's fonts linked.
+            LanguageFonts.Relink();
+            // Korean breaks between words, as Latin text does; the other CJK languages between characters.
+            TMP_Settings.useModernHangulLineBreakingRules = language.Code == "ko";
         }
 
         /// <summary>The language <paramref name="savedLanguage"/> leads to on this device, without loading it.</summary>
@@ -48,6 +82,7 @@ namespace OpenSekai.Shared.Localization
         {
             // Play mode can start without a domain reload; begin each run in the source language as a player would.
             L.Reset();
+            IsPinned = false;
         }
     }
 }

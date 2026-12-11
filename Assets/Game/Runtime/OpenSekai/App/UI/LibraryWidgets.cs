@@ -139,6 +139,7 @@ namespace OpenSekai.App.UI
 
             TextMeshProUGUI text = Label("Label", image.transform, label, fontSize, foreground, style, TextAlignmentOptions.Center);
             LibraryUi.Stretch(text.rectTransform);
+            LibraryUi.FitWidth(text);
             LibraryPressFeedback.Attach(image.gameObject);
             return button;
         }

@@ -56,6 +56,9 @@
 #   -Clean        Hide the dan-award caption and buttons.
 #   -Theme        Interface theme every shot is taken in: sakura|mint|amber|abyss|dusk|crimson|graphite|midnight|
 #                 facet|block|ticket|leaf. The player's own choice is neither read nor changed.
+#   -Language     Interface language every shot is taken in: en|ja|zh-Hant|ko|es|pt-BR|fr|de|it|ru|id|vi|pseudo
+#                 (zh-Hans is the default). Works before a language is offered, to check its fonts and layout.
+#                 The player's own choice is neither read nor changed.
 #   -Package      Package to play: id, folder name (or part of it), title, or a folder path.
 #                 Installed packages are searched first, then Tools/fixtures.
 #   -Difficulty   easy|normal|hard|expert|master|append; overrides the package's own (badge colours etc.).
@@ -146,6 +149,7 @@ param(
     [switch]$All,
     [switch]$PlainAuto,
     [string]$Theme,
+    [string]$Language,
     [int]$Width = 2800,
     [int]$Height = 1272,
     [string]$OutDir,
@@ -299,6 +303,7 @@ if ($Request) {
     $requestPath = Join-Path $requestDir "request-$stamp.json"
     $body = @{ outDir = $OutDir; width = $Width; height = $Height; shots = @($shots) }
     if ($Theme) { $body.theme = $Theme }
+    if ($Language) { $body.language = $Language }
     $body | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $requestPath -Encoding UTF8
 }
 
