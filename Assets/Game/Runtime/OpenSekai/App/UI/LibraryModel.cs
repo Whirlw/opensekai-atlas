@@ -101,6 +101,16 @@ namespace OpenSekai.App.UI
         private const string CLEAR_FAILED = "未通关";
         private const string CLEAR_UNPLAYED = "未游玩";
 
+        /// <summary>Stands in for everything about the 随机 entry.</summary>
+        internal const string UNKNOWN = "???";
+
+        /// <summary>
+        /// The 随机 entry at the end of the library's list. It is no package (it has no entry): its details are
+        /// all question marks, and starting it plays a song drawn from the list.
+        /// </summary>
+        internal static readonly SongPackageItem Random =
+            new SongPackageItem(null, default, true, true, true, false, default);
+
         private static readonly string[] _difficultyOrder = { "EASY", "NORMAL", "HARD", "EXPERT", "MASTER", "APPEND" };
         private static readonly string[] _levelOrder = { LEVEL_LOW, LEVEL_MID, LEVEL_HIGH, LEVEL_NONE };
         private static readonly string[] _rankOrder = { ChartRankLookup.RANKED, ChartRankLookup.UNRANKED, ChartRankLookup.PENDING };
@@ -229,8 +239,15 @@ namespace OpenSekai.App.UI
             return new LibraryListing(items.Count, matches.Count, groups, selectedGroup, visible);
         }
 
+        internal static bool IsRandom(SongPackageItem item) => ReferenceEquals(item, Random);
+
         internal static string BuildTitle(SongPackageItem item)
         {
+            if (IsRandom(item))
+            {
+                return "随机";
+            }
+
             SongPackageManifest manifest = item.Entry?.Manifest;
             if (manifest == null)
             {
@@ -242,6 +259,11 @@ namespace OpenSekai.App.UI
         /// <summary>Second line of a row: who sings and who charted, or what is missing.</summary>
         internal static string BuildMeta(SongPackageItem item)
         {
+            if (IsRandom(item))
+            {
+                return UNKNOWN + " · 谱面作者 " + UNKNOWN;
+            }
+
             if (!IsPlayable(item))
             {
                 return item.StatusText + "，无法演奏";
@@ -268,6 +290,11 @@ namespace OpenSekai.App.UI
 
         internal static string DifficultyLabel(SongPackageItem item)
         {
+            if (IsRandom(item))
+            {
+                return UNKNOWN;
+            }
+
             string type = item.Entry?.Manifest?.musicDifficultyType;
             return string.IsNullOrWhiteSpace(type) ? UNKNOWN_DIFFICULTY : type.ToUpperInvariant();
         }
@@ -275,6 +302,13 @@ namespace OpenSekai.App.UI
         internal static int PlayLevelOf(SongPackageItem item)
         {
             return item?.Entry?.Manifest != null ? item.Entry.Manifest.playLevel : 0;
+        }
+
+        /// <summary>The level as a cell shows it.</summary>
+        internal static string LevelLabel(SongPackageItem item)
+        {
+            int level = PlayLevelOf(item);
+            return IsRandom(item) ? "??" : level > 0 ? level.ToString() : "—";
         }
 
         /// <summary>Short clear badge for a cell: AP, FC or nothing.</summary>

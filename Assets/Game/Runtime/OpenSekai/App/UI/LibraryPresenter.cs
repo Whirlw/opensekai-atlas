@@ -42,7 +42,9 @@ namespace OpenSekai.App.UI
         private LibraryViewMode _viewMode = LibraryViewMode.List;
         private CancellationTokenSource _playbackCts;
         private CancellationTokenSource _importCts;
+        private readonly Func<int, int> _draw;
         private bool _isStartingPlayback;
+        private bool _drawing;
         private bool _disposed;
 
         /// <param name="view">The page to draw on.</param>
@@ -53,6 +55,7 @@ namespace OpenSekai.App.UI
         /// <param name="loudness">Measures songs left without a loudness after each reload; none when null.</param>
         /// <param name="persistBrowsePreferences">Whether to read and write this device's library preferences.</param>
         /// <param name="searchPause">Waits out a pause in typing; <see cref="SEARCH_PAUSE_MS"/> of real time by default.</param>
+        /// <param name="draw">Which of this many songs 随机 plays, from 0; random by default.</param>
         internal LibraryPresenter(
             ILibraryView view,
             SongPackageManager packages,
@@ -61,7 +64,8 @@ namespace OpenSekai.App.UI
             Action reloadHistory = null,
             LibraryLoudnessScanner loudness = null,
             bool persistBrowsePreferences = false,
-            Func<CancellationToken, UniTask> searchPause = null)
+            Func<CancellationToken, UniTask> searchPause = null,
+            Func<int, int> draw = null)
         {
             _view = view;
             _packages = packages;
@@ -70,6 +74,7 @@ namespace OpenSekai.App.UI
             _reloadHistory = reloadHistory ?? (() => CustomMusicScorePlayHistoryStorage.ReloadSummaries());
             _loudness = loudness;
             _persistBrowsePreferences = persistBrowsePreferences;
+            _draw = draw ?? new System.Random().Next;
             _searchPause = searchPause ??
                 (token => UniTask.Delay(SEARCH_PAUSE_MS, DelayType.Realtime, PlayerLoopTiming.Update, token));
             if (_persistBrowsePreferences)
@@ -413,9 +418,13 @@ namespace OpenSekai.App.UI
         {
             // Whatever redraws now already filters by the latest text.
             CancelPendingSearch();
+            // The song being drawn may have just left the list.
+            if (_drawing) OnCancelPlayback();
             _listing = _model.Build(_items, _history);
-            _selected = KeepSelection(_listing.Items, _selected);
-            _view.Render(new LibraryViewState(_listing, _model.GroupKey, _model.SortKey, _model.SortDirection, _viewMode, _selected, _history));
+            bool offersRandom = PlayableItems().Count > 0;
+            if (!offersRandom || !LibraryModel.IsRandom(_selected)) _selected = KeepSelection(_listing.Items, _selected);
+            _view.Render(new LibraryViewState(
+                _listing, _model.GroupKey, _model.SortKey, _model.SortDirection, _viewMode, _selected, _history, offersRandom));
         }
 
         /// <summary>
@@ -668,12 +677,67 @@ namespace OpenSekai.App.UI
 
         internal void StartPlayback(SongPackageItem item, bool isAuto)
         {
+            if (!_isStartingPlayback && LibraryModel.IsRandom(item))
+            {
+                DrawAndPlayAsync(isAuto).Forget();
+                return;
+            }
+
             if (_isStartingPlayback || item?.Entry == null)
             {
                 return;
             }
 
             StartPlayback(item.Entry.RootDirectory, LibraryModel.BuildTitle(item), isAuto);
+        }
+
+        /// <summary>The songs 随机 draws from: what the list shows now, so a search or a group narrows them.</summary>
+        private List<SongPackageItem> PlayableItems()
+        {
+            var playable = new List<SongPackageItem>();
+            foreach (SongPackageItem item in _listing.Items)
+            {
+                if (LibraryModel.IsPlayable(item)) playable.Add(item);
+            }
+
+            return playable;
+        }
+
+        /// <summary>Draws a song, lets the list spin to it, and plays it.</summary>
+        private async UniTaskVoid DrawAndPlayAsync(bool isAuto)
+        {
+            List<SongPackageItem> playable = PlayableItems();
+            if (playable.Count == 0)
+            {
+                return;
+            }
+
+            SongPackageItem pick = playable[_draw(playable.Count)];
+            _playbackCts?.Dispose();
+            _playbackCts = new CancellationTokenSource();
+            _isStartingPlayback = _drawing = true;
+            // Decoding a song to measure it would make the list stutter.
+            _loudness?.Stop();
+            try
+            {
+                _view.SetStatus("正在随机抽取…");
+                await _view.SpinToAsync(pick, _playbackCts.Token);
+                _drawing = false;
+            }
+            catch (Exception exception)
+            {
+                _isStartingPlayback = _drawing = false;
+                if (_disposed) return;
+                bool cancelled = exception is OperationCanceledException;
+                if (!cancelled) Debug.LogException(exception);
+                _view.SetStatus(cancelled ? "已取消随机选曲。" : "随机选曲失败，请检查运行日志。");
+                _loudness?.Start();
+                return;
+            }
+
+            if (_disposed) return;
+            _selected = pick;
+            StartPlayback(pick.Entry.RootDirectory, LibraryModel.BuildTitle(pick), isAuto);
         }
 
         /// <summary>Starts a session for a package directory; used by rows and by 重试.</summary>

@@ -34,6 +34,7 @@ namespace OpenSekai.Tests.EditMode
             _root = Path.Combine(Path.GetTempPath(), "OpenSekai-LibraryPresenter-" + Guid.NewGuid().ToString("N"));
             _packages = new SongPackageManager(Path.Combine(_root, "library"), Path.Combine(_root, "imports"));
             _view = new View();
+            _request = null;
             _status = PlayStartStatus.Started;
             _presenter = new LibraryPresenter(_view, _packages, StartPlayback);
         }
@@ -465,6 +466,82 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(_view.Result, Is.Not.Null);
         }
 
+        [Test]
+        public void RandomEndsTheListOnlyWhileASongInItCanBePlayed()
+        {
+            AddPackage("alpha", "Alpha", 1);
+            _presenter.Refresh();
+            Assert.That(_view.State.OffersRandom, Is.False, "a package without a chart and music cannot be drawn");
+
+            AddPlayablePackage("zeta", "Zeta");
+            _presenter.Resync();
+            Assert.That(_view.State.OffersRandom, Is.True);
+            Assert.That(_view.State.Listing.TotalCount, Is.EqualTo(2), "it is not counted as a song");
+
+            _presenter.Select(LibraryModel.Random);
+            _presenter.SetSort(LibrarySortKey.Level);
+            Assert.That(_view.Selected, Is.SameAs(LibraryModel.Random), "sorting keeps it selected");
+            _presenter.SetSearch("Alpha");
+            _presenter.SetSort(LibrarySortKey.Title);
+            Assert.That(_view.State.OffersRandom, Is.False);
+            Assert.That(_view.Selected.Entry.Manifest.id, Is.EqualTo("alpha"));
+        }
+
+        [Test]
+        public void RandomSpinsToADrawnSongOfTheListAndPlaysIt()
+        {
+            AddPackage("alpha", "Alpha", 1);
+            AddPlayablePackage("beta", "Beta");
+            string gamma = AddPlayablePackage("gamma", "Gamma");
+            int asked = 0;
+            using var presenter = new LibraryPresenter(_view, _packages, StartPlayback, draw: count =>
+            {
+                asked = count;
+                return count - 1;
+            });
+            presenter.Refresh();
+            presenter.Select(LibraryModel.Random);
+
+            presenter.StartPlayback(LibraryModel.Random, isAuto: true);
+            Assert.That(asked, Is.EqualTo(2), "only songs that can be played are drawn from");
+            Assert.That(_view.SpunTo.Entry.Manifest.id, Is.EqualTo("gamma"));
+            Assert.That(_request, Is.Null, "nothing starts while the list spins");
+            presenter.StartPlayback(LibraryModel.Random, isAuto: true);
+            Assert.That(_view.Spins, Is.EqualTo(1), "a second tap does not draw again");
+
+            _view.Spin.TrySetResult();
+            Assert.That(_packages.PathsEqual(_request.PackageDirectory, gamma), Is.True);
+            Assert.That(_request.IsAuto, Is.True);
+        }
+
+        [Test]
+        public void ACancelledDrawPlaysNothingAndCanBeTriedAgain()
+        {
+            AddPlayablePackage("beta", "Beta");
+            _presenter.Refresh();
+            _presenter.Select(LibraryModel.Random);
+            _presenter.StartPlayback(LibraryModel.Random, isAuto: false);
+            _presenter.OnCancelPlayback();
+            Assert.That(_request, Is.Null);
+
+            _presenter.StartPlayback(LibraryModel.Random, isAuto: false);
+            Assert.That(_view.Spins, Is.EqualTo(2));
+            _presenter.Refresh();
+            Assert.That(_view.SpinCancelled, Is.True, "a list that reloads under the spin stops it");
+            Assert.That(_request, Is.Null);
+        }
+
+        private string AddPlayablePackage(string id, string title)
+        {
+            string folder = Path.Combine(_packages.RootDirectory, id);
+            Directory.CreateDirectory(folder);
+            var manifest = new SongPackageManifest { id = id, title = title, scoreFileName = "score.json", audioFileName = "audio.wav" };
+            File.WriteAllText(Path.Combine(folder, "manifest.json"), JsonConvert.SerializeObject(manifest));
+            File.WriteAllText(Path.Combine(folder, "score.json"), "{}");
+            File.WriteAllText(Path.Combine(folder, "audio.wav"), "x");
+            return folder;
+        }
+
         private string AddPackage(string id, string title, int level, DateTimeOffset? importedAt = null)
         {
             string folder = Path.Combine(_packages.RootDirectory, id);
@@ -498,6 +575,25 @@ namespace OpenSekai.Tests.EditMode
             {
                 Selected = selected;
                 if (reveal) Revealed = selected;
+            }
+
+            internal SongPackageItem SpunTo { get; private set; }
+            internal int Spins { get; private set; }
+            internal bool SpinCancelled { get; private set; }
+            internal UniTaskCompletionSource Spin { get; private set; }
+
+            public UniTask SpinToAsync(SongPackageItem pick, CancellationToken cancellationToken)
+            {
+                Spins++;
+                SpunTo = pick;
+                SpinCancelled = false;
+                var spin = Spin = new UniTaskCompletionSource();
+                cancellationToken.Register(() =>
+                {
+                    SpinCancelled = true;
+                    spin.TrySetCanceled(cancellationToken);
+                });
+                return spin.Task;
             }
 
             public void SetStatus(string message) => Status = message;

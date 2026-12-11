@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Playback;
@@ -16,7 +18,8 @@ namespace OpenSekai.App.UI
             LibrarySortDirection sortDirection,
             LibraryViewMode viewMode,
             SongPackageItem selected,
-            IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history)
+            IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history,
+            bool offersRandom = false)
         {
             Listing = listing;
             GroupKey = groupKey;
@@ -25,6 +28,7 @@ namespace OpenSekai.App.UI
             ViewMode = viewMode;
             Selected = selected;
             History = history;
+            OffersRandom = offersRandom;
         }
 
         internal LibraryListing Listing { get; }
@@ -37,6 +41,9 @@ namespace OpenSekai.App.UI
         internal SongPackageItem Selected { get; }
 
         internal IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> History { get; }
+
+        /// <summary>The list ends with <see cref="LibraryModel.Random"/>, after the packages of the listing.</summary>
+        internal bool OffersRandom { get; }
     }
 
     internal interface ILibraryView
@@ -49,6 +56,12 @@ namespace OpenSekai.App.UI
         /// <summary>Moves the selection inside the list that is already on screen.</summary>
         /// <param name="reveal">Also scroll the list just far enough to show it.</param>
         void SetSelection(SongPackageItem selected, bool reveal = false);
+
+        /// <summary>
+        /// Spins the list until it stops on <paramref name="pick"/> and shows its details for a moment. Cancelled,
+        /// it puts the list back on the 随机 entry.
+        /// </summary>
+        UniTask SpinToAsync(SongPackageItem pick, CancellationToken cancellationToken);
 
         /// <summary>Redraws the visible cells and the detail side of the package with this score key.</summary>
         void RefreshScore(string scoreKey);
