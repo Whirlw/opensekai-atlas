@@ -137,7 +137,7 @@ msgstr "Open Chart"
 msgid "忽略"
 msgstr "Ignore"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
 msgid "取消"
 msgstr "Cancel"
 
@@ -446,7 +446,7 @@ msgctxt "eyebrow"
 msgid "换一套手感"
 msgstr "A new feel"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
 msgid "资源包"
 msgstr "Resource Packs"
 
@@ -1042,7 +1042,7 @@ msgstr "Settings saved."
 msgid "请选择曲包文件（.zip / .oskp）…"
 msgstr "Choose a package file (.zip or .oskp)…"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
 msgid "已取消导入。"
 msgstr "Import canceled."
 
@@ -1293,7 +1293,7 @@ msgstr "Hold Note Body Opacity"
 msgid "引导线不透明度"
 msgstr "Guide Line Opacity"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "同时线"
 msgstr "Simultaneous Line"
 
@@ -1691,6 +1691,1509 @@ msgstr "Exporting {0}…"
 msgid "已导出{0}。"
 msgstr "Exported {0}."
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "音符皮肤"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "音头、长条、方向箭头、同时线"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "样式 1"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "样式 2"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "打击特效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "打击、长按、轨道反馈与演出"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "完整"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "轻量"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "音效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "打击、循环、倒数与结算"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "默认音效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "判定文字"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "判定文字与快慢提示"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "连击计数器"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "标签、数字与光晕"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "轨道"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "轨道底板、分道线、判定线"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "背景"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "整组背景图层"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "界面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "分数、生命值、暂停、倒数与 AUTO"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "结算特效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "结算模板部件与整段演出"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 NOTE SKIN，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgctxt "eyebrow"
+msgid "音符的样子"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 HIT EFFECTS，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgctxt "eyebrow"
+msgid "打中时的光效"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 SOUNDS，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgctxt "eyebrow"
+msgid "打击与结算的声音"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 JUDGMENT，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgctxt "eyebrow"
+msgid "判定与快慢"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 COMBO COUNTER，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgctxt "eyebrow"
+msgid "连击数"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 LANE，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgctxt "eyebrow"
+msgid "音符落下的轨道"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 BACKGROUND，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgctxt "eyebrow"
+msgid "打歌时的背景"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 HUD，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgctxt "eyebrow"
+msgid "分数与生命"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 RESULT FX，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgctxt "eyebrow"
+msgid "结算演出"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "游戏默认"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "空敲"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "打击"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "PERFECT 打击"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "GREAT 打击"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "GOOD 打击"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "CRITICAL 打击"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "长条持续（循环）"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "长条与连接点"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "CRITICAL 长条持续（循环）"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "连接点"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "CRITICAL 连接点"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "划键"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "划键与摩擦"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "CRITICAL 划键"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "摩擦（循环）"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "CRITICAL 摩擦（循环）"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "倒数"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "倒数与结算"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "通关"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "CRITICAL 宽音头"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "长条头"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "点按"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "摩擦 / 摩擦长条"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "CRITICAL 摩擦"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "摩擦划键"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "伤害音符"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "长条连接点"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "摩擦图标"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "摩擦划键图标"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "CRITICAL 摩擦图标"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "长条条身"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "引导线"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "摩擦"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "长条"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "持续"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "光圈"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "粒子"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "闪光"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "拖尾"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "全屏"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "伤害"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "分数"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "生命"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "加分"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "连续自动"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "布局"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "底板"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "进度槽"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "进度填充"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "成绩评级底板"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "技能高亮"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "普通填充"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "受伤填充"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "心形"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
+msgid "暂停"
+msgstr "Pause"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "暂停（禁用）"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "跳过"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "标识"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "遮罩"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "文字"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "圆环"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "分数线"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "线条"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "数字"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "描边"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "正号"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "负号"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "评级"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "RANK 标签"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "失败"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "生命耗尽"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "结算背景"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "光芒"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "网格"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "光晕"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "感叹号"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "感叹号 1"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "感叹号 2"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "分数面板"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "生命面板"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "加分数字"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "AUTO 标识"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "连续自动打歌"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "其他"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "轨道底板"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "分道线"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "判定线"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "动态舞台轨道底板"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "动态舞台分道线"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "动态舞台边线"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "动态舞台判定线"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "动态舞台判定线刻度"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "动态舞台判定线两端边条"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "连接点与图标"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "音头"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "斜下划箭头"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "直下划箭头"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "斜划箭头"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "直划箭头"
+msgstr ""
+
+#. {0} is the kind of flick arrow, {1} the width of the note it is drawn for, in lanes.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+#, csharp-format
+msgid "{0} · 宽 {1}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "CRITICAL 方向箭头"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "方向箭头"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "快慢提示"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "划键 MISS"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "普通"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "COMBO 标签"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+#, csharp-format
+msgid "数字 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+#, csharp-format
+msgid "光晕 · {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "轨道反馈"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "全屏演出"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "分数数字"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "生命数字"
+msgstr ""
+
+#. {0} is a result effect (clear, full combo…); the slot is the whole animation, not one part of it.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+#, csharp-format
+msgid "{0} · 整段演出"
+msgstr ""
+
+#. {0} is a letter of the word drawn in the result effect.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+#, csharp-format
+msgid "字母 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "混搭  ·  改动立即保存，下一次开局生效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "无法读取资源包。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+#, csharp-format
+msgid "混搭 · {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+#, csharp-format
+msgid "本类未启用资源组，使用{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+#, csharp-format
+msgid "最上方 {1}，共启用 {0} 个"
+msgid_plural "最上方 {1}，共启用 {0} 个"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+#, csharp-format
+msgid "最上方 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "现在用的是预设：这里的改动保存后切换到混搭。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "演示播放混搭的全部九类，改动保存后重新演示。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "已启用"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+#, csharp-format
+msgid "未启用资源组，本类全部使用{0}。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+#, csharp-format
+msgid "上面的覆盖下面的，用箭头调整顺序。都没有提供的部分使用{0}。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "未启用"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+#, csharp-format
+msgid "尚未安装提供「{0}」的资源包。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+#, csharp-format
+msgid "已安装的{0}资源组都已启用。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "说明"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+#, csharp-format
+msgid "{0} 个"
+msgid_plural "{0} 个"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "已不在安装列表中"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "启用"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "背景整组替换：启用的第一个组会一次换上它的全部背景图层。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+#, csharp-format
+msgid "连击布局来自 {0}（启用的组中第一个提供布局的组）。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "连击布局使用内置：启用的组都没有提供布局。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "演示默认静音，点演示右上角的「声音」可以听到打击音与结算音效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+#, csharp-format
+msgid "内置整合包的「{0}」"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "游戏默认资源"
+msgstr ""
+
+#. {1} says what was just done to the group ("已停用"); {0} slots had been pinned to it on their own.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+#, csharp-format
+msgid "{1}，{0} 项单独指定随该组移除，下一次开局生效"
+msgid_plural "{1}，{0} 项单独指定随该组移除，下一次开局生效"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+#, csharp-format
+msgid "{0}，下一次开局生效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "已启用并排在最上方"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "已调整顺序"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "已停用"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemo.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "资源包尚未就绪。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemo.cs
+msgid "演示暂时无法播放。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemo.cs
+#, csharp-format
+msgid "演示出错（{0}）。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemo.cs
+msgid "资源包演示"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 LIVE DEMO，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemoView.cs
+msgctxt "eyebrow"
+msgid "实时演示"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemoView.cs
+msgid "声音 关"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemoView.cs
+msgid "正在更新演示"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemoView.cs
+#, csharp-format
+msgid "演示暂时无法播放：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemoView.cs
+msgid "正在准备演示…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemoView.cs
+msgid "声音 开"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 RESOURCE PACK，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgctxt "eyebrow"
+msgid "资源包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "整合包配置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "随包预设"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "正在使用"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "使用整合包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "此修订安装于旧版本，暂未读取包名、图标与预设。重新导入同一 ZIP 即可显示。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "卸载此修订"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "资源组"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "游戏自带资源"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+#, csharp-format
+msgid "{0} 个类别"
+msgid_plural "{0} 个类别"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+#, csharp-format
+msgid "{0} 个资源组"
+msgid_plural "{0} 个资源组"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid " · "
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "右侧选用的资源组也用于补全其他整合包和混搭缺少的资源。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+#, csharp-format
+msgid "版本 {0}  ·  包 ID {1}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+#, csharp-format
+msgid "摘要 {0}…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+#, csharp-format
+msgid "同一包共 {0} 个修订"
+msgid_plural "同一包共 {0} 个修订"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "无图标"
+msgstr ""
+
+#. {0} lists the categories the pack's preset sets.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+#, csharp-format
+msgid "设置 {0}。"
+msgstr ""
+
+#. {0} lists the categories the pack's preset sets.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "缺少的资源跟随游戏内置整合包。"
+msgstr ""
+
+#. {0} lists the categories the pack's preset sets.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "右侧可为各类别选用资源组。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "未附带预设"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "可以在混搭的各类别中启用此包的资源组。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "已选用"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+#, csharp-format
+msgid "缺项由 {0} 补上"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "这个整合包的每个类别只有一个资源组，已全部选用，无需设置。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+#, csharp-format
+msgid "{0} 个图层，整组替换"
+msgid_plural "{0} 个图层，整组替换"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+#, csharp-format
+msgid "提供 {1} / {0} 个槽位"
+msgid_plural "提供 {1} / {0} 个槽位"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "含连击布局"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+#, csharp-format
+msgid "模板套装 {0}"
+msgstr ""
+
+#. The group's place in the mix: {0} is 1 for the group that covers all the others.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+#, csharp-format
+msgid "混搭第 {0} 位"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "试听"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "预览"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "选用"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "用作混搭起点"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "正在导入资源包，请稍候。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+msgid "选择资源包（.zip）"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+msgid "所有文件"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+msgid "资源包导入失败。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "本局进行中，结束后再导入资源包。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+#, csharp-format
+msgid "不是有效的资源包：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+msgid "找不到所选文件，请重新选择。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+msgid "没有读取该文件的权限。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+msgid "存储空间不足，无法安装资源包。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+#, csharp-format
+msgid "无法读取资源包文件：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+#, csharp-format
+msgid "资源包索引无法写入：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+#, csharp-format
+msgid "资源包导入失败：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+msgid "资源包设置保存失败。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+msgid "本局进行中，结束后再更改资源选择。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+msgid "资源包选择已在别处更新，已显示最新状态，请重新选择。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+#, csharp-format
+msgid "无法保存，已保留之前的选择：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+msgid "没有写入资源包设置的权限。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+#, csharp-format
+msgid "无法写入资源包设置：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+#, csharp-format
+msgid "资源包设置保存失败：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+#, csharp-format
+msgid "资源包索引已损坏，无法读取：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+msgid "没有读取资源包目录的权限。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
+#, csharp-format
+msgid "无法读取已安装的资源包：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackMedia.cs
+#, csharp-format
+msgid "预览图合计超出 {0} MB，其余不再预览。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "导入资源包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "重置会把损坏的索引和已安装的文件移到一旁保存，然后以空索引重新开始，资源包需要重新导入。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "重置索引"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+#, csharp-format
+msgid "当前：预设「{0}」"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "当前：混搭"
+msgstr ""
+
+#. {0} is how many of the nine categories take something from a resource pack.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+#, csharp-format
+msgid "{0} / 9 类使用资源包"
+msgstr ""
+
+#. {0} is how many of the nine categories take something from a resource pack.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "下一次开局生效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "点整合包即可使用。点整合包右侧的箭头，可选择各类别使用的资源组。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "点左侧整合包可一键套用它的配置作为起点，再点右侧类别启用、停用资源组或调整顺序。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "全部使用游戏内置资源"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "九类都来自资源包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+#, csharp-format
+msgid "来自资源包：{0}，其余使用游戏内置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+#, csharp-format
+msgid "内置套装：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "选择整合包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+#, csharp-format
+msgid "{0} 个整合包"
+msgid_plural "{0} 个整合包"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "其他资源包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "使用中"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "九类都由资源包提供"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "使用游戏内置资源"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 PRESET，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgctxt "eyebrow"
+msgid "整套使用"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "类使用资源包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "预设"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "混搭"
+msgstr ""
+
+#. 眉题副标题：中日韩语言显示英文单词 MIX，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgctxt "eyebrow"
+msgid "按类别挑选"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+#, csharp-format
+msgid "「{0}」"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "按类别启用资源组并排列顺序"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "混搭使用中"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "  ·  "
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "内置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+#, csharp-format
+msgid "共启用 {0} 个"
+msgid_plural "共启用 {0} 个"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+#, csharp-format
+msgid "缺项用内置{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "缺项用游戏默认"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "内置 · {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "未选用资源包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "来自此资源包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#, csharp-format
+msgid "无法试听：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "无法预览：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "背景按整组替换：选用此组会一次替换全部 {0} 个图层"
+msgid_plural "背景按整组替换：选用此组会一次替换全部 {0} 个图层"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "此组提供 {1} / {0} 个槽位，其余部分由排在下方的启用组或内置整合包补上"
+msgid_plural "此组提供 {1} / {0} 个槽位，其余部分由排在下方的启用组或内置整合包补上"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "{0} · 内置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "游戏内置资源，无需安装资源包  ·  {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "游戏内置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "未被资源包替换的槽位使用这些内置资源"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "内置{0}暂时无法预览，打歌时照常使用。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid ""
+"内置{0}是打歌画面中的动态演出与界面元素，此处没有可单独预览的图片。\n"
+"未被资源包替换的部分会照常使用它们。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "这个内置音效暂时无法试听，打歌时照常使用。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "此资源组没有可试听的音效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "此资源组没有可预览的内容。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "无法试听 {0}：文件缺失或已改变"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "{0} 项无法预览（文件缺失或与安装修订不符），其余内容可以继续浏览"
+msgid_plural "{0} 项无法预览（文件缺失或与安装修订不符），其余内容可以继续浏览"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "循环"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "加载中…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "序列 · {0} 帧"
+msgid_plural "序列 · {0} 帧"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid ""
+"布局参数\n"
+"位置与缩放"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid ""
+"曲目封面\n"
+"（打歌时使用当前曲目的封面）"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "封面图层"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "图层 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "无法预览"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "确认卸载"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "卸载 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "预设与混搭都没有使用这个修订，卸载不会改变任何选择。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "混搭中受影响的类别：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "这些类别会移除此修订的资源组，由剩下启用的组或内置整合包补上。"
+msgstr ""
+
+#. {1} names up to six of the {0} slots.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "将移除 {0} 项单独指定：{1} 等。"
+msgid_plural "将移除 {0} 项单独指定：{1} 等。"
+msgstr[0] ""
+msgstr[1] ""
+
+#. {1} names up to six of the {0} slots.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "将移除 {0} 项单独指定：{1}。"
+msgid_plural "将移除 {0} 项单独指定：{1}。"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "卸载后这些类别剩下的组超出纹理或音频预算，将改回内置：{0}。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "选中的预设「{0}」来自这个修订，卸载后预设改为「{1}」，下一次开局使用游戏内置资源。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+#, csharp-format
+msgid "选中的预设「{0}」来自这个修订，卸载后预设改为「{1}」。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "同一资源包的其他修订保留，不受影响。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "卸载会删除这个修订的文件，之后可以重新导入。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "校验资源包的清单、文件与大小后安装"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "已保存，下一次开局生效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "已保存内置整合包，下一次开局生效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "已保存整合包设置，下一次开局生效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "已保存整合包设置，点整合包可载入混搭"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "已保存整合包设置，使用此整合包时生效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "已套用整合包的配置，可继续调整各类别"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+#, csharp-format
+msgid "已使用预设「{0}」，下一次开局生效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "已切换到混搭：按类别选择资源组，下一次开局生效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+#, csharp-format
+msgid "已切换到预设「{0}」，下一次开局生效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+#, csharp-format
+msgid "已卸载 {0}，预设改为{1}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+#, csharp-format
+msgid "已卸载 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+#, csharp-format
+msgid "已重置资源包索引，原文件保存在 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+#, csharp-format
+msgid "无法重置资源包索引：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "没有选择资源包文件"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "正在校验并安装…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+#, csharp-format
+msgid "已安装相同的资源包「{0}」"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+#, csharp-format
+msgid "已安装资源包「{0}」的新修订，当前选择仍使用原修订"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+#, csharp-format
+msgid "已安装资源包「{0}」，可在下方选用"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "导入失败：无法读取这个资源包。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "游戏内置整合包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackWidgets.cs
+msgid "未知资源包"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackWidgets.cs
+msgid "未知资源组"
+msgstr ""
+
+#. Goes between the items of a list, as in "Note skin, Sounds, Lane".
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackWidgets.cs
+msgid "、"
+msgstr ""
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/PracticeForm.cs
 msgid "请输入有效的时间，例如 62.5 或 1:02.5。"
 msgstr "Enter a time such as 62.5 or 1:02.5."
@@ -1750,10 +3253,6 @@ msgstr "Add Marker"
 #: Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
 msgid "重置标记"
 msgstr "Reset Markers"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
-msgid "暂停"
-msgstr "Pause"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
 msgid "回到锚点"
@@ -2171,10 +3670,6 @@ msgstr ""
 msgid "下载"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
-msgid "试听"
-msgstr ""
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "艺术家"
 msgstr ""
@@ -2279,11 +3774,6 @@ msgid "该谱面没有试听"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
-#, csharp-format
-msgid "无法试听：{0}"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
 msgid "停止试听"
 msgstr ""
 
@@ -2297,10 +3787,6 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
 msgid "正在加载评论…"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
-msgid "加载中…"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
@@ -2838,18 +4324,6 @@ msgid "皮肤"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "背景"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "音效"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "粒子"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "回放"
 msgstr ""
 
@@ -2859,10 +4333,6 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "房间"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "评级"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -2879,10 +4349,6 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "准确度"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "分数"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -3083,10 +4549,6 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "任意"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "其他"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs

@@ -68,17 +68,6 @@
 15 Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalLook.cs
 4 Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalPicker.cs
 12 Assets/Game/Runtime/OpenSekai/App/UI/Medals/SpecialPlateArt.MasteryCorrupt.cs
-188 Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
-33 Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
-4 Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemo.cs
-6 Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemoView.cs
-43 Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
-24 Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackImport.cs
-1 Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackMedia.cs
-41 Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-50 Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
-32 Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
-2 Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackWidgets.cs
 26 Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileCopy.cs
 60 Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
 1 Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileRows.cs
