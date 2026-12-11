@@ -242,7 +242,7 @@ $rsp    = (Get-ChildItem 'Library\Bee\artifacts' -Recurse -Filter 'OpenSekai.Gam
 
 ## 按需运行的长流程
 
-`LibrarySmokeTests.BaselineTapAutoplaysAndReturnsToTheLibrary` 从结算页的「再玩一次」启动 `Tools/fixtures/baseline_tap`，检查长按特效随暂停恢复，并验证整首完成后返回曲库和获得 `1,000,000 / S`。它曾抓到自动判定游标漏掉 118 个音符的回归。修改判定游标、开局边界或结算回传后，运行这条长谱测试。
+`LibrarySmokeTests.BaselineTapAutoplaysAndReturnsToTheLibrary` 从结算页的「再玩一次」启动 `Tools/fixtures/baseline_tap`，检查长按特效随暂停恢复，并验证整首完成后返回曲库和获得 `1,000,000 / S`。它曾抓到自动判定游标漏掉 118 个音符的回归。修改判定游标、开局边界或结算回传后，运行这条长谱测试。用 `unity test` 跑时编辑器处于 batchmode、不渲染画面，长条头特效里剔除模式为 PauseAndCatchup 的层不会推进，所以那时跳过「恢复后特效播完」这一步，其余检查照常。
 
 常规套件保留段位通关授牌、首曲提前失败，以及禁止暂停时切后台判失败（失焦走同一条路径，但编辑器里不触发失焦处理，要在真机上验）。末音失败与跳过收尾、第二曲重试与退出、零血量打完整套与逐曲变速三条段位流程可按需运行。
 
