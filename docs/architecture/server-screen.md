@@ -3,7 +3,7 @@
 > 目的：说明首页「服务器」入口之后的整套页面：服务器列表、添加服务器、网页服务器（内置 WebView），以及 Sonolus 服务器的原生浏览、搜索、详情、下载与游玩。
 > 适用读者：改服务器页面、Sonolus 接入或 WebView 的开发者。
 > 前置条件：读过 [首页、开屏与品牌标](home-and-brand.md) 和 [NextRUSH+ 原生加载](native-next-rush.md)。
-> 最后更新：2026-12-09
+> 最后更新：2026-12-11
 
 ## 概述
 
@@ -11,7 +11,7 @@
 它第一次被打开时才构建（冷启动不花这份时间）。
 
 - **进入**：首页的服务器卡像曲库卡一样放大盖住整页、颜色过渡到底色，然后服务器列表从同色幕布里升起。
-- **服务器列表**：游戏不内置任何谱面服务器。列表一开始是空的，中间提示并给出「添加服务器」按钮；之后的每个服务器都是玩家自己添加的。
+- **服务器列表**：游戏不内置任何谱面服务器。列表一开始是空的，中间提示并给出「添加服务器」按钮；之后的每个服务器都是玩家自己添加的。长按卡片可以拖动排序，⋯ 菜单里有「移到最前」（见[服务器排序](#服务器排序)）。
 - **退出**：列表页左上角返回（或 Android 返回键）时幕布落下，服务器卡缩回首页原位。
 - **页面栈**：列表 → Sonolus 首页 / 搜索结果 → 谱面详情，左右滑入滑出；返回键先关掉页面上打开的卡片、下拉框，再回上一页。
 - **试听**播放服务器提供的试听片段，按 64 KB 一片下载：第一片到了就起播，已到的部分只剩 0.5 秒时才请求下一片，每到一片就换成更长的片段接着放，最后一片到了换成完整片段循环。多数人只听一两秒，大多只花一次 64 KB 的请求；听多久下多久。下载过的部分留在缓存里，下次从断点接着下。只有完整音乐的谱面显示「无试听」，不为试听下载整首歌；`preview` 与 `bgm` 地址相同或 SHA-1 相同时也算没有试听（`SonolusLevel.Preview` 为空）。
@@ -35,7 +35,10 @@
 | `App/Server/ServerSupportHints.cs` | 每个服务器被打开的不同天数（`persistentDataPath/server-visits.json`，按地址记），决定支持提示在哪一天出现 |
 | `App/Server/ServerRegistry.cs` | 保存的服务器（`persistentDataPath/servers.json`），只有玩家自己添加的；游戏不内置任何服务器。文件读不了（不是 JSON 或根不是对象）时改名为 `servers.json.corrupt-<时间>` 放到一边、列表从空开始，之后的保存不会覆盖它；单条坏条目只跳过自己；`servers` 不是数组时记 warning。Sonolus 服务器另存 `card`（`/info` 的副本，见[接口用法](#sonolus-接口用法)）和 `cardRequested`（读过一次，不论成败） |
 | `App/UI/Server/ServerScreen.cs` | 相机、Canvas、背景光晕、页面栈与滑动、模态层与下拉层、提示条、幕布；`ServerPage` 基类、`SonolusSession` |
-| `App/UI/Server/ServerListPage.cs` | 服务器卡片网格（沿用首页卡片框）、⋯ 菜单（打开 / 编辑 / 移除）。列表变化时先取消进场动画，再一帧一张地重建；重建途中又有变化就从头开始，不会叠出第二套卡片 |
+| `App/UI/Server/ServerListPage.cs` | 服务器卡片网格（沿用首页卡片框）、⋯ 菜单（打开 / 移到最前 / 编辑 / 移除，第一个服务器没有「移到最前」）。只有顺序变化时移动现有卡片；其他变化先取消进场动画，再一帧一张地重建，重建途中又有变化就从头开始，不会叠出第二套卡片 |
+| `App/UI/Server/ServerCardGrid.cs` | 卡片的三列排布、进场动画和拖动排序：浮起、让位、边缘滚动、放下与取消（见[服务器排序](#服务器排序)） |
+| `App/UI/Server/ServerCard.cs` | 一张服务器卡片：内容、在网格里的位置、滑到新位置和浮起的动画 |
+| `App/UI/Server/ServerCardDrag.cs` | 卡片上的手势分流：按住不动浮起卡片，先移动就把拖动交给列表滚动，点按留给按钮 |
 | `App/Server/ServerAddressClassifier.cs` | 不用选类型：按地址判断 Sonolus 链接、opensekai.com（直接算网站）、需要询问的地址和不可用的地址；询问失败时只有「答了但不是 Sonolus 数据」（不是 JSON，或 `/sonolus/info` 没有 `buttons` 数组）和 404 / 405 / 410 算网站；限流、5xx、超时、超过大小上限和本地限流都只显示错误，不保存 |
 | `App/UI/Server/ServerAddPanel.cs` | 添加服务器卡：地址、名称；需要时先请求 `/sonolus/info`，是 Sonolus 服务器就验证并取默认名称，读到的卡片（`SonolusServerInfo.CardOf`）随服务器一起保存；`buttons` 为空或没有谱面入口时提示「这是 Sonolus 服务器，但没有提供谱面」，不添加，也不当作网站。「编辑」复用同一张卡（`OpenEdit`），经 `ServerRegistry.TryUpdate` 原位保存，换了地址的服务器清掉旧的高级筛选、设置和卡片（新地址探测时读到的卡片替上）。存过服务器设置的 Sonolus 服务器在编辑卡上有「清除服务器设置」 |
 | `App/UI/Server/SonolusBrowsePage.cs` | 首页栏目（栏目标题下两列谱面卡）、全部谱面与搜索结果（两列虚拟列表，滚到底自动加载下一页）、快速搜索、筛选；按本地曲包记录的来源匹配已下载与 AP / FC（`LocalRecords`）；只为当前视口内的卡片请求封面，快速滑动期间不发新的封面请求、丢掉还在排队的（已发出的照常下完存进缓存），停稳后再请求当前屏幕内的封面 |
@@ -53,6 +56,15 @@
 | `App/UI/UiToast.cs` | 首页与服务器页共用的底部提示条 |
 
 路径均相对 `Assets/Game/Runtime/OpenSekai/`。复用的曲库部件：`LibraryWidgets`（新增 `TextField`）、`LibrarySettingRows`（新增文本、数值、多选行，供高级搜索）、`LibraryModal`、`LibraryDropdown`、`VirtualListView`、`JacketThumbnails`、首页的 `HomeCardFrame`。
+
+### 服务器排序
+
+显示顺序就是 `servers.json` 里 `servers` 数组的顺序，没有另外的排序字段；新添加的服务器排在最后。改顺序只走 `ServerRegistry.TryReorder`（「移到最前」是 `TryMoveToFront`），传入的顺序必须恰好包含现有的每个服务器一次，否则整个拒绝。
+
+- **浮起**：在卡片上按住 0.4 秒（`ServerCardDrag.HOLD_SECONDS`，复用 `LibraryLongPress`），少于两个服务器或卡片还没建完时不响应。按住之前手指先移动，拖动就交给列表的 `ScrollRect`，松手也不算点击。
+- **拖动**：卡片跟着手指，以卡片中心所在的格子为目标位置，其他卡片滑开让位。浮起期间 `ScrollRect` 停用，手指靠近列表上下边缘时由 `ServerCardGrid` 滚动列表。浮起后别的手指点其他卡片没有反应。
+- **放下**：松手后保存新顺序；位置没变就不保存。保存失败时提示原因，卡片回到原来的顺序。松手由抬起事件处理，不依赖拖动结束事件：手指浮起卡片后一直没动时不会有拖动事件。
+- **取消**：返回键、离开页面、应用切到后台、系统收走触摸（`TouchPhase.Canceled`）或列表在拖动中变化时，卡片回到原来的顺序，不保存。输入模块把系统收走的触摸也报成抬起，所以 `ServerCardDrag.WasCanceled` 另外查触摸的状态。
 
 ### Sonolus 接口用法
 
@@ -232,6 +244,7 @@ powershell -File Tools/capture-screens.ps1 -Server -Width 1920 -Height 1080
 - `ServerSupportHintsTests`：同一天多次只算一天，第 5 天提示一次、之后不再提示且重启后仍记得，关掉提示时只计天，地址大小写和末尾斜杠视为同一个服务器，坏文件从零开始。
 - PlayMode `SonolusAnnouncementsTests`：简介在前、公告在后，服务器文本不按富文本解析；点链接只打开链接卡，返回键先关卡；公告正文按会话记住，来回切换不重发，同一次访问再开公告页不再请求；刷新（按钮或下拉）重读帖子列表、不重读 `/info`，也不重读记住的正文，下拉不够远不刷新，读取中再刷新不发，冷却内按钮和下拉都只弹提示；帖子读取失败时简介照常显示，列表下说明原因。
 - `SonolusRequestGateTests`：重定向逐跳过闸门、共用一个超时、不降到 HTTP、目标必须有主机名、重定向那一跳不报告进度。
+- PlayMode `ServerCardOrderTests`、EditMode `SonolusProtocolTests.TheOrderOfTheServersIsSavedWithEverythingTheyKeep`：服务器排序，见[测试说明](../operations/testing.md)。
 - `ServerEditPanelTests.AServerThatOffersNoChartsIsNotAdded`：`buttons` 为空的服务器不添加，卡片留着并说明原因。`SavedServerSettingsAreClearedFromTheEditCardWithoutARequest`：编辑卡上清除服务器设置，不发请求。
 - `ServerAddressClassifierTests`：添加服务器时的类型判断，opensekai.com 不经询问直接算网站。
 - `ChartRankPreviewTests`：opensekai.com 谱面的 Ranked 检查不发请求。
