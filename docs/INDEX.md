@@ -82,6 +82,7 @@
 - [OpenSekai 代码审查最终报告（2026-11-20 基线之后）](plans/code-review-2026-12-02-final.md)
 - [装饰条判定向 NextRUSH+ 对齐计划](plans/decoration-bar-judgement-alignment.md)
 - [游戏内背景重做计划](plans/live-backgrounds.md)
+- [多语言支持计划](plans/localization.md)
 - [打歌材质包后端实施方案（ZIP v1）](plans/material-pack-backend.md)
 - [多人模式计划](plans/multiplayer-modes.md)
 - [NextRUSH+ 完整谱面支持计划](plans/next-rush-support-plan.md)

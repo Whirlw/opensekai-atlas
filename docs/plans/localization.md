@@ -1,0 +1,263 @@
+# 多语言支持计划
+
+> 目的：确定界面多语言化的方案、语言范围、字体与排版处理、英文点缀（眉题）的改法和分期，后面按这份文档实施。
+> 适用读者：改界面文案、字体、设置页和发布流程的开发者（含 AI 助手）。
+> 前置条件：读过[界面美术风格指南](../reference/ui-style-guide.md)、[字体](../reference/fonts.md)和 [UI 帧预算](../coding-standards/12-ui-frame-budget.md)。
+> 最后更新：2026-12-11
+
+## 目标
+
+1. 英语和日语完整支持：文案全部翻译，排版逐页验收。
+2. 其他语言尽量支持：只要字体和 TMP 能正确显示就提供，翻译完整但不保证排版。
+3. 新增文案的成本保持在「写中文，发布前补翻译」，不让多语言拖慢日常开发。
+
+项目没有母语译者，所有译文都是机器翻译（由 AI 助手在会话里完成），并在界面上如实标注。
+
+## 已定的决定
+
+| 事项 | 决定 |
+| --- | --- |
+| 方案 | 自建轻量方案，不用 Unity Localization 包（理由见[为什么不用 Unity Localization](#为什么不用-unity-localization)） |
+| 键 | gettext 式：中文原文就是键，需要区分场合时加上下文（`msgctxt`） |
+| 文件格式 | PO，每种语言一个文件 |
+| 语言档位 | 一档：简体中文、英语、日语；二档：繁体中文、韩语、西班牙语、葡萄牙语（巴西）、法语、德语、意大利语、俄语、印尼语、越南语 |
+| 翻译来源 | 全部机器翻译，语言选单里非中文选项标注「机器翻译」，包括英语和日语 |
+| 排版 | 一档逐页截图验收；二档只靠统一兜底（自动缩小、省略号），不逐页调整 |
+| 不支持的文字 | 阿拉伯文、希伯来文（从右往左、连写变形）、天城文等需要字形重排的文字、泰文（字体无覆盖，且不加空格断词） |
+| 英文点缀 | 拉丁和西里尔字母语言里改成一句短副标题，中日韩语言里保留英文单词（见[英文点缀（眉题）](#英文点缀眉题)） |
+| 切换语言 | 立即生效，重载 Library 场景回到首页 |
+
+## 现状
+
+数字为 2026-12-11 在 `dev` 上统计，开始实施前重新统计一次。
+
+- 运行时代码（`Assets/Game/Runtime`）里有约 3400 处含中文的字符串字面量，去重后约 2700 条，分布在 165 个文件。
+  - 界面文案约 2170 处：`App/UI` 约 2130，`App/Library` 约 450，`Infrastructure/Sonolus` 约 430，`Infrastructure/Packages` 约 100（按目录计数时含少量异常消息）。
+  - 异常消息约 340 处，一部分会显示给玩家（导入失败、材质包校验错误等），其中约 100 处在 Core 的 `Packaging/`。
+  - 日志约 20 处。
+  - 插值字符串和 `string.Format` 分布在 23 个文件里，另有不少 `"共" + n + "首"` 式的拼接。
+- 场景和 prefab 里只有 1 个文件含中文文本，界面基本都是代码搭的。
+- 字体：思源黑体 SC 的 Medium 和 Bold（各约 16 MB），数字和英文点缀用 Barlow Condensed SemiBold。
+- 单行标签 `LibraryWidgets.Label` 默认已经是不换行加省略号。
+- 英文点缀约 30 处，例如首页卡片的 `SERVER`、`RESOURCE PACKS`，材质包分类的 `NOTE SKIN`、`HIT EFFECTS`。
+- Sonolus：`SonolusClient.LOCALIZATION = "zhs"` 写死；`SonolusText` 的语言优先级是中文优先，标准常量表只有中文。
+- 原作移植来的 `WordingManager` 读 `Assets/Graphics/Resources/wording/*_zh.txt`，内容是原作的登录和下载提示，不在这套方案里沿用。
+- `Ranked/community-ranked.json` 的 `about` 字段是中文说明。
+
+## 语言与档位
+
+| 代码 | 语言 | 档位 | 系统语言映射（`Application.systemLanguage`） | 缺条目时回退到 |
+| --- | --- | --- | --- | --- |
+| `zh-Hans` | 简体中文 | 原文 | `ChineseSimplified`、`Chinese` | — |
+| `en` | English | 一档 | `English`，以及所有不在表里的语言 | 中文原文 |
+| `ja` | 日本語 | 一档 | `Japanese` | `en` |
+| `zh-Hant` | 繁體中文 | 二档 | `ChineseTraditional` | `zh-Hans` |
+| `ko` | 한국어 | 二档 | `Korean` | `en` |
+| `es` | Español | 二档 | `Spanish` | `en` |
+| `pt-BR` | Português (Brasil) | 二档 | `Portuguese` | `en` |
+| `fr` | Français | 二档 | `French` | `en` |
+| `de` | Deutsch | 二档 | `German` | `en` |
+| `it` | Italiano | 二档 | `Italian` | `en` |
+| `ru` | Русский | 二档 | `Russian` | `en` |
+| `id` | Bahasa Indonesia | 二档 | `Indonesian` | `en` |
+| `vi` | Tiếng Việt | 二档 | `Vietnamese` | `en` |
+
+- 一档发布前必须 100% 翻译完；二档可以滞后，缺的条目按上表回退。
+- 二档的选择依据是现有字体能完整显示。用 fontTools 查过思源黑体 SC：韩文音节 11172 个全有，越南语、西欧拉丁字母和俄语字母齐全。
+- 以后想加乌克兰语、波兰语、土耳其语或希腊语：SC 缺 `іїєґ`、`ąćęłśźżğışİ` 和带重音的希腊字母，加一个 Source Sans 3（OFL，几百 KB）做 fallback 即可补上。
+- 语言选单里每种语言用它自己的名字显示（上表第二列），一档和二档都标「机器翻译」，二档另标「排版未检查」。
+
+## 架构
+
+### 翻译接口
+
+放在 Core（`OpenSekai.Core/Localization/`），纯 C#，Core、Game、NextSekai、App 都能用。
+
+```csharp
+L.T("删除这条记录")                          // 普通文案
+L.T("共 {0} 首", count)                      // 带参数
+L.T("删除", ctx: "button")                   // 同一句中文在不同场合译法不同
+L.N("{0} 首", "{0} 首", count)               // 需要单复数的语言按 PO 的 Plural-Forms 取
+L.Eyebrow("SERVER", "发现社区谱面")          // 英文点缀，见下文
+```
+
+- 键是中文原文加上下文。查找是一次 `Dictionary` 查询，翻译表加载后只读，多线程读取安全。
+- 参数一律用 `CultureInfo.InvariantCulture` 格式化，数字、分数、日期的写法与语言无关。「3 天前」这类相对时间走翻译表。
+- 译文的占位符写错时，`string.Format` 抛出的 `FormatException` 在 `L` 内部接住，退回原文并记一条警告日志，不能让一条坏译文弄崩页面。
+- 只在搭页面和改状态时调用，不在每帧调用。局内代码开局后关 GC（见 [`live-runtime.md`](../architecture/live-runtime.md)），局内 HUD 需要的文案在开局前取好。
+- Core 不能加载 Unity 资源。App 启动时读出 PO 文本，交给 `L.Load(language, text)`；加载前调用 `L.T` 返回原文。
+
+### 翻译文件
+
+- 源文件放在 `Assets/Game/Resources/Localization/<代码>.po`，中文没有翻译文件。
+- Unity 默认不把 `.po` 当 `TextAsset`，在 `OpenSekai.Editor` 里加一个 `ScriptedImporter`，把 `.po` 导入成 `TextAsset`。这样 Poedit 等工具能直接打开，运行时用 `Resources.Load<TextAsset>("Localization/" + 代码)` 读取。这是按运行时算出的名字取资源，需要连同理由加进 `verify-structure.ps1` 的 `Resources.Load` 白名单。
+- 另有 `Assets/Game/Resources/Localization/messages.pot` 作为抽取出的模板，提交进仓库，方便在 diff 里看出这次新增或改了哪些文案。
+- 每条带上下文注释（`#.`），来自代码里紧挨着的 `// L10N:` 注释，写明控件类型和空间，例如 `// L10N: 按钮，约 6 个汉字宽`。机器翻译最需要这一行。
+- PO 解析器自己写，只支持用到的子集：`msgctxt`、`msgid`、`msgid_plural`、`msgstr[n]`、`#.` 注释、`#, fuzzy` 标记、文件头的 `Plural-Forms`。`fuzzy` 条目运行时视为缺失。
+
+### 抽取与 CI
+
+- `Tools/l10n-extract.ps1`：用 Roslyn（`verify-coding-standards.ps1` 已经在用）扫描 `L.T`、`L.N`、`L.Eyebrow` 的字面量参数，生成 `messages.pot`，再合并进各语言 PO。原文改了的条目标为 `fuzzy`，删掉的条目移到文件末尾的废弃区。
+- `verify-structure.ps1` 新增检查：
+  1. **中文字面量棘轮**：统计 `Assets/Game/Runtime` 里没包在 `L.*` 调用里的中文字面量，按目录和 `Tools/l10n-baseline.txt` 比较，只许减少不许增加。日志、内部诊断和测试用 `// l10n-ignore` 行尾注释豁免。迁移完基线归零。
+  2. **模板最新**：`messages.pot` 和代码一致。
+  3. **译文健全**：占位符个数和编号、TMP 富文本标签、首尾空白与原文一致。
+  4. **长度警告**：译文显示宽度超过原文的阈值时给警告，不失败。英语和日语以外的语言不报，避免刷屏。
+  5. **发布门槛**：带 `-Release` 时要求英语和日语没有缺失和 `fuzzy` 条目，接进 [`release.md`](../operations/release.md) 的发布前检查。
+- 英文点缀不含中文，棘轮查不到。另加一条 Roslyn 规则：名为 `Eyebrow`、`Caption`、`Status` 的标签，文本参数不能是纯大写英文字面量，必须走 `L.Eyebrow` 或明确标为不翻译的术语（见[不翻译的英文](#不翻译的英文)）。
+
+### 语言设置与切换
+
+- `LiveSettingData` 在 `UiThemeId` 旁边加 `LanguageId`，`null` 表示跟随系统。
+- 启动时按设置或系统语言选定语言、加载 PO，再搭首页。
+- 设置页加语言选单。切换后重载 Library 场景回到首页。界面是代码搭的，重载就等于全部重建，不用给每个控件做语言变更通知。
+- 开发用的伪语言 `pseudo` 只在编辑器和开发版里出现：每条文本加上括号标记、替换为带附加符号的同形字母，并拉长 40%。不用等翻译就能查出漏抽的字符串和装不下的布局。
+
+### 字体
+
+- **日语**加思源黑体 JP。SC 能显示假名和大多数汉字，但汉字用的是简体中文的字形（「直」「骨」「角」等明显不同），日本玩家一眼能看出来。
+  - 用 `Tools/subset-ui-font.ps1` 裁成 JIS 第一、第二水准汉字加假名和常用符号，预计每个字重 4 MB 左右，两个字重约 8 MB，实施时实测后写进 [`fonts.md`](../reference/fonts.md)。
+  - 曲名里超出子集的字交给 SC 兜底。
+- **按语言调换 fallback 顺序**：日语界面 JP 在前、SC 在后；其他语言 SC 在前、JP 在后。中文界面里日文曲名的汉字仍用 SC 字形，和现在一样。
+- **繁体中文**沿用 SC 的字形，和台湾、香港的标准写法有细微差别，二档接受。
+- **韩语**用 SC 里的韩文字形，不加字体。
+- **拉丁字母**用思源黑体自带的拉丁字形（基于 Source Sans）。Barlow Condensed 覆盖西欧拉丁字母和越南语，不含西里尔字母，俄语的英文点缀和数字标签会回退到思源黑体，风格不一致，二档接受。
+- **断行**：确认 TMP Settings 的行首、行尾禁则字符覆盖日语（`。`、`、`、`ー`、小写假名等）。韩语界面打开 `m_UseModernHangulLineBreakingRules`（按词断行）。
+
+### 排版兜底
+
+- `LibraryWidgets.Label` 已经是不换行加省略号。另在按钮、页签、卡片标题这些固定宽度的控件上开自动缩小，下限 75%，不够时再省略。列表行重绑文本频繁，不开自动缩小，只省略，以免违反 [UI 帧预算](../coding-standards/12-ui-frame-budget.md)。
+- 字距只能走 `LibraryUi.SetLetterSpacing`（CI 已强制）。中文界面的字距是给汉字调的，在这里按语言的文字系统换算：拉丁和西里尔字母正文字距归零，大写点缀保留。
+- 一档语言按页截图验收：给 `Tools/capture-screens.ps1` 加 `-Language` 参数，三种语言各截一套，对比溢出、截断和对齐。
+
+### 文案写法规范
+
+迁移时改，之后写新文案也照这几条，写进[界面美术风格指南](../reference/ui-style-guide.md)。
+
+- 不拼接句子。`"共" + n + "首"` 改成 `L.T("共 {0} 首", n)`。英语、日语语序不同，片段拼接没法翻译。
+- 一句话不拆到两个标签里。确实要分开显示的，每个标签是一个完整的意思。
+- 数量用 `L.N`，即使中文不区分单复数。
+- 中文里的 ` · ` 分隔的短语列表（如「音符皮肤 · 打击音效 · 判定与界面」）作为一整条翻译，译文自行保留分隔符。
+- 不在文案里写死全角空格、半角空格来对齐。
+
+## 英文点缀（眉题）
+
+### 问题
+
+很多卡片和页头在中文标题上方放一个英文单词作装饰，例如首页的 `SERVER` / 服务器、`ACHIEVEMENTS` / 成就，材质包分类的 `NOTE SKIN` / 音符皮肤。中文界面里这是拉丁字母和汉字的对比，有设计意义。换成英语界面，它就成了 `SERVER` 下面再写一遍 Server；换成法语、德语，就是英文单词压在法文、德文标题上，显得混杂。
+
+### 改法
+
+- 眉题拆成两个部分：一个英文单词，加一句中文副标题，由 `L.Eyebrow(word, gloss)` 按语言选用。
+  - 中日韩语言（`zh-Hans`、`zh-Hant`、`ja`、`ko`）显示英文单词，保持现在的设计。
+  - 拉丁和西里尔字母语言（`en`、`es`、`pt-BR`、`fr`、`de`、`it`、`ru`、`id`、`vi`）显示副标题的译文。
+- 副标题在 PO 里是带 `msgctxt "eyebrow"` 的普通条目，中文界面不显示它，只作翻译的原文。写法要求：
+  - 是对标题的补充，不复述标题，也不重复卡片下方已有的说明。
+  - 英语控制在 3 个词或 24 个字符以内，其他语言按同等长度翻译。
+  - PO 里写正常大小写，显示时由控件的 `FontStyles.UpperCase` 转大写。
+- 首页卡片的草拟例子，实施时再统一推敲：
+
+| 位置 | 英文单词（中日韩显示） | 副标题原文 | 英语译文草案 |
+| --- | --- | --- | --- |
+| 首页 · 曲库 | `LIBRARY` | 你的谱面 | Your charts |
+| 首页 · 服务器 | `SERVER` | 发现新谱面 | Find new charts |
+| 首页 · 资源包 | `RESOURCE PACKS` | 换一套手感 | Make it yours |
+| 首页 · 段位 | `DAN` | 证明你的实力 | Prove your rank |
+| 首页 · 商店 | `SHOP` | 花掉你的金币 | Spend your coins |
+| 首页 · 成就 | `ACHIEVEMENTS` | 记录每一步 | Track your progress |
+| 首页 · 剪辑 | `CLIPS` | 专练难点 | Drill the hard parts |
+| 首页 · 多人 | `MULTIPLAYER` | 一起来打 | Play together |
+| 首页 · 玩家 | `PLAYER` | 你的档案 | Your profile |
+
+### 清单
+
+实施第 2 期前先把所有英文点缀列成表，逐个归入下面三类，表格附在这份文档后面。2026-12-11 的扫描结果：
+
+- **眉题**，按上面的改法处理：首页各卡片（`HomeView`、`HomeCards`、`HomePlayerCards`、`HomeMultiplayerCard`）、材质包分类（`MaterialSlotCatalog` 的 9 个分类）、材质包详情的 `RESOURCE PACK`、`LIVE DEMO`、`PRESET` / `MIX`、成就页的 `ACHIEVEMENT`。
+- **不翻译的英文**，所有语言都显示英文：见下一节。
+- **内部标识**，不显示给玩家，不处理：成就系列代码（`HIT`、`SET`、`MAP` 等作为键时）、`DANPLATE-` 前缀、字体名 `MSYH`。
+
+### 不翻译的英文
+
+这些是游戏术语或印章式的状态标记，所有语言都保留英文，写进术语表：
+
+- 判定：`PERFECT`、`GREAT`、`GOOD`、`BAD`、`MISS`、`FAST`、`LATE`、`CRITICAL`
+- 成绩：`FULL COMBO`、`ALL PERFECT`、`AUTO`、`SCORE`、`RANKING SCORE`
+- 状态印章：`CLEAR`、`FAILED`、`RETIRED`、`PASSED`、`INCOMPLETE`、`PAUSED`、`RANKED`
+- 难度名、Ranking 段位名（`STARDUST` 到 `COSMOS`）
+- 奖牌图案上的文字（`1000 HITS`、`7 DAYS` 等）：属于美术，随图案保留英文
+- 服务器类型标签 `SONOLUS`、`WEB`
+
+这些字面量用 `L.Keep("PERFECT")` 包一层，表示有意不翻译，供 CI 区分。
+
+## 其他要改的地方
+
+- **异常消息**：显示给玩家的，在抛出处用 `L.T`。Core 的材质包校验错误也一样，`L` 在 Core 里所以能直接用。只进日志的保持现状。
+- **Sonolus**：
+  - `SonolusClient.LOCALIZATION` 改成跟随当前语言，按 Sonolus 的语言代码映射（`zhs`、`zht`、`en`、`ja`、`ko`、`es`、`pt`、`fr`、`de`、`it`、`ru`、`id`、`vi`）。
+  - `SonolusText` 的语言优先级改成「当前语言 → 英语 → 简体中文 → 第一个」。
+  - 标准常量表（`#KEY` 那张表）改成 PO 条目，跟着其他文案一起翻译。
+  - 服务器自己返回的文本是什么语言取决于服务器，不在我们控制范围内。
+- **内容数据**：`community-ranked.json` 的 `about` 允许写成按语言的对象（`{"zh-Hans": "…", "en": "…"}`），读取时按回退顺序取，原来的字符串写法继续有效。
+- **系统层**：
+  - iOS 由 `IosPlistBuildStep` 写入 `CFBundleLocalizations`，列出全部支持的语言，系统设置里的「App 语言」才会出现。
+  - Android 应用名是英文专名，不需要按语言提供 `strings.xml`。
+- **旧文案表**：确认 `WordingManager` 和 `wording/*_zh.txt` 是否还有调用方。没有就在第 0 期删掉；还有就把调用方迁到 `L` 后再删。
+- **文档**：仓库文档继续只写中文。README 视情况另出英文版和日文版（`README.en.md`、`README.ja.md`），不在这份计划的必做范围。
+
+## 翻译流程
+
+没有母语译者，流程的重点是给机器翻译足够的上下文，并用自动检查拦住机械错误。
+
+1. 跑 `Tools/l10n-extract.ps1` 更新模板和各语言 PO。
+2. 由 AI 助手翻译新增和 `fuzzy` 的条目，输入包括：
+   - 条目原文、上下文（`msgctxt`）和 `#.` 注释；
+   - 术语表 `docs/reference/l10n-glossary.md`：每种语言固定的译法和不翻译的英文；
+   - 二档语言另附英语译文作参考，帮助消除中文的歧义。
+3. 先翻英语并逐条复查，再翻日语，最后批量翻二档语言。
+4. 跑 `verify-structure.ps1`，修掉占位符、标签和长度问题。
+5. 一档语言截图检查。
+6. 玩家可以在设置页的「改进翻译」入口提交 issue（新增一个「翻译问题」issue 表单），按 bug 处理。
+
+## 测试
+
+新增用例登记进 [`testing.md`](../operations/testing.md)。
+
+- **Core**：
+  - PO 解析：上下文、复数、`fuzzy`、多行字符串、转义。
+  - 查找与回退：缺条目按语言表回退，`fuzzy` 视为缺失。
+  - 格式化：坏占位符退回原文且不抛异常，数字始终按 InvariantCulture。
+  - `L.Eyebrow`：中日韩显示单词，其他语言显示副标题译文，缺译文时退回英文单词。
+- **EditMode**：
+  - 系统语言映射和设置读写。
+  - 抽取脚本对一组样例代码的输出（含 `// L10N:` 注释、`l10n-ignore`、拼接未改的报错）。
+  - 伪语言下首页、设置页能搭起来，没有未包裹的中文。
+- **PlayMode**：切换语言后重载 Library 场景，首页文本变为目标语言。
+- **截图验收**：英语和日语的首页、曲库、设置、结算、服务器、材质包、档案、成就、段位、商店各一张。
+
+## 分期
+
+| 期 | 内容 | 验收 |
+| --- | --- | --- |
+| 0 | ADR 0008；Core 的 `L` 和 PO 解析器；`.po` 导入器；`LanguageId` 设置和系统语言映射；伪语言；CI 棘轮以当前数量为基线；确认并处理 `WordingManager` | Core 和 EditMode 用例通过；伪语言下能进首页；CI 通过 |
+| 1 | 思源黑体 JP 子集与按语言的 fallback；禁则和韩语断行；固定宽度控件的自动缩小；按语言换算字距；`capture-screens.ps1 -Language` | 日语截图字形正确；包体增量记入 `fonts.md` |
+| 2 | 按页面分批抽取：首页与设置 → 曲库 → 服务器与 Sonolus → 材质包 → 档案、成就、段位、商店 → 结算与局内 → 导入与包管理的报错 → Core 的报错。每批同时改拼接和英文点缀 | 每批后棘轮基线下降；伪语言截图没有漏网的中文 |
+| 3 | 术语表；英语和日语翻译；一档截图验收 | 英语、日语 100%；截图检查通过 |
+| 4 | 二档语言翻译；Sonolus 语言参数和常量表；`community-ranked.json` 多语言说明；iOS `CFBundleLocalizations`；「改进翻译」入口和 issue 表单 | 二档语言能选、能显示，不崩溃 |
+| 5 | 发布：发布前检查加一档语言完整性门槛；更新 `ui-style-guide.md`、`fonts.md`、`release.md`、`AGENTS.md` | 发布前检查通过 |
+
+第 2 期工作量最大，约 2700 条文案、165 个文件，按批提交，每批都能独立通过 CI。
+
+## 风险
+
+- **机器翻译的质量**：没有人能发现「语法对但意思不对」的译文。靠上下文注释和术语表降低概率，靠「改进翻译」入口兜底。
+- **排版回归**：之后新增的界面只按中文调过。一档语言的截图检查要写进发布前检查，不只在第 3 期做一次。
+- **包体增长**：日文字体子集约 8 MB，PO 文件每种语言几百 KB。
+- **漏抽**：动态拼出来的文案（来自数据、来自服务器）棘轮查不到，靠伪语言截图发现。
+
+## 为什么不用 Unity Localization
+
+- 它的主要优势是 `LocalizeStringEvent` 组件和 Inspector 里的字符串表。这个项目的界面全是代码搭的，用不上这些，最后还是在代码里到处调用 `GetLocalizedString()`。
+- 它依赖 Addressables，和项目现有的 AssetBundle 体系是两套资源系统；改 `Packages/manifest.json` 的风险见 [ADR 0003](../decisions/0003-drop-ui-packages.md)。
+- Core 是 `noEngineReferences`，引用不了它，Core 里的文案还得另做一套。
+- 它要求给每条文案起键名，2700 条的迁移量大很多。
