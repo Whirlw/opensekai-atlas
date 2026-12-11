@@ -11,6 +11,11 @@
 带 -Fresh 时新开会话，把 <RunDir>/brief.md 拼在提示词前面，并把会话 id 记到 <RunDir>/sessions/。
 不带 -Fresh 时用编号找回会话继续，也就是把问题发回原审查员。找不到会话就报错，不会悄悄换人。
 
+<RunDir>/<Round>/common.md 存在时，拼在这一轮每份提示词的前面，用来放这一轮共同的说明和输出格式。
+提示词里单独成行的 {{> 文件#编号}} 会换成那份报告里该编号的原文：先找标题里带这个编号的一节（到下一个同级或
+更高级的标题为止），没有就取表格里第一列是它的行。文件相对 RunDir 或仓库根目录。找不到或有歧义就报错。
+展开后的提示词存到 logs/<审查员编号>.prompt.md。
+
 已有输出的审查员会跳过，所以中断或部分失败后，用同样的参数重跑即可补齐。
 审查员在只读沙箱里运行，报告由 codex 进程写盘，不经过模型的写权限。
 
@@ -26,6 +31,8 @@ param(
     [switch]$Fresh,
     [string[]]$Only,
     [switch]$Force,
+    # 只展开提示词写到 logs/，不启动审查员
+    [switch]$PromptsOnly,
     [ValidateRange(1, 32)]
     [int]$MaxParallel = 8,
     [int]$TimeoutMinutes = 45,
@@ -70,6 +77,38 @@ function Import-ProviderKey([string]$name) {
     [Environment]::SetEnvironmentVariable($keyName, $value)
 }
 
+# 取出报告里某个编号的原文，免得每轮手写脚本去拼
+function Get-ReportItem([string]$file, [string]$id) {
+    $path = @($runPath, $repo) | ForEach-Object { Join-Path $_ $file } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if (-not $path) { throw "引用的文件不存在：$file" }
+    $lines = @(Get-Content -LiteralPath $path -Encoding utf8)
+    $token = "(?<![\w-])$([regex]::Escape($id))(?![\w-])"
+
+    $inFence = $false
+    $headings = @(for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match '^\s*(```|~~~)') { $inFence = -not $inFence; continue }
+            if (-not $inFence -and $lines[$i] -match '^(#{1,6})\s') { [pscustomobject]@{ Line = $i; Level = $Matches[1].Length } }
+        })
+    $found = @($headings | Where-Object { $lines[$_.Line] -match $token })
+    if ($found.Count -gt 1) { throw "$file 里有 $($found.Count) 个标题带编号 $id" }
+    if ($found) {
+        $next = $headings | Where-Object { $_.Line -gt $found[0].Line -and $_.Level -le $found[0].Level } | Select-Object -First 1
+        $end = $next ? $next.Line - 1 : $lines.Count - 1
+        $item = ($lines[$found[0].Line..$end] -join "`n").Trim()
+        # 原文的标题降成粗体，免得和提示词自己的标题混在一起
+        return $item -replace '(?m)^#{1,6}\s+(.+)$', '**$1**'
+    }
+
+    $rows = @($lines | Where-Object { $_ -match '^\|([^|]*)\|' -and $Matches[1] -match $token })
+    if (-not $rows) { throw "$file 里没有编号 $id" }
+    return $rows -join "`n"
+}
+
+function Expand-Prompt([string]$text) {
+    [regex]::Replace($text, '(?m)^\{\{>\s*([^#\r\n]+?)#([^}\r\n]+?)\s*\}\}[ \t]*(?=\r?$)',
+        { param($match) Get-ReportItem $match.Groups[1].Value $match.Groups[2].Value })
+}
+
 $repo = (git -C $PSScriptRoot rev-parse --show-toplevel).Trim()
 $runPath = (Resolve-Path -LiteralPath $RunDir).Path
 $roundPath = Join-Path $runPath $Round
@@ -96,6 +135,9 @@ if ($Fresh) {
     $brief = (Get-Content -LiteralPath $briefPath -Raw -Encoding utf8) + "`n`n---`n`n"
 }
 
+$commonPath = Join-Path $roundPath 'common.md'
+if (Test-Path -LiteralPath $commonPath) { $brief += (Get-Content -LiteralPath $commonPath -Raw -Encoding utf8) + "`n`n" }
+
 $jobs = foreach ($name in $names) {
     $output = Join-Path $roundPath "$name.md"
     if ((Test-Path -LiteralPath $output) -and -not $Force) {
@@ -110,7 +152,7 @@ $jobs = foreach ($name in $names) {
     }
     [pscustomobject]@{
         Name        = $name
-        Prompt      = $brief + (Get-Content -LiteralPath (Join-Path $promptPath "$name.md") -Raw -Encoding utf8)
+        Prompt      = Expand-Prompt ($brief + (Get-Content -LiteralPath (Join-Path $promptPath "$name.md") -Raw -Encoding utf8))
         Output      = $output
         SessionFile = $sessionFile
         SessionId   = $sessionId
@@ -120,6 +162,9 @@ if (-not $jobs) { Write-Host '没有需要运行的审查员。'; exit 0 }
 # 只认含中文的占位符，逐字粘贴的代码里可能本来就有 {{
 $unfilled = @($jobs | Where-Object { $_.Prompt -match '\{\{[^{}]*\p{IsCJKUnifiedIdeographs}[^{}]*\}\}' })
 if ($unfilled) { throw "提示词或简报里还有没填的 {{占位符}}：$($unfilled.Name -join ', ')" }
+
+foreach ($job in $jobs) { Set-Content -LiteralPath (Join-Path $logPath "$($job.Name).prompt.md") -Value $job.Prompt -Encoding utf8 }
+if ($PromptsOnly) { Write-Host "只展开提示词，在 $logPath"; exit 0 }
 
 Import-ProviderKey $CodexProfile
 $codex = Resolve-CodexPath
