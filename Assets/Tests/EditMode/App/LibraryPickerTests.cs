@@ -83,7 +83,7 @@ namespace OpenSekai.Tests.EditMode
 
             var bar = (RectTransform)card.Find("Body/TopBar");
             Assert.That(Center(card, bar).y, Is.LessThan(Center(card, search).y), "the library's controls come under it");
-            Assert.That(Text(bar, "Title"), Is.EqualTo("曲库"));
+            Assert.That(bar.Find("Title"), Is.Null, "no page title, only the count");
             Assert.That(Text(bar, "Count"), Is.EqualTo("7 首"), "only the charts that can be picked");
             Assert.That(bar.Find("Back"), Is.Null, "the library's back button is left out");
 

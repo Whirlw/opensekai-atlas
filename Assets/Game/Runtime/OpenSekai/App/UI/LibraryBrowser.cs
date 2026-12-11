@@ -48,8 +48,6 @@ namespace OpenSekai.App.UI
 
         private const string THUMBNAIL_FOLDER = "JacketThumbnails";
         private const float CONTROL_HEIGHT = LibraryTheme.Layout.CONTROL_HEIGHT;
-        private const float TITLE_WIDTH = 84f;
-        private const float COUNT_OFFSET = 96f;
         private const float GROUP_DROPDOWN_WIDTH = 216f;
         private const float SORT_DROPDOWN_WIDTH = 236f;
 
@@ -149,22 +147,20 @@ namespace OpenSekai.App.UI
         internal static TMP_InputField CreateSearchField(Transform parent, float height) =>
             LibraryWidgets.TextField("Search", parent, height, L.T("搜索曲名、作者"), LibraryIcon.Search);
 
-        /// <summary>Builds 曲库, its count and the browse controls into a row.</summary>
+        /// <summary>Builds the song count and the browse controls into a row.</summary>
         /// <param name="bar">The row; everything is centered on it vertically.</param>
         /// <param name="overlay">Rect above everything else that hosts the dropdown lists.</param>
-        /// <param name="left">Where 曲库 starts, from the row's left edge.</param>
+        /// <param name="left">Where the count starts, from the row's left edge.</param>
         /// <param name="right">Where the controls end, as a fraction of the row's width.</param>
         internal void BuildControls(RectTransform bar, RectTransform overlay, float left, float right)
         {
+            // No page title: the home card that opens this page already says 曲库, and a title sized for two
+            // Chinese characters is cut short in most other languages.
             Vector2 leftCenter = new Vector2(0f, 0.5f);
-            TextMeshProUGUI title = LibraryWidgets.Label(
-                "Title", bar, L.T("曲库"), LibraryTheme.FontSize.PAGE_TITLE, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
-            LibraryWidgets.Place(
-                title.rectTransform, leftCenter, leftCenter, new Vector2(left, 0f), new Vector2(TITLE_WIDTH, CONTROL_HEIGHT));
             _countText = LibraryWidgets.Label(
                 "Count", bar, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.Place(
-                _countText.rectTransform, leftCenter, leftCenter, new Vector2(left + COUNT_OFFSET, -5f), new Vector2(124f, CONTROL_HEIGHT));
+                _countText.rectTransform, leftCenter, leftCenter, new Vector2(left, 0f), new Vector2(124f, CONTROL_HEIGHT));
             BuildBrowseControls(bar, overlay, right);
         }
 

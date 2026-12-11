@@ -206,7 +206,7 @@ msgctxt "eyebrow"
 msgid "你的谱面"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryBrowser.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
 msgid "曲库"
 msgstr ""
 

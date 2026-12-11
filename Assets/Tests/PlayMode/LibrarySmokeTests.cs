@@ -451,7 +451,7 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(Mathf.Abs(OnCard(search).y - OnCard(close).y), Is.LessThan(1f), "and on its line");
                 var bar = pickerCard.Find("Body/TopBar");
                 Assert.That(OnCard((RectTransform)bar).y, Is.LessThan(OnCard(search).y), "the browse controls sit under the search box");
-                Assert.That(bar.Find("Title").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("曲库"));
+                Assert.That(bar.Find("Title"), Is.Null);
                 Assert.That(bar.Find("Back"), Is.Null);
                 Assert.That(bar.Find("Controls/ViewMode/Grid"), Is.Not.Null);
                 Assert.That(pickerCard.Find("Body/ListColumn/ListArea/Rows"), Is.Not.Null);
