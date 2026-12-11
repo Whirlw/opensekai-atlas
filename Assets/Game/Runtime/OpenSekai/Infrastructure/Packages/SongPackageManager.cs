@@ -4,7 +4,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using OpenSekai.Charts;
@@ -56,7 +58,23 @@ namespace OpenSekai.Infrastructure.Packages
 		{
 			SongPackageStorage.RejectReparsePoint(RootDirectory);
 			Directory.CreateDirectory(RootDirectory);
-			return _cache.Items();
+			return LearnSameCharts(_cache.Items());
+		}
+
+		private IReadOnlyList<SongPackageItem> _learnedFrom;
+
+		/// <summary>
+		/// Lets the installed Sbuga and sekai.best copies tell which score keys are one chart (SameChart), once for each
+		/// new list: the plays recorded before chart keys find their chart through them. Only the app's own library.
+		/// </summary>
+		private IReadOnlyList<SongPackageItem> LearnSameCharts(IReadOnlyList<SongPackageItem> items)
+		{
+			if (ReferenceEquals(this, _shared) && !ReferenceEquals(items, _learnedFrom) && Cysharp.Threading.Tasks.PlayerLoopHelper.IsMainThread)
+			{
+				_learnedFrom = items;
+				SameChart.LearnInstalled(items);
+			}
+			return items;
 		}
 
 		/// <summary>Walks every package folder again and replaces the cache: the refresh button's resync.</summary>
@@ -65,7 +83,7 @@ namespace OpenSekai.Infrastructure.Packages
 			SongPackageStorage.RejectReparsePoint(RootDirectory);
 			Directory.CreateDirectory(RootDirectory);
 			_cache.Rescan();
-			return _cache.Items();
+			return LearnSameCharts(_cache.Items());
 		}
 
 		/// <summary>Cached packages whose audio still needs its loudness measured, newest first.</summary>
@@ -249,6 +267,31 @@ namespace OpenSekai.Infrastructure.Packages
 				}
 			}
 		}
+
+        /// <summary>
+        /// <see cref="ImportZip"/> with the unpacking on a worker thread. Call on Unity's main thread, where the
+        /// package is then read and published.
+        /// </summary>
+        /// <param name="beforePublish">Awaited once the archive is unpacked, before the main thread takes over.</param>
+        public async Task<SongPackage> ImportZipAsync(string zipPath, Func<UniTask> beforePublish = null, CancellationToken token = default)
+        {
+            if (string.IsNullOrEmpty(zipPath) || !File.Exists(zipPath)) return null;
+            string tempRoot = CreateTemporaryPath("OpenSekaiCustomScore_");
+            Directory.CreateDirectory(tempRoot);
+            try
+            {
+                // Android's StatFs query uses JNI. Capture it on Unity's thread before Task.Run.
+                long? availableBytes = SafeZipExtractor.GetAvailableBytes(tempRoot);
+                await Task.Run(() => SafeZipExtractor.Extract(zipPath, tempRoot, _ => token.ThrowIfCancellationRequested(), availableBytes), token);
+                token.ThrowIfCancellationRequested();
+                if (beforePublish != null) await beforePublish();
+                return ImportFolder(FindEntryRoot(tempRoot));
+            }
+            finally
+            {
+                if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+            }
+        }
 
         /// <summary>Call on Unity's main thread. Extraction reports progress on a worker thread;
         /// callbacks that access Unity objects must dispatch to the main thread. Publication resumes on Unity's context.</summary>

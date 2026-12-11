@@ -6,7 +6,7 @@ Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。
 
 本项目基于上游 [cubeww/OpenSekai](https://github.com/cubeww/OpenSekai) 进行大规模重构与扩展。
 
-**当前项目版本 1.1.4** · [Android 下载](https://github.com/Whirlw/opensekai-atlas/releases) · [游玩指南](docs/guides/play-a-chart.md)
+**当前项目版本 1.1.5** · [Android 下载](https://github.com/Whirlw/opensekai-atlas/releases) · [游玩指南](docs/guides/play-a-chart.md)
 
 ## 游戏功能
 
@@ -64,7 +64,7 @@ Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。
 
 ## 从源码运行
 
-用 **Unity 6000.6.7f1** 打开仓库，打开 `Assets/Game/Scenes/Library.unity` 并点击 Play。 [环境与运行](docs/getting-started/build-and-run.md) · [Android 构建](docs/operations/android-build.md) · [开发文档](docs/README.md) · [参与贡献与提 issue](CONTRIBUTING.md)
+用 **Unity 6000.7.0f1** 打开仓库，打开 `Assets/Game/Scenes/Library.unity` 并点击 Play。 [环境与运行](docs/getting-started/build-and-run.md) · [Android 构建](docs/operations/android-build.md) · [开发文档](docs/README.md) · [参与贡献与提 issue](CONTRIBUTING.md)
 
 ## 许可
 

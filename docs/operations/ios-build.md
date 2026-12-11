@@ -76,7 +76,7 @@ opensekai.com 和 Sonolus 服务器都在游戏内浏览和下载，两个平台
 
 ## 在本机导出 Xcode 工程（可选）
 
-要先在 Unity Hub 里为 6000.6.7f1 安装 iOS Build Support，然后执行
+要先在 Unity Hub 里为 6000.7.0f1 安装 iOS Build Support，然后执行
 `-executeMethod OpenSekai.EditorTools.CliBuild.PerformIosBuild -buildOutput Builds/iOS/Xcode`。
 
 导出会用 iOS 的资源包覆盖 `Assets/StreamingAssets/data`。之后出 Android 包之前，先运行

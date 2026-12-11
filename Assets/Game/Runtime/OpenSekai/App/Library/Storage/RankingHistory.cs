@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
+using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
 
@@ -117,6 +118,9 @@ namespace OpenSekai.App.Library
             summary = null;
             try
             {
+                // Runs are grouped by SameChart alone, so it must know this one's chart. A play's start teaches it
+                // already; a run kept to save again may not have.
+                if (!exclusion.HasValue && play.Ranked) SameChart.Learn(play.ScoreKey, play.ChartGroup);
                 EnsureLoaded();
                 if (exclusion.HasValue)
                     return _board.Evaluate(play, HistorySaveState.NotRecorded, exclusion);
@@ -153,10 +157,20 @@ namespace OpenSekai.App.Library
             return saved;
         }
 
-        internal RankingSettlement Retry(string playId, out CustomMusicScorePlayHistorySummary summary)
+        internal RankingSettlement Retry(string playId, out CustomMusicScorePlayHistorySummary summary) =>
+            Retry(playId, out summary, out _);
+
+        /// <param name="summaryKey">The key the written run's summary is kept under; null when nothing was written.</param>
+        internal RankingSettlement Retry(string playId, out CustomMusicScorePlayHistorySummary summary, out string summaryKey)
         {
             summary = null;
-            if (_pending.TryGetValue(playId, out var play)) return Submit(play, null, out summary);
+            summaryKey = null;
+            if (_pending.TryGetValue(playId, out var play))
+            {
+                var written = Submit(play, null, out summary);
+                if (summary != null) summaryKey = CustomMusicScorePlayHistoryStorage.SummaryKeyOf(play.ScoreKey);
+                return written;
+            }
             EnsureLoaded();
             var receipt = _last?.PlayId == playId ? _last : _ids.Contains(playId) ? Replay(playId) : null;
             return receipt == null ? null : WithReached(receipt);
@@ -174,9 +188,12 @@ namespace OpenSekai.App.Library
             if (_bytes >= 0 || _preload != null) return;
             string path = _path;
             var sources = PreloadSources;
+            // Read here, on the main thread: the worker groups the old runs by what the game knows now (SameChart).
+            var aliases = KnownCharts;
+            int revision = SameChart.Revision;
             _preload = Task.Run(() =>
             {
-                Loaded loaded = Load(path);
+                Loaded loaded = Load(path, aliases, revision);
                 if (sources == null) return loaded;
                 // The achievement index is the other long part of a first read (history × every goal);
                 // it is built here too, for the store to take when the 段位 and claim files are unchanged (X-D6).
@@ -190,19 +207,54 @@ namespace OpenSekai.App.Library
         private void EnsureLoaded(bool force = false)
         {
             long bytes = File.Exists(_path) ? new FileInfo(_path).Length : 0;
-            if (!force && _bytes == bytes) return;
+            if (!force && _bytes == bytes)
+            {
+                if (_aliasRevision != SameChart.Revision) Regroup();
+                return;
+            }
             Loaded loaded = force ? null : TakePreload(bytes);
-            loaded ??= Load(_path);
+            loaded ??= Load(_path, KnownCharts, SameChart.Revision);
             _timeline = loaded.Timeline;
             InvalidateAchievements();
             if (loaded.Achievements != null && loaded.SourcesStamp != null && loaded.SourcesStamp == SourcesStamp?.Invoke())
                 _achievements = loaded.Achievements;
             _board = loaded.Board;
+            _played = loaded.Played;
+            _boardAliases = loaded.Aliases;
+            _aliasRevision = loaded.AliasRevision;
             _ids.Clear();
             _ids.UnionWith(loaded.Ids);
             _last = loaded.Last;
             _playCoins = loaded.PlayCoins;
             _bytes = bytes;
+            if (_aliasRevision != SameChart.Revision) Regroup();
+        }
+
+        private IReadOnlyDictionary<string, string> _boardAliases;
+        private Dictionary<string, string> _played;
+        private int _aliasRevision = -1;
+
+        /// <summary>
+        /// What the game knows of the copies of one chart (SameChart), and, for a backup being previewed, what the backup
+        /// says of the others: <see cref="SameChart"/> learns that only when the player confirms the import.
+        /// </summary>
+        private IReadOnlyDictionary<string, string> KnownCharts => SameChart.With(SameChart.Aliases, IncomingCharts);
+
+        internal IReadOnlyDictionary<string, string> IncomingCharts { private get; set; }
+
+        /// <summary>
+        /// Builds Best 30 again from the runs in memory once SameChart changed. The best of each chart does not depend
+        /// on the order the runs are taken in.
+        /// </summary>
+        private void Regroup()
+        {
+            var aliases = SameChart.With(KnownCharts, _played);
+            _aliasRevision = SameChart.Revision;
+            var board = new Best30Index(aliases);
+            foreach (var record in _timeline)
+                if (CanRank(record)) board.Evaluate(record, HistorySaveState.Saved);
+            _board = board;
+            _boardAliases = aliases;
         }
 
         /// <summary>The preloaded history when it read the file as it is now; null otherwise.</summary>
@@ -222,12 +274,24 @@ namespace OpenSekai.App.Library
             }
         }
 
-        private static Loaded Load(string path)
+        private static Loaded Load(string path, IReadOnlyDictionary<string, string> aliases, int aliasRevision)
         {
             // The size first: a play appended while this reads makes it look stale, never current.
             long bytes = File.Exists(path) ? new FileInfo(path).Length : 0;
-            var loaded = new Loaded { Bytes = bytes };
+            var records = new List<CustomMusicScorePlayHistoryRecord>();
+            var charts = new PlayedCharts();
             foreach (var record in Records(path))
+            {
+                records.Add(record);
+                charts.Add(record);
+            }
+            var played = charts.ToDictionary();
+            aliases = SameChart.With(aliases, played);
+            var loaded = new Loaded
+            {
+                Bytes = bytes, Board = new Best30Index(aliases), Played = played, Aliases = aliases, AliasRevision = aliasRevision
+            };
+            foreach (var record in records)
             {
                 if (!string.IsNullOrWhiteSpace(record.RecordId) && !loaded.Ids.Add(record.RecordId)) continue;
                 loaded.Timeline.Add(record);
@@ -243,7 +307,10 @@ namespace OpenSekai.App.Library
 
         private sealed class Loaded
         {
-            internal readonly Best30Index Board = new();
+            internal Best30Index Board;
+            internal Dictionary<string, string> Played;
+            internal IReadOnlyDictionary<string, string> Aliases;
+            internal int AliasRevision;
             internal readonly HashSet<string> Ids = new(StringComparer.Ordinal);
             internal readonly List<CustomMusicScorePlayHistoryRecord> Timeline = new();
             internal RankingSettlement Last;
@@ -256,7 +323,7 @@ namespace OpenSekai.App.Library
         // An explicit retry of an older committed play returns its original before/after standings.
         private RankingSettlement Replay(string playId)
         {
-            var board = new Best30Index();
+            var board = new Best30Index(_boardAliases);
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var record in Records(_path))
             {

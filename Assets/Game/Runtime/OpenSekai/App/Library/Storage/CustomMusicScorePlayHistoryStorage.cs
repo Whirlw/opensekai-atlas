@@ -17,7 +17,7 @@ namespace OpenSekai.App.Library
 		private static PlayHistorySummaryCache Cache => PlayerProfileStore.Local.Summaries;
 
 		/// <summary>
-		/// Raised after a run was appended, with its score key and that package's updated summary, so
+		/// Raised after a run was appended, with the key its summary is kept under (<see cref="SummaryKeyOf(string)"/>) and that summary, so
 		/// an open library page can redraw just that package instead of reloading the history.
 		/// </summary>
 		public static event Action<string, CustomMusicScorePlayHistorySummary> Recorded;
@@ -41,8 +41,8 @@ namespace OpenSekai.App.Library
 
 		public static RankingSettlement RetrySave(string playId)
 		{
-			var receipt = Ranking.Retry(playId, out var summary);
-			if (summary != null) Recorded?.Invoke(receipt.ScoreKey, summary);
+			var receipt = Ranking.Retry(playId, out var summary, out string summaryKey);
+			if (summary != null) Recorded?.Invoke(summaryKey, summary);
 			return WithDisplayRanking(receipt);
 		}
 
@@ -80,13 +80,19 @@ namespace OpenSekai.App.Library
 			// Like an autoplay, a practice is never written to the history: no best, play count or Ranking Score.
 			else if (boot.Practice != null) exclusion = RankingEligibility.Practice;
 			var receipt = Ranking.Submit(record, exclusion, out var summary);
-			if (summary != null) Recorded?.Invoke(record.ScoreKey, summary);
+			if (summary != null) Recorded?.Invoke(SummaryKeyOf(record.ScoreKey), summary);
 			return receipt;
 		}
 
 		/// <summary>
-		/// One summary per score key (the content hash of the package's score file; records
-		/// without one are ignored): the best run, the latest play time and the play count. Served
+		/// The key a run's or a package's summary is kept under: the chart key its score key shares with its copies on
+		/// other servers when it has one (<see cref="SameChart"/>), else the score key. Best 30 groups runs by the same key.
+		/// </summary>
+		internal static string SummaryKeyOf(string scoreKey) => SameChart.Resolve(SameChart.Loaded, scoreKey);
+
+		/// <summary>
+		/// One summary per chart, under <see cref="SummaryKeyOf"/> (records without a score key are
+		/// ignored): the best run, the latest play time and the play count. Served
 		/// from the cache, which a launch fills from the saved summary snapshot; new runs are folded in
 		/// as they are appended. Queries expose a read-only view of the cached summaries.
 		/// </summary>
@@ -123,7 +129,9 @@ namespace OpenSekai.App.Library
 			}
 		}
 
-		internal static Dictionary<string, CustomMusicScorePlayHistorySummary> Summarize(IEnumerable<string> lines)
+		/// <summary>One summary per score key, folded line by line; <see cref="PlayHistorySummaryCache"/> groups the copies of a chart.</summary>
+		/// <param name="played">Also collects which chart each score key was played as.</param>
+		internal static Dictionary<string, CustomMusicScorePlayHistorySummary> Summarize(IEnumerable<string> lines, PlayedCharts played = null)
 		{
 			var summaries = new Dictionary<string, CustomMusicScorePlayHistorySummary>(StringComparer.Ordinal);
 			foreach (string line in lines)
@@ -133,21 +141,28 @@ namespace OpenSekai.App.Library
 					continue;
 				}
 
-				CustomMusicScorePlayHistoryRecord record;
 				try
 				{
-					record = JsonConvert.DeserializeObject<CustomMusicScorePlayHistoryRecord>(line);
+					var record = JsonConvert.DeserializeObject<CustomMusicScorePlayHistoryRecord>(line);
+					Fold(summaries, record);
+					played?.Add(record);
 				}
 				catch (JsonException)
 				{
 					// One damaged line (a write cut short) must not hide every other record.
-					continue;
 				}
-
-				Fold(summaries, record);
 			}
 
 			return summaries;
+		}
+
+		/// <summary>The summary both summaries' runs together would fold to.</summary>
+		internal static CustomMusicScorePlayHistorySummary Merge(CustomMusicScorePlayHistorySummary a, CustomMusicScorePlayHistorySummary b)
+		{
+			var best = a.Best == null ? b.Best : b.Best == null ? a.Best : IsBetterResult(b.Best, a.Best) ? b.Best : a.Best;
+			string last = CustomMusicScorePlayHistoryRecord.UtcTicks(b.LastPlayedAtUtc) > CustomMusicScorePlayHistoryRecord.UtcTicks(a.LastPlayedAtUtc)
+				? b.LastPlayedAtUtc : a.LastPlayedAtUtc;
+			return new CustomMusicScorePlayHistorySummary(best, last ?? string.Empty, a.PlayCount + b.PlayCount);
 		}
 
 		/// <summary>
@@ -156,8 +171,9 @@ namespace OpenSekai.App.Library
 		/// (a failed or abandoned one never does, so Best may stay null). Null when the record has no
 		/// score key.
 		/// </summary>
-		internal static CustomMusicScorePlayHistorySummary Fold(
-			Dictionary<string, CustomMusicScorePlayHistorySummary> summaries, CustomMusicScorePlayHistoryRecord record)
+		/// <param name="key">The key to fold it under; its score key by default.</param>
+		internal static CustomMusicScorePlayHistorySummary Fold(Dictionary<string, CustomMusicScorePlayHistorySummary> summaries,
+			CustomMusicScorePlayHistoryRecord record, string key = null)
 		{
 			if (record == null || string.IsNullOrEmpty(record.ScoreKey))
 			{
@@ -166,14 +182,15 @@ namespace OpenSekai.App.Library
 
 			// Failed and abandoned runs used to be dropped whole, so 次游玩 and 上次游玩 skipped them (X-D1).
 			bool completed = !record.EndReason.HasValue || record.EndReason == PlayResultKind.Completed;
-			summaries.TryGetValue(record.ScoreKey, out var previous);
+			key ??= record.ScoreKey;
+			summaries.TryGetValue(key, out var previous);
 			var best = previous?.Best;
 			string lastPlayed = previous?.LastPlayedAtUtc ?? string.Empty;
 			var summary = new CustomMusicScorePlayHistorySummary(
 				completed && (best == null || IsBetterResult(record, best)) ? record : best,
 				record.PlayedAtTicks > CustomMusicScorePlayHistoryRecord.UtcTicks(lastPlayed) ? record.PlayedAtUtc : lastPlayed,
 				(previous?.PlayCount ?? 0) + 1);
-			summaries[record.ScoreKey] = summary;
+			summaries[key] = summary;
 
 			return summary;
 		}
@@ -255,6 +272,7 @@ namespace OpenSekai.App.Library
 				LivePlayMode = bootData.LivePlayMode.ToString(),
 				ScoreKey = bootData.CustomMusicScoreKey,
 				Ranked = bootData.CustomMusicScoreRanked,
+				ChartGroup = bootData.CustomMusicScoreRanked ? bootData.CustomMusicScoreGroup : null,
 				CustomMusicScoreId = bootData.CustomMusicScoreId,
 				CustomMusicScorePath = bootData.CustomMusicScorePath ?? string.Empty,
 				Title = bootData.MusicData?.Music?.title ?? manifest?.title ?? string.Empty,
@@ -342,6 +360,13 @@ namespace OpenSekai.App.Library
 
 		[JsonProperty("ranked")]
 		public bool Ranked { get; init; }
+
+		/// <summary>
+		/// The key the chart shares with its copies on other servers (Sbuga and sekai.best's Project SEKAI charts), set on
+		/// Ranked plays since it existed; Best 30 and the stored scores count those copies as one chart. Absent otherwise.
+		/// </summary>
+		[JsonProperty("chartGroup", NullValueHandling = NullValueHandling.Ignore)]
+		public string ChartGroup { get; init; }
 
 		[JsonProperty("playedAtUtc")]
 		public string PlayedAtUtc

@@ -154,8 +154,13 @@ namespace OpenSekai.App.Playback
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!IsRequestSceneReady(request))
                     return Result(PlayStartStatus.Failed, "当前界面已切换，请返回后重试。");
+                SongPackageSource source = temporary == null ? SongPackageSource.Read(entry) : null;
                 bool ranked = !request.ConstantScroll && !request.IsAuto && request.Practice == null && (request.DanRanked ?? temporary?.Ranked ??
-                    ((await ChartRankLookup.ReadInstalledAsync(SongPackageSource.Read(entry), entry))?.Matches(chartHash, entry.Manifest.playLevel) == true));
+                    ((await ChartRankLookup.ReadInstalledAsync(source, entry, chartHash))?.Matches(chartHash, entry.Manifest.playLevel) == true));
+                // A Ranked copy is the server's chart, so its score key is that chart's on this server (SameChart). Only one
+                // played from the server carries an answer newer than what is known; an installed one says what it was then.
+                string chartGroup = ranked ? temporary?.ChartGroup ?? SameChart.KeyOf(source) : null;
+                if (chartGroup != null) SameChart.Learn(chartHash, chartGroup, replace: temporary != null);
                 if (stageLevel != null)
                 {
                     // Dynamic-stage charts, and those the original engine refuses, run on their own engine and scene
@@ -199,6 +204,7 @@ namespace OpenSekai.App.Playback
                     // The run is written to the history like any other: the stage hands the views' boot to the recorder.
                     stageBoot.Views.CustomMusicScoreKey = chartHash;
                     stageBoot.Views.CustomMusicScoreRanked = ranked;
+                    stageBoot.Views.CustomMusicScoreGroup = chartGroup;
                     stageBoot.Views.Death = request.Death;
                     stageBoot.Views.ConstantScroll = request.ConstantScroll;
                     stageBoot.Views.Perfect = request.Perfect;
@@ -257,6 +263,7 @@ namespace OpenSekai.App.Playback
                 boot.ConstantScroll = request.ConstantScroll;
                 boot.Perfect = request.Perfect;
                 boot.CustomMusicScoreRanked = ranked;
+                boot.CustomMusicScoreGroup = chartGroup;
                 boot.DanSong = request.DanSong;
                 boot.RecordRetryStart = OpenSekai.App.Library.PlayerProfileStore.Local.RecordRetryStart;
                 ApplyRetrySource(boot, request, chartHash);

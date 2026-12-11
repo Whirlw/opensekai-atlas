@@ -208,7 +208,7 @@
 | 圆图标钮 | `ServerWidgets.IconButton`、`PackWidgets.SmallIconButton` | `Control` 底 + 描边，图标 `TextSecondary` | 同上 |
 | 主 / 次按钮 | `LibraryWidgets.PillButton`、`ServerWidgets.LabelledButton`（带图标） | 见 [按钮配色](#按钮配色) | [图](../images/ui-style/part-buttons.jpg) |
 | 输入框 | `LibraryWidgets.TextField`、`DanWidgets.NumberField / MultiLineField` | 药丸 + 描边；获得焦点变 `ControlActive`；出错 `DanWidgets.SetFieldError` 把描边变红 | [图](../images/ui-style/server-add.jpg) |
-| 下拉 | `LibraryDropdown.Create`；动作菜单 `AttachActions` | 列表圆角 20、选项高 52，当前项强调色加对勾，点空白处关闭 | [图](../images/ui-style/part-dropdown.jpg) |
+| 下拉 | `LibraryDropdown.Create`；动作菜单 `AttachActions`；排序加 `SetDirection` | 列表圆角 20、选项高 52，当前项强调色加对勾，点空白处关闭。排序的列表顶部有「升序 / 降序」分段，按钮右端用方向箭头代替 V 形箭头 | [图](../images/ui-style/part-dropdown.jpg) |
 | 分段（强选中） | `LibrarySettingRows.AddSegmented`、曲库的列表 / 网格切换 | 白底深字滑块 | [图](../images/ui-style/part-tabs.jpg) |
 | 页签（弱选中） | `HomePageTabs` | `ControlActive` 滑块、白字，随手势连续移动 | [图](../images/ui-style/profile-best30.jpg) |
 | 分组标签条 | `LibraryGroupBar` | 高 48，横向滚动，选中白底深字，后跟数量 | [图](../images/ui-style/library-grouped.jpg) |
@@ -218,7 +218,7 @@
 | 标签 | `ServerWidgets.Chip`、`PackWidgets.Tag` | 宽度跟文字；外部文本会很长时由调用方截断 | [图](../images/ui-style/part-chips.jpg) |
 | 成绩标记 | `LibraryAwardBadge`、`LibraryRankedTag` | 只在 FC / AP / Ranked 时出现 | [图](../images/ui-style/part-rows.jpg) |
 | 操作行 | `LibraryActionRow` | 高 104，圆底图标 + 标题 + 一行说明 + 箭头，支持两次确认 | [图](../images/ui-style/part-armed.jpg) |
-| 提示条 | `UiToast` | 底部药丸，高 64，停 2.2 秒 | [代码](../../Assets/Game/Runtime/OpenSekai/App/UI/UiToast.cs) |
+| 提示条 | `UiToast` | 底部药丸，高 64，停 2.2 秒；文字超过 1000 宽或自带换行时在同宽的卡片里换行，卡片随行数加高（顶到页面上沿就以「…」收尾），两行起按行数延长停留，最多 10 秒 | [代码](../../Assets/Game/Runtime/OpenSekai/App/UI/UiToast.cs) |
 | 就地提示 | `LibraryDetailPanel.ShowHint` | 按钮旁的小药丸，解释为什么点不了 | [图](../images/ui-style/part-hint.jpg) |
 | 加载 / 空 / 失败 | `ServerStatusView` | 居中一行字；加载时呼吸，失败时给「重试」 | [空列表](../images/ui-style/server-empty.jpg) |
 | 滚动区 | `ServerWidgets.VerticalList`、`PackWidgets.Scroll` | 弹性 0.12，减速 0.135；加透明底图让空白处也能拖 | — |
@@ -272,7 +272,7 @@
 - 标题区高 112，内边距 40，右上角 64 的关闭圆钮；点遮罩等于关闭。不能随手关掉的（导入中、准备挑战）传 `onClose: null`。
 - 常用尺寸：确认 / 操作 780×380～492 · 单列内容 940～1120 宽 · 双列表单 1240×860～900 · 设置 1360×700（标题栏带标签页） · 编辑器与大预览 1500～1640 宽。
 - 内容高度不定时用 `FitToBody`。按钮高 76，贴弹卡底边。
-- 打开：遮罩和卡片 0.22 秒淡入，卡片从 0.96 弹到 1。关闭是立即的，这样连续换卡不会重叠。
+- 打开：遮罩和卡片 0.22 秒淡入，卡片从 0.96 弹到 1。关闭是立即的，这样连续换卡不会重叠。例外是导入导出文件的加载卡（`FileTaskPanel`）：第一帧就完整显示，因为系统选择器启动时画面会停住。
 
 ### 列表的四种状态
 

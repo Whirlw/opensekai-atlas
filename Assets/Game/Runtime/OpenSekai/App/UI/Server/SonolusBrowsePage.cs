@@ -28,6 +28,9 @@ namespace OpenSekai.App.UI
         private const float CARD_GAP_Y = 20f;
         private const float SECTION_HEADER = 66f;
         private const float MODE_HEIGHT = 48f;
+        private const string ALL_LEVELS = "全部谱面";
+        private const string HOME_LIST = "home";
+        private const string LEVELS_LIST = "levels";
 
         /// <summary>Cards that play their entrance when a list first appears.</summary>
         private const int ENTER_LIMIT = 12;
@@ -63,6 +66,8 @@ namespace OpenSekai.App.UI
         private readonly VirtualListView _grid;
         private readonly ServerStatusView _status;
         private readonly SonolusSearchPanel _searchPanel;
+        private readonly SonolusSearchPanel _settingsPanel;
+        private readonly SonolusNoticeBar _notice;
         private readonly CoverScrollMonitor _scrollMonitor;
         private readonly List<SonolusLevelCard> _homeCards = new List<SonolusLevelCard>();
         private readonly Dictionary<RectTransform, SonolusLevelCard> _gridCards = new Dictionary<RectTransform, SonolusLevelCard>();
@@ -72,6 +77,8 @@ namespace OpenSekai.App.UI
 
         private LocalRecords _local;
         private CancellationTokenSource _infoLoad;
+        private CancellationTokenSource _serverInfoLoad;
+        private bool _openSettingsOnInfo;
         private CancellationTokenSource _listLoad;
         private Mode _mode = Mode.Home;
         private List<KeyValuePair<string, string>> _query;
@@ -85,7 +92,20 @@ namespace OpenSekai.App.UI
         private readonly HashSet<string> _listedNames = new HashSet<string>(StringComparer.Ordinal);
         private bool _loadingMore;
         private double _retryListAfter;
+
+        /// <summary>Why the list's first page could not be read, until it is asked for again.</summary>
+        private string _listError;
         private bool _homeBuilt;
+
+        /// <summary>Why the home page could not be read, until it is asked for again: 重试 or a refresh, never by itself.</summary>
+        private string _homeError;
+
+        /// <summary>
+        /// The server settings the home page and the list were last asked for with. When they are not the ones in use,
+        /// whichever is off screen is read again when it is next shown; settings changed and changed back ask nothing.
+        /// </summary>
+        private IReadOnlyList<KeyValuePair<string, string>> _homeConfiguration;
+        private IReadOnlyList<KeyValuePair<string, string>> _listConfiguration;
         private bool _advancedActive;
         private bool _shown = true;
         private ScrollRect _trackedScroll;
@@ -108,6 +128,7 @@ namespace OpenSekai.App.UI
             : base(screen, "SonolusBrowse")
         {
             _session = session;
+            _homeConfiguration = session.Client.Configuration;
             _listLevels = listLevels ?? session.Client.ListLevelsAsync;
             RectTransform bar = ServerWidgets.TopBar(Root, session.Title, screen.Back, screen.OpenSettings,
                 out TextMeshProUGUI title, out _subtitle, out float rightInset);
@@ -120,11 +141,19 @@ namespace OpenSekai.App.UI
             Button refresh = ServerWidgets.IconButton(bar, "Refresh", LibraryIcon.Refresh, Reload);
             LibraryWidgets.Place((RectTransform)refresh.transform, right, right, new Vector2(-rightInset, 0f), new Vector2(height, height));
 
+            // The server's own settings (/info's configuration); its announcements are the strip atop the home page.
+            const float SETTINGS_WIDTH = 200f;
+            Button settings = ServerWidgets.LabelledButton(bar, "ServerSettings", "服务器设置", LibraryIcon.Globe, OpenServerSettings, SETTINGS_WIDTH, height,
+                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None);
+            LibraryWidgets.Outline((Image)settings.targetGraphic, height * 0.5f);
+            LibraryWidgets.Place((RectTransform)settings.transform, right, right, new Vector2(-(rightInset + height + 16f), 0f), new Vector2(SETTINGS_WIDTH, height));
+            float buttons = height + 16f + SETTINGS_WIDTH + 16f;
+
             const float FILTER_WIDTH = 150f;
             _filter = ServerWidgets.LabelledButton(bar, "Filter", "筛选", LibraryIcon.Settings, OpenAdvanced, FILTER_WIDTH, height,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None);
             LibraryWidgets.Outline((Image)_filter.targetGraphic, height * 0.5f);
-            LibraryWidgets.Place((RectTransform)_filter.transform, right, right, new Vector2(-(rightInset + height + 16f), 0f), new Vector2(FILTER_WIDTH, height));
+            LibraryWidgets.Place((RectTransform)_filter.transform, right, right, new Vector2(-(rightInset + buttons), 0f), new Vector2(FILTER_WIDTH, height));
             _filterDot = LibraryUi.CreateImage("Dot", _filter.transform, LibraryTheme.Colors.DefaultAccent);
             _filterDot.sprite = LibraryShapes.RoundedRect(6f);
             _filterDot.type = Image.Type.Sliced;
@@ -140,7 +169,7 @@ namespace OpenSekai.App.UI
             searchRect.anchorMin = new Vector2(0.5f, 0.5f);
             searchRect.anchorMax = right;
             searchRect.offsetMin = new Vector2(16f, -height * 0.5f);
-            searchRect.offsetMax = new Vector2(-(rightInset + height + 16f + FILTER_WIDTH + 16f), height * 0.5f);
+            searchRect.offsetMax = new Vector2(-(rightInset + buttons + FILTER_WIDTH + 16f), height * 0.5f);
             // A phone keyboard's done key submits too (TMP_InputField calls OnSubmit on Status.Done);
             // only that searches, not tapping elsewhere after typing.
             _search.onSubmit.AddListener(RunQuickSearch);
@@ -163,6 +192,8 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_homeArea);
             _homeContent = ServerWidgets.VerticalList(_homeArea, out _homeScroll, 18f, new RectOffset(20, 20, 16, 48));
             _homeScroll.onValueChanged.AddListener(_ => OnScrollChanged(_homeScroll));
+            PullToRefresh.Attach(_homeScroll, Reload);
+            _notice = new SonolusNoticeBar(_homeContent, OpenAnnouncements);
 
             _gridArea = LibraryUi.CreateRect("Grid", body);
             LibraryUi.Stretch(_gridArea);
@@ -183,6 +214,7 @@ namespace OpenSekai.App.UI
                 MaybeLoadMore();
                 OnScrollChanged(_gridScroll);
             });
+            PullToRefresh.Attach(_gridScroll, Reload);
 
             _scrollMonitor = Root.gameObject.AddComponent<CoverScrollMonitor>();
             _scrollMonitor.Initialize(LibraryUi.RootCanvasOf(Root), TickCoverVisibility);
@@ -190,6 +222,7 @@ namespace OpenSekai.App.UI
 
             _status = new ServerStatusView(body);
             _searchPanel = new SonolusSearchPanel(screen, session.Address, RunAdvancedSearch);
+            _settingsPanel = new SonolusSearchPanel(screen, session.Address, ApplyConfiguration, settings: true);
             ApplyMode();
         }
 
@@ -208,6 +241,28 @@ namespace OpenSekai.App.UI
 
         internal void OpenAdvancedSearch() => OpenAdvanced();
 
+        /// <summary>The 公告 page, as the notice strip opens it.</summary>
+        internal void OpenAnnouncements()
+        {
+            UiSound.Play(UiCue.Forward);
+            Screen.Push(new SonolusAnnouncementsPage(Screen, _session));
+        }
+
+        internal SonolusNoticeBar Notice => _notice;
+
+        internal bool IsServerSettingsOpen => _settingsPanel.IsOpen;
+
+        /// <summary>服务器设置 was tapped and waits for the server's card.</summary>
+        internal bool IsWaitingForServerInfo => _serverInfoLoad != null;
+
+        /// <summary>Choice chips the settings card built (none until it is first opened).</summary>
+        internal int ServerSettingsChipCount => _settingsPanel.ChipCount;
+
+        internal void CloseServerSettings() => _settingsPanel.Close();
+
+        /// <summary>What the settings card's 保存 does with the values it holds.</summary>
+        internal void SaveServerSettings(List<KeyValuePair<string, string>> query, bool changed) => ApplyConfiguration(query, changed);
+
         internal void CloseAdvancedSearch() => _searchPanel.Close();
 
         internal void ShowAllLevels() => ShowAll();
@@ -217,7 +272,7 @@ namespace OpenSekai.App.UI
         internal override void OnShown()
         {
             _shown = true;
-            if (_session.LevelsInfo == null && _infoLoad == null)
+            if (_session.LevelsInfo == null && _infoLoad == null && _homeError == null)
             {
                 LoadInfo();
             }
@@ -225,6 +280,21 @@ namespace OpenSekai.App.UI
             {
                 BuildHome();
             }
+
+            // The server's card comes from the server list. One saved before cards were kept is asked for once, on its
+            // first visit; back from the 公告 page, a card read there shows.
+            if (_session.NeedsCard)
+            {
+                _session.MarkCardRequested();
+                StartServerInfoRead();
+            }
+            else if (_session.IsReadingInfo)
+            {
+                // Left before it arrived: wait for the same read again, so the strip fills when it comes.
+                StartServerInfoRead();
+            }
+
+            ShowServerInfo();
 
             // Back from a level: it may have been downloaded or played since.
             _local = null;
@@ -236,6 +306,9 @@ namespace OpenSekai.App.UI
         internal override void OnHidden()
         {
             _shown = false;
+            // A card still on its way finishes into the session; it opens no settings over another page.
+            _openSettingsOnInfo = false;
+            Cancel(ref _serverInfoLoad);
             CancelAllCoverLoads();
             if (_scrollMonitor != null)
             {
@@ -267,6 +340,13 @@ namespace OpenSekai.App.UI
                 return true;
             }
 
+            if (_settingsPanel.IsOpen)
+            {
+                _settingsPanel.Close();
+                UiSound.Play(UiCue.Close);
+                return true;
+            }
+
             if (_mode != Mode.Home)
             {
                 UiSound.Play(UiCue.Back);
@@ -285,8 +365,10 @@ namespace OpenSekai.App.UI
                 _scrollMonitor.enabled = false;
             }
 
+            Cancel(ref _serverInfoLoad);
             Cancel(ref _infoLoad);
             Cancel(ref _listLoad);
+            _session.Close();
             foreach (SonolusLevelCard card in _homeCards)
             {
                 card.Release();
@@ -299,45 +381,85 @@ namespace OpenSekai.App.UI
 
             _status.Dispose();
             _searchPanel.Dispose();
+            _settingsPanel.Dispose();
         }
 
         // ---------------------------------------------------------------- loading
 
+        /// <summary>
+        /// The refresh button or a pull: reads what the page shows again, and only that, whether the home page's sections
+        /// or the list from its first page. The server's card and announcements stay as read. Nothing happens while any
+        /// page of it is still loading; otherwise it waits out <see cref="SonolusSession.CanRefresh"/>.
+        /// </summary>
         private void Reload()
         {
-            if (_mode == Mode.Home || _session.LevelsInfo == null)
+            if (_mode == Mode.Home)
             {
-                _session.LevelsInfo = null;
-                _homeBuilt = false;
-                _filter.gameObject.SetActive(false);
-                LoadInfo();
+                if (_infoLoad == null && MayRefresh(_session, HOME_LIST))
+                {
+                    LoadInfo();
+                }
             }
-            else
+            else if (!_loadingMore && MayRefresh(_session, LEVELS_LIST))
             {
-                StartList(_query, _resultLabel, _mode);
+                if (_nextPage == 0)
+                {
+                    StartList(_query, _resultLabel, _mode);
+                }
+                else
+                {
+                    RefreshList();
+                }
             }
         }
 
+        /// <summary>Asks for the home page. One already read stays as it is until the new one comes.</summary>
         private void LoadInfo()
         {
+            _homeConfiguration = _session.Client.Configuration;
+            _homeError = null;
+            _session.MarkAsked(HOME_LIST);
             Cancel(ref _infoLoad);
             _infoLoad = new CancellationTokenSource();
+            if (_mode == Mode.Home)
+            {
+                ShowHomeStatus();
+                if (_session.LevelsInfo != null) ShowRefreshing();
+            }
+
             LoadInfoAsync(_infoLoad.Token).Forget();
+        }
+
+        /// <summary>What covers the home page: nothing once its sections were read, even while they are read again.</summary>
+        private void ShowHomeStatus()
+        {
+            if (_session.LevelsInfo != null)
+            {
+                _status.Hide();
+            }
+            else if (_infoLoad != null)
+            {
+                _status.ShowLoading("正在连接 " + _session.Title + "…");
+            }
+            else if (_homeError != null)
+            {
+                _status.ShowError(_homeError, LoadInfo);
+            }
         }
 
         private async UniTaskVoid LoadInfoAsync(CancellationToken cancellationToken)
         {
-            if (_mode == Mode.Home)
-            {
-                _status.ShowLoading("正在连接 " + _session.Title + "…");
-            }
-
+            bool read = false;
             try
             {
                 // No /sonolus/info here: adding the server already asked it, and its title is the entry's name.
-                _session.LevelsInfo = await _session.Client.GetLevelsInfoAsync(cancellationToken);
+                SonolusLevelsInfo info = await _session.Client.GetLevelsInfoAsync(cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 _infoLoad?.Dispose();
                 _infoLoad = null;
+                read = true;
+                _session.LevelsInfo = info;
+                _homeBuilt = false;
                 SonolusSearch advanced = FindAdvancedSearch();
                 _searchPanel.SetSearch(advanced, _session.Entry.AdvancedSearch);
                 _filter.gameObject.SetActive(advanced != null);
@@ -361,18 +483,169 @@ namespace OpenSekai.App.UI
             }
             catch (Exception exception)
             {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+
                 _infoLoad?.Dispose();
                 _infoLoad = null;
-                // A half-built home (the levels read, the search form then threw) is not kept: the
-                // next visit or retry asks again instead of building on it.
+                string message = SonolusException.MessageOf(exception);
+                if (!read && _session.LevelsInfo != null)
+                {
+                    // A refresh that failed: the page read before stays.
+                    if (_shown && _mode == Mode.Home) ShowRefreshFailed(message);
+                    return;
+                }
+
+                // A half-built home (the levels read, the search form then threw) is not kept: 重试 or a refresh
+                // asks again instead of building on it.
                 _session.LevelsInfo = null;
                 _homeBuilt = false;
+                ClearHome();
                 _filter.gameObject.SetActive(false);
-                string message = SonolusException.MessageOf(exception);
+                _homeError = message;
                 if (_mode == Mode.Home)
                 {
-                    _status.ShowError(message, LoadInfo);
+                    ShowHomeStatus();
                 }
+            }
+        }
+
+        // ---------------------------------------------------------------- server card (notice strip, server settings)
+
+        /// <summary>
+        /// The notice strip, from the server's card as the server list keeps it. Entering the server asks for its levels
+        /// alone; the card was read when the server was added.
+        /// </summary>
+        private void ShowServerInfo()
+        {
+            _notice.Set(_session.Info, _session.Address);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_homeContent);
+            RequestVisibilitySync();
+        }
+
+        /// <summary>
+        /// The server's settings card, from the server's card the server list keeps. Without one (its one read failed),
+        /// a tap asks for it again; a tap while a read is on its way waits for that one.
+        /// </summary>
+        internal void OpenServerSettings()
+        {
+            if (_session.Info != null)
+            {
+                ShowServerSettings();
+                return;
+            }
+
+            _openSettingsOnInfo = true;
+            StartServerInfoRead();
+        }
+
+        private void StartServerInfoRead()
+        {
+            if (_serverInfoLoad != null)
+            {
+                return;
+            }
+
+            _serverInfoLoad = new CancellationTokenSource();
+            WaitForServerInfoAsync(_serverInfoLoad.Token).Forget();
+        }
+
+        private async UniTaskVoid WaitForServerInfoAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                await _session.ReadInfoAsync(cancellationToken);
+                if (cancellationToken.IsCancellationRequested) return;
+                _serverInfoLoad?.Dispose();
+                _serverInfoLoad = null;
+                ShowServerInfo();
+                bool open = _openSettingsOnInfo && _shown;
+                _openSettingsOnInfo = false;
+                if (open)
+                {
+                    ShowServerSettings();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                if (cancellationToken.IsCancellationRequested) return;
+                _serverInfoLoad?.Dispose();
+                _serverInfoLoad = null;
+                bool wanted = _openSettingsOnInfo && _shown;
+                _openSettingsOnInfo = false;
+                if (wanted)
+                {
+                    Screen.ShowToast("没能读取服务器设置：" + SonolusException.MessageOf(exception));
+                }
+            }
+        }
+
+        private void ShowServerSettings()
+        {
+            if (_session.Info.ConfigurationOmitted)
+            {
+                Screen.ShowToast("这个服务器提供的设置太多，无法显示");
+                return;
+            }
+
+            if (!_session.Info.Configuration.HasSupportedOptions)
+            {
+                Screen.ShowToast("这个服务器没有提供设置");
+                return;
+            }
+
+            UiSound.Play(UiCue.Press);
+            // Built on the first open of the visit; later opens only refill the same rows.
+            _settingsPanel.Load(_session.Info.Configuration, _session.Entry.Configuration);
+            _settingsPanel.Open();
+        }
+
+        /// <summary>
+        /// Keeps the chosen settings for this server; they go with the requests the player makes next. Saving what was
+        /// already in use asks nothing. Otherwise only what is on screen is asked again: the home page, or the list from
+        /// its first page (the home page then waits until it is shown again). The announcements stay as read.
+        /// </summary>
+        /// <param name="query">The fields moved off their defaults, with <c>type</c>.</param>
+        private void ApplyConfiguration(List<KeyValuePair<string, string>> query, bool changed)
+        {
+            var fields = new List<KeyValuePair<string, string>>();
+            if (changed)
+            {
+                foreach (KeyValuePair<string, string> field in query)
+                {
+                    if (field.Key != "type") fields.Add(field);
+                }
+            }
+
+            if (!SonolusClient.FitsConfiguration(fields))
+            {
+                Screen.ShowToast(SonolusClient.CONFIGURATION_TOO_LONG);
+                return;
+            }
+
+            if (!Screen.Registry.TrySaveConfiguration(_session.Entry, fields.Count > 0 ? query : null, out string error))
+            {
+                Screen.ShowToast(error);
+            }
+
+            if (SonolusClient.SameFields(_session.Client.Configuration, fields))
+            {
+                return;
+            }
+
+            _session.Client.Configuration = fields;
+            if (_mode == Mode.Home)
+            {
+                LoadInfo();
+            }
+            else
+            {
+                StartList(_query, _resultLabel, _mode);
             }
         }
 
@@ -397,12 +670,20 @@ namespace OpenSekai.App.UI
 
         private void ShowAll()
         {
-            if (_mode == Mode.All && _results.Count > 0)
+            // Already shown, loading or failed: only 重试 or a refresh asks for it again.
+            if (_mode == Mode.All)
             {
                 return;
             }
 
-            StartList(null, "全部谱面", Mode.All);
+            // Read before and not replaced by a search since: coming back from the home page shows it as it was.
+            if (_query == null && _resultLabel == ALL_LEVELS)
+            {
+                SetMode(Mode.All);
+                return;
+            }
+
+            StartList(null, ALL_LEVELS, Mode.All);
         }
 
         private void RunQuickSearch(string text)
@@ -446,7 +727,7 @@ namespace OpenSekai.App.UI
             _advancedActive = changed;
             _filterDot.enabled = changed;
             _search.SetTextWithoutNotify(string.Empty);
-            StartList(query, changed ? "筛选结果" : "全部谱面", changed ? Mode.Results : Mode.All);
+            StartList(query, changed ? "筛选结果" : ALL_LEVELS, changed ? Mode.Results : Mode.All);
         }
 
         private void StartList(List<KeyValuePair<string, string>> query, string label, Mode mode)
@@ -462,9 +743,12 @@ namespace OpenSekai.App.UI
             _hasMore = true;
             _loadingMore = false;
             _retryListAfter = 0;
+            _listError = null;
+            _listConfiguration = _session.Client.Configuration;
             _mode = mode;
             ApplyMode();
             _grid.SetItemCount(0);
+            _session.MarkAsked(LEVELS_LIST);
             LoadPage();
         }
 
@@ -479,17 +763,31 @@ namespace OpenSekai.App.UI
             _listLoad = new CancellationTokenSource();
             if (_nextPage == 0)
             {
-                _status.ShowLoading("正在加载谱面…");
+                ShowListLoading();
             }
 
-            LoadPageAsync(_listLoad.Token).Forget();
+            LoadPageAsync(false, _listLoad.Token).Forget();
             UpdatePageInfo();
         }
 
-        private async UniTaskVoid LoadPageAsync(CancellationToken cancellationToken)
+        /// <summary>
+        /// The list on screen again from its first page. What was read, and where paging got to, stays until the new page
+        /// is there, and for good when it fails.
+        /// </summary>
+        private void RefreshList()
         {
-            int page = _nextPage;
-            string sentCursor = _cursor;
+            _loadingMore = true;
+            _listLoad = new CancellationTokenSource();
+            _session.MarkAsked(LEVELS_LIST);
+            ShowRefreshing();
+            LoadPageAsync(true, _listLoad.Token).Forget();
+            UpdatePageInfo();
+        }
+
+        private async UniTaskVoid LoadPageAsync(bool refresh, CancellationToken cancellationToken)
+        {
+            int page = refresh ? 0 : _nextPage;
+            string sentCursor = refresh ? null : _cursor;
             try
             {
                 SonolusPage<SonolusLevel> result = await _listLevels(_query, page, sentCursor, cancellationToken);
@@ -497,6 +795,13 @@ namespace OpenSekai.App.UI
                 _listLoad.Dispose();
                 _listLoad = null;
                 _loadingMore = false;
+                if (refresh)
+                {
+                    _results.Clear();
+                    _listedNames.Clear();
+                    _retryListAfter = 0;
+                }
+
                 int before = _results.Count;
                 foreach (SonolusLevel level in result.Items)
                 {
@@ -512,6 +817,12 @@ namespace OpenSekai.App.UI
                     && !(result.UsesCursor && string.Equals(result.Cursor, sentCursor, StringComparison.Ordinal));
                 _nextPage = page + 1;
                 _grid.SetItemCount(_results.Count, keepScrollPosition: before > 0);
+                if (_mode == Mode.Home)
+                {
+                    // Left for the home page meanwhile: the list shows this when the player comes back to it.
+                    return;
+                }
+
                 if (before == 0)
                 {
                     ResetScrollGate();
@@ -522,7 +833,7 @@ namespace OpenSekai.App.UI
 
                 if (_results.Count == 0)
                 {
-                    _status.ShowMessage(_mode == Mode.Results ? "没有找到符合条件的谱面" : "服务器上还没有谱面");
+                    ShowListEmpty();
                 }
                 else
                 {
@@ -548,9 +859,26 @@ namespace OpenSekai.App.UI
                 // Scrolling asks for the next page again only after a pause, not on every scroll event.
                 _retryListAfter = Time.realtimeSinceStartupAsDouble + LIST_RETRY_SECONDS;
                 string message = SonolusException.MessageOf(exception);
-                if (_results.Count == 0)
+                if (!refresh && _nextPage == 0)
                 {
-                    _status.ShowError(message, () => StartList(_query, _resultLabel, _mode));
+                    _listError = message;
+                }
+
+                if (_mode == Mode.Home)
+                {
+                    return;
+                }
+
+                if (refresh)
+                {
+                    if (_shown) ShowRefreshFailed(message);
+                    UpdatePageInfo();
+                    return;
+                }
+
+                if (_nextPage == 0)
+                {
+                    ShowListError();
                 }
                 else
                 {
@@ -560,6 +888,12 @@ namespace OpenSekai.App.UI
                 UpdatePageInfo(message);
             }
         }
+
+        private void ShowListLoading() => _status.ShowLoading("正在加载谱面…");
+
+        private void ShowListEmpty() => _status.ShowMessage(_mode == Mode.Results ? "没有找到符合条件的谱面" : "服务器上还没有谱面");
+
+        private void ShowListError() => _status.ShowError(_listError, () => StartList(_query, _resultLabel, _mode));
 
         private void MaybeLoadMore()
         {
@@ -621,28 +955,40 @@ namespace OpenSekai.App.UI
                 return;
             }
 
+            if (mode != Mode.Home && _listConfiguration != null
+                && !SonolusClient.SameFields(_listConfiguration, _session.Client.Configuration))
+            {
+                StartList(_query, _resultLabel, mode);
+                return;
+            }
+
+            // A page of the list on its way goes on behind the home page: giving it up would only ask for it again later.
             _mode = mode;
             ApplyMode();
             if (mode == Mode.Home)
             {
-                Cancel(ref _listLoad);
-                _loadingMore = false;
-                if (_session.LevelsInfo == null)
+                if (!SonolusClient.SameFields(_homeConfiguration, _session.Client.Configuration))
                 {
                     LoadInfo();
                 }
                 else
                 {
-                    _status.Hide();
+                    // Still on its way, or failed: shown as such, and not asked for again.
+                    ShowHomeStatus();
                 }
+            }
+            else if (_listError != null)
+            {
+                ShowListError();
             }
             else if (_nextPage == 0)
             {
-                LoadPage();
+                // Its first page is still on its way.
+                ShowListLoading();
             }
             else if (_results.Count == 0)
             {
-                _status.ShowMessage("没有找到符合条件的谱面");
+                ShowListEmpty();
             }
             else
             {
@@ -657,7 +1003,7 @@ namespace OpenSekai.App.UI
             _gridArea.gameObject.SetActive(!home);
             _homeChip.Set(home);
             _allChip.Set(_mode == Mode.All);
-            bool hasResults = _mode == Mode.Results || (_query != null && _resultLabel != "全部谱面");
+            bool hasResults = _mode == Mode.Results || (_query != null && _resultLabel != ALL_LEVELS);
             _resultChip.Root.gameObject.SetActive(hasResults);
             _resultChip.SetLabel("搜索：" + (_resultLabel ?? string.Empty));
             _resultChip.Set(_mode == Mode.Results);
@@ -672,13 +1018,14 @@ namespace OpenSekai.App.UI
             if (home)
             {
                 CancelCoverLoads(_gridCards.Values);
-                _status.Hide();
             }
             else
             {
                 CancelCoverLoads(_homeCards);
             }
 
+            // The home page and the list share it: whichever is shown now says its own.
+            _status.Hide();
             ResetScrollGate();
             RequestVisibilitySync();
             UpdatePageInfo();
@@ -694,17 +1041,7 @@ namespace OpenSekai.App.UI
             }
 
             _homeBuilt = true;
-            foreach (SonolusLevelCard card in _homeCards)
-            {
-                card.Release();
-            }
-
-            _homeCards.Clear();
-            for (int i = _homeContent.childCount - 1; i >= 0; i--)
-            {
-                UnityEngine.Object.Destroy(_homeContent.GetChild(i).gameObject);
-            }
-
+            ClearHome();
             foreach (SonolusSection section in _session.LevelsInfo.Sections)
             {
                 BuildSection(section);
@@ -719,6 +1056,21 @@ namespace OpenSekai.App.UI
             ResetScrollGate();
             RequestVisibilitySync();
             UpdatePageInfo();
+        }
+
+        private void ClearHome()
+        {
+            foreach (SonolusLevelCard card in _homeCards)
+            {
+                card.Release();
+            }
+
+            _homeCards.Clear();
+            for (int i = _homeContent.childCount - 1; i >= 0; i--)
+            {
+                Transform child = _homeContent.GetChild(i);
+                if (child != _notice.Root) UnityEngine.Object.Destroy(child.gameObject);
+            }
         }
 
         private void BuildSection(SonolusSection section)

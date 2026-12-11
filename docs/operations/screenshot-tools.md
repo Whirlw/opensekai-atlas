@@ -2,7 +2,7 @@
 
 > 目的：不上真机，直接把打歌画面、曲目信息页、曲库、设置页、结算页渲染成 PNG，用来快速检查素材改动（音符皮肤、HUD、判定特效、界面）。
 > 适用读者：美术、改界面/素材的开发者、写回归的测试者。
-> 前置条件：工程能在 Unity 6000.6.7f1 里打开且无编译错误；用户数据目录里至少装有一首曲包（或用 `Tools/fixtures/` 里的样例）。
+> 前置条件：工程能在 Unity 6000.7.0f1 里打开且无编译错误；用户数据目录里至少装有一首曲包（或用 `Tools/fixtures/` 里的样例）。
 > 最后更新：2026-12-02
 
 ## 概述
@@ -64,13 +64,13 @@
 | `-RankingTiers` | 拍 Ranking Score 的七个评级（用临时目录里的空档案，不读也不改本机档案）：首页第二页的个人信息卡在每个评级下各一张（星空的待机动画停在同一时刻），再拍一张各评级徽章在 200 / 148 / 118 / 58 单位下的对照，每档升级动画并排的三帧（展开到 0.12、0.3、0.55），以及个人页徽章打开的「评级徽章」弹窗（样例分数 8,405，落在银河）静止一张、寰宇重播蓄力和展开各一张。拍摄前会等所有徽章在后台画完 | 关 |
 | `-Sample` | 先装入示例曲库（虚构曲目、自绘封面、成绩、服务器和资源包），后面的截图都显示它；顺带拍一张空的服务器列表。只能在[示例工作区](#示例工作区)里用 | 关 |
 | `-StyleGuide` | 在示例工作区拍打歌以外的全部界面，给[界面美术风格指南](../reference/ui-style-guide.md)配图。等于 `-Sample` 加上曲库各状态和所有界面类开关 | 关 |
-| `-Server` | 拍服务器页面：卡片放大两帧、列表、添加卡，再连 UntitledCharts 拍首页栏目、高级搜索、全部谱面、一首谱面的简介 / 社区 / 排行榜，最后返回首页（需要联网；含第三方封面，只作本地检查，不要提交或发布）。在示例工作区里改连编辑器内的示例服务器，不联网，画面可以公开 | 关 |
+| `-Server` | 拍服务器页面：卡片放大两帧、列表、添加卡，再连 UntitledCharts 拍支持提示条、首页栏目（含公告横条）、高级搜索、服务器设置、公告（简介和第一条）、全部谱面、一首谱面的简介 / 社区 / 排行榜，最后返回首页（需要联网；含第三方封面，只作本地检查，不要提交或发布）。在示例工作区里改连编辑器内的示例服务器，不联网，画面可以公开 | 关 |
 | `-Intro` | 开屏动画开始后的秒数，可多个；`-Intro default` 拍覆盖整段开屏的 8 帧（约 4.4 s 交接到首页） | — |
 | `-All` | 一次拍全：曲库、设置、结算（`default`）、信息页 `0.3,0.8,1.5,2.7`、打歌 `30,60`（需 `-Package`；已给的时间不会被覆盖） | 关 |
 | `-Width` / `-Height` | 分辨率。真机是 `2800x1272`，另一常用尺寸 `1750x795` | `2800` / `1272` |
 | `-OutDir` | 输出目录（相对工程或绝对路径） | `TestResults/screenshots/<yyyyMMdd-HHmmss>` |
 | `-Request` | 直接使用自己写的请求 JSON（忽略上面所有拍摄参数） | — |
-| `-UnityExe` | 没有打开的编辑器时用哪个 Unity | Hub 下的 6000.6.7f1 |
+| `-UnityExe` | 没有打开的编辑器时用哪个 Unity | Hub 下的 6000.7.0f1 |
 | `-TimeoutSec` | 最长等待秒数 | `900` |
 
 退出码：全部成功 `0`，否则 `1`（失败原因打印在末尾，也写在 `report.json`）。
@@ -244,13 +244,13 @@ OpenSekai.EditorTools.Screenshots.ScreenshotSession.Start(@"E:\path\to\request.j
 
 ```bash
 # 没有打开的编辑器：拍完自动退出，全部成功退出码 0
-"C:/Program Files/Unity/Hub/Editor/6000.6.7f1/Editor/Unity.exe" -projectPath . -executeMethod OpenSekai.EditorTools.Screenshots.ScreenshotSession.CaptureFromCommandLine -shotRequest Temp/OpenSekaiShots/my-request.json -logFile Logs/shots.log
+"C:/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -projectPath . -executeMethod OpenSekai.EditorTools.Screenshots.ScreenshotSession.CaptureFromCommandLine -shotRequest Temp/OpenSekaiShots/my-request.json -logFile Logs/shots.log
 ```
 
 通过 Unity CLI 驱动已打开的编辑器（脚本内部就是这么做的）：
 
 ```bash
-unity command script eval_file --project-path . --result-only -- --file Temp/OpenSekaiShots/start.cs
+unity command script eval --project-path . --result-only -- --file Temp/OpenSekaiShots/start.cs
 ```
 
 `start.cs` 内容就是上面那行 `ScreenshotSession.Start(...)`，前面加 `return`。
@@ -259,9 +259,9 @@ unity command script eval_file --project-path . --result-only -- --file Temp/Ope
 
 请求里没有的画面（例如九宫格加练习模式、某个标签的特写），在开着的编辑器里用 eval 摆出状态，再渲染相机：
 
-1. 编辑器没开时，先 `Start-Process "C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Unity.exe" -ArgumentList '-projectPath', <工程路径>` 启动，然后 `unity status --until-ready`。
+1. 编辑器没开时，先 `Start-Process "C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe" -ArgumentList '-projectPath', <工程路径>` 启动，然后 `unity status --until-ready`。
 2. 进 Play：`unity command editor.playmode start`，等几秒让首页建好。
-3. 把 C# 片段写进临时目录的 `.cs` 文件，用 `unity command script eval_file --result-only -- --file <路径>` 执行，用 `return` 返回结果。
+3. 把 C# 片段写进临时目录的 `.cs` 文件，用 `unity command script eval --result-only -- --file <路径>` 执行，用 `return` 返回结果。
    - eval 编在单独的程序集里，`internal` 成员（例如 `HomeScreen.Current`、`LibraryScreen._presenter` / `_view`、`LibraryModes`、`LibraryTheme.Colors`）都要通过反射拿。
    - 找对象用 `FindAnyObjectByType`（`FindFirstObjectByType` 在 eval 里报过时）。
    - 曲库的几个入口：`HomeScreen.ShowLibraryImmediately()`、presenter 的 `SetViewMode` / `Select` / `SetSearch`、`LibraryModes.Toggle` 之后调 view 的 `RefreshModes`。
