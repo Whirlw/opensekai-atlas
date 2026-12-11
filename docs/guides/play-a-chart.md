@@ -2,7 +2,7 @@
 
 > 目的：从「手上有一首自制谱」到「看到结算」，把曲库、加载、live、暂停、结算、历史这条链路讲全。
 > 适用读者：使用者、测试者。
-> 前置条件：已启动 Android 应用或在 Unity 中运行项目。 [环境与运行](../getting-started/build-and-run.md)
+> 前置条件：已在 Android 或 iOS 上启动游戏，或在 Unity 中运行项目。 [环境与运行](../getting-started/build-and-run.md)
 > 最后更新：2026-11-20
 
 ## 概述
