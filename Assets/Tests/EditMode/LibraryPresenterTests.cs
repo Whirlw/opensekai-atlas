@@ -51,7 +51,8 @@ namespace OpenSekai.Tests.EditMode
         [Test]
         public void BrowsePreferencesDefaultAndSurviveReopening()
         {
-            string[] keys = { "library.group", "library.sort", "library.view" };
+            string[] keys = new[] { "library.group", "library.sort", "library.view" }
+                .Concat(LibraryModel.SortKeys.Select(key => LibraryPresenter.DirectionPreference("library.sort", key))).ToArray();
             var saved = keys.Where(PlayerPrefs.HasKey).ToDictionary(key => key, key => PlayerPrefs.GetString(key));
             try
             {
@@ -61,9 +62,12 @@ namespace OpenSekai.Tests.EditMode
                     first.Refresh();
                     Assert.That(_view.State.GroupKey, Is.EqualTo(LibraryGroupKey.None));
                     Assert.That(_view.State.SortKey, Is.EqualTo(LibrarySortKey.Title));
+                    Assert.That(_view.State.SortDirection, Is.EqualTo(LibrarySortDirection.Ascending));
                     Assert.That(_view.State.ViewMode, Is.EqualTo(LibraryViewMode.List));
                     first.SetGroupMode(LibraryGroupKey.Difficulty);
                     first.SetSort(LibrarySortKey.Level);
+                    Assert.That(_view.State.SortDirection, Is.EqualTo(LibrarySortDirection.Descending), "levels start at the highest");
+                    first.SetSortDirection(LibrarySortDirection.Ascending);
                     first.SetViewMode(LibraryViewMode.Grid);
                 }
 
@@ -71,7 +75,10 @@ namespace OpenSekai.Tests.EditMode
                 reopened.Refresh();
                 Assert.That(_view.State.GroupKey, Is.EqualTo(LibraryGroupKey.Difficulty));
                 Assert.That(_view.State.SortKey, Is.EqualTo(LibrarySortKey.Level));
+                Assert.That(_view.State.SortDirection, Is.EqualTo(LibrarySortDirection.Ascending));
                 Assert.That(_view.State.ViewMode, Is.EqualTo(LibraryViewMode.Grid));
+                reopened.SetSort(LibrarySortKey.BestScore);
+                Assert.That(_view.State.SortDirection, Is.EqualTo(LibrarySortDirection.Descending), "each key keeps its own direction");
             }
             finally
             {
@@ -123,6 +130,40 @@ namespace OpenSekai.Tests.EditMode
             _presenter.SetSort(LibrarySortKey.Level);
             Assert.That(_view.State.SortKey, Is.EqualTo(LibrarySortKey.Level));
             Assert.That(_view.Items.Select(item => item.Entry.Manifest.id), Is.EqualTo(new[] { "zeta", "alpha" }));
+        }
+
+        [TestCase(nameof(LibrarySortKey.Title), "Aone Btwo Ctwo Dnone", "Dnone Ctwo Btwo Aone")]
+        [TestCase(nameof(LibrarySortKey.Level), "Aone Btwo Ctwo Dnone", "Btwo Ctwo Aone Dnone")]
+        [TestCase(nameof(LibrarySortKey.RecentlyPlayed), "Aone Btwo Ctwo Dnone", "Btwo Ctwo Aone Dnone")]
+        [TestCase(nameof(LibrarySortKey.BestScore), "Aone Btwo Ctwo Dnone", "Btwo Ctwo Aone Dnone")]
+        [TestCase(nameof(LibrarySortKey.Charter), "Aone Btwo Ctwo Dnone", "Btwo Ctwo Aone Dnone")]
+        [TestCase(nameof(LibrarySortKey.Imported), "Dnone Aone Btwo Ctwo", "Btwo Ctwo Aone Dnone")]
+        public void BothDirectionsKeepMissingValuesLastAndTiesInTitleOrder(
+            string sortKey, string ascending, string descending)
+        {
+            var history = new Dictionary<string, CustomMusicScorePlayHistorySummary>();
+            SongPackageItem Song(string title, int value)
+            {
+                string scoreKey = "sort-test-" + title;
+                if (value > 0)
+                {
+                    history[scoreKey] = new CustomMusicScorePlayHistorySummary(
+                        new CustomMusicScorePlayHistoryRecord { TotalScore = value }, "2026-12-0" + value + "T00:00:00Z", 1);
+                }
+
+                var manifest = new SongPackageManifest { title = title, playLevel = value, userName = value > 0 ? "Charter " + value : " " };
+                return new SongPackageItem(new SongPackage(Path.Combine(_root, title), manifest), default, true, true, true, false,
+                    DateTimeOffset.UnixEpoch.AddDays(value), scoreKey);
+            }
+
+            SongPackageItem[] items = { Song("Ctwo", 2), Song("Dnone", 0), Song("Aone", 1), Song("Btwo", 2) };
+            var model = new LibraryModel { SortKey = Enum.Parse<LibrarySortKey>(sortKey) };
+            string Order() => string.Join(" ", model.Build(items, history).Items.Select(item => item.Entry.Manifest.title));
+
+            model.SortDirection = LibrarySortDirection.Ascending;
+            Assert.That(Order(), Is.EqualTo(ascending));
+            model.SortDirection = LibrarySortDirection.Descending;
+            Assert.That(Order(), Is.EqualTo(descending));
         }
 
         [Test]

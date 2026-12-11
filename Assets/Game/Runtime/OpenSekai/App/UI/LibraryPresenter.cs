@@ -74,7 +74,7 @@ namespace OpenSekai.App.UI
                 (token => UniTask.Delay(SEARCH_PAUSE_MS, DelayType.Realtime, PlayerLoopTiming.Update, token));
             if (_persistBrowsePreferences)
             {
-                _model.SortKey = ReadPreference(SORT_PREFERENCE, _model.SortKey);
+                ReadSortPreferences(SORT_PREFERENCE, _model);
                 _model.SetGroupKey(ReadPreference(GROUP_PREFERENCE, _model.GroupKey));
                 _viewMode = ReadPreference(VIEW_PREFERENCE, _viewMode);
             }
@@ -152,6 +152,13 @@ namespace OpenSekai.App.UI
             Render();
         }
 
+        internal void SetSortDirection(LibrarySortDirection direction)
+        {
+            _model.SortDirection = direction;
+            if (_persistBrowsePreferences) WriteSortDirection(SORT_PREFERENCE, _model);
+            Render();
+        }
+
         internal void SetGroupMode(LibraryGroupKey key)
         {
             _model.SetGroupKey(key);
@@ -213,6 +220,7 @@ namespace OpenSekai.App.UI
 
         void ILibraryBrowseHost.SetGroupMode(LibraryGroupKey key) => SetGroupMode(key);
         void ILibraryBrowseHost.SetSort(LibrarySortKey key) => SetSort(key);
+        void ILibraryBrowseHost.SetSortDirection(LibrarySortDirection direction) => SetSortDirection(direction);
         void ILibraryBrowseHost.SetViewMode(LibraryViewMode mode) => SetViewMode(mode);
         void ILibraryBrowseHost.SelectGroup(string group) => SelectGroup(group);
         void ILibraryBrowseHost.Select(SongPackageItem item) => Select(item);
@@ -229,6 +237,23 @@ namespace OpenSekai.App.UI
             PlayerPrefs.SetString(key, value.ToString());
             PlayerPrefs.Save();
         }
+
+        /// <summary>The sort key saved under <paramref name="preference"/>, and the direction each key was left in.</summary>
+        internal static void ReadSortPreferences(string preference, LibraryModel model)
+        {
+            model.SortKey = ReadPreference(preference, model.SortKey);
+            foreach (LibrarySortKey key in LibraryModel.SortKeys)
+            {
+                model.SetDirection(key, ReadPreference(DirectionPreference(preference, key), model.DirectionOf(key)));
+            }
+        }
+
+        /// <summary>Saves the direction of the model's current sort key.</summary>
+        internal static void WriteSortDirection(string preference, LibraryModel model) =>
+            WritePreference(DirectionPreference(preference, model.SortKey), model.SortDirection);
+
+        /// <summary>Where a key's direction is saved, e.g. library.sort.Level.</summary>
+        internal static string DirectionPreference(string preference, LibrarySortKey key) => preference + "." + key;
 
         private void SavePreference<T>(string key, T value) where T : struct, Enum
         {
@@ -390,7 +415,7 @@ namespace OpenSekai.App.UI
             CancelPendingSearch();
             _listing = _model.Build(_items, _history);
             _selected = KeepSelection(_listing.Items, _selected);
-            _view.Render(new LibraryViewState(_listing, _model.GroupKey, _model.SortKey, _viewMode, _selected, _history));
+            _view.Render(new LibraryViewState(_listing, _model.GroupKey, _model.SortKey, _model.SortDirection, _viewMode, _selected, _history));
         }
 
         /// <summary>

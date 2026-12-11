@@ -208,7 +208,7 @@
 | 圆图标钮 | `ServerWidgets.IconButton`、`PackWidgets.SmallIconButton` | `Control` 底 + 描边，图标 `TextSecondary` | 同上 |
 | 主 / 次按钮 | `LibraryWidgets.PillButton`、`ServerWidgets.LabelledButton`（带图标） | 见 [按钮配色](#按钮配色) | [图](../images/ui-style/part-buttons.jpg) |
 | 输入框 | `LibraryWidgets.TextField`、`DanWidgets.NumberField / MultiLineField` | 药丸 + 描边；获得焦点变 `ControlActive`；出错 `DanWidgets.SetFieldError` 把描边变红 | [图](../images/ui-style/server-add.jpg) |
-| 下拉 | `LibraryDropdown.Create`；动作菜单 `AttachActions` | 列表圆角 20、选项高 52，当前项强调色加对勾，点空白处关闭 | [图](../images/ui-style/part-dropdown.jpg) |
+| 下拉 | `LibraryDropdown.Create`；动作菜单 `AttachActions`；排序加 `SetDirection` | 列表圆角 20、选项高 52，当前项强调色加对勾，点空白处关闭。排序的列表顶部有「升序 / 降序」分段，按钮右端用方向箭头代替 V 形箭头 | [图](../images/ui-style/part-dropdown.jpg) |
 | 分段（强选中） | `LibrarySettingRows.AddSegmented`、曲库的列表 / 网格切换 | 白底深字滑块 | [图](../images/ui-style/part-tabs.jpg) |
 | 页签（弱选中） | `HomePageTabs` | `ControlActive` 滑块、白字，随手势连续移动 | [图](../images/ui-style/profile-best30.jpg) |
 | 分组标签条 | `LibraryGroupBar` | 高 48，横向滚动，选中白底深字，后跟数量 | [图](../images/ui-style/library-grouped.jpg) |

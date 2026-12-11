@@ -15,6 +15,9 @@ namespace OpenSekai.App.UI
     {
         void SetGroupMode(LibraryGroupKey key);
         void SetSort(LibrarySortKey key);
+
+        /// <summary>Which way the current sort key runs.</summary>
+        void SetSortDirection(LibrarySortDirection direction);
         void SetViewMode(LibraryViewMode mode);
 
         /// <summary>A group chip; null for 全部.</summary>
@@ -47,6 +50,10 @@ namespace OpenSekai.App.UI
         private const float COUNT_OFFSET = 96f;
         private const float GROUP_DROPDOWN_WIDTH = 216f;
         private const float SORT_DROPDOWN_WIDTH = 236f;
+
+        // Holds a choice of four characters, such as 最近游玩, once the caption is hidden. A 4:3 screen has
+        // no more than this for each dropdown when the library counts in the thousands.
+        private const float DROPDOWN_MIN_WIDTH = 146f;
 
         // The list's viewport reaches past its column so a selected row can slide and a selected
         // tile can grow without being clipped; the layout pads the cells back into the column.
@@ -158,10 +165,11 @@ namespace OpenSekai.App.UI
             layout.childForceExpandHeight = false;
 
             _groupDropdown = LibraryDropdown.Create(_browseControls, overlay, "分组", GROUP_DROPDOWN_WIDTH, HEIGHT);
-            SetBrowseControlWidth(_groupDropdown.gameObject, 140f, GROUP_DROPDOWN_WIDTH);
+            SetBrowseControlWidth(_groupDropdown.gameObject, DROPDOWN_MIN_WIDTH, GROUP_DROPDOWN_WIDTH);
             SetBrowseControlWidth(LibraryUi.CreateRect("DropdownGap", _browseControls).gameObject, 10f, 10f);
             _sortDropdown = LibraryDropdown.Create(_browseControls, overlay, "排序", SORT_DROPDOWN_WIDTH, HEIGHT);
-            SetBrowseControlWidth(_sortDropdown.gameObject, 152f, SORT_DROPDOWN_WIDTH);
+            SetBrowseControlWidth(_sortDropdown.gameObject, DROPDOWN_MIN_WIDTH, SORT_DROPDOWN_WIDTH);
+            _groupDropdown.Resized = _sortDropdown.Resized = UpdateCaptions;
             LayoutElement space = LibraryUi.CreateRect("Space", _browseControls).gameObject.AddComponent<LayoutElement>();
             space.minWidth = 6f;
             space.flexibleWidth = 1f;
@@ -468,9 +476,19 @@ namespace OpenSekai.App.UI
             }
 
             _sortDropdown.SetOptions(sortLabels, selected, index => _host.SetSort(LibraryModel.SortKeys[index]));
+            _sortDropdown.SetDirection(state.SortDirection, _host.SetSortDirection);
+            UpdateCaptions();
 
             ShowModeButton(_listModeButton, _listModeIcon, state.ViewMode == LibraryViewMode.List);
             ShowModeButton(_gridModeButton, _gridModeIcon, state.ViewMode == LibraryViewMode.Grid);
+        }
+
+        /// <summary>分组 and 排序 show together, and only where both choices still read in full beside them.</summary>
+        private void UpdateCaptions()
+        {
+            bool shown = _groupDropdown.FitsCaption && _sortDropdown.FitsCaption;
+            _groupDropdown.ShowCaption(shown);
+            _sortDropdown.ShowCaption(shown);
         }
 
         private static void ShowModeButton(Button button, Image icon, bool active)

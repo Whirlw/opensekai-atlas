@@ -13,6 +13,7 @@ namespace OpenSekai.App.UI
             LibraryListing listing,
             LibraryGroupKey groupKey,
             LibrarySortKey sortKey,
+            LibrarySortDirection sortDirection,
             LibraryViewMode viewMode,
             SongPackageItem selected,
             IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history)
@@ -20,6 +21,7 @@ namespace OpenSekai.App.UI
             Listing = listing;
             GroupKey = groupKey;
             SortKey = sortKey;
+            SortDirection = sortDirection;
             ViewMode = viewMode;
             Selected = selected;
             History = history;
@@ -28,6 +30,7 @@ namespace OpenSekai.App.UI
         internal LibraryListing Listing { get; }
         internal LibraryGroupKey GroupKey { get; }
         internal LibrarySortKey SortKey { get; }
+        internal LibrarySortDirection SortDirection { get; }
         internal LibraryViewMode ViewMode { get; }
 
         /// <summary>The package shown on the detail side; null when the list is empty.</summary>
