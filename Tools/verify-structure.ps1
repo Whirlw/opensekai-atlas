@@ -3,7 +3,8 @@ param(
     [switch]$RequireNoEmptyDirectories,
     [switch]$CheckProjects,
     [switch]$CheckAssemblies,
-    [switch]$UpdateGeneratedAssets
+    [switch]$UpdateGeneratedAssets,
+    [switch]$UpdateLocalizationBaseline
 )
 
 $ErrorActionPreference = 'Stop'
@@ -325,7 +326,7 @@ $resourcesAllowlist = @{
     'Assets/Game/Runtime/OpenSekai.Game/Screens/ScreenBlurController.cs' = 'serialized blur prefab path'
     'Assets/Game/Runtime/OpenSekai.Game/Live/View/LiveViewFactory.cs' = 'view prefab chosen by config'
     'Assets/Game/Runtime/OpenSekai.Game/Live/View/LiveResultView.cs' = 'result prefab name'
-    'Assets/Game/Runtime/OpenSekai.Game/Data/WordingManager.cs' = 'wording table path'
+    'Assets/Game/Runtime/OpenSekai.Game/Shared/Localization/LocalizationStartup.cs' = 'translation file named by language'
     'Assets/Game/Runtime/OpenSekai.Game/Rendering/CameraUtility.cs' = 'camera prefab by path'
     'Assets/Game/Runtime/OpenSekai/App/UI/UiSound.cs' = 'interface sound clip named by its cue'
 }
@@ -344,6 +345,75 @@ if ($resourcesOffenders.Count -gt 0) {
     $resourcesOffenders | ForEach-Object { $issues.Add("  $_") }
 }
 Write-Host ("Checked {0} facade line limits and {1} allowlisted direct Resources.Load files." -f $lineLimits.Count, $resourcesAllowlist.Count)
+
+# ---- untranslated interface text --------------------------------------------------------------
+# Interface text goes through OpenSekai.Shared.Localization.L (docs/plans/localization.md). Chinese
+# string literals that do not are counted per file, and no file may hold more than
+# Tools/l10n-baseline.txt allows: the counts only go down as pages are moved over. Log lines, and
+# lines marked `// l10n-ignore`, are not counted. -UpdateLocalizationBaseline writes the current counts,
+# and refuses when the total went up.
+$l10nBaselinePath = Join-Path $root 'Tools/l10n-baseline.txt'
+$l10nLiteral = [regex]'\$?@?"(?:[^"\\\r\n]|\\.)*"'
+$l10nChinese = [regex]'[぀-ヿ㐀-䶿一-鿿]'
+$l10nWrapped = [regex]'\bL\.(?:T|TC|N|Eyebrow|Keep)\(\s*(?:"(?:[^"\\]|\\.)*"\s*,\s*)?$'
+$l10nSkipped = [regex]'^\s*(?://|\*|/\*)|l10n-ignore|\bDebug\.Log|\bLog(?:Warning|Error|Exception)\('
+$l10nCounts = [ordered]@{}
+$l10nRuntime = Join-Path $root 'Assets/Game/Runtime'
+foreach ($file in Get-ChildItem -LiteralPath $l10nRuntime -Recurse -File -Filter '*.cs' | Sort-Object FullName) {
+    $count = 0
+    foreach ($line in [System.IO.File]::ReadAllLines($file.FullName)) {
+        if (!$l10nChinese.IsMatch($line) -or $l10nSkipped.IsMatch($line)) { continue }
+        foreach ($match in $l10nLiteral.Matches($line)) {
+            if (!$l10nChinese.IsMatch($match.Value)) { continue }
+            if ($l10nWrapped.IsMatch($line.Substring(0, $match.Index))) { continue }
+            $count++
+        }
+    }
+    if ($count -gt 0) {
+        $l10nCounts[$file.FullName.Substring($root.Length + 1).Replace('\', '/')] = $count
+    }
+}
+$l10nTotal = 0
+foreach ($value in $l10nCounts.Values) { $l10nTotal += $value }
+$l10nBaseline = @{}
+$l10nBaselineTotal = 0
+if (Test-Path -LiteralPath $l10nBaselinePath) {
+    foreach ($line in Get-Content -LiteralPath $l10nBaselinePath -Encoding UTF8) {
+        if ($line -match '^\s*#' -or $line -notmatch '\S') { continue }
+        if ($line -match '^(?<count>\d+)\s+(?<path>.+?)\s*$') {
+            $l10nBaseline[$Matches['path']] = [int]$Matches['count']
+            $l10nBaselineTotal += [int]$Matches['count']
+        }
+        else {
+            $issues.Add("Tools/l10n-baseline.txt has a malformed line: $line")
+        }
+    }
+}
+if ($UpdateLocalizationBaseline) {
+    if ($l10nTotal -gt $l10nBaselineTotal -and $l10nBaselineTotal -gt 0) {
+        Write-Host "Untranslated Chinese literals went up from $l10nBaselineTotal to $l10nTotal; wrap the new text in L.T instead of raising the baseline."
+        exit 1
+    }
+    $lines = [System.Collections.Generic.List[string]]::new()
+    $lines.Add('# Chinese string literals in Assets/Game/Runtime not yet passed through L (docs/plans/localization.md).')
+    $lines.Add('# Counts only go down. Regenerate: pwsh -File Tools/verify-structure.ps1 -UpdateLocalizationBaseline')
+    foreach ($entry in $l10nCounts.GetEnumerator()) { $lines.Add(('{0} {1}' -f $entry.Value, $entry.Key)) }
+    [System.IO.File]::WriteAllText($l10nBaselinePath, ($lines -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
+    Write-Host "Wrote Tools/l10n-baseline.txt: $l10nTotal literals in $($l10nCounts.Count) files."
+    exit 0
+}
+$l10nGrown = [System.Collections.Generic.List[string]]::new()
+foreach ($entry in $l10nCounts.GetEnumerator()) {
+    $allowed = if ($l10nBaseline.ContainsKey($entry.Key)) { $l10nBaseline[$entry.Key] } else { 0 }
+    if ($entry.Value -gt $allowed) { $l10nGrown.Add("  $($entry.Key): $($entry.Value) (baseline $allowed)") }
+}
+if ($l10nGrown.Count -gt 0) {
+    $issues.Add('Chinese text that does not go through L.T / L.TC / L.N / L.Eyebrow (docs/plans/localization.md):')
+    $l10nGrown | ForEach-Object { $issues.Add($_) }
+    $issues.Add('  Wrap it, or mark a line that is not interface text with // l10n-ignore. After moving code between files,')
+    $issues.Add('  regenerate with -UpdateLocalizationBaseline (it refuses when the total goes up).')
+}
+Write-Host "Counted $l10nTotal untranslated Chinese literals in $($l10nCounts.Count) runtime files (baseline $l10nBaselineTotal)."
 
 Write-Host "Checked $($markdown.Count) Markdown files and found $($empty.Count) empty runtime directories."
 if ($issues.Count -gt 0) {

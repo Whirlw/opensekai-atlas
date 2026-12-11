@@ -68,6 +68,12 @@ namespace Sekai
 		/// </summary>
 		public string UiThemeId { get; set; }
 
+		/// <summary>
+		/// The interface language picked in settings, a code from <c>OpenSekai.Shared.Localization.Languages</c>;
+		/// null follows the system's language.
+		/// </summary>
+		public string LanguageId { get; set; }
+
 		/// <summary>False holds a moving stage on one frame.</summary>
 		public bool LiveBackgroundMotion { get; set; } = true;
 

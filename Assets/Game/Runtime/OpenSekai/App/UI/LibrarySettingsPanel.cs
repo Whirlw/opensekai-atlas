@@ -8,7 +8,9 @@ using Sekai;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using OpenSekai.App.Bootstrap;
 using OpenSekai.Shared.Diagnostics;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Diagnostics;
 using OpenSekai.Shared.Settings;
 using OpenSekai.Shared.Live.Simulation;
@@ -445,7 +447,11 @@ namespace OpenSekai.App.UI
                 () => _settings.LiveBackgroundMotion,
                 value => { _settings.LiveBackgroundMotion = value; SaveSettings(); });
 
-            LibrarySettingRows.Section system = _rows.AddSection(content, "系统", 6, RightColumn, 0f, 0f);
+            // Shown once there is more than one language to pick; a development build always has the pseudo-language.
+            List<LanguageInfo> languages = Languages.Offered(LocalizationStartup.Development);
+            int systemRows = languages.Count > 1 ? 7 : 6;
+            LibrarySettingRows.Section system = _rows.AddSection(content, "系统", systemRows, RightColumn, 0f, 0f);
+            if (languages.Count > 1) AddLanguageRow(system, overlay, languages);
             int[] limits = FramerateUtility.SupportedLimits;
             var limitLabels = new List<string>(limits.Length);
             foreach (int limit in limits)
@@ -482,7 +488,24 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(system, "服务器支持提示",
                 () => _localSettings.ShowServerSupportHints,
                 value => { _localSettings.ShowServerSupportHints = value; SaveLocal(); });
-            SetContentRows(content, 4, 6);
+            SetContentRows(content, 4, systemRows);
+        }
+
+        private void AddLanguageRow(LibrarySettingRows.Section section, RectTransform overlay, List<LanguageInfo> languages)
+        {
+            var labels = new List<string>(languages.Count + 1) { L.T("跟随系统") };
+            foreach (LanguageInfo language in languages) labels.Add(language.NativeName);
+            _rows.AddDropdown(section, L.T("语言"), overlay, labels,
+                () => languages.FindIndex(language => language.Code == _settings.LanguageId) + 1,
+                index =>
+                {
+                    string chosen = index == 0 ? null : languages[index - 1].Code;
+                    if (chosen == _settings.LanguageId) return;
+                    _settings.LanguageId = chosen;
+                    SaveSettings();
+                    // Every page took its text as it was built, so a new language builds them all again.
+                    if (LocalizationStartup.Resolve(chosen) != L.Language) LibraryRestart.Request();
+                });
         }
 
         private void BuildSoundPage(RectTransform content)

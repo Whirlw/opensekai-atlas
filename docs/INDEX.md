@@ -124,6 +124,7 @@
 - [ADR-0005：全新重构，不为历史数据保留兼容](decisions/0005-no-legacy-compat.md)
 - [0006 只发行移动端（Android 与 iOS），不做桌面 Player](decisions/0006-android-only.md)
 - [0007 时间网格只有一种：一小节 = 1920 tick = 四拍](decisions/0007-one-bar-is-four-beats.md)
+- [0008 界面多语言用自建的 gettext 式方案：中文原文当键，PO 文件存译文](decisions/0008-gettext-localization.md)
 
 ## 代码规范（coding-standards/）
 
