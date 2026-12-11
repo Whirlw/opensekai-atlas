@@ -22,6 +22,8 @@ namespace OpenSekai.App.UI
         private const float STEP_BUTTON = 52f;
         private const float LABEL_INSET = 24f;
         private const float CONTROL_INSET = 14f;
+        private const float SEGMENT_PADDING = 12f;
+        private const float SEGMENT_MAX_WIDTH = 176f;
         private const float SWITCH_WIDTH = 64f;
         private const float SWITCH_HEIGHT = 36f;
         private const float KNOB = 28f;
@@ -140,6 +142,7 @@ namespace OpenSekai.App.UI
                 labelText.richText = !_plainText;
                 labelText.text = label;
                 LibraryWidgets.Inset(labelText.rectTransform, LABEL_INSET, 0f, 0f, 0f);
+                LibraryUi.FitWidth(labelText);
                 _count++;
                 _height += height;
                 _lastRow = row;
@@ -444,12 +447,18 @@ namespace OpenSekai.App.UI
             });
         }
 
-        /// <summary>A pill of equal segments, one per choice; the chosen one is filled.</summary>
+        /// <summary>
+        /// A pill of equal segments, one per choice; the chosen one is filled. The segments widen to the
+        /// longest choice in the current language, up to <see cref="SEGMENT_MAX_WIDTH"/>; past that the
+        /// choice shrinks to fit.
+        /// </summary>
+        /// <param name="segmentWidth">The narrowest a segment gets.</param>
         /// <param name="locked">When it answers true the control shows <paramref name="get"/> dimmed and ignores taps.</param>
         internal void AddSegmented(Section section, string label, string[] options, Func<int> get, Action<int> set,
             float segmentWidth = 132f, Func<bool> locked = null)
         {
             RectTransform row = section.AddRow(label, out TextMeshProUGUI labelText);
+            segmentWidth = SegmentWidth(row, options, segmentWidth);
             float width = segmentWidth * options.Length + 8f;
             labelText.rectTransform.offsetMax = new Vector2(-(width + CONTROL_INSET * 2f), 0f);
 
@@ -492,7 +501,8 @@ namespace OpenSekai.App.UI
                 labels[i] = LibraryWidgets.Label(
                     "Label", hit.transform, options[i], LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary,
                     FontStyles.Normal, TextAlignmentOptions.Center);
-                LibraryWidgets.Inset(labels[i].rectTransform, 6f, 0f, 6f, 0f);
+                LibraryWidgets.Inset(labels[i].rectTransform, SEGMENT_PADDING, 0f, SEGMENT_PADDING, 0f);
+                LibraryUi.FitWidth(labels[i]);
             }
 
             var motion = new MotionSlot();
@@ -525,6 +535,21 @@ namespace OpenSekai.App.UI
                     highlightRect.anchoredPosition = new Vector2(x, 0f);
                 }
             });
+        }
+
+        // Measured in bold, as the chosen segment is drawn.
+        private static float SegmentWidth(RectTransform row, string[] options, float minimum)
+        {
+            TextMeshProUGUI probe = LibraryWidgets.Label(
+                "Probe", row, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary, FontStyles.Normal);
+            LibraryUi.ApplyCjkTextStyle(probe, FontStyles.Bold);
+            float widest = 0f;
+            foreach (string option in options)
+            {
+                widest = Mathf.Max(widest, probe.GetPreferredValues(option).x);
+            }
+            UnityEngine.Object.DestroyImmediate(probe.gameObject);
+            return Mathf.Clamp(Mathf.Ceil(widest) + SEGMENT_PADDING * 2f, minimum, SEGMENT_MAX_WIDTH);
         }
 
         /// <summary>A dropdown of choices, for a list too long for segments.</summary>

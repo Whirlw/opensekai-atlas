@@ -101,7 +101,8 @@ namespace OpenSekai.App.UI
         private const float MODE_TILE_GAP = 6f;
         private const float MODE_ICON_SIZE = 28f;
         private const float MODE_LABEL_GAP = 12f;
-        private const float MODE_LABEL_WIDTH = 48f;
+        private const float MODE_PADDING = 18f;
+        private const float PREVIEW_LABEL_MAX_WIDTH = 160f;
         private Image _modesIcon;
         private TextMeshProUGUI _modesLabel;
         private readonly Image[] _modeTiles = new Image[LibraryModes.All.Length];
@@ -239,10 +240,13 @@ namespace OpenSekai.App.UI
                 Vector2.zero, new Vector2(26f, 26f));
             TextMeshProUGUI previewLabel = LibraryWidgets.Label(
                 "Label", _previewRow, L.T("试听中"), 18f, LibraryTheme.Colors.TextSecondary);
+            // As wide as the label in the current language: the track takes the rest of the row.
+            float previewLabelWidth = Mathf.Min(
+                Mathf.Ceil(previewLabel.GetPreferredValues(previewLabel.text).x), PREVIEW_LABEL_MAX_WIDTH);
             LibraryWidgets.Place(previewLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(40f, 0f), new Vector2(58f, 26f));
+                new Vector2(40f, 0f), new Vector2(previewLabelWidth, 26f));
             Image track = LibraryWidgets.Panel("Track", _previewRow, 2f, LibraryTheme.Colors.Overlay(31));
-            LibraryWidgets.BottomStrip(track.rectTransform, 112f, 0f, 11f, 4f);
+            LibraryWidgets.BottomStrip(track.rectTransform, 40f + previewLabelWidth + 14f, 0f, 11f, 4f);
             _previewFill = LibraryWidgets.Panel("Progress", track.transform, 2f, LibraryTheme.Colors.DefaultAccent);
             _previewFill.rectTransform.anchorMin = Vector2.zero;
             _previewFill.rectTransform.anchorMax = Vector2.one;
@@ -400,7 +404,8 @@ namespace OpenSekai.App.UI
         /// <summary>
         /// Lays the 模式 button out: its label, led by the plain mode icon while nothing is on and by
         /// the square of each mode that is on otherwise, so the page says how the next play will run
-        /// without opening the card. The whole group stays centered.
+        /// without opening the card. The whole group stays centered. The label takes its own width in the
+        /// current language and is left out when the squares leave no room for all of it: they say enough.
         /// </summary>
         internal void RefreshModes()
         {
@@ -411,14 +416,17 @@ namespace OpenSekai.App.UI
             }
 
             float lead = count == 0 ? MODE_ICON_SIZE : count * MODE_TILE_SIZE + (count - 1) * MODE_TILE_GAP;
-            float left = -(lead + MODE_LABEL_GAP + MODE_LABEL_WIDTH) * 0.5f;
+            float labelWidth = Mathf.Ceil(_modesLabel.GetPreferredValues(_modesLabel.text).x);
+            bool labelFits = labelWidth <= MODE_WIDTH - MODE_PADDING * 2f - lead - MODE_LABEL_GAP;
+            _modesLabel.enabled = labelFits;
+            float left = -(lead + (labelFits ? MODE_LABEL_GAP + labelWidth : 0f)) * 0.5f;
             Vector2 center = new Vector2(0.5f, 0.5f);
             Vector2 leftCenter = new Vector2(0f, 0.5f);
 
             _modesIcon.enabled = count == 0;
             LibraryWidgets.Place(_modesIcon.rectTransform, center, leftCenter, new Vector2(left, 0f), new Vector2(MODE_ICON_SIZE, MODE_ICON_SIZE));
             LibraryWidgets.Place(_modesLabel.rectTransform, center, leftCenter,
-                new Vector2(left + lead + MODE_LABEL_GAP, 0f), new Vector2(MODE_LABEL_WIDTH, 32f));
+                new Vector2(left + lead + MODE_LABEL_GAP, 0f), new Vector2(labelWidth, 32f));
 
             float x = left;
             for (int i = 0; i < _modeTiles.Length; i++)

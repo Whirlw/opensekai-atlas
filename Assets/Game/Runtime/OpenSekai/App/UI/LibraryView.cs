@@ -864,17 +864,32 @@ namespace OpenSekai.App.UI
             float right = AddSettingsButton(bar, _presenter.OpenSettings);
             right = AddBarButton(bar, "Refresh", LibraryIcon.Refresh, _presenter.Resync, right);
 
-            const float IMPORT_WIDTH = 140f;
+            // The + and the label are centered together, and the button grows with the label, so a longer
+            // word than 导入 neither runs under the + nor gets cut.
+            const float IMPORT_MIN_WIDTH = 140f;
+            const float IMPORT_MAX_WIDTH = 220f;
+            const float IMPORT_ICON = 26f;
+            const float IMPORT_ICON_GAP = 6f;
+            const float IMPORT_PADDING = 24f;
             bool canPickFolder = LibraryImport.SupportsFolderPick;
             Button import = LibraryWidgets.PillButton("Import", bar, L.T("导入"),
-                canPickFolder ? null : _presenter.ImportZip, IMPORT_WIDTH, height,
+                canPickFolder ? null : _presenter.ImportZip, IMPORT_MIN_WIDTH, height,
                 LibraryTheme.Colors.Overlay(26), LibraryTheme.Colors.TextPrimary,
                 sound: canPickFolder ? UiCue.None : UiCue.Press);
+            TextMeshProUGUI importLabel = import.GetComponentInChildren<TextMeshProUGUI>();
+            float importLabelWidth = Mathf.Ceil(importLabel.GetPreferredValues(importLabel.text).x);
+            float importWidth = Mathf.Clamp(
+                IMPORT_PADDING * 2f + IMPORT_ICON + IMPORT_ICON_GAP + importLabelWidth, IMPORT_MIN_WIDTH, IMPORT_MAX_WIDTH);
+            importLabelWidth = Mathf.Min(importLabelWidth, importWidth - IMPORT_PADDING * 2f - IMPORT_ICON - IMPORT_ICON_GAP);
             LibraryWidgets.Place((RectTransform)import.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-right, 0f), new Vector2(IMPORT_WIDTH, height));
-            LibraryWidgets.Inset(import.GetComponentInChildren<TextMeshProUGUI>().rectTransform, 32f, 0f, 0f, 0f);
-            Image add = LibraryWidgets.Icon(import.transform, LibraryIcon.Add, LibraryTheme.Colors.TextPrimary, 26f);
-            add.rectTransform.anchoredPosition = new Vector2(-30f, 0f);
+                new Vector2(-right, 0f), new Vector2(importWidth, height));
+            float importLeft = (importWidth - IMPORT_ICON - IMPORT_ICON_GAP - importLabelWidth) * 0.5f;
+            Vector2 importAnchor = new Vector2(0f, 0.5f);
+            LibraryWidgets.Place(importLabel.rectTransform, importAnchor, importAnchor,
+                new Vector2(importLeft + IMPORT_ICON + IMPORT_ICON_GAP, 0f), new Vector2(importLabelWidth, height));
+            Image add = LibraryWidgets.Icon(import.transform, LibraryIcon.Add, LibraryTheme.Colors.TextPrimary, IMPORT_ICON);
+            LibraryWidgets.Place(add.rectTransform, importAnchor, importAnchor,
+                new Vector2(importLeft, 0f), new Vector2(IMPORT_ICON, IMPORT_ICON));
             if (canPickFolder)
             {
                 LibraryDropdown.AttachActions(import, overlay, new[] { L.T("导入 ZIP / OSKP"), L.T("导入文件夹") }, index =>
@@ -890,7 +905,7 @@ namespace OpenSekai.App.UI
                 });
             }
 
-            right += IMPORT_WIDTH + 16f;
+            right += importWidth + 16f;
             TMP_InputField search = LibraryBrowser.CreateSearchField(bar, height);
             RectTransform searchRect = (RectTransform)search.transform;
             searchRect.anchorMin = new Vector2(DETAIL_COLUMN, 0.5f);
