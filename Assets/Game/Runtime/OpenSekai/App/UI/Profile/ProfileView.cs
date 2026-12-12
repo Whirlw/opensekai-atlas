@@ -475,7 +475,7 @@ namespace OpenSekai.App.UI
             Color32 captionColor;
             if (_screen.TryStanding(play.RecordId, out int position, out long points))
             {
-                caption = L.T("Best 30 · 第 {0} 名", position) + " · " + L.N("{1} 分", "{1} 分", points, ProfileCopy.Number(points));
+                caption = L.T("Best 30 · 第 {0} 名", position) + " · " + L.N("{1} 积分", "{1} 积分", points, ProfileCopy.Number(points));
                 captionColor = _standing;
             }
             else

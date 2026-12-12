@@ -2437,7 +2437,7 @@ msgstr ""
 msgid "未损失生命值"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileView.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs
 #, csharp-format
 msgid "{1} 分"
 msgid_plural "{1} 分"
@@ -6820,6 +6820,13 @@ msgstr ""
 #, csharp-format
 msgid "Best 30 · 第 {0} 名"
 msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileView.cs
+#, csharp-format
+msgid "{1} 积分"
+msgid_plural "{1} 积分"
+msgstr[0] ""
+msgstr[1] ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/RankingBadgeGallery.cs
 msgid "点按徽章重播评级升级特效"

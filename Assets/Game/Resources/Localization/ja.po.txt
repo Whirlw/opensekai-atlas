@@ -1313,7 +1313,7 @@ msgstr "手動プレイですべての判定がPERFECTの状態でクリアし�
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 msgid "段位通关"
-msgstr "段位クリア"
+msgstr "段位合格"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 msgid "通过段位挑战"
@@ -2403,7 +2403,7 @@ msgstr "前の曲「{0}」"
 msgid "未损失生命值"
 msgstr "ライフ減少なし"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileView.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs
 #, csharp-format
 msgid "{1} 分"
 msgid_plural "{1} 分"
@@ -2485,7 +2485,7 @@ msgstr "1曲追加"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "粘贴链接"
-msgstr "リンクを貼付"
+msgstr "リンク貼り付け"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "从曲库添加"
@@ -2903,7 +2903,7 @@ msgstr "ここに共有テキストを貼り付けてください"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanSharePanel.cs
 msgid "从剪贴板粘贴"
-msgstr "クリップボードから貼付"
+msgstr "クリップボードから貼り付け"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanSharePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanView.cs
 msgid "每个判定扣除的生命值"
@@ -2967,7 +2967,7 @@ msgstr "段位"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanView.cs
 msgid "连续挑战多首曲目，生命值延续到最后一首。首次通过可取得段位牌"
-msgstr "ライフを引き継いで複数の曲に連続挑戦。初クリアで段位メダルを獲得できます"
+msgstr "ライフを引き継いで複数の曲に連続挑戦。初合格で段位メダルを獲得できます"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanView.cs
 msgid "我的段位"
@@ -3024,11 +3024,11 @@ msgstr "初めての段位メダル"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanView.cs
 msgid "一套段位由多首曲目组成。按顺序演奏，生命值在曲目之间延续，完成最后一首时生命值大于 0 即为通过。"
-msgstr "段位では複数の曲を順番にプレイします。ライフは次の曲に引き継がれ、最後の曲を終えた時点でライフが0より多ければクリアです。"
+msgstr "段位では複数の曲を順番にプレイします。ライフは次の曲に引き継がれ、最後の曲を終えた時点でライフが0より多ければ合格です。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanView.cs
 msgid "选择各首曲目的谱面，设定初始生命值与扣减规则，再设计通过后取得的段位牌。"
-msgstr "各曲の譜面を選び、初期ライフと減少ルールを設定して、クリア時に獲得できる段位メダルをデザインしましょう。"
+msgstr "各曲の譜面を選び、初期ライフと減少ルールを設定して、合格時に獲得できる段位メダルをデザインしましょう。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanView.cs
 #, csharp-format
@@ -3040,13 +3040,13 @@ msgstr[0] "{0}件"
 #, csharp-format
 msgid "已通过 {0} 套"
 msgid_plural "已通过 {0} 套"
-msgstr[0] "{0}件クリア済み"
+msgstr[0] "合格{0}件"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanView.cs
 #, csharp-format
 msgid "通过 {0} 次"
 msgid_plural "通过 {0} 次"
-msgstr[0] "{0}回クリア"
+msgstr[0] "{0}回合格"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanView.cs
 msgid "开打前检查所有曲目是否就绪"
@@ -4647,7 +4647,7 @@ msgstr "メダルを選択"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalPicker.cs
 msgid "部分成就授予成就奖牌，首次通过段位取得段位牌。可佩戴两块奖牌，在个人信息和首页展示。"
-msgstr "実績と段位の初クリアでメダルを獲得できます。2枚まで装着してプロフィールとホームに表示できます。"
+msgstr "実績と段位の初合格でメダルを獲得できます。2枚まで装着してプロフィールとホームに表示できます。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalPicker.cs
 msgid "不佩戴"
@@ -5515,7 +5515,7 @@ msgstr "{0}を設定します。"
 #. {0} lists the categories the pack's preset sets.
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
 msgid "缺少的资源跟随游戏内置整合包。"
-msgstr "不足する素材はゲーム内蔵の統合パックで補います。"
+msgstr "不足する素材は内蔵統合パックで補います。"
 
 #. {0} lists the categories the pack's preset sets.
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
@@ -5860,7 +5860,7 @@ msgstr[0] "背景はセット単位で変更されます。このセットを選
 #, csharp-format
 msgid "此组提供 {1} / {0} 个槽位，其余部分由排在下方的启用组或内置整合包补上"
 msgid_plural "此组提供 {1} / {0} 个槽位，其余部分由排在下方的启用组或内置整合包补上"
-msgstr[0] "このセットは{1} / {0}スロットに対応しています。残りは下位の有効なセットまたは内蔵の統合パックで補います。"
+msgstr[0] "このセットは{1} / {0}スロットに対応しています。残りは下位の有効なセットまたは内蔵統合パックで補います。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
 #, csharp-format
@@ -5980,7 +5980,7 @@ msgstr "組み合わせで影響を受けるカテゴリ：{0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
 msgid "这些类别会移除此修订的资源组，由剩下启用的组或内置整合包补上。"
-msgstr "これらのカテゴリからこの版の素材セットを外し、残りの有効なセットまたは内蔵の統合パックで補います。"
+msgstr "これらのカテゴリからこの版の素材セットを外し、残りの有効なセットまたは内蔵統合パックで補います。"
 
 #. {1} names up to six of the {0} slots.
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
@@ -6029,7 +6029,7 @@ msgstr "保存しました。次のプレイから反映されます。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
 msgid "已保存内置整合包，下一次开局生效"
-msgstr "内蔵の統合パックを保存しました。次のプレイから反映されます。"
+msgstr "内蔵統合パックを保存しました。次のプレイから反映されます。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
 msgid "已保存整合包设置，下一次开局生效"
@@ -6110,7 +6110,7 @@ msgstr "インポートに失敗しました。このリソースパックを読
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
 msgid "游戏内置整合包"
-msgstr "ゲーム内蔵の統合パック"
+msgstr "内蔵統合パック"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackWidgets.cs
 msgid "未知资源包"
@@ -6208,7 +6208,7 @@ msgstr "プレイヤーランク最高位に到達"
 #, csharp-format
 msgid "距下一档个人评级还差 {1} 分"
 msgid_plural "距下一档个人评级还差 {1} 分"
-msgstr[0] "次のプレイヤーランクまであと{1}点"
+msgstr[0] "次のプレイヤーランクまであと{1}ポイント"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileCopy.cs
 msgid "旧版"
@@ -6760,6 +6760,12 @@ msgstr "コンボ {0} / {1}"
 msgid "Best 30 · 第 {0} 名"
 msgstr "Best 30 · {0}位"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileView.cs
+#, csharp-format
+msgid "{1} 积分"
+msgid_plural "{1} 积分"
+msgstr[0] "{1}ポイント"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/RankingBadgeGallery.cs
 msgid "点按徽章重播评级升级特效"
 msgstr "バッジをタップするとランクアップ演出を再生できます"
@@ -6777,7 +6783,7 @@ msgstr "現在の Ranking Score {0}"
 #, csharp-format
 msgid "{1} 分起"
 msgid_plural "{1} 分起"
-msgstr[0] "{1}点以上"
+msgstr[0] "{1}ポイント以上"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/RankingBadgeGallery.cs
 msgid "当前评级"
@@ -6791,7 +6797,7 @@ msgstr "達成済み"
 #, csharp-format
 msgid "还差 {1} 分"
 msgid_plural "还差 {1} 分"
-msgstr[0] "あと{1}点"
+msgstr[0] "あと{1}ポイント"
 
 #. The Ranking Score tiers, lowest to highest: Stardust, Nova, Meteor, Galaxy, Starfield, Zenith, Cosmos. Keep them short; each sits under its badge in a narrow column.
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/RankingTiers.cs

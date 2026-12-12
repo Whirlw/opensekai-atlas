@@ -82,6 +82,7 @@
 | 总键数 | 谱面里计分判定的数量 | Total Notes | 総ノーツ数 | 總鍵數 | 총 노트 수 | Total de notas | Total de notas | Total de notes | Notenanzahl | Note totali | Всего нот | Total Not | Tổng số nốt |
 | 生命值 | 本局或段位的剩余生命 | Life | ライフ | 生命值 | 라이프 | Vida | Vida | Vie | Leben | Vita | Жизнь | Nyawa | Sinh lực |
 | 通关 | 单曲手动演奏成功 | Clear | クリア | 通關 | 클리어 | Completar | Concluir | Réussite | Geschafft | Completamento | Прохождение | Clear | Hoàn thành |
+| 通过段位 | 打完段位全部曲目时生命值大于 0。单曲演奏成功用「通关」，两者不混用 | Pass | 合格 | 通過 | 통과 | Superado | Aprovado | Réussi | Bestanden | Superato | Пройден | Lulus | Đạt |
 | 中途退出 | 中途主动离开一局 | Quit | リタイア | 中途退出 | 중도 종료 | Abandonar | Abandonar | Abandonner | Abbrechen | Abbandona | Выйти | Keluar | Thoát |
 | 重试 | 从头再打同一张谱面（按钮、成就说明、即时重试模式）。报错里泛指「再试一次」的「请重试」「稍后重试」不用这个词，照常译成 Try again、もう一度お試しください等 | Retry | リトライ | 重試 | 재시도 | Reintentar | Tentar de novo | Réessayer | Wiederholen | Riprova | Повторить | Coba Lagi | Thử lại |
 | 分数 | 本局成绩 | Score | スコア | 分數 | 점수 | Puntuación | Pontuação | Score | Punktzahl | Punteggio | Счёт | Skor | Điểm |
