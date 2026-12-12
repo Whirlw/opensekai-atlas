@@ -330,7 +330,7 @@ namespace OpenSekai.App.UI
                 : SonolusText.Localize(option.Name, _address);
             if (!string.IsNullOrEmpty(option.Unit))
             {
-                label += L.T("（{0}）", SonolusText.Localize(option.Unit, _address));
+                label += Punctuation.Parenthesized(SonolusText.Localize(option.Unit, _address));
             }
 
             string key = option.Query;

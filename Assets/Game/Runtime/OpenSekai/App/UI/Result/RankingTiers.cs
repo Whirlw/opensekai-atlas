@@ -1,3 +1,4 @@
+using System;
 using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using TMPro;
@@ -41,9 +42,11 @@ namespace OpenSekai.App.UI
         /// <summary>
         /// What follows the name: its English, in languages written in Chinese characters, kana or hangul, where the
         /// name is two or three characters and the English fills out the line. Elsewhere the name alone is as long
-        /// and the English would only repeat it, so nothing.
+        /// and the English would only repeat it, so nothing. Nothing either where the translated name is the English
+        /// itself, as Japanese keeps it.
         /// </summary>
-        internal static string Suffix(int tier) => L.Language.IsCjk ? LatinName(tier) : string.Empty;
+        internal static string Suffix(int tier) =>
+            L.Language.IsCjk && !string.Equals(Name(tier), LatinName(tier), StringComparison.OrdinalIgnoreCase) ? LatinName(tier) : string.Empty;
 
         /// <summary>The name and its <see cref="Suffix"/> in one line, for a label that holds both.</summary>
         internal static string Label(int tier)

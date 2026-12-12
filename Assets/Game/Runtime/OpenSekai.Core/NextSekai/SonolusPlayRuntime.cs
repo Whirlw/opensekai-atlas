@@ -419,7 +419,8 @@ namespace OpenSekai.NextSekai
                     if (_dataLength <= Math.Max(SonolusAutoplay.NOTE_TARGET_TIME, NOTE_UNADJUSTED_INPUT_INTERVAL_END)
                         || _sharedLength < SonolusAutoplay.NOTE_HITBOX_BOUNDS + 8)
                     {
-                        throw new InvalidDataException(NoteLayoutMismatch + L.T("（entityDataLength {0}、entitySharedMemoryLength {1}）", _dataLength, _sharedLength));
+                        // L10N: {0} is the sentence above, saying the engine's note data is laid out differently.
+                        throw new InvalidDataException(L.T("{0}（entityDataLength {1}、entitySharedMemoryLength {2}）", NoteLayoutMismatch, _dataLength, _sharedLength));
                     }
 
                     checkedArchetypes = new bool[_engine.Archetypes.Count];
@@ -433,8 +434,8 @@ namespace OpenSekai.NextSekai
                     if (index == SonolusAutoplay.NOTE_TARGET_TIME
                         || index >= NOTE_INPUT_INTERVAL_START && index <= NOTE_UNADJUSTED_INPUT_INTERVAL_END)
                     {
-                        // L10N: {0} is an archetype of the engine, {1} the value it imports, {2} where it puts it.
-                    throw new InvalidDataException(NoteLayoutMismatch + L.T("（{0} 把 {1} 导入到第 {2} 项）", archetype.Name, import.Key, index));
+                        // L10N: {0} is the sentence above; {1} is an archetype of the engine, {2} the value it imports, {3} where it puts it.
+                    throw new InvalidDataException(L.T("{0}（{1} 把 {2} 导入到第 {3} 项）", NoteLayoutMismatch, archetype.Name, import.Key, index));
                     }
                 }
             }

@@ -1,6 +1,7 @@
 using OpenSekai.Shared.Diagnostics;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using OpenSekai.App.Library;
 using OpenSekai.Shared.Localization;
@@ -457,18 +458,14 @@ namespace OpenSekai.App.UI
                 if (danConflicts > 0)
                     parts.Add(L.N("{1} 次挑战与本机不同，保留本机", "{1} 次挑战与本机不同，保留本机", danConflicts, ProfileCopy.Number(danConflicts)));
                 // L10N: {0} lists what the backup's dan courses bring, as clauses joined by the language's comma.
-                notes.Append(L.T("段位：{0}。", string.Join(L.T("，"), parts)));
+                notes.Append(L.T("段位：{0}。", string.Join(Punctuation.Comma, parts)));
                 notes.Append('\n');
             }
 
             if (preview.RestoresAppearance && preview.Result != null)
             {
-                var worn = new StringBuilder();
-                foreach (Medal medal in preview.Result.WornMedals)
-                {
-                    if (medal != null) worn.Append(UiText.Quoted(MedalCopy.Name(medal)));
-                }
-
+                string worn = UiText.QuotedList(preview.Result.WornMedals.Where(m => m != null).Select(MedalCopy.Name));
+                // L10N: {0} names the medals the backup had on, each in its own quotes.
                 if (worn.Length > 0) notes.Append(L.T("会恢复佩戴{0}。", worn)).Append('\n');
             }
 
@@ -485,7 +482,8 @@ namespace OpenSekai.App.UI
             int reached = preview.ReachedAchievementIds?.Count ?? 0;
             if (changes && reached > 0)
             {
-                notes.Append(L.T("合并后可解锁成就：")).Append(AchievementCopy.Names(preview.ReachedAchievementIds)).Append(L.T("。"));
+                // L10N: {0} names the achievements, each in its own quotes ("「A」「B」 and 3 more").
+                notes.Append(L.T("合并后可解锁成就：{0}。", AchievementCopy.Names(preview.ReachedAchievementIds)));
             }
 
             _notes.text = notes.ToString().TrimEnd('\n');

@@ -322,6 +322,7 @@ namespace OpenSekai.App.UI
             TopLeft(_points.rectTransform, 0f, 52f, 300f, 96f);
             _breakdown = LibraryWidgets.Label("Breakdown", section, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
             TopLeft(_breakdown.rectTransform, 0f, BREAKDOWN_TOP, 420f, 32f);
+            LibraryUi.FitWidth(_breakdown);
 
             Row(section, "Best", L.T("最高积分"), 176f, out _bestValue);
             _recordTag = new Chip(section, "Record", 178f, TAG_HEIGHT);
@@ -700,6 +701,7 @@ namespace OpenSekai.App.UI
             TextMeshProUGUI label = LibraryWidgets.Label(name + "Caption", section, caption, LibraryTheme.FontSize.CAPTION,
                 LibraryTheme.Colors.TextMuted);
             TopLeft(label.rectTransform, 0f, top, ROW_CAPTION_WIDTH, 34f);
+            LibraryUi.FitWidth(label);
             value = LibraryWidgets.Label(name, section, string.Empty, 26f, LibraryTheme.Colors.TextPrimary);
             LibraryUi.UseCondensedFont(value);
             TopLeft(value.rectTransform, ROW_CAPTION_WIDTH, top, 300f, 34f);

@@ -75,15 +75,16 @@ msgstr ""
 msgid "Next SEKAI 引擎的音符数据布局与本播放器不一致（判定时间、判定区间或判定框不在约定位置），无法游玩。"
 msgstr ""
 
+#. {0} is the sentence above, saying the engine's note data is laid out differently.
 #: Assets/Game/Runtime/OpenSekai.Core/NextSekai/SonolusPlayRuntime.cs
 #, csharp-format
-msgid "（entityDataLength {0}、entitySharedMemoryLength {1}）"
+msgid "{0}（entityDataLength {1}、entitySharedMemoryLength {2}）"
 msgstr ""
 
-#. {0} is an archetype of the engine, {1} the value it imports, {2} where it puts it.
+#. {0} is the sentence above; {1} is an archetype of the engine, {2} the value it imports, {3} where it puts it.
 #: Assets/Game/Runtime/OpenSekai.Core/NextSekai/SonolusPlayRuntime.cs
 #, csharp-format
-msgid "（{0} 把 {1} 导入到第 {2} 项）"
+msgid "{0}（{1} 把 {2} 导入到第 {3} 项）"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Core/NextSekai/SonolusPlayRuntime.Evaluate.cs
@@ -1273,12 +1274,6 @@ msgid_plural "已全连 {1} 张"
 msgstr[0] ""
 msgstr[1] ""
 
-#. Sets off a name (an achievement, a preset, a song) within a line.
-#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementRewardPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/UiText.cs
-#, csharp-format
-msgid "「{0}」"
-msgstr ""
-
 #. {1} names the first few achievements, each in its own quotes; {0} is how many there are in all.
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 #, csharp-format
@@ -1360,6 +1355,12 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementRewardPanel.cs
 msgid "成就奖励"
+msgstr ""
+
+#. Sets off a name (an achievement, a preset, a song) within a line.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementRewardPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/UiText.cs
+#, csharp-format
+msgid "「{0}」"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementRewardPanel.cs
@@ -6472,11 +6473,7 @@ msgstr[1] ""
 msgid "段位：{0}。"
 msgstr ""
 
-#. {0} lists what the backup's dan courses bring, as clauses joined by the language's comma.
-#: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
-msgid "，"
-msgstr ""
-
+#. {0} names the medals the backup had on, each in its own quotes.
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
 #, csharp-format
 msgid "会恢复佩戴{0}。"
@@ -6490,12 +6487,10 @@ msgstr ""
 msgid "所有记录均通过校验。合并后 Best 30 按全部记录重新计算。\n"
 msgstr ""
 
+#. {0} names the achievements, each in its own quotes ("「A」「B」 and 3 more").
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
-msgid "合并后可解锁成就："
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
-msgid "。"
+#, csharp-format
+msgid "合并后可解锁成就：{0}。"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
@@ -7639,13 +7634,16 @@ msgstr ""
 msgid "在浏览器打开"
 msgstr ""
 
+#. {0} is the site's address.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLinkPanel.cs
+#, csharp-format
+msgid "将打开：{0}（http，未加密）"
+msgstr ""
+
+#. {0} is the site's address.
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLinkPanel.cs
 #, csharp-format
 msgid "将打开：{0}"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLinkPanel.cs
-msgid "（http，未加密）"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusNoticeBar.cs
@@ -7719,11 +7717,6 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "排序顺序"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
-#, csharp-format
-msgid "（{0}）"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/ServerChartDownloads.cs
@@ -8264,11 +8257,6 @@ msgid_plural "平均 {1} ms · ±{2} · {0} 次"
 msgstr[0] ""
 msgstr[1] ""
 
-#. Goes between the items of a list, as in "Note skin, Sounds, Lane".
-#: Assets/Game/Runtime/OpenSekai/App/UI/UiText.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
-msgid "、"
-msgstr ""
-
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/ChartFileReader.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/RuntimeChartLoader.cs
 #, csharp-format
 msgid "不支持的谱面格式：{0}"
@@ -8284,6 +8272,10 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
 msgid "NextRUSH+ 解压后的谱面超过大小限制。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "、"
 msgstr ""
 
 #. {0} is the archetype's name in the chart, e.g. #STAGE_SPIN.
@@ -9078,7 +9070,7 @@ msgid "自定义服务器"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "收藏"
+msgid "合集"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9290,7 +9282,7 @@ msgid "下载次数"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "点赞"
+msgid "点赞数"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9355,6 +9347,10 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "热门"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "特别推荐"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9471,6 +9467,10 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "未列出"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "收藏"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9686,6 +9686,10 @@ msgid "已编辑"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "点赞"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已点赞"
 msgstr ""
 
@@ -9723,6 +9727,10 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "置顶"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已置顶"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs

@@ -81,7 +81,8 @@ namespace OpenSekai.App.UI
 
             _link = uri.AbsoluteUri;
             // The ASCII form of the host: letters from other scripts that look like Latin ones cannot pass for them.
-            _host.text = L.T("将打开：{0}", uri.IdnHost) + (uri.Scheme == Uri.UriSchemeHttp ? L.T("（http，未加密）") : string.Empty);
+            // L10N: {0} is the site's address.
+            _host.text = uri.Scheme == Uri.UriSchemeHttp ? L.T("将打开：{0}（http，未加密）", uri.IdnHost) : L.T("将打开：{0}", uri.IdnHost);
             _url.text = _link;
             _modal.Open();
         }

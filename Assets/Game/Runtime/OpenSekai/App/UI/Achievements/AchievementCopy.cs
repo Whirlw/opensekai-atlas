@@ -268,8 +268,8 @@ namespace OpenSekai.App.UI
         {
             if (ids == null || ids.Count == 0) return string.Empty;
             var parts = new List<string>();
-            for (int i = 0; i < ids.Count && i < limit; i++) parts.Add(L.T("「{0}」", For(ids[i]).Title));
-            string names = string.Join(string.Empty, parts);
+            for (int i = 0; i < ids.Count && i < limit; i++) parts.Add(For(ids[i]).Title);
+            string names = UiText.QuotedList(parts);
             // L10N: {1} names the first few achievements, each in its own quotes; {0} is how many there are in all.
             return ids.Count > limit ? L.N("{1} 等 {0} 项", "{1} 等 {0} 项", ids.Count, names) : names;
         }

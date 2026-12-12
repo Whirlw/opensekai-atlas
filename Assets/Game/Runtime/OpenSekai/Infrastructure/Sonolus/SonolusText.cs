@@ -56,7 +56,7 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             // Item kinds
             ["#CUSTOM_SERVER"] = L.Mark("自定义服务器"),
-            ["#COLLECTION"] = L.Mark("收藏"),
+            ["#COLLECTION"] = L.Mark("合集"),
             ["#SERVER"] = L.Mark("服务器"),
             ["#POST"] = L.Mark("帖子"),
             ["#PLAYLIST"] = L.Mark("歌单"),
@@ -145,7 +145,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             ["#UPDATED_AT"] = L.Mark("更新时间"),
             ["#PLAYS"] = L.Mark("游玩次数"),
             ["#DOWNLOADS"] = L.Mark("下载次数"),
-            ["#LIKES"] = L.Mark("点赞"),
+            ["#LIKES"] = L.Mark("点赞数"),
 
             // Common values
             ["#ON"] = L.Mark("开"),
@@ -186,7 +186,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             ["#OLDEST"] = L.Mark("最早"),
             ["#RECOMMENDED"] = L.Mark("推荐"),
             ["#POPULAR"] = L.Mark("热门"),
-            ["#FEATURED"] = L.Mark("精选"),
+            ["#FEATURED"] = L.Mark("特别推荐"),
             ["#TRENDING"] = L.Mark("趋势"),
             ["#HOT"] = L.Mark("热门"),
             ["#NEW"] = L.Mark("新"),
@@ -297,7 +297,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             ["#LOCKED"] = L.Mark("已锁定"),
             ["#UNLOCKED"] = L.Mark("已解锁"),
             ["#PIN"] = L.Mark("置顶"),
-            ["#PINNED"] = L.Mark("置顶"),
+            ["#PINNED"] = L.Mark("已置顶"),
             ["#UNPINNED"] = L.Mark("已取消置顶"),
             ["#FOLLOWING"] = L.Mark("关注中"),
             ["#FOLLOWED"] = L.Mark("已关注"),
@@ -565,23 +565,16 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
         }
 
-        /// <summary>
-        /// Punctuation in the language's own style: full width in Chinese and Japanese, Latin with spaces
-        /// elsewhere. Kept out of the translation files, whose checks hold a translation to its source's
-        /// leading and trailing spaces. Null for every other key.
-        /// </summary>
+        /// <summary>Punctuation in the language's own style (<see cref="Shared.Localization.Punctuation"/>). Null for every other key.</summary>
         private static string Punctuation(string key)
         {
-            string code = L.Language.Code;
-            bool chinese = code == Languages.SOURCE || code == "zh-Hant";
-            bool fullWidth = chinese || code == "ja";
             switch (key)
             {
-                case "#SEPARATOR_COMMA": return chinese ? "，" : fullWidth ? "、" : ", ";
-                case "#SEPARATOR_COLON": return fullWidth ? "：" : ": ";
-                case "#SEPARATOR_PARENTHESIS_LEFT": return fullWidth ? "（" : " (";
-                case "#SEPARATOR_PARENTHESIS_RIGHT": return fullWidth ? "）" : ")";
-                case "#SURROUND_PARENTHESES": return fullWidth ? "（{0}）" : " ({0})";
+                case "#SEPARATOR_COMMA": return Shared.Localization.Punctuation.Comma;
+                case "#SEPARATOR_COLON": return Shared.Localization.Punctuation.Colon;
+                case "#SEPARATOR_PARENTHESIS_LEFT": return Shared.Localization.Punctuation.OpenParenthesis;
+                case "#SEPARATOR_PARENTHESIS_RIGHT": return Shared.Localization.Punctuation.CloseParenthesis;
+                case "#SURROUND_PARENTHESES": return Shared.Localization.Punctuation.Parenthesized("{0}");
                 default: return null;
             }
         }

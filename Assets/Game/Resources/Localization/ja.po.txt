@@ -77,16 +77,17 @@ msgstr "NextRUSH+の速度変更パターンの組み合わせが数値の許容
 msgid "Next SEKAI 引擎的音符数据布局与本播放器不一致（判定时间、判定区间或判定框不在约定位置），无法游玩。"
 msgstr "Next SEKAI エンジンのノーツデータの配置がこのプレイヤーの仕様と異なるため、プレイできません（判定時刻、判定区間、判定枠のいずれかが所定の位置にありません）。"
 
+#. {0} is the sentence above, saying the engine's note data is laid out differently.
 #: Assets/Game/Runtime/OpenSekai.Core/NextSekai/SonolusPlayRuntime.cs
 #, csharp-format
-msgid "（entityDataLength {0}、entitySharedMemoryLength {1}）"
-msgstr "（entityDataLength {0}、entitySharedMemoryLength {1}）"
+msgid "{0}（entityDataLength {1}、entitySharedMemoryLength {2}）"
+msgstr "{0}（entityDataLength {1}、entitySharedMemoryLength {2}）"
 
-#. {0} is an archetype of the engine, {1} the value it imports, {2} where it puts it.
+#. {0} is the sentence above; {1} is an archetype of the engine, {2} the value it imports, {3} where it puts it.
 #: Assets/Game/Runtime/OpenSekai.Core/NextSekai/SonolusPlayRuntime.cs
 #, csharp-format
-msgid "（{0} 把 {1} 导入到第 {2} 项）"
-msgstr "（{0}が{1}を第{2}項目にインポート）"
+msgid "{0}（{1} 把 {2} 导入到第 {3} 项）"
+msgstr "{0}（{1}が{2}を{3}番目の項目にインポート）"
 
 #: Assets/Game/Runtime/OpenSekai.Core/NextSekai/SonolusPlayRuntime.Evaluate.cs
 msgid "谱面数据让引擎陷入循环，无法游玩（引用可能成环）。"
@@ -1268,12 +1269,6 @@ msgid "已全连 {1} 张"
 msgid_plural "已全连 {1} 张"
 msgstr[0] "{1}譜面でFULL COMBO達成"
 
-#. Sets off a name (an achievement, a preset, a song) within a line.
-#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementRewardPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/UiText.cs
-#, csharp-format
-msgid "「{0}」"
-msgstr "「{0}」"
-
 #. {1} names the first few achievements, each in its own quotes; {0} is how many there are in all.
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 #, csharp-format
@@ -1352,6 +1347,12 @@ msgstr "タップで解除"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementRewardPanel.cs
 msgid "成就奖励"
 msgstr "実績報酬"
+
+#. Sets off a name (an achievement, a preset, a song) within a line.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementRewardPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/UiText.cs
+#, csharp-format
+msgid "「{0}」"
+msgstr "「{0}」"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementRewardPanel.cs
 msgid "稀有奖牌，可以佩戴在个人信息页和首页"
@@ -6418,11 +6419,7 @@ msgstr[0] "挑戦記録{1}件は内容が異なるため端末側を優先"
 msgid "段位：{0}。"
 msgstr "段位：{0}。"
 
-#. {0} lists what the backup's dan courses bring, as clauses joined by the language's comma.
-#: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
-msgid "，"
-msgstr "、"
-
+#. {0} names the medals the backup had on, each in its own quotes.
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
 #, csharp-format
 msgid "会恢复佩戴{0}。"
@@ -6436,13 +6433,11 @@ msgstr "バックアップの内容はすべてこの端末にあるため、統
 msgid "所有记录均通过校验。合并后 Best 30 按全部记录重新计算。\n"
 msgstr "すべての記録の検証に成功しました。統合後、全記録をもとに Best 30 を再計算します。\n"
 
+#. {0} names the achievements, each in its own quotes ("「A」「B」 and 3 more").
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
-msgid "合并后可解锁成就："
-msgstr "統合後に解除できる実績："
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
-msgid "。"
-msgstr "。"
+#, csharp-format
+msgid "合并后可解锁成就：{0}。"
+msgstr "統合すると、実績{0}を解除できます。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
 msgid "知道了"
@@ -7573,14 +7568,17 @@ msgstr "サーバーのお知らせにあるリンクです。開くとゲーム
 msgid "在浏览器打开"
 msgstr "ブラウザで開く"
 
+#. {0} is the site's address.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLinkPanel.cs
+#, csharp-format
+msgid "将打开：{0}（http，未加密）"
+msgstr "開くサイト：{0}（http、暗号化なし）"
+
+#. {0} is the site's address.
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLinkPanel.cs
 #, csharp-format
 msgid "将打开：{0}"
 msgstr "リンク先：{0}"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLinkPanel.cs
-msgid "（http，未加密）"
-msgstr "（http、暗号化なし）"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusNoticeBar.cs
 msgid "这个服务器没有写简介，点这里查看公告。"
@@ -7654,11 +7652,6 @@ msgstr "検索"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "排序顺序"
 msgstr "並び順"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
-#, csharp-format
-msgid "（{0}）"
-msgstr "（{0}）"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/ServerChartDownloads.cs
 msgid "没有要打开的网址。"
@@ -8208,11 +8201,6 @@ msgid "平均 {1} ms · ±{2} · {0} 次"
 msgid_plural "平均 {1} ms · ±{2} · {0} 次"
 msgstr[0] "平均 {1} ms · ±{2} · {0}回"
 
-#. Goes between the items of a list, as in "Note skin, Sounds, Lane".
-#: Assets/Game/Runtime/OpenSekai/App/UI/UiText.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
-msgid "、"
-msgstr "、"
-
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/ChartFileReader.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/RuntimeChartLoader.cs
 #, csharp-format
 msgid "不支持的谱面格式：{0}"
@@ -8229,6 +8217,10 @@ msgstr "NextRUSH+の譜面ファイルがサイズの上限を超えています
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
 msgid "NextRUSH+ 解压后的谱面超过大小限制。"
 msgstr "NextRUSH+ の譜面が解凍後のサイズ上限を超えています。"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "、"
+msgstr "、"
 
 #. {0} is the archetype's name in the chart, e.g. #STAGE_SPIN.
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
@@ -9020,7 +9012,7 @@ msgid "自定义服务器"
 msgstr "カスタムサーバー"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "收藏"
+msgid "合集"
 msgstr "コレクション"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9232,8 +9224,8 @@ msgid "下载次数"
 msgstr "DL回数"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "点赞"
-msgstr "いいね"
+msgid "点赞数"
+msgstr "いいね数"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "开"
@@ -9298,6 +9290,10 @@ msgstr "おすすめ"
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "热门"
 msgstr "人気"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "特别推荐"
+msgstr "ピックアップ"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "趋势"
@@ -9414,6 +9410,10 @@ msgstr "非公開"
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "未列出"
 msgstr "限定公開"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "收藏"
+msgstr "お気に入り"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "流行"
@@ -9628,6 +9628,10 @@ msgid "已编辑"
 msgstr "編集済み"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "点赞"
+msgstr "いいね"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已点赞"
 msgstr "いいね済み"
 
@@ -9666,6 +9670,10 @@ msgstr "ロック済み"
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "置顶"
 msgstr "固定"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已置顶"
+msgstr "固定済み"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已取消置顶"
@@ -9856,3 +9864,16 @@ msgstr "まもなく"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "譜面内のノーツの接続がループしています。"
+
+#~ msgid "，"
+#~ msgstr "、"
+
+#~ msgid "。"
+#~ msgstr "。"
+
+#~ msgid "（http，未加密）"
+#~ msgstr "（http、暗号化なし）"
+
+#, csharp-format
+#~ msgid "（{0}）"
+#~ msgstr "（{0}）"

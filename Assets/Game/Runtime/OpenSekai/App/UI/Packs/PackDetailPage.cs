@@ -212,8 +212,8 @@ namespace OpenSekai.App.UI
                     .Select(c => MaterialSlotCatalog.Category(c).Title));
                 bool choices = MaterialCategories.All.Any(c => MaterialPresets.Options(_pack, c).Count > 1);
                 // L10N: {0} lists the categories the pack's preset sets.
-                _presetText.text = (declared.Length > 0 ? L.T("设置 {0}。", declared) : string.Empty) + L.T("缺少的资源跟随游戏内置整合包。")
-                    + (choices ? L.T("右侧可为各类别选用资源组。") : string.Empty);
+                _presetText.text = Punctuation.Sentences(declared.Length > 0 ? L.T("设置 {0}。", declared) : null, L.T("缺少的资源跟随游戏内置整合包。"),
+                    choices ? L.T("右侧可为各类别选用资源组。") : null);
                 ShowInUse(state, InUse(state));
             }
             else
