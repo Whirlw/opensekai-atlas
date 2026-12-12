@@ -1754,7 +1754,7 @@ msgstr "Tap to unlock on the Achievements page"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementUnlockPopup.cs
 msgid "成就可解锁  ·  ACHIEVEMENT READY"
-msgstr "Goal Reached  ·  ACHIEVEMENT READY"
+msgstr "ACHIEVEMENT READY"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementUnlockPopup.cs
 #, csharp-format
@@ -5550,8 +5550,8 @@ msgstr[1] "{0} categories"
 #, csharp-format
 msgid "{0} 个资源组"
 msgid_plural "{0} 个资源组"
-msgstr[0] "{0} Resource Set"
-msgstr[1] "{0} Resource Sets"
+msgstr[0] "{0} resource set"
+msgstr[1] "{0} resource sets"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid " · "
@@ -6285,8 +6285,8 @@ msgstr "Delete Marker"
 #, csharp-format
 msgid "{1} 金币"
 msgid_plural "{1} 金币"
-msgstr[0] "{1} Coin"
-msgstr[1] "{1} Coins"
+msgstr[0] "{1} coin"
+msgstr[1] "{1} coins"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileCopy.cs
 msgid "已达最高个人评级"
