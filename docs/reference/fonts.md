@@ -52,9 +52,9 @@ SC 也能显示假名和绝大多数日文汉字，但用的是简体中文的�
 
 - **字体**：`OpenSekaiSansJP-{Medium,Bold}.otf`，由 `Tools/subset-ui-font.ps1` 从思源黑体 JP 的地区子集裁出：JIS X 0208 的两级汉字、假名、全角标点和符号，加半角片假名和几个假名扩展，每个字重 6,918 个字符。拉丁、希腊、西里尔字母不收：思源黑体在各地区版本里画法相同，留给 SC，它们已经烘在 SC 的图集里，日语界面里也不会在运行时现烘。
 - **改名**：思源黑体的许可把「Source」列为保留字体名，子集属于修改版，不能再叫这个名字，所以脚本把名称表和 CFF 里的名字都改成 OpenSekai Sans JP，并删掉日文本地化名。原有的版权和商标声明保留。
-- **大小（2026-12-11 实测）**：两个 OTF 分别为 2,052 KB 和 2,102 KB，合计约 4.0 MB，都放在 `Resources` 下，会随包。TMP 资产 `OpenSekaiSansJP-{Medium,Bold} SDF_Dynamic` 冷状态各约 6.5 KB，行高、基线、采样字号和图集尺寸照抄同字重的 SC 资产，混排时行距不跳。安装包的实际增量等下次出包再量，记到这里。
+- **大小（2026-12-11 实测）**：两个 OTF 分别为 2,052 KB 和 2,102 KB，合计约 4.0 MB，都放在 `Resources` 下，会随包。TMP 资产 `OpenSekaiSansJP-{Medium,Bold} SDF_Dynamic` 预烘后各约 8.8 MB（2048×2048 图集占大头，和 SC 的两份一样），行高、基线、采样字号和图集尺寸照抄同字重的 SC 资产，混排时行距不跳。安装包的实际增量等下次出包再量，记到这里。
 - **接法**：`LanguageFonts`（`OpenSekai.Game/Shared/Localization/`）按当前语言给出动态字体。日语界面里是 JP 资产，它的 fallback 是同字重的 SC；其他语言直接用 SC，JP 字体不加载。`LocalizationStartup` 每次应用语言后调用 `LanguageFonts.Relink()`，把两个 `SDF_Base` 空壳的 fallback 指向当前语言的动态字体；`FontAssetManager` 启动时也这样接。曲库页的 `LibraryUi` 记着字体是按哪种语言解析的，语言变了就重新解析，暂停层每次建立时取一次。
-- **字形现烘**：JP 资产随包是空图集，字形和省略号都在运行时添加，和曲名里的生僻字一样。日语译文进来以后（第 3 期），要像 SC 那样把常用界面文字预烘进图集，否则局内第一次出现某个字会卡一帧。
+- **字形预烘（2026-12-12 起）**：菜单 `OpenSekai/Dev/Fonts/Bake Japanese Glyphs`（命令行 `-batchmode -quit -executeMethod OpenSekai.EditorTools.FontAssetRebuilder.BakeJapaneseGlyphsFromCommandLine`）把 `ja.po.txt` 全部译文用到的字、两段假名和常用全角标点烘进两份 JP 资产，各 838 字，一张图集用了约四成，剩下的留给曲名在运行时现烘。子集里没有的 `±·×αω—` 留给 SC。两份资产和 SC 的一样关掉 Clear Dynamic Data on Build，`ResourceCatalogTests.TheShippedJapaneseFontsCarryTheInterfaceText` 守住这一点。日语译文大批更新后重跑一次，再按下面的步骤更新清单。
 
 ### 断行与排版
 
@@ -70,7 +70,7 @@ SC 也能显示假名和绝大多数日文汉字，但用的是简体中文的�
 ### 重新生成字体资产
 
 1. 直接放 OTF 到 `Assets/Game/Resources/Fonts/`。日语子集用 `Tools/subset-ui-font.ps1 -Source <思源黑体 JP 所在目录>` 重新生成，需要装了 fontTools 的 Python。
-2. 菜单 `OpenSekai/Dev/Fonts/Build Source Han Sans Assets` 生成 SC 的 4 个资产（同一路径重建会保留 GUID，引用不会断）；`OpenSekai/Dev/Fonts/Build Japanese Assets` 生成 JP 的 2 个资产，字形指标照抄 SC。两者重建后都要跑 `verify-structure.ps1 -UpdateGeneratedAssets`，把清单和资产一起提交。
+2. 菜单 `OpenSekai/Dev/Fonts/Build Source Han Sans Assets` 生成 SC 的 4 个资产（同一路径重建会保留 GUID，引用不会断）；`OpenSekai/Dev/Fonts/Build Japanese Assets` 生成 JP 的 2 个资产，字形指标照抄 SC，生成的是空图集，之后要跑 `Bake Japanese Glyphs`。两者重建后都要跑 `verify-structure.ps1 -UpdateGeneratedAssets`，把清单和资产一起提交。
 3. 若行高不对，用 SerializedObject 把 `m_FaceInfo` 的 `m_LineHeight` / `m_AscentLine` / `m_DescentLine` 设成目标值。
 4. 材质子集：以新字体资产的主材质为模板 `new Material(target.material)`，`CopyPropertiesFromMaterial(old)` 后把 `_MainTex` 指到 `target.atlasTextures[0]`，覆盖原 `.mat`。
 
@@ -122,7 +122,7 @@ TMP 的 `TextOverflowModes.Ellipsis` 只做 `HasCharacter('…')`，不会自己
 受管清单只有一处：[`Tools/generated-assets.txt`](../../Tools/generated-assets.txt)（sha256 + 字节数 + 路径）。两道闸门：
 
 ```powershell
-# 资产在磁盘上变脏（有了保存拦截后一般不会发生）：还原（只会动真正脏了的条目）
+# 资产在磁盘上变脏（有了保存拦截后一般不会发生）：还原（只会动真正脏了的条目；和清单哈希一致的文件是还没提交的有意重烘，保留不动）
 pwsh -NoProfile -File Tools/restore-generated-assets.ps1
 
 # 确实要重新烘（菜单 OpenSekai/Dev/Fonts/Build Source Han Sans Assets 之后）

@@ -141,6 +141,25 @@ namespace OpenSekai.Tests.EditMode.ResourceLoading
             Assert.That(asset.glyphTable, Is.Not.Empty, "a character row without its glyph is not enough");
         }
 
+        /// <summary>
+        /// The JP assets ship with the Japanese interface text baked in (FontAssetRebuilder.BakeJapaneseGlyphs),
+        /// so a Japanese label never rasterizes on first sight. Read-only, like the SC check above.
+        /// </summary>
+        [Test]
+        public void TheShippedJapaneseFontsCarryTheInterfaceText()
+        {
+            foreach (var entry in new[] { ResourceCatalog.MediumJapaneseFont, ResourceCatalog.BoldJapaneseFont })
+            {
+                TMP_FontAsset asset = entry.Load();
+                Assert.That(asset, Is.Not.Null, entry.Path);
+                asset.ReadFontAssetDefinition();
+                foreach (char c in "…、。「」ライブラリ実績設定解除")
+                    Assert.That(asset.HasCharacter(c), Is.True, entry.Path + " lacks " + c + "; rerun Bake Japanese Glyphs");
+                Assert.That(asset.glyphTable.Count, Is.GreaterThan(500), entry.Path);
+                Assert.That(new UnityEditor.SerializedObject(asset).FindProperty("m_ClearDynamicDataOnBuild").boolValue, Is.False, entry.Path + " would lose its glyphs in a build");
+            }
+        }
+
         [Test]
         public void TheLiveBundleConfigResolves()
         {

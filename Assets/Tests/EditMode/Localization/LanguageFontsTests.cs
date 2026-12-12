@@ -61,7 +61,7 @@ namespace OpenSekai.Tests.EditMode.Localization
         }
 
         [Test]
-        public void TheJapaneseFontsHoldJapaneseFormsOnlyAndShipCold()
+        public void TheJapaneseFontsHoldJapaneseFormsOnlyAndMatchScMetrics()
         {
             foreach ((TMP_FontAsset japanese, TMP_FontAsset simplified) in new[]
                      {
@@ -71,8 +71,10 @@ namespace OpenSekai.Tests.EditMode.Localization
             {
                 Assert.That(japanese.atlasPopulationMode, Is.EqualTo(AtlasPopulationMode.Dynamic), japanese.name);
                 Assert.That(japanese.sourceFontFile, Is.Not.Null, japanese.name);
-                Assert.That(japanese.atlasTextures[0].width, Is.EqualTo(1), japanese.name + " ships with its placeholder atlas");
-                Assert.That(japanese.characterTable, Is.Empty, japanese.name);
+                // The interface text is baked in (ResourceCatalogTests.TheShippedJapaneseFontsCarryTheInterfaceText);
+                // song titles still add glyphs at run time, into the same SC-sized atlas.
+                Assert.That(japanese.atlasWidth, Is.EqualTo(simplified.atlasWidth), japanese.name);
+                Assert.That(japanese.atlasHeight, Is.EqualTo(simplified.atlasHeight), japanese.name);
 
                 // One baseline and line height with SC, so a line mixing both does not jump.
                 Assert.That(japanese.faceInfo.pointSize, Is.EqualTo(simplified.faceInfo.pointSize), japanese.name);
