@@ -1754,7 +1754,7 @@ msgstr "Toca para desbloquear en la página de Logros"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementUnlockPopup.cs
 msgid "成就可解锁  ·  ACHIEVEMENT READY"
-msgstr "Objetivo cumplido  ·  ACHIEVEMENT READY"
+msgstr "Objetivo cumplido"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementUnlockPopup.cs
 #, csharp-format

@@ -246,6 +246,20 @@ function Get-Batches($Info) {
         })
 }
 
+# Japanese with the spaces taken out between Japanese and half-width numbers, Latin words and placeholders
+# (Ranked譜面, {0}曲クリア), as Tools/l10n/brief.md asks. A number or placeholder that is the value after a
+# label keeps its space (ライフ {0}, 作曲 {0}): it is followed by something other than Japanese.
+function Format-JapaneseSpacing([string]$Text) {
+    $j = '[぀-ヿ㐀-䶿一-鿿豈-﫿々]'
+    $Text = [regex]::Replace($Text, "(?<=[A-Za-z0-9}%+.])[ ](?=$j)", '')
+    $Text = [regex]::Replace($Text, "(?<=、)[ ](?=[A-Za-z0-9])", '')
+    [regex]::Replace($Text, "($j)[ ](\{\d+[^}]*\}|[A-Za-z0-9][A-Za-z0-9.+\-%]*)(?=(.?))", {
+            param($m)
+            $value = $m.Groups[2].Value -match '^(\{\d+[^}]*\}|[0-9][0-9.]*)$'
+            if ($value -and $m.Groups[3].Value -notmatch "^$j") { $m.Value } else { $m.Groups[1].Value + $m.Groups[2].Value }
+        })
+}
+
 # Problems of one translation. Hard ones make it unusable as it is; soft ones go to the arbiter.
 function Test-Translation($Item, [string[]]$Strings, [string]$Language, $Gloss) {
     $hard = [System.Collections.Generic.List[string]]::new()
@@ -270,6 +284,12 @@ function Test-Translation($Item, [string[]]$Strings, [string]$Language, $Gloss) 
     }
     foreach ($token in $Gloss.Keep) {
         if ((Test-KeepToken $source $token) -and @($Strings | Where-Object { !(Test-KeepToken $_ $token) }).Count) { $hard.Add("不翻译的 $token 没有原样保留") }
+    }
+    if ($Language -eq 'ja') {
+        foreach ($s in $Strings) {
+            $joined = Format-JapaneseSpacing $s
+            if ($joined -ne $s) { $soft.Add("日文和半角数字、英文、占位符之间不加空格（「标签 值」除外），应为：$joined") }
+        }
     }
     $tier = Get-Tier $Language
     # Fixed renderings are checked only for tier 1: tier 2 inflects too much for a substring test, and its

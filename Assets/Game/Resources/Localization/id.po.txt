@@ -1719,7 +1719,7 @@ msgstr "Ketuk untuk membuka di halaman Pencapaian"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementUnlockPopup.cs
 msgid "成就可解锁  ·  ACHIEVEMENT READY"
-msgstr "Pencapaian Siap Dibuka  ·  ACHIEVEMENT READY"
+msgstr "Pencapaian Siap Dibuka"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementUnlockPopup.cs
 #, csharp-format

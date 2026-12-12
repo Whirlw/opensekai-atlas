@@ -1754,7 +1754,7 @@ msgstr "Toque para desbloquear na página de Conquistas"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementUnlockPopup.cs
 msgid "成就可解锁  ·  ACHIEVEMENT READY"
-msgstr "Conquista disponível  ·  ACHIEVEMENT READY"
+msgstr "Conquista disponível"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementUnlockPopup.cs
 #, csharp-format
@@ -2169,7 +2169,7 @@ msgstr "Excluir clipe de \"{0}\""
 #. Over the course's name when a dan course is passed; the English is decoration. Where it would only repeat the translation, give the translation alone.
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanAwardCeremony.cs
 msgid "段位认定  ·  DAN CERTIFIED"
-msgstr "Curso certificado  ·  DAN CERTIFIED"
+msgstr "Curso certificado"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanAwardCeremony.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanResultPage.cs
 msgid "佩戴段位牌"
@@ -2465,7 +2465,7 @@ msgstr[1] "Começa automaticamente em {0} segundos"
 #. Over the break between the songs of a dan course; the English is decoration. Where it would only repeat the translation, give the translation alone.
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs
 msgid "休息  ·  REST"
-msgstr "Intervalo  ·  REST"
+msgstr "Intervalo"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "设置"
@@ -9428,7 +9428,7 @@ msgstr "Em alta"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "热门"
-msgstr "Quentes"
+msgstr "Em alta"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "新"

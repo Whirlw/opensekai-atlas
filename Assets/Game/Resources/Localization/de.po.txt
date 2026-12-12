@@ -1754,7 +1754,7 @@ msgstr "Auf der Erfolge-Seite zum Freischalten tippen"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementUnlockPopup.cs
 msgid "成就可解锁  ·  ACHIEVEMENT READY"
-msgstr "Erfolg freischaltbar  ·  ACHIEVEMENT READY"
+msgstr "Erfolg freischaltbar"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementUnlockPopup.cs
 #, csharp-format

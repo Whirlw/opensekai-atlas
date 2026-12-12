@@ -3082,11 +3082,11 @@ msgstr "Your First Course Medal"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanView.cs
 msgid "一套段位由多首曲目组成。按顺序演奏，生命值在曲目之间延续，完成最后一首时生命值大于 0 即为通过。"
-msgstr "A course consists of several songs played in order. Life carries over between songs. Finish the last song with more than 0 Life to clear the course."
+msgstr "A course consists of several songs played in order. Life carries over between songs. Finish the last song with more than 0 Life to pass the course."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanView.cs
 msgid "选择各首曲目的谱面，设定初始生命值与扣减规则，再设计通过后取得的段位牌。"
-msgstr "Choose a chart for each song, set your starting Life and Life loss rules, then design the Course Medal you'll earn for clearing the course."
+msgstr "Choose a chart for each song, set your starting Life and Life loss rules, then design the Course Medal you'll earn for passing the course."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanView.cs
 #, csharp-format
@@ -4717,7 +4717,7 @@ msgstr "Select Medal"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalPicker.cs
 msgid "部分成就授予成就奖牌，首次通过段位取得段位牌。可佩戴两块奖牌，在个人信息和首页展示。"
-msgstr "Achievements and first course clears earn medals. Equip two to show on your Profile and Home."
+msgstr "Some achievements and first course passes earn medals. Equip two to show on your Profile and Home."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalPicker.cs
 msgid "不佩戴"
@@ -6812,7 +6812,7 @@ msgstr[1] "{0} medals earned. Tap to change."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileView.cs
 msgid "奖牌来自段位挑战和部分成就"
-msgstr "Medals come from courses and achievements."
+msgstr "Medals come from courses and some achievements."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileView.cs
 msgid "长按一条记录即可删除。清空全部历史前，请先导出备份。"
@@ -7138,12 +7138,12 @@ msgstr "Your timing is on target. No need to adjust Judgment Offset."
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultTimingView.cs
 #, csharp-format
 msgid "整体偏晚 {0} ms，可在设置 → 判定 →「通过预览进行详细设置」里调大判定延迟"
-msgstr "You're {0} ms late on average. Try increasing Judgment Offset in Settings → Judgment → Fine-Tune in Preview."
+msgstr "You're {0} ms late on average. Try increasing Judgment Offset in Settings → Judgment → \"Fine-Tune in Preview\"."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultTimingView.cs
 #, csharp-format
 msgid "整体偏早 {0} ms，可在设置 → 判定 →「通过预览进行详细设置」里调小判定延迟"
-msgstr "You're {0} ms early on average. Try decreasing Judgment Offset in Settings → Judgment → Fine-Tune in Preview."
+msgstr "You're {0} ms early on average. Try decreasing Judgment Offset in Settings → Judgment → \"Fine-Tune in Preview\"."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
 msgid "网站或 Sonolus 服务器地址均可，也可粘贴谱面分享链接、sonolus:// 链接"

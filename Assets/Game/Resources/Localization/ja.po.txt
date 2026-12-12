@@ -75,7 +75,7 @@ msgstr "NextRUSH+の速度変更パターンの組み合わせが数値の許容
 
 #: Assets/Game/Runtime/OpenSekai.Core/NextSekai/SonolusPlayRuntime.cs
 msgid "Next SEKAI 引擎的音符数据布局与本播放器不一致（判定时间、判定区间或判定框不在约定位置），无法游玩。"
-msgstr "Next SEKAI エンジンのノーツデータの配置がこのプレイヤーの仕様と異なるため、プレイできません（判定時刻、判定区間、判定枠のいずれかが所定の位置にありません）。"
+msgstr "Next SEKAIエンジンのノーツデータの配置がこのプレイヤーの仕様と異なるため、プレイできません（判定時刻、判定区間、判定枠のいずれかが所定の位置にありません）。"
 
 #. {0} is the sentence above, saying the engine's note data is laid out differently.
 #: Assets/Game/Runtime/OpenSekai.Core/NextSekai/SonolusPlayRuntime.cs
@@ -669,16 +669,16 @@ msgstr "ライブラリへ"
 
 #: Assets/Game/Runtime/OpenSekai.NextSekai/NextSekaiLiveController.cs
 msgid "Next SEKAI 引擎加载失败。"
-msgstr "Next SEKAI エンジンの読み込みに失敗しました。"
+msgstr "Next SEKAIエンジンの読み込みに失敗しました。"
 
 #: Assets/Game/Runtime/OpenSekai.NextSekai/NextSekaiLiveController.cs
 msgid "Next SEKAI 引擎无法加载这张谱面。"
-msgstr "Next SEKAI エンジンではこの譜面を読み込めません。"
+msgstr "Next SEKAIエンジンではこの譜面を読み込めません。"
 
 #: Assets/Game/Runtime/OpenSekai.NextSekai/NextSekaiLiveController.cs
 #, csharp-format
 msgid "Next SEKAI 引擎在 {0} 秒处出错，已停止游玩。"
-msgstr "Next SEKAI エンジンで{0}秒の時点でエラーが発生したため、プレイを停止しました。"
+msgstr "Next SEKAIエンジンで{0}秒の時点でエラーが発生したため、プレイを停止しました。"
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 msgid "万键之路"
@@ -1053,7 +1053,7 @@ msgstr "音声ファイルを読み込めません。"
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/PlayService.cs
 msgid "正在加载 Next SEKAI 引擎…"
-msgstr "Next SEKAI エンジンを読み込んでいます…"
+msgstr "Next SEKAIエンジンを読み込んでいます…"
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/PlayService.cs
 msgid "练习片段超出谱面与歌曲的范围，请调整起止时间。"
@@ -1237,25 +1237,25 @@ msgstr "アイコン"
 #, csharp-format
 msgid "{1} / {2} 张"
 msgid_plural "{1} / {2} 张"
-msgstr[0] "{1} / {2} 譜面"
+msgstr[0] "{1} / {2}譜面"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 #, csharp-format
 msgid "{1} / {2} 局"
 msgid_plural "{1} / {2} 局"
-msgstr[0] "{1} / {2} 回"
+msgstr[0] "{1} / {2}回"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 #, csharp-format
 msgid "{1} / {2} 天"
 msgid_plural "{1} / {2} 天"
-msgstr[0] "{1} / {2} 日"
+msgstr[0] "{1} / {2}日"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 #, csharp-format
 msgid "{1} / {2} 次"
 msgid_plural "{1} / {2} 次"
-msgstr[0] "{1} / {2} 回"
+msgstr[0] "{1} / {2}回"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 #, csharp-format
@@ -1410,7 +1410,7 @@ msgstr "解除しましたが、現在は進捗を読み込めません。しば
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "只计 Ranked 谱面"
-msgstr "Ranked 譜面のみ対象"
+msgstr "Ranked譜面のみ対象"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "每天 04:00 换日"
@@ -1482,7 +1482,7 @@ msgstr "どの譜面でも手動でクリアすれば対象です。段位の楽
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "在任意 Ranked 谱面取得全连"
-msgstr "任意の Ranked 譜面で FULL COMBO を達成"
+msgstr "任意のRanked譜面でFULL COMBOを達成"
 
 #. {1} is the number of charts, {2} the minimum level ("Lv.28"), {3} the minimum key count ("800 键").
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
@@ -1498,7 +1498,7 @@ msgstr "{0}。同じ譜面は1回のみ。ALL PERFECTもFULL COMBOに含みま�
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "在任意 Ranked 谱面取得全 Perfect"
-msgstr "任意の Ranked 譜面で ALL PERFECT を達成"
+msgstr "任意のRanked譜面でALL PERFECTを達成"
 
 #. {1} is the number of charts, {2} the minimum level ("Lv.28"), {3} the minimum key count ("800 键").
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
@@ -1544,7 +1544,7 @@ msgstr[0] "{0}分以上の譜面でランクA以上を獲得"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "按完整曲长计算，不要求 Ranked"
-msgstr "曲全体の長さで判定します。Ranked 以外も対象です"
+msgstr "曲全体の長さで判定します。Ranked以外も対象です"
 
 #. {1} is the minimum key count ("800 键").
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
@@ -1582,7 +1582,7 @@ msgstr "クリアできれば始点、終点、他のノーツの判定は問い
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 #, csharp-format
 msgid "在 1 张 {0} 及以上的 Ranked 谱面取得全连"
-msgstr "{0}以上の Ranked 譜面1つで FULL COMBO を達成"
+msgstr "{0}以上のRanked譜面1つでFULL COMBOを達成"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "全 Perfect 也计为全连；等级更高的谱面会一并达成前面的等级"
@@ -1591,7 +1591,7 @@ msgstr "ALL PERFECTもFULL COMBOに含みます。高いレベルの譜面で達
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 #, csharp-format
 msgid "在 1 张 {0} 及以上的 Ranked 谱面取得全 Perfect"
-msgstr "{0}以上の Ranked 譜面1つで ALL PERFECT を達成"
+msgstr "{0}以上のRanked譜面1つでALL PERFECTを達成"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "等级更高的谱面会一并达成前面的等级"
@@ -1601,7 +1601,7 @@ msgstr "高いレベルの譜面で達成すると、それより低いレベル
 #, csharp-format
 msgid "同一个游戏日在 {1} 张 Ranked 谱面取得 A 级以上"
 msgid_plural "同一个游戏日在 {1} 张 Ranked 谱面取得 A 级以上"
-msgstr[0] "ゲーム内の同じ日に Ranked 譜面{1}個でランクA以上を獲得"
+msgstr[0] "ゲーム内の同じ日にRanked譜面{1}個でランクA以上を獲得"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 #, csharp-format
@@ -1612,11 +1612,11 @@ msgstr "{0}。同じ譜面は1日1回のみ"
 #, csharp-format
 msgid "连续 {1} 局在不同的 Ranked 谱面取得全连"
 msgid_plural "连续 {1} 局在不同的 Ranked 谱面取得全连"
-msgstr[0] "異なる Ranked 譜面で{1}回連続 FULL COMBO を達成"
+msgstr[0] "異なるRanked譜面で{1}回連続FULL COMBOを達成"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "失败、中途退出、重复谱面、Unranked 成绩或未全连都会中断；自动演奏和段位不影响连续"
-msgstr "失敗、リタイア、譜面の重複、Unranked の記録、FULL COMBO 未達成で連続記録が途切れます。オートプレイと段位は影響しません"
+msgstr "失敗、リタイア、譜面の重複、Unrankedの記録、FULL COMBO未達成で連続記録が途切れます。オートプレイと段位は影響しません"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 #, csharp-format
@@ -1659,11 +1659,11 @@ msgstr "{0}。2回の記録は同じ譜面である必要があります。途�
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 #, csharp-format
 msgid "Ranking Score 达到 {0}"
-msgstr "Ranking Score が{0}に到達"
+msgstr "Ranking Scoreが{0}に到達"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "按 Best 30 中的谱面积分合计"
-msgstr "Best 30 の各譜面のポイントを合計します"
+msgstr "Best 30の各譜面のポイントを合計します"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "首次通过任意一套段位"
@@ -1695,11 +1695,11 @@ msgstr "赤、黄、緑、青、紫の順に5回連続ALL PERFECTを達成"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "依次挑战 EXPERT、HARD、EASY、NORMAL、MASTER 五张不同的 Ranked 谱面。等级之和至少为 111"
-msgstr "EXPERT、HARD、EASY、NORMAL、MASTER の順に異なる5つの Ranked 譜面に挑戦します。合計レベルは111以上が必要です"
+msgstr "EXPERT、HARD、EASY、NORMAL、MASTERの順に異なる5つのRanked譜面に挑戦します。合計レベルは111以上が必要です"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "在同一张 Lv.33 及以上的 Ranked 谱面累计手动通关 100 次"
-msgstr "Lv.33 以上の同じ Ranked 譜面を手動で累計100回クリア"
+msgstr "Lv.33以上の同じRanked譜面を手動で累計100回クリア"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "可以跨天累计，换谱或中途退出都会保留已有次数"
@@ -1711,7 +1711,7 @@ msgstr "4曲以上の段位で1回の挑戦中に全曲ALL PERFECTを達成し�
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "每首都须是 Lv.32 及以上的 Ranked 谱面，第 5 首起同样检查"
-msgstr "全曲が Lv.32 以上の Ranked 譜面である必要があります。5曲目以降も同じ条件です"
+msgstr "全曲がLv.32以上のRanked譜面である必要があります。5曲目以降も同じ条件です"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementUnlockPopup.cs
 msgid "到成就页点击解锁"
@@ -1796,7 +1796,7 @@ msgstr "譜面リンクを検出"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/ClipboardImport.cs
 msgid "剪贴板里有一个 Sonolus 谱面链接。要打开它的谱面页面吗？可以在那里试听、临时游玩或下载到曲库。"
-msgstr "クリップボードに Sonolus の譜面リンクがあります。譜面ページを開きますか？ 試聴やそのままプレイのほか、ライブラリへのダウンロードもできます。"
+msgstr "クリップボードにSonolusの譜面リンクがあります。譜面ページを開きますか？ 試聴やそのままプレイのほか、ライブラリへのダウンロードもできます。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/ClipboardImport.cs
 msgid "打开谱面"
@@ -2220,13 +2220,13 @@ msgstr "未挑戦"
 #, csharp-format
 msgid "最远完成 {1} / {0} 首"
 msgid_plural "最远完成 {1} / {0} 首"
-msgstr[0] "最高 {1} / {0} 曲クリア"
+msgstr[0] "最高 {1} / {0}曲クリア"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanDeletePanel.cs
 #, csharp-format
 msgid "挑战 {0} 次"
 msgid_plural "挑战 {0} 次"
-msgstr[0] "挑戦 {0} 回"
+msgstr[0] "挑戦{0}回"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
 msgid "允许暂停"
@@ -2247,7 +2247,7 @@ msgstr "ライフ0でも全曲プレイ可"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
 #, csharp-format
 msgid "曲间休息 {0} 秒"
-msgstr "曲間休憩 {0} 秒"
+msgstr "曲間休憩{0}秒"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
 msgid "无曲间休息"
@@ -2277,7 +2277,7 @@ msgstr "全曲プレイ完了、残りライフ0"
 #, csharp-format
 msgid "完成 {1} / {0} 首后中断"
 msgid_plural "完成 {1} / {0} 首后中断"
-msgstr[0] "{1} / {0} 曲クリア後に中断"
+msgstr[0] "{1} / {0}曲クリア後に中断"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanResultPage.cs
 #, csharp-format
@@ -2291,7 +2291,7 @@ msgstr "{0}曲目のリンクを認識できません。譜面の共有リンク
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
 msgid "无法识别 Open Sekai 段位分享文本的版本"
-msgstr "Open Sekai の段位共有テキストのバージョンを認識できません。"
+msgstr "Open Sekaiの段位共有テキストのバージョンを認識できません。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
 msgid "分享文本不完整或已损坏，请重新复制"
@@ -2445,7 +2445,7 @@ msgstr "「{0}」を削除"
 #, csharp-format
 msgid "正在佩戴：段位牌会卸下，连同 {0} 次挑战记录一起删除"
 msgid_plural "正在佩戴：段位牌会卸下，连同 {0} 次挑战记录一起删除"
-msgstr[0] "装着中：メダルを外し、挑戦記録{0}件とともに削除します。"
+msgstr[0] "装着中：段位メダルを外し、挑戦記録{0}件とともに削除します。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanDeletePanel.cs
 #, csharp-format
@@ -2541,7 +2541,7 @@ msgstr "段位を編集"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "从曲库选择谱面或粘贴 Sonolus 谱面链接，再设定挑战规则与段位牌"
-msgstr "ライブラリから譜面を選ぶか、Sonolus の譜面リンクを貼り付けて、挑戦ルールと段位メダルを設定します。"
+msgstr "ライブラリから譜面を選ぶか、Sonolusの譜面リンクを貼り付けて、挑戦ルールと段位メダルを設定します。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "另存为一套新段位，原段位及其挑战记录和段位牌仍可查看"
@@ -2633,7 +2633,7 @@ msgstr "譜面の共有リンクを貼り付け"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "支持 HTTPS、sonolus:// 与 open.sonolus.com 链接"
-msgstr "HTTPS・sonolus://・open.sonolus.com に対応"
+msgstr "HTTPS・sonolus://・open.sonolus.comに対応"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "无法识别这个链接"
@@ -2710,7 +2710,7 @@ msgstr "楽曲別成績"
 #, csharp-format
 msgid "完成 {1} / {0} 首"
 msgid_plural "完成 {1} / {0} 首"
-msgstr[0] "{1} / {0} 曲クリア"
+msgstr[0] "{1} / {0}曲クリア"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanResultPage.cs
 #, csharp-format
@@ -2741,7 +2741,7 @@ msgstr "{0}曲目「{1}」でライフ切れ"
 #, csharp-format
 msgid "完成 {1} / {0} 首后退出挑战"
 msgid_plural "完成 {1} / {0} 首后退出挑战"
-msgstr[0] "{1} / {0} 曲クリア後に挑戦を終了"
+msgstr[0] "{1} / {0}曲クリア後に挑戦を終了"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanResultPage.cs
 msgid "未开始"
@@ -3106,7 +3106,7 @@ msgid ""
 "点「下载」将曲包加入曲库，离线也能游玩。"
 msgstr ""
 "OSSの落下式音ゲー。楽曲パックをインポート。\n"
-"Sonolus で譜面検索・試聴・そのままプレイ。\n"
+"Sonolusで譜面検索・試聴・そのままプレイ。\n"
 "「ダウンロード」で保存、オフラインでもプレイ。"
 
 #. 关于面板的出处表，左列标题约 3 个汉字宽，右列一行
@@ -3249,7 +3249,7 @@ msgstr "プロフィール"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomePlayerCards.cs
 msgid "Best 30 谱面"
-msgstr "Best 30 の譜面数"
+msgstr "Best 30の譜面数"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomePlayerCards.cs
 msgid "次游玩"
@@ -3449,7 +3449,7 @@ msgstr "楽曲パックをエクスポート"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryActionsPanel.cs
 msgid "保存为 .oskp 文件，用于备份或分享"
-msgstr ".oskp ファイルとして保存し、バックアップや共有に使えます。"
+msgstr ".oskpファイルとして保存し、バックアップや共有に使えます。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryBrowser.cs
 msgid "还没有曲包"
@@ -3473,7 +3473,7 @@ msgstr "条件に合う譜面がありません"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
 msgid "刷新 Ranked 状态"
-msgstr "Ranked 状態を更新"
+msgstr "Ranked状態を更新"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
 msgid "谱面详情"
@@ -3481,7 +3481,7 @@ msgstr "譜面詳細"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
 msgid "Ranked 规则"
-msgstr "Ranked のルール"
+msgstr "Rankedのルール"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "来源"
@@ -3497,7 +3497,7 @@ msgstr "配布ページ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
 msgid "Sonolus 服务器"
-msgstr "Sonolus サーバー"
+msgstr "Sonolusサーバー"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
 msgid "曲包下载链接"
@@ -3505,27 +3505,27 @@ msgstr "楽曲パックのDLリンク"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
 msgid "Sonolus 谱面"
-msgstr "Sonolus 譜面"
+msgstr "Sonolus譜面"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
 msgid "未记录来源链接，无法核验 Ranked 状态"
-msgstr "配布元のリンクが記録されていないため、Ranked 状態を確認できません。"
+msgstr "配布元のリンクが記録されていないため、Ranked状態を確認できません。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
 msgid "已与发布版本核对，成绩可计入 Best 30"
-msgstr "公開版との一致を確認しました。スコアは Best 30 の集計対象です。"
+msgstr "公開版との一致を確認しました。スコアはBest 30の集計対象です。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
 msgid "此来源不提供 Ranked 谱面"
-msgstr "この配布元は Ranked 譜面を提供していません。"
+msgstr "この配布元はRanked譜面を提供していません。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
 msgid "尚未核验，暂按 Unranked 计"
-msgstr "未確認のため、現在は Unranked として扱います。"
+msgstr "未確認のため、現在はUnrankedとして扱います。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
 msgid "发布方返回的数据无法解析，已记为 Unranked"
-msgstr "配布元の応答を解析できなかったため、Unranked として記録しました。"
+msgstr "配布元の応答を解析できなかったため、Unrankedとして記録しました。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
 msgid "谱面内容或等级与发布版本不一致"
@@ -3533,7 +3533,7 @@ msgstr "譜面の内容またはレベルが公開版と一致しません。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
 msgid "发布方未将此谱面列为 Ranked"
-msgstr "配布元ではこの譜面を Ranked に指定していません。"
+msgstr "配布元ではこの譜面をRankedに指定していません。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryChartInfoPanel.cs
 msgid "暂时无法更新"
@@ -3702,7 +3702,7 @@ msgstr "クリア状況"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
 msgid "Ranked 状态"
-msgstr "Ranked 状態"
+msgstr "Ranked状態"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
 msgid "不分组"
@@ -3764,7 +3764,7 @@ msgstr "手動プレイ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
 msgid "当前模式的成绩按 Unranked 记录"
-msgstr "このモードの成績は Unranked として記録されます。"
+msgstr "このモードの成績はUnrankedとして記録されます。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
 msgid "练习"
@@ -3796,7 +3796,7 @@ msgstr "譜面の変速に関係なく、ノーツが一定の速度で落ちて
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
 msgid "出现非 PERFECT 判定就立即重试 · 再点一次关闭"
-msgstr "PERFECT 以外の判定で即リトライ · もう一度タップでオフ"
+msgstr "PERFECT以外の判定で即リトライ · もう一度タップでオフ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
 #, csharp-format
@@ -3943,7 +3943,7 @@ msgstr "{0}：{1} — 準備中…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
 msgid "三个条件都满足才是 Ranked"
-msgstr "Ranked になるための3つの必須条件"
+msgstr "Rankedになるための3つの必須条件"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
 msgid "① 在游戏内「服务器」里下载"
@@ -3952,7 +3952,7 @@ msgstr "① ゲーム内の「サーバー」からダウンロード"
 #. 「服务器」指游戏内的服务器页面，译名与首页卡片一致
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
 msgid "游戏靠下载时记下的来源检查 Ranked。从文件导入（包括在浏览器下载后再导入）或本地制作的谱面没有来源，一律是 Unranked，即使同一张谱面在发布方那里是 Ranked"
-msgstr "ゲームはダウンロード時に記録した配信元をもとに、譜面が Ranked かどうかを確認します。ファイルからインポートした譜面（ブラウザでダウンロードしたものを含む）や端末で作成した譜面には、配信元の記録がありません。配信元で同じ譜面が Ranked でも、ゲーム内では一律 Unranked になります。"
+msgstr "ゲームはダウンロード時に記録した配信元をもとに、譜面がRankedかどうかを確認します。ファイルからインポートした譜面（ブラウザでダウンロードしたものを含む）や端末で作成した譜面には、配信元の記録がありません。配信元で同じ譜面がRankedでも、ゲーム内では一律Unrankedになります。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
 msgid "② 来自以下来源"
@@ -3971,7 +3971,7 @@ msgstr ""
 "· opensekai.comで「公開中」と表示されている譜面\n"
 "· UntitledChartsでStaff PickまたはSpotlightに選ばれた譜面\n"
 "· プレイヤーがプロジェクトのリポジトリで申請し、審査を経て採用された譜面（リストはバージョンごとに更新）\n"
-"その他のサーバーの譜面はすべて Unranked です。"
+"その他のサーバーの譜面はすべてUnrankedです。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
 msgid "③ 与发布版本一致"
@@ -3982,7 +3982,7 @@ msgid ""
 "· 谱面文件与发布方的版本完全相同，改动过的谱面会变成 Unranked\n"
 "· 曲包记录的谱面等级与发布等级相同"
 msgstr ""
-"· 譜面ファイルが配信元のものと完全に一致している必要があります。変更した譜面は Unranked になります。\n"
+"· 譜面ファイルが配信元のものと完全に一致している必要があります。変更した譜面はUnrankedになります。\n"
 "· 楽曲パックに記録された譜面レベルが配信元のレベルと一致している必要があります。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
@@ -4003,13 +4003,13 @@ msgstr ""
 "· 状態はダウンロード時に記録されます。配信元のリンクがあり、状態が不明な譜面は「確認」をタップしてください。\n"
 "· 譜面詳細では、配信元のリンクの下に端末の記録が表示されます。「{0}」をタップするとオンラインで再確認できます。\n"
 "· サーバーから応答があった場合、同じ譜面は10分後に再確認できます。通信に失敗した場合はすぐにリトライできます。\n"
-"· 応答を読み取れない場合は Unranked として記録されます。譜面詳細から再確認できます。\n"
+"· 応答を読み取れない場合はUnrankedとして記録されます。譜面詳細から再確認できます。\n"
 "· ライブラリの閲覧時、譜面詳細の表示時、プレイ開始時、リザルト表示時は、端末の記録だけを参照します。\n"
-"· 未確認の譜面は Unranked として扱います。配信元のリンクがない譜面は確認できません。"
+"· 未確認の譜面はUnrankedとして扱います。配信元のリンクがない譜面は確認できません。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
 msgid "成绩如何计入 Best 30"
-msgstr "Best 30 に成績が反映される条件"
+msgstr "Best 30に成績が反映される条件"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
 msgid ""
@@ -4023,13 +4023,13 @@ msgstr ""
 "· 集計対象かどうかはプレイ開始時に決まり、最後まで開始時の状態で記録されます。\n"
 "· 手動プレイでクリアし、終了時にライフが残っていることが条件です。\n"
 "· スコアランクC（900,000点）以上が必要です。\n"
-"· 基本ポイントは譜面レベルとスコアで決まります。FULL COMBO は+5、ALL PERFECT は+10で、高い方のボーナスだけが加算されます。\n"
-"· 譜面ごとに最高ポイントのみを採用します。Best 30 に入った譜面の合計ポイントが Ranking Score です。\n"
+"· 基本ポイントは譜面レベルとスコアで決まります。FULL COMBOは+5、ALL PERFECTは+10で、高い方のボーナスだけが加算されます。\n"
+"· 譜面ごとに最高ポイントのみを採用します。Best 30に入った譜面の合計ポイントがRanking Scoreです。\n"
 "· Sbugaとsekai.bestの同じ曲・同じ難易度は1つの譜面として扱い、ベスト記録とプレイ回数もまとめて集計します。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
 msgid "Unranked 谱面和不满足条件的成绩仍保存在游玩历史中。"
-msgstr "Unranked の譜面での成績や、条件を満たさなかった成績もプレイ履歴に保存されます。"
+msgstr "Unrankedの譜面での成績や、条件を満たさなかった成績もプレイ履歴に保存されます。"
 
 #. 设置面板顶部的页签，约 3 个汉字宽
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -4147,7 +4147,7 @@ msgstr "精度バーの高さ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "显示 FAST / LATE"
-msgstr "FAST / LATE 表示"
+msgstr "FAST / LATE表示"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "显示划键方向提示"
@@ -4413,7 +4413,7 @@ msgstr ".zipと.oskpのファイルに対応しています。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
 msgid "正在核验 Ranked 状态…"
-msgstr "Ranked 状態を確認中…"
+msgstr "Ranked状態を確認中…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "未记录来源链接，没有可查看的详情"
@@ -4813,19 +4813,19 @@ msgstr "ヒット"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "PERFECT 打击"
-msgstr "PERFECT ヒット音"
+msgstr "PERFECTヒット音"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "GREAT 打击"
-msgstr "GREAT ヒット音"
+msgstr "GREATヒット音"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "GOOD 打击"
-msgstr "GOOD ヒット音"
+msgstr "GOODヒット音"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "CRITICAL 打击"
-msgstr "CRITICAL ヒット音"
+msgstr "CRITICALヒット音"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "长条持续（循环）"
@@ -4837,7 +4837,7 @@ msgstr "ロングノーツと中継点"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "CRITICAL 长条持续（循环）"
-msgstr "CRITICAL ロングノーツ持続音（ループ）"
+msgstr "CRITICALロングノーツ持続音（ループ）"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "连接点"
@@ -4845,7 +4845,7 @@ msgstr "中継点"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "CRITICAL 连接点"
-msgstr "CRITICAL 中継点"
+msgstr "CRITICAL中継点"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "划键"
@@ -4857,7 +4857,7 @@ msgstr "フリックとトレース"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "CRITICAL 划键"
-msgstr "CRITICAL フリック"
+msgstr "CRITICALフリック"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "摩擦（循环）"
@@ -4865,7 +4865,7 @@ msgstr "トレース（ループ）"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "CRITICAL 摩擦（循环）"
-msgstr "CRITICAL トレース（ループ）"
+msgstr "CRITICALトレース（ループ）"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "倒数"
@@ -4877,7 +4877,7 @@ msgstr "カウントダウンとリザルト"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "CRITICAL 宽音头"
-msgstr "CRITICAL 幅広ノーツ"
+msgstr "CRITICAL幅広ノーツ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "长条头"
@@ -4893,7 +4893,7 @@ msgstr "トレース / トレースロングノーツ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "CRITICAL 摩擦"
-msgstr "CRITICAL トレース"
+msgstr "CRITICALトレース"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "摩擦划键"
@@ -4913,11 +4913,11 @@ msgstr "トレースマーク"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "摩擦划键图标"
-msgstr "トレースフリック"
+msgstr "トレースフリックマーク"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "CRITICAL 摩擦图标"
-msgstr "CRITICAL トレースマーク"
+msgstr "CRITICALトレースマーク"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "长条条身"
@@ -5113,7 +5113,7 @@ msgstr "加点の数字"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "AUTO 标识"
-msgstr "AUTO マーク"
+msgstr "AUTOマーク"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "连续自动打歌"
@@ -5191,7 +5191,7 @@ msgstr "{0} · 幅 {1}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "CRITICAL 方向箭头"
-msgstr "CRITICAL 方向矢印"
+msgstr "CRITICAL方向矢印"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "方向箭头"
@@ -5203,7 +5203,7 @@ msgstr "FAST/LATE"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "划键 MISS"
-msgstr "フリック MISS"
+msgstr "フリックMISS"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "普通"
@@ -5211,7 +5211,7 @@ msgstr "通常"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "COMBO 标签"
-msgstr "COMBO ラベル"
+msgstr "COMBOラベル"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 #, csharp-format
@@ -5409,7 +5409,7 @@ msgstr "リアルタイムデモ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemoView.cs
 msgid "声音 关"
-msgstr "サウンド OFF"
+msgstr "サウンドOFF"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemoView.cs
 msgid "正在更新演示…"
@@ -5426,7 +5426,7 @@ msgstr "デモを準備中…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemoView.cs
 msgid "声音 开"
-msgstr "サウンド ON"
+msgstr "サウンドON"
 
 #. 眉题副标题：中日韩语言显示英文单词 RESOURCE PACK，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
@@ -6362,7 +6362,7 @@ msgstr "端末のアイコンとニックネーム「{0}」を維持"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 #, csharp-format
 msgid "Ranking Score 保持 {0}"
-msgstr "Ranking Score {0} のまま"
+msgstr "Ranking Score {0}のまま"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
 #, csharp-format
@@ -6435,7 +6435,7 @@ msgstr "バックアップの内容はすべてこの端末にあるため、統
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
 msgid "所有记录均通过校验。合并后 Best 30 按全部记录重新计算。\n"
-msgstr "すべての記録の検証に成功しました。統合後、全記録をもとに Best 30 を再計算します。\n"
+msgstr "すべての記録の検証に成功しました。統合後、全記録をもとにBest 30を再計算します。\n"
 
 #. {0} names the achievements, each in its own quotes ("「A」「B」 and 3 more").
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
@@ -6462,7 +6462,7 @@ msgstr "この記録を削除"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
 #, csharp-format
 msgid "Best 30 第 {0} 名，删除后重算排名与金币"
-msgstr "Best 30 の第{0}位です。削除後に順位とコインを再計算します"
+msgstr "Best 30の第{0}位です。削除後に順位とコインを再計算します"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
 msgid "删除后将按剩余记录重算金币"
@@ -6488,7 +6488,7 @@ msgstr "全記録を削除"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
 msgid "Best 30 清零，金币扣除全部打歌收入"
-msgstr "Best 30 をリセットし、プレイで獲得したコインをすべて差し引きます"
+msgstr "Best 30をリセットし、プレイで獲得したコインをすべて差し引きます"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
 msgid "再点一次确认清空"
@@ -6522,7 +6522,7 @@ msgstr "メダルを更新しました"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 msgid "已按 Best 30 重算个人评级"
-msgstr "Best 30 をもとにプレイヤーランクを再計算しました"
+msgstr "Best 30をもとにプレイヤーランクを再計算しました"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 msgid "奖牌刷新失败，请重试"
@@ -6743,8 +6743,8 @@ msgid ""
 "还没有计入 Best 30 的成绩\n"
 "手动通关 Ranked 谱面并达到 C 级，即可获得积分"
 msgstr ""
-"Best 30 に入った記録はまだありません\n"
-"Ranked 譜面を手動でクリアし、スコアランクC以上でポイントを獲得できます"
+"Best 30に入った記録はまだありません\n"
+"Ranked譜面を手動でクリアし、スコアランクC以上でポイントを獲得できます"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileView.cs
 msgid "积分"
@@ -6777,7 +6777,7 @@ msgstr "ランクバッジ"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/RankingBadgeGallery.cs
 #, csharp-format
 msgid "当前 Ranking Score {0}"
-msgstr "現在の Ranking Score {0}"
+msgstr "現在のRanking Score {0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/RankingBadgeGallery.cs
 #, csharp-format
@@ -6820,23 +6820,23 @@ msgstr "成績未保存"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 #, csharp-format
 msgid "{0}不计入 Ranking Score"
-msgstr "{0}は Ranking Score に反映されません"
+msgstr "{0}はRanking Scoreに反映されません"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 msgid "中途退出，本局不计入 Ranking Score"
-msgstr "リタイアしたため、Ranking Score に反映されません"
+msgstr "リタイアしたため、Ranking Scoreに反映されません"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 msgid "本局未通关，不计入 Ranking Score"
-msgstr "未クリアのため、Ranking Score に反映されません"
+msgstr "未クリアのため、Ranking Scoreに反映されません"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 msgid "测试游玩不计入 Ranking Score"
-msgstr "テストプレイは Ranking Score に反映されません"
+msgstr "テストプレイはRanking Scoreに反映されません"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 msgid "练习不计入 Ranking Score 与最佳成绩"
-msgstr "練習は Ranking Score とベストスコアに反映されません"
+msgstr "練習はRanking Scoreとベストスコアに反映されません"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 msgid "谱面缺少标识，本局无法计入"
@@ -6852,11 +6852,11 @@ msgstr "譜面の難易度または満点の値が無効なため、今回は集
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 msgid "成绩评级未达到 C 级，本局不计入 Ranking Score"
-msgstr "スコアランクがC未満のため、Ranking Score に反映されません"
+msgstr "スコアランクがC未満のため、Ranking Scoreに反映されません"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 msgid "本局成绩为 Unranked，不计入 Ranking Score"
-msgstr "今回の記録は Unranked のため、Ranking Score に反映されません"
+msgstr "今回の記録はUnrankedのため、Ranking Scoreに反映されません"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 msgid "无法加载曲包，本局未开始"
@@ -6864,15 +6864,15 @@ msgstr "楽曲パックを読み込めず、プレイを開始できませんで
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 msgid "这局的成绩没能记录，不计入 Ranking Score"
-msgstr "今回の成績を記録できなかったため、Ranking Score に反映されません"
+msgstr "今回の成績を記録できなかったため、Ranking Scoreに反映されません"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 msgid "本局不计入 Ranking Score"
-msgstr "今回のプレイは Ranking Score に反映されません"
+msgstr "今回のプレイはRanking Scoreに反映されません"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 msgid "谱面新纪录在 Best 30 之外，总分持平"
-msgstr "譜面の新記録は Best 30 圏外のため、合計は変わりません"
+msgstr "譜面の新記録はBest 30圏外のため、合計は変わりません"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 msgid "未超过该谱最佳，总分持平"
@@ -6961,7 +6961,7 @@ msgstr "自動判定"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs
 msgid "自动演奏不区分判定，也不计入 Ranking Score"
-msgstr "オートプレイは判定されず、Ranking Score にも反映されません"
+msgstr "オートプレイは判定されず、Ranking Scoreにも反映されません"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs
 #, csharp-format
@@ -7037,7 +7037,7 @@ msgstr "平均で{0} ms早めです。設定 → 判定 →「プレビューで
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
 msgid "网站或 Sonolus 服务器地址均可，也可粘贴谱面分享链接、sonolus:// 链接"
-msgstr "Webサイトや Sonolus サーバーのURLのほか、譜面の共有リンクや sonolus:// リンクも貼り付けられます"
+msgstr "WebサイトやSonolusサーバーのURLのほか、譜面の共有リンクやsonolus://リンクも貼り付けられます"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
 msgid "添加服务器"
@@ -7077,7 +7077,7 @@ msgstr "サーバーを編集"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
 msgid "自动识别 Sonolus 服务器或网站"
-msgstr "Sonolus サーバーかWebサイトかを自動判別します。"
+msgstr "SonolusサーバーかWebサイトかを自動判別します。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
 msgid "修改名称或地址，改动的地址会重新识别类型"
@@ -7085,7 +7085,7 @@ msgstr "名前やURLを変更できます。URLを変更すると種類を再判
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
 msgid "这是 Sonolus 服务器，但没有提供谱面。"
-msgstr "この Sonolus サーバーでは譜面を配信していません。"
+msgstr "このSonolusサーバーでは譜面を配信していません。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
 #, csharp-format
@@ -7118,7 +7118,7 @@ msgstr "Web閲覧 · 楽曲パックDL"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
 msgid "Sonolus 服务器支持试听、临时游玩和下载。网页服务器提供曲包下载。"
-msgstr "Sonolus サーバーでは試聴・そのままプレイ・ダウンロードが可能です。Webサーバーでは楽曲パックをダウンロードできます。"
+msgstr "Sonolusサーバーでは試聴・そのままプレイ・ダウンロードが可能です。Webサーバーでは楽曲パックをダウンロードできます。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
 #, csharp-format
@@ -7131,7 +7131,7 @@ msgstr "サーバーはまだありません"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
 msgid "添加 Sonolus 服务器可在游戏内浏览谱面，也可添加提供曲包下载的网页服务器。"
-msgstr "Sonolus サーバーを追加するとゲーム内で譜面を閲覧できます。楽曲パックを配信するWebサーバーも追加できます。"
+msgstr "Sonolusサーバーを追加するとゲーム内で譜面を閲覧できます。楽曲パックを配信するWebサーバーも追加できます。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
 #, csharp-format
@@ -7141,7 +7141,7 @@ msgstr[0] "サーバー{0}件"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
 msgid "Sonolus 服务器支持试听、临时游玩和下载。网页服务器提供曲包下载。长按卡片可拖动排序。"
-msgstr "Sonolus サーバーでは試聴・そのままプレイ・ダウンロードが可能です。Webサーバーでは楽曲パックをダウンロードできます。カードを長押ししてドラッグすると並べ替えられます。"
+msgstr "Sonolusサーバーでは試聴・そのままプレイ・ダウンロードが可能です。Webサーバーでは楽曲パックをダウンロードできます。カードを長押ししてドラッグすると並べ替えられます。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
 msgid "打开"
@@ -7378,7 +7378,7 @@ msgstr "譜面"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
 msgid "点击「仍然继续」会下载谱面，但是不计入 Ranked。"
-msgstr "「このまま続行」をタップすると譜面をダウンロードしますが、Ranked の対象外になります。"
+msgstr "「このまま続行」をタップすると譜面をダウンロードしますが、Rankedの対象外になります。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
 #, csharp-format
@@ -7673,7 +7673,7 @@ msgstr "標準ブラウザで開きました。楽曲パックをダウンロー
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
 msgid "通关 Ranked 谱面、解锁成就可获得金币，用来兑换头像、主题和动态背景"
-msgstr "Ranked 譜面のクリアや実績の解除で獲得したコインは、アイコン・テーマ・動く背景と交換できます。"
+msgstr "Ranked譜面のクリアや実績の解除で獲得したコインは、アイコン・テーマ・動く背景と交換できます。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
 msgid "我的金币"
@@ -8014,7 +8014,7 @@ msgstr "プリズム回廊"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
 msgid "方框与菱形框交替的走廊，每一框都带着 ALL PERFECT 的棱镜色"
-msgstr "正方形とひし形のフレームが交互に続く回廊。どのフレームも ALL PERFECT のプリズムカラーに輝きます"
+msgstr "正方形とひし形のフレームが交互に続く回廊。どのフレームもALL PERFECTのプリズムカラーに輝きます"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
 #, csharp-format
@@ -8055,7 +8055,7 @@ msgid ""
 "通关 Ranked 谱面、解锁成就可获得金币"
 msgstr ""
 "交換履歴はまだありません。\n"
-"Ranked 譜面のクリアや実績の解除でコインを獲得できます"
+"Ranked譜面のクリアや実績の解除でコインを獲得できます"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
 #, csharp-format
@@ -8141,7 +8141,7 @@ msgid ""
 "\n"
 "+30 ms 会让判定中心推迟 30 毫秒，−30 ms 会让它提前 30 毫秒。此设置对自动演奏无效。"
 msgstr ""
-"手動プレイの判定タイミングを調整します。拍に合わせてタップしても LATE が多く出る場合は値を大きく、 FAST が多く出る場合は小さくしてください。\n"
+"手動プレイの判定タイミングを調整します。拍に合わせてタップしてもLATEが多く出る場合は値を大きく、FASTが多く出る場合は小さくしてください。\n"
 "\n"
 "+30 msにすると判定の中心が30ミリ秒遅くなり、−30 msにすると30ミリ秒早くなります。この設定はオートプレイには適用されません。"
 
@@ -8226,7 +8226,7 @@ msgstr "NextRUSH+の譜面ファイルがサイズの上限を超えています
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
 msgid "NextRUSH+ 解压后的谱面超过大小限制。"
-msgstr "NextRUSH+ の譜面が解凍後のサイズ上限を超えています。"
+msgstr "NextRUSH+の譜面が解凍後のサイズ上限を超えています。"
 
 #. {0} is the archetype's name in the chart, e.g. #STAGE_SPIN.
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
@@ -8245,7 +8245,7 @@ msgstr "ロングノーツの接続が循環しています"
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
 #, csharp-format
 msgid "孤立的长条节点 {0}"
-msgstr "ロングノーツのノード {0} が孤立しています"
+msgstr "ロングノーツのノード{0}が孤立しています"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
 msgid "长条 activeHead 与相邻判定区间不一致"
@@ -8480,7 +8480,7 @@ msgstr "端末の譜面ファイルを読み込めません"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
 msgid "无法识别 Sonolus 谱面链接"
-msgstr "Sonolus の譜面リンクを認識できません"
+msgstr "Sonolusの譜面リンクを認識できません"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
 msgid "资源包 ZIP 过大。"
@@ -8810,7 +8810,7 @@ msgstr "音楽ファイルの形式を認識できません（MP3 / OGG / WAVの
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
 msgid "服务器返回的不是 Sonolus 数据，请确认地址。"
-msgstr "サーバーから返されたデータは Sonolus 形式ではありません。アドレスを確認してください。"
+msgstr "サーバーから返されたデータはSonolus形式ではありません。アドレスを確認してください。"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
 msgid "服务器返回了无法识别的数据。"
@@ -9651,7 +9651,7 @@ msgstr "低評価済み"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "收藏"
-msgstr "保存"
+msgstr "ブックマーク"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已收藏"
