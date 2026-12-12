@@ -109,8 +109,8 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(Text(page, "Points"), Is.EqualTo("326"));
             Assert.That(Text(page, "Total"), Is.EqualTo("7,810"));
             Assert.That(ChipText(page, "Delta"), Is.EqualTo("+70"));
-            Assert.That(ChipText(page, "Record"), Is.EqualTo(ResultCopy.NEW_RECORD));
-            Assert.That(ChipText(page, "TierUp"), Is.EqualTo(ResultCopy.TIER_UP));
+            Assert.That(ChipText(page, "Record"), Is.EqualTo(ResultCopy.NewRecord));
+            Assert.That(ChipText(page, "TierUp"), Is.EqualTo(ResultCopy.TierUp));
             Assert.That(Text(page, "TierName"), Is.EqualTo(RankingTiers.Name(played.Settlement.After.TierId)));
             Assert.That(Text(page, "Mark"), Does.Contain("<color="), "ALL PERFECT runs through its own colors");
         }
@@ -139,7 +139,7 @@ namespace OpenSekai.Tests.EditMode
             page.Show(SettlementSamples.Create(SettlementExample.SaveFailed), null, _accent);
             page.Skip();
 
-            Assert.That(Text(page, "Status"), Is.EqualTo(ResultCopy.NOT_SAVED));
+            Assert.That(Text(page, "Status"), Is.EqualTo(ResultCopy.NotSaved));
             Assert.That(Text(page, "Total"), Is.EqualTo("285"));
             Assert.That(Find<Button>(page, "SaveRetry").gameObject.activeSelf, Is.True);
             Assert.That(Find<RectTransform>(page, "Delta").gameObject.activeSelf, Is.False, "no gain is shown until it is saved");

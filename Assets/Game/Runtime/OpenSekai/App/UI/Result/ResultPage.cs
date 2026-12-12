@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using LitMotion;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using TMPro;
 using UnityEngine;
@@ -318,7 +319,7 @@ namespace OpenSekai.App.UI
             if (saved == null || saved.SaveState != HistorySaveState.Saved)
             {
                 UiSound.Play(UiCue.Error);
-                _status.text = "仍未保存，请稍后再试";
+                _status.text = L.T("仍未保存，请稍后再试");
                 LayoutStatus();
                 return;
             }

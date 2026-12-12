@@ -93,7 +93,7 @@ namespace OpenSekai.Shared.UI
             panelImage.color = PanelColor;
 
             TextMeshProUGUI title = CreateText(
-                "Title", panel, "暂停", 44f, FontStyles.Bold, TextAlignmentOptions.Center);
+                "Title", panel, L.T("暂停"), 44f, FontStyles.Bold, TextAlignmentOptions.Center);
             title.rectTransform.anchorMin = new Vector2(0f, 1f);
             title.rectTransform.anchorMax = new Vector2(1f, 1f);
             title.rectTransform.pivot = new Vector2(0.5f, 1f);
@@ -108,13 +108,13 @@ namespace OpenSekai.Shared.UI
             _songText.rectTransform.offsetMax = new Vector2(-32f, -110f);
             _songText.color = SongColor;
 
-            Button resume = CreateButton("Resume", panel, "继续", Resume, 420f, 68f);
+            Button resume = CreateButton("Resume", panel, L.T("继续"), Resume, 420f, 68f);
             Place((RectTransform)resume.transform, 250f);
 
-            Button retry = CreateButton("Retry", panel, "重试", Retry, 420f, 68f);
+            Button retry = CreateButton("Retry", panel, L.T("重试"), Retry, 420f, 68f);
             Place((RectTransform)retry.transform, 160f);
 
-            Button quit = CreateButton("Quit", panel, "返回曲库", Quit, 420f, 68f);
+            Button quit = CreateButton("Quit", panel, L.T("返回曲库"), Quit, 420f, 68f);
             Place((RectTransform)quit.transform, 70f);
         }
 

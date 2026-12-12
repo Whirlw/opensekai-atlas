@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -19,7 +20,7 @@ namespace OpenSekai.App.UI
         private const float PAGE_DRIFT = 120f;
         private const float RUBBER = 0.25f;
 
-        private static readonly string[] _pageNames = { "总评", "延迟统计" };
+
 
         private RectTransform _summaryPage;
         private CanvasGroup _summaryGroup;
@@ -78,7 +79,7 @@ namespace OpenSekai.App.UI
             _summaryHome = _summaryPage.anchoredPosition;
             _timingHome = timing.anchoredPosition;
 
-            _pageTabs = new HomePageTabs(actions, _pageNames, page => ShowPage(page, true), 150f, 56f, 22f);
+            _pageTabs = new HomePageTabs(actions, new[] { L.T("总评"), L.T("延迟统计") }, page => ShowPage(page, true), 150f, 56f, 22f);
             Vector2 left = new Vector2(0f, 0.5f);
             LibraryWidgets.Place(_pageTabs.Root, left, left, Vector2.zero, _pageTabs.Root.sizeDelta);
         }

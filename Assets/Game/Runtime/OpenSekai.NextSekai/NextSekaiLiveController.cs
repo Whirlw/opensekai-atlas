@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using CP;
 using CriWare;
 using OpenSekai.Shared.Diagnostics;
 using OpenSekai.Shared.Live.Simulation;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.UI;
 using Sekai;
@@ -207,7 +209,7 @@ namespace OpenSekai.NextSekai.Live
             {
                 Debug.LogException(exception);
                 ReleaseViews();
-                AbortWithLoadError("Next SEKAI 引擎加载失败。");
+                AbortWithLoadError(L.T("Next SEKAI 引擎加载失败。"));
                 return;
             }
 
@@ -226,7 +228,7 @@ namespace OpenSekai.NextSekai.Live
                 Debug.LogException(exception);
                 string message = exception is System.IO.InvalidDataException or InvalidOperationException
                     ? exception.Message
-                    : "Next SEKAI 引擎无法加载这张谱面。";
+                    : L.T("Next SEKAI 引擎无法加载这张谱面。");
                 AbortWithLoadError(message);
             }
         }
@@ -724,7 +726,7 @@ namespace OpenSekai.NextSekai.Live
                 else
                 {
                     ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory,
-                        FormattableString.Invariant($"Next SEKAI 引擎在 {logicChart:0.0} 秒处出错，已停止游玩。")));
+                        L.T("Next SEKAI 引擎在 {0} 秒处出错，已停止游玩。", logicChart.ToString("0.0", CultureInfo.InvariantCulture))));
                 }
 
                 return;
