@@ -4234,6 +4234,14 @@ msgid "改进翻译"
 msgstr "번역 개선"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "机器翻译"
+msgstr "기계 번역"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "这种语言的排版没有逐页检查过，个别文字可能显示不全"
+msgstr "이 언어의 레이아웃은 페이지별로 확인하지 않아 일부 글자가 잘릴 수 있어요"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "帧率上限"
 msgstr "FPS 제한"
 

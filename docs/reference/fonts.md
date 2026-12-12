@@ -3,7 +3,7 @@
 目的：说明项目里用到的字体、它们各自的角色、许可，以及如何重新生成 TMP 字体资产。
 适用读者：需要改 UI 文案、替换字体或排查「文字空白 / 方块 / 大小异常」的开发者。
 前置条件：Unity 6000.7.0f1，项目已打开一次（`Library/` 已生成）。
-> 最后更新：2026-12-11
+> 最后更新：2026-12-12（加「各语言的字形」：十二种界面语言各用哪套字体、缺什么；此前 2026-12-11：日语子集）
 
 ## 概述
 
@@ -55,6 +55,22 @@ SC 也能显示假名和绝大多数日文汉字，但用的是简体中文的�
 - **大小（2026-12-11 实测）**：两个 OTF 分别为 2,052 KB 和 2,102 KB，合计约 4.0 MB，都放在 `Resources` 下，会随包。TMP 资产 `OpenSekaiSansJP-{Medium,Bold} SDF_Dynamic` 预烘后各约 8.8 MB（2048×2048 图集占大头，和 SC 的两份一样），行高、基线、采样字号和图集尺寸照抄同字重的 SC 资产，混排时行距不跳。安装包的实际增量等下次出包再量，记到这里。
 - **接法**：`LanguageFonts`（`OpenSekai.Game/Shared/Localization/`）按当前语言给出动态字体。日语界面里是 JP 资产，它的 fallback 是同字重的 SC；其他语言直接用 SC，JP 字体不加载。`LocalizationStartup` 每次应用语言后调用 `LanguageFonts.Relink()`，把两个 `SDF_Base` 空壳的 fallback 指向当前语言的动态字体；`FontAssetManager` 启动时也这样接。曲库页的 `LibraryUi` 记着字体是按哪种语言解析的，语言变了就重新解析，暂停层每次建立时取一次。
 - **字形预烘（2026-12-12 起）**：菜单 `OpenSekai/Dev/Fonts/Bake Japanese Glyphs`（命令行 `-batchmode -quit -executeMethod OpenSekai.EditorTools.FontAssetRebuilder.BakeJapaneseGlyphsFromCommandLine`）把 `ja.po.txt` 全部译文用到的字、两段假名和常用全角标点烘进两份 JP 资产，各 838 字，一张图集用了约四成，剩下的留给曲名在运行时现烘。子集里没有的 `±·×αω—` 留给 SC。两份资产和 SC 的一样关掉 Clear Dynamic Data on Build，`ResourceCatalogTests.TheShippedJapaneseFontsCarryTheInterfaceText` 守住这一点。日语译文大批更新后重跑一次，再按下面的步骤更新清单。
+
+### 各语言的字形
+
+界面有十三种语言（简体中文加十二种译文，见[多语言支持计划](../plans/localization.md#语言与档位)）。只有日语多带一套字体，其余都由思源黑体 SC 画：
+
+| 语言 | 正文字形 | 眉题和数字（Barlow Condensed） | 已知差异 |
+| --- | --- | --- | --- |
+| 简体中文、英语 | SC | 有 | 无 |
+| 日语 | OpenSekai Sans JP，子集外的字回退到 SC | 有 | 曲名里子集外的汉字用简体字形 |
+| 繁体中文 | SC | 有 | 汉字是 SC 的字形，和台湾、香港的标准写法有细微差别 |
+| 韩语 | SC 的韩文字形（11172 个音节全有） | 有 | 无 |
+| 西、葡（巴西）、法、德、意、印尼、越南语 | SC 的拉丁字形（基于 Source Sans） | 有，含越南语的叠加符号 | 无 |
+| 俄语 | SC 的西里尔字形 | **没有**西里尔字母 | 俄语的眉题和带字母的数字标签回退到 SC，风格和其他语言不一致 |
+
+- 判断一种新语言能不能加：先用 fontTools 查 SC 是否覆盖它的全部字母。乌克兰语（`іїєґ`）、波兰语和土耳其语（`ąćęłśźżğışİ`）、带重音的希腊字母 SC 都缺，要加 Source Sans 3（OFL，几百 KB）做 fallback；阿拉伯文、希伯来文、天城文、泰文不支持，原因见[多语言支持计划](../plans/localization.md#已定的决定)。
+- 二档语言的截图检查做过一次（2026-12-12，韩、俄、越、德的曲库、设置和结算页），字形都正确；之后发布只检查英语和日语。
 
 ### 断行与排版
 

@@ -4303,6 +4303,14 @@ msgid "改进翻译"
 msgstr "Übersetzung verbessern"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "机器翻译"
+msgstr "Maschinelle Übersetzung"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "这种语言的排版没有逐页检查过，个别文字可能显示不全"
+msgstr "Das Layout in dieser Sprache wurde nicht Seite für Seite geprüft; manche Texte können abgeschnitten sein"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "帧率上限"
 msgstr "FPS-Limit"
 

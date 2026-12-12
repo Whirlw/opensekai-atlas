@@ -445,7 +445,7 @@ Write-Host "Counted $l10nTotal untranslated Chinese literals in $($l10nCounts.Co
 # extractor must still give its expected output on Tools/fixtures/l10n-extract, and every translation
 # must keep its source's placeholders, rich-text tags and leading and trailing white space. English and
 # Japanese translations much wider than their source are reported as warnings. -Release also requires
-# English and Japanese to be complete, with nothing missing or fuzzy.
+# English and Japanese to be complete, with nothing missing or fuzzy, and warns about the other languages.
 $l10nExtract = Join-Path $root 'Tools/l10n-extract.ps1'
 $l10nOutput = & pwsh -NoProfile -File $l10nExtract -Check 2>&1
 if ($LASTEXITCODE -ne 0) {
@@ -489,9 +489,11 @@ foreach ($po in $l10nPoFiles) {
     $result.Errors | ForEach-Object { $issues.Add($_) }
     $result.Warnings | ForEach-Object { Write-Host "warning: $_" }
     $l10nWarnings += $result.Warnings.Count
-    if ($Release -and $code -in 'en', 'ja') {
+    if ($Release) {
         $open = @($catalog.Entries | Where-Object { !$_.Obsolete -and !(Test-PoTranslated $_) })
-        if ($open.Count) { $issues.Add("$code.po has $($open.Count) untranslated or fuzzy messages; English and Japanese must be complete for a release.") }
+        if ($open.Count -and $code -in 'en', 'ja') { $issues.Add("$code.po has $($open.Count) untranslated or fuzzy messages; English and Japanese must be complete for a release.") }
+        # The other languages show those messages in their fallback language, so they only warn.
+        elseif ($open.Count) { Write-Host "warning: $code.po has $($open.Count) untranslated or fuzzy messages; they will show in the fallback language." }
     }
 }
 Write-Host "Checked $($l10nPoFiles.Count) translation files ($l10nWarnings length warnings)."

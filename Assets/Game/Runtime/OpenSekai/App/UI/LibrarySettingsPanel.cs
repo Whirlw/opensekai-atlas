@@ -462,7 +462,13 @@ namespace OpenSekai.App.UI
             int systemRows = 6 + (languages.Count > 1 ? 1 : 0) + (translated ? 1 : 0);
             LibrarySettingRows.Section system = _rows.AddSection(content, L.T("系统"), systemRows, RightColumn, 0f, 0f);
             if (languages.Count > 1) AddLanguageRow(system, overlay, languages);
-            if (translated) _rows.AddLink(system, L.T("改进翻译"), () => "GitHub", OpenTranslationIssue);
+            if (translated)
+            {
+                // Every translation is a machine translation, and the row says so where the player can report it.
+                _rows.AddLink(system, L.T("改进翻译"), () => L.T("机器翻译"), OpenTranslationIssue);
+                // Tier-2 languages were only spot-checked on screen.
+                if (L.Language.Tier == LanguageTier.Partial) _rows.AddNote(system, L.T("这种语言的排版没有逐页检查过，个别文字可能显示不全"));
+            }
             int[] limits = FramerateUtility.SupportedLimits;
             var limitLabels = new List<string>(limits.Length);
             foreach (int limit in limits)
@@ -499,7 +505,9 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(system, L.T("服务器支持提示"),
                 () => _localSettings.ShowServerSupportHints,
                 value => { _localSettings.ShowServerSupportHints = value; SaveLocal(); });
-            SetContentRows(content, 4, systemRows);
+            // The tier-2 note grows the section by as many lines as the language needs, so measure what was built.
+            float systemHeight = LibraryTheme.Layout.SECTION_CAPTION_HEIGHT + system.Height;
+            content.sizeDelta = new Vector2(0f, Mathf.Max(LibrarySettingRows.SectionHeight(4), systemHeight) + 8f);
         }
 
         // The 翻译问题 issue form, with the language and the version filled in.

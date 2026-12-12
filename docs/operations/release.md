@@ -3,7 +3,7 @@
 > 目的：把「从当前源码打一个能发到 GitHub Releases 的包」这件事固定下来，包括版本号、签名、校验和与说明模板。
 > 适用读者：要发版或做发布验证的人。
 > 前置条件：读过 [Android 构建](android-build.md)，本机已装 Unity 6000.7.0f1 与 Android Build Support。
-> 最后更新：2026-12-11（iOS 改为正式支持的平台，但没有 iOS 真机，不进发布前检查；此前：APK 文件名带版本号 `OpenSekaiAtlas-v<版本>.apk`，GitHub 附件同名，v1 签名文件挪到包的最前面，Release 自动附上未签名的 iOS ipa，release notes 自动写网盘链接）
+> 最后更新：2026-12-12（发布前检查加译文门槛和英日截图；此前 2026-12-11：iOS 改为正式支持的平台，但没有 iOS 真机，不进发布前检查；此前：APK 文件名带版本号 `OpenSekaiAtlas-v<版本>.apk`，GitHub 附件同名，v1 签名文件挪到包的最前面，Release 自动附上未签名的 iOS ipa，release notes 自动写网盘链接）
 
 ## 概述
 
@@ -20,6 +20,7 @@
 git switch main
 git pull
 git status --porcelain          # 必须是空的
+pwsh -File Tools/verify-structure.ps1 -Release   # 英语、日语译文完整，见「发布前检查」
 
 # 2. 版本号：改 ProjectSettings 里的 bundleVersion 与 AndroidBundleVersionCode
 #    然后提交，打 tag（tag 名与 bundleVersion 一致）
@@ -102,6 +103,8 @@ $zip.Dispose()
 3. `apksigner verify -v --min-sdk-version 23` 显示 v1 和 v2 都已签名，证书 SHA-256 与上表一致。不加 `--min-sdk-version` 时 v1 总是显示 false，原因见[签名](#签名)。`jarsigner -verify` 不报内部不一致，第一个条目是 `META-INF/MANIFEST.MF`。
 4. `aapt2 dump badging` 里 `sdkVersion:'26'`、`targetSdkVersion:'36'`、`native-code:'arm64-v8a'`、权限只有 `INTERNET`。
 5. 用同构建配置的 APK 比较字节数。0.6.0 发布包为 95,176,430 字节（90.77 MiB）。[Android 历史包体记录](../reference/android-apk-history.md#060-发布包)
+6. 译文门槛：`pwsh -File Tools/verify-structure.ps1 -Release` 通过。它要求英语和日语（一档）没有缺失和 `fuzzy` 条目；其他语言缺的条目只给警告，运行时按语言表回退。不通过时先补译，流程见[界面文案翻译工作流](l10n-translation-workflow.md)。
+7. 一档截图：这个版本改过界面或文案时，英语、日语各截一套，看有没有溢出、截断和重叠：`pwsh -NoProfile -File Tools/capture-screens.ps1 -Language en -All`（再换 `-Language ja`）。参数见[截图工具](screenshot-tools.md#脚本参数toolscapture-screensps1)；二档语言不做这项检查。
 
 ### iOS 安装包
 

@@ -817,6 +817,7 @@ namespace OpenSekai.App.UI
                 FontStyles.Normal, TextAlignmentOptions.Right);
             LibraryWidgets.Place(value.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                 new Vector2(-CONTROL_INSET - 44f, 0f), new Vector2(220f, CONTROL_HEIGHT));
+            LibraryUi.FitWidth(value);
             if (describe != null)
             {
                 _refreshers.Add(() => value.text = describe());
