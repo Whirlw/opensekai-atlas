@@ -2011,16 +2011,16 @@ msgid "练习模板 · 点按套用，点 × 删除"
 msgstr "練習プリセット · タップで適用、×で削除"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
+msgid "存为模板"
+msgstr "プリセット保存"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 msgid "还没有练习模板。可将当前序列存为模板。"
 msgstr "練習プリセットはまだありません。現在のパターンをプリセットとして保存できます。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 msgid "模板名称"
 msgstr "プリセット名"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
-msgid "存为模板"
-msgstr "プリセット保存"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 msgid "开始练习"

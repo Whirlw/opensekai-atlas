@@ -242,13 +242,21 @@ namespace OpenSekai.App.UI
             RectTransform templates = Section(editor, "Templates", 0f, 1f, top, CAPTION + CHIP_HEIGHT);
             Caption(templates, L.T("练习模板 · 点按套用，点 × 删除"), 0f, 0.5f);
             const float NAME_WIDTH = 280f;
-            const float SAVE_WIDTH = 160f;
+            // 存为模板 grows with its label (プリセット保存) between these widths; the chips give up the room.
+            const float SAVE_MIN_WIDTH = 160f;
+            const float SAVE_MAX_WIDTH = 232f;
+            Button saveTemplate = ServerWidgets.LabelledButton(templates, "SaveTemplate", L.T("存为模板"), LibraryIcon.Add, screen.SaveTemplate,
+                SAVE_MAX_WIDTH, CHIP_HEIGHT, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None, 19f);
+            float saveWidth = ServerWidgets.FitLabelledButton(saveTemplate, LibraryIcon.Add, SAVE_MIN_WIDTH, SAVE_MAX_WIDTH);
+            LibraryWidgets.Outline((Image)saveTemplate.targetGraphic, CHIP_HEIGHT * 0.5f);
+            LibraryWidgets.Place((RectTransform)saveTemplate.transform, Vector2.one, Vector2.one, new Vector2(0f, -CAPTION),
+                new Vector2(saveWidth, CHIP_HEIGHT));
             RectTransform chips = LibraryUi.CreateRect("Chips", templates);
             chips.anchorMin = new Vector2(0f, 1f);
             chips.anchorMax = new Vector2(1f, 1f);
             chips.pivot = new Vector2(0f, 1f);
             chips.offsetMin = new Vector2(0f, -CAPTION - CHIP_HEIGHT);
-            chips.offsetMax = new Vector2(-(NAME_WIDTH + SAVE_WIDTH + 28f), -CAPTION);
+            chips.offsetMax = new Vector2(-(NAME_WIDTH + saveWidth + 28f), -CAPTION);
             _templateContent = HorizontalScroll(chips, out _templateScroll);
             _templatesEmpty = LibraryWidgets.Label("Empty", chips, L.T("还没有练习模板。可将当前序列存为模板。"), 18f, LibraryTheme.Colors.TextMuted);
             LibraryUi.Stretch(_templatesEmpty.rectTransform);
@@ -256,13 +264,8 @@ namespace OpenSekai.App.UI
             _templateName.textComponent.richText = false;
             _templateName.characterLimit = 24;
             LibraryWidgets.Place((RectTransform)_templateName.transform, Vector2.one, Vector2.one,
-                new Vector2(-(SAVE_WIDTH + 12f), -CAPTION), new Vector2(NAME_WIDTH, CHIP_HEIGHT));
+                new Vector2(-(saveWidth + 12f), -CAPTION), new Vector2(NAME_WIDTH, CHIP_HEIGHT));
             _templateName.onValueChanged.AddListener(_ => DanWidgets.SetFieldError(_templateName, false));
-            Button saveTemplate = ServerWidgets.LabelledButton(templates, "SaveTemplate", L.T("存为模板"), LibraryIcon.Add, screen.SaveTemplate,
-                SAVE_WIDTH, CHIP_HEIGHT, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None, 19f);
-            LibraryWidgets.Outline((Image)saveTemplate.targetGraphic, CHIP_HEIGHT * 0.5f);
-            LibraryWidgets.Place((RectTransform)saveTemplate.transform, Vector2.one, Vector2.one, new Vector2(0f, -CAPTION),
-                new Vector2(SAVE_WIDTH, CHIP_HEIGHT));
 
             yield return null;
             // Along the bottom: the clip's own buttons on the left, the practice on the right.

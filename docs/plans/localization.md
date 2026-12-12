@@ -315,7 +315,7 @@ L.Mark("游玩")                               // 只登记给抽取脚本，原
 - 日语的断行落在词中间（「ませ / ん。」「くだ / さい。」）（已修，2026-12-12）：载入 `ja.po` 时在词组边界插零宽空格，日语界面里 TMP 只在那里换行，做法见[字体](../reference/fonts.md#断行与排版)。
 - 多个成就同时达成的弹窗标题仍会截断（名字太多时用省略号收尾，属于预期）；`FULL COMBO Ace · 1, Kaiden` 这种等级圆点和列表逗号混排的读法以后再看。
 - 英语的大小写细节（已修，2026-12-12）：按 `Tools/l10n/brief.md` 的规定，按钮、页签、标题用 Title Case，句子、说明和数量用 Sentence case。成就解锁弹窗的眉题在英语里只留「ACHIEVEMENT READY」，不再和「Goal Reached」混写；金币数量（「+100 coins」「−100 coins」）和资源组数量（「5 resource sets」）改小写，和「Earned 100 coins」「3 categories」一致。「{0} Total Hits」「3 Plays, No Clears Yet」是标题，保留 Title Case。
-- 开发者设置里「エクスポート」按钮贴边、片段页「プリセット保存」被缩小。
+- 开发者设置里「エクスポート」按钮贴边、片段页「プリセット保存」被缩小（已修，2026-12-12）：`LibraryWidgets.PillButton` 的文字离两端圆角留出边距，放不下时先缩小、不再顶到边；游玩日志每行的「导出」和剪辑页的「存为模板」按文字宽度加宽（`FitPill`、`ServerWidgets.FitLabelledButton`，有上下限），中文宽度不变。
 
 ## 风险
 

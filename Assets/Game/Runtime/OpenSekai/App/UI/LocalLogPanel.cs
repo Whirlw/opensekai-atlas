@@ -22,6 +22,9 @@ namespace OpenSekai.App.UI
         private const float STATUS_GAP = 20f;
         private const float STATUS_HEIGHT = 32f;
         private const float ROUND_HEIGHT = 76f;
+        // Each round's 导出 button grows with its label (エクスポート) between these widths.
+        private const float ROUND_EXPORT_MIN = 112f;
+        private const float ROUND_EXPORT_MAX = 176f;
         private const int MAX_LISTED_ROUNDS = 50;
 
         private static readonly Vector2 _right = new Vector2(1f, 0.5f);
@@ -228,18 +231,21 @@ namespace OpenSekai.App.UI
             bool named = !string.IsNullOrEmpty(round.Song);
             TextMeshProUGUI song = LibraryWidgets.Label("Song", row, named ? round.Song : L.T("未记录歌曲"), 22f,
                 named ? LibraryTheme.Colors.TextPrimary : LibraryTheme.Colors.TextSecondary);
-            LibraryWidgets.Inset(song.rectTransform, 24f, 36f, 148f, 10f);
+            Button export = LibraryWidgets.PillButton("Export", row, L.T("导出"), null, ROUND_EXPORT_MAX, 50f,
+                LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
+            float exportWidth = LibraryWidgets.FitPill(export, ROUND_EXPORT_MIN, ROUND_EXPORT_MAX);
+            LibraryWidgets.Place((RectTransform)export.transform, _right, _right, new Vector2(-16f, 0f), new Vector2(exportWidth, 50f));
+            float textRight = exportWidth + 36f;
+            LibraryWidgets.Inset(song.rectTransform, 24f, 36f, textRight, 10f);
             TextMeshProUGUI detail = LibraryWidgets.Label("Detail", row,
                 round.StartedAt.ToString("yyyy-MM-dd HH:mm:ss") + "  ·  " + FormatBytes(round.Bytes),
                 LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
-            LibraryWidgets.Inset(detail.rectTransform, 24f, 10f, 148f, 42f);
+            LibraryWidgets.Inset(detail.rectTransform, 24f, 10f, textRight, 42f);
 
             string id = round.Id;
             // L10N: 填进「正在导出{0}…」「已导出{0}。」里的名词短语
             string what = named ? L.T("「{0}」的日志", round.Song) : L.T("这一局的日志");
-            Button export = LibraryWidgets.PillButton("Export", row, L.T("导出"), () => Export(directory => LocalLogs.WriteRoundArchive(id, directory), what),
-                112f, 50f, LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
-            LibraryWidgets.Place((RectTransform)export.transform, _right, _right, new Vector2(-16f, 0f), new Vector2(112f, 50f));
+            export.onClick.AddListener(() => Export(directory => LocalLogs.WriteRoundArchive(id, directory), what));
         }
 
         /// <summary>Packs what <paramref name="write"/> collects and hands it to the system's save dialog.</summary>

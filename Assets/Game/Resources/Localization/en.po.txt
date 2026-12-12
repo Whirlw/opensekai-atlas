@@ -2047,16 +2047,16 @@ msgid "练习模板 · 点按套用，点 × 删除"
 msgstr "Practice Presets · Tap to apply, × to delete"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
+msgid "存为模板"
+msgstr "Save Preset"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 msgid "还没有练习模板。可将当前序列存为模板。"
 msgstr "No practice presets yet. Save your current sequence as a preset."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 msgid "模板名称"
 msgstr "Preset Name"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
-msgid "存为模板"
-msgstr "Save Preset"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 msgid "开始练习"

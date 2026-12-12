@@ -80,7 +80,7 @@ SC 也能显示假名和绝大多数日文汉字，但用的是简体中文的�
   - `L` 载入 `ja.po` 时由 `JapaneseLineBreaks.Mark`（Core）在每个词组边界插零宽空格。边界只看字的种类，不查词典：句读点之后、左括号之前、平假名接汉字或片假名处。最后这条要求平假名至少两个，或者是助词（を、に、の等），这样「引き継ぐ」「取り消し」这类送假名不会被拆开；右括号之后的助词跟着括号（「…」を）。占位符和富文本标签不拆。`Punctuation` 在日语里拼接列表、分句、冒号和句子时也带上零宽空格。
   - `PhraseLineBreaking`（Game）在日语界面把所有假名和汉字加进 TMP 的行首禁则表，切走时去掉，所以只剩零宽空格和空白能断行。没有标记的文字（曲名、服务器描述）一行里找不到断点时，TMP 仍然逐字断开，和以前一样。
   - 规则漏掉的边界只会让一行稍早断开，不会断在词中间。要手动指定断点时在译文里写零宽空格，不要用 `<nobr>`：61 处文字关了富文本。
-- **固定宽度控件**：`LibraryUi.FitWidth` 让文字放不下时先缩小，最小到原字号的 75%，仍放不下再省略。`LibraryWidgets.PillButton`、首页页签和首页卡片标题已经接上。放得下时字号不变，只排一遍版。列表行不接，原因见 [UI 帧预算](../coding-standards/12-ui-frame-budget.md)。接了 `FitWidth` 的标签改字号要用 `LibraryUi.SetFontSize`，直接改 `fontSize` 会被自动缩放忽略。
+- **固定宽度控件**：`LibraryUi.FitWidth` 让文字放不下时先缩小，最小到原字号的 75%，仍放不下再省略。`LibraryWidgets.PillButton`、首页页签和首页卡片标题已经接上；药丸按钮的文字离两端留出边距（高度的 30%，近圆形按钮按宽度的 12%），缩小时不会顶到圆角。按钮文字在某些语言里明显更长时（「导出」→「エクスポート」），用 `LibraryWidgets.FitPill` 或 `ServerWidgets.FitLabelledButton` 让按钮在上下限之间按文字加宽，旁边的内容跟着让位。放得下时字号不变，只排一遍版。列表行不接，原因见 [UI 帧预算](../coding-standards/12-ui-frame-budget.md)。接了 `FitWidth` 的标签改字号要用 `LibraryUi.SetFontSize`，直接改 `fontSize` 会被自动缩放忽略。
 - **字距**：给中文正文调的字距走 `LibraryUi.SetTextSpacing`，中日韩语言保留，其他语言归零。大写点缀和字标仍用 `SetLetterSpacing`，所有语言都保留。
 
 ### 材质

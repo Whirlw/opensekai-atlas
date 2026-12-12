@@ -128,6 +128,22 @@ namespace OpenSekai.App.UI
         private static float LabelWidth(TextMeshProUGUI text, string label, float room, float height) =>
             Mathf.Min(Mathf.Ceil(text.GetPreferredValues(label).x), room - height * 0.6f);
 
+        /// <summary>
+        /// Resizes a <see cref="LabelledButton"/> to its icon and label at full size, between
+        /// <paramref name="min"/> and <paramref name="max"/>, and returns the width.
+        /// </summary>
+        internal static float FitLabelledButton(Button button, LibraryIcon icon, float min, float max)
+        {
+            var rect = (RectTransform)button.transform;
+            TextMeshProUGUI text = button.GetComponentInChildren<TextMeshProUGUI>();
+            float height = rect.sizeDelta.y;
+            float needed = Mathf.Ceil(text.GetPreferredValues(text.text).x) + height * 0.36f + 10f + height * 0.6f + 4f;
+            float width = Mathf.Clamp(needed, min, max);
+            rect.sizeDelta = new Vector2(width, height);
+            SetLabelledButton(button, text.text, icon, ((Image)button.targetGraphic).color, text.color);
+            return width;
+        }
+
         /// <summary>Recolors and relabels a <see cref="LabelledButton"/>.</summary>
         internal static void SetLabelledButton(Button button, string label, LibraryIcon? icon, Color32 background, Color32 foreground)
         {
