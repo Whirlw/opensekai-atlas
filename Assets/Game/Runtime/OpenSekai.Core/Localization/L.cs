@@ -25,7 +25,7 @@ namespace OpenSekai.Shared.Localization
 
         private const string PSEUDO_FILLER = "ŀōŗēmīpšũđāłȳ";
 
-        private sealed class State
+        internal sealed class State
         {
             internal State(LanguageInfo language, LanguageInfo[] chainLanguages, PoCatalog[] chain)
             {
@@ -53,7 +53,15 @@ namespace OpenSekai.Shared.Localization
         /// Switches to <paramref name="language"/>. <paramref name="readPo"/> returns the PO text for a
         /// language code, or null when there is none; it is asked for the language and each one it falls back to.
         /// </summary>
-        public static void Load(LanguageInfo language, Func<string, string> readPo)
+        public static void Load(LanguageInfo language, Func<string, string> readPo) => _state = Build(language, readPo);
+
+        /// <summary>
+        /// <paramref name="language"/>'s translations, apart from the interface's, which stay as they are: for a
+        /// line in the language the player is about to switch to. Reads and parses its files on every call.
+        /// </summary>
+        public static Translation In(LanguageInfo language, Func<string, string> readPo) => new Translation(Build(language, readPo));
+
+        private static State Build(LanguageInfo language, Func<string, string> readPo)
         {
             if (language == null) throw new ArgumentNullException(nameof(language));
             if (readPo == null) throw new ArgumentNullException(nameof(readPo));
@@ -76,7 +84,7 @@ namespace OpenSekai.Shared.Localization
                 }
             }
 
-            _state = new State(language, languages.ToArray(), catalogs.ToArray());
+            return new State(language, languages.ToArray(), catalogs.ToArray());
         }
 
         /// <summary>Back to the source language, as at start-up.</summary>
@@ -121,6 +129,23 @@ namespace OpenSekai.Shared.Localization
             if (state.Language.IsCjk) return word;
             string subtitle = Find(state, EYEBROW_CONTEXT, gloss, 1, null, out bool found);
             return found ? subtitle : word;
+        }
+
+        /// <summary>One language's messages, looked up without switching the interface to it (<see cref="In"/>).</summary>
+        public sealed class Translation
+        {
+            private readonly State _state;
+
+            internal Translation(State state) => _state = state;
+
+            public LanguageInfo Language => _state.Language;
+
+            /// <summary><see cref="L.T(string, object[])"/> in <see cref="Language"/>.</summary>
+            public string T(string text, params object[] args)
+            {
+                string format = Find(_state, null, text, 1, text, out _);
+                return args == null || args.Length == 0 ? format : Format(text, format, args);
+            }
         }
 
         /// <summary>English shown as it is in every language: a game term or a stamp, never translated.</summary>

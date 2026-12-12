@@ -100,6 +100,7 @@ namespace OpenSekai.App.UI
         private GameObject _tracePanel;
         private readonly GameObject[] _pages = new GameObject[_tabLabels.Length];
         private RectTransform _overlay;
+        private LanguageSwitchPanel _languageSwitch;
         private readonly ScrollRect[] _scrolls = new ScrollRect[_tabLabels.Length];
         private readonly List<TextMeshProUGUI> _tabTexts = new List<TextMeshProUGUI>();
         private RectTransform _tabHighlight;
@@ -142,6 +143,7 @@ namespace OpenSekai.App.UI
         {
             if (_tracePanel != null) _tracePanel.SetActive(false);
             _timingHelp?.Close();
+            _languageSwitch?.Close();
             _timingPreviewWanted = false;
             _timingPreview?.Cancel();
             _modal.Close();
@@ -252,6 +254,7 @@ namespace OpenSekai.App.UI
             _timingPreview?.Dispose();
             if (_timingPreviewRoot != null) Destroy(_timingPreviewRoot.gameObject);
             _timingHelp?.Dispose();
+            _languageSwitch?.Dispose();
             _modal?.Dispose();
             foreach (var rows in _tabRows) rows?.Dispose();
         }
@@ -557,13 +560,34 @@ namespace OpenSekai.App.UI
             Application.OpenURL(TRANSLATION_ISSUE_URL + "&language=" + Uri.EscapeDataString(L.Language.Code)
                 + "&version=" + Uri.EscapeDataString(Application.version));
 
+        /// <summary>
+        /// A choice that leaves the interface as it is (跟随系统 when the system's language is the one shown) is saved
+        /// at once. One that changes it waits for the player to confirm the restart, and closing the card keeps the old one.
+        /// </summary>
         private void ChooseLanguage(string chosen)
         {
             if (chosen == _settings.LanguageId) return;
+            LanguageInfo shown = LocalizationStartup.Resolve(chosen);
+            if (shown == L.Language)
+            {
+                SaveLanguage(chosen);
+                return;
+            }
+
+            if (_languageSwitch == null) _languageSwitch = new LanguageSwitchPanel((RectTransform)transform);
+            _languageSwitch.Show(shown, () =>
+            {
+                SaveLanguage(chosen);
+                // Every page took its text as it was built, so the app starts again; on iOS it waits for the next launch.
+                if (LibraryRestart.CanRestart) LibraryRestart.Request();
+                else _tabRows[(int)SettingsTab.Language]?.Refresh(true);
+            });
+        }
+
+        private void SaveLanguage(string chosen)
+        {
             _settings.LanguageId = chosen;
             SaveSettings();
-            // Every page took its text as it was built, so a new language builds them all again.
-            if (LocalizationStartup.Resolve(chosen) != L.Language) LibraryRestart.Request();
         }
 
         private void BuildSoundPage(RectTransform content)

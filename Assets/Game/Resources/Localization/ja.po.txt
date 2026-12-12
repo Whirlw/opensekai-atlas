@@ -3435,6 +3435,30 @@ msgid "已解锁 {1} / {2}  ·  {0} 项可解锁"
 msgid_plural "已解锁 {1} / {2}  ·  {0} 项可解锁"
 msgstr[0] "解除{1}/{2}  ·  解除可{0}"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/LanguageSwitchPanel.cs
+msgid "切换到{0}"
+msgstr "{0}に切り替え"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LanguageSwitchPanel.cs
+msgid "当前：{0}"
+msgstr "現在：{0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LanguageSwitchPanel.cs
+msgid "重启并切换"
+msgstr "再起動して切り替え"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LanguageSwitchPanel.cs
+msgid "应用会关闭并自动重新打开，回到首页"
+msgstr "アプリが終了して自動で起動し直し、ホームに戻ります"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LanguageSwitchPanel.cs
+msgid "保存，下次打开时切换"
+msgstr "保存して次回起動時に切り替え"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LanguageSwitchPanel.cs
+msgid "完全关闭应用后再打开即可生效"
+msgstr "アプリを完全に終了してから開き直すと反映されます"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryActionsPanel.cs
 msgid "删除曲包"
 msgstr "楽曲パックを削除"

@@ -215,6 +215,25 @@ namespace OpenSekai.Tests.Core
         }
 
         [Test]
+        public void AnotherLanguageIsLookedUpWithoutSwitchingTheInterface()
+        {
+            var files = new Dictionary<string, string>
+            {
+                ["en"] = HEADER + "msgid \"切换到{0}\"\nmsgstr \"Switch to {0}\"\n",
+                ["ja"] = HEADER + "msgid \"切换到{0}\"\nmsgstr \"{0}に切り替え\"\n",
+            };
+            Load("en", files);
+
+            L.Translation japanese = L.In(Languages.Find("ja"), code => files.TryGetValue(code, out string text) ? text : null);
+            Assert.That(japanese.Language.Code, Is.EqualTo("ja"));
+            Assert.That(japanese.T("切换到{0}", "日本語"), Does.StartWith("日本語").And.EndWith("切り替え"));
+            Assert.That(L.Language.Code, Is.EqualTo("en"), "the interface keeps its language");
+            Assert.That(L.T("切换到{0}", "日本語"), Is.EqualTo("Switch to 日本語"));
+            Assert.That(L.In(Languages.Find("zh-Hans"), code => null).T("切换到{0}", "简体中文"), Is.EqualTo("切换到简体中文"),
+                "the source language is the text itself");
+        }
+
+        [Test]
         public void ArgumentsUseTheInvariantCulture()
         {
             Load("en", new Dictionary<string, string>

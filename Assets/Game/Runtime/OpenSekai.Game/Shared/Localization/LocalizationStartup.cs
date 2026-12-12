@@ -72,6 +72,9 @@ namespace OpenSekai.Shared.Localization
         public static LanguageInfo Resolve(string savedLanguage) =>
             Languages.Resolve(savedLanguage, Application.systemLanguage.ToString(), Development);
 
+        /// <summary><paramref name="language"/>'s translations from the shipped PO files, leaving the interface's as they are.</summary>
+        public static L.Translation Translation(LanguageInfo language) => L.In(language, Read);
+
         private static string Read(string code)
         {
             TextAsset asset = Resources.Load<TextAsset>(RESOURCE_FOLDER + code + ".po");
