@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 
 namespace OpenSekai.App.Library
@@ -77,7 +78,7 @@ namespace OpenSekai.App.Library
         {
             if (IsBusy)
             {
-                throw new InvalidOperationException("已有文件选择操作正在进行。");
+                throw new InvalidOperationException(L.T("已有文件选择操作正在进行。"));
             }
         }
 

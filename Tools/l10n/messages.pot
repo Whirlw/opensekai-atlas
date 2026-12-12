@@ -101,6 +101,14 @@ msgstr ""
 msgid "跟随屏幕"
 msgstr ""
 
+#: Assets/Game/Runtime/OpenSekai.Game/Screens/PackagedBundleStartup.cs
+msgid "游戏资源加载失败"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Game/Screens/PackagedBundleStartup.cs
+msgid "重新加载"
+msgstr ""
+
 #: Assets/Game/Runtime/OpenSekai.Game/Shared/Audio/PracticeAudioBank.cs
 msgid "练习模式需要可读取采样的歌曲音频。"
 msgstr ""
@@ -123,6 +131,23 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Game/Shared/Audio/PracticeAudioBank.cs
 msgid "设备无法分配这首歌曲所需的最小练习音频缓存。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Diagnostics/LocalLogs.cs
+msgid "系统日志是空的。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Diagnostics/LocalLogs.cs
+msgid "这一局的日志已经被清理。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Packages/SongPackageStorage.cs
+#, csharp-format
+msgid "曲包路径字段必须是单个有效的文件名：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Packages/SongPackageStorage.cs
+msgid "曲包路径不支持符号链接或目录联接。"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
@@ -414,6 +439,22 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs
 msgid "终止双线"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs Assets/Game/Runtime/OpenSekai/App/Library/Storage/IosDocumentPicker.cs
+msgid "已有文件选择操作正在进行。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
+msgid "没有可用的系统文件选择器，请在系统设置中启用“文件”应用"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
+msgid "复制文件超时，请重试。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
+msgid "系统文件选择器没有打开，请重试"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/PlayerProfileStore.Achievements.cs
@@ -7755,8 +7796,247 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. Goes between the items of a list, as in "Note skin, Sounds, Lane".
-#: Assets/Game/Runtime/OpenSekai/App/UI/UiText.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/UiText.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
 msgid "、"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/ChartFileReader.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/RuntimeChartLoader.cs
+#, csharp-format
+msgid "不支持的谱面格式：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/ChartFileReader.cs
+msgid "SUS 谱面没有可游玩的音符。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "NextRUSH+ 谱面文件超过大小限制。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "NextRUSH+ 解压后的谱面超过大小限制。"
+msgstr ""
+
+#. {0} is the archetype's name in the chart, e.g. #STAGE_SPIN.
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+#, csharp-format
+msgid "动态舞台（{0}）"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "长条连接存在共享节点"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "长条连接存在循环"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+#, csharp-format
+msgid "孤立的长条节点 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "长条 activeHead 与相邻判定区间不一致"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+#, csharp-format
+msgid "BPM 必须是不超过 {0} 的正数（第 {1} 拍为 {2}）"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "谱面时间超出播放范围"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "音符引用的变速组无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+#, csharp-format
+msgid "音符高度（第 {0} 拍，高度 {1}）"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "音符宽度为负"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "零宽音符的位置超出轨道坐标精度"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "长条连接存在循环或共享节点"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "Connector 的判定区间须与连续几何片段对齐"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+#, csharp-format
+msgid "长条判定起点 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "长条头缺少从该节点开始的判定区间"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "跨链 Connector 存在同拍循环"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "附着节点的 next/prev 引用无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "隐藏判定点的 activeHead 无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "隐藏伤害点的 activeHead 无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "孤立的附着长条节点"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "独立附着音符的判定区间"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "长条 next 未指向音符"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "音符的附着连接无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "音符附着引用存在循环"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "音符的附着引用不属于连接路径"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "附着判定点与分支判定区间不一致"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "附着判定点的独立判定区间"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "装饰段上的附着判定点"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "分支同点附着缺少可确定的判定段"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "附着端点之间缺少连接路径"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "跨边附着判定点缺少可确定的判定段"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "Connector 的几何端点无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "Connector 的样式区间没有覆盖连接"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "Connector 的判定区间没有覆盖连接"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "附着节点的 next 引用存在循环"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "判定区间端点缺少 Connector"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "分支节点的 next/prev 无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "分支节点的 activeHead 无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+#, csharp-format
+msgid "找不到实体引用 {0}: {1}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "音符边界或宽度超出运行时轨道索引范围"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+msgid "拍数超出范围"
+msgstr ""
+
+#. {0} names what the NextRUSH+ chart uses that the game cannot play yet.
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+#, csharp-format
+msgid "暂不支持：{0}。"
+msgstr ""
+
+#. {0} says what is wrong in the NextRUSH+ chart.
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
+#, csharp-format
+msgid "谱面无效：{0}。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushScrollCompiler.cs
+msgid "变速事件链存在循环或共享节点"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushScrollCompiler.cs
+msgid "变速事件所属组不一致"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushScrollCompiler.cs
+msgid "变速拍数超出范围"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushScrollCompiler.cs
+msgid "变速时间、速度或跳距超出范围"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushScrollCompiler.cs
+msgid "变速缓动无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushScrollCompiler.cs
+msgid "变速模式无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushScrollCompiler.cs
+#, csharp-format
+msgid "变速引用无效 {0} → {1}"
+msgstr ""
+
+#. {0} says what is wrong with a speed change; {1} is the entity's name in the chart.
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushScrollCompiler.cs
+#, csharp-format
+msgid "NextRUSH+ {0}：{1}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/RuntimeChartLoader.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+msgid "无法读取谱面文件。"
 msgstr ""
 
 #. UntitledCharts 的 Staff Pick 评级，译文写原文 Staff Pick
@@ -7767,6 +8047,269 @@ msgstr ""
 #. UntitledCharts 的 Spotlight 评级，译文写原文 Spotlight
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankCache.cs
 msgid "聚光推荐"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
+msgid "缺少谱面文件，无法核验"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
+msgid "opensekai.com 的谱面暂不支持在游戏内核验"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
+#, csharp-format
+msgid "刚收到服务器响应，请 {0} 分钟后再试"
+msgid_plural "刚收到服务器响应，请 {0} 分钟后再试"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
+msgid "正在核验 Ranked 状态"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
+msgid "无法读取本地谱面文件"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
+msgid "无法识别 Sonolus 谱面链接"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+msgid "资源包 ZIP 过大。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+msgid "资源包最多支持 256 项。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+#, csharp-format
+msgid "重复 ZIP 路径 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+#, csharp-format
+msgid "ZIP 路径大小写冲突 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+#, csharp-format
+msgid "资源包解压后超过 {0} MB 上限。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+#, csharp-format
+msgid "资源包文件超过大小限制 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+msgid "资源包根目录缺少 pack.json。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+msgid "资源包不是有效的 ZIP。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+msgid "资源包的 ZIP 目录过大。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+msgid "文件大小已改变。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+msgid "文件内容与安装修订不符。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+#, csharp-format
+msgid "需要 WAV 或 PNG：{0}"
+msgstr ""
+
+#. {0} is a file in the pack, {1} what is wrong with it.
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+#, csharp-format
+msgid "{0}：{1}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+#, csharp-format
+msgid "未知资源类别 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "预设选择无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "找不到已安装的资源包修订。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "本局进行中。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+#, csharp-format
+msgid "资源包选择已改变，当前修订 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "资源包索引正在使用。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "资源包索引无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "内置套装索引无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "资源包修订索引无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+#, csharp-format
+msgid "资源包图标索引无效：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "资源组索引无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+#, csharp-format
+msgid "资源包类别无效：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+#, csharp-format
+msgid "{0} 槽位索引无效：{1}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+#, csharp-format
+msgid "资源包槽位索引无效：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "资源包模式无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+#, csharp-format
+msgid "未知模式 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "内置整合包的套装选择无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "此资源包没有随包预设。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+#, csharp-format
+msgid "资源组 {0} 不是此整合包在 {1} 中的可选项。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+#, csharp-format
+msgid "找不到资源组 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackTexture.cs
+#, csharp-format
+msgid "PNG 文件不完整：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackTexture.cs
+#, csharp-format
+msgid "PNG 尺寸越界：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackTexture.cs
+#, csharp-format
+msgid "需要每通道最多 8 位的 PNG：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackTexture.cs
+#, csharp-format
+msgid "PNG 头无效：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackTexture.cs
+#, csharp-format
+msgid "PNG 校验失败：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackTexture.cs
+#, csharp-format
+msgid "PNG 图像数据不连续：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackTexture.cs
+#, csharp-format
+msgid "PNG 结构无效：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackTexture.cs
+#, csharp-format
+msgid "PNG 压缩数据无效：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackTexture.cs
+#, csharp-format
+msgid "PNG 行过滤类型无效：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackTexture.cs
+#, csharp-format
+msgid "PNG 图像数据过长：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackTexture.cs
+#, csharp-format
+msgid "PNG 图像数据不完整：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackTexture.cs
+#, csharp-format
+msgid "无法解码 PNG：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SafeZipExtractor.cs
+msgid "曲包文件数量超过限制。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SafeZipExtractor.cs
+msgid "曲包解压大小超过限制。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SafeZipExtractor.cs
+msgid "存储空间不足。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SafeZipExtractor.cs
+msgid "曲包包含不安全的路径。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SafeZipExtractor.cs
+msgid "曲包路径越界。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SafeZipExtractor.cs
+msgid "曲包实际解压大小超过限制。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SafeZipExtractor.cs
+msgid "曲包文件不完整。"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageItem.cs
@@ -7783,6 +8326,71 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageItem.cs
 msgid "缺少封面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+msgid "未命名"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+msgid "未命名谱面"
+msgstr ""
+
+#. The title a copied chart takes; {0} is the original's title.
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+msgid "副本"
+msgstr ""
+
+#. The title a copied chart takes; {0} is the original's title.
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+#, csharp-format
+msgid "{0} 副本"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+msgid "不能将曲库目录或它的上级目录作为曲包导入。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+msgid "曲包清单无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+msgid "已安装曲包的清单无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+msgid "曲包缺少 manifest.json。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+msgid "曲包缺少谱面文件。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+msgid "谱面内容无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+msgid "导出文件不能位于曲包目录内。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+#, csharp-format
+msgid "不支持的谱面文件扩展名：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+#, csharp-format
+msgid "不支持的文件扩展名：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+msgid "曲包不支持符号链接或目录联接。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+msgid "曲包目录必须位于曲库根目录下。"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusClient.cs
@@ -8869,4 +9477,8 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "即将"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
+msgid "谱面音符连接存在循环。"
 msgstr ""
