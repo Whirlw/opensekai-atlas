@@ -200,6 +200,7 @@ namespace OpenSekai.App.UI
             float rankBottom = statsBottom + 96f + 30f;
             _tier = LibraryWidgets.Label("Tier", copyRoot, string.Empty, 26f, LibraryTheme.Colors.DefaultAccent, FontStyles.Bold);
             LibraryWidgets.Place(_tier.rectTransform, bottomLeft, bottomLeft, new Vector2(pad, rankBottom), new Vector2(TEXT_WIDTH - pad, 36f));
+            LibraryUi.FitWidth(_tier);
             _score = LibraryWidgets.Label("Score", copyRoot, "0", 112f, LibraryTheme.Colors.TextPrimary);
             LibraryUi.UseCondensedFont(_score);
             _score.overflowMode = TextOverflowModes.Overflow;
@@ -232,7 +233,7 @@ namespace OpenSekai.App.UI
             _score.text = _summary.Unreadable ? "—" : _summary.Total.ToString("N0", CultureInfo.InvariantCulture);
             _tier.text = _summary.Unreadable
                 ? L.T("档案暂时无法读取")
-                : RankingTiers.Name(_summary.TierId) + "  " + RankingTiers.LatinName(_summary.TierId);
+                : RankingTiers.Label(_summary.TierId);
             if (_summary.Unreadable)
             {
                 _tier.enableVertexGradient = false;

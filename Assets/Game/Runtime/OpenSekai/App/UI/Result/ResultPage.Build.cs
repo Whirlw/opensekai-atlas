@@ -35,6 +35,10 @@ namespace OpenSekai.App.UI
         private const float CARD_PADDING = 36f;
         private const float BADGE_SIZE = 148f;
         private const float ROW_CAPTION_WIDTH = 120f;
+
+        /// <summary>The widest the tier name runs before it shrinks: room for a translated name, with the tier-up tag after it.</summary>
+        private const float TIER_NAME_WIDTH = 240f;
+
         private const float TAG_HEIGHT = 30f;
         private const float BREAKDOWN_TOP = 108f;
         private const float STATUS_TOP = 196f;
@@ -335,7 +339,8 @@ namespace OpenSekai.App.UI
             TopLeft(_badge.Root, BADGE_LEFT, 62f, BADGE_SIZE, BADGE_SIZE);
 
             _tierName = LibraryWidgets.Label("TierName", section, string.Empty, 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
-            TopLeft(_tierName.rectTransform, TEXT_LEFT, 58f, 160f, 36f);
+            TopLeft(_tierName.rectTransform, TEXT_LEFT, 58f, TIER_NAME_WIDTH, 36f);
+            LibraryUi.FitWidth(_tierName);
             _tierLatin = LibraryWidgets.Label("TierLatin", section, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
             LibraryUi.UseSpacedCondensedFont(_tierLatin, 4f);
             TopLeft(_tierLatin.rectTransform, TEXT_LEFT, 58f, 200f, 36f);

@@ -197,11 +197,21 @@ namespace OpenSekai.App.UI
                 TextMeshProUGUI name = LibraryWidgets.Label("Name", Root, RankingTiers.Name(tier), 30f, LibraryTheme.Colors.TextPrimary,
                     FontStyles.Bold, TextAlignmentOptions.Center);
                 RankingTiers.Paint(name, tier);
-                LibraryWidgets.TopStrip(name.rectTransform, 8f, 8f, 252f, 42f);
-                TextMeshProUGUI latin = LibraryWidgets.Label("Latin", Root, RankingTiers.LatinName(tier), 16f, LibraryTheme.Colors.TextMuted,
-                    alignment: TextAlignmentOptions.Center);
-                LibraryUi.UseSpacedCondensedFont(latin, 3f, bakedLetters: true);
-                LibraryWidgets.TopStrip(latin.rectTransform, 8f, 8f, 296f, 22f);
+                LibraryUi.FitWidth(name);
+                string suffix = RankingTiers.Suffix(tier);
+                if (suffix.Length > 0)
+                {
+                    LibraryWidgets.TopStrip(name.rectTransform, 8f, 8f, 252f, 42f);
+                    TextMeshProUGUI latin = LibraryWidgets.Label("Latin", Root, suffix, 16f, LibraryTheme.Colors.TextMuted,
+                        alignment: TextAlignmentOptions.Center);
+                    LibraryUi.UseSpacedCondensedFont(latin, 3f, bakedLetters: true);
+                    LibraryWidgets.TopStrip(latin.rectTransform, 8f, 8f, 296f, 22f);
+                }
+                else
+                {
+                    // No English under it: the name takes the space both lines had.
+                    LibraryWidgets.TopStrip(name.rectTransform, 8f, 8f, 252f, 66f);
+                }
                 TextMeshProUGUI start = LibraryWidgets.Label("Start", Root, L.N("{1} 分起", "{1} 分起", RankingTiers.Start(tier), ProfileCopy.Number(RankingTiers.Start(tier))), 19f,
                     LibraryTheme.Colors.TextSecondary, alignment: TextAlignmentOptions.Center);
                 LibraryWidgets.TopStrip(start.rectTransform, 8f, 8f, 328f, 28f);

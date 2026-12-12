@@ -225,27 +225,33 @@ msgstr ""
 msgid "断点续接"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs
+#. The Ranking Score tiers, lowest to highest: Stardust, Nova, Meteor, Galaxy, Starfield, Zenith, Cosmos. Keep them short; each sits under its badge in a narrow column.
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/RankingTiers.cs
 msgid "新星"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs
+#. The Ranking Score tiers, lowest to highest: Stardust, Nova, Meteor, Galaxy, Starfield, Zenith, Cosmos. Keep them short; each sits under its badge in a narrow column.
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/RankingTiers.cs
 msgid "流星"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs
+#. The Ranking Score tiers, lowest to highest: Stardust, Nova, Meteor, Galaxy, Starfield, Zenith, Cosmos. Keep them short; each sits under its badge in a narrow column.
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/RankingTiers.cs
 msgid "银河"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs
+#. The Ranking Score tiers, lowest to highest: Stardust, Nova, Meteor, Galaxy, Starfield, Zenith, Cosmos. Keep them short; each sits under its badge in a narrow column.
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/RankingTiers.cs
 msgid "星海"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs
+#. The Ranking Score tiers, lowest to highest: Stardust, Nova, Meteor, Galaxy, Starfield, Zenith, Cosmos. Keep them short; each sits under its badge in a narrow column.
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/RankingTiers.cs
 msgid "天穹"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs
+#. The Ranking Score tiers, lowest to highest: Stardust, Nova, Meteor, Galaxy, Starfield, Zenith, Cosmos. Keep them short; each sits under its badge in a narrow column.
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/RankingTiers.cs
 msgid "寰宇"
 msgstr ""
 
@@ -5837,6 +5843,11 @@ msgid "还差 {1} 分"
 msgid_plural "还差 {1} 分"
 msgstr[0] ""
 msgstr[1] ""
+
+#. The Ranking Score tiers, lowest to highest: Stardust, Nova, Meteor, Galaxy, Starfield, Zenith, Cosmos. Keep them short; each sits under its badge in a narrow column.
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/RankingTiers.cs
+msgid "星尘"
+msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
 msgid "网站或 Sonolus 服务器地址均可，也可粘贴谱面分享链接、sonolus:// 链接"

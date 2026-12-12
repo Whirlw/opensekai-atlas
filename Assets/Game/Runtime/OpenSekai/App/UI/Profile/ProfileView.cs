@@ -179,6 +179,7 @@ namespace OpenSekai.App.UI
             Strip(_total.rectTransform, totalLeft - 4f, PAD, badgeTop - 14f, 96f);
             _tier = LibraryWidgets.Label("Tier", card, string.Empty, 24f, LibraryTheme.Colors.TextSecondary, FontStyles.Bold);
             Strip(_tier.rectTransform, totalLeft, PAD, badgeTop + 84f, 34f);
+            LibraryUi.FitWidth(_tier);
             float nextTierTop = badgeTop + BADGE_SIZE + 18f;
             _nextTier = LibraryWidgets.Label("NextTier", card, string.Empty, 20f, LibraryTheme.Colors.TextSecondary);
             Strip(_nextTier.rectTransform, PAD, PAD, nextTierTop, 28f);
@@ -250,7 +251,7 @@ namespace OpenSekai.App.UI
             _meta.text = readable ? L.T("本机档案") + "  ·  " + L.N("{1} 次游玩", "{1} 次游玩", plays, ProfileCopy.Number(plays)) : L.T("档案暂时无法读取");
             _badge.SetTier(tier);
             _total.text = readable ? ProfileCopy.Number(total) : "—";
-            _tier.text = RankingTiers.Name(tier) + "  " + RankingTiers.LatinName(tier);
+            _tier.text = RankingTiers.Label(tier);
             RankingTiers.Paint(_tier, tier);
             _nextTier.text = best != null ? ProfileCopy.NextTier(total) : string.Empty;
 

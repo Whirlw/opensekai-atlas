@@ -32,7 +32,6 @@
 60 Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 1 Assets/Game/Runtime/OpenSekai/App/UI/LiveHitClip.cs
 30 Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs
-7 Assets/Game/Runtime/OpenSekai/App/UI/Result/RankingTiers.cs
 29 Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 14 Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs
 1 Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.cs

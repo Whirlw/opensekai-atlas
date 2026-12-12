@@ -437,12 +437,14 @@ namespace OpenSekai.App.UI
             _badge.SetTier(tier);
             _tierName.text = RankingTiers.Name(tier);
             RankingTiers.Paint(_tierName, tier);
-            _tierLatin.text = RankingTiers.LatinName(tier);
-            float nameWidth = Mathf.Ceil(_tierName.GetPreferredValues(_tierName.text).x);
+            _tierLatin.text = RankingTiers.Suffix(tier);
+            // A long translated name shrinks inside its box (FitWidth); what follows starts where the name ends.
+            float nameWidth = Mathf.Min(Mathf.Ceil(_tierName.GetPreferredValues(_tierName.text).x), TIER_NAME_WIDTH);
+            float nameEnd = _tierName.rectTransform.anchoredPosition.x + nameWidth;
             RectTransform latin = _tierLatin.rectTransform;
-            latin.anchoredPosition = new Vector2(_tierName.rectTransform.anchoredPosition.x + nameWidth + 12f, latin.anchoredPosition.y);
-            float latinWidth = Mathf.Ceil(_tierLatin.GetPreferredValues(_tierLatin.text).x);
-            _tierUpTag.Layout(latin.anchoredPosition.x + latinWidth + 16f);
+            latin.anchoredPosition = new Vector2(nameEnd + 12f, latin.anchoredPosition.y);
+            float latinWidth = _tierLatin.text.Length == 0 ? 0f : Mathf.Ceil(_tierLatin.GetPreferredValues(_tierLatin.text).x) + 12f;
+            _tierUpTag.Layout(nameEnd + latinWidth + 16f);
             _glowSecondary.color = new Color32(color.r, color.g, color.b, 30);
         }
 
