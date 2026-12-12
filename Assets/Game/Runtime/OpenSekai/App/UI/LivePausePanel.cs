@@ -150,7 +150,7 @@ namespace OpenSekai.App.UI
             _modal.Subtitle.richText = true;
 
             TextMeshProUGUI status = LibraryWidgets.Label(
-                "Status", _modal.Card, "PAUSED", 22f, LibraryTheme.Colors.TextMuted, FontStyles.Bold, TextAlignmentOptions.Right);
+                "Status", _modal.Card, L.Keep("PAUSED"), 22f, LibraryTheme.Colors.TextMuted, FontStyles.Bold, TextAlignmentOptions.Right);
             LibraryUi.UseSpacedCondensedFont(status, 6f);
             LibraryWidgets.Place(status.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 0.5f),
                 new Vector2(-padding, -header * 0.5f), new Vector2(STATUS_WIDTH, 32f));

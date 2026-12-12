@@ -222,7 +222,7 @@ namespace OpenSekai.App.UI
             LibraryUi.UseCondensedFont(_rank);
             _rank.overflowMode = TextOverflowModes.Overflow;
             LibraryWidgets.Place(_rank.rectTransform, Vector2.zero, Vector2.zero, new Vector2(-6f, -18f), new Vector2(180f, 190f));
-            TextMeshProUGUI caption = Caption(score, "ScoreCaption", "SCORE");
+            TextMeshProUGUI caption = Caption(score, "ScoreCaption", L.Keep("SCORE"));
             LibraryWidgets.Place(caption.rectTransform, Vector2.zero, Vector2.zero, new Vector2(190f, 132f), new Vector2(300f, 26f));
             _score = LibraryWidgets.Label("Score", score, string.Empty, 124f, LibraryTheme.Colors.TextPrimary,
                 FontStyles.Bold, TextAlignmentOptions.BottomLeft);
@@ -333,7 +333,7 @@ namespace OpenSekai.App.UI
         {
             const float BADGE_LEFT = -10f;
             const float TEXT_LEFT = BADGE_SIZE + 28f;
-            TextMeshProUGUI caption = Caption(section, "Caption", "RANKING SCORE");
+            TextMeshProUGUI caption = Caption(section, "Caption", L.Keep("RANKING SCORE"));
             caption.alignment = TextAlignmentOptions.Center;
             TopLeft(caption.rectTransform, BADGE_LEFT, 26f, BADGE_SIZE, 26f);
             _badge = new RankingBadge(section, BADGE_SIZE, animate: true);

@@ -154,7 +154,7 @@ namespace OpenSekai.App.UI
             // The rule sits as far under the edit button as the ranking caption sits under the rule.
             float rankTop = PAD + AVATAR_SIZE + 54f;
             Divider(card, rankTop - 16f, true);
-            TextMeshProUGUI rankCaption = LibraryWidgets.Label("RankingCaption", card, "RANKING SCORE", 20f,
+            TextMeshProUGUI rankCaption = LibraryWidgets.Label("RankingCaption", card, L.Keep("RANKING SCORE"), 20f,
                 LibraryTheme.Colors.TextMuted, alignment: TextAlignmentOptions.CenterGeoAligned);
             LibraryUi.UseSpacedCondensedFont(rankCaption, -4f);
             LibraryWidgets.Place(rankCaption.rectTransform, topLeft, topLeft, new Vector2(PAD, -(rankTop + 8f)),

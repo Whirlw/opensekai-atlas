@@ -53,7 +53,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(art.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-34f, -70f), new Vector2(ART_SIZE, ART_SIZE));
 
             float pad = 36f;
-            TextMeshProUGUI eyebrow = LibraryWidgets.Label("Eyebrow", content, sonolus ? "SONOLUS" : "WEB", 20f, tint);
+            TextMeshProUGUI eyebrow = LibraryWidgets.Label("Eyebrow", content, L.Keep(sonolus ? "SONOLUS" : "WEB"), 20f, tint);
             LibraryUi.UseSpacedCondensedFont(eyebrow, 26f);
             LibraryWidgets.TopStrip(eyebrow.rectTransform, pad, pad + 120f, pad - 4f, 28f);
 
