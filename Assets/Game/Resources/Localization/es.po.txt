@@ -4116,6 +4116,11 @@ msgid "声音"
 msgstr "Sonido"
 
 #. 设置面板顶部的页签，约 3 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "语言"
+msgstr "Idioma"
+
+#. 设置面板顶部的页签，约 3 个汉字宽
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "开发"
 msgstr "Dev"
@@ -4299,18 +4304,6 @@ msgid "系统"
 msgstr "Sistema"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
-msgid "改进翻译"
-msgstr "Mejorar traducción"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
-msgid "机器翻译"
-msgstr "Traducción automática"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
-msgid "这种语言的排版没有逐页检查过，个别文字可能显示不全"
-msgstr "El diseño en este idioma no se ha revisado página por página; puede que algún texto se corte"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "帧率上限"
 msgstr "Límite de FPS"
 
@@ -4338,9 +4331,21 @@ msgstr "Avisos de compatibilidad del servidor"
 msgid "跟随系统"
 msgstr "Según el sistema"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "语言"
-msgstr "Idioma"
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "翻译"
+msgstr "Traducción"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "改进翻译"
+msgstr "Mejorar traducción"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "机器翻译"
+msgstr "Traducción automática"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "这种语言的排版没有逐页检查过，个别文字可能显示不全"
+msgstr "El diseño en este idioma no se ha revisado página por página; puede que algún texto se corte"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "音量"

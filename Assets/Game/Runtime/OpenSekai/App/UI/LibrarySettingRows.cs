@@ -825,6 +825,46 @@ namespace OpenSekai.App.UI
             return row.gameObject;
         }
 
+        /// <summary>
+        /// One of several choices, such as a language: the whole line picks it, and a check in the accent color
+        /// marks the one in force. <paramref name="describe"/>, if given, adds a muted value before the check.
+        /// </summary>
+        internal void AddChoice(Section section, string label, Func<string> describe, Func<bool> selected, Action choose)
+        {
+            RectTransform row = section.AddRow(label, out TextMeshProUGUI labelText);
+            // Narrow enough for three columns of choices: the value shrinks to fit rather than the label.
+            labelText.rectTransform.offsetMax = new Vector2(-(describe != null ? 214f : 60f), 0f);
+            Button button = MakeRowButton(row);
+
+            Vector2 right = new Vector2(1f, 0.5f);
+            Image check = LibraryWidgets.Icon(row, LibraryIcon.Check, _accent, 26f);
+            LibraryWidgets.Place(check.rectTransform, right, right, new Vector2(-CONTROL_INSET - 6f, 0f), new Vector2(26f, 26f));
+            TextMeshProUGUI value = null;
+            if (describe != null)
+            {
+                value = LibraryWidgets.Label("Value", row, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted,
+                    FontStyles.Normal, TextAlignmentOptions.Right);
+                LibraryWidgets.Place(value.rectTransform, right, right, new Vector2(-CONTROL_INSET - 44f, 0f), new Vector2(150f, CONTROL_HEIGHT));
+                LibraryUi.FitWidth(value);
+            }
+
+            button.onClick.AddListener(() =>
+            {
+                if (selected()) return;
+                UiSound.Play(UiCue.Select);
+                choose();
+                Refresh(true);
+            });
+            _refreshers.Add(() =>
+            {
+                bool on = selected();
+                check.enabled = on;
+                LibraryUi.ApplyCjkTextStyle(labelText, on ? FontStyles.Bold : FontStyles.Normal);
+                if (value != null) value.text = describe();
+            });
+            _accentListeners.Add(accent => check.color = accent);
+        }
+
         // ------------------------------------------------------------------ pieces
 
         private static RectTransform ControlGroup(RectTransform row, float width)

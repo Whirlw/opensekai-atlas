@@ -20,7 +20,7 @@ namespace OpenSekai.App.UI
 {
     /// <summary>
     /// Settings card of the player library, in the page's look. The tabs in its header split the
-    /// options by module (游玩, 判定, 画面, 声音, 开发). The 开发 page includes local logs and a
+    /// options by module (游玩, 判定, 画面, 声音, 语言, 开发). The 开发 page includes local logs and a
     /// 追踪选项 sub-page for the trace categories. It edits the existing settings objects (<see cref="LiveSettingData"/> /
     /// <see cref="ApplicationLocalSettings"/>) so nothing about the stored format changes, and
     /// never touches editor-only preferences.
@@ -34,20 +34,22 @@ namespace OpenSekai.App.UI
             Timing,
             Display,
             Sound,
+            Language,
             Developer
         }
 
         private const float CARD_WIDTH = 1360f;
         private const float CARD_HEIGHT = 700f;
-        private const float TAB_WIDTH = 140f;
+        private const float TAB_WIDTH = 124f;
         private const float TAB_HEIGHT = 56f;
         private const float COLUMN_GAP = 40f;
         private const float FOOTER_HEIGHT = 44f;
+        private const int LANGUAGE_COLUMNS = 3;
         private const string TRANSLATION_ISSUE_URL = "https://github.com/Whirlw/opensekai-atlas/issues/new?template=5-translation.yml";
 
         // Source text: the tabs' object names stay "Tab-游玩" and so on in every language.
         // L10N: 设置面板顶部的页签，约 3 个汉字宽
-        private static readonly string[] _tabLabels = { L.Mark("游玩"), L.Mark("判定"), L.Mark("画面"), L.Mark("声音"), L.Mark("开发") };
+        private static readonly string[] _tabLabels = { L.Mark("游玩"), L.Mark("判定"), L.Mark("画面"), L.Mark("声音"), L.Mark("语言"), L.Mark("开发") };
         // The card reopens on the tab the player last used, whichever page it is opened from.
         private static SettingsTab _lastTab;
 
@@ -259,6 +261,10 @@ namespace OpenSekai.App.UI
             var root = (RectTransform)transform;
             _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), L.T("设置"), Hide);
             BuildTabs(_modal.Card);
+            // The title keeps to the left of the tabs; a long one (Einstellungen) shrinks instead of running under them.
+            RectTransform title = _modal.Title.rectTransform;
+            title.offsetMax = new Vector2(-(CARD_WIDTH - TabsLeft + 16f), title.offsetMax.y);
+            LibraryUi.FitWidth(_modal.Title);
 
             // Dropdown lists draw above the card, so they get their own layer on top of it.
             _overlay = LibraryUi.CreateRect("Overlay", root);
@@ -274,6 +280,7 @@ namespace OpenSekai.App.UI
                 case SettingsTab.Timing: BuildTimingPage(content); break;
                 case SettingsTab.Display: BuildDisplayPage(content, _overlay); break;
                 case SettingsTab.Sound: BuildSoundPage(content); break;
+                case SettingsTab.Language: BuildLanguagePage(content); break;
                 case SettingsTab.Developer: BuildDeveloperPage(content, (RectTransform)transform); break;
             }
         }
@@ -290,6 +297,9 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_timingDescription.rectTransform);
             _timingHelp.Close();
         }
+
+        /// <summary>Left edge of the tab strip, which is centered in the card.</summary>
+        private static float TabsLeft => (CARD_WIDTH - (TAB_WIDTH * _tabLabels.Length + 8f)) * 0.5f;
 
         /// <summary>The tab strip, centered in the card's header between the title and the close button.</summary>
         private void BuildTabs(RectTransform card)
@@ -455,20 +465,7 @@ namespace OpenSekai.App.UI
                 () => _settings.LiveBackgroundMotion,
                 value => { _settings.LiveBackgroundMotion = value; SaveSettings(); });
 
-            // Shown once there is more than one language to pick; a development build always has the pseudo-language.
-            List<LanguageInfo> languages = Languages.Offered(LocalizationStartup.Development);
-            // Only a machine translation has anything to report; the source text and the pseudo-language do not.
-            bool translated = L.Language.Tier == LanguageTier.Full || L.Language.Tier == LanguageTier.Partial;
-            int systemRows = 6 + (languages.Count > 1 ? 1 : 0) + (translated ? 1 : 0);
-            LibrarySettingRows.Section system = _rows.AddSection(content, L.T("系统"), systemRows, RightColumn, 0f, 0f);
-            if (languages.Count > 1) AddLanguageRow(system, overlay, languages);
-            if (translated)
-            {
-                // Every translation is a machine translation, and the row says so where the player can report it.
-                _rows.AddLink(system, L.T("改进翻译"), () => L.T("机器翻译"), OpenTranslationIssue);
-                // Tier-2 languages were only spot-checked on screen.
-                if (L.Language.Tier == LanguageTier.Partial) _rows.AddNote(system, L.T("这种语言的排版没有逐页检查过，个别文字可能显示不全"));
-            }
+            LibrarySettingRows.Section system = _rows.AddSection(content, L.T("系统"), 6, RightColumn, 0f, 0f);
             int[] limits = FramerateUtility.SupportedLimits;
             var limitLabels = new List<string>(limits.Length);
             foreach (int limit in limits)
@@ -505,9 +502,54 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(system, L.T("服务器支持提示"),
                 () => _localSettings.ShowServerSupportHints,
                 value => { _localSettings.ShowServerSupportHints = value; SaveLocal(); });
-            // The tier-2 note grows the section by as many lines as the language needs, so measure what was built.
-            float systemHeight = LibraryTheme.Layout.SECTION_CAPTION_HEIGHT + system.Height;
-            content.sizeDelta = new Vector2(0f, Mathf.Max(LibrarySettingRows.SectionHeight(4), systemHeight) + 8f);
+            SetContentRows(content, 4, 6);
+        }
+
+        /// <summary>
+        /// Every language as a line of its own, in three columns, 跟随系统 first; under them, for a machine translation,
+        /// where to report a mistake. A dropdown of thirteen languages ran off the top of a phone screen.
+        /// </summary>
+        private void BuildLanguagePage(RectTransform content)
+        {
+            // A development build also offers the pseudo-language.
+            List<LanguageInfo> languages = Languages.Offered(LocalizationStartup.Development);
+            int choices = languages.Count + 1;
+            int perColumn = (choices + LANGUAGE_COLUMNS - 1) / LANGUAGE_COLUMNS;
+            float width = CARD_WIDTH - LibraryTheme.Layout.MODAL_PADDING * 2f;
+            float column = (width - COLUMN_GAP * (LANGUAGE_COLUMNS - 1)) / LANGUAGE_COLUMNS;
+            var sections = new LibrarySettingRows.Section[LANGUAGE_COLUMNS];
+            for (int i = 0; i < LANGUAGE_COLUMNS; i++)
+            {
+                int rows = Mathf.Clamp(choices - i * perColumn, 0, perColumn);
+                if (rows == 0) break;
+                float left = i * (column + COLUMN_GAP);
+                sections[i] = _rows.AddSection(content, i == 0 ? L.T("语言") : string.Empty, rows, left, width - left - column, 0f);
+            }
+
+            // An unknown or empty choice follows the system, as LocalizationStartup.Resolve does.
+            bool FollowsSystem() => languages.FindIndex(language => language.Code == _settings.LanguageId) < 0;
+            _rows.AddChoice(sections[0], L.T("跟随系统"), () => LocalizationStartup.Resolve(null).NativeName, FollowsSystem, () => ChooseLanguage(null));
+            for (int i = 0; i < languages.Count; i++)
+            {
+                LanguageInfo language = languages[i];
+                _rows.AddChoice(sections[(i + 1) / perColumn], language.NativeName, null,
+                    () => !FollowsSystem() && _settings.LanguageId == language.Code, () => ChooseLanguage(language.Code));
+            }
+
+            float height = LibrarySettingRows.SectionHeight(perColumn);
+            // Only a machine translation has anything to report; the source text and the pseudo-language do not.
+            if (L.Language.Tier == LanguageTier.Full || L.Language.Tier == LanguageTier.Partial)
+            {
+                float top = height + LibraryTheme.Layout.SECTION_GAP;
+                LibrarySettingRows.Section translation = _rows.AddSection(content, L.T("翻译"), 1, 0f, RightColumn, top);
+                // Every translation is a machine translation, and the row says so where the player can report it.
+                _rows.AddLink(translation, L.T("改进翻译"), () => L.T("机器翻译"), OpenTranslationIssue);
+                // Tier-2 languages were only spot-checked on screen.
+                if (L.Language.Tier == LanguageTier.Partial) _rows.AddNote(translation, L.T("这种语言的排版没有逐页检查过，个别文字可能显示不全"));
+                // The note grows the section by as many lines as the language needs, so measure what was built.
+                height = top + LibraryTheme.Layout.SECTION_CAPTION_HEIGHT + translation.Height;
+            }
+            content.sizeDelta = new Vector2(0f, height + 8f);
         }
 
         // The 翻译问题 issue form, with the language and the version filled in.
@@ -515,21 +557,13 @@ namespace OpenSekai.App.UI
             Application.OpenURL(TRANSLATION_ISSUE_URL + "&language=" + Uri.EscapeDataString(L.Language.Code)
                 + "&version=" + Uri.EscapeDataString(Application.version));
 
-        private void AddLanguageRow(LibrarySettingRows.Section section, RectTransform overlay, List<LanguageInfo> languages)
+        private void ChooseLanguage(string chosen)
         {
-            var labels = new List<string>(languages.Count + 1) { L.T("跟随系统") };
-            foreach (LanguageInfo language in languages) labels.Add(language.NativeName);
-            _rows.AddDropdown(section, L.T("语言"), overlay, labels,
-                () => languages.FindIndex(language => language.Code == _settings.LanguageId) + 1,
-                index =>
-                {
-                    string chosen = index == 0 ? null : languages[index - 1].Code;
-                    if (chosen == _settings.LanguageId) return;
-                    _settings.LanguageId = chosen;
-                    SaveSettings();
-                    // Every page took its text as it was built, so a new language builds them all again.
-                    if (LocalizationStartup.Resolve(chosen) != L.Language) LibraryRestart.Request();
-                });
+            if (chosen == _settings.LanguageId) return;
+            _settings.LanguageId = chosen;
+            SaveSettings();
+            // Every page took its text as it was built, so a new language builds them all again.
+            if (LocalizationStartup.Resolve(chosen) != L.Language) LibraryRestart.Request();
         }
 
         private void BuildSoundPage(RectTransform content)
