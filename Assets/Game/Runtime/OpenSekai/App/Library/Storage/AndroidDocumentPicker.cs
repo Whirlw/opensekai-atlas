@@ -142,7 +142,7 @@ namespace OpenSekai.App.Library
             else if (message.StartsWith("success:", StringComparison.Ordinal) && message.Length > 8)
                 _result.TrySetResult(message.Substring(8));
             else if (message == "unavailable")
-                _result.TrySetException(new DocumentPickerUnavailableException(L.T("没有可用的系统文件选择器，请在系统设置中启用「文件」应用")));
+                _result.TrySetException(new DocumentPickerUnavailableException(L.T("没有可用的系统文件选择器，请在系统设置中启用「文件」应用。")));
             else _result.TrySetException(new IOException(message.StartsWith("error:", StringComparison.Ordinal)
                 ? message.Substring(6) : message));
         }
@@ -212,7 +212,7 @@ namespace OpenSekai.App.Library
             {
                 // The game never lost the screen: the system was asked for the picker and did not bring it.
                 if (now - _launchedAt < LAUNCH_DEADLINE_SECONDS) return;
-                GiveUp("[Documents] The file picker never opened.", new DocumentPickerUnavailableException(L.T("系统文件选择器没有打开，请重试")));
+                GiveUp("[Documents] The file picker never opened.", new DocumentPickerUnavailableException(L.T("系统文件选择器没有打开，请重试。")));
                 return;
             }
 

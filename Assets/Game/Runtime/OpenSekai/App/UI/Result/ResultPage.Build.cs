@@ -461,7 +461,7 @@ namespace OpenSekai.App.UI
             if (result.IsAuto)
             {
                 _autoNote.text = L.T("自动判定") + "  <color=#F2F4F7>" + ResultCopy.Number(result.AutoCount)
-                    + "</color>\n<size=80%><color=#9AA6B5>" + L.T("自动演奏不分判定等级，也不计入 Ranking Score") + "</color></size>";
+                    + "</color>\n<size=80%><color=#9AA6B5>" + L.T("自动演奏不区分判定，也不计入 Ranking Score") + "</color></size>";
                 return;
             }
 

@@ -75,7 +75,7 @@ namespace OpenSekai.App.UI
             // mismatch.Item is already in the player's language: 谱面, 音乐 or 封面 as the installer translated it.
             _modal.Title.text = L.T("{0}校验不一致", mismatch.Item);
             _message.text = Punctuation.Sentences(L.T("文件可能已损坏或被修改。"), mismatch.Optional ? L.T("取消则不使用{0}，下载照常进行。", mismatch.Item)
-                : mismatch.Item == L.T("谱面") ? L.T("点击仍然继续会下载谱面，但是不计入 Ranked。") : L.T("点击仍然继续会下载{0}。", mismatch.Item));
+                : mismatch.Item == L.T("谱面") ? L.T("点击「仍然继续」会下载谱面，但是不计入 Ranked。") : L.T("点击「仍然继续」会下载{0}。", mismatch.Item));
             _hashes.text = L.T("应为 {0}\n实际 {1}", Show(mismatch.Expected), Show(mismatch.Actual));
             _cancelLabel.text = mismatch.Optional ? L.T("不用{0}", mismatch.Item) : L.T("取消");
 

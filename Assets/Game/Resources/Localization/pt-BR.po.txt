@@ -922,7 +922,7 @@ msgid "已有文件选择操作正在进行。"
 msgstr "O seletor de arquivos já está aberto."
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
-msgid "没有可用的系统文件选择器，请在系统设置中启用「文件」应用"
+msgid "没有可用的系统文件选择器，请在系统设置中启用「文件」应用。"
 msgstr "O seletor de arquivos do sistema não está disponível. Ative o app \"Arquivos\" nas configurações do sistema."
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
@@ -930,7 +930,7 @@ msgid "复制文件超时，请重试。"
 msgstr "A cópia do arquivo excedeu o tempo limite. Tente novamente."
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
-msgid "系统文件选择器没有打开，请重试"
+msgid "系统文件选择器没有打开，请重试。"
 msgstr "O seletor de arquivos do sistema não abriu. Tente novamente."
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/PlayerProfileStore.Achievements.cs
@@ -1204,8 +1204,8 @@ msgid "首次通过段位挑战"
 msgstr "Passe no seu primeiro Desafio de curso"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
-msgid "打完段位的全部曲目时仍有生命即为通过，任何段位都算"
-msgstr "Termine todas as músicas do curso com vida restante para passar; qualquer curso conta"
+msgid "打完段位的全部曲目时生命值大于 0 即为通过，任何段位都算"
+msgstr "Termine todas as músicas do curso com Vida acima de 0 para passar; qualquer curso conta"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 #, csharp-format
@@ -1334,9 +1334,9 @@ msgstr "Curso concluído"
 msgid "通过段位挑战"
 msgstr "Passe em um desafio de curso"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
-msgid "打完段位的全部曲目时仍有生命即为通过"
-msgstr "Termine todas as músicas do curso ainda com Vida para passar"
+#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
+msgid "打完段位的全部曲目时生命值大于 0 即为通过"
+msgstr "Termine todas as músicas do curso com Vida acima de 0 para passar."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementPane.cs
 msgid "未达成"
@@ -1701,10 +1701,6 @@ msgstr "Soma dos Pontos de ranking dos charts no seu Best 30."
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "首次通过任意一套段位"
 msgstr "Passe em qualquer curso pela primeira vez"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
-msgid "打完段位的全部曲目时生命值大于 0 即为通过"
-msgstr "Termine todas as músicas do curso com Vida acima de 0 para passar."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 #, csharp-format
@@ -2382,8 +2378,8 @@ msgid "段位牌的阶位无效"
 msgstr "Categoria da medalha de curso inválida."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
-msgid "段位牌的等级需要是 I 到 X 或 α 到 ω"
-msgstr "O nível da medalha de curso deve ser de I a X ou de α a ω."
+msgid "段位牌的级别需要是 I 到 X 或 α 到 ω"
+msgstr "O grau da medalha de curso deve ser de I a X ou de α a ω."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
 #, csharp-format
@@ -2570,8 +2566,8 @@ msgid "段位牌阶位（决定边框）"
 msgstr "Categoria da medalha (borda)"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
-msgid "段位牌等级"
-msgstr "Nível da medalha"
+msgid "段位牌级别"
+msgstr "Grau da medalha"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "初始生命值与各判定的扣减值"
@@ -2933,9 +2929,9 @@ msgstr "Já há um desafio em andamento."
 msgid "已取消挑战"
 msgstr "Desafio cancelado."
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanScreen.cs
-msgid "开局失败，请检查运行日志"
-msgstr "Não foi possível iniciar a partida. Verifique o log do jogo"
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanScreen.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "开局失败，请检查运行日志。"
+msgstr "Não foi possível iniciar a partida. Verifique o log do jogo."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanScreen.cs
 #, csharp-format
@@ -3332,10 +3328,6 @@ msgstr "Nenhuma medalha equipada"
 msgid "正在进入…"
 msgstr "Iniciando…"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
-msgid "开局失败，请检查运行日志。"
-msgstr "Não foi possível iniciar a partida. Verifique o log do jogo."
-
 #. 点到还没做的功能时的提示，{0} 是功能名（如「多人模式」）
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
 #, csharp-format
@@ -3666,7 +3658,7 @@ msgid "检查"
 msgstr "Verificar"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
-msgid "检查中"
+msgid "检查中…"
 msgstr "Verificando…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
@@ -4655,8 +4647,8 @@ msgid "已导出{0}。"
 msgstr "Exportação concluída: {0}."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalGradePicker.cs
-msgid "选择段位牌等级"
-msgstr "Escolher nível da Medalha de curso"
+msgid "选择段位牌级别"
+msgstr "Escolher grau da Medalha de curso"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalLook.cs
 msgid "初阶"
@@ -7063,8 +7055,8 @@ msgid "自动判定"
 msgstr "Julgamentos automáticos"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs
-msgid "自动演奏不分判定等级，也不计入 Ranking Score"
-msgstr "O Autoplay não tem níveis de julgamento e não conta para o Ranking Score."
+msgid "自动演奏不区分判定，也不计入 Ranking Score"
+msgstr "O Autoplay não distingue julgamentos e não conta para o Ranking Score."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs
 #, csharp-format
@@ -7130,12 +7122,12 @@ msgstr "Seu timing está certo. Não é preciso ajustar o Offset de julgamento."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultTimingView.cs
 #, csharp-format
-msgid "整体偏晚 {0} ms，可在设置 → 判定 → 详细设置中调大判定延迟"
+msgid "整体偏晚 {0} ms，可在设置 → 判定 →「通过预览进行详细设置」里调大判定延迟"
 msgstr "Você está {0} ms atrasado em média. Aumente o Offset de julgamento em Configurações → Julgamento → Ajuste fino na prévia."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultTimingView.cs
 #, csharp-format
-msgid "整体偏早 {0} ms，可在设置 → 判定 → 详细设置中调小判定延迟"
+msgid "整体偏早 {0} ms，可在设置 → 判定 →「通过预览进行详细设置」里调小判定延迟"
 msgstr "Você está {0} ms adiantado em média. Diminua o Offset de julgamento em Configurações → Julgamento → Ajuste fino na prévia."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
@@ -7487,12 +7479,12 @@ msgid "谱面"
 msgstr "Chart"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
-msgid "点击仍然继续会下载谱面，但是不计入 Ranked。"
+msgid "点击「仍然继续」会下载谱面，但是不计入 Ranked。"
 msgstr "Toque em \"Continuar mesmo assim\" para baixar o chart, mas ele não contará para o Ranked."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
 #, csharp-format
-msgid "点击仍然继续会下载{0}。"
+msgid "点击「仍然继续」会下载{0}。"
 msgstr "Toque em \"Continuar mesmo assim\" para baixar: {0}."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
@@ -9408,7 +9400,7 @@ msgid "推荐"
 msgstr "Recomendados"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "热门"
+msgid "人气"
 msgstr "Populares"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9418,6 +9410,10 @@ msgstr "Destaques"
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "趋势"
 msgstr "Em alta"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "热门"
+msgstr "Quentes"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "新"
@@ -9532,7 +9528,7 @@ msgid "未列出"
 msgstr "Não listado"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "收藏"
+msgid "最爱"
 msgstr "Favoritos"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9696,7 +9692,7 @@ msgid "审核"
 msgstr "Revisar"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "审核中"
+msgid "审核中…"
 msgstr "Em revisão…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9708,7 +9704,7 @@ msgid "验证"
 msgstr "Verificar"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "验证中"
+msgid "验证中…"
 msgstr "Verificando…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9720,7 +9716,7 @@ msgid "上传"
 msgstr "Fazer upload"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "上传中"
+msgid "上传中…"
 msgstr "Fazendo upload…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9732,7 +9728,7 @@ msgid "提交"
 msgstr "Enviar"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "提交中"
+msgid "提交中…"
 msgstr "Enviando…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9740,7 +9736,7 @@ msgid "已提交"
 msgstr "Enviado"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "编辑中"
+msgid "编辑中…"
 msgstr "Editando…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9764,8 +9760,12 @@ msgid "已点踩"
 msgstr "Não curtido"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "收藏"
+msgstr "Salvar"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已收藏"
-msgstr "Favoritado"
+msgstr "Salvo"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已删除"
@@ -9816,7 +9816,7 @@ msgid "发布"
 msgstr "Publicar"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "发布中"
+msgid "发布中…"
 msgstr "Publicando…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -10006,6 +10006,12 @@ msgstr "Em breve"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "Chart inválido: as conexões de notas formam um ciclo."
+
+#~ msgid "打完段位的全部曲目时仍有生命即为通过"
+#~ msgstr "Termine todas as músicas do curso ainda com Vida para passar"
+
+#~ msgid "开局失败，请检查运行日志"
+#~ msgstr "Não foi possível iniciar a partida. Verifique o log do jogo"
 
 #~ msgid "、"
 #~ msgstr ","

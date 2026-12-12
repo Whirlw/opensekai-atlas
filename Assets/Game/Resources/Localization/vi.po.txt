@@ -919,16 +919,16 @@ msgid "已有文件选择操作正在进行。"
 msgstr "Trình chọn tệp đang được mở."
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
-msgid "没有可用的系统文件选择器，请在系统设置中启用「文件」应用"
-msgstr "Không có trình chọn tệp của hệ thống. Hãy bật ứng dụng \"Tệp\" trong cài đặt hệ thống"
+msgid "没有可用的系统文件选择器，请在系统设置中启用「文件」应用。"
+msgstr "Không có trình chọn tệp của hệ thống. Hãy bật ứng dụng \"Tệp\" trong cài đặt hệ thống."
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
 msgid "复制文件超时，请重试。"
 msgstr "Sao chép tệp quá thời gian. Hãy thử lại."
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
-msgid "系统文件选择器没有打开，请重试"
-msgstr "Trình chọn tệp của hệ thống không mở được, hãy thử lại"
+msgid "系统文件选择器没有打开，请重试。"
+msgstr "Trình chọn tệp của hệ thống không mở được, hãy thử lại."
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/PlayerProfileStore.Achievements.cs
 msgid "没有这项成就。"
@@ -1201,8 +1201,8 @@ msgid "首次通过段位挑战"
 msgstr "Vượt qua thử thách course lần đầu"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
-msgid "打完段位的全部曲目时仍有生命即为通过，任何段位都算"
-msgstr "Chơi hết các bài trong course mà vẫn còn sinh lực là vượt qua; course nào cũng được tính"
+msgid "打完段位的全部曲目时生命值大于 0 即为通过，任何段位都算"
+msgstr "Chơi hết các bài trong course mà Sinh lực vẫn lớn hơn 0 là vượt qua; course nào cũng được tính"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 #, csharp-format
@@ -1319,9 +1319,9 @@ msgstr "Hoàn thành course"
 msgid "通过段位挑战"
 msgstr "Vượt qua thử thách course"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
-msgid "打完段位的全部曲目时仍有生命即为通过"
-msgstr "Vượt qua khi chơi hết mọi bài trong course mà vẫn còn sinh lực"
+#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
+msgid "打完段位的全部曲目时生命值大于 0 即为通过"
+msgstr "Vượt qua khi chơi hết mọi bài trong course mà Sinh lực vẫn lớn hơn 0"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementPane.cs
 msgid "未达成"
@@ -1668,10 +1668,6 @@ msgstr "Tổng Điểm xếp hạng của các chart trong Best 30"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "首次通过任意一套段位"
 msgstr "Vượt qua một course bất kỳ lần đầu tiên"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
-msgid "打完段位的全部曲目时生命值大于 0 即为通过"
-msgstr "Vượt qua khi chơi hết mọi bài trong course mà Sinh lực vẫn lớn hơn 0"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 #, csharp-format
@@ -2338,8 +2334,8 @@ msgid "段位牌的阶位无效"
 msgstr "Bậc của huy chương course không hợp lệ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
-msgid "段位牌的等级需要是 I 到 X 或 α 到 ω"
-msgstr "Cấp độ của huy chương course phải từ I đến X hoặc α đến ω"
+msgid "段位牌的级别需要是 I 到 X 或 α 到 ω"
+msgstr "Bậc của huy chương course phải từ I đến X hoặc α đến ω"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
 #, csharp-format
@@ -2520,8 +2516,8 @@ msgid "段位牌阶位（决定边框）"
 msgstr "Bậc huy chương course (viền)"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
-msgid "段位牌等级"
-msgstr "Cấp độ huy chương"
+msgid "段位牌级别"
+msgstr "Bậc huy chương"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "初始生命值与各判定的扣减值"
@@ -2875,8 +2871,8 @@ msgstr "Đang có một thử thách diễn ra"
 msgid "已取消挑战"
 msgstr "Đã hủy thử thách"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanScreen.cs
-msgid "开局失败，请检查运行日志"
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanScreen.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "开局失败，请检查运行日志。"
 msgstr "Không thể bắt đầu. Hãy kiểm tra nhật ký trò chơi."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanScreen.cs
@@ -3271,10 +3267,6 @@ msgstr "Chưa trang bị huy chương"
 msgid "正在进入…"
 msgstr "Đang vào…"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
-msgid "开局失败，请检查运行日志。"
-msgstr "Không thể bắt đầu. Hãy kiểm tra nhật ký trò chơi."
-
 #. 点到还没做的功能时的提示，{0} 是功能名（如「多人模式」）
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
 #, csharp-format
@@ -3600,8 +3592,8 @@ msgid "检查"
 msgstr "Kiểm tra"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
-msgid "检查中"
-msgstr "Đang kiểm tra"
+msgid "检查中…"
+msgstr "Đang kiểm tra…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
 #, csharp-format
@@ -4585,7 +4577,7 @@ msgid "已导出{0}。"
 msgstr "Đã xuất {0}."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalGradePicker.cs
-msgid "选择段位牌等级"
+msgid "选择段位牌级别"
 msgstr "Chọn bậc huy chương course"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalLook.cs
@@ -6954,8 +6946,8 @@ msgid "自动判定"
 msgstr "Đánh giá tự động"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs
-msgid "自动演奏不分判定等级，也不计入 Ranking Score"
-msgstr "Tự động chơi không chia cấp đánh giá và không được tính vào Ranking Score"
+msgid "自动演奏不区分判定，也不计入 Ranking Score"
+msgstr "Tự động chơi không phân biệt đánh giá và không được tính vào Ranking Score"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs
 #, csharp-format
@@ -7021,12 +7013,12 @@ msgstr "Nhìn chung đúng nhịp, không cần chỉnh độ lệch đánh giá
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultTimingView.cs
 #, csharp-format
-msgid "整体偏晚 {0} ms，可在设置 → 判定 → 详细设置中调大判定延迟"
+msgid "整体偏晚 {0} ms，可在设置 → 判定 →「通过预览进行详细设置」里调大判定延迟"
 msgstr "Trung bình trễ {0} ms, có thể tăng độ lệch đánh giá trong Cài đặt → Đánh giá → Tinh chỉnh qua bản xem trước"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultTimingView.cs
 #, csharp-format
-msgid "整体偏早 {0} ms，可在设置 → 判定 → 详细设置中调小判定延迟"
+msgid "整体偏早 {0} ms，可在设置 → 判定 →「通过预览进行详细设置」里调小判定延迟"
 msgstr "Trung bình sớm {0} ms, có thể giảm độ lệch đánh giá trong Cài đặt → Đánh giá → Tinh chỉnh qua bản xem trước"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
@@ -7371,12 +7363,12 @@ msgid "谱面"
 msgstr "Chart"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
-msgid "点击仍然继续会下载谱面，但是不计入 Ranked。"
+msgid "点击「仍然继续」会下载谱面，但是不计入 Ranked。"
 msgstr "Nhấn \"Vẫn tiếp tục\" để tải chart xuống, nhưng sẽ không tính vào Ranked."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
 #, csharp-format
-msgid "点击仍然继续会下载{0}。"
+msgid "点击「仍然继续」会下载{0}。"
 msgstr "Nhấn \"Vẫn tiếp tục\" để tải xuống {0}."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
@@ -9284,7 +9276,7 @@ msgid "推荐"
 msgstr "Đề xuất"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "热门"
+msgid "人气"
 msgstr "Phổ biến"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9294,6 +9286,10 @@ msgstr "Nổi bật"
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "趋势"
 msgstr "Xu hướng"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "热门"
+msgstr "Đang hot"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "新"
@@ -9408,7 +9404,7 @@ msgid "未列出"
 msgstr "Không công khai"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "收藏"
+msgid "最爱"
 msgstr "Yêu thích"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9572,7 +9568,7 @@ msgid "审核"
 msgstr "Duyệt"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "审核中"
+msgid "审核中…"
 msgstr "Đang duyệt…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9584,7 +9580,7 @@ msgid "验证"
 msgstr "Xác minh"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "验证中"
+msgid "验证中…"
 msgstr "Đang xác minh…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9596,7 +9592,7 @@ msgid "上传"
 msgstr "Tải lên"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "上传中"
+msgid "上传中…"
 msgstr "Đang tải lên…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9608,7 +9604,7 @@ msgid "提交"
 msgstr "Gửi"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "提交中"
+msgid "提交中…"
 msgstr "Đang gửi…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9616,7 +9612,7 @@ msgid "已提交"
 msgstr "Đã gửi"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "编辑中"
+msgid "编辑中…"
 msgstr "Đang sửa…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9638,6 +9634,10 @@ msgstr "Không thích"
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已点踩"
 msgstr "Đã không thích"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "收藏"
+msgstr "Lưu"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已收藏"
@@ -9692,7 +9692,7 @@ msgid "发布"
 msgstr "Xuất bản"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "发布中"
+msgid "发布中…"
 msgstr "Đang xuất bản…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9860,6 +9860,12 @@ msgstr "Sắp tới"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "Chart có vòng lặp trong liên kết giữa các nốt."
+
+#~ msgid "打完段位的全部曲目时仍有生命即为通过"
+#~ msgstr "Vượt qua khi chơi hết mọi bài trong course mà vẫn còn sinh lực"
+
+#~ msgid "开局失败，请检查运行日志"
+#~ msgstr "Không thể bắt đầu. Hãy kiểm tra nhật ký trò chơi."
 
 #~ msgid "、"
 #~ msgstr ","

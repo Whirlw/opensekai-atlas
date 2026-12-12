@@ -467,7 +467,7 @@ namespace OpenSekai.App.UI
             _detailsLabel.color = blocked ? BlockedLabel
                 : access == ChartInfoAccess.Checking ? LibraryTheme.Colors.TextMuted : LibraryTheme.Colors.TextPrimary;
             _detailsLabel.text = access == ChartInfoAccess.Check ? L.T("检查")
-                : access == ChartInfoAccess.Checking ? L.T("检查中") : L.T("详情");
+                : access == ChartInfoAccess.Checking ? L.T("检查中…") : L.T("详情");
         }
 
         /// <summary>A short note under the 详情 button, gone again after a moment.</summary>

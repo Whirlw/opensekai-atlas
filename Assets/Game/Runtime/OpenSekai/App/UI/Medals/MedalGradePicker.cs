@@ -41,7 +41,7 @@ namespace OpenSekai.App.UI
         {
             RectTransform root = LibraryUi.CreateRect("MedalGradePicker", layer);
             LibraryUi.Stretch(root);
-            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), L.T("选择段位牌等级"), Close);
+            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), L.T("选择段位牌级别"), Close);
             RectTransform body = _modal.Body;
             float width = CARD_WIDTH - LibraryTheme.Layout.MODAL_PADDING * 2f;
             AddTile(body, null, L.T("不显示"), 0f, 0f, NONE_WIDTH);

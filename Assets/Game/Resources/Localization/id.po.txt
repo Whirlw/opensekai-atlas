@@ -919,7 +919,7 @@ msgid "已有文件选择操作正在进行。"
 msgstr "Pemilih file sudah terbuka."
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
-msgid "没有可用的系统文件选择器，请在系统设置中启用「文件」应用"
+msgid "没有可用的系统文件选择器，请在系统设置中启用「文件」应用。"
 msgstr "Pemilih file sistem tidak tersedia. Aktifkan aplikasi \"File\" di pengaturan sistem."
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
@@ -927,7 +927,7 @@ msgid "复制文件超时，请重试。"
 msgstr "Waktu menyalin file habis. Silakan coba lagi."
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
-msgid "系统文件选择器没有打开，请重试"
+msgid "系统文件选择器没有打开，请重试。"
 msgstr "Pemilih file sistem tidak terbuka. Silakan coba lagi."
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/PlayerProfileStore.Achievements.cs
@@ -1201,8 +1201,8 @@ msgid "首次通过段位挑战"
 msgstr "Lulus Tantangan Course pertama Anda"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
-msgid "打完段位的全部曲目时仍有生命即为通过，任何段位都算"
-msgstr "Lulus jika masih punya nyawa saat menyelesaikan semua lagu Course; Course apa pun dihitung"
+msgid "打完段位的全部曲目时生命值大于 0 即为通过，任何段位都算"
+msgstr "Lulus jika Nyawa lebih dari 0 saat menyelesaikan semua lagu Course; Course apa pun dihitung"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 #, csharp-format
@@ -1319,9 +1319,9 @@ msgstr "Clear Course"
 msgid "通过段位挑战"
 msgstr "Lulus Tantangan Course"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
-msgid "打完段位的全部曲目时仍有生命即为通过"
-msgstr "Selesaikan semua lagu dalam Course dengan Nyawa tersisa untuk lulus"
+#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
+msgid "打完段位的全部曲目时生命值大于 0 即为通过"
+msgstr "Selesaikan semua lagu dalam Course dengan Nyawa lebih dari 0 untuk lulus."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementPane.cs
 msgid "未达成"
@@ -1668,10 +1668,6 @@ msgstr "Total Poin Peringkat dari Chart di Best 30 Anda."
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "首次通过任意一套段位"
 msgstr "Lulus Course apa pun untuk pertama kali"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
-msgid "打完段位的全部曲目时生命值大于 0 即为通过"
-msgstr "Selesaikan semua lagu dalam Course dengan Nyawa lebih dari 0 untuk lulus."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 #, csharp-format
@@ -2338,8 +2334,8 @@ msgid "段位牌的阶位无效"
 msgstr "Tingkat Medali Course tidak valid."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
-msgid "段位牌的等级需要是 I 到 X 或 α 到 ω"
-msgstr "Level Medali Course harus I sampai X atau α sampai ω."
+msgid "段位牌的级别需要是 I 到 X 或 α 到 ω"
+msgstr "Tingkat Medali Course harus I sampai X atau α sampai ω."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
 #, csharp-format
@@ -2520,8 +2516,8 @@ msgid "段位牌阶位（决定边框）"
 msgstr "Tingkat Medali Course (Bingkai)"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
-msgid "段位牌等级"
-msgstr "Level Medali Course"
+msgid "段位牌级别"
+msgstr "Tingkat Medali Course"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "初始生命值与各判定的扣减值"
@@ -2875,8 +2871,8 @@ msgstr "Tantangan lain sedang berlangsung"
 msgid "已取消挑战"
 msgstr "Tantangan dibatalkan"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanScreen.cs
-msgid "开局失败，请检查运行日志"
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanScreen.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "开局失败，请检查运行日志。"
 msgstr "Gagal memulai permainan. Periksa log game."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanScreen.cs
@@ -3271,10 +3267,6 @@ msgstr "Belum ada Medali dipasang"
 msgid "正在进入…"
 msgstr "Memulai…"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
-msgid "开局失败，请检查运行日志。"
-msgstr "Gagal memulai permainan. Periksa log game."
-
 #. 点到还没做的功能时的提示，{0} 是功能名（如「多人模式」）
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeScreen.cs
 #, csharp-format
@@ -3600,7 +3592,7 @@ msgid "检查"
 msgstr "Periksa"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
-msgid "检查中"
+msgid "检查中…"
 msgstr "Memeriksa…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
@@ -4585,8 +4577,8 @@ msgid "已导出{0}。"
 msgstr "Berhasil mengekspor {0}."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalGradePicker.cs
-msgid "选择段位牌等级"
-msgstr "Pilih Level Medali Course"
+msgid "选择段位牌级别"
+msgstr "Pilih Tingkat Medali Course"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalLook.cs
 msgid "初阶"
@@ -6954,8 +6946,8 @@ msgid "自动判定"
 msgstr "Penilaian Otomatis"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs
-msgid "自动演奏不分判定等级，也不计入 Ranking Score"
-msgstr "Main Otomatis tidak memiliki tingkat Penilaian dan tidak dihitung dalam Ranking Score"
+msgid "自动演奏不区分判定，也不计入 Ranking Score"
+msgstr "Main Otomatis tidak membedakan Penilaian dan tidak dihitung dalam Ranking Score"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs
 #, csharp-format
@@ -7021,12 +7013,12 @@ msgstr "Timing sudah tepat, Offset Penilaian tidak perlu diubah"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultTimingView.cs
 #, csharp-format
-msgid "整体偏晚 {0} ms，可在设置 → 判定 → 详细设置中调大判定延迟"
+msgid "整体偏晚 {0} ms，可在设置 → 判定 →「通过预览进行详细设置」里调大判定延迟"
 msgstr "Rata-rata terlambat {0} ms, naikkan Offset Penilaian di Pengaturan → Penilaian → Atur Detail di Pratinjau"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultTimingView.cs
 #, csharp-format
-msgid "整体偏早 {0} ms，可在设置 → 判定 → 详细设置中调小判定延迟"
+msgid "整体偏早 {0} ms，可在设置 → 判定 →「通过预览进行详细设置」里调小判定延迟"
 msgstr "Rata-rata terlalu cepat {0} ms, turunkan Offset Penilaian di Pengaturan → Penilaian → Atur Detail di Pratinjau"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
@@ -7371,12 +7363,12 @@ msgid "谱面"
 msgstr "Chart"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
-msgid "点击仍然继续会下载谱面，但是不计入 Ranked。"
+msgid "点击「仍然继续」会下载谱面，但是不计入 Ranked。"
 msgstr "Ketuk \"Tetap Lanjutkan\" untuk mengunduh chart, tetapi chart ini tidak dihitung untuk Ranked."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
 #, csharp-format
-msgid "点击仍然继续会下载{0}。"
+msgid "点击「仍然继续」会下载{0}。"
 msgstr "Ketuk \"Tetap Lanjutkan\" untuk mengunduh {0}."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs
@@ -9284,7 +9276,7 @@ msgid "推荐"
 msgstr "Rekomendasi"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "热门"
+msgid "人气"
 msgstr "Populer"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9294,6 +9286,10 @@ msgstr "Unggulan"
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "趋势"
 msgstr "Tren"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "热门"
+msgstr "Terhangat"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "新"
@@ -9408,7 +9404,7 @@ msgid "未列出"
 msgstr "Tidak Terdaftar"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "收藏"
+msgid "最爱"
 msgstr "Favorit"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9572,7 +9568,7 @@ msgid "审核"
 msgstr "Tinjau"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "审核中"
+msgid "审核中…"
 msgstr "Sedang ditinjau…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9584,7 +9580,7 @@ msgid "验证"
 msgstr "Verifikasi"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "验证中"
+msgid "验证中…"
 msgstr "Memverifikasi…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9596,7 +9592,7 @@ msgid "上传"
 msgstr "Unggah"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "上传中"
+msgid "上传中…"
 msgstr "Mengunggah…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9608,7 +9604,7 @@ msgid "提交"
 msgstr "Kirim"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "提交中"
+msgid "提交中…"
 msgstr "Mengirim…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9616,7 +9612,7 @@ msgid "已提交"
 msgstr "Terkirim"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "编辑中"
+msgid "编辑中…"
 msgstr "Mengedit…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9638,6 +9634,10 @@ msgstr "Tidak Suka"
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已点踩"
 msgstr "Tidak Disukai"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "收藏"
+msgstr "Tandai"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已收藏"
@@ -9692,7 +9692,7 @@ msgid "发布"
 msgstr "Terbitkan"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "发布中"
+msgid "发布中…"
 msgstr "Menerbitkan…"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -9860,6 +9860,12 @@ msgstr "Segera"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "Sambungan not pada chart membentuk loop."
+
+#~ msgid "打完段位的全部曲目时仍有生命即为通过"
+#~ msgstr "Selesaikan semua lagu dalam Course dengan Nyawa tersisa untuk lulus"
+
+#~ msgid "开局失败，请检查运行日志"
+#~ msgstr "Gagal memulai permainan. Periksa log game."
 
 #~ msgid "、"
 #~ msgstr ","

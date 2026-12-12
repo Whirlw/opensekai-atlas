@@ -71,6 +71,7 @@
 | 判定 | 单次击打的结果 | Judgment | 判定 | 判定 | 판정 | Juicio | Julgamento | Jugement | Trefferwertung | Giudizio | Оценка попадания | Penilaian | Đánh giá |
 | 判定延迟 | 设置项：判定时间的偏移 | Judgment Offset | 判定タイミング | 判定延遲 | 판정 오프셋 | Desfase de juicio | Offset de julgamento | Décalage du jugement | Trefferversatz | Offset giudizio | Смещение нажатий | Offset Penilaian | Độ lệch đánh giá |
 | 音频延迟 | 设置项：背景音乐的偏移 | Audio Offset | BGMタイミング | 音訊延遲 | 오디오 오프셋 | Desfase de audio | Offset de áudio | Décalage audio | Audioversatz | Offset audio | Смещение звука | Offset Audio | Độ lệch âm thanh |
+| 画面延迟 | 设置项：音符画面的偏移 | Visual Offset | 表示タイミング | 畫面延遲 | 화면 오프셋 | Desfase visual | Offset visual | Décalage visuel | Bildversatz | Offset video | Смещение изображения | Offset Visual | Độ lệch hình ảnh |
 | 流速 | 设置项：音符下落速度 | Scroll Speed | ノーツ速度 | 流速 | 노트 속도 | Velocidad de notas | Velocidade das notas | Vitesse de défilement | Scroll-Tempo | Velocità note | Скорость нот | Kecepatan Not | Tốc độ nốt |
 | 划键 | 需要划动的音符 | Flick Note | フリック | 滑鍵 | 플릭 노트 | Nota flick | Nota flick | Note flick | Flick-Note | Nota flick | Флик-нота | Not Flick | Nốt vuốt |
 | 长条 | 需要按住的音符 | Hold Note | ロングノーツ | 長條 | 롱 노트 | Nota larga | Nota longa | Note longue | Hold-Note | Nota lunga | Длинная нота | Not Tahan | Nốt giữ |
@@ -89,7 +90,8 @@
 | 个人评级 | 由 Ranking Score 决定的档位 | Player Rank | プレイヤーランク | 個人評級 | 플레이어 랭크 | Rango de jugador | Rank do jogador | Rang de joueur | Spielerrang | Rango giocatore | Ранг игрока | Peringkat Pemain | Hạng người chơi |
 | 评级徽章 | 个人评级对应的图案 | Rank Badge | ランクバッジ | 評級徽章 | 랭크 배지 | Insignia de rango | Emblema de rank | Badge de rang | Rangabzeichen | Distintivo di rango | Значок ранга | Lencana Peringkat | Huy hiệu hạng |
 | 难度 | EASY 到 APPEND 的难度类别 | Difficulty | 難易度 | 難度 | 난이도 | Dificultad | Dificuldade | Difficulté | Schwierigkeit | Difficoltà | Сложность | Kesulitan | Độ khó |
-| 等级 | 难度的数值，如 Lv.30 | Level | レベル | 等級 | 레벨 | Nivel | Nível | Niveau | Level | Livello | Уровень | Level | Cấp độ |
+| 等级 | 难度的数值，如 Lv.30；段位牌的 I–X、α–ω 叫「级别」 | Level | レベル | 等級 | 레벨 | Nivel | Nível | Niveau | Level | Livello | Уровень | Level | Cấp độ |
+| 级别 | 段位牌的档次，I–X 或 α–ω，不是难度，也不是成绩评级 | Tier | 段階 | 級別 | 단계 | Grado | Grau | Échelon | Stufe | Grado | Ступень | Tingkat | Bậc |
 | 谱面作者 | 制作谱面的人 | Chart Author | 譜面制作者 | 譜面作者 | 채보 제작자 | Autor del chart | Autor do chart | Auteur de la partition | Chart-Ersteller | Autore della chart | Автор чарта | Pembuat Chart | Tác giả chart |
 | 段位 | 一套依次演奏的曲目和挑战规则 | Course | 段位 | 段位 | 코스 | Curso | Curso | Parcours | Kurs | Percorso | Курс | Course | Course |
 | 段位挑战 | 一次段位尝试 | Course Challenge | 段位挑戦 | 段位挑戰 | 코스 도전 | Desafío de curso | Desafio de curso | Défi de parcours | Kursversuch | Sfida del percorso | Испытание курса | Tantangan Course | Thử thách course |

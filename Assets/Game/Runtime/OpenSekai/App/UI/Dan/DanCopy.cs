@@ -358,7 +358,7 @@ namespace OpenSekai.App.UI
                 case "style.emblem": return L.T("段位牌图案无效");
                 case "style.color": return L.T("颜色需要写成 #RRGGBB，例如 #526DC8");
                 case "style.tier": return L.T("段位牌的阶位无效");
-                case "style.grade": return L.T("段位牌的等级需要是 I 到 X 或 α 到 ω");
+                case "style.grade": return L.T("段位牌的级别需要是 I 到 X 或 α 到 ω");
             }
 
             if (field.StartsWith("damage.", StringComparison.Ordinal))

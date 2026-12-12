@@ -230,7 +230,7 @@ namespace OpenSekai.App.UI
             top += 28f + FIELD_HEIGHT + 10f;
             const float GRADE_WIDTH = 190f;
             DanWidgets.Caption(right, L.T("段位牌阶位（决定边框）"), 4f, top, 260f);
-            DanWidgets.Caption(right, L.T("段位牌等级"), width - GRADE_WIDTH + 4f, top, GRADE_WIDTH);
+            DanWidgets.Caption(right, L.T("段位牌级别"), width - GRADE_WIDTH + 4f, top, GRADE_WIDTH);
             RectTransform medalRow = LibraryUi.CreateRect("Medal", right);
             LibraryWidgets.TopStrip(medalRow, 0f, 0f, top + 28f, TIER_HEIGHT);
             float tierWidth = (width - GRADE_WIDTH - 20f - 8f * MedalTiers.TOP) / (MedalTiers.TOP + 1);

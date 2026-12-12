@@ -742,7 +742,7 @@ namespace OpenSekai.App.UI
                 Debug.LogException(exception);
                 if (this == null) return;
                 UiSound.Play(UiCue.Error);
-                _prepare.Apply(DanPhase.Error, Mathf.Max(1, service.SongNumber), L.T("开局失败，请检查运行日志"));
+                _prepare.Apply(DanPhase.Error, Mathf.Max(1, service.SongNumber), L.T("开局失败，请检查运行日志。"));
             }
             finally
             {
