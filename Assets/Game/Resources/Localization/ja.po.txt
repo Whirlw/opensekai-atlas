@@ -9,6 +9,472 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#: Assets/Game/Runtime/OpenSekai.Core/Charts/NextRushChart.cs
+msgid "NextRUSH+ 谱面为空或超过大小限制。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Charts/NextRushChart.cs
+msgid "NextRUSH+ 谱面包含多余的 JSON 内容。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Charts/NextRushChart.cs
+msgid "NextRUSH+ entities 无效或数量超过限制。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Charts/NextRushChart.cs
+msgid "NextRUSH+ 实体必须为对象。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Charts/NextRushChart.cs
+msgid "NextRUSH+ 实体缺少 archetype。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Charts/NextRushChart.cs
+#, csharp-format
+msgid "NextRUSH+ 字段需要数值：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Charts/NextRushChart.cs
+#, csharp-format
+msgid "NextRUSH+ 数值必须有限：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Charts/NextRushCompatibility.cs
+msgid "bgmOffset 超出播放时间范围"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Charts/NextRushCompatibility.cs
+#, csharp-format
+msgid "{0} 是引擎内部实体"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Charts/NextRushCompatibility.cs
+#, csharp-format
+msgid "未知实体 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Charts/NextRushCompatibility.cs
+msgid "缺少 Initialization"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Charts/NextRushScrollTimeline.cs
+msgid "NextRUSH+ forceNoteSpeed 必须是有限数值"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Charts/NextRushScrollTimeline.cs
+msgid "NextRUSH+ 变速事件必须按时间排列"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Charts/NextRushScrollTimeline.cs
+msgid "NextRUSH+ 变速缓动无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Charts/NextRushScrollTimeline.cs
+msgid "NextRUSH+ 变速模式组合超出数值范围"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/NextSekai/SonolusPlayRuntime.cs
+msgid "Next SEKAI 引擎的音符数据布局与本播放器不一致（判定时间、判定区间或判定框不在约定位置），无法游玩。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/NextSekai/SonolusPlayRuntime.cs
+#, csharp-format
+msgid "（entityDataLength {0}、entitySharedMemoryLength {1}）"
+msgstr ""
+
+#. {0} is an archetype of the engine, {1} the value it imports, {2} where it puts it.
+#: Assets/Game/Runtime/OpenSekai.Core/NextSekai/SonolusPlayRuntime.cs
+#, csharp-format
+msgid "（{0} 把 {1} 导入到第 {2} 项）"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/NextSekai/SonolusPlayRuntime.Evaluate.cs
+msgid "谱面数据让引擎陷入循环，无法游玩（引用可能成环）。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackAudio.cs
+msgid "需要 RIFF WAVE 文件。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackAudio.cs
+msgid "WAV 块头不完整。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackAudio.cs
+msgid "WAV 块越界。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackAudio.cs
+msgid "需要单个 PCM fmt 块。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackAudio.cs
+msgid "需要 44.1/48 kHz 单声道或双声道 16 位 PCM。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackAudio.cs
+msgid "需要单个非空 data 块。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackAudio.cs
+msgid "WAV 缺少格式或完整采样帧。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackAudio.cs
+msgid "循环采样帧越界。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackConfiguration.cs Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+#, csharp-format
+msgid "未知资源类别 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackConfiguration.cs
+#, csharp-format
+msgid "{0} 没有可选的内置套装。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackConfiguration.cs
+msgid "内置套装编号需要 1 或 2。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackConfiguration.cs
+msgid "需要预设名称与类别。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackConfiguration.cs
+#, csharp-format
+msgid "未知类别 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackConfiguration.cs
+#, csharp-format
+msgid "{0} 的预设无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackConfiguration.cs
+#, csharp-format
+msgid "{0} 的组重复或为空"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackConfiguration.cs
+#, csharp-format
+msgid "{0} 引用了不属于本包该类别的组 {1}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackConfiguration.cs
+msgid "需要逐槽选择对象"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackConfiguration.cs
+msgid "未知音效槽位"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackConfiguration.cs
+#, csharp-format
+msgid "本包需要提供此槽位的音效组：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackConfiguration.cs
+#, csharp-format
+msgid "{0} 的 builtinSet 不适用于此类别"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackConfiguration.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "此资源包没有随包预设。"
+msgstr ""
+
+#. Where in pack.json the error is, then {2}, what is wrong there.
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackConfiguration.cs
+#, csharp-format
+msgid "pack.json extensions['{0}']{1}：{2}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "清单末尾有多余内容"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "pack.json：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "不支持 schemaVersion {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要非空 groups 数组"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要资源组对象"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "重复组 ID {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "不支持的类别 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "背景需要 1–256 个图层"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "preferVideo 需要布尔值"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "templateSet 仅适用于 hitFx 组，可选 1 或 2"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要 连击布局对象"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "连击布局数值越界"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要槽位或 连击布局"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "未知槽位或槽位值无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "找不到 WAV {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "此槽位需要有效的循环区间"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "{0} 的循环采样帧越界"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要元数据对象"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "找不到图标 PNG {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要预设对象"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "预设需要 categories 对象"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要类别对象"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "groups 需要数组"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要组 ID"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "overrides 仅适用于音效类别，且必须是对象"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要本包音效组 ID 或 null"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "{0} 槽位或槽位值无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "布局数值无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "结算演出需要 sequence"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "找不到 PNG {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要 [x,y,w,h]"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "切片或布局数值越界"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要背景图层对象"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "图层类型需要 image 或 jacket"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "一层可使用 1–16 个遮罩"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "背景图层切片或布局数值越界"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要布尔值"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "需要 {0} 个数值"
+msgid_plural "需要 {0} 个数值"
+msgstr[0] ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "序列需要 1–8 层"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要序列层对象"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "此槽的锚点为 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要 1–256 帧"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要帧对象"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "序列帧、循环或布局越界"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "序列布局越界"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "{1} 需要 {0} 个整数"
+msgid_plural "{1} 需要 {0} 个整数"
+msgstr[0] ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要两个数值"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要有限数值"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "无效的资源包路径 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "未知字段或无效的扩展数据"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "无效 ID"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "需要字符串 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "{1} 超过 {0} 个字符"
+msgid_plural "{1} 超过 {0} 个字符"
+msgstr[0] ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要整数"
+msgstr ""
+
+#. {0} is where in pack.json the error is, {1} what is wrong there.
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "pack.json {0}：{1}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
+#, csharp-format
+msgid "{0}：所选音效解码后共 {1}，上限 {2}。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
+#, csharp-format
+msgid "{0} 所选图片解码后共 {1}，上限 {2}。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
+#, csharp-format
+msgid "各类别所选图片解码后合计 {0}，上限 {1}。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
+#, csharp-format
+msgid "{0} 选择无效。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
+#, csharp-format
+msgid "未知资源组 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
+#, csharp-format
+msgid "无效的逐槽选择 {0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
+msgid "内置套装选择无效。"
+msgstr ""
+
+#. {0} is a resource category's id, {1} what is wrong with its selection.
+#. {0} is a file in the pack, {1} what is wrong with it.
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+#, csharp-format
+msgid "{0}：{1}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
+msgid "资源包修订路径无效。"
+msgstr ""
+
 #: Assets/Game/Runtime/OpenSekai.Game/Audio/LiveMaterialAudio.cs
 msgid "无法创建音效 clip。"
 msgstr ""
@@ -8054,17 +8520,6 @@ msgstr ""
 msgid "需要 WAV 或 PNG：{0}"
 msgstr ""
 
-#. {0} is a file in the pack, {1} what is wrong with it.
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
-#, csharp-format
-msgid "{0}：{1}"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
-#, csharp-format
-msgid "未知资源类别 {0}"
-msgstr ""
-
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
 msgid "预设选择无效。"
 msgstr ""
@@ -8133,10 +8588,6 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
 msgid "内置整合包的套装选择无效。"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
-msgid "此资源包没有随包预设。"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
