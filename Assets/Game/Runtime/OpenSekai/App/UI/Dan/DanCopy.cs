@@ -348,7 +348,7 @@ namespace OpenSekai.App.UI
 
             switch (field)
             {
-                case "version": return L.T("无法识别 OpenSekai 段位分享文本的版本");
+                case "version": return L.T("无法识别 Open Sekai 段位分享文本的版本");
                 case "json": return L.T("分享文本不完整或已损坏，请重新复制");
                 case "initialLife": return L.T("初始生命值需要是大于 0 的整数");
                 case "damage": return L.T("缺少生命值扣减表");

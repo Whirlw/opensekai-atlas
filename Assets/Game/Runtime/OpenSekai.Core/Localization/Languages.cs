@@ -127,9 +127,14 @@ namespace OpenSekai.Shared.Localization
             ["Vietnamese"] = "vi",
         };
 
-        // The languages a player can pick. A language joins this set in the commit that finishes its
-        // translation; until then a player whose system is in it sees the source language, not a half-done page.
-        private static readonly HashSet<string> _offered = new HashSet<string>(StringComparer.Ordinal) { SOURCE };
+        // The languages a player can pick. A language joins this list in the commit that finishes its
+        // translation; until then a player whose system is in it sees English, or the source language.
+        private static readonly string[] _shipped =
+        {
+            SOURCE, ENGLISH, "ja", "zh-Hant", "ko", "es", "pt-BR", "fr", "de", "it", "ru", "id", "vi",
+        };
+
+        private static readonly HashSet<string> _offered = new HashSet<string>(_shipped, StringComparer.Ordinal);
 
         /// <summary>Every language the game knows, the source first and the pseudo-language last.</summary>
         public static IReadOnlyList<LanguageInfo> All => _all;
@@ -182,12 +187,19 @@ namespace OpenSekai.Shared.Localization
             return IsOffered(ENGLISH, development) ? Find(ENGLISH) : Source;
         }
 
-        /// <summary>Makes a language selectable or not, for tests; the shipped set is the one above.</summary>
+        /// <summary>Makes a language selectable or not, for tests; <see cref="ResetOffered"/> restores the shipped set.</summary>
         internal static void Offer(string code, bool offered)
         {
             if (Find(code) == null) throw new ArgumentException("Unknown language: " + code, nameof(code));
             if (offered) _offered.Add(code);
             else if (code != SOURCE) _offered.Remove(code);
+        }
+
+        /// <summary>Puts back the languages the game ships with, after a test changed them.</summary>
+        internal static void ResetOffered()
+        {
+            _offered.Clear();
+            _offered.UnionWith(_shipped);
         }
     }
 }

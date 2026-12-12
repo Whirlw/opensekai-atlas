@@ -234,7 +234,7 @@ msgid "templateSet 仅适用于 hitFx 组，可选 1 或 2"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "需要 连击布局对象"
+msgid "需要连击布局对象"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
@@ -242,7 +242,7 @@ msgid "连击布局数值越界"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "需要槽位或 连击布局"
+msgid "需要槽位或连击布局"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
@@ -916,7 +916,7 @@ msgid "已有文件选择操作正在进行。"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
-msgid "没有可用的系统文件选择器，请在系统设置中启用“文件”应用"
+msgid "没有可用的系统文件选择器，请在系统设置中启用「文件」应用"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
@@ -2327,7 +2327,7 @@ msgid "第 {0} 首的链接无法识别，请使用谱面的分享链接"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
-msgid "无法识别 OpenSekai 段位分享文本的版本"
+msgid "无法识别 Open Sekai 段位分享文本的版本"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
@@ -2807,7 +2807,7 @@ msgstr ""
 #. {0} is the medal's tier (铜, 银, 金…).
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanRewardPanel.cs
 #, csharp-format
-msgid "{0}段位奖牌，可以佩戴在个人信息页和首页"
+msgid "{0}段位牌，可以佩戴在个人信息页和首页"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanRewardPanel.cs
@@ -3232,7 +3232,7 @@ msgid "还没有游玩记录"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
-msgid "从右上角的“导入”开始"
+msgid "从右上角的「导入」开始"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
@@ -3855,7 +3855,7 @@ msgid "忽略谱面里的变速，音符匀速下落"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
-msgid "出现非 Perfect 判定就立即重试 · 再点一次关闭"
+msgid "出现非 PERFECT 判定就立即重试 · 再点一次关闭"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
@@ -4272,6 +4272,10 @@ msgid "系统"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "改进翻译"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "帧率上限"
 msgstr ""
 
@@ -4439,7 +4443,7 @@ msgstr ""
 msgid "支持 .zip 与 .oskp 文件"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
 msgid "正在核验 Ranked 状态…"
 msgstr ""
 
@@ -4662,7 +4666,7 @@ msgid "第 {0} 块"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalLook.cs
-msgid "段位奖牌"
+msgid "段位牌"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalLook.cs
@@ -5443,7 +5447,7 @@ msgid "声音 关"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemoView.cs
-msgid "正在更新演示"
+msgid "正在更新演示…"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemoView.cs
@@ -8274,10 +8278,6 @@ msgstr ""
 msgid "NextRUSH+ 解压后的谱面超过大小限制。"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
-msgid "、"
-msgstr ""
-
 #. {0} is the archetype's name in the chart, e.g. #STAGE_SPIN.
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
 #, csharp-format
@@ -8526,10 +8526,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
-msgid "正在核验 Ranked 状态"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
 msgid "无法读取本地谱面文件"
 msgstr ""
 
@@ -8759,7 +8755,7 @@ msgid "曲包文件不完整。"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageItem.cs
-msgid "缺少配置"
+msgid "缺少清单"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageItem.cs

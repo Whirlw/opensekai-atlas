@@ -36,6 +36,9 @@ namespace OpenSekai.App.UI
         private const float INFO_LEFT = 40f;
         private const float ACTION_HEIGHT = LibraryTheme.Layout.PRIMARY_BUTTON_HEIGHT;
         private const float MODE_WIDTH = 212f;
+        // The play icon sits this far left of the start label's centre, plus half the label's width:
+        // the label is inset 40 on the left, and the icon (26 wide) keeps a 14 gap before the text.
+        private const float START_ICON_LEAD = 7f;
         private const float CARD_PADDING_X = 36f;
         private const float CARD_PADDING_Y = 28f;
         private const float JUDGE_WIDTH = 108f;
@@ -402,6 +405,18 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
+        /// Puts the play icon just before the start label's text, which is centred and as wide as the
+        /// language makes it; a fixed offset only fits the source text.
+        /// </summary>
+        private void PlaceStartIcon()
+        {
+            float width = _startLabel.GetPreferredValues(_startLabel.text).x;
+            float room = _startLabel.rectTransform.rect.width;
+            if (room > 0f) width = Mathf.Min(width, room);
+            _startIcon.rectTransform.anchoredPosition = new Vector2(-START_ICON_LEAD - width * 0.5f, 0f);
+        }
+
+        /// <summary>
         /// Lays the 模式 button out: its label, led by the plain mode icon while nothing is on and by
         /// the square of each mode that is on otherwise, so the page says how the next play will run
         /// without opening the card. The whole group stays centered. The label takes its own width in the
@@ -531,6 +546,7 @@ namespace OpenSekai.App.UI
             LibraryUi.SetFontSize(_startLabel, _playable ? 28f : 24f);
             LibraryWidgets.Inset(_startLabel.rectTransform, _playable ? 40f : 0f, 0f, 0f, 0f);
             _startIcon.enabled = _playable;
+            if (_playable) PlaceStartIcon();
             ApplyAccent();
 
             _showMotion.TryCancel();

@@ -26,10 +26,7 @@ namespace OpenSekai.Tests.Core
         {
             L.Warned -= _warnings.Add;
             L.Reset();
-            foreach (LanguageInfo language in Languages.All)
-            {
-                if (language.Tier != LanguageTier.Source) Languages.Offer(language.Code, false);
-            }
+            Languages.ResetOffered();
         }
 
         // ---------------------------------------------------------------- PO files
@@ -112,18 +109,21 @@ namespace OpenSekai.Tests.Core
         // ---------------------------------------------------------------- choosing a language
 
         [Test]
-        public void OnlyTheSourceLanguageIsOfferedUntilATranslationShips()
+        public void ALanguageIsOfferedOnceItsTranslationShips()
         {
-            Assert.That(Languages.Offered(false), Has.Count.EqualTo(1));
-            Assert.That(Languages.Offered(false)[0].Code, Is.EqualTo(Languages.SOURCE));
-            Assert.That(Languages.Resolve(null, "Japanese", false).Code, Is.EqualTo(Languages.SOURCE));
-            Assert.That(Languages.Resolve("ja", "English", false).Code, Is.EqualTo(Languages.SOURCE));
+            Assert.That(Languages.Offered(false).ConvertAll(language => language.Code),
+                Is.EqualTo(new[] { Languages.SOURCE, Languages.ENGLISH, "ja", "zh-Hant", "ko", "es", "pt-BR", "fr", "de", "it", "ru", "id", "vi" }));
+            Assert.That(Languages.Resolve(null, "Japanese", false).Code, Is.EqualTo("ja"));
+
+            // A language still being translated is passed over for English.
+            Languages.Offer("ko", false);
+            Assert.That(Languages.Resolve("ko", "Korean", false).Code, Is.EqualTo(Languages.ENGLISH));
         }
 
         [Test]
         public void ThePseudoLanguageIsOfferedOnlyInDevelopment()
         {
-            Assert.That(Languages.Resolve(Languages.PSEUDO, "English", false).Code, Is.EqualTo(Languages.SOURCE));
+            Assert.That(Languages.Resolve(Languages.PSEUDO, "ChineseSimplified", false).Code, Is.EqualTo(Languages.SOURCE));
             Assert.That(Languages.Resolve(Languages.PSEUDO, "English", true).Code, Is.EqualTo(Languages.PSEUDO));
             Assert.That(Languages.Offered(true)[Languages.Offered(true).Count - 1].Code, Is.EqualTo(Languages.PSEUDO));
         }

@@ -43,6 +43,7 @@ namespace OpenSekai.App.UI
         private const float TAB_HEIGHT = 56f;
         private const float COLUMN_GAP = 40f;
         private const float FOOTER_HEIGHT = 44f;
+        private const string TRANSLATION_ISSUE_URL = "https://github.com/Whirlw/opensekai-atlas/issues/new?template=5-translation.yml";
 
         // Source text: the tabs' object names stay "Tab-游玩" and so on in every language.
         // L10N: 设置面板顶部的页签，约 3 个汉字宽
@@ -456,9 +457,12 @@ namespace OpenSekai.App.UI
 
             // Shown once there is more than one language to pick; a development build always has the pseudo-language.
             List<LanguageInfo> languages = Languages.Offered(LocalizationStartup.Development);
-            int systemRows = languages.Count > 1 ? 7 : 6;
+            // Only a machine translation has anything to report; the source text and the pseudo-language do not.
+            bool translated = L.Language.Tier == LanguageTier.Full || L.Language.Tier == LanguageTier.Partial;
+            int systemRows = 6 + (languages.Count > 1 ? 1 : 0) + (translated ? 1 : 0);
             LibrarySettingRows.Section system = _rows.AddSection(content, L.T("系统"), systemRows, RightColumn, 0f, 0f);
             if (languages.Count > 1) AddLanguageRow(system, overlay, languages);
+            if (translated) _rows.AddLink(system, L.T("改进翻译"), () => "GitHub", OpenTranslationIssue);
             int[] limits = FramerateUtility.SupportedLimits;
             var limitLabels = new List<string>(limits.Length);
             foreach (int limit in limits)
@@ -497,6 +501,11 @@ namespace OpenSekai.App.UI
                 value => { _localSettings.ShowServerSupportHints = value; SaveLocal(); });
             SetContentRows(content, 4, systemRows);
         }
+
+        // The 翻译问题 issue form, with the language and the version filled in.
+        private static void OpenTranslationIssue() =>
+            Application.OpenURL(TRANSLATION_ISSUE_URL + "&language=" + Uri.EscapeDataString(L.Language.Code)
+                + "&version=" + Uri.EscapeDataString(Application.version));
 
         private void AddLanguageRow(LibrarySettingRows.Section section, RectTransform overlay, List<LanguageInfo> languages)
         {

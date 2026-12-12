@@ -7,8 +7,8 @@
 #   pwsh -File Tools/l10n-translate.ps1 status                          # what is left per language, and the runs
 #   pwsh -File Tools/l10n-translate.ps1 prepare -Languages en,ja        # cut batches into Tools/l10n/runs/<run>
 #   pwsh -File Tools/l10n-translate.ps1 prepare -Glossary -Languages en # fill empty cells of the glossary instead
-#   pwsh -File Tools/l10n-translate.ps1 translate -Run <run>            # Codex translates; 'fable' batches only get prompts
-#   pwsh -File Tools/l10n-translate.ps1 review -Run <run>               # Antigravity reviews; 'fable' batches only get prompts
+#   pwsh -File Tools/l10n-translate.ps1 translate -Run <run>            # Codex translates; subagent batches only get prompts
+#   pwsh -File Tools/l10n-translate.ps1 review -Run <run>               # Antigravity reviews; subagent batches only get prompts
 #   pwsh -File Tools/l10n-translate.ps1 issues -Run <run>               # issues.md and decisions.json for the arbiter
 #   pwsh -File Tools/l10n-translate.ps1 apply -Run <run>                # write the PO files (or the glossary)
 #
@@ -49,6 +49,12 @@ if ($Only) { $Only = @($Only -split ',' | ForEach-Object Trim | Where-Object { $
 foreach ($tier in $config.tiers.Keys) {
     if ($config.translator[$tier].model -eq $config.reviewer[$tier]) { Write-Warning "tier ${tier}: the translator also reviews its own work; see docs/operations/l10n-translation-workflow.md" }
 }
+
+# Models named like a Claude Code subagent model run as subagents that the main session starts; the script
+# only writes their prompts and checks what they write.
+$subagentModels = @{ 'fable' = 'Fable 5.2'; 'opus' = 'Opus 5.5'; 'sonnet' = 'Sonnet 5.5'; 'haiku' = 'Haiku 5.5' }
+
+function Test-Subagent([string]$Model) { $subagentModels.ContainsKey($Model) }
 
 $utf8 = [System.Text.UTF8Encoding]::new($false)
 $languageNames = @{
@@ -157,10 +163,12 @@ function Test-UnifiedHit($Rule, [string]$Text) {
     $Rule.Regex.IsMatch($Text)
 }
 
+# A Latin word stands on its own when no Latin letter or digit touches it: Korean particles and Japanese
+# kana attach directly (Ranked로, PERFECTを), and .NET counts those as word characters too.
 function Test-KeepToken([string]$Text, [string]$Token) {
     $pattern = [regex]::Escape($Token)
-    if ($Token -match '^\w') { $pattern = "(?<![\w])$pattern" }
-    if ($Token -match '\w$') { $pattern = "$pattern(?![\w])" }
+    if ($Token -match '^\w') { $pattern = "(?<![A-Za-z0-9_])$pattern" }
+    if ($Token -match '\w$') { $pattern = "$pattern(?![A-Za-z0-9_])" }
     [regex]::IsMatch($Text, $pattern)
 }
 
@@ -251,6 +259,10 @@ function Test-Translation($Item, [string[]]$Strings, [string]$Language, $Gloss) 
     $entry = New-PoEntry $context $Item.source $plural
     $entry.Strings = $Strings
     foreach ($err in (Test-PoTranslations -Entries @($entry) -Name 'x').Errors) { $hard.Add(($err -replace '(?s)^x: ".*?"( \(.*?\))?: ', '')) }
+    # French translators reach for the narrow no-break space before : and inside « »; the fonts are not
+    # checked for it and batches mixed it with plain spaces, so only the spaces the source has are allowed.
+    $odd = [regex]::Matches(($Strings -join ''), '[    ​ ]') | ForEach-Object { 'U+{0:X4}' -f [int][char]$_.Value } | Sort-Object -Unique
+    if ($odd -and !(@($Item.source, $plural) -join '').Contains([char]0x00A0)) { $hard.Add("译文里有特殊空格（$($odd -join '、')），只能用普通空格") }
 
     $source = (@($Item.source, $plural) | Where-Object { $_ }) -join "`n"
     foreach ($rule in $Gloss.Unified) {
@@ -658,9 +670,9 @@ function Invoke-Translate {
     $timeout = [int]$config.timeoutMinutes
     $pending = @(Get-Batches $info | Where-Object { $Force -or !(Test-Path -LiteralPath (Join-Path $info.Path "translate/$($_.name).json")) })
     if (!$pending) { Write-Host 'Every batch is translated already (-Force to redo).'; return }
-    $byFable = @($pending | Where-Object { $config.translator[$_.tier].model -eq 'fable' })
-    $byCodex = @($pending | Where-Object { $config.translator[$_.tier].model -ne 'fable' })
-    if ($byFable) { Invoke-FableTranslate $info $gloss $byFable }
+    $bySubagent = @($pending | Where-Object { Test-Subagent $config.translator[$_.tier].model })
+    $byCodex = @($pending | Where-Object { !(Test-Subagent $config.translator[$_.tier].model) })
+    if ($bySubagent) { Invoke-SubagentTranslate $info $gloss $bySubagent }
     if (!$byCodex) { return }
 
     $codex = Resolve-Codex
@@ -734,12 +746,12 @@ function Invoke-Translate {
     }
 }
 
-# Batches whose translator is Fable 5.2 run as Claude Code subagents, which this script cannot start. Each
+# Batches whose translator is a Claude model run as Claude Code subagents, which this script cannot start. Each
 # call checks what the subagents have written and prints the work still to do: the batch prompt when
 # translate/<batch>.raw.txt is missing, or, after a failed check, a retry prompt with only the failed
 # entries, answered in translate/<batch>.retry.raw.txt and merged on the next call. A batch that still
 # fails after the retry is kept when it is usable, as with Codex.
-function Invoke-FableTranslate($Info, $Gloss, $Batches) {
+function Invoke-SubagentTranslate($Info, $Gloss, $Batches) {
     $pairs = [System.Collections.Generic.List[string]]::new()
     foreach ($batch in $Batches) {
         $dir = Join-Path $Info.Path 'translate'
@@ -785,7 +797,8 @@ function Invoke-FableTranslate($Info, $Gloss, $Batches) {
         $pairs.Add("$([IO.Path]::GetRelativePath($root, $retryPrompt)) -> $([IO.Path]::GetRelativePath($root, $retryRaw))")
     }
     if ($pairs.Count) {
-        Write-Host "These batches are for Fable 5.2 subagents (Claude Code); run translate again once they have written:"
+        $models = @($Batches | ForEach-Object { $subagentModels[$config.translator[$_.tier].model] } | Sort-Object -Unique) -join ', '
+        Write-Host "These batches are for $models subagents (Claude Code); run translate again once they have written:"
         $pairs | ForEach-Object { Write-Host "  $_" }
     }
 }
@@ -800,7 +813,7 @@ function Invoke-Review {
     if ($untranslated) { Write-Warning "$untranslated batches are not translated yet and are left out" }
 
     $agyJobs = [System.Collections.Generic.List[object]]::new()
-    $fable = [System.Collections.Generic.List[string]]::new()
+    $subagent = [System.Collections.Generic.List[string]]::new()
     foreach ($batch in $batches) {
         $output = Join-Path $info.Path "review/$($batch.name).json"
         if ((Test-Path -LiteralPath $output) -and !$Force) { continue }
@@ -809,8 +822,8 @@ function Invoke-Review {
         $promptPath = Join-Path $info.Path "review/$($batch.name).prompt.md"
         Write-Utf8 $promptPath (Format-ReviewPrompt $batch $items $translations $gloss)
         $reviewer = $config.reviewer[$batch.tier]
-        if ($reviewer -eq 'fable') {
-            $fable.Add("$([IO.Path]::GetRelativePath($root, $promptPath)) -> $([IO.Path]::GetRelativePath($root, $output))")
+        if (Test-Subagent $reviewer) {
+            $subagent.Add("$([IO.Path]::GetRelativePath($root, $promptPath)) -> $([IO.Path]::GetRelativePath($root, $output))")
         } else {
             $agyJobs.Add([pscustomobject]@{ Name = $batch.name; Model = $reviewer; Prompt = (Get-Content -LiteralPath $promptPath -Raw -Encoding utf8); Output = $output; Log = (Join-Path $info.Path "review/$($batch.name).log") })
         }
@@ -836,7 +849,8 @@ function Invoke-Review {
             try {
                 $event = $final | ConvertFrom-Json -AsHashtable
                 if ($event.result.status -ne 'SUCCESS') { throw "status $($event.result.status): $($event.result.error)" }
-                $parsed = Read-ModelJson $event.result.response
+                # The schema-checked object; the text response can repeat it (Gemini 4 Hydrogen prints it twice).
+                $parsed = if ($event.result.structured_output) { $event.result.structured_output } else { Read-ModelJson $event.result.response }
                 if ($null -eq $parsed.issues) { throw 'no issues array' }
                 Write-Json $result.Output $parsed
                 Write-Host "  $($result.Name)：$(@($parsed.issues).Count) issues"
@@ -845,9 +859,10 @@ function Invoke-Review {
             }
         }
     }
-    if ($fable.Count) {
-        Write-Host "These batches are for Fable 5.2 subagents (Claude Code). Give each subagent one or more of these lines:"
-        $fable | ForEach-Object { Write-Host "  $_" }
+    if ($subagent.Count) {
+        $models = @($batches | ForEach-Object { $config.reviewer[$_.tier] } | Where-Object { Test-Subagent $_ } | Sort-Object -Unique | ForEach-Object { $subagentModels[$_] }) -join ', '
+        Write-Host "These batches are for $models subagents (Claude Code). Give each subagent one or more of these lines:"
+        $subagent | ForEach-Object { Write-Host "  $_" }
     }
 }
 

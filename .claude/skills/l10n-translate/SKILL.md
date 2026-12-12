@@ -1,13 +1,13 @@
 ---
 name: l10n-translate
-description: 用多模型工作流翻译界面文案：一档（英日）由 Codex 的 GPT-6.3 Astra 翻译、Fable 5.2 子代理审查，二档由 Fable 5.2 子代理翻译、Gemini 4 Carbon 审查，主会话裁决后写回 PO 文件或多语言术语表。用户要求翻译新文案、补齐某种语言、处理 fuzzy 条目、定术语表译法，或问「翻译工作流怎么跑」时使用。只改一两条译文时直接编辑 PO，不用它。
+description: 用多模型工作流翻译界面文案：一档（英日）由 Codex 的 GPT-6.3 Astra 翻译、Fable 5.2 子代理审查，二档由 Opus 5.5 子代理翻译、Gemini 4 Hydrogen 审查，主会话裁决后写回 PO 文件或多语言术语表。用户要求翻译新文案、补齐某种语言、处理 fuzzy 条目、定术语表译法，或问「翻译工作流怎么跑」时使用。只改一两条译文时直接编辑 PO，不用它。
 ---
 
 # 翻译界面文案
 
 流程、模型分配的依据和每一步产出的文件见 `docs/operations/l10n-translation-workflow.md`，先读它。这里只写主会话怎么驱动。
 
-你（主会话）是编排者和裁决者：跑脚本，派 Fable 子代理翻译（二档）和审查（一档），读问题清单做决定。不要自己重写整批译文。
+你（主会话）是编排者和裁决者：跑脚本，派 Opus 子代理翻译（二档）、Fable 子代理审查（一档），读问题清单做决定。不要自己重写整批译文。
 
 ## 步骤
 
@@ -20,9 +20,9 @@ description: 用多模型工作流翻译界面文案：一档（英日）由 Cod
    - 二档语言缺英文参考：先把英语做完。
 4. **翻译**：`translate -Run <run>`。
    - Codex 批次（一档）由脚本直接跑完，GPT-6.2 Astra 时每批约用 ChatGPT Plus 五小时额度的 9%，一个窗口最多排 9 批左右；GPT-6.3 Astra 发布初期有 3 倍额度，可以多排。重试后仍失败的看 `translate/<批次>.log` 和 `.problems.txt`，常见原因是额度用完或超时，稍后用 `-Only <批次>` 重跑。
-   - Fable 批次（二档）脚本只打印「提示词 -> 输出」的路径对。按下面「Fable 子代理的提示词」开子代理（每个处理 1–2 批，150 条一批的提示词约 40k token），全部写完后**再跑一次** `translate`：脚本检查输出，通过的定稿；不通过的条目生成 `.retry.prompt.md`（只含失败条目和问题清单）并打印路径对，再开一轮子代理写 `.retry.raw.txt`，然后再跑一次 `translate` 合并。
-   - Fable 批次不要加 `-Force`，否则会删掉已定稿的译文。
-5. **审查**：`review -Run <run>`。Gemini 批次由脚本直接跑完。Fable 批次脚本只打印「提示词 -> 输出」的路径对，你为它们开子代理：
+   - 子代理批次（二档，Opus）脚本只打印「提示词 -> 输出」的路径对。按下面「子代理的提示词」开子代理（每个处理 1–2 批，150 条一批的提示词约 40k token），全部写完后**再跑一次** `translate`：脚本检查输出，通过的定稿；不通过的条目生成 `.retry.prompt.md`（只含失败条目和问题清单）并打印路径对，再开一轮子代理写 `.retry.raw.txt`，然后再跑一次 `translate` 合并。
+   - 子代理批次不要加 `-Force`，否则会删掉已定稿的译文。
+5. **审查**：`review -Run <run>`。Gemini 批次由脚本直接跑完。子代理批次（一档，Fable）脚本只打印「提示词 -> 输出」的路径对，你为它们开子代理：
    - 开子代理的方式同第 4 步，提示词用下面的审查模板。一个子代理处理 1–2 个批次。
    - 全部完成后再跑一次 `review -Run <run>`，确认没有缺的输出。
 6. **收集问题**：`issues -Run <run>`，读 `issues.md`，在 `decisions.json` 里把每条的 `decision` 从 `pending` 改成：
@@ -36,9 +36,9 @@ description: 用多模型工作流翻译界面文案：一档（英日）由 Cod
    - 把 `source-issues.md` 里的中文原文问题列给用户，由改代码的人决定是否修改原文；原文一改，下次抽取时这些条目会变成 fuzzy，再走一遍。
 8. **汇报**：每种语言写回了几条、裁决了几条、推翻了审查者几条，以及原文问题清单。不要提交，等用户决定。
 
-## Fable 子代理的提示词
+## 子代理的提示词
 
-开法：`Agent` 工具，`model: "fable"`，`subagent_type: "general-purpose"`，`run_in_background: true`，同一轮的子代理在同一条消息里发出。子代理写出的文件由脚本检查，主会话不用先读。
+开法：`Agent` 工具，`model` 取 `workflow.json` 里这一环节的模型（二档翻译 `"opus"`，一档审查 `"fable"`），`subagent_type: "general-purpose"`，`run_in_background: true`，同一轮的子代理在同一条消息里发出。子代理写出的文件由脚本检查，主会话不用先读。
 
 翻译（输出路径是 `translate/<批次>.raw.txt`）：
 

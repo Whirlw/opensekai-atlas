@@ -12,7 +12,11 @@ namespace OpenSekai.Tests.EditMode.Localization
     public class LocalizationFilesTests
     {
         [TearDown]
-        public void TearDown() => L.Reset();
+        public void TearDown()
+        {
+            L.Reset();
+            Languages.ResetOffered();
+        }
 
         [Test]
         public void EveryTranslatedLanguageHasAFileThatParsesCleanly()
@@ -30,15 +34,34 @@ namespace OpenSekai.Tests.EditMode.Localization
         }
 
         [Test]
+        public void EveryShippedLanguageLoadsAndTranslatesTheInterface()
+        {
+            foreach (LanguageInfo language in Languages.Offered(false))
+            {
+                if (language.Tier == LanguageTier.Source) continue;
+                Assert.That(LocalizationStartup.Apply(language.Code).Code, Is.EqualTo(language.Code));
+                Assert.That(L.T("设置"), Is.Not.EqualTo("设置"), language.Code);
+                string plural = L.N("需要 {0} 个数值", "需要 {0} 个数值", 3, 3);
+                Assert.That(plural, Does.Contain("3").And.Not.EqualTo("需要 3 个数值"), language.Code);
+            }
+        }
+
+        [Test]
         public void TheLoaderSwitchesToTheSavedLanguageWhenItIsOffered()
         {
             Assert.That(LocalizationStartup.Development, Is.True, "the editor counts as a development build");
             Assert.That(LocalizationStartup.Apply(Languages.PSEUDO).Code, Is.EqualTo(Languages.PSEUDO));
             Assert.That(L.T("设置"), Does.StartWith("[设置 "));
 
-            // A language that is not offered yet leads back to the source language.
-            Assert.That(LocalizationStartup.Apply("ja").Tier, Is.EqualTo(LanguageTier.Source));
-            Assert.That(L.T("设置"), Is.EqualTo("设置"));
+            Assert.That(LocalizationStartup.Apply("ja").Code, Is.EqualTo("ja"));
+            Assert.That(L.T("设置"), Is.EqualTo("設定"));
+
+            Assert.That(LocalizationStartup.Apply("ko").Code, Is.EqualTo("ko"));
+            Assert.That(L.T("设置"), Is.EqualTo("설정"));
+
+            // A language that is not offered is passed over for the system's, English or the source language.
+            Languages.Offer("ko", false);
+            Assert.That(LocalizationStartup.Apply("ko").Code, Is.Not.EqualTo("ko"));
         }
 
         [Test]

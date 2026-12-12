@@ -88,8 +88,8 @@ namespace OpenSekai.App.UI
         /// <summary>The slot's name, for as many slots as <see cref="Medal.SLOTS"/> has.</summary>
         internal static string Slot(int slot) => slot >= 0 && slot < _slots.Length ? L.T(_slots[slot]) : L.T("第 {0} 块", slot + 1);
 
-        /// <summary>"段位奖牌" or "成就奖牌" beside a medal in a list: only where it came from, not its tier or rarity.</summary>
-        internal static string Describe(Medal medal) => medal.Kind == MedalKind.Dan ? L.T("段位奖牌") : L.T("成就奖牌");
+        /// <summary>"段位牌" or "成就奖牌" beside a medal in a list: only where it came from, not its tier or rarity.</summary>
+        internal static string Describe(Medal medal) => medal.Kind == MedalKind.Dan ? L.T("段位牌") : L.T("成就奖牌");
 
         /// <summary>The medal's text with its grade, as a toast names it.</summary>
         internal static string Name(Medal medal)

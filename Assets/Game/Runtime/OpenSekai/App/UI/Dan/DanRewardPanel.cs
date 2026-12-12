@@ -78,7 +78,7 @@ namespace OpenSekai.App.UI
             _medal.Shine(0.25f);
             _name.text = L.T("奖牌「{0}」", MedalCopy.Name(medal));
             // L10N: {0} is the medal's tier (铜, 银, 金…).
-            _note.text = L.T("{0}段位奖牌，可以佩戴在个人信息页和首页", MedalCopy.Tier(dan.Tier));
+            _note.text = L.T("{0}段位牌，可以佩戴在个人信息页和首页", MedalCopy.Tier(dan.Tier));
 
             _footer.color = HomeTheme.Colors.WithAlpha(look.Color, 30);
             _footerIcon.color = look.Color;

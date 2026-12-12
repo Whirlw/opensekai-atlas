@@ -140,7 +140,7 @@ namespace OpenSekai.MaterialPacks
                 }
                 if (group.TryGetValue("layout", out var layout))
                 {
-                    if (result.Category != "combo" || layout is not JObject obj) throw Error(layout, L.T("需要 连击布局对象"));
+                    if (result.Category != "combo" || layout is not JObject obj) throw Error(layout, L.T("需要连击布局对象"));
                     Fields(obj, "position", "scale", "digitsPosition", "burstPosition", "glowPosition");
                     result.Layout = new MaterialComboLayout { Position = Pair(obj, "position"), Scale = Pair(obj, "scale"),
                         DigitsPosition = Pair(obj, "digitsPosition"), BurstPosition = Pair(obj, "burstPosition"), GlowPosition = Pair(obj, "glowPosition") };
@@ -149,7 +149,7 @@ namespace OpenSekai.MaterialPacks
                 // A combo group may carry only a layout, with no "slots" key at all (X-C8).
                 var slots = group["slots"] as JObject;
                 if (group["slots"] != null && slots == null || slots?.HasValues != true && result.Layout == null)
-                    throw Error(group, L.T("需要槽位或 连击布局"));
+                    throw Error(group, L.T("需要槽位或连击布局"));
                 foreach (var property in slots?.Properties() ?? Enumerable.Empty<JProperty>())
                 {
                     if (result.Category != "audio")

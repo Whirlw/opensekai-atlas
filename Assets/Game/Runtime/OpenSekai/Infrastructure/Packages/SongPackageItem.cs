@@ -38,7 +38,7 @@ namespace OpenSekai.Infrastructure.Packages
 			{
 				if (!HasManifest)
 				{
-					return L.T("缺少配置");
+					return L.T("缺少清单");
 				}
 				if (!HasScore)
 				{

@@ -313,7 +313,7 @@ namespace OpenSekai.App.UI
             if (string.IsNullOrEmpty(_summary.RecentTitle))
             {
                 _recentCaption.text = _summary.PackageCount == 0 ? L.T("支持 ZIP / OSKP 曲包与文件夹") : L.T("还没有游玩记录");
-                _recentTitle.text = _summary.PackageCount == 0 ? L.T("从右上角的“导入”开始") : L.T("挑一首，开始第一次演奏");
+                _recentTitle.text = _summary.PackageCount == 0 ? L.T("从右上角的「导入」开始") : L.T("挑一首，开始第一次演奏");
                 _recentTitle.color = LibraryTheme.Colors.TextSecondary;
             }
             else

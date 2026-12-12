@@ -15,6 +15,7 @@ using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
 using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Live.Simulation;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
 using Sekai;
@@ -42,6 +43,8 @@ namespace OpenSekai.Tests.PlayMode
         [OneTimeSetUp]
         public void UseScratchHistory()
         {
+            // The checks below read the source text; a runner whose system language is offered would boot in it.
+            LocalizationStartup.Pin(Languages.SOURCE);
             _previousHistory = CustomMusicScorePlayHistoryStorage.RankingOverride;
             _historyRoot = Path.Combine(Path.GetTempPath(), "OpenSekai-SmokeHistory-" + System.Guid.NewGuid().ToString("N"));
             CustomMusicScorePlayHistoryStorage.Ranking = new RankingHistory(
@@ -51,6 +54,7 @@ namespace OpenSekai.Tests.PlayMode
         [OneTimeTearDown]
         public void RestorePlayerHistory()
         {
+            LocalizationStartup.Unpin();
             CustomMusicScorePlayHistoryStorage.RankingOverride = _previousHistory;
             if (Directory.Exists(_historyRoot)) Directory.Delete(_historyRoot, true);
         }

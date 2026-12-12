@@ -78,7 +78,7 @@ namespace OpenSekai.Infrastructure.Packages
                 return new RankCheck(RankCheckOutcome.RetryLater, L.N("刚收到服务器响应，请 {0} 分钟后再试", "刚收到服务器响应，请 {0} 分钟后再试",
                     (long)Math.Ceiling((next - now).TotalMinutes)));
             if (!_active.Add(key))
-                return new RankCheck(RankCheckOutcome.RetryLater, L.T("正在核验 Ranked 状态"));
+                return new RankCheck(RankCheckOutcome.RetryLater, L.T("正在核验 Ranked 状态…"));
             _refreshAfter.Remove(key);
             // Only an answer from the server starts the wait; a local file that could not be read, or a
             // network that failed, can be retried at once, and the message says which it was (X-C9).

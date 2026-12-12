@@ -236,7 +236,7 @@ msgid "templateSet 仅适用于 hitFx 组，可选 1 或 2"
 msgstr "templateSet is only valid for hitFx sets and must be 1 or 2"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "需要 连击布局对象"
+msgid "需要连击布局对象"
 msgstr "A combo layout object is required"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
@@ -244,7 +244,7 @@ msgid "连击布局数值越界"
 msgstr "Combo layout values are out of range"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "需要槽位或 连击布局"
+msgid "需要槽位或连击布局"
 msgstr "Slots or a combo layout are required"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
@@ -922,7 +922,7 @@ msgid "已有文件选择操作正在进行。"
 msgstr "The file picker is already open."
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
-msgid "没有可用的系统文件选择器，请在系统设置中启用“文件”应用"
+msgid "没有可用的系统文件选择器，请在系统设置中启用「文件」应用"
 msgstr "The system file picker is unavailable. Enable the \"Files\" app in your device settings."
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
@@ -2338,7 +2338,7 @@ msgid "第 {0} 首的链接无法识别，请使用谱面的分享链接"
 msgstr "Unrecognized link for song {0}. Use the chart's share link."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
-msgid "无法识别 OpenSekai 段位分享文本的版本"
+msgid "无法识别 Open Sekai 段位分享文本的版本"
 msgstr "Unrecognized Open Sekai course share text version."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
@@ -2818,7 +2818,7 @@ msgstr "Course Reward"
 #. {0} is the medal's tier (铜, 银, 金…).
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanRewardPanel.cs
 #, csharp-format
-msgid "{0}段位奖牌，可以佩戴在个人信息页和首页"
+msgid "{0}段位牌，可以佩戴在个人信息页和首页"
 msgstr "Equip this {0} course medal to show it on your Profile and Home screen."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanRewardPanel.cs
@@ -3248,7 +3248,7 @@ msgid "还没有游玩记录"
 msgstr "No plays yet"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
-msgid "从右上角的“导入”开始"
+msgid "从右上角的「导入」开始"
 msgstr "Tap \"Import\" at the top right to start."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
@@ -3871,7 +3871,7 @@ msgid "忽略谱面里的变速，音符匀速下落"
 msgstr "Notes scroll at a constant speed, ignoring speed changes in the chart."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
-msgid "出现非 Perfect 判定就立即重试 · 再点一次关闭"
+msgid "出现非 PERFECT 判定就立即重试 · 再点一次关闭"
 msgstr "Retry instantly on any judgment below PERFECT · Tap again to turn off"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
@@ -4307,6 +4307,10 @@ msgid "系统"
 msgstr "System"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "改进翻译"
+msgstr "Improve Translation"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "帧率上限"
 msgstr "FPS Limit"
 
@@ -4477,7 +4481,7 @@ msgstr "Import Package"
 msgid "支持 .zip 与 .oskp 文件"
 msgstr "Supports .zip and .oskp files."
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
 msgid "正在核验 Ranked 状态…"
 msgstr "Checking Ranked status…"
 
@@ -4700,7 +4704,7 @@ msgid "第 {0} 块"
 msgstr "Slot {0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalLook.cs
-msgid "段位奖牌"
+msgid "段位牌"
 msgstr "Course Medal"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalLook.cs
@@ -5481,7 +5485,7 @@ msgid "声音 关"
 msgstr "Sound Off"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemoView.cs
-msgid "正在更新演示"
+msgid "正在更新演示…"
 msgstr "Updating demo…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDemoView.cs
@@ -7127,12 +7131,12 @@ msgstr "Your timing is on target. No need to adjust Judgment Offset."
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultTimingView.cs
 #, csharp-format
 msgid "整体偏晚 {0} ms，可在设置 → 判定 → 详细设置中调大判定延迟"
-msgstr "You're {0} ms late on average. Try increasing Judgment Offset in Settings → Judgment → Advanced Settings."
+msgstr "You're {0} ms late on average. Try increasing Judgment Offset in Settings → Judgment → Fine-Tune in Preview."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultTimingView.cs
 #, csharp-format
 msgid "整体偏早 {0} ms，可在设置 → 判定 → 详细设置中调小判定延迟"
-msgstr "You're {0} ms early on average. Try decreasing Judgment Offset in Settings → Judgment → Advanced Settings."
+msgstr "You're {0} ms early on average. Try decreasing Judgment Offset in Settings → Judgment → Fine-Tune in Preview."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
 msgid "网站或 Sonolus 服务器地址均可，也可粘贴谱面分享链接、sonolus:// 链接"
@@ -8340,10 +8344,6 @@ msgstr "The NextRUSH+ chart file exceeds the size limit."
 msgid "NextRUSH+ 解压后的谱面超过大小限制。"
 msgstr "The decompressed NextRUSH+ chart exceeds the size limit."
 
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
-msgid "、"
-msgstr ","
-
 #. {0} is the archetype's name in the chart, e.g. #STAGE_SPIN.
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs
 #, csharp-format
@@ -8592,10 +8592,6 @@ msgstr[0] "The server just responded. Try again in {0} minute."
 msgstr[1] "The server just responded. Try again in {0} minutes."
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
-msgid "正在核验 Ranked 状态"
-msgstr "Checking Ranked status…"
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
 msgid "无法读取本地谱面文件"
 msgstr "Can't read the local chart file"
 
@@ -8825,7 +8821,7 @@ msgid "曲包文件不完整。"
 msgstr "A file in the package is incomplete."
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageItem.cs
-msgid "缺少配置"
+msgid "缺少清单"
 msgstr "Missing manifest"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageItem.cs
@@ -10010,6 +10006,15 @@ msgstr "Soon"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "The chart contains a loop in its note connections."
+
+#~ msgid "、"
+#~ msgstr ","
+
+#~ msgid "正在核验 Ranked 状态"
+#~ msgstr "Checking Ranked status…"
+
+#~ msgid "缺少配置"
+#~ msgstr "Missing manifest"
 
 #~ msgid "，"
 #~ msgstr ","

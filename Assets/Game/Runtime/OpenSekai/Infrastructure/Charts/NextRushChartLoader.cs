@@ -60,11 +60,11 @@ namespace OpenSekai.Infrastructure.Charts
         internal static RuntimeChartDefinition Load(NextRushChart source, ChartConversionSettings config, bool showPair, bool isMirror)
         {
             var compatibility = NextRushCompatibility.Analyze(source);
-            if (compatibility.InvalidData.Count > 0) throw Invalid(string.Join(L.T("、"), compatibility.InvalidData.Take(8)));
+            if (compatibility.InvalidData.Count > 0) throw Invalid(string.Join(Punctuation.ListSeparator, compatibility.InvalidData.Take(8)));
             var stage = compatibility.Archetypes.FirstOrDefault(a => a.Status == NextRushEntityStatus.Unsupported);
             // L10N: {0} is the archetype's name in the chart, e.g. #STAGE_SPIN.
             if (stage.Archetype != null) throw Unsupported(L.T("动态舞台（{0}）", stage.Archetype));
-            if (compatibility.UnsupportedFeatures.Count > 0) throw Unsupported(string.Join(L.T("、"), compatibility.UnsupportedFeatures.Take(8)));
+            if (compatibility.UnsupportedFeatures.Count > 0) throw Unsupported(string.Join(Punctuation.ListSeparator, compatibility.UnsupportedFeatures.Take(8)));
             return new Builder(source, config, showPair, isMirror).Build(compatibility);
         }
 

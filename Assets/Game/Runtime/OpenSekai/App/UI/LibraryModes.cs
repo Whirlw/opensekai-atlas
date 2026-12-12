@@ -66,7 +66,7 @@ namespace OpenSekai.App.UI
             LibraryMode.Auto => L.T("由系统完成整首演奏，用来观看谱面"),
             LibraryMode.Practice => L.T("全曲练习，可调整倍速和进度"),
             LibraryMode.ConstantScroll => L.T("忽略谱面里的变速，音符匀速下落"),
-            LibraryMode.Perfect => L.T("出现非 Perfect 判定就立即重试 · 再点一次关闭"),
+            LibraryMode.Perfect => L.T("出现非 PERFECT 判定就立即重试 · 再点一次关闭"),
             _ => Enabled(LibraryMode.Death)
                 ? L.T("断连时立即失败 · 再点一次切到「{0}」", Title(LibraryMode.Perfect))
                 : L.T("断连时立即失败")
