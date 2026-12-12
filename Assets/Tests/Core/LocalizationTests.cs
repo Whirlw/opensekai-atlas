@@ -305,6 +305,44 @@ namespace OpenSekai.Tests.Core
             Assert.That(L.T(string.Empty), Is.Empty);
         }
 
+        // ---------------------------------------------------------------- Japanese line breaks
+
+        private const string BREAK = "​";
+
+        [TestCase("設定を変更してください。", "設定を|変更してください。")]
+        [TestCase("ライフを引き継いで複数の曲に連続挑戦", "ライフを|引き継いで|複数の|曲に|連続挑戦")]
+        [TestCase("取り消しました。次のプレイから反映されます", "取り消しました。|次の|プレイから|反映されます")]
+        [TestCase("「段位を貼り付け」を開いて確認", "「段位を|貼り付け」を|開いて|確認")]
+        [TestCase("曲間休憩（秒）", "曲間休憩|（秒）")]
+        [TestCase("あと{1}ポイント", "あと|{1}ポイント")]
+        [TestCase("アイコン・テーマ・動く背景", "アイコン・|テーマ・|動く背景")]
+        [TestCase("<b>設定</b>を<color=#FFF>変更</color>", "<b>設定</b>を<color=#FFF>|変更</color>")]
+        [TestCase("全曲でPERFECT率99%以上", "全曲でPERFECT率99%以上")]
+        public void JapaneseIsMarkedBetweenPhrases(string text, string marked)
+        {
+            Assert.That(JapaneseLineBreaks.Mark(text), Is.EqualTo(marked.Replace("|", BREAK)));
+        }
+
+        [Test]
+        public void OnlyTheJapaneseCatalogIsMarked()
+        {
+            const string TEXT = "设定后请重试";
+            var files = new Dictionary<string, string>
+            {
+                ["ja"] = HEADER + "msgid \"" + TEXT + "\"\nmsgstr \"設定してから再試行してください\"\n",
+                ["en"] = HEADER + "msgid \"" + TEXT + "\"\nmsgstr \"Set it, then try again\"\n",
+                ["zh-Hant"] = HEADER + "msgid \"" + TEXT + "\"\nmsgstr \"設定後請重試\"\n",
+            };
+
+            Load("ja", files);
+            Assert.That(L.T(TEXT), Is.EqualTo("設定してから" + BREAK + "再試行してください"));
+            Assert.That(Punctuation.ListSeparator, Is.EqualTo("、" + BREAK));
+            Assert.That(Punctuation.Sentences("一。", "二。"), Is.EqualTo("一。" + BREAK + "二。"));
+            Load("zh-Hant", files);
+            Assert.That(L.T(TEXT), Is.EqualTo("設定後請重試"));
+            Assert.That(Punctuation.ListSeparator, Is.EqualTo("、"));
+        }
+
         private static void Load(string code, Dictionary<string, string> files)
         {
             L.Load(Languages.Find(code), language => files.TryGetValue(language, out string text) ? text : null);

@@ -110,6 +110,36 @@ namespace OpenSekai.Tests.EditMode.Localization
         }
 
         [Test]
+        public void JapaneseWrapsOnlyBetweenPhrases()
+        {
+            const string SENTENCE = "ライフを引き継いで複数の曲に連続挑戦します。最後の曲を終えた時点でライフが残っていれば合格です。";
+            var root = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                LocalizationStartup.Pin("ja");
+                TextMeshProUGUI label = LibraryWidgets.Label("Note", root.transform, JapaneseLineBreaks.Mark(SENTENCE), 24f, Color.white);
+                label.textWrappingMode = TextWrappingModes.Normal;
+                label.rectTransform.sizeDelta = new Vector2(230f, 600f);
+                label.ForceMeshUpdate(true, true);
+
+                TMP_TextInfo info = label.textInfo;
+                Assert.That(info.lineCount, Is.GreaterThanOrEqualTo(4), "the label is narrow enough to wrap");
+                for (int line = 1; line < info.lineCount; line++)
+                {
+                    int index = info.characterInfo[info.lineInfo[line].firstCharacterIndex].index;
+                    // The mark ends the line before or starts this one.
+                    bool atMark = label.text[index] == JapaneseLineBreaks.BREAK || label.text[index - 1] == JapaneseLineBreaks.BREAK;
+                    Assert.That(atMark, Is.True, "line " + line + " starts inside a phrase: " + label.text.Substring(index));
+                }
+
+                LocalizationStartup.Pin("zh-Hant");
+                Assert.That(TMP_Settings.linebreakingRules.followingCharacters.Contains('曲'), Is.False, "Chinese breaks anywhere");
+                Assert.That(TMP_Settings.linebreakingRules.followingCharacters.Contains('ー'), Is.True, "the list's own marks stay");
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
         public void JapaneseClosingMarksNeverStartALine()
         {
             TMP_Settings.LoadLinebreakingRules();

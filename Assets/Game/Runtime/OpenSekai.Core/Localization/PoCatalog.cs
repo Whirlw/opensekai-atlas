@@ -39,6 +39,20 @@ namespace OpenSekai.Shared.Localization
         /// <summary>The translated forms of <paramref name="id"/> in <paramref name="context"/> (null for none).</summary>
         public bool TryGet(string context, string id, out string[] forms) => _entries.TryGetValue(Key(context, id), out forms);
 
+        /// <summary>A copy with every translated form passed through <paramref name="map"/>.</summary>
+        internal PoCatalog Map(Func<string, string> map)
+        {
+            var entries = new Dictionary<string, string[]>(_entries.Count, StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string[]> entry in _entries)
+            {
+                var forms = new string[entry.Value.Length];
+                for (int i = 0; i < forms.Length; i++) forms[i] = map(entry.Value[i]);
+                entries.Add(entry.Key, forms);
+            }
+
+            return new PoCatalog(entries, Errors);
+        }
+
         internal static string Key(string context, string id) =>
             string.IsNullOrEmpty(context) ? id : context + CONTEXT_SEPARATOR + id;
 

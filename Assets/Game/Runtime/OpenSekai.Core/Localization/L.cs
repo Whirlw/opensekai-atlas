@@ -69,6 +69,8 @@ namespace OpenSekai.Shared.Localization
                     PoCatalog catalog = PoCatalog.Parse(text);
                     if (text == null) RaiseWarned("No translation file for " + next.Code + ".");
                     foreach (string error in catalog.Errors) RaiseWarned(next.Code + ".po " + error);
+                    // Japanese wraps between phrases, which only the text itself can show (JapaneseLineBreaks).
+                    if (JapaneseLineBreaks.AppliesTo(next)) catalog = catalog.Map(JapaneseLineBreaks.Mark);
                     languages.Add(next);
                     catalogs.Add(catalog);
                 }

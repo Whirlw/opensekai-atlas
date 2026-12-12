@@ -63,8 +63,9 @@ namespace OpenSekai.Shared.Localization
             if (language != L.Language) L.Load(language, Read);
             // Also when the language stays: an editor play session can start with the last one's fonts linked.
             LanguageFonts.Relink();
-            // Korean breaks between words, as Latin text does; the other CJK languages between characters.
+            // Korean breaks between words, as Latin text does; Japanese between phrases; Chinese between characters.
             TMP_Settings.useModernHangulLineBreakingRules = language.Code == "ko";
+            PhraseLineBreaking.Use(JapaneseLineBreaks.AppliesTo(language));
         }
 
         /// <summary>The language <paramref name="savedLanguage"/> leads to on this device, without loading it.</summary>
@@ -82,6 +83,7 @@ namespace OpenSekai.Shared.Localization
         {
             // Play mode can start without a domain reload; begin each run in the source language as a player would.
             L.Reset();
+            PhraseLineBreaking.Use(false);
             IsPinned = false;
         }
     }
