@@ -48,6 +48,7 @@
 | OpenSekai/Infrastructure/Sonolus/ | Sonolus 服务器协议：标准常量文本（服务器界面上的按钮、筛选项名称）、连接与解析错误 |
 | OpenSekai/Infrastructure/Packages/ | 曲包与资源包的安装、导入；文案多是导入失败的原因 |
 | OpenSekai/Infrastructure/Charts/ | 谱面转换；文案多是谱面无法读取的原因 |
+| OpenSekai/Live/Conversion/ | 开局前把谱面转换成局内音符；文案是谱面无法游玩的原因，显示在开局失败的提示里 |
 | OpenSekai.Core/Packaging/ | 资源包格式校验的错误信息（导入资源包失败时显示给玩家） |
 | OpenSekai.Core/ | 谱面与曲包的解析、计分、设置；文案多是读取失败的原因 |
 | OpenSekai.Game/Data/WordingManager | 打歌中的暂停框、通用对话框和页头的按钮与提示 |
