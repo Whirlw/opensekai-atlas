@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -63,9 +64,9 @@ namespace OpenSekai.App.UI
             _onInspect = onInspect;
             _root = LibraryUi.CreateRect("MedalPicker", layer);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "选择奖牌", Close, withSubtitle: true, stayAwake: true);
+            _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), L.T("选择奖牌"), Close, withSubtitle: true, stayAwake: true);
             _modal.AddRefreshButton(() => refresh(_slot));
-            _modal.Subtitle.text = "部分成就授予成就奖牌，首次通过段位取得段位牌。可佩戴两块奖牌，在个人信息和首页展示。";
+            _modal.Subtitle.text = L.T("部分成就授予成就奖牌，首次通过段位取得段位牌。可佩戴两块奖牌，在个人信息和首页展示。");
             _tabs = new HomePageTabs(_modal.Body, Enumerable.Range(0, Medal.SLOTS).Select(MedalCopy.Slot).ToArray(), index => ShowSlot(index, true), 170f, TABS_HEIGHT, 21f);
             LibraryWidgets.Place(_tabs.Root, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, _tabs.Root.sizeDelta);
             RectTransform area = LibraryUi.CreateRect("Area", _modal.Body);
@@ -365,7 +366,7 @@ namespace OpenSekai.App.UI
                 bool here = medal == null ? empty : wornIn == slot;
                 _ring.color = here ? (Color)DanStyles.Light(_tint) : Color.clear;
                 _background.color = here ? HomeTheme.Colors.WithAlpha(_tint, 30) : LibraryTheme.Colors.Control;
-                _state.text = medal == null || wornIn < 0 ? string.Empty : here ? "佩戴中" : MedalCopy.Slot(wornIn);
+                _state.text = medal == null || wornIn < 0 ? string.Empty : here ? L.T("佩戴中") : MedalCopy.Slot(wornIn);
                 _state.color = here ? DanStyles.Light(_tint) : LibraryTheme.Colors.TextMuted;
             }
 
@@ -386,7 +387,7 @@ namespace OpenSekai.App.UI
                 if (medal == null)
                 {
                     _tint = LibraryTheme.Colors.TextMuted;
-                    _plate.SetEmpty("不佩戴");
+                    _plate.SetEmpty(L.T("不佩戴"));
                     _kind.text = string.Empty;
                     return;
                 }

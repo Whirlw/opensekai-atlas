@@ -174,7 +174,7 @@ namespace OpenSekai.App.UI
                 var categories = MaterialCategories.All.Where(MaterialCategories.HasBuiltinSets).ToList();
                 _title.text = _name.text = PackScreen.BuiltinBundleName;
                 _subtitle.text = L.T("游戏自带资源");
-                _meta.text = PackWidgets.List(categories.Select(c => MaterialSlotCatalog.Category(c).Title));
+                _meta.text = UiText.List(categories.Select(c => MaterialSlotCatalog.Category(c).Title));
                 _counts.text = L.N("{0} 个类别", "{0} 个类别", categories.Count) + "  ·  "
                     + L.N("{0} 个资源组", "{0} 个资源组", categories.Sum(MaterialCategories.BuiltinSetCount));
                 _presetName.text = string.Join(L.T(" · "), categories.Select(c => MaterialSlotCatalog.BuiltinLabel(c, sets)));
@@ -208,7 +208,7 @@ namespace OpenSekai.App.UI
             if (_pack.Preset != null)
             {
                 _presetName.text = _pack.Preset.Name;
-                string declared = PackWidgets.List(MaterialCategories.All.Where(_pack.Preset.Categories.ContainsKey)
+                string declared = UiText.List(MaterialCategories.All.Where(_pack.Preset.Categories.ContainsKey)
                     .Select(c => MaterialSlotCatalog.Category(c).Title));
                 bool choices = MaterialCategories.All.Any(c => MaterialPresets.Options(_pack, c).Count > 1);
                 // L10N: {0} lists the categories the pack's preset sets.
@@ -289,7 +289,7 @@ namespace OpenSekai.App.UI
                 IReadOnlyList<MaterialPackGroup> options = MaterialPresets.Options(_pack, category);
                 if (options.Count < 2) continue;
                 string main = MaterialPresets.MainGroup(_pack, category, chosen);
-                string behind = PackWidgets.List(_pack.Preset.Categories[category].Groups.Skip(1)
+                string behind = UiText.List(_pack.Preset.Categories[category].Groups.Skip(1)
                     .Select(id => PackWidgets.GroupName(_pack.Groups.Find(g => g.Id == id))));
                 AddCaption(category);
                 foreach (MaterialPackGroup group in options)

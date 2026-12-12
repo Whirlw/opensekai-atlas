@@ -81,9 +81,9 @@ namespace OpenSekai.Tests.EditMode
         [Test]
         public void ListsTakeTheLanguagesSeparator()
         {
-            Assert.That(PackWidgets.List(new[] { "Note skin", "Sounds" }), Is.EqualTo("Note skin, Sounds"));
+            Assert.That(UiText.List(new[] { "Note skin", "Sounds" }), Is.EqualTo("Note skin, Sounds"));
             L.Reset();
-            Assert.That(PackWidgets.List(new[] { "音符皮肤", "音效" }), Is.EqualTo("音符皮肤、音效"));
+            Assert.That(UiText.List(new[] { "音符皮肤", "音效" }), Is.EqualTo("音符皮肤、音效"));
         }
     }
 }

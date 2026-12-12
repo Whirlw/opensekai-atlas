@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
 using OpenSekai.Shared.Localization;
@@ -27,10 +26,6 @@ namespace OpenSekai.App.UI
 
         internal static string GroupName(MaterialPackGroup group) =>
             group == null ? L.T("未知资源组") : string.IsNullOrWhiteSpace(group.DisplayName) ? group.Id : group.DisplayName;
-
-        /// <summary>Items in a running list: "音符皮肤、音效" in Chinese, "Note skin, Sounds" in English.</summary>
-        // L10N: Goes between the items of a list, as in "Note skin, Sounds, Lane".
-        internal static string List(IEnumerable<string> items) => string.Join(L.T("、"), items);
 
         /// <summary>"v1.2.0 · a1b2c3d4": what tells two revisions of one pack apart.</summary>
         internal static string Revision(InstalledMaterialPack pack) => pack == null ? string.Empty : "v" + pack.Version + " · " + pack.ShortDigest;

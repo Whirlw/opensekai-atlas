@@ -496,7 +496,7 @@ namespace OpenSekai.App.UI
             {
                 if (impact.Categories.Count > 0)
                 {
-                    text.AppendLine(L.T("混搭中受影响的类别：{0}", PackWidgets.List(impact.Categories.Select(c => MaterialSlotCatalog.Category(c).Title))));
+                    text.AppendLine(L.T("混搭中受影响的类别：{0}", UiText.List(impact.Categories.Select(c => MaterialSlotCatalog.Category(c).Title))));
                     text.AppendLine(L.T("这些类别会移除此修订的资源组，由剩下启用的组或内置整合包补上。"));
                 }
 
@@ -505,13 +505,13 @@ namespace OpenSekai.App.UI
                     var names = impact.Overrides.Take(6).Select(o => MaterialSlotCatalog.Slot(o.Category, o.Slot).Name).ToList();
                     // L10N: {1} names up to six of the {0} slots.
                     text.AppendLine(impact.Overrides.Count > names.Count
-                        ? L.N("将移除 {0} 项单独指定：{1} 等。", "将移除 {0} 项单独指定：{1} 等。", impact.Overrides.Count, PackWidgets.List(names))
-                        : L.N("将移除 {0} 项单独指定：{1}。", "将移除 {0} 项单独指定：{1}。", impact.Overrides.Count, PackWidgets.List(names)));
+                        ? L.N("将移除 {0} 项单独指定：{1} 等。", "将移除 {0} 项单独指定：{1} 等。", impact.Overrides.Count, UiText.List(names))
+                        : L.N("将移除 {0} 项单独指定：{1}。", "将移除 {0} 项单独指定：{1}。", impact.Overrides.Count, UiText.List(names)));
                 }
 
                 if (impact.ResetCategories.Count > 0)
                     text.AppendLine(L.T("卸载后这些类别剩下的组超出纹理或音频预算，将改回内置：{0}。",
-                        PackWidgets.List(impact.ResetCategories.Select(c => MaterialSlotCatalog.Category(c).Title))));
+                        UiText.List(impact.ResetCategories.Select(c => MaterialSlotCatalog.Category(c).Title))));
 
                 if (impact.ClearedPreset != null)
                     text.AppendLine(_screen.State?.IsPresetMode == true

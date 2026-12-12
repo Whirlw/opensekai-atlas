@@ -206,7 +206,7 @@ namespace OpenSekai.Tests.EditMode
             _picker.Show(() => _items.Where(item => !LibraryModel.IsPlayable(item)).ToArray());
             var empty = _canvas.transform.Find("DanLibraryPicker/Frame/Card/Body/ListColumn/ListArea/Empty").GetComponent<TextMeshProUGUI>();
             Assert.That(empty.gameObject.activeSelf, Is.True);
-            Assert.That(empty.text, Is.EqualTo(DanLibraryPicker.NO_DAN_CANDIDATES), "the library has packages, none this card can take");
+            Assert.That(empty.text, Is.EqualTo(DanLibraryPicker.NoDanCandidates), "the library has packages, none this card can take");
 
             Assert.That(_picker.Back(), Is.EqualTo(UiCue.Close), "the back key closes the card and says so");
             Assert.That(_picker.IsOpen, Is.False);

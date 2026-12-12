@@ -593,7 +593,7 @@ namespace OpenSekai.Tests.EditMode
                 Assert.That(saved, Is.Null);
                 Assert.That(UiThemeCatalog.CurrentId, Is.Null);
                 Assert.That(screen.IsInUse(amber), Is.False);
-                Assert.That(said.Last(), Is.EqualTo(ShopCopy.THEME_BACK_TO_DEFAULT));
+                Assert.That(said.Last(), Is.EqualTo(ShopCopy.ThemeBackToDefault));
             }
             finally
             {

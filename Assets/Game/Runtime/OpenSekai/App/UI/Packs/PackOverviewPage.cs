@@ -233,7 +233,7 @@ namespace OpenSekai.App.UI
             string sets = string.Join(" / ", MaterialCategories.All.Where(MaterialCategories.HasBuiltinSets)
                 .Select(c => MaterialSlotCatalog.BuiltinLabel(c, configuration.Builtin)));
             string from = external.Count == 0 ? L.T("全部使用游戏内置资源") : external.Count == 9
-                ? L.T("九类都来自资源包") : L.T("来自资源包：{0}，其余使用游戏内置", PackWidgets.List(external));
+                ? L.T("九类都来自资源包") : L.T("来自资源包：{0}，其余使用游戏内置", UiText.List(external));
             return from + "  ·  " + L.T("内置套装：{0}", sets);
         }
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using LitMotion;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -24,7 +25,7 @@ namespace OpenSekai.App.UI
         /// <summary>Seconds from dropping in to gone.</summary>
         internal const float LENGTH = 4.6f;
 
-        private const string NEXT = "到成就页点击解锁";
+        private static string Next => L.T("到成就页点击解锁");
         private const float EXIT = 0.4f;
         private const float HEIGHT = 132f;
         private const float MEDAL = 92f;
@@ -110,7 +111,7 @@ namespace OpenSekai.App.UI
             }
 
             yield return null;
-            _eyebrow = LibraryWidgets.Label("UnlockEyebrow", _card, "成就可解锁  ·  ACHIEVEMENT READY", 17f, gold, FontStyles.Bold);
+            _eyebrow = LibraryWidgets.Label("UnlockEyebrow", _card, L.T("成就可解锁  ·  ACHIEVEMENT READY"), 17f, gold, FontStyles.Bold);
             LibraryUi.SetLetterSpacing(_eyebrow, 2f);
             _title = PackWidgets.UserLabel("UnlockTitle", _card, string.Empty, 30f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             _line = LibraryWidgets.Label("UnlockLine", _card, string.Empty, 18f, LibraryTheme.Colors.TextSecondary);
@@ -145,14 +146,14 @@ namespace OpenSekai.App.UI
             if (_count == 1)
             {
                 _title.text = first.Title;
-                _line.text = first.Goal + "  ·  " + (context ?? NEXT);
+                _line.text = first.Goal + "  ·  " + (context ?? Next);
             }
             else
             {
                 var names = new List<string>();
                 for (int i = 0; i < ids.Count; i++) names.Add(AchievementCopy.For(ids[i]).Title);
-                _title.text = string.Join("、", names);
-                _line.text = "同时达成 " + _count + " 项成就  ·  " + (context ?? NEXT);
+                _title.text = UiText.List(names);
+                _line.text = L.N("同时达成 {0} 项成就", "同时达成 {0} 项成就", _count) + "  ·  " + (context ?? Next);
             }
 
             // The card grows with its text, within a band that keeps it clear of the page's corners.
