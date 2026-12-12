@@ -924,11 +924,11 @@ msgstr "システムのファイル選択機能が使えません。端末の設
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
 msgid "复制文件超时，请重试。"
-msgstr "ファイルのコピーがタイムアウトしました。リトライしてください。"
+msgstr "ファイルのコピーがタイムアウトしました。もう一度お試しください。"
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AndroidDocumentPicker.cs
 msgid "系统文件选择器没有打开，请重试"
-msgstr "システムのファイル選択画面が開きませんでした。リトライしてください。"
+msgstr "システムのファイル選択画面が開きませんでした。もう一度お試しください"
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/PlayerProfileStore.Achievements.cs
 msgid "没有这项成就。"
@@ -989,7 +989,7 @@ msgstr "プレイ設定の準備ができていません。"
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/DanSongPreparation.cs
 msgid "请打开来源网页下载对应版本，导入后重试。"
-msgstr "配布元のページから対応するバージョンをダウンロードし、インポートしてからリトライしてください。"
+msgstr "配布元のページから対応するバージョンをダウンロードし、インポートしてからもう一度お試しください。"
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/DanSongPreparation.cs
 msgid "请先将对应版本的曲包导入曲库。"
@@ -1013,7 +1013,7 @@ msgstr "譜面のバージョンを確認できません。"
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/DanSongPreparation.cs
 msgid "曲包内容已变化，请导入对应版本后重试。"
-msgstr "楽曲パックの内容が変わっています。対応するバージョンをインポートしてからリトライしてください。"
+msgstr "楽曲パックの内容が変わっています。対応するバージョンをインポートしてからもう一度お試しください。"
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/PlayService.cs
 msgid "正在准备另一场游玩。"
@@ -1041,7 +1041,7 @@ msgstr "プレイ開始時のロード画面の準備ができていません。
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/PlayService.cs
 msgid "当前界面已切换，请返回后重试。"
-msgstr "画面が切り替わりました。元の画面に戻ってリトライしてください。"
+msgstr "画面が切り替わりました。元の画面に戻ってもう一度お試しください。"
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/PlayService.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
 msgid "正在加载音乐…"
@@ -1142,7 +1142,7 @@ msgstr "このサーバーは追加済みです：{0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/Server/ServerRegistry.cs
 msgid "无法保存服务器列表，请检查应用存储后重试。"
-msgstr "サーバー一覧を保存できません。アプリのストレージを確認してからリトライしてください。"
+msgstr "サーバー一覧を保存できません。アプリのストレージを確認してからもう一度お試しください。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 msgid "Perfect、Great、Good、Bad 都算，段位各曲与中途退出前的击打也算；Miss 和自动演奏不计"
@@ -1154,11 +1154,11 @@ msgstr "すべて"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 msgid "练习曲库"
-msgstr "練習ライブラリ"
+msgstr "練習"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 msgid "单谱技巧"
-msgstr "譜面別スキル"
+msgstr "テクニック"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 msgid "稳定发挥"
@@ -1166,7 +1166,7 @@ msgstr "安定感"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 msgid "段位组曲"
-msgstr "段位コース"
+msgstr "段位"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 msgid "特殊奖牌"
@@ -1338,7 +1338,7 @@ msgstr "解除可能"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementPane.cs
 #, csharp-format
 msgid "{0} 解锁"
-msgstr "{0}に解除"
+msgstr "解除：{0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementPane.cs
 msgid "点击解锁"
@@ -1356,11 +1356,11 @@ msgstr "「{0}」"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementRewardPanel.cs
 msgid "稀有奖牌，可以佩戴在个人信息页和首页"
-msgstr "レアメダルです。装着するとプロフィールとホームに表示されます。"
+msgstr "レアメダル。装着するとプロフィールとホームに表示されます。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementRewardPanel.cs
 msgid "奖牌，可以佩戴在个人信息页和首页"
-msgstr "メダルです。装着するとプロフィールとホームに表示されます。"
+msgstr "装着するとプロフィールとホームに表示されます。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementRewardPanel.cs
 msgid "专属头像"
@@ -1368,7 +1368,7 @@ msgstr "限定アイコン"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementRewardPanel.cs
 msgid "在编辑资料里选用"
-msgstr "プロフィール編集で選択できます"
+msgstr "プロフィール編集で選択"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementRewardPanel.cs
 #, csharp-format
@@ -1932,7 +1932,7 @@ msgstr "クリップ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 msgid "剪辑保存谱面片段和练习序列。开始练习后按序列逐遍演奏，成绩不写入游玩历史。"
-msgstr "クリップには譜面の区間と練習パターンを保存できます。練習ではパターンの順にプレイし、成績はプレイ履歴に残りません。"
+msgstr "クリップには譜面の区間と練習パターンを保存します。練習の成績は履歴に残りません。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 msgid "新建剪辑"
@@ -2171,7 +2171,7 @@ msgstr "楽曲パックのインポートが必要"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
 msgid "挑战前下载曲包"
-msgstr "挑戦前に楽曲パックをダウンロード"
+msgstr "事前にダウンロード"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
 msgid "未填写链接"
@@ -2449,7 +2449,7 @@ msgstr "「{0}」を削除"
 #, csharp-format
 msgid "正在佩戴：段位牌会卸下，连同 {0} 次挑战记录一起删除"
 msgid_plural "正在佩戴：段位牌会卸下，连同 {0} 次挑战记录一起删除"
-msgstr[0] "装着中の段位メダルを外し、{0}回分の挑戦記録とともに削除します。"
+msgstr[0] "装着中：メダルを外し、挑戦記録{0}件とともに削除します。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanDeletePanel.cs
 #, csharp-format
@@ -2493,7 +2493,7 @@ msgstr "リンクを貼付"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "从曲库添加"
-msgstr "ライブラリから追加"
+msgstr "ライブラリから"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "休息秒数"
@@ -2637,7 +2637,7 @@ msgstr "譜面の共有リンクを貼り付け"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "支持 HTTPS、sonolus:// 与 open.sonolus.com 链接"
-msgstr "HTTPS、sonolus://、open.sonolus.comのリンクに対応しています。"
+msgstr "HTTPS・sonolus://・open.sonolus.com に対応"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "无法识别这个链接"
@@ -3714,7 +3714,7 @@ msgstr "Ranked 状態"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
 msgid "不分组"
-msgstr "分類なし"
+msgstr "なし"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
 msgid "未知"
@@ -4643,7 +4643,7 @@ msgstr "メダルを選択"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalPicker.cs
 msgid "部分成就授予成就奖牌，首次通过段位取得段位牌。可佩戴两块奖牌，在个人信息和首页展示。"
-msgstr "一部の実績を達成すると実績メダル、段位を初クリアすると段位メダルを獲得できます。メダルは2枚まで装着でき、プロフィールとホームに表示されます。"
+msgstr "実績と段位の初クリアでメダルを獲得できます。2枚まで装着してプロフィールとホームに表示できます。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalPicker.cs
 msgid "不佩戴"
@@ -4909,7 +4909,7 @@ msgstr "トレースマーク"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "摩擦划键图标"
-msgstr "トレースフリックマーク"
+msgstr "トレースフリック"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "CRITICAL 摩擦图标"
@@ -5714,7 +5714,7 @@ msgstr "{0} / 9カテゴリでリソースパックを使用"
 #. {0} is how many of the nine categories take something from a resource pack.
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "下一次开局生效"
-msgstr "次のプレイから反映"
+msgstr "次回から反映"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "点整合包即可使用。点整合包右侧的箭头，可选择各类别使用的资源组。"
@@ -6506,7 +6506,7 @@ msgstr "現在、記録を読み込めません"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 msgid "段位记录读取失败，请重试"
-msgstr "段位記録を読み込めませんでした。リトライしてください"
+msgstr "段位記録を読み込めませんでした。もう一度お試しください"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 msgid "备份完成后可以刷新"
@@ -6522,11 +6522,11 @@ msgstr "Best 30 をもとにプレイヤーランクを再計算しました"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 msgid "奖牌刷新失败，请重试"
-msgstr "メダルの更新に失敗しました。リトライしてください"
+msgstr "メダルの更新に失敗しました。もう一度お試しください"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 msgid "个人评级刷新失败，请重试"
-msgstr "プレイヤーランクの更新に失敗しました。リトライしてください"
+msgstr "プレイヤーランクの更新に失敗しました。もう一度お試しください"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 msgid "这一块还没有佩戴奖牌"
@@ -6538,7 +6538,7 @@ msgstr "バックアップ中です。完了後にメダルを変更してくだ
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 msgid "奖牌佩戴设置保存失败，请重试"
-msgstr "メダルの装着設定を保存できませんでした。リトライしてください"
+msgstr "メダルの装着設定を保存できませんでした。もう一度お試しください"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 msgid "已卸下奖牌"
@@ -6550,7 +6550,7 @@ msgstr "プレイヤーデータを認識できません。実行ログを確認
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 msgid "档案读取失败，请稍后重试"
-msgstr "プレイヤーデータを読み込めませんでした。しばらくしてからリトライしてください"
+msgstr "プレイヤーデータを読み込めませんでした。しばらくしてから再度お試しください"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 msgid "历史有了新记录，请重新导出备份后再清空"
@@ -6558,7 +6558,7 @@ msgstr "履歴に新しい記録があります。バックアップを再度エ
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 msgid "删除失败，请重试"
-msgstr "削除に失敗しました。リトライしてください"
+msgstr "削除に失敗しました。もう一度お試しください"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 msgid "已清空全部游玩记录"
@@ -6578,7 +6578,7 @@ msgstr "バックアップ中です。完了後にプロフィールを保存し
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 msgid "个人资料保存失败，请重试"
-msgstr "プロフィールを保存できませんでした。リトライしてください"
+msgstr "プロフィールを保存できませんでした。もう一度お試しください"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 msgid "资料已保存"
@@ -6968,7 +6968,7 @@ msgstr "総合"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Pager.cs
 msgid "延迟统计"
-msgstr "タイミング分析"
+msgstr "タイミング"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultTimingView.cs
 msgid "偏早"
@@ -7315,7 +7315,7 @@ msgstr "  ·  読み込み中…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
 msgid "  ·  加载失败，稍后滚动到底部重试"
-msgstr "  ·  読み込み失敗。後で一番下までスクロールしてリトライ"
+msgstr "  ·  読み込み失敗。しばらくしてから一番下までスクロールし直してください"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
 #, csharp-format
@@ -7848,7 +7848,7 @@ msgstr "水晶から切り出した連桁付きの音符。縁を伝う光が反
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
 msgid "银河唱片"
-msgstr "GALAXYレコード"
+msgstr "銀河のレコード"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
 msgid "旋臂当作音轨的唱片，在唱臂下缓缓转动"
@@ -8055,7 +8055,7 @@ msgstr "「{0}」と交換しました"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
 #, csharp-format
 msgid "兑换于 {0}"
-msgstr "{0}に交換"
+msgstr "交換：{0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
 #, csharp-format
@@ -8068,7 +8068,7 @@ msgstr "コインの記録を認識できません。動作ログを確認して
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
 msgid "金币记录读取失败，请稍后重试"
-msgstr "コインの記録を読み込めませんでした。しばらくしてからリトライしてください"
+msgstr "コインの記録を読み込めませんでした。しばらくしてから再度お試しください"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
 msgid "现在还不能兑换，请稍后再试"

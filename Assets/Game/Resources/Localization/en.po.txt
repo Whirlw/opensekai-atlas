@@ -1157,11 +1157,11 @@ msgstr "All"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 msgid "练习曲库"
-msgstr "Practice Library"
+msgstr "Practice"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 msgid "单谱技巧"
-msgstr "Chart Skills"
+msgstr "Skills"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 msgid "稳定发挥"
@@ -1173,7 +1173,7 @@ msgstr "Courses"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 msgid "特殊奖牌"
-msgstr "Special Medals"
+msgstr "Specials"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs
 msgid "在 Lv.25 及以上的谱面取得全连"
@@ -1396,12 +1396,12 @@ msgstr "Goal reached. Tap this achievement to unlock it and claim your reward."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementRewardPanel.cs
 msgid "尚未达成，解锁成就后领取"
-msgstr "Goal still in progress. Unlock the achievement to claim your reward."
+msgstr "In progress. Unlock the achievement to claim it."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementRewardPanel.cs
 #, csharp-format
 msgid "尚未达成（{0}），解锁成就后领取"
-msgstr "Goal still in progress ({0}). Unlock the achievement to claim your reward."
+msgstr "In progress ({0}). Unlock the achievement to claim it."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementScreen.cs
 msgid "游玩记录无法识别，请检查运行日志"
@@ -1730,7 +1730,7 @@ msgstr "Every song in the course must reach 99%. You can repeat the same course.
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "按红、黄、绿、蓝、紫的顺序连续 5 局取得全 Perfect"
-msgstr "Get ALL PERFECT 5 times in a row, in order from red to yellow, green, blue, then purple"
+msgstr "ALL PERFECT 5 runs in a row: red, yellow, green, blue, then purple"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementSeriesCopy.cs
 msgid "依次挑战 EXPERT、HARD、EASY、NORMAL、MASTER 五张不同的 Ranked 谱面。等级之和至少为 111"
@@ -1968,7 +1968,7 @@ msgstr "Clips"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 msgid "剪辑保存谱面片段和练习序列。开始练习后按序列逐遍演奏，成绩不写入游玩历史。"
-msgstr "Clips save a chart segment and a practice sequence. Practice follows the sequence, and results stay out of your play history."
+msgstr "Clips save a chart segment and a practice sequence. Their results don't go into your play history."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 msgid "新建剪辑"
@@ -2020,7 +2020,7 @@ msgstr "s"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 msgid "点「选取片段」在谱面上拖动起止点；也可以直接输入 62.5 或 1:02.5 微调"
-msgstr "Tap \"Select Segment\" to drag the start and end points on the chart, or enter 62.5 or 1:02.5 to fine-tune them."
+msgstr "Tap \"Select Segment\" to drag the range, or type 62.5 or 1:02.5."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 msgid "练习设置"
@@ -2032,7 +2032,7 @@ msgstr "Scale Scroll Speed with Playback"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
 msgid "判定窗口跟随倍速"
-msgstr "Scale Judgment Windows with Playback"
+msgstr "Scale Windows with Speed"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 msgid "练习序列"
@@ -2155,7 +2155,7 @@ msgstr "Delete This Clip"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 msgid "删除已保存的谱面片段和练习序列配置"
-msgstr "Deletes the saved chart segment and practice sequence settings."
+msgstr "Deletes the saved segment and practice sequence."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanDeletePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryActionsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
 msgid "再点一次确认删除"
@@ -2210,7 +2210,7 @@ msgstr "Import Required"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
 msgid "挑战前下载曲包"
-msgstr "Downloads Before Play"
+msgstr "Downloads First"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
 msgid "未填写链接"
@@ -2496,8 +2496,8 @@ msgstr "Delete \"{0}\""
 #, csharp-format
 msgid "正在佩戴：段位牌会卸下，连同 {0} 次挑战记录一起删除"
 msgid_plural "正在佩戴：段位牌会卸下，连同 {0} 次挑战记录一起删除"
-msgstr[0] "Your equipped course medal will be unequipped and deleted along with {0} saved attempt."
-msgstr[1] "Your equipped course medal will be unequipped and deleted along with {0} saved attempts."
+msgstr[0] "Equipped: unequips the medal and deletes it with {0} attempt."
+msgstr[1] "Equipped: unequips the medal and deletes it with {0} attempts."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanDeletePanel.cs
 #, csharp-format
@@ -2543,7 +2543,7 @@ msgstr "Paste Links"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "从曲库添加"
-msgstr "Add from Library"
+msgstr "From Library"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "休息秒数"
@@ -2635,7 +2635,7 @@ msgstr "Course Name"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "无法读取这个曲包，请刷新曲库后重试"
-msgstr "Can't read this package. Refresh your Library and retry."
+msgstr "Can't read this package. Refresh your Library and try again."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "已载入剪贴板里的段位，可以在保存前修改"
@@ -2688,7 +2688,7 @@ msgstr "Paste a chart share link"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "支持 HTTPS、sonolus:// 与 open.sonolus.com 链接"
-msgstr "Supports HTTPS, sonolus://, and open.sonolus.com links"
+msgstr "HTTPS, sonolus://, and open.sonolus.com links"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs
 msgid "无法识别这个链接"
@@ -2845,7 +2845,7 @@ msgstr "Unrecognized course data. Check the game logs."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanScreen.cs
 msgid "段位读取失败，请稍后重试"
-msgstr "Couldn't load courses. Retry later."
+msgstr "Couldn't load courses. Try again later."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanScreen.cs
 msgid "已复制分享文本。好友可在「段位 → 粘贴段位」打开并挑战同一套段位"
@@ -2875,7 +2875,7 @@ msgstr "Backup in progress. Wait for it to finish before saving the course."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanScreen.cs
 msgid "段位保存失败，请重试"
-msgstr "Couldn't save the course. Retry."
+msgstr "Couldn't save the course. Try again."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanScreen.cs
 msgid "这个段位正在挑战，结束后再删除"
@@ -3070,7 +3070,7 @@ msgstr "Start Challenge"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanView.cs
 msgid "复制分享"
-msgstr "Copy to Share"
+msgstr "Share"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanView.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "编辑"
@@ -3443,7 +3443,7 @@ msgstr "Skins · Hit sounds · Judgments & UI"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
 msgid "管理资源"
-msgstr "Manage Packs"
+msgstr "Manage"
 
 #. 眉题副标题：中日韩语言显示英文单词 DAN，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs
@@ -4460,7 +4460,7 @@ msgstr "Invalid debug code."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "调试码使用失败，请重试"
-msgstr "Couldn't apply the debug code. Retry."
+msgstr "Couldn't apply the debug code. Try again."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 #, csharp-format
@@ -4621,7 +4621,7 @@ msgstr "Older traces and latency samples have no round ID, so each file counts a
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
 msgid "无法更新日志，请刷新后重试。"
-msgstr "Couldn't update logs. Refresh and retry."
+msgstr "Couldn't update logs. Refresh and try again."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
 msgid "未记录歌曲"
@@ -4652,7 +4652,7 @@ msgstr "Exported {0}."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalGradePicker.cs
 msgid "选择段位牌等级"
-msgstr "Select Course Medal Tier"
+msgstr "Select Course Medal Level"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalLook.cs
 msgid "初阶"
@@ -4713,7 +4713,7 @@ msgstr "Select Medal"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalPicker.cs
 msgid "部分成就授予成就奖牌，首次通过段位取得段位牌。可佩戴两块奖牌，在个人信息和首页展示。"
-msgstr "Some achievements award Achievement Medals. Your first clear of a course earns you a Course Medal. Equip two medals to display on your Profile and Home screen."
+msgstr "Achievements and first course clears earn medals. Equip two to show on your Profile and Home."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalPicker.cs
 msgid "不佩戴"
@@ -4943,7 +4943,7 @@ msgstr "Countdown & Results"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "CRITICAL 宽音头"
-msgstr "CRITICAL Wide Note Head"
+msgstr "CRITICAL Wide Head"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "长条头"
@@ -6481,7 +6481,7 @@ msgstr "These plays differ from the records on this device: {0}. Local records w
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
 #, csharp-format
 msgid "备份历史{0}缺少局 ID，无法判断是否重复，已跳过。"
-msgstr "Skipped {0} in the backup history. Missing play IDs prevent duplicate checks."
+msgstr "Skipped backup history entries ({0}): without a play ID, duplicates can't be checked."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
 #, csharp-format
@@ -6808,7 +6808,7 @@ msgstr[1] "{0} medals earned. Tap to change."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileView.cs
 msgid "奖牌来自段位挑战和部分成就"
-msgstr "Earn Medals from Course Challenges and select Achievements."
+msgstr "Medals come from courses and achievements."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileView.cs
 msgid "长按一条记录即可删除。清空全部历史前，请先导出备份。"
@@ -7077,7 +7077,7 @@ msgstr "Summary"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Pager.cs
 msgid "延迟统计"
-msgstr "Timing Stats"
+msgstr "Timing"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultTimingView.cs
 msgid "偏早"
@@ -7285,7 +7285,7 @@ msgstr[0] ""
 "You've visited this server on {0} day. It's run by a third party and costs money to maintain.\n"
 "If you like it here, tap the announcements at the top of the home page to learn how to support the team."
 msgstr[1] ""
-"You've visited this server on {0} days. It's run by a third party and costs money to maintain.\n"
+"You've visited this server on {0} different days. It's run by a third party and costs money to maintain.\n"
 "If you like it here, tap the announcements at the top of the home page to learn how to support the team."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerScreen.cs
@@ -7430,7 +7430,7 @@ msgstr "  ·  Loading…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
 msgid "  ·  加载失败，稍后滚动到底部重试"
-msgstr "  ·  Loading failed. Scroll to the bottom later to retry."
+msgstr "  ·  Loading failed. Scroll to the bottom later to try again."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
 #, csharp-format
@@ -7966,7 +7966,7 @@ msgstr "Light traces the edges of two crystal notes and spills out in a rainbow"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
 msgid "银河唱片"
-msgstr "GALAXY Record"
+msgstr "Galaxy Record"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
 msgid "旋臂当作音轨的唱片，在唱臂下缓缓转动"
@@ -8188,7 +8188,7 @@ msgstr "Unrecognized coin records. Check the app log."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
 msgid "金币记录读取失败，请稍后重试"
-msgstr "Couldn't load coin records. Retry later."
+msgstr "Couldn't load coin records. Try again later."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
 msgid "现在还不能兑换，请稍后再试"

@@ -23,6 +23,7 @@ namespace OpenSekai.App.UI
     {
         private const float COVER = 440f;
         private const float COLUMN_GAP = 56f;
+        private const float CREDIT_COLUMN = 92f;
         private const float PLAY_HEIGHT = LibraryTheme.Layout.PRIMARY_BUTTON_HEIGHT;
         private const float SMALL_HEIGHT = 72f;
         private const float TAB_WIDTH = 168f;
@@ -197,8 +198,12 @@ namespace OpenSekai.App.UI
             _title.maxVisibleLines = 2;
             LibraryWidgets.TopStrip(_title.rectTransform, 0f, 0f, 54f, 120f);
 
-            _artists = CreditLine(right, L.T("艺术家"), 184f);
-            _author = CreditLine(right, L.T("谱面作者"), 222f);
+            _artists = CreditLine(right, L.T("艺术家"), 184f, out TextMeshProUGUI artistsCaption);
+            _author = CreditLine(right, L.T("谱面作者"), 222f, out TextMeshProUGUI authorCaption);
+            // One value column, past the wider caption (アーティスト is wider than the two characters it was sized for).
+            float column = Mathf.Max(CREDIT_COLUMN, Mathf.Ceil(Mathf.Max(artistsCaption.preferredWidth, authorCaption.preferredWidth)) + 16f);
+            LibraryWidgets.TopStrip(_artists.rectTransform, column, 0f, 184f, 34f);
+            LibraryWidgets.TopStrip(_author.rectTransform, column, 0f, 222f, 34f);
 
             // Tags wrap onto up to MAX_TAG_ROWS rows; the tabs and the panel move down with them.
             _tags = LibraryUi.CreateRect("Tags", right);
@@ -447,12 +452,12 @@ namespace OpenSekai.App.UI
             return x + width + 10f;
         }
 
-        private static TextMeshProUGUI CreditLine(RectTransform parent, string caption, float top)
+        private static TextMeshProUGUI CreditLine(RectTransform parent, string caption, float top, out TextMeshProUGUI name)
         {
-            TextMeshProUGUI name = LibraryWidgets.Label("Caption-" + caption, parent, caption, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
+            name = LibraryWidgets.Label("Caption-" + caption, parent, caption, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.TopStrip(name.rectTransform, 0f, 0f, top, 34f);
             TextMeshProUGUI value = ServerWidgets.ServerLabel("Credit-" + caption, parent, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
-            LibraryWidgets.TopStrip(value.rectTransform, 92f, 0f, top, 34f);
+            LibraryWidgets.TopStrip(value.rectTransform, CREDIT_COLUMN, 0f, top, 34f);
             return value;
         }
 

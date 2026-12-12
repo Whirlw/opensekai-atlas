@@ -137,7 +137,9 @@ function Read-Glossary {
             $from = $_.Cells[0]
             $pattern = [regex]::Escape($from).Replace('\ ', '\s*')
             if ($from -match '^[A-Za-z]') { $pattern = "\b$pattern\b" }
-            @{ From = $from; To = $_.Cells[1]; Regex = [regex]::new($pattern, 'IgnoreCase') }
+            # 例外: longer source words that contain the spelling but mean something else (银河唱片).
+            $except = if ($_.Cells.Count -gt 3) { @([regex]::Matches($_.Cells[3], '`([^`]+)`') | ForEach-Object { $_.Groups[1].Value }) } else { @() }
+            @{ From = $from; To = $_.Cells[1]; Regex = [regex]::new($pattern, 'IgnoreCase'); Except = $except }
         })
     $keep = @([regex]::Matches((Get-MarkdownSection $text '不翻译'), '`([^`]+)`') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
     $fixedRows = @(Get-TableRows (Get-MarkdownSection $text '固定译法'))
@@ -148,6 +150,11 @@ function Read-Glossary {
             @{ Zh = $_.Cells[0]; Note = $_.Cells[1]; Targets = $targets }
         })
     @{ Unified = $unified; Keep = $keep; Fixed = $fixed; Columns = $columns; Text = $text }
+}
+
+function Test-UnifiedHit($Rule, [string]$Text) {
+    foreach ($word in $Rule.Except) { $Text = $Text.Replace($word, '') }
+    $Rule.Regex.IsMatch($Text)
 }
 
 function Test-KeepToken([string]$Text, [string]$Token) {
@@ -161,7 +168,7 @@ function Test-KeepToken([string]$Text, [string]$Token) {
 function Format-GlossaryFor([string[]]$Sources, [string]$Language, $Gloss) {
     $all = $Sources -join "`n"
     $lines = [System.Collections.Generic.List[string]]::new()
-    $unified = @($Gloss.Unified | Where-Object { $_.Regex.IsMatch($all) })
+    $unified = @($Gloss.Unified | Where-Object { Test-UnifiedHit $_ $all })
     if ($unified) {
         $lines.Add('统一写法（原文出现左边的写法时，译文必须写成右边，大小写也一样）：')
         $unified | ForEach-Object { $lines.Add("- $($_.From) → $($_.To)") }
@@ -247,7 +254,7 @@ function Test-Translation($Item, [string[]]$Strings, [string]$Language, $Gloss) 
 
     $source = (@($Item.source, $plural) | Where-Object { $_ }) -join "`n"
     foreach ($rule in $Gloss.Unified) {
-        if ($rule.Regex.IsMatch($source) -and @($Strings | Where-Object { !$_.Contains($rule.To) }).Count) { $hard.Add("原文的「$($rule.From)」必须写成 $($rule.To)") }
+        if ((Test-UnifiedHit $rule $source) -and @($Strings | Where-Object { !$_.Contains($rule.To) }).Count) { $hard.Add("原文的「$($rule.From)」必须写成 $($rule.To)") }
     }
     foreach ($token in $Gloss.Keep) {
         if ((Test-KeepToken $source $token) -and @($Strings | Where-Object { !(Test-KeepToken $_ $token) }).Count) { $hard.Add("不翻译的 $token 没有原样保留") }

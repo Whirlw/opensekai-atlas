@@ -143,7 +143,7 @@ namespace OpenSekai.App.UI
                 ["first_ap"] = new AchievementLook(L.T("完美无缺"), "ALL PERFECT", L.T("首次取得全 Perfect"),
                     L.T("手动通关且所有判定均为 Perfect；段位中的曲目不计"),
                     AchievementCategory.Technique, AchievementGlyph.AllPerfect, "AP", string.Empty, AllPerfectTint, 2),
-                ["first_dan_pass"] = new AchievementLook(L.T("初获段位"), "DAN CLEAR", L.T("首次通过段位挑战"),
+                ["first_dan_pass"] = new AchievementLook(L.T("初获段位"), "COURSE CLEAR", L.T("首次通过段位挑战"),
                     L.T("打完段位的全部曲目时仍有生命即为通过，任何段位都算"),
                     AchievementCategory.Course, AchievementGlyph.Dan, string.Empty, string.Empty, DanTint)
             };
@@ -299,7 +299,7 @@ namespace OpenSekai.App.UI
                     return new AchievementLook("ALL PERFECT", "ALL PERFECT", L.T("取得全 Perfect"), L.T("手动通关且所有判定均为 Perfect"),
                         AchievementCategory.Technique, AchievementGlyph.AllPerfect, "AP", string.Empty, AllPerfectTint);
                 default:
-                    return new AchievementLook(L.T("段位通关"), "DAN CLEAR", L.T("通过段位挑战"), L.T("打完段位的全部曲目时仍有生命即为通过"),
+                    return new AchievementLook(L.T("段位通关"), "COURSE CLEAR", L.T("通过段位挑战"), L.T("打完段位的全部曲目时仍有生命即为通过"),
                         AchievementCategory.Course, AchievementGlyph.Dan, string.Empty, string.Empty, DanTint);
             }
         }

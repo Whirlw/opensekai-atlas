@@ -150,10 +150,10 @@ namespace OpenSekai.App.UI
                         L.T("Ranking Score 达到 {0}", target), L.T("按 Best 30 中的谱面积分合计"), goal.Id);
                 }
                 case "DAN":
-                    return Look(goal, AchievementCopy.DanTint, "DAN CLEAR", string.Empty,
+                    return Look(goal, AchievementCopy.DanTint, "COURSE CLEAR", string.Empty,
                         L.T("首次通过任意一套段位"), L.T("打完段位的全部曲目时生命值大于 0 即为通过"));
                 case "DANPASS":
-                    return Look(goal, new Color32(150, 140, 255, 255), target + " DAN CLEARS", "×" + target,
+                    return Look(goal, new Color32(150, 140, 255, 255), goal.Target == 1 ? "1 COURSE CLEAR" : target + " COURSE CLEARS", "×" + target,
                         L.N("通过 {1} 次段位", "通过 {1} 次段位", count, target), L.T("任何段位都算，可以重复挑战同一套"));
                 case "GOLRIOLE":
                     return Look(goal, new Color32(255, 220, 140, 255), "PERFECT 99%", "×" + target,

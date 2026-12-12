@@ -3,12 +3,12 @@
 > 目的：规定界面文案译成各语言时的固定译法，以及所有语言都保留英文的词。翻译工作流把这里的内容交给模型，并按这张表机械检查译文。
 > 适用读者：维护翻译工作流的人（含 AI 助手）。
 > 前置条件：读过[多语言支持计划](../plans/localization.md)和[翻译工作流](../operations/l10n-translation-workflow.md)。
-> 最后更新：2026-12-11
+> 最后更新：2026-12-12
 
 ## 用法
 
 - `Tools/l10n-translate.ps1` 读取下面三张表。改表头或把表拆开会让脚本读不到，只增删行、改单元格。
-- **统一写法**：原文出现左列的写法时，所有语言的译文都必须写成右列，大小写也一样。脚本逐条检查，没写对的进入裁决。
+- **统一写法**：原文出现左列的写法时，所有语言的译文都必须写成右列，大小写也一样。脚本逐条检查，没写对的进入裁决。「例外」列用反引号列出含这个写法、但意思不同的更长的词，原文里的这些词不算命中。
 - **不翻译**：这些英文在所有语言里原样保留。
 - **固定译法**：中文术语在各语言里的固定译法。空单元格表示还没定，先跑 `-Glossary` 把空格补上（见[翻译工作流](../operations/l10n-translation-workflow.md#术语先行)）。译文需要变格、变复数时可以变形，但不能换词。
 - 中文写法本身的规定在[术语表](glossary.md#玩家可见术语)，两边冲突时先改中文。
@@ -17,22 +17,22 @@
 
 判定文字和结算特效在游戏里画的是大写英文，所有语言的说明文字都和画面一致。
 
-| 原文写法 | 所有语言写成 | 说明 |
-| --- | --- | --- |
-| 全 Perfect | ALL PERFECT | 也包括「全P」「全 PERFECT」 |
-| 全连 | FULL COMBO | 包括成就名里的「全连」，例如「全连达人」 |
-| Perfect | PERFECT | 判定名，任何大小写的原文都写成大写 |
-| Great | GREAT | 同上 |
-| Good | GOOD | 同上 |
-| Bad | BAD | 同上 |
-| Miss | MISS | 同上 |
-| 星尘 | STARDUST | 个人评级（Ranking Score 的档位） |
-| 新星 | NOVA | 同上 |
-| 流星 | METEOR | 同上 |
-| 银河 | GALAXY | 同上 |
-| 星海 | STARFIELD | 同上 |
-| 天穹 | ZENITH | 同上 |
-| 寰宇 | COSMOS | 同上 |
+| 原文写法 | 所有语言写成 | 说明 | 例外 |
+| --- | --- | --- | --- |
+| 全 Perfect | ALL PERFECT | 也包括「全P」「全 PERFECT」 |  |
+| 全连 | FULL COMBO | 包括成就名里的「全连」，例如「全连达人」 |  |
+| Perfect | PERFECT | 判定名，任何大小写的原文都写成大写 |  |
+| Great | GREAT | 同上 |  |
+| Good | GOOD | 同上 |  |
+| Bad | BAD | 同上 |  |
+| Miss | MISS | 同上 |  |
+| 星尘 | STARDUST | 个人评级（Ranking Score 的档位） |  |
+| 新星 | NOVA | 同上 |  |
+| 流星 | METEOR | 同上 |  |
+| 银河 | GALAXY | 同上 | `银河唱片`（商店头像名，照常翻译） |
+| 星海 | STARFIELD | 同上 |  |
+| 天穹 | ZENITH | 同上 |  |
+| 寰宇 | COSMOS | 同上 |  |
 
 ## 不翻译
 
@@ -82,7 +82,7 @@
 | 生命值 | 本局或段位的剩余生命 | Life | ライフ | 生命值 | 라이프 | Vida | Vida | Vie | Leben | Vita | Жизнь | Nyawa | Sinh lực |
 | 通关 | 单曲手动演奏成功 | Clear | クリア | 通關 | 클리어 | Completar | Concluir | Réussite | Geschafft | Completamento | Прохождение | Clear | Hoàn thành |
 | 中途退出 | 中途主动离开一局 | Quit | リタイア | 中途退出 | 중도 종료 | Abandonar | Abandonar | Abandonner | Abbrechen | Abbandona | Выйти | Keluar | Thoát |
-| 重试 | 从头再打同一张谱面 | Retry | リトライ | 重試 | 재시도 | Reintentar | Tentar de novo | Réessayer | Wiederholen | Riprova | Повторить | Coba Lagi | Thử lại |
+| 重试 | 从头再打同一张谱面（按钮、成就说明、即时重试模式）。报错里泛指「再试一次」的「请重试」「稍后重试」不用这个词，照常译成 Try again、もう一度お試しください等 | Retry | リトライ | 重試 | 재시도 | Reintentar | Tentar de novo | Réessayer | Wiederholen | Riprova | Повторить | Coba Lagi | Thử lại |
 | 分数 | 本局成绩 | Score | スコア | 分數 | 점수 | Puntuación | Pontuação | Score | Punktzahl | Punteggio | Счёт | Skor | Điểm |
 | 成绩评级 | 按分数判定的档位（S、A 等） | Grade | スコアランク | 成績評級 | 등급 | Calificación | Classificação | Rang | Rang | Valutazione | Ранг | Grade | Xếp loại |
 | 积分 | 符合条件的成绩获得的榜单积分 | Ranking Points | ポイント | 積分 | 랭킹 포인트 | Puntos de ranking | Pontos de ranking | Points de classement | Ranglistenpunkte | Punti classifica | Очки рейтинга | Poin Peringkat | Điểm xếp hạng |

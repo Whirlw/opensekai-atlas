@@ -222,14 +222,19 @@ namespace OpenSekai.App.UI
             }
         }
 
+        /// <summary>The spaced-caps stamp beside <see cref="Outcome"/>; empty where the verdict already reads the same
+        /// (English "Passed PASSED").</summary>
         internal static string OutcomeLatin(DanOutcome outcome)
         {
+            string latin;
             switch (outcome)
             {
-                case DanOutcome.Passed: return "PASSED";
-                case DanOutcome.Failed: return "FAILED";
-                default: return "INCOMPLETE";
+                case DanOutcome.Passed: latin = "PASSED"; break;
+                case DanOutcome.Failed: latin = "FAILED"; break;
+                default: latin = "INCOMPLETE"; break;
             }
+
+            return string.Equals(Outcome(outcome), latin, StringComparison.OrdinalIgnoreCase) ? string.Empty : latin;
         }
 
         internal static Color32 OutcomeColor(DanOutcome outcome)

@@ -104,9 +104,12 @@ namespace OpenSekai.App.UI
             left.offsetMin = new Vector2(0f, LibraryTheme.Layout.MODAL_BUTTON_HEIGHT + 20f);
             left.offsetMax = new Vector2(LEFT_WIDTH, 0f);
             TextMeshProUGUI songsCaption = LibraryWidgets.Label("Caption", left, L.T("曲目"), 24f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
-            LibraryWidgets.Place(songsCaption.rectTransform, topLeft, topLeft, new Vector2(4f, -4f), new Vector2(80f, 44f));
-            _songCount = LibraryWidgets.Label("Count", left, string.Empty, 18f, LibraryTheme.Colors.TextMuted);
-            LibraryWidgets.Place(_songCount.rectTransform, topLeft, topLeft, new Vector2(70f, -12f), new Vector2(240f, 32f));
+            // The count goes under the caption: beside it there is no room once the three buttons are translated.
+            LibraryWidgets.Place(songsCaption.rectTransform, topLeft, topLeft, new Vector2(4f, 0f), new Vector2(180f, 30f));
+            LibraryUi.FitWidth(songsCaption);
+            _songCount = LibraryWidgets.Label("Count", left, string.Empty, 16f, LibraryTheme.Colors.TextMuted);
+            LibraryWidgets.Place(_songCount.rectTransform, topLeft, topLeft, new Vector2(4f, -28f), new Vector2(180f, 22f));
+            LibraryUi.FitWidth(_songCount);
             const float SMALL_HEIGHT = 52f;
             Button add = ServerWidgets.LabelledButton(left, "Add", L.T("添加一首"), LibraryIcon.Add, AddEmpty, 168f, SMALL_HEIGHT,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Press, 18f);

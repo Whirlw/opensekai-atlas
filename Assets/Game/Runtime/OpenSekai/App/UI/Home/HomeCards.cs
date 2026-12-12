@@ -257,7 +257,7 @@ namespace OpenSekai.App.UI
             TextMeshProUGUI ctaLabel = LibraryWidgets.Label(
                 "Label", _cta.transform, L.T("进入曲库"), 26f, LibraryTheme.Colors.TextOnAccent, FontStyles.Bold, TextAlignmentOptions.Left);
             LibraryUi.FitWidth(ctaLabel);
-            LibraryWidgets.Inset(ctaLabel.rectTransform, 44f, 0f, 60f, 0f);
+            LibraryWidgets.Inset(ctaLabel.rectTransform, 44f, 0f, 72f, 0f);
             Image arrow = LibraryWidgets.Icon(_cta.transform, LibraryIcon.Forward, LibraryTheme.Colors.TextOnAccent, 28f);
             LibraryWidgets.Place(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-38f, 0f), new Vector2(28f, 28f));
 
