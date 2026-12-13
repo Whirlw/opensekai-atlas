@@ -33,7 +33,7 @@
 | live UI 预制 | `Assets/Graphics/Resources/live` | 10 | 3.82 MB | 自制（画包 `new_effects`） | 现行 |
 | HUD sprite | `Assets/Graphics/Sprites` | 14 | 0.09 MB | 自制（画包 `new_hud` + 程序化替身） | 现行 |
 | 图集精灵 | `Assets/Graphics/Textures/sactx-*.png` | — | — | 自制 / CC0 | 已删除，精灵迁入 SpriteAtlases（见[材质包导入](material-pack-import.md)） |
-| 示例封面 | `ArtSource/SampleCovers` | 22 | 2.4 MB | 自制，用几何图形画出（生成脚本不在仓库里）；只用于截图和宣传片，不进安装包 | 现行 |
+| 示例封面 | `ArtSource/SampleCovers` | 22 | 48.93 MB | ChatGPT 生图后由作者手动调整；只用于截图和宣传片，不进安装包 | 现行 |
 | 打歌素材 | `ArtSource` 下的五个打歌素材目录 | 220 | 15.83 MB | 自制，`ArtSource/Tools/render.ps1` 按界面风格绘制，两套皮肤各含紫色 Damage 键身和节点。字形取自 Barlow Condensed（OFL）。预览目录另存 3 张示例工作区截图和 3 张音符预览 | 现行 |
 | 文档截图 | `docs/images/ui-style` | 81 | 6.2 MB | 自制界面与示例封面的截图，不含第三方素材，见[截图工具](screenshot-tools.md#示例工作区) | 现行 |
 | README 宣传 GIF | `docs/images/promo` | 6 | 26.15 MB | 自制，剪自 Open Sekai Atlas 项目宣传片（提交 `40df8e53`、`c799eab7`），仅在项目文档中分发 | 现行 |

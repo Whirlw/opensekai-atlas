@@ -511,7 +511,7 @@ internal sealed class ExamplePanel : IDisposable
 
 ## 截图
 
-`docs/images/ui-style/` 里的图全部来自示例工作区：歌曲、作者、网址是虚构的，封面由 `ArtSource/Tools/SampleCovers/render_covers.js` 画出，服务器画面由编辑器内的示例服务器应答，不联网。**不要用自己的曲库或线上服务器截图替换**，那里有第三方封面。
+`docs/images/ui-style/` 里的图全部来自示例工作区：歌曲、作者、网址是虚构的，封面是 `ArtSource/SampleCovers/` 里为本项目生成的虚构封面，服务器画面由编辑器内的示例服务器应答，不联网。**不要用自己的曲库或线上服务器截图替换**，那里有第三方封面。
 
 更新步骤：
 

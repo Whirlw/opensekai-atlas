@@ -278,7 +278,7 @@ unity command script eval --project-path . --result-only -- --file Temp/OpenSeka
 
 | 内容 | 来源 |
 | --- | --- |
-| 22 首虚构曲目和封面 | `SampleLibrary.cs` 里的曲目表；封面在 `ArtSource/SampleCovers/`，由 `ArtSource/Tools/SampleCovers/render_covers.js` 画出 |
+| 22 首虚构曲目和封面 | `SampleLibrary.cs` 里的曲目表；封面在 `ArtSource/SampleCovers/`，ChatGPT 生图后手动调整 |
 | 音频 | 装入时生成的两音长音，只为有时长和试听，录片时自行换音乐 |
 | 成绩、Ranked 状态、资料 | 装入时生成；已有游玩记录时不再添加 |
 | 示例服务器 | `SampleServer.cs`。对 `https://charts.example.com` 的请求由本地文件应答，不发到网络 |
