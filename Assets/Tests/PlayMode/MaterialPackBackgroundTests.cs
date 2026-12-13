@@ -422,9 +422,9 @@ namespace OpenSekai.Tests.PlayMode
                 camera.targetTexture = target;
                 camera.aspect = (float)reference.width / reference.height;
                 // The scene was fitted to the screen: take back the 16:9 field of view and fit it to the reference.
-                float target = Sekai.Core.SekaiCameraAspect.TargetAspect;
-                float baseFov = previousAspect < target
-                    ? 2f * Mathf.Atan(Mathf.Tan(.5f * previousFov * Mathf.Deg2Rad) * previousAspect / target) * Mathf.Rad2Deg
+                float targetAspect = Sekai.Core.SekaiCameraAspect.TargetAspect;
+                float baseFov = previousAspect < targetAspect
+                    ? 2f * Mathf.Atan(Mathf.Tan(.5f * previousFov * Mathf.Deg2Rad) * previousAspect / targetAspect) * Mathf.Rad2Deg
                     : previousFov;
                 camera.fieldOfView = Sekai.Core.SekaiCameraAspect.CalculateVerticalFov(baseFov, camera.aspect);
                 camera.ResetProjectionMatrix();
