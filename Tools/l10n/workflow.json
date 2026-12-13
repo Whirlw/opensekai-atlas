@@ -10,7 +10,7 @@
   },
   "reviewer": {
     "1": "fable",
-    "2": "gemini-4-hydrogen-low"
+    "2": "gemini-4-neon-low"
   },
   "referenceLanguage": "en",
   "batchSize": 150,

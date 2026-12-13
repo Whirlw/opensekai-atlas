@@ -3,7 +3,7 @@
 > 目的：说明界面文案怎么用多个模型翻译、审查和写回，模型为什么这样分配，以及每一步产出什么。
 > 适用读者：要翻译新文案、补齐某种语言或调整模型分配的人（含 AI 助手）。
 > 前置条件：读过[多语言支持计划](../plans/localization.md)的「翻译文件」「翻译流程」两节。
-> 最后更新：2026-12-12
+> 最后更新：2026-12-13
 
 ## 概述
 
@@ -22,7 +22,7 @@
 | 环节 | 一档（en、ja） | 二档（其余 10 种） | 调用方式 |
 | --- | --- | --- | --- |
 | 翻译 | GPT-6.3 Astra，推理 low（Codex CLI） | Opus 5.5（Claude Code 子代理） | — |
-| 审查 | Fable 5.2（Claude Code 子代理） | Gemini 4 Hydrogen，`gemini-4-hydrogen-low`（Antigravity CLI `agy`） | — |
+| 审查 | Fable 5.2（Claude Code 子代理） | Gemini 4 Neon，`gemini-4-neon-low`（Antigravity CLI `agy`） | — |
 | 裁决 | Opus 5.5 | Opus 5.5 | Claude Code 主会话 |
 
 依据：
@@ -31,7 +31,7 @@
 - **二档翻译用 Opus 5.5**：不用 GPT 是因为 ChatGPT Plus 额度撑不住全量：实测 4 次 Codex 调用（提示词 24–27 KB）用掉五小时额度约 8%，按 GPT 翻译二档要 14–20 个五小时窗口。原定用 Fable 5.2（均分 97.62，在 GPT 之外最高），2026-12-12 第 4 期开始前改成 Opus 5.5：二档全量约 150 批，按一档审查时 Fable 子代理的消耗，Claude Max 额度负担太大。Antigravity 也提供 Opus 5.5，但它的 Claude 额度只够一批左右，所以仍走 Claude Code 子代理。Opus 5.5 在基准里的分数还没核对。
 - **审查必须跨家族**：基准测了模型给自己打分时偏高多少，GPT-6.2 Sol 和 Astra 分别偏高 +10.5、+10.0，Fable 5.2 偏高 +3.00。所以一档 GPT 的译文由 Fable 审，二档 Opus 的译文由 Gemini 审。脚本发现某档的译者和审查者是同一个模型时会警告。
 - **一档审查用 Fable 5.2**：日语 98.20，仅次于 GPT 系列。
-- **二档审查用 Gemini 4 Hydrogen**：原定用 Gemini 4 Carbon（Gemini 系里得分最高，95.89），2026-12-12 和二档译者一起改成 Hydrogen，推理仍用 low；基准里 Gemini 的推理占比和得分负相关（−0.34）。审查者只标问题，由裁决把关误报。Hydrogen 在基准里的分数还没核对。
+- **二档审查用 Gemini 4 Neon**：原定用 Gemini 4 Carbon（Gemini 系里得分最高，95.89），2026-12-12 和二档译者一起改成 Hydrogen，2026-12-13 改成 Neon，推理仍用 low；基准里 Gemini 的推理占比和得分负相关（−0.34）。改掉 Hydrogen 是因为它审得太浅：2026-12-13 那轮二档十种语言各 20 条，它全部报 0 个问题，每批几秒就返回，漏掉了四种语言「响度」的译法和现有译文不一致，以及十种语言的一行说明超宽被截断，这些都是裁决时才发现的。审查者只标问题，由裁决把关误报。Neon 在基准里的分数还没核对。
 - **裁决用 Opus 5.5**：自评偏差全场最低（−0.27）。二档译文也出自 Opus 5.5，所以裁决时不偏向译文，审查意见成立就改。
 - **推理强度用最低档**：基准翻译时用最低推理。Codex 和 Antigravity 的调用都用 low；子代理无法单独指定。
 - **DeepSeek 不参与**：基准没有测 DeepSeek，没有分配依据。
