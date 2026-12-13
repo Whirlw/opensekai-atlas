@@ -3,7 +3,7 @@
 > 目的：把「从当前源码打一个能发到 GitHub Releases 的包」这件事固定下来，包括版本号、签名、校验和与说明模板。
 > 适用读者：要发版或做发布验证的人。
 > 前置条件：读过 [Android 构建](android-build.md)，本机已装 Unity 6000.7.0f1 与 Android Build Support。
-> 最后更新：2026-12-12（发布前检查加译文门槛和英日截图；此前 2026-12-11：iOS 改为正式支持的平台，但没有 iOS 真机，不进发布前检查；此前：APK 文件名带版本号 `OpenSekaiAtlas-v<版本>.apk`，GitHub 附件同名，v1 签名文件挪到包的最前面，Release 自动附上未签名的 iOS ipa，release notes 自动写网盘链接）
+> 最后更新：2026-12-13（release notes 附英语、日语折叠译文；此前 2026-12-12：发布前检查加译文门槛和英日截图；此前 2026-12-11：iOS 改为正式支持的平台，但没有 iOS 真机，不进发布前检查；此前：APK 文件名带版本号 `OpenSekaiAtlas-v<版本>.apk`，GitHub 附件同名，v1 签名文件挪到包的最前面，Release 自动附上未签名的 iOS ipa，release notes 自动写网盘链接）
 
 ## 概述
 
@@ -162,7 +162,41 @@ GitHub 在国内下载慢，所以 APK 另外放一份到网盘。网盘只是�
 
 ### 已知问题
 - …
+
+<details>
+<summary><b>English</b></summary>
+
+### Changes
+- …
+
+### Installation
+…
+
+### Known issues
+- …
+
+The netdisk and iOS sections below are in Chinese. …
+
+</details>
+
+<details>
+<summary><b>日本語</b></summary>
+
+### 変更点
+- …
+
+### インストール
+…
+
+### 既知の問題
+- …
+
+下のネットドライブとiOSの節は中国語です。…
+
+</details>
 ```
+
+英语和日语是一档语言，notes 也给这两种语言各写一份完整译文，放进默认折叠的 `<details>`，排在中文之后。译文里的界面名称照游戏里的英日文写（查 `Assets/Game/Resources/Localization/` 的 PO 或[多语言术语表](../reference/l10n-glossary.md)）。两段折叠块必须放在 `<!-- release-mirrors -->` 之前：iOS 一节重跑时会丢掉它自己标记之后的内容。
 
 「网盘下载」和 iOS 两节由 Actions 追加，不用写进模板。引擎版本、签名证书指纹、versionCode 和 minSdk / targetSdk 不写进 notes：它们在本文的[签名](#签名)和发布前检查里，每个版本都一样或能从包里读出。
 
