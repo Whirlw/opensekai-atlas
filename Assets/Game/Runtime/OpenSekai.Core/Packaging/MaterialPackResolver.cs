@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.MaterialPacks
 {
@@ -129,7 +130,7 @@ namespace OpenSekai.MaterialPacks
                 if (decoded.Add((media.Hash, media.Start, media.End))) bytes += (long)(media.End - media.Start) * media.Channels * 4;
                 if (MaterialPackAudio.AlsoUsesOneShot(binding.Slot) && decoded.Add((media.Hash, 0, media.Frames)))
                     bytes += (long)media.Frames * media.Channels * 4;
-                if (bytes > MAX_DECODED_BYTES) throw new InvalidDataException($"{binding.Slot}：所选音效解码后共 {Megabytes(bytes)}，上限 {Megabytes(MAX_DECODED_BYTES)}。");
+                if (bytes > MAX_DECODED_BYTES) throw new InvalidDataException(L.T("{0}：所选音效解码后共 {1}，上限 {2}。", binding.Slot, Megabytes(bytes), Megabytes(MAX_DECODED_BYTES)));
             }
             return bindings;
         }
@@ -189,7 +190,7 @@ namespace OpenSekai.MaterialPacks
         private static void CheckTextureBudget(string category, IEnumerable<MaterialSpriteBinding> images)
         {
             long bytes = TextureBytes(images);
-            if (bytes > MAX_DECODED_BYTES) throw new InvalidDataException($"{category} 所选图片解码后共 {Megabytes(bytes)}，上限 {Megabytes(MAX_DECODED_BYTES)}。");
+            if (bytes > MAX_DECODED_BYTES) throw new InvalidDataException(L.T("{0} 所选图片解码后共 {1}，上限 {2}。", category, Megabytes(bytes), Megabytes(MAX_DECODED_BYTES)));
         }
 
         /// <summary>RGBA32 bytes of the distinct images among <paramref name="images"/>, as one category decodes them.</summary>
@@ -206,7 +207,7 @@ namespace OpenSekai.MaterialPacks
             foreach (var bindings in sprites)
                 if (bindings != null) total += TextureBytes(bindings.Where(b => b.Source != null).SelectMany(b => b.Images()));
             if (total > MAX_TOTAL_TEXTURE_BYTES)
-                throw new InvalidDataException($"各类别所选图片解码后合计 {Megabytes(total)}，上限 {Megabytes(MAX_TOTAL_TEXTURE_BYTES)}。");
+                throw new InvalidDataException(L.T("各类别所选图片解码后合计 {0}，上限 {1}。", Megabytes(total), Megabytes(MAX_TOTAL_TEXTURE_BYTES)));
         }
 
         private static List<TBinding> ResolveSlots<TMedia, TBinding>(IEnumerable<InstalledMaterialPack> packs,
@@ -215,15 +216,15 @@ namespace OpenSekai.MaterialPacks
             where TMedia : class where TBinding : MaterialBinding<TMedia>, new()
         {
             if (selection?.Groups == null || selection.Overrides == null)
-                throw new InvalidDataException(category + " 选择无效。");
+                throw new InvalidDataException(L.T("{0} 选择无效。", category));
             var groups = packs.SelectMany(pack => pack.Groups.Where(group => group.Category == category).Select(group => (pack, group)))
                 .ToDictionary(x => x.pack.GroupReference(x.group.Id), StringComparer.Ordinal);
             foreach (string id in selection.Groups)
-                if (id == null || !groups.ContainsKey(id)) throw new InvalidDataException("未知资源组 " + id);
+                if (id == null || !groups.ContainsKey(id)) throw new InvalidDataException(L.T("未知资源组 {0}", id));
             foreach (var item in selection.Overrides)
                 if (!slots.Contains(item.Key) || item.Value != null &&
                     (!groups.TryGetValue(item.Value, out var g) || !entries(g.group).ContainsKey(item.Key)))
-                    throw new InvalidDataException("无效的逐槽选择 " + item.Key);
+                    throw new InvalidDataException(L.T("无效的逐槽选择 {0}", item.Key));
             var bindings = new List<TBinding>();
             foreach (string slot in slots)
             {
@@ -253,7 +254,7 @@ namespace OpenSekai.MaterialPacks
         public static void Validate(IReadOnlyCollection<InstalledMaterialPack> packs, MaterialPackConfiguration configuration, string installedRoot)
         {
             if (configuration == null) throw new ArgumentNullException(nameof(configuration));
-            if (configuration.Builtin?.IsValid() != true) throw new InvalidDataException("内置套装选择无效。");
+            if (configuration.Builtin?.IsValid() != true) throw new InvalidDataException(L.T("内置套装选择无效。"));
             var sprites = new List<IReadOnlyList<MaterialSpriteBinding>>();
             MaterialBackgroundBinding background = null;
             foreach (string category in MaterialCategories.All)
@@ -265,7 +266,8 @@ namespace OpenSekai.MaterialPacks
                     else if (category == MaterialCategories.BACKGROUND) background = ResolveBackground(packs, selection, installedRoot);
                     else sprites.Add(ResolveSprites(packs, selection, installedRoot, category, MaterialCategories.Slots(category)));
                 }
-                catch (InvalidDataException e) { throw new InvalidDataException(category + "：" + e.Message, e); }
+                // L10N: {0} is a resource category's id, {1} what is wrong with its selection.
+            catch (InvalidDataException e) { throw new InvalidDataException(L.T("{0}：{1}", category, e.Message), e); }
             }
             CheckTotalTextureBudget(sprites, background);
         }
@@ -287,7 +289,7 @@ namespace OpenSekai.MaterialPacks
                         Reason = background.Reason, Candidates = background.Candidates, PackRoot = background.PackRoot,
                         Background = background.Media } };
                 default:
-                    if (!MaterialCategories.IsKnown(category)) throw new InvalidDataException("未知资源类别 " + category);
+                    if (!MaterialCategories.IsKnown(category)) throw new InvalidDataException(L.T("未知资源类别 {0}", category));
                     return ResolveSprites(list, selection, installedRoot, category, MaterialCategories.Slots(category))
                         .Select(b => new MaterialSlotState { Slot = b.Slot, Source = b.Source, Reason = b.Reason,
                             Candidates = b.Candidates, Path = b.Path, PackRoot = b.PackRoot, Media = b.Media,
@@ -326,7 +328,7 @@ namespace OpenSekai.MaterialPacks
         {
             MaterialPackManifest.CheckPath(pack.PackId);
             if (pack.PackId.Contains("/") || pack.Digest?.Length != 64 || !pack.Digest.All(Uri.IsHexDigit))
-                throw new InvalidDataException("资源包修订路径无效。");
+                throw new InvalidDataException(L.T("资源包修订路径无效。"));
             return Path.Combine(installedRoot, pack.PackId, pack.Digest);
         }
 
