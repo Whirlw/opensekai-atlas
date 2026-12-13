@@ -4311,7 +4311,7 @@ msgstr "Nền chuyển động"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "随机选曲的位置"
-msgstr "Vị trí Ngẫu nhiên"
+msgstr "Vị trí \"Ngẫu nhiên\""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "系统"

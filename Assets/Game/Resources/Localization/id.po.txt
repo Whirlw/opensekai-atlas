@@ -4311,7 +4311,7 @@ msgstr "Gerakan Latar"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "随机选曲的位置"
-msgstr "Posisi Acak"
+msgstr "Posisi \"Acak\""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "系统"

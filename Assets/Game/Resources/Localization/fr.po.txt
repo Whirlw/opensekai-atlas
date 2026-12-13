@@ -4380,7 +4380,7 @@ msgstr "Arrière-plan animé"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "随机选曲的位置"
-msgstr "Position d’Aléatoire"
+msgstr "Position d’« Aléatoire »"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "系统"

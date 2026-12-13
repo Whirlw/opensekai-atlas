@@ -4449,7 +4449,7 @@ msgstr "Анимация фона"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "随机选曲的位置"
-msgstr "Место «Случайного выбора»"
+msgstr "«Случайный выбор»"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "系统"

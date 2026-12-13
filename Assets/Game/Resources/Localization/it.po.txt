@@ -4380,7 +4380,7 @@ msgstr "Sfondo animato"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "随机选曲的位置"
-msgstr "Posizione di Casuale"
+msgstr "Posizione di «Casuale»"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "系统"
