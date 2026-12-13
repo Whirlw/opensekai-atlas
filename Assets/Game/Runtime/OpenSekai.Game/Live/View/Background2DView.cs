@@ -82,6 +82,7 @@ namespace Sekai.Live
 		private bool _stageMoving;
 		private bool _stagePaused;
 		private float _stageClock;
+		private float _jacketCameraBaseFov = -1f;
 
 		private void Awake()
 		{
@@ -89,6 +90,7 @@ namespace Sekai.Live
 			if (jacketCamera != null)
 			{
 				jacketCamera.enabled = false;
+				_jacketCameraBaseFov = jacketCamera.fieldOfView;
 			}
 		}
 
@@ -315,6 +317,11 @@ namespace Sekai.Live
 
 			DisableMovieMode();
 			_composition?.Dispose();
+			// The pack's scene copies this camera and fits its own field of view from the 16:9 one.
+			if (_jacketCameraBaseFov > 0f)
+			{
+				jacketCamera.fieldOfView = _jacketCameraBaseFov;
+			}
 			_composition = _skin.Create(jacketCamera, transform, backgroundRenderer.sharedMaterial,
 				_skin.UsesJacket ? LoadJacketTexture() : null, floor);
 			if (_composition.HasVisibleLayers)
@@ -595,6 +602,12 @@ namespace Sekai.Live
 			if (aspect > 0f)
 			{
 				jacketCamera.aspect = aspect;
+				// Narrower than 16:9 the lanes keep their width and shrink, so the scene keeps its width too
+				// and shows more above and below: the cover stays where it sits against the lanes.
+				if (_jacketCameraBaseFov > 0f)
+				{
+					jacketCamera.fieldOfView = Sekai.Core.SekaiCameraAspect.CalculateVerticalFov(_jacketCameraBaseFov, aspect);
+				}
 				jacketCamera.ResetProjectionMatrix();
 			}
 			jacketCamera.enabled = true;
