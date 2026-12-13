@@ -1870,7 +1870,7 @@ msgstr "Найдена ссылка на чарт"
 msgid "剪贴板里有一个 Sonolus 谱面链接。要打开它的谱面页面吗？可以在那里试听、临时游玩或下载到曲库。"
 msgstr "В буфере обмена есть ссылка на чарт Sonolus. Открыть страницу чарта? Там его можно прослушать, играть сразу или скачать в «Библиотеку»."
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/ClipboardImport.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/ClipboardImport.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "打开谱面"
 msgstr "Открыть чарт"
 
@@ -2631,7 +2631,7 @@ msgstr "Начальная жизнь"
 msgid "保存"
 msgstr "Сохранить"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanSharePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopPurchasePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanSharePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopPurchasePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
 msgid "取消"
 msgstr "Отмена"
 
@@ -3017,7 +3017,7 @@ msgstr "Текст курса"
 msgid "把分享文本粘贴到这里"
 msgstr "Вставьте текст сюда"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanSharePanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanSharePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "从剪贴板粘贴"
 msgstr "Вставить из буфера"
 
@@ -7331,6 +7331,47 @@ msgstr "Вы в среднем опаздываете на {0} мс. Увели�
 #, csharp-format
 msgid "整体偏早 {0} ms，可在设置 → 判定 →「通过预览进行详细设置」里调小判定延迟"
 msgstr "Вы в среднем спешите на {0} мс. Уменьшите смещение нажатий: Настройки → Оценка → Точная настройка с предпросмотром"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
+msgid "粘贴谱面链接"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
+msgid "打开好友分享的 Sonolus 谱面"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
+msgid "谱面链接"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
+msgid "把谱面链接粘贴到这里"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
+msgid "剪贴板是空的。请先复制谱面链接"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
+msgid "支持 Sonolus 谱面分享链接和 sonolus:// 链接，链接前后有其他文字也可以"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
+msgid "这是服务器地址，不是谱面链接。可以在「添加服务器」里添加它"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
+#, csharp-format
+msgid "没有识别出谱面链接：{0}"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
+msgid "这个谱面已在曲库中。打开谱面页面后可以直接游玩"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
+msgid "将打开它的谱面页面，可以在那里试听、临时游玩或下载到曲库"
+msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
 msgid "网站或 Sonolus 服务器地址均可，也可粘贴谱面分享链接、sonolus:// 链接"

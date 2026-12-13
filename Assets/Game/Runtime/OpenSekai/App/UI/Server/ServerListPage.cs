@@ -9,8 +9,9 @@ namespace OpenSekai.App.UI
 {
     /// <summary>
     /// The first page of the server part: one card per saved server (a Sonolus server opens in
-    /// the game's own pages, a website in the WebView), a button to add one, and a way to edit or
-    /// remove one. Cards use the home page's card frame, so the part looks like where it was opened from. They stand in
+    /// the game's own pages, a website in the WebView), a button to add one, a way to edit or
+    /// remove one, and 粘贴谱面链接 (<see cref="LevelLinkPastePanel"/>) to open a shared level straight away.
+    /// Cards use the home page's card frame, so the part looks like where it was opened from. They stand in
     /// the order the player puts them in (<see cref="ServerCardGrid"/>), which is the order they are saved in.
     /// </summary>
     internal sealed class ServerListPage : ServerPage
@@ -23,6 +24,7 @@ namespace OpenSekai.App.UI
         private RectTransform _empty;
         private ServerAddPanel _addPanel;
         private ServerActionsPanel _actions;
+        private LevelLinkPastePanel _pasteLink;
         private Coroutine _rebuild;
         private int _generation;
 
@@ -38,6 +40,12 @@ namespace OpenSekai.App.UI
             Button add = ServerWidgets.LabelledButton(bar, "Add", L.T("添加服务器"), LibraryIcon.Add, OpenAdd, ADD_WIDTH, height,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.Place((RectTransform)add.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-rightInset, 0f), new Vector2(ADD_WIDTH, height));
+            const float PASTE_WIDTH = 240f;
+            Button paste = ServerWidgets.LabelledButton(bar, "PasteLink", L.T("粘贴谱面链接"), LibraryIcon.Download, OpenPasteLink, PASTE_WIDTH, height,
+                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Open);
+            LibraryWidgets.Outline((Image)paste.targetGraphic, height * 0.5f);
+            LibraryWidgets.Place((RectTransform)paste.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                new Vector2(-(rightInset + ADD_WIDTH + LibraryTheme.Spacing.M), 0f), new Vector2(PASTE_WIDTH, height));
 
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
             RectTransform body = LibraryUi.CreateRect("Body", Root);
@@ -56,6 +64,7 @@ namespace OpenSekai.App.UI
             _addPanel = new ServerAddPanel(screen, OnAdded);
             yield return null;
             _actions = new ServerActionsPanel(screen, _addPanel.OpenEdit);
+            _pasteLink = new LevelLinkPastePanel(screen);
             yield return null;
             screen.Registry.Changed += OnRegistryChanged;
             // A card a step: the whole list in one step took ~9 ms plus ~10 ms of first layout on a Dimensity 8100.
@@ -90,6 +99,13 @@ namespace OpenSekai.App.UI
                 return true;
             }
 
+            if (_pasteLink.IsOpen)
+            {
+                _pasteLink.Close();
+                UiSound.Play(UiCue.Close);
+                return true;
+            }
+
             return false;
         }
 
@@ -100,9 +116,16 @@ namespace OpenSekai.App.UI
             Screen.Registry.Changed -= OnRegistryChanged;
             _addPanel?.Dispose();
             _actions?.Dispose();
+            _pasteLink?.Dispose();
         }
 
         private void OpenAdd() => _addPanel.Open();
+
+        /// <summary>Opens the 粘贴谱面链接 card, on the clipboard's level link if it holds one.</summary>
+        internal void OpenPasteLink() => _pasteLink.Open();
+
+        /// <summary>The 粘贴谱面链接 card, for tests and screenshots.</summary>
+        internal LevelLinkPastePanel PasteLink => _pasteLink;
 
         /// <summary>Opens the 添加服务器 card, for screenshots.</summary>
         internal void OpenAddPanel() => OpenAdd();

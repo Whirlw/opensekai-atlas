@@ -99,7 +99,7 @@
 #                 avatars, and the home card, profile, medal and avatar pickers and 成就 rows showing them.
 #   -RankingTiers The seven Ranking Score tiers on an empty profile in a temp folder: the home card on each
 #                 tier, the badges at every size the game draws them, and three frames of each tier's upgrade.
-#   -Server       The server part: hand-over frames, list, add card, then UntitledCharts (needs the
+#   -Server       The server part: hand-over frames, list, add card, paste chart link card, then UntitledCharts (needs the
 #                 network): level home page, advanced search, every level, one level and its tabs. In a
 #                 sample workspace it shows the sample server instead and needs no network.
 #   -Sample       Installs the sample library first (fictional songs, covers drawn for this project).

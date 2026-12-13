@@ -685,6 +685,9 @@ namespace OpenSekai.EditorTools.Screenshots
             home.EnterServer();
             yield return WaitUntil(() => home.IsServerShown, "the server list after the hand-over");
             yield return new WaitForSecondsRealtime(1f);
+            // Whatever the player has copied is not offered over the shots.
+            if (home.Clipboard != null && home.Clipboard.Prompt != null) home.Clipboard.Prompt.Close();
+            yield return null;
             yield return Capture(shot, stem + "-list", "server list", null);
 
             ServerScreen screen = UnityEngine.Object.FindFirstObjectByType<ServerScreen>();
@@ -697,6 +700,22 @@ namespace OpenSekai.EditorTools.Screenshots
             yield return new WaitForSecondsRealtime(0.6f);
             yield return Capture(shot, stem + "-add", "add server card", null);
             list.CloseAddPanel();
+
+            // A stand-in link: the shot never shows what the player has copied.
+            Func<string> read = ClipboardImport.Read;
+            ClipboardImport.Read = () => "https://charts.example/levels/screenshot-level";
+            try
+            {
+                list.OpenPasteLink();
+            }
+            finally
+            {
+                ClipboardImport.Read = read;
+            }
+
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Capture(shot, stem + "-paste-link", "paste chart link card", null);
+            list.PasteLink.Close();
 
             // Opened directly, not added: a screenshot run never changes the player's server list.
             // A sample workspace shows its own stand-in server instead of a live one.
