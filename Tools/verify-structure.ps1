@@ -85,7 +85,7 @@ function Get-HeadingAnchors([string]$Path) {
     return ,$anchors[$Path]
 }
 
-$markdown = @(Get-Item -LiteralPath (Join-Path $root README.md))
+$markdown = @(Get-Item -LiteralPath (Join-Path $root README.md), (Join-Path $root README.en.md), (Join-Path $root README.ja.md))
 $markdown += Get-ChildItem -LiteralPath (Join-Path $root docs), (Join-Path $root Tools/fixtures) -File -Recurse -Filter '*.md'
 # Link targets inside the repository, by path relative to the root, with where they are linked from.
 # A target that exists on this machine but is git-ignored is missing from every other checkout.
