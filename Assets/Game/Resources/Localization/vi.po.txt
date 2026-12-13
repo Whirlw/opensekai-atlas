@@ -3858,7 +3858,7 @@ msgstr "Xung đột"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "正在读取曲包文件夹…"
-msgstr ""
+msgstr "Đang đọc thư mục Gói bài hát…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 #, csharp-format
@@ -3873,7 +3873,7 @@ msgstr[0] "Đã tải lại Thư viện: {0} bài"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "已停止分析响度，剩下的曲目之后会在后台补上。"
-msgstr ""
+msgstr "Đã dừng phân tích âm lượng. Các bài còn lại sẽ được phân tích trong nền sau."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 #, csharp-format
@@ -4065,31 +4065,31 @@ msgstr "Chart Unranked và các điểm không đủ điều kiện vẫn đư�
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "刷新曲库"
-msgstr ""
+msgstr "Làm mới Thư viện"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "重新读取曲包文件夹和游玩记录"
-msgstr ""
+msgstr "Đọc lại thư mục Gói bài hát và lịch sử chơi"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "重新分析全部响度"
-msgstr ""
+msgstr "Phân tích lại toàn bộ âm lượng"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "每首歌都重新测一遍，曲目多时要很久。只在音量不对时打开"
-msgstr ""
+msgstr "Lâu nếu có nhiều bài. Chỉ bật khi âm lượng không đúng"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "刷新"
-msgstr ""
+msgstr "Làm mới"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "读取文件夹的变化，并重新分析全部响度"
-msgstr ""
+msgstr "Đọc thay đổi trong thư mục và phân tích lại âm lượng của mọi bài"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "读取文件夹的变化，只分析新加或换过音频的歌"
-msgstr ""
+msgstr "Đọc thay đổi trong thư mục, chỉ phân tích bài mới hoặc bài đã đổi âm thanh"
 
 #. 设置面板顶部的页签，约 3 个汉字宽
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -4486,7 +4486,7 @@ msgstr "Hỗ trợ tệp .zip và .oskp"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "读取曲包文件夹，再分析还没测过的响度"
-msgstr ""
+msgstr "Đọc thư mục Gói bài hát, rồi phân tích âm lượng của các bài chưa đo"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
 msgid "正在核验 Ranked 状态…"
@@ -7114,44 +7114,44 @@ msgstr "Trung bình sớm {0} ms, có thể giảm độ lệch đánh giá tron
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
 msgid "粘贴谱面链接"
-msgstr ""
+msgstr "Dán liên kết Chart"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "打开好友分享的 Sonolus 谱面"
-msgstr ""
+msgstr "Mở Chart Sonolus do bạn bè chia sẻ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "谱面链接"
-msgstr ""
+msgstr "Liên kết Chart"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "把谱面链接粘贴到这里"
-msgstr ""
+msgstr "Dán liên kết Chart vào đây"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "剪贴板是空的。请先复制谱面链接"
-msgstr ""
+msgstr "Bộ nhớ tạm đang trống. Hãy sao chép liên kết Chart trước"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "支持 Sonolus 谱面分享链接和 sonolus:// 链接，链接前后有其他文字也可以"
-msgstr ""
+msgstr "Hỗ trợ liên kết chia sẻ Chart Sonolus và liên kết sonolus://, kể cả khi có chữ khác xung quanh"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "这是服务器地址，不是谱面链接。可以在「添加服务器」里添加它"
-msgstr ""
+msgstr "Đây là địa chỉ máy chủ, không phải liên kết Chart. Bạn có thể thêm nó trong \"Thêm máy chủ\""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 #, csharp-format
 msgid "没有识别出谱面链接：{0}"
-msgstr ""
+msgstr "Không nhận diện được liên kết Chart: {0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "这个谱面已在曲库中。打开谱面页面后可以直接游玩"
-msgstr ""
+msgstr "Chart này đã có trong Thư viện. Mở trang Chart để chơi trực tiếp"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "将打开它的谱面页面，可以在那里试听、临时游玩或下载到曲库"
-msgstr ""
+msgstr "Sẽ mở trang Chart, tại đó bạn có thể Nghe thử, Chơi ngay hoặc tải về Thư viện"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
 msgid "网站或 Sonolus 服务器地址均可，也可粘贴谱面分享链接、sonolus:// 链接"

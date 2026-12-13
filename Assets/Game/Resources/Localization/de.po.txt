@@ -3926,7 +3926,7 @@ msgstr "Gesperrt"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "正在读取曲包文件夹…"
-msgstr ""
+msgstr "Songpaket-Ordner werden gelesen…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 #, csharp-format
@@ -3942,7 +3942,7 @@ msgstr[1] "Bibliothek neu geladen: {0} Songs"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "已停止分析响度，剩下的曲目之后会在后台补上。"
-msgstr ""
+msgstr "Lautheitsanalyse gestoppt. Die übrigen Songs werden später im Hintergrund analysiert."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 #, csharp-format
@@ -4134,31 +4134,31 @@ msgstr "Unranked-Charts und nicht berechtigte Ergebnisse bleiben im Spielverlauf
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "刷新曲库"
-msgstr ""
+msgstr "Bibliothek aktualisieren"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "重新读取曲包文件夹和游玩记录"
-msgstr ""
+msgstr "Songpaket-Ordner und Spielverlauf neu einlesen"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "重新分析全部响度"
-msgstr ""
+msgstr "Lautheit komplett neu messen"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "每首歌都重新测一遍，曲目多时要很久。只在音量不对时打开"
-msgstr ""
+msgstr "Dauert bei vielen Songs lange. Nur bei falscher Lautstärke"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "刷新"
-msgstr ""
+msgstr "Aktualisieren"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "读取文件夹的变化，并重新分析全部响度"
-msgstr ""
+msgstr "Ordneränderungen einlesen und Lautheit aller Songs neu analysieren"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "读取文件夹的变化，只分析新加或换过音频的歌"
-msgstr ""
+msgstr "Ordneränderungen einlesen und nur neue Songs oder Songs mit geändertem Audio analysieren"
 
 #. 设置面板顶部的页签，约 3 个汉字宽
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -4556,7 +4556,7 @@ msgstr "Unterstützt Dateien im Format .zip und .oskp"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "读取曲包文件夹，再分析还没测过的响度"
-msgstr ""
+msgstr "Songpaket-Ordner einlesen, dann die Lautheit noch nicht gemessener Songs analysieren"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
 msgid "正在核验 Ranked 状态…"
@@ -7224,44 +7224,44 @@ msgstr "Im Schnitt {0} ms zu früh. Verringere den Trefferversatz unter Einstell
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
 msgid "粘贴谱面链接"
-msgstr ""
+msgstr "Chart-Link einfügen"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "打开好友分享的 Sonolus 谱面"
-msgstr ""
+msgstr "Von Freunden geteiltes Sonolus-Chart öffnen"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "谱面链接"
-msgstr ""
+msgstr "Chart-Link"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "把谱面链接粘贴到这里"
-msgstr ""
+msgstr "Chart-Link hier einfügen"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "剪贴板是空的。请先复制谱面链接"
-msgstr ""
+msgstr "Die Zwischenablage ist leer. Kopiere zuerst einen Chart-Link"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "支持 Sonolus 谱面分享链接和 sonolus:// 链接，链接前后有其他文字也可以"
-msgstr ""
+msgstr "Unterstützt Sonolus-Chart-Links und sonolus://-Links, auch mit anderem Text drumherum"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "这是服务器地址，不是谱面链接。可以在「添加服务器」里添加它"
-msgstr ""
+msgstr "Das ist eine Serveradresse, kein Chart-Link. Du kannst sie unter „Server hinzufügen“ eintragen"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 #, csharp-format
 msgid "没有识别出谱面链接：{0}"
-msgstr ""
+msgstr "Kein Chart-Link erkannt: {0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "这个谱面已在曲库中。打开谱面页面后可以直接游玩"
-msgstr ""
+msgstr "Dieses Chart ist schon in deiner Bibliothek. Öffne die Chart-Seite, um es direkt zu spielen"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "将打开它的谱面页面，可以在那里试听、临时游玩或下载到曲库"
-msgstr ""
+msgstr "Öffnet die Chart-Seite. Dort kannst du es anhören, sofort spielen oder in die Bibliothek herunterladen"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
 msgid "网站或 Sonolus 服务器地址均可，也可粘贴谱面分享链接、sonolus:// 链接"

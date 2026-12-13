@@ -3926,7 +3926,7 @@ msgstr "Locked"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "正在读取曲包文件夹…"
-msgstr ""
+msgstr "Scanning package folders…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 #, csharp-format
@@ -3942,7 +3942,7 @@ msgstr[1] "Reloaded the Library ({0} songs)."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "已停止分析响度，剩下的曲目之后会在后台补上。"
-msgstr ""
+msgstr "Loudness analysis stopped. The remaining songs will be analyzed in the background later."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 #, csharp-format
@@ -4134,31 +4134,31 @@ msgstr "Your play history still includes runs on Unranked charts and scores that
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "刷新曲库"
-msgstr ""
+msgstr "Refresh Library"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "重新读取曲包文件夹和游玩记录"
-msgstr ""
+msgstr "Rescan package folders and reload play history"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "重新分析全部响度"
-msgstr ""
+msgstr "Reanalyze All Loudness"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "每首歌都重新测一遍，曲目多时要很久。只在音量不对时打开"
-msgstr ""
+msgstr "Slow with many songs. Turn on only if volume sounds off"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "刷新"
-msgstr ""
+msgstr "Refresh"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "读取文件夹的变化，并重新分析全部响度"
-msgstr ""
+msgstr "Scan for folder changes and reanalyze loudness for all songs"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "读取文件夹的变化，只分析新加或换过音频的歌"
-msgstr ""
+msgstr "Scan for folder changes and analyze only new songs or songs with updated audio"
 
 #. 设置面板顶部的页签，约 3 个汉字宽
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -4556,7 +4556,7 @@ msgstr "Supports .zip and .oskp files."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "读取曲包文件夹，再分析还没测过的响度"
-msgstr ""
+msgstr "Scan package folders, then measure loudness for songs not yet analyzed"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
 msgid "正在核验 Ranked 状态…"

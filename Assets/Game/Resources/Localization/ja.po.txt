@@ -3858,7 +3858,7 @@ msgstr "併用不可"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "正在读取曲包文件夹…"
-msgstr ""
+msgstr "楽曲パックのフォルダを読み込み中…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 #, csharp-format
@@ -3873,7 +3873,7 @@ msgstr[0] "ライブラリを再読み込みしました（{0}曲）。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "已停止分析响度，剩下的曲目之后会在后台补上。"
-msgstr ""
+msgstr "ラウドネスの解析を停止しました。残りの楽曲は後でバックグラウンドで解析します。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 #, csharp-format
@@ -4065,31 +4065,31 @@ msgstr "Unrankedの譜面での成績や、条件を満たさなかった成績�
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "刷新曲库"
-msgstr ""
+msgstr "ライブラリ更新"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "重新读取曲包文件夹和游玩记录"
-msgstr ""
+msgstr "楽曲パックのフォルダとプレイ記録を再読み込みします"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "重新分析全部响度"
-msgstr ""
+msgstr "全曲のラウドネスを再解析"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "每首歌都重新测一遍，曲目多时要很久。只在音量不对时打开"
-msgstr ""
+msgstr "曲が多いと時間がかかります。音量がおかしいときだけオンに"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "刷新"
-msgstr ""
+msgstr "更新"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "读取文件夹的变化，并重新分析全部响度"
-msgstr ""
+msgstr "フォルダの変更を反映し、全曲のラウドネスを再解析します"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "读取文件夹的变化，只分析新加或换过音频的歌"
-msgstr ""
+msgstr "フォルダの変更を反映し、新規追加または音源を差し替えた楽曲のみ解析します"
 
 #. 设置面板顶部的页签，约 3 个汉字宽
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -4486,7 +4486,7 @@ msgstr ".zipと.oskpのファイルに対応しています。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "读取曲包文件夹，再分析还没测过的响度"
-msgstr ""
+msgstr "楽曲パックのフォルダを読み込み、未測定の楽曲のラウドネスを解析します"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
 msgid "正在核验 Ranked 状态…"

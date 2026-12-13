@@ -3926,7 +3926,7 @@ msgstr "Incompatible"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "正在读取曲包文件夹…"
-msgstr ""
+msgstr "Lecture des dossiers de packs de morceaux…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 #, csharp-format
@@ -3942,7 +3942,7 @@ msgstr[1] "Bibliothèque rechargée : {0} morceaux"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "已停止分析响度，剩下的曲目之后会在后台补上。"
-msgstr ""
+msgstr "Analyse du volume arrêtée. Les morceaux restants seront analysés plus tard en arrière-plan."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 #, csharp-format
@@ -4134,31 +4134,31 @@ msgstr "Les partitions Unranked et les scores non éligibles restent enregistré
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "刷新曲库"
-msgstr ""
+msgstr "Actualiser la Bibliothèque"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "重新读取曲包文件夹和游玩记录"
-msgstr ""
+msgstr "Relire les dossiers de packs de morceaux et l'historique de jeu"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "重新分析全部响度"
-msgstr ""
+msgstr "Réanalyser tous les volumes"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "每首歌都重新测一遍，曲目多时要很久。只在音量不对时打开"
-msgstr ""
+msgstr "Long avec beaucoup de morceaux. Si le volume semble faux"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "刷新"
-msgstr ""
+msgstr "Actualiser"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "读取文件夹的变化，并重新分析全部响度"
-msgstr ""
+msgstr "Lire les changements des dossiers et réanalyser le volume de tous les morceaux"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "读取文件夹的变化，只分析新加或换过音频的歌"
-msgstr ""
+msgstr "Lire les changements des dossiers et n'analyser que les morceaux nouveaux ou à l'audio modifié"
 
 #. 设置面板顶部的页签，约 3 个汉字宽
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -4556,7 +4556,7 @@ msgstr "Fichiers .zip et .oskp pris en charge"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "读取曲包文件夹，再分析还没测过的响度"
-msgstr ""
+msgstr "Lire les dossiers de packs de morceaux, puis mesurer le volume des morceaux pas encore analysés"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
 msgid "正在核验 Ranked 状态…"
@@ -7224,44 +7224,44 @@ msgstr "Vous êtes en avance de {0} ms en moyenne. Diminuez le Décalage du juge
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
 msgid "粘贴谱面链接"
-msgstr ""
+msgstr "Coller un lien de partition"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "打开好友分享的 Sonolus 谱面"
-msgstr ""
+msgstr "Ouvrir une partition Sonolus partagée par un ami"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "谱面链接"
-msgstr ""
+msgstr "Lien de la partition"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "把谱面链接粘贴到这里"
-msgstr ""
+msgstr "Collez le lien de la partition ici"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "剪贴板是空的。请先复制谱面链接"
-msgstr ""
+msgstr "Le presse-papiers est vide. Copiez d'abord un lien de partition"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "支持 Sonolus 谱面分享链接和 sonolus:// 链接，链接前后有其他文字也可以"
-msgstr ""
+msgstr "Les liens de partage de partitions Sonolus et les liens sonolus:// sont acceptés, même entourés d'autre texte"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "这是服务器地址，不是谱面链接。可以在「添加服务器」里添加它"
-msgstr ""
+msgstr "C'est l'adresse d'un serveur, pas un lien de partition. Vous pouvez l'ajouter via « Ajouter un serveur »"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 #, csharp-format
 msgid "没有识别出谱面链接：{0}"
-msgstr ""
+msgstr "Aucun lien de partition reconnu : {0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "这个谱面已在曲库中。打开谱面页面后可以直接游玩"
-msgstr ""
+msgstr "Cette partition est déjà dans votre Bibliothèque. Ouvrez sa page pour y jouer directement"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "将打开它的谱面页面，可以在那里试听、临时游玩或下载到曲库"
-msgstr ""
+msgstr "Sa page de partition va s'ouvrir : vous pourrez l'y écouter, jouer directement ou la télécharger dans la Bibliothèque"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
 msgid "网站或 Sonolus 服务器地址均可，也可粘贴谱面分享链接、sonolus:// 链接"

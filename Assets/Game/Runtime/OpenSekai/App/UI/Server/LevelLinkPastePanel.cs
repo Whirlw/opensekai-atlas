@@ -17,7 +17,9 @@ namespace OpenSekai.App.UI
     {
         private const float WIDTH = 980f;
         private const float FIELD_HEIGHT = 72f;
-        private const float PASTE_WIDTH = 220f;
+        // 从剪贴板粘贴 grows with its label (Coller depuis le presse-papiers) between these widths; the field gives up the room.
+        private const float PASTE_MIN_WIDTH = 220f;
+        private const float PASTE_MAX_WIDTH = 400f;
         private const float FIELD_TOP = 46f;
         private const float FOUND_TOP = FIELD_TOP + FIELD_HEIGHT + 22f;
         private const float FOUND_HEIGHT = 40f;
@@ -53,12 +55,13 @@ namespace OpenSekai.App.UI
             _link = LibraryWidgets.TextField("Link", body, FIELD_HEIGHT, L.T("把谱面链接粘贴到这里"), LibraryIcon.Globe);
             _link.characterLimit = 2048;
             _link.contentType = TMP_InputField.ContentType.Standard;
-            LibraryWidgets.TopStrip((RectTransform)_link.transform, 0f, PASTE_WIDTH + LibraryTheme.Spacing.M, FIELD_TOP, FIELD_HEIGHT);
             _link.onValueChanged.AddListener(_ => Evaluate());
-            Button paste = ServerWidgets.LabelledButton(body, "Paste", L.T("从剪贴板粘贴"), LibraryIcon.Download, PasteClipboard, PASTE_WIDTH,
+            Button paste = ServerWidgets.LabelledButton(body, "Paste", L.T("从剪贴板粘贴"), LibraryIcon.Download, PasteClipboard, PASTE_MAX_WIDTH,
                 FIELD_HEIGHT, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None);
+            float pasteWidth = ServerWidgets.FitLabelledButton(paste, LibraryIcon.Download, PASTE_MIN_WIDTH, PASTE_MAX_WIDTH);
             LibraryWidgets.Outline((Image)paste.targetGraphic, FIELD_HEIGHT * 0.5f);
-            LibraryWidgets.Place((RectTransform)paste.transform, Vector2.one, Vector2.one, new Vector2(0f, -FIELD_TOP), new Vector2(PASTE_WIDTH, FIELD_HEIGHT));
+            LibraryWidgets.Place((RectTransform)paste.transform, Vector2.one, Vector2.one, new Vector2(0f, -FIELD_TOP), new Vector2(pasteWidth, FIELD_HEIGHT));
+            LibraryWidgets.TopStrip((RectTransform)_link.transform, 0f, pasteWidth + LibraryTheme.Spacing.M, FIELD_TOP, FIELD_HEIGHT);
 
             // The host and the level's name come from the link: shown as written.
             _found = ServerWidgets.ServerLabel("Found", body, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);

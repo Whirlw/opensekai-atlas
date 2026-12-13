@@ -3858,7 +3858,7 @@ msgstr "互斥"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "正在读取曲包文件夹…"
-msgstr ""
+msgstr "正在讀取曲包資料夾…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 #, csharp-format
@@ -3873,7 +3873,7 @@ msgstr[0] "已重新讀取曲庫：{0} 首"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "已停止分析响度，剩下的曲目之后会在后台补上。"
-msgstr ""
+msgstr "已停止分析響度，其餘曲目之後會在背景補上。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 #, csharp-format
@@ -4065,31 +4065,31 @@ msgstr "Unranked 譜面和不符合條件的成績仍會保存在遊玩紀錄中
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "刷新曲库"
-msgstr ""
+msgstr "重新整理曲庫"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "重新读取曲包文件夹和游玩记录"
-msgstr ""
+msgstr "重新讀取曲包資料夾和遊玩紀錄"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "重新分析全部响度"
-msgstr ""
+msgstr "重新分析全部響度"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "每首歌都重新测一遍，曲目多时要很久。只在音量不对时打开"
-msgstr ""
+msgstr "每首歌都會重新測量，曲目多時會很久。只在音量不對時開啟"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "刷新"
-msgstr ""
+msgstr "重新整理"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "读取文件夹的变化，并重新分析全部响度"
-msgstr ""
+msgstr "讀取資料夾的變更，並重新分析全部響度"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
 msgid "读取文件夹的变化，只分析新加或换过音频的歌"
-msgstr ""
+msgstr "讀取資料夾的變更，只分析新增或換過音訊的歌曲"
 
 #. 设置面板顶部的页签，约 3 个汉字宽
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -4486,7 +4486,7 @@ msgstr "支援 .zip 與 .oskp 檔案"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "读取曲包文件夹，再分析还没测过的响度"
-msgstr ""
+msgstr "讀取曲包資料夾，再分析尚未測量的響度"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
 msgid "正在核验 Ranked 状态…"
@@ -7114,44 +7114,44 @@ msgstr "整體偏早 {0} ms，可在設定 → 判定 →「透過預覽進行�
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerListPage.cs
 msgid "粘贴谱面链接"
-msgstr ""
+msgstr "貼上譜面連結"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "打开好友分享的 Sonolus 谱面"
-msgstr ""
+msgstr "開啟好友分享的 Sonolus 譜面"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "谱面链接"
-msgstr ""
+msgstr "譜面連結"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "把谱面链接粘贴到这里"
-msgstr ""
+msgstr "將譜面連結貼在這裡"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "剪贴板是空的。请先复制谱面链接"
-msgstr ""
+msgstr "剪貼簿是空的。請先複製譜面連結"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "支持 Sonolus 谱面分享链接和 sonolus:// 链接，链接前后有其他文字也可以"
-msgstr ""
+msgstr "支援 Sonolus 譜面分享連結和 sonolus:// 連結，連結前後有其他文字也可以"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "这是服务器地址，不是谱面链接。可以在「添加服务器」里添加它"
-msgstr ""
+msgstr "這是伺服器位址，不是譜面連結。可以在「新增伺服器」中新增它"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 #, csharp-format
 msgid "没有识别出谱面链接：{0}"
-msgstr ""
+msgstr "無法辨識譜面連結：{0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "这个谱面已在曲库中。打开谱面页面后可以直接游玩"
-msgstr ""
+msgstr "這個譜面已在曲庫中。開啟譜面頁面後即可直接遊玩"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs
 msgid "将打开它的谱面页面，可以在那里试听、临时游玩或下载到曲库"
-msgstr ""
+msgstr "將開啟它的譜面頁面，可以在那裡試聽、臨時遊玩或下載到曲庫"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs
 msgid "网站或 Sonolus 服务器地址均可，也可粘贴谱面分享链接、sonolus:// 链接"

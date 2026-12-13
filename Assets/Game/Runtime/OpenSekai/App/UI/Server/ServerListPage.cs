@@ -40,12 +40,15 @@ namespace OpenSekai.App.UI
             Button add = ServerWidgets.LabelledButton(bar, "Add", L.T("添加服务器"), LibraryIcon.Add, OpenAdd, ADD_WIDTH, height,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.Place((RectTransform)add.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-rightInset, 0f), new Vector2(ADD_WIDTH, height));
-            const float PASTE_WIDTH = 240f;
-            Button paste = ServerWidgets.LabelledButton(bar, "PasteLink", L.T("粘贴谱面链接"), LibraryIcon.Download, OpenPasteLink, PASTE_WIDTH, height,
+            // 粘贴谱面链接 grows with its label (Coller un lien de partition) between these widths.
+            const float PASTE_MIN_WIDTH = 240f;
+            const float PASTE_MAX_WIDTH = 380f;
+            Button paste = ServerWidgets.LabelledButton(bar, "PasteLink", L.T("粘贴谱面链接"), LibraryIcon.Download, OpenPasteLink, PASTE_MAX_WIDTH, height,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Open);
+            float pasteWidth = ServerWidgets.FitLabelledButton(paste, LibraryIcon.Download, PASTE_MIN_WIDTH, PASTE_MAX_WIDTH);
             LibraryWidgets.Outline((Image)paste.targetGraphic, height * 0.5f);
             LibraryWidgets.Place((RectTransform)paste.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-(rightInset + ADD_WIDTH + LibraryTheme.Spacing.M), 0f), new Vector2(PASTE_WIDTH, height));
+                new Vector2(-(rightInset + ADD_WIDTH + LibraryTheme.Spacing.M), 0f), new Vector2(pasteWidth, height));
 
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
             RectTransform body = LibraryUi.CreateRect("Body", Root);
