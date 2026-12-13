@@ -50,6 +50,21 @@ namespace OpenSekai.EditorTools.Screenshots
             internal string Directory;
         }
 
+        /// <summary>
+        /// The player's way to a pack, as the reference for <see cref="editorPreview"/>: the ZIP (next to the request
+        /// unless rooted) is imported into a scratch library and its own preset applied, with these settings.
+        /// </summary>
+        public PlayerPack playerPack;
+
+        public sealed class PlayerPack
+        {
+            public string file = "pack.zip";
+            public float noteSpeed = 6f;
+            public float brightness = 1f;
+            [JsonIgnore]
+            internal string File;
+        }
+
         public List<Shot> shots = new List<Shot>();
 
         public static ShotRequest Load(string path)
@@ -71,6 +86,20 @@ namespace OpenSekai.EditorTools.Screenshots
                 preview.Directory = Path.GetDirectoryName(Path.GetFullPath(path));
                 request.shots[0].package = Path.Combine(preview.Directory, "song");
                 request.outDir = Path.Combine(preview.Directory, "frames");
+            }
+            if (request.playerPack != null)
+            {
+                var player = request.playerPack;
+                if (request.editorPreview != null || string.IsNullOrWhiteSpace(player.file) ||
+                    !(player.noteSpeed >= 1 && player.noteSpeed <= 12) || !(player.brightness >= 0 && player.brightness <= 1))
+                    throw new InvalidDataException("Invalid player pack request.");
+                string directory = Path.GetDirectoryName(Path.GetFullPath(path));
+                player.File = Path.GetFullPath(Path.Combine(directory, player.file));
+                // Laid out as an editor job: the song and the frames next to the request.
+                foreach (Shot shot in request.shots ?? new List<Shot>())
+                    if (shot != null && !string.IsNullOrWhiteSpace(shot.package) && !Path.IsPathRooted(shot.package))
+                        shot.package = Path.Combine(directory, shot.package);
+                request.outDir = Path.Combine(directory, "frames");
             }
             request.Normalize();
             return request;
