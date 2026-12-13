@@ -3,7 +3,7 @@
 > 目的：把「从当前源码打一个能发到 GitHub Releases 的包」这件事固定下来，包括版本号、签名、校验和与说明模板。
 > 适用读者：要发版或做发布验证的人。
 > 前置条件：读过 [Android 构建](android-build.md)，本机已装 Unity 6000.7.0f1 与 Android Build Support。
-> 最后更新：2026-12-12（发布前检查加译文门槛和英日截图；此前 2026-12-11：iOS 改为正式支持的平台，但没有 iOS 真机，不进发布前检查；此前：APK 文件名带版本号 `OpenSekaiAtlas-v<版本>.apk`，GitHub 附件同名，v1 签名文件挪到包的最前面，Release 自动附上未签名的 iOS ipa，release notes 自动写网盘链接）
+> 最后更新：2026-12-13（release notes 末尾附英语、日语折叠译文，两个工作流保持它在最后；此前 2026-12-12：发布前检查加译文门槛和英日截图；此前 2026-12-11：iOS 改为正式支持的平台，但没有 iOS 真机，不进发布前检查；此前：APK 文件名带版本号 `OpenSekaiAtlas-v<版本>.apk`，GitHub 附件同名，v1 签名文件挪到包的最前面，Release 自动附上未签名的 iOS ipa，release notes 自动写网盘链接）
 
 ## 概述
 
@@ -111,7 +111,8 @@ $zip.Dispose()
 Release 发布（`published`）后，`.github/workflows/ios-build.yml` 会从这个 Release 的 tag 构建未签名的 ipa，
 上传为 `OpenSekaiAtlas-<tag>-unsigned.ipa`，并在 release notes 末尾追加一节「iOS（未签名，需要自签安装）」，
 写明字节数、SHA-256、构建提交和安装说明。这一节以 `<!-- ios-build -->` 开头，重跑时整节替换，所以手写的说明
-要放在它前面。
+要放在它前面；唯一的例外是英日译文块（`<!-- translations -->` 到 `<!-- /translations -->`），工作流会把它挪回
+iOS 一节之后，让它始终在最后（见[release notes 模板](#release-notes-模板)）。
 
 - 构建要一小时左右，macOS 运行器排队时更久。失败或排不上机器时，在 Actions 里对这次运行点 Re-run failed jobs。
 - 想给一个已有的 Release 补传或重传 ipa：Actions → `ios-build` → Run workflow，`release_tag` 填 tag（例如 `v1.0.2`）。
@@ -136,7 +137,7 @@ GitHub 在国内下载慢，所以 APK 另外放一份到网盘。网盘只是�
    ```
 
 3. 每次发版前，在这些发布文件夹里新建 `<tag>` 子文件夹，把 APK 以 `OpenSekaiAtlas-<tag>.apk` 为名传进去。notes 里会提示玩家进入以 tag 命名的文件夹。旧版本的文件夹可以留着。
-4. Release 发布（`published`）后，`.github/workflows/release-mirrors.yml` 在 notes 里写一节「网盘下载」：列出链接，并提醒玩家用 notes 上方的 SHA-256 核对文件。这一节夹在 `<!-- release-mirrors -->` 和 `<!-- /release-mirrors -->` 之间，重跑时原地替换，并且总排在 iOS 一节前面（ios-build 重跑时会丢掉它自己标记之后的内容）。
+4. Release 发布（`published`）后，`.github/workflows/release-mirrors.yml` 在 notes 里写一节「网盘下载」：列出链接，并提醒玩家用 notes 上方的 SHA-256 核对文件。这一节夹在 `<!-- release-mirrors -->` 和 `<!-- /release-mirrors -->` 之间，重跑时原地替换，并且总排在 iOS 一节和英日译文块前面（ios-build 重跑时会丢掉它自己标记之后的内容，只把译文块挪回末尾）。
 
 - 改了变量或想给旧 Release 补上：Actions → `release-mirrors` → Run workflow，`release_tag` 填 tag。
 - 变量为空时这个工作流什么都不改。哪一行的链接不是 `https://` 开头，工作流就报错，notes 也不改。
@@ -162,7 +163,43 @@ GitHub 在国内下载慢，所以 APK 另外放一份到网盘。网盘只是�
 
 ### 已知问题
 - …
+
+<!-- translations -->
+<details>
+<summary><b>English</b></summary>
+
+### Changes
+- …
+
+### Installation
+…
+
+### Known issues
+- …
+
+The netdisk and iOS sections above are in Chinese. …
+
+</details>
+
+<details>
+<summary><b>日本語</b></summary>
+
+### 変更点
+- …
+
+### インストール
+…
+
+### 既知の問題
+- …
+
+上のネットドライブとiOSの節は中国語です。…
+
+</details>
+<!-- /translations -->
 ```
+
+英语和日语是一档语言，notes 也给这两种语言各写一份完整译文，放进默认折叠的 `<details>`。译文里的界面名称照游戏里的英日文写（查 `Assets/Game/Resources/Localization/` 的 PO 或[多语言术语表](../reference/l10n-glossary.md)）。两段折叠块包在 `<!-- translations -->` 和 `<!-- /translations -->` 之间，写在模板末尾即可：发布后网盘一节插在它前面，iOS 一节也排在它前面，最终顺序是中文、网盘下载、iOS、英日译文，工作流重跑时保持不变。没有这对标记的折叠块会被 iOS 一节重跑时丢掉。
 
 「网盘下载」和 iOS 两节由 Actions 追加，不用写进模板。引擎版本、签名证书指纹、versionCode 和 minSdk / targetSdk 不写进 notes：它们在本文的[签名](#签名)和发布前检查里，每个版本都一样或能从包里读出。
 
