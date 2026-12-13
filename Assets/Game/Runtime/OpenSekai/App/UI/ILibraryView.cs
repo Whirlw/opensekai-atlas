@@ -19,7 +19,8 @@ namespace OpenSekai.App.UI
             LibraryViewMode viewMode,
             SongPackageItem selected,
             IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history,
-            bool offersRandom = false)
+            bool offersRandom = false,
+            bool randomAtBottom = false)
         {
             Listing = listing;
             GroupKey = groupKey;
@@ -29,6 +30,7 @@ namespace OpenSekai.App.UI
             Selected = selected;
             History = history;
             OffersRandom = offersRandom;
+            RandomAtBottom = randomAtBottom;
         }
 
         internal LibraryListing Listing { get; }
@@ -42,8 +44,11 @@ namespace OpenSekai.App.UI
 
         internal IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> History { get; }
 
-        /// <summary>The list starts with <see cref="LibraryModel.Random"/>, before the packages of the listing.</summary>
+        /// <summary>The list shows <see cref="LibraryModel.Random"/> as well as the packages of the listing.</summary>
         internal bool OffersRandom { get; }
+
+        /// <summary>With <see cref="OffersRandom"/>, the 随机 entry ends the list instead of starting it.</summary>
+        internal bool RandomAtBottom { get; }
     }
 
     internal interface ILibraryView

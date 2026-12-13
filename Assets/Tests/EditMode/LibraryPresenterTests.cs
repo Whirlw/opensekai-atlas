@@ -16,6 +16,7 @@ using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
 using UnityEngine.TestTools;
+using ApplicationLocalSettings = Sekai.ApplicationLocalSettings;
 
 namespace OpenSekai.Tests.EditMode
 {
@@ -490,6 +491,29 @@ namespace OpenSekai.Tests.EditMode
             _presenter.SetSort(LibrarySortKey.Title);
             Assert.That(_view.State.OffersRandom, Is.False);
             Assert.That(_view.Selected.Entry.Manifest.id, Is.EqualTo("alpha"));
+        }
+
+        [Test]
+        public void RandomGoesWhereTheSettingPutsIt()
+        {
+            AddPlayablePackage("beta", "Beta");
+            var position = ApplicationLocalSettings.RandomEntryPosition.Bottom;
+            using var presenter = new LibraryPresenter(_view, _packages, StartPlayback, randomPosition: () => position);
+            presenter.Refresh();
+            Assert.That(_view.State.OffersRandom, Is.True);
+            Assert.That(_view.State.RandomAtBottom, Is.True);
+
+            presenter.Select(LibraryModel.Random);
+            position = ApplicationLocalSettings.RandomEntryPosition.Top;
+            presenter.OnSettingsChanged();
+            Assert.That(_view.State.OffersRandom, Is.True, "saving the setting redraws the list behind the card");
+            Assert.That(_view.State.RandomAtBottom, Is.False);
+            Assert.That(_view.Selected, Is.SameAs(LibraryModel.Random), "moving it keeps it selected");
+
+            position = ApplicationLocalSettings.RandomEntryPosition.Hidden;
+            presenter.OnSettingsChanged();
+            Assert.That(_view.State.OffersRandom, Is.False);
+            Assert.That(_view.Selected.Entry.Manifest.id, Is.EqualTo("beta"), "hiding it moves the selection to a song");
         }
 
         [Test]

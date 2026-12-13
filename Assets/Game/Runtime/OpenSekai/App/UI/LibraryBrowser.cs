@@ -310,9 +310,11 @@ namespace OpenSekai.App.UI
             _viewMode = state.ViewMode;
             if (state.OffersRandom)
             {
-                // First, so a long library does not hide it at the bottom.
-                var items = new List<SongPackageItem>(state.Listing.Items.Count + 1) { LibraryModel.Random };
+                // Last by default, out of the way of the songs; the player may move it to the top or hide it (随机的位置).
+                var items = new List<SongPackageItem>(state.Listing.Items.Count + 1);
+                if (!state.RandomAtBottom) items.Add(LibraryModel.Random);
                 items.AddRange(state.Listing.Items);
+                if (state.RandomAtBottom) items.Add(LibraryModel.Random);
                 _items = items;
             }
             else

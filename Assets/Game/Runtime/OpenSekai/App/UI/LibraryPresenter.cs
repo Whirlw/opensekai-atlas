@@ -33,6 +33,9 @@ namespace OpenSekai.App.UI
         private readonly bool _persistBrowsePreferences;
         private readonly Func<CancellationToken, UniTask> _searchPause;
         private readonly Func<CancellationToken, UniTask> _cardDrawn;
+        private readonly Func<ApplicationLocalSettings.RandomEntryPosition> _randomPosition;
+        // Where the list on screen shows 随机, so a saved setting redraws the list only when it moved it.
+        private ApplicationLocalSettings.RandomEntryPosition _shownRandomPosition;
         private CancellationTokenSource _resyncCts;
         private CancellationTokenSource _searchCts;
         private readonly LibraryModel _model = new LibraryModel();
@@ -60,6 +63,9 @@ namespace OpenSekai.App.UI
         /// <param name="searchPause">Waits out a pause in typing; <see cref="SEARCH_PAUSE_MS"/> of real time by default.</param>
         /// <param name="draw">Which of this many songs 随机 plays, from 0; random by default.</param>
         /// <param name="cardDrawn">Waits until a card just shown is on the display; <see cref="FileTaskPanel.DrawnAsync"/> by default.</param>
+        /// <param name="randomPosition">
+        /// Where the list shows 随机; this device's setting with <paramref name="persistBrowsePreferences"/>, else at the bottom.
+        /// </param>
         internal LibraryPresenter(
             ILibraryView view,
             SongPackageManager packages,
@@ -70,7 +76,8 @@ namespace OpenSekai.App.UI
             bool persistBrowsePreferences = false,
             Func<CancellationToken, UniTask> searchPause = null,
             Func<int, int> draw = null,
-            Func<CancellationToken, UniTask> cardDrawn = null)
+            Func<CancellationToken, UniTask> cardDrawn = null,
+            Func<ApplicationLocalSettings.RandomEntryPosition> randomPosition = null)
         {
             _view = view;
             _packages = packages;
@@ -83,6 +90,9 @@ namespace OpenSekai.App.UI
             _searchPause = searchPause ??
                 (token => UniTask.Delay(SEARCH_PAUSE_MS, DelayType.Realtime, PlayerLoopTiming.Update, token));
             _cardDrawn = cardDrawn ?? (token => FileTaskPanel.DrawnAsync(token));
+            _randomPosition = randomPosition ?? (persistBrowsePreferences
+                ? () => ApplicationLocalSettings.LoadFromStorage().LibraryRandomPosition
+                : (Func<ApplicationLocalSettings.RandomEntryPosition>)(() => ApplicationLocalSettings.RandomEntryPosition.Bottom));
             if (_loudness != null) _loudness.ProgressChanged += OnLoudnessProgress;
             if (_persistBrowsePreferences)
             {
@@ -488,10 +498,13 @@ namespace OpenSekai.App.UI
             // The song being drawn may have just left the list.
             if (_drawing) OnCancelPlayback();
             _listing = _model.Build(_items, _history);
-            bool offersRandom = PlayableItems().Count > 0;
+            _shownRandomPosition = _randomPosition();
+            bool offersRandom = _shownRandomPosition != ApplicationLocalSettings.RandomEntryPosition.Hidden
+                && PlayableItems().Count > 0;
             if (!offersRandom || !LibraryModel.IsRandom(_selected)) _selected = KeepSelection(_listing.Items, _selected);
             _view.Render(new LibraryViewState(
-                _listing, _model.GroupKey, _model.SortKey, _model.SortDirection, _viewMode, _selected, _history, offersRandom));
+                _listing, _model.GroupKey, _model.SortKey, _model.SortDirection, _viewMode, _selected, _history, offersRandom,
+                _shownRandomPosition == ApplicationLocalSettings.RandomEntryPosition.Bottom));
         }
 
         /// <summary>
@@ -610,6 +623,8 @@ namespace OpenSekai.App.UI
 
         internal void OnSettingsChanged()
         {
+            // 随机的位置 lives in the settings too; moving it redraws the list behind the card.
+            if (_view.HasList && _listing != null && _randomPosition() != _shownRandomPosition) Render();
             _view.SetStatus(L.T("设置已保存。"));
         }
 

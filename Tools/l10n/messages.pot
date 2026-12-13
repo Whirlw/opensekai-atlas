@@ -2201,7 +2201,7 @@ msgstr ""
 msgid "未填写链接"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "曲库"
 msgstr ""
 
@@ -2610,7 +2610,8 @@ msgstr ""
 msgid "曲间休息：关"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalGradePicker.cs
+#. 设置项右侧的三段式选择（曲库里「随机」条目放在列表哪里），每段约 3 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalGradePicker.cs
 msgid "不显示"
 msgstr ""
 
@@ -4170,6 +4171,16 @@ msgstr ""
 msgid "同帧候选(旧式)"
 msgstr ""
 
+#. 设置项右侧的三段式选择（曲库里「随机」条目放在列表哪里），每段约 3 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "顶部"
+msgstr ""
+
+#. 设置项右侧的三段式选择（曲库里「随机」条目放在列表哪里），每段约 3 个汉字宽
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "底部"
+msgstr ""
+
 #. 开发者追踪选项的开关标签
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "原始触摸（高频）"
@@ -4330,6 +4341,10 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "背景动态"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "随机选曲的位置"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs

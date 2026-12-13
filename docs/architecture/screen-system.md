@@ -48,9 +48,9 @@ PushUIScreen(type)  →  screenMap 查不到 → LogError("Not Found ScreenLayer
 开局前检查曲库是否就绪的是 `LegacyPlayPorts.IsLibraryReady`：首页正显示服务器页或剪辑页时直接算就绪；否则看 `LibraryPageRegistry.Current` 的 `IsReady`，为空才回退到旧的
 `IsActiveScreen(MenuScreenType.MusicScoreMakerTop)`（该页面已删除，回退分支实际不会命中）。
 
-### 曲库开头的「随机」
+### 曲库里的「随机」
 
-列表里只要有能演奏的歌，最前面就多一项「随机」（`LibraryModel.Random`，没有曲包的占位条目），信息全是问号，不计入曲数。放在开头是因为曲库上千首时拉到末尾要很久。曲库页通过 `LibraryViewState.OffersRandom` 打开它，剪辑和段位的选曲卡没有。
+列表里只要有能演奏的歌，就多一项「随机」（`LibraryModel.Random`，没有曲包的占位条目），信息全是问号，不计入曲数。它默认排在列表末尾，玩家可以在设置「画面 → 曲库 → 随机选曲的位置」改到开头（曲库上千首时不用拉到底）或不显示（`ApplicationLocalSettings.LibraryRandomPosition`，默认 `Bottom`）。曲库页通过 `LibraryViewState.OffersRandom` 和 `RandomAtBottom` 摆放它，剪辑和段位的选曲卡没有。在曲库页打开设置改了这一项，关上卡片前列表就已重排（`LibraryPresenter.OnSettingsChanged`）。
 
 - 选中它点「开始演奏」：`LibraryPresenter` 从当前列表抽一首能演奏的歌（搜索和分组会缩小范围），`LibraryBrowser.SpinTo` 让列表接着往下滚，停在抽中的歌上，右侧显示它的信息 0.8 秒后开局。当前开着的模式照常生效。
 - 滚动时列表首尾相接，索引超出曲数就从头取，所以只有几首歌也能滚。滚动距离固定，与曲库大小无关，中途在滚得最快时跳到抽中的歌附近。只飞过去的封面不解码。

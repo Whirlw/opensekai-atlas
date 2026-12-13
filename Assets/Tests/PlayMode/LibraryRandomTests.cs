@@ -10,6 +10,7 @@ using OpenSekai.Infrastructure.Packages;
 using TMPro;
 using UnityEngine;
 using UnityEngine.TestTools;
+using ApplicationLocalSettings = Sekai.ApplicationLocalSettings;
 using UnityEngine.UI;
 
 namespace OpenSekai.Tests.PlayMode
@@ -27,6 +28,7 @@ namespace OpenSekai.Tests.PlayMode
         private LibraryScreen _screen;
         private ILibraryPage _originalPage;
         private GameObject _replaced;
+        private ApplicationLocalSettings.RandomEntryPosition _savedPosition;
 
         [SetUp]
         public void SetUp()
@@ -40,6 +42,11 @@ namespace OpenSekai.Tests.PlayMode
                 package.Manifest.title = title;
                 packages.SaveManifest(package, package.Manifest);
             }
+
+            // These cases find 随机 in the first row; the setting itself is LibraryPresenterTests'.
+            ApplicationLocalSettings local = ApplicationLocalSettings.LoadFromStorage();
+            _savedPosition = local.LibraryRandomPosition;
+            local.LibraryRandomPosition = ApplicationLocalSettings.RandomEntryPosition.Top;
 
             _originalPage = LibraryPageRegistry.Current;
             if (_originalPage is LibraryScreen shown && shown.gameObject.activeSelf)
@@ -61,6 +68,7 @@ namespace OpenSekai.Tests.PlayMode
             if (_replaced != null) _replaced.SetActive(true);
             _replaced = null;
             Directory.Delete(_root, true);
+            ApplicationLocalSettings.LoadFromStorage().LibraryRandomPosition = _savedPosition;
         }
 
         private Button Button(string path) => _screen.transform.Find(path).GetComponent<Button>();
@@ -83,7 +91,7 @@ namespace OpenSekai.Tests.PlayMode
         private void SelectRandom()
         {
             RectTransform cell = List.CellAt(0);
-            Assert.That(TitleOf(cell), Is.EqualTo("随机"), "it comes before every song");
+            Assert.That(TitleOf(cell), Is.EqualTo("随机"), "set to the top, it comes before every song");
             cell.GetComponent<Button>().onClick.Invoke();
         }
 

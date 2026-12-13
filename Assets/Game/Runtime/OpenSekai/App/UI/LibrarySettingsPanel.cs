@@ -57,6 +57,9 @@ namespace OpenSekai.App.UI
         private static readonly string[] _judgeTimingLabels = { L.Mark("触摸时刻"), L.Mark("下一帧(旧式)") };
         // L10N: 设置项右侧的两段式选择，每段约 6 个汉字宽
         private static readonly string[] _pressMatchingLabels = { L.Mark("按时间顺序"), L.Mark("同帧候选(旧式)") };
+        // In the order of ApplicationLocalSettings.RandomEntryPosition.
+        // L10N: 设置项右侧的三段式选择（曲库里「随机」条目放在列表哪里），每段约 3 个汉字宽
+        private static readonly string[] _randomPositionLabels = { L.Mark("顶部"), L.Mark("底部"), L.Mark("不显示") };
 
         private static readonly LiveTraceCategory[] _inputCategories =
         {
@@ -476,6 +479,14 @@ namespace OpenSekai.App.UI
                 () => _settings.LiveBackgroundMotion,
                 value => { _settings.LiveBackgroundMotion = value; SaveSettings(); });
 
+            // Under the live background: where the library's list shows its 随机 entry.
+            float libraryTop = LibrarySettingRows.SectionHeight(4) + LibraryTheme.Layout.SECTION_GAP;
+            LibrarySettingRows.Section library = _rows.AddSection(content, L.T("曲库"), 1, 0f, RightColumn, libraryTop);
+            _rows.AddSegmented(library, L.T("随机选曲的位置"), Translated(_randomPositionLabels),
+                () => (int)_localSettings.LibraryRandomPosition,
+                index => { _localSettings.LibraryRandomPosition = (ApplicationLocalSettings.RandomEntryPosition)index; SaveLocal(); },
+                96f);
+
             LibrarySettingRows.Section system = _rows.AddSection(content, L.T("系统"), 6, RightColumn, 0f, 0f);
             int[] limits = FramerateUtility.SupportedLimits;
             var limitLabels = new List<string>(limits.Length);
@@ -513,7 +524,8 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(system, L.T("服务器支持提示"),
                 () => _localSettings.ShowServerSupportHints,
                 value => { _localSettings.ShowServerSupportHints = value; SaveLocal(); });
-            SetContentRows(content, 4, 6);
+            float left = libraryTop + LibrarySettingRows.SectionHeight(1);
+            content.sizeDelta = new Vector2(0f, Mathf.Max(left, LibrarySettingRows.SectionHeight(6)) + 8f);
         }
 
         /// <summary>
