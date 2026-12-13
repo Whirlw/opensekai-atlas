@@ -107,7 +107,7 @@ namespace OpenSekai.App.UI
         internal const string UNKNOWN = "???";
 
         /// <summary>
-        /// The 随机 entry at the end of the library's list. It is no package (it has no entry): its details are
+        /// The 随机 entry at the top of the library's list. It is no package (it has no entry): its details are
         /// all question marks, and starting it plays a song drawn from the list.
         /// </summary>
         internal static readonly SongPackageItem Random =

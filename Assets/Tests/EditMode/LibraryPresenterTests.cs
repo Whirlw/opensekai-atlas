@@ -36,8 +36,10 @@ namespace OpenSekai.Tests.EditMode
             _view = new View();
             _request = null;
             _status = PlayStartStatus.Started;
-            _presenter = new LibraryPresenter(_view, _packages, StartPlayback);
+            _presenter = new LibraryPresenter(_view, _packages, StartPlayback, cardDrawn: CardDrawn);
         }
+
+        private static UniTask CardDrawn(CancellationToken token) => UniTask.CompletedTask;
 
         [TearDown]
         public void TearDown()
@@ -431,7 +433,7 @@ namespace OpenSekai.Tests.EditMode
             AddPackage("alpha", "Alpha", 1);
             int reloads = 0;
             var presenter = new LibraryPresenter(_view, _packages, StartPlayback,
-                () => new Dictionary<string, CustomMusicScorePlayHistorySummary>(), () => reloads++);
+                () => new Dictionary<string, CustomMusicScorePlayHistorySummary>(), () => reloads++, cardDrawn: CardDrawn);
             try
             {
                 presenter.Refresh();
@@ -444,6 +446,9 @@ namespace OpenSekai.Tests.EditMode
                 presenter.Resync();
                 Assert.That(_view.Items, Has.Count.EqualTo(2));
                 Assert.That(reloads, Is.EqualTo(1));
+                Assert.That(_view.RefreshCards, Is.EqualTo(1), "the page is covered while the folders are read");
+                Assert.That(_view.RefreshStatus, Is.Null, "nothing left to measure: the card is gone");
+                Assert.That(presenter.IsResyncing, Is.False);
             }
             finally
             {
@@ -467,7 +472,7 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public void RandomEndsTheListOnlyWhileASongInItCanBePlayed()
+        public void RandomStartsTheListOnlyWhileASongInItCanBePlayed()
         {
             AddPackage("alpha", "Alpha", 1);
             _presenter.Refresh();
@@ -605,6 +610,16 @@ namespace OpenSekai.Tests.EditMode
             internal string ImportStatus { get; private set; }
             public void ShowImport(string status, Action cancel) => ImportStatus = status;
             public void HideImport() => ImportStatus = null;
+            internal string RefreshStatus { get; private set; }
+            internal int RefreshCards { get; private set; }
+
+            public void ShowRefresh(string status, float? progress, Action cancel)
+            {
+                if (RefreshStatus == null) RefreshCards++;
+                RefreshStatus = status;
+            }
+
+            public void HideRefresh() => RefreshStatus = null;
             public void ShowActions(SongPackageItem item, Action export, Action delete) { }
             internal List<string> RefreshedScores { get; } = new List<string>();
             public void RefreshScore(string scoreKey) => RefreshedScores.Add(scoreKey);

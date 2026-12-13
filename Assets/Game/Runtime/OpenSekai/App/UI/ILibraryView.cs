@@ -42,7 +42,7 @@ namespace OpenSekai.App.UI
 
         internal IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> History { get; }
 
-        /// <summary>The list ends with <see cref="LibraryModel.Random"/>, after the packages of the listing.</summary>
+        /// <summary>The list starts with <see cref="LibraryModel.Random"/>, before the packages of the listing.</summary>
         internal bool OffersRandom { get; }
     }
 
@@ -83,6 +83,12 @@ namespace OpenSekai.App.UI
         /// <param name="cancel">Null for a step that cannot be stopped.</param>
         void ShowImport(string status, Action cancel);
         void HideImport();
+
+        /// <summary>Puts the refresh's progress card over the page, or moves the open one on.</summary>
+        /// <param name="progress">Share of the work done; null while its length is not known.</param>
+        /// <param name="cancel">Null for a step that cannot be stopped.</param>
+        void ShowRefresh(string status, float? progress, Action cancel);
+        void HideRefresh();
         void ShowActions(SongPackageItem item, Action export, Action delete);
     }
 }

@@ -3756,7 +3756,7 @@ msgstr "Preparando…"
 msgid "正在取消…"
 msgstr "Cancelando…"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoudnessScanner.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoudnessScanner.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 #, csharp-format
 msgid "正在分析响度 {0}/{1}"
 msgstr "Analizando volumen {0}/{1}…"
@@ -3925,6 +3925,10 @@ msgid "互斥"
 msgstr "Incompatible"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "正在读取曲包文件夹…"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 #, csharp-format
 msgid "刷新失败：{0}"
 msgstr "Error al actualizar: {0}"
@@ -3935,6 +3939,10 @@ msgid "已重新读取曲库：{0} 首"
 msgid_plural "已重新读取曲库：{0} 首"
 msgstr[0] "Biblioteca recargada: {0} canción"
 msgstr[1] "Biblioteca recargada: {0} canciones"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
+msgid "已停止分析响度，剩下的曲目之后会在后台补上。"
+msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 #, csharp-format
@@ -4123,6 +4131,34 @@ msgstr ""
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRankRulesPanel.cs
 msgid "Unranked 谱面和不满足条件的成绩仍保存在游玩历史中。"
 msgstr "Las partidas en charts Unranked y las puntuaciones que no cumplen los requisitos se siguen guardando en el historial."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
+msgid "刷新曲库"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
+msgid "重新读取曲包文件夹和游玩记录"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
+msgid "重新分析全部响度"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
+msgid "每首歌都重新测一遍，曲目多时要很久。只在音量不对时打开"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
+msgid "刷新"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
+msgid "读取文件夹的变化，并重新分析全部响度"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryRefreshPanel.cs
+msgid "读取文件夹的变化，只分析新加或换过音频的歌"
+msgstr ""
 
 #. 设置面板顶部的页签，约 3 个汉字宽
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -4509,6 +4545,10 @@ msgstr "Importar paquete"
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "支持 .zip 与 .oskp 文件"
 msgstr "Compatible con archivos .zip y .oskp"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
+msgid "读取曲包文件夹，再分析还没测过的响度"
+msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankLookup.cs
 msgid "正在核验 Ranked 状态…"

@@ -79,11 +79,14 @@ namespace OpenSekai.Infrastructure.Packages
 		}
 
 		/// <summary>Walks every package folder again and replaces the cache: the refresh button's resync.</summary>
-		public IReadOnlyList<SongPackageItem> RescanItems()
+		/// <param name="keepLoudness">
+		/// Keep each song's measured loudness while its audio file is unchanged; otherwise every song is measured again.
+		/// </param>
+		public IReadOnlyList<SongPackageItem> RescanItems(bool keepLoudness = false)
 		{
 			SongPackageStorage.RejectReparsePoint(RootDirectory);
 			Directory.CreateDirectory(RootDirectory);
-			_cache.Rescan();
+			_cache.Rescan(keepLoudness);
 			return LearnSameCharts(_cache.Items());
 		}
 

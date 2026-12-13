@@ -81,6 +81,9 @@ namespace OpenSekai.App.UI
         private LibraryViewMode? _viewMode;
         private float _movingUntil;
 
+        // While a fast-scroll thumb is held the rows rush past: their jackets wait until it is let go.
+        private bool _thumbHeld;
+
         // While the list spins it runs past its end: an index beyond the items wraps around to the first.
         private bool _spinning;
         private bool _spinLanded;
@@ -104,6 +107,8 @@ namespace OpenSekai.App.UI
         private RectTransform _listArea;
         private VirtualListView _rowList;
         private VirtualListView _tileList;
+        private ListFastScroller _rowScroller;
+        private ListFastScroller _tileScroller;
         private TextMeshProUGUI _emptyText;
 
         /// <param name="host">Receives the choices made in the controls and the tapped packages.</param>
@@ -138,10 +143,13 @@ namespace OpenSekai.App.UI
 
         internal VirtualListView ActiveList => _viewMode == LibraryViewMode.Grid ? _tileList : _rowList;
 
+        /// <summary>The fast-scroll thumb of <see cref="ActiveList"/>.</summary>
+        internal ListFastScroller ActiveScroller => _viewMode == LibraryViewMode.Grid ? _tileScroller : _rowScroller;
+
         internal LibraryDropdown SortDropdown => _sortDropdown;
 
         /// <summary>Nothing in the list moves: it has cascaded in and is not flinging.</summary>
-        internal bool IsStill => HasList && Time.unscaledTime >= _movingUntil && !ActiveList.IsFlinging;
+        internal bool IsStill => HasList && Time.unscaledTime >= _movingUntil && !ActiveList.IsFlinging && !_thumbHeld;
 
         /// <summary>The library's search box, as the library page and the pickers place it.</summary>
         internal static TMP_InputField CreateSearchField(Transform parent, float height) =>
@@ -231,13 +239,13 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_listArea);
 
             _rowList = CreateList(
-                "Rows",
+                "Rows", out _rowScroller,
                 width => VirtualListLayout.Rows(
                     width, LibraryTheme.Layout.ROW_HEIGHT, LibraryTheme.Layout.ROW_SPACING,
                     LIST_PADDING_TOP, LIST_PADDING_BOTTOM, VIEWPORT_BLEED_LEFT, VIEWPORT_BLEED_RIGHT),
                 parent => Register(new LibraryRowCell(parent, OnCellClicked, raised: _onCard)));
             _tileList = CreateList(
-                "Tiles",
+                "Tiles", out _tileScroller,
                 width => VirtualListLayout.Grid(
                     width, _gridColumns, LibraryTheme.Layout.GRID_SPACING_X,
                     LibraryTheme.Layout.GRID_SPACING_Y, LibraryTheme.Layout.GRID_TITLE_HEIGHT,
@@ -253,7 +261,8 @@ namespace OpenSekai.App.UI
         }
 
         private VirtualListView CreateList(
-            string name, Func<float, VirtualListLayout> layoutForWidth, Func<RectTransform, RectTransform> createCell)
+            string name, out ListFastScroller scroller, Func<float, VirtualListLayout> layoutForWidth,
+            Func<RectTransform, RectTransform> createCell)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(ScrollRect));
             go.transform.SetParent(_listArea, false);
@@ -276,7 +285,21 @@ namespace OpenSekai.App.UI
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.decelerationRate = 0.135f;
             scroll.scrollSensitivity = 40f;
-            return VirtualListView.Attach(scroll, layoutForWidth, createCell, BindCell, ReleaseCell);
+            VirtualListView list = VirtualListView.Attach(scroll, layoutForWidth, createCell, BindCell, ReleaseCell);
+            // The thumb runs down the middle of the strip the viewport reaches past the column on the right.
+            scroller = ListFastScroller.Attach(scroll, list, LIST_PADDING_TOP, VIEWPORT_BLEED_RIGHT * 0.5f);
+            scroller.ThumbHeldChanged += OnThumbHeldChanged;
+            return list;
+        }
+
+        private void OnThumbHeldChanged(bool held)
+        {
+            _thumbHeld = held;
+            if (!held && !_spinning && HasList)
+            {
+                // The rows it stopped on were bound without their jackets.
+                ActiveList.SetItemCount(_items.Count, keepScrollPosition: true);
+            }
         }
 
         /// <summary>Redraws the count, the controls, the group chips and the list; the list scrolls to the selection.</summary>
@@ -285,9 +308,17 @@ namespace OpenSekai.App.UI
             StopSpin();
             bool modeChanged = _viewMode != state.ViewMode;
             _viewMode = state.ViewMode;
-            _items = state.OffersRandom
-                ? new List<SongPackageItem>(state.Listing.Items) { LibraryModel.Random }
-                : state.Listing.Items;
+            if (state.OffersRandom)
+            {
+                // First, so a long library does not hide it at the bottom.
+                var items = new List<SongPackageItem>(state.Listing.Items.Count + 1) { LibraryModel.Random };
+                items.AddRange(state.Listing.Items);
+                _items = items;
+            }
+            else
+            {
+                _items = state.Listing.Items;
+            }
             _selected = state.Selected;
             _history = state.History;
             _indexByItem.Clear();
@@ -373,6 +404,7 @@ namespace OpenSekai.App.UI
 
             StopSpin();
             CellOf(_selected)?.SetSelected(false, true);
+            ActiveScroller.Hide();
             VirtualListView list = ActiveList;
             int columns = list.Columns;
             int shown = Mathf.Max(columns, list.EndActiveIndex - list.FirstActiveIndex);
@@ -558,7 +590,7 @@ namespace OpenSekai.App.UI
             // Jackets that only fly past are not worth decoding; those around the stop are ready by then.
             _cells[root].Bind(
                 item, LibraryModel.SummaryOf(item, _history), selected, Thumbnails,
-                loadCover: !_spinning || index >= _spinCoversFrom);
+                loadCover: !_thumbHeld && (!_spinning || index >= _spinCoversFrom));
         }
 
         private void ReleaseCell(RectTransform root)

@@ -32,6 +32,8 @@ namespace OpenSekai.App.UI
         private readonly LibraryLoudnessScanner _loudness;
         private readonly bool _persistBrowsePreferences;
         private readonly Func<CancellationToken, UniTask> _searchPause;
+        private readonly Func<CancellationToken, UniTask> _cardDrawn;
+        private CancellationTokenSource _resyncCts;
         private CancellationTokenSource _searchCts;
         private readonly LibraryModel _model = new LibraryModel();
         private IReadOnlyList<SongPackageItem> _items = Array.Empty<SongPackageItem>();
@@ -57,6 +59,7 @@ namespace OpenSekai.App.UI
         /// <param name="persistBrowsePreferences">Whether to read and write this device's library preferences.</param>
         /// <param name="searchPause">Waits out a pause in typing; <see cref="SEARCH_PAUSE_MS"/> of real time by default.</param>
         /// <param name="draw">Which of this many songs 随机 plays, from 0; random by default.</param>
+        /// <param name="cardDrawn">Waits until a card just shown is on the display; <see cref="FileTaskPanel.DrawnAsync"/> by default.</param>
         internal LibraryPresenter(
             ILibraryView view,
             SongPackageManager packages,
@@ -66,7 +69,8 @@ namespace OpenSekai.App.UI
             LibraryLoudnessScanner loudness = null,
             bool persistBrowsePreferences = false,
             Func<CancellationToken, UniTask> searchPause = null,
-            Func<int, int> draw = null)
+            Func<int, int> draw = null,
+            Func<CancellationToken, UniTask> cardDrawn = null)
         {
             _view = view;
             _packages = packages;
@@ -78,6 +82,8 @@ namespace OpenSekai.App.UI
             _draw = draw ?? new System.Random().Next;
             _searchPause = searchPause ??
                 (token => UniTask.Delay(SEARCH_PAUSE_MS, DelayType.Realtime, PlayerLoopTiming.Update, token));
+            _cardDrawn = cardDrawn ?? (token => FileTaskPanel.DrawnAsync(token));
+            if (_loudness != null) _loudness.ProgressChanged += OnLoudnessProgress;
             if (_persistBrowsePreferences)
             {
                 ReadSortPreferences(SORT_PREFERENCE, _model);
@@ -291,6 +297,8 @@ namespace OpenSekai.App.UI
         {
             _disposed = true;
             _importCts?.Cancel();
+            _resyncCts?.Cancel();
+            if (_loudness != null) _loudness.ProgressChanged -= OnLoudnessProgress;
             CancelPendingSearch();
             CustomMusicScorePlayHistoryStorage.Recorded -= OnScoreRecorded;
             ChartRankCache.Changed -= OnRankChanged;
@@ -351,35 +359,93 @@ namespace OpenSekai.App.UI
             _view.ShowActions(item, () => ExportPackage(item), () => DeletePackage(item));
         }
 
+        /// <summary>True from 刷新 until its progress card has gone.</summary>
+        internal bool IsResyncing => _resyncCts != null;
+
         /// <summary>
-        /// The refresh button: walks every package folder and rebuilds the score summaries from the
-        /// history file, the one way back in sync with files changed outside the app.
+        /// 刷新, once its card is confirmed: walks every package folder and rebuilds the score summaries
+        /// from the history file, the one way back in sync with files changed outside the app. A
+        /// progress card covers the page until every song left without a loudness is measured; 取消
+        /// stops there, and the rest are measured behind the page the next time the library reloads.
         /// </summary>
-        internal void Resync()
+        /// <param name="remeasureLoudness">Throw every measured loudness away, so every song is measured again.</param>
+        internal void Resync(bool remeasureLoudness = false)
         {
-            if (!_view.HasList)
+            if (!_view.HasList || _resyncCts != null)
             {
                 return;
             }
 
+            ResyncAsync(remeasureLoudness).Forget();
+        }
+
+        private async UniTaskVoid ResyncAsync(bool remeasureLoudness)
+        {
+            var cancellation = _resyncCts = new CancellationTokenSource();
+            // A pass behind the page would measure what the rescan is about to replace.
+            _loudness?.Stop();
             try
             {
-                _packages.RescanItems();
-                _reloadHistory();
+                _view.ShowRefresh(L.T("正在读取曲包文件夹…"), null, null);
+                // The rescan holds the main thread; the card goes up first so the page does not seem to hang.
+                await _cardDrawn(cancellation.Token);
+                try
+                {
+                    _packages.RescanItems(keepLoudness: !remeasureLoudness);
+                    _reloadHistory();
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception);
+                    _view.SetStatus(L.T("刷新失败：{0}", exception.Message));
+                    UiSound.Play(UiCue.Error);
+                    return;
+                }
+
+                Refresh();
+                if (_items.Count > 0)
+                {
+                    _view.SetStatus(L.N("已重新读取曲库：{0} 首", "已重新读取曲库：{0} 首", _items.Count));
+                }
+
+                if (_loudness != null && _loudness.IsRunning)
+                {
+                    await _loudness.Completion.AttachExternalCancellation(cancellation.Token);
+                }
             }
-            catch (Exception exception)
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
-                Debug.LogException(exception);
-                _view.SetStatus(L.T("刷新失败：{0}", exception.Message));
-                UiSound.Play(UiCue.Error);
+                // 取消 under the card, or the page closed.
+            }
+            finally
+            {
+                if (ReferenceEquals(_resyncCts, cancellation)) _resyncCts = null;
+                cancellation.Dispose();
+                if (!_disposed) _view.HideRefresh();
+            }
+        }
+
+        /// <summary>Moves the refresh's card on as the songs are measured; a pass behind the page shows only in the status line.</summary>
+        private void OnLoudnessProgress(int done, int total)
+        {
+            if (_resyncCts == null || _disposed)
+            {
                 return;
             }
 
-            Refresh();
-            if (_items.Count > 0)
+            _view.ShowRefresh(L.T("正在分析响度 {0}/{1}", done + 1, total), (float)done / Math.Max(1, total), StopRefreshMeasuring);
+        }
+
+        private void StopRefreshMeasuring()
+        {
+            if (_resyncCts == null)
             {
-                _view.SetStatus(L.N("已重新读取曲库：{0} 首", "已重新读取曲库：{0} 首", _items.Count));
+                return;
             }
+
+            _loudness?.Stop();
+            _resyncCts.Cancel();
+            _view.SetStatus(L.T("已停止分析响度，剩下的曲目之后会在后台补上。"));
         }
 
         /// <summary>Redraws the page from the caches; nothing is read from disk once they are loaded.</summary>

@@ -65,7 +65,8 @@ namespace OpenSekai.App.UI
         private ResultPage _resultPage;
         private LibraryLoadingOverlay _loadingOverlay;
         private LibraryActionsPanel _actionsPanel;
-        private FileTaskPanel _importPanel;
+        private FileTaskPanel _taskPanel;
+        private LibraryRefreshPanel _refreshPanel;
         private LibraryChartInfoPanel _chartInfo;
         private readonly HashSet<SongPackageItem> _checking = new HashSet<SongPackageItem>();
 
@@ -596,7 +597,14 @@ namespace OpenSekai.App.UI
 
         internal bool TryHandleBack()
         {
-            if (_importPanel?.TryCancel() == true) return true;
+            if (_taskPanel?.TryCancel() == true) return true;
+            if (_refreshPanel?.IsOpen == true)
+            {
+                _refreshPanel.Close();
+                UiSound.Play(UiCue.Close);
+                return true;
+            }
+
             if (_drawing)
             {
                 _presenter.OnCancelPlayback();
@@ -679,11 +687,27 @@ namespace OpenSekai.App.UI
 
         public void ShowImport(string status, Action cancel)
         {
-            _importPanel ??= new FileTaskPanel((RectTransform)_page.transform);
-            _importPanel.Show(L.T("导入曲包"), L.T("支持 .zip 与 .oskp 文件"), status, cancel);
+            _taskPanel ??= new FileTaskPanel((RectTransform)_page.transform);
+            _taskPanel.Show(L.T("导入曲包"), L.T("支持 .zip 与 .oskp 文件"), status, cancel);
         }
 
-        public void HideImport() => _importPanel?.Hide();
+        public void HideImport() => _taskPanel?.Hide();
+
+        public void ShowRefresh(string status, float? progress, Action cancel)
+        {
+            _taskPanel ??= new FileTaskPanel((RectTransform)_page.transform);
+            _taskPanel.Show(L.T("刷新曲库"), L.T("读取曲包文件夹，再分析还没测过的响度"), status, cancel);
+            _taskPanel.SetProgress(progress);
+        }
+
+        public void HideRefresh() => _taskPanel?.Hide();
+
+        /// <summary>The 刷新 button: asks first, and whether to measure every song's loudness again.</summary>
+        private void ConfirmRefresh()
+        {
+            _refreshPanel ??= new LibraryRefreshPanel((RectTransform)_page.transform);
+            _refreshPanel.Show(remeasure => _presenter.Resync(remeasure));
+        }
 
         public void ShowActions(SongPackageItem item, Action export, Action delete)
         {
@@ -807,7 +831,8 @@ namespace OpenSekai.App.UI
             _glowMotion = default;
             _browser?.Release();
             _modes?.Dispose();
-            _importPanel?.Dispose();
+            _taskPanel?.Dispose();
+            _refreshPanel?.Dispose();
             _detail?.Dispose();
             _detail = null;
             _chartInfo?.Dispose();
@@ -862,7 +887,7 @@ namespace OpenSekai.App.UI
 
             // Right-aligned actions, laid out from the edge inward.
             float right = AddSettingsButton(bar, _presenter.OpenSettings);
-            right = AddBarButton(bar, "Refresh", LibraryIcon.Refresh, _presenter.Resync, right);
+            right = AddBarButton(bar, "Refresh", LibraryIcon.Refresh, ConfirmRefresh, right, UiCue.None);
 
             // The + and the label are centered together, and the button grows with the label, so a longer
             // word than 导入 neither runs under the + nor gets cut.

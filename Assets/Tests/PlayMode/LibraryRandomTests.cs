@@ -15,7 +15,7 @@ using UnityEngine.UI;
 namespace OpenSekai.Tests.PlayMode
 {
     /// <summary>
-    /// The 随机 entry at the end of the library: 开始演奏 spins the list to a drawn song. The tests go back before that
+    /// The 随机 entry at the top of the library: 开始演奏 spins the list to a drawn song. The tests go back before that
     /// song's loading screen, so none of them enters a live.
     /// </summary>
     public sealed class LibraryRandomTests
@@ -82,8 +82,8 @@ namespace OpenSekai.Tests.PlayMode
 
         private void SelectRandom()
         {
-            RectTransform cell = List.CellAt(_titles.Length);
-            Assert.That(TitleOf(cell), Is.EqualTo("随机"), "it comes after every song");
+            RectTransform cell = List.CellAt(0);
+            Assert.That(TitleOf(cell), Is.EqualTo("随机"), "it comes before every song");
             cell.GetComponent<Button>().onClick.Invoke();
         }
 
@@ -107,7 +107,7 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(Button("Main/DetailColumn/Detail/Actions/Start").interactable, Is.True);
             Assert.That(Button("Main/DetailColumn/Detail/Actions/More").interactable, Is.False);
 
-            List.CellAt(0).GetComponent<Button>().onClick.Invoke();
+            List.CellAt(1).GetComponent<Button>().onClick.Invoke();
             Assert.That(Detail("Info/Title"), Is.EqualTo("A"));
             Assert.That(Button("Main/DetailColumn/Detail/Actions/More").interactable, Is.True);
         }
@@ -132,7 +132,7 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(_screen.TryHandleBack(), Is.True);
             yield return WaitFor(() => !IsBlocked, "going back before the song starts");
             Assert.That(Detail("Info/Title"), Is.EqualTo("随机"));
-            Assert.That(TitleOf(List.CellAt(_titles.Length)), Is.EqualTo("随机"), "the list is its own length again");
+            Assert.That(TitleOf(List.CellAt(0)), Is.EqualTo("随机"), "the list is its own length again");
             Assert.That(List.EndActiveIndex, Is.EqualTo(_titles.Length + 1));
         }
 
