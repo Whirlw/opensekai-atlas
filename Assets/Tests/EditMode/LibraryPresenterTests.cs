@@ -473,6 +473,32 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void TheFirstListingStartsOnTheSongPlayedLastAndLaterOnesKeepTheSelection()
+        {
+            // Different charts, so the packages get different score keys.
+            File.WriteAllText(Path.Combine(AddPackage("alpha", "Alpha", 1), "score.json"), "{\"chart\":\"alpha\"}");
+            File.WriteAllText(Path.Combine(AddPackage("beta", "Beta", 2), "score.json"), "{\"chart\":\"beta\"}");
+            File.WriteAllText(Path.Combine(AddPackage("zeta", "Zeta", 9), "score.json"), "{\"chart\":\"zeta\"}");
+            IReadOnlyList<SongPackageItem> items = _packages.LoadItems();
+            string KeyOf(string id) => items.Single(item => item.Entry.Manifest.id == id).ScoreKey;
+            var history = new Dictionary<string, CustomMusicScorePlayHistorySummary>(StringComparer.Ordinal)
+            {
+                [KeyOf("alpha")] = new CustomMusicScorePlayHistorySummary(
+                    new CustomMusicScorePlayHistoryRecord { TotalScore = 100 }, "2026-12-01T00:00:00Z", 1),
+                [KeyOf("beta")] = new CustomMusicScorePlayHistorySummary(
+                    new CustomMusicScorePlayHistoryRecord { TotalScore = 100 }, "2026-12-03T00:00:00Z", 1),
+            };
+            using var presenter = new LibraryPresenter(_view, _packages, StartPlayback, () => history);
+
+            presenter.Refresh();
+            Assert.That(_view.Selected.Entry.Manifest.id, Is.EqualTo("beta"), "the song played last, not the first row");
+
+            presenter.Select(_view.Items.Single(item => item.Entry.Manifest.id == "zeta"));
+            presenter.Refresh();
+            Assert.That(_view.Selected.Entry.Manifest.id, Is.EqualTo("zeta"), "a later listing keeps the player's choice");
+        }
+
+        [Test]
         public void RandomStartsTheListOnlyWhileASongInItCanBePlayed()
         {
             AddPackage("alpha", "Alpha", 1);

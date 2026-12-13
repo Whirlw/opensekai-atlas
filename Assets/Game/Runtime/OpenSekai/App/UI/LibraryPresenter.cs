@@ -501,7 +501,7 @@ namespace OpenSekai.App.UI
             _shownRandomPosition = _randomPosition();
             bool offersRandom = _shownRandomPosition != ApplicationLocalSettings.RandomEntryPosition.Hidden
                 && PlayableItems().Count > 0;
-            if (!offersRandom || !LibraryModel.IsRandom(_selected)) _selected = KeepSelection(_listing.Items, _selected);
+            if (!offersRandom || !LibraryModel.IsRandom(_selected)) _selected = KeepSelection(_listing.Items, _selected, _history);
             _view.Render(new LibraryViewState(
                 _listing, _model.GroupKey, _model.SortKey, _model.SortDirection, _viewMode, _selected, _history, offersRandom,
                 _shownRandomPosition == ApplicationLocalSettings.RandomEntryPosition.Bottom));
@@ -509,10 +509,18 @@ namespace OpenSekai.App.UI
 
         /// <summary>
         /// Keeps the selected package across a reload (items are new objects each time, so it is
-        /// matched by folder) and falls back to the first row when it left the list.
+        /// matched by folder) and falls back to the first row when it left the list. The page's first
+        /// listing, with nothing selected yet, starts on the song played last, as the home page shows it.
         /// </summary>
-        private static SongPackageItem KeepSelection(IReadOnlyList<SongPackageItem> items, SongPackageItem selected)
+        private static SongPackageItem KeepSelection(IReadOnlyList<SongPackageItem> items, SongPackageItem selected,
+            IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history)
         {
+            if (selected == null)
+            {
+                SongPackageItem recent = LibraryModel.MostRecentlyPlayed(items, history);
+                if (recent != null) return recent;
+            }
+
             string directory = selected?.Entry?.RootDirectory;
             if (directory != null)
             {

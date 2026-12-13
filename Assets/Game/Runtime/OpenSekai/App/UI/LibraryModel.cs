@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Localization;
@@ -381,6 +382,28 @@ namespace OpenSekai.App.UI
             // before the game learned so still keeps it under the score key.
             return history.TryGetValue(CustomMusicScorePlayHistoryStorage.SummaryKeyOf(key), out CustomMusicScorePlayHistorySummary summary)
                 || history.TryGetValue(key, out summary) ? summary : null;
+        }
+
+        /// <summary>
+        /// The song of <paramref name="items"/> played last, the first of them on a tie; null when none was played.
+        /// </summary>
+        internal static SongPackageItem MostRecentlyPlayed(
+            IReadOnlyList<SongPackageItem> items, IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history)
+        {
+            SongPackageItem recent = null;
+            DateTimeOffset recentWhen = default;
+            for (int i = 0; i < items.Count; i++)
+            {
+                string played = SummaryOf(items[i], history)?.LastPlayedAtUtc;
+                if (DateTimeOffset.TryParse(played, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset when)
+                    && (recent == null || when > recentWhen))
+                {
+                    recent = items[i];
+                    recentWhen = when;
+                }
+            }
+
+            return recent;
         }
 
         /// <summary>Whether <paramref name="summaryKey"/>, as <see cref="CustomMusicScorePlayHistoryStorage.Recorded"/> names it, is this package's.</summary>
