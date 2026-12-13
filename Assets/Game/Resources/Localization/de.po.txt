@@ -4292,6 +4292,14 @@ msgid "减法分数"
 msgstr "Subtraktive Punktzahl"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "操作"
+msgstr "Steuerung"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "双击暂停"
+msgstr "Doppeltippen zum Pausieren"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "舞台"
 msgstr "Bühne"
 

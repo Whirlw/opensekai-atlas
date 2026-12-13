@@ -400,6 +400,13 @@ namespace OpenSekai.App.UI
                 () => _settings.UseSubtractiveScore,
                 value => { _settings.UseSubtractiveScore = value; SaveSettings(); });
 
+            // Under the feedback section: a finger resting near the corner should not pause the song.
+            float controlsTop = LibrarySettingRows.SectionHeight(5) + LibraryTheme.Layout.SECTION_GAP;
+            LibrarySettingRows.Section controls = _rows.AddSection(content, L.T("操作"), 1, RightColumn, 0f, controlsTop);
+            _rows.AddSwitch(controls, L.T("双击暂停"),
+                () => _settings.DoubleTapToPause,
+                value => { _settings.DoubleTapToPause = value; SaveSettings(); });
+
             // The stage is scaled about the middle of the judgement line and moved in screen heights (LiveStageFrame).
             float stageTop = LibrarySettingRows.SectionHeight(3) + LibraryTheme.Layout.SECTION_GAP;
             LibrarySettingRows.Section stage = _rows.AddSection(content, L.T("舞台"), 3, 0f, RightColumn, stageTop);
@@ -416,7 +423,8 @@ namespace OpenSekai.App.UI
                 value => { _settings.StageOffsetY = value; SaveSettings(); },
                 -LiveSettingData.MAX_STAGE_OFFSET, LiveSettingData.MAX_STAGE_OFFSET, 0.01f, "0.00", SignedPercent);
             float left = stageTop + LibrarySettingRows.SectionHeight(3);
-            content.sizeDelta = new Vector2(0f, Mathf.Max(left, LibrarySettingRows.SectionHeight(5)) + 8f);
+            float right = controlsTop + LibrarySettingRows.SectionHeight(1);
+            content.sizeDelta = new Vector2(0f, Mathf.Max(left, right) + 8f);
         }
 
         private void BuildTimingPage(RectTransform content)

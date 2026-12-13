@@ -4223,6 +4223,14 @@ msgid "减法分数"
 msgstr "Skor Pengurangan"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "操作"
+msgstr "Kontrol"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "双击暂停"
+msgstr "Ketuk Dua Kali untuk Jeda"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "舞台"
 msgstr "Panggung"
 

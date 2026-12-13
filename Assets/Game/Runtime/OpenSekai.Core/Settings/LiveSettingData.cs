@@ -89,6 +89,12 @@ namespace Sekai
 
 		public bool UseVibration { get; set; }
 
+		/// <summary>
+		/// The on-screen pause button pauses only on a second tap soon after the first, so a finger that brushes
+		/// it does not stop the song. The back key and the system taking the screen still pause at once.
+		/// </summary>
+		public bool DoubleTapToPause { get; set; }
+
 		public bool UseAllPerfectEffect { get; set; }
 
 		public LiveModeType LiveMode { get; set; }

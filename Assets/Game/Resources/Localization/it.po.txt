@@ -4292,6 +4292,14 @@ msgid "减法分数"
 msgstr "Punteggio a scalare"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "操作"
+msgstr "Comandi"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "双击暂停"
+msgstr "Doppio tocco per la pausa"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "舞台"
 msgstr "Palco"
 

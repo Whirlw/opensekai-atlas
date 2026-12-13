@@ -147,7 +147,8 @@ namespace Sekai.Live
 		{
 			_hudBindings.Setup(transform, skin);
 			var dan = (_baseController?.BootData as FreeLiveBootData)?.DanSong;
-			lifeView?.Setup(dan?.AllowPause == false ? null : OnPause, dan?.InitialLife);
+			lifeView?.Setup(dan?.AllowPause == false ? null : OnPause, dan?.InitialLife,
+				_baseController?.Settings?.DoubleTapToPause == true);
 			scoreView?.Setup(musicData, skin);
 		}
 
