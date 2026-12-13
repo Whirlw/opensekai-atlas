@@ -4,74 +4,74 @@
 
 [简体中文](README.md) · **English** · [日本語](README.ja.md)
 
-Open Sekai Atlas is an open-source falling-note rhythm game built around community-made charts. Search for charts, preview them and download them in the game, or import your own chart packages. Charts in your library play offline. It runs on Android and iOS / iPadOS, every feature is free, and there are no ads or memberships.
+Open Sekai Atlas is an open-source falling-note rhythm game built around community-made charts. Search for, preview and download charts in-game, or import your own packages. Charts downloaded to your library can be played offline. The game runs on Android and iOS / iPadOS. Every feature is free, with no ads or memberships.
 
-The project is a large rework and extension of the upstream [cubeww/OpenSekai](https://github.com/cubeww/OpenSekai).
+This project extensively refactors and builds on the upstream [cubeww/OpenSekai](https://github.com/cubeww/OpenSekai).
 
-**Current version 1.1.5** · [Download (Android / iOS)](https://github.com/Whirlw/opensekai-atlas/releases) · [How to play a chart](docs/guides/play-a-chart.md)
+**Current Version 1.1.6** · [Download (Android / iOS)](https://github.com/Whirlw/opensekai-atlas/releases) · [How to play a chart](docs/guides/play-a-chart.md)
 
-The interface is available in English and Japanese. Most of the linked documents are written in Chinese.
+The interface is available in the original Simplified Chinese and 12 other languages, all machine-translated. The English and Japanese layouts have been checked page by page; the other 10 languages have only been spot-checked. If you find a translation problem, report it from "Improve Translation" on the "Language" page in "Settings". Most of the linked documents are in Chinese.
 
 ## Features
 
-### Modern interface
+### Modern Interface
 
-A dark, flat interface whose accent colour and glow follow the cover in front of you. Home, Library, Servers, Results and the Shop share one set of cards and buttons; paging, expanding and pressing all have short, springy motion, and the splash, results, course certification and achievement unlocks each have their own animation. The shop's 12 themes change the colours and card shapes. [UI style guide](docs/reference/ui-style-guide.md)
+The dark, flat interface takes its accent color and glow from the current cover art. "Home", "Library", "Servers", the results screen and "Shop" all use the same cards and buttons. Turning pages, expanding cards and pressing buttons trigger quick, springy animations, and the splash screen, results screen, course certification and achievement unlocks each have their own animation. Choose from 12 themes in "Shop" to change the color scheme and card shapes. [UI style guide](docs/reference/ui-style-guide.md)
 
-<img src="docs/images/promo/en/ui.webp" width="640" alt="The new interface: library, servers, shop, settings and more" />
+<img src="docs/images/promo/en/ui.webp" width="640" alt="The new interface: Library, Servers, Shop, Settings and more" />
 
-### Find charts in the game
+### Find Charts In-Game
 
-Add a Sonolus server to browse its featured sections, search by keyword or with advanced filters, and open a chart's page to preview it, read comments and see its leaderboards, then download it, update it or play it right away. A chart you have not downloaded can be played once and saved to your library afterwards. Chart download websites can be added too. [Using servers](docs/guides/server-chart-downloads.md)
+Add a Sonolus server to browse its "Recommended" sections or find charts with keywords and advanced filters. Open a chart's details page to preview it, read comments and check the leaderboard, then download it, update it or play it right away. With "Play Now" you can play a chart without downloading it first and save it to your library afterward. You can also add chart download sites. [Using servers](docs/guides/server-chart-downloads.md)
 
-<img src="docs/images/promo/en/servers.webp" width="640" alt="Add a Sonolus server, browse community charts, preview, download or play" />
+<img src="docs/images/promo/en/servers.webp" width="640" alt="Add a Sonolus server, browse community charts, then preview, download or play them" />
 
-### Native support for Next SEKAI-family charts
+### Native Support for Next SEKAI-Family Charts
 
-The game plays Open Sekai chart packages and Next SEKAI, Next RUSH and NextRUSH+ charts. Charts from the official Next SEKAI server can be played directly or downloaded to your library. The built-in engine supports speed changes, curved holds, colored guide lines, down flicks and damage notes. Charts with dynamic stages or non-zero note heights that pass the compatibility check go to the Next SEKAI engine by default. [Playing and downloading from servers](docs/guides/server-chart-downloads.md) · [NextRUSH+ compatibility](docs/architecture/next-rush-compatibility.md) · [Chart package format](docs/architecture/chart-package.md)
+The game supports Open Sekai packages and charts in the Next SEKAI, Next RUSH and NextRUSH+ formats. Charts from the official Next SEKAI server can be played directly or downloaded to your library. The built-in engine supports speed changes, curved hold notes, colored guide lines, down flicks and damage notes. By default, charts that have dynamic stages or nonzero note heights and pass the compatibility check are played on the Next SEKAI engine. [Playing and downloading from servers](docs/guides/server-chart-downloads.md) · [NextRUSH+ compatibility](docs/architecture/next-rush-compatibility.md) · [Chart package format](docs/architecture/chart-package.md)
 
 <img src="docs/images/promo/en/charts.webp" width="640" alt="Next SEKAI-family charts: colored guide lines, down flicks, damage notes" />
 
-### Resource packs and feel
+### Resource Packs and Gameplay Settings
 
-Import resource packs and replace notes, hit effects, judgments, lanes, HUD, sounds and backgrounds by category, mixing packs as you like. Adjust note speed, judgment offset, simultaneous-note lines, 2D MV brightness, and music and effect volumes. The frame rate can follow the screen or be set to 90, 120, 144, 165, 185 or 240 FPS, depending on the device; ProMotion iPhones and iPads run at 120 Hz. [Resource pack screen](docs/architecture/resource-pack-screen.md) · [Settings](docs/reference/live-settings.md)
+Import resource packs to replace note skins, hit effects, judgment displays, lanes, the HUD, sounds and backgrounds by category, and use "Mix & Match" to combine parts from different packs. Adjust "Scroll Speed", "Judgment Offset", simultaneous lines, 2D MV brightness, and music and sound effect volume. The frame rate can match your display or be capped at 90, 120, 144, 165, 185 or 240 FPS; actual performance depends on your device. On iPhones and iPads with ProMotion, the game can run at up to 120 Hz. [Resource pack screen](docs/architecture/resource-pack-screen.md) · [Settings](docs/reference/live-settings.md)
 
-<img src="docs/images/promo/en/skins.webp" width="640" alt="Resource packs: notes, hit effects, judgments and backgrounds" />
+<img src="docs/images/promo/en/skins.webp" width="640" alt="Resource packs: note skins, hit effects, judgment displays and backgrounds" />
 
-### Ranking Score and achievements
+### Ranking Score and Achievements
 
-Results show your score, rank, max combo and judgment breakdown. Scores you play by hand are kept on the device; your best 30 charts add up to a Ranking Score, shown with a tier badge for each band. Playing also unlocks achievements, medals and avatars. [Achievement rules](docs/reference/achievement-rules.md)
+The results screen shows your score, grade, max combo and judgment breakdown. Results from charts you finish in Manual Play are saved on your device. The ranking points from your Best 30 charts add up to your Ranking Score, and a rank badge shows which range it falls in. Playing also unlocks achievements, medals and avatars. [Achievement rules](docs/reference/achievement-rules.md)
 
-<img src="docs/images/promo/en/ranking.webp" width="640" alt="ALL PERFECT results, Ranking Score tiers and achievements" />
+<img src="docs/images/promo/en/ranking.webp" width="640" alt="ALL PERFECT results, player ranks based on Ranking Score, and achievements" />
 
 ### Courses
 
-Put several charts and pass conditions together as a course, play them in a row, and earn its course medal when you pass. A course can be copied as a short text to share; anyone who pastes it can save it. When you switch back to the game after copying a course, the game asks whether to import it.
+Create a course from several charts and a set of pass requirements, play the charts back to back, and earn a course medal when you pass. Copy a course as text to share it; anyone who pastes the text can save the course. If you return to the game after copying a course, the game asks whether you want to import it.
 
 <img src="docs/images/promo/en/dan.webp" width="640" alt="Make and share your own courses" />
 
 ### More
 
-- **Manual play and autoplay.** Take on taps, holds, flicks and friction notes by hand, or watch the whole chart play itself in auto mode. You can pause, resume or restart during play.
-- **Clip practice.** Cut out a section of a chart and drill it over a sequence of speeds.
-- **Shop.** Trade the coins you earn by playing for avatars, themes and dynamic backgrounds.
-- **Manage your library.** Import, export or delete chart packages, sort by title, level or last modified, and switch between grid and list views. The library remembers its sort, grouping and view. It reads Open Sekai chart packages (`.oskp`, or a `.zip` in that format); the desktop editor can also import a folder.
-- **Request Ranked charts.** Charts on other Sonolus servers can be put forward for the Ranked list with an issue in this repository. Once approved they become Ranked in the next version and count toward your Ranking Score. [Request Ranked](CONTRIBUTING.md#申请-ranked)
-- **Custom course medals.** Ask for a specially drawn medal for a course you have finalised; once approved it ships in the next version. [Special course medals](CONTRIBUTING.md#段位特殊奖牌)
-- **Resource pack editor.** Make and edit resource packs in the browser, previewing notes, judgment text and hit effects while a chart plays, then export a ZIP to import into the game. [Use it online](https://opensekai-skin-editor.pages.dev/) · [Source](https://github.com/Whirlw/opensekai-skin-editor)
+- **Manual Play and Autoplay.** Play tap, hold, flick and trace notes yourself, or use Autoplay to watch the whole chart in action. You can pause, resume or restart during play.
+- **Clip Practice.** Pick a segment of a chart and practice it repeatedly at a sequence of speeds.
+- **Shop.** Use the coins you earn by playing to buy avatars, themes and animated backgrounds.
+- **Manage Your Library.** Import, export or delete packages, sort by title, level or date modified, and switch between grid and list views. The library remembers your sort order, grouping and view. It supports Open Sekai packages (`.oskp`, or a `.zip` in the same format); in the desktop editor you can also import a folder.
+- **Request Ranked Status.** Open an issue in this repository to request Ranked status for a chart on another Sonolus server. If approved, the chart becomes Ranked in the next release, and your results on it count toward your Ranking Score. [Request Ranked](CONTRIBUTING.md#申请-ranked)
+- **Custom Course Medals.** Request a specially drawn course medal for a course you've finalized. If approved, the medal arrives in the next release. [Special course medals](CONTRIBUTING.md#段位特殊奖牌)
+- **Resource Pack Editor.** Create and edit resource packs in your browser. Preview notes, judgment text and hit effects as a chart plays, then export a ZIP file and import it straight into the game. [Use it online](https://opensekai-skin-editor.pages.dev/) · [Source](https://github.com/Whirlw/opensekai-skin-editor)
 
-## Getting started
+## Getting Started
 
-1. Download the package for your platform from [GitHub Releases](https://github.com/Whirlw/opensekai-atlas/releases).
-   - **Android**: install `OpenSekaiAtlas-v<version>.apk` directly. It is built for ARM64 devices on Android 8.0 (API 26) or later.
-   - **iOS / iPadOS**: download `OpenSekaiAtlas-v<version>-unsigned.ipa`; it needs iOS 16.0 or later. The game is not on the App Store and the ipa is unsigned: sign and install it with your own Apple ID through Sideloadly, AltStore or SideStore (a free account has to re-sign every 7 days). Devices that support TrollStore can install it directly. [iOS installation](docs/operations/ios-build.md#安装)
-2. If you already have chart packages, open **Library** from the home screen and tap **Import** to pick a `.zip` or `.oskp` file. To find new charts, open **Servers** from the home screen, add the Sonolus server you use, and open a chart's page to download or play it. [Using servers](docs/guides/server-chart-downloads.md)
-3. In the library, choose manual or auto play. On your first play you can adjust note speed and judgment offset in **Settings**.
+1. Download the installer for your platform from [GitHub Releases](https://github.com/Whirlw/opensekai-atlas/releases).
+   - **Android**: Download `OpenSekaiAtlas-v<version>.apk` and install it directly. It is built for ARM64 devices running Android 8.0 (API 26) or later.
+   - **iOS / iPadOS**: Download `OpenSekaiAtlas-v<version>-unsigned.ipa`. The game requires iOS 16.0 or later. It isn't available on the App Store, and the IPA is unsigned. Use Sideloadly, AltStore or SideStore to sign and install it with your own Apple ID; with a free account you'll need to re-sign the app every 7 days. Devices that support TrollStore can install it directly. [iOS installation](docs/operations/ios-build.md#安装)
+2. If you already have packages, open "Library" from "Home" and tap "Import" to pick a `.zip` or `.oskp` file. To find new charts, open "Servers" from "Home", add the Sonolus server you use, and open a chart's details page to download or play it. [Using servers](docs/guides/server-chart-downloads.md)
+3. In "Library", choose "Manual Play" or "Autoplay". The first time you play, you can adjust "Scroll Speed" and "Judgment Offset" in "Settings".
 
-## Running from source
+## Running from Source
 
-Open the repository in **Unity 6000.7.0f1**, open `Assets/Game/Scenes/Library.unity` and press Play. [Setup and running](docs/getting-started/build-and-run.md) · [Android build](docs/operations/android-build.md) · [iOS build](docs/operations/ios-build.md) · [Developer docs](docs/README.md) · [Contributing and filing issues](CONTRIBUTING.md)
+Open the repository in **Unity 6000.7.0f1**, open `Assets/Game/Scenes/Library.unity` and click Play. [Setup and running](docs/getting-started/build-and-run.md) · [Android build](docs/operations/android-build.md) · [iOS build](docs/operations/ios-build.md) · [Developer docs](docs/README.md) · [Contributing and filing issues](CONTRIBUTING.md)
 
 ## License
 
-The code is under the MIT License; Source Han Sans is under the SIL Open Font License 1.1. Art and audio distributed with the project are self-made or CC0, and third-party libraries and assets are distributed under their own licenses. Music, charts and covers in community chart packages follow their own terms. [MIT License](LICENSE) · [Asset provenance](docs/operations/asset-provenance.md)
+The code is under the MIT License; Source Han Sans is under the SIL Open Font License 1.1. The art and audio distributed with the project were made for it or are CC0, and third-party libraries and assets are distributed under their own licenses. The music, charts and cover art in community packages are subject to their respective licenses. [MIT License](LICENSE) · [Asset provenance](docs/operations/asset-provenance.md)
